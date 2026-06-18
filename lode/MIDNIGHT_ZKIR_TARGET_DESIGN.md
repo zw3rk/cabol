@@ -880,6 +880,10 @@ Required IR concepts:
 - fixed-byte `INSPECT TALLYING` forms where target and needle widths
   are known at compile time, including runtime linkage and ledger byte
   values via bounded `slice<N>(target, index)` checks;
+- local `WORKING-STORAGE` `OCCURS` `INSPECT TALLYING` forms where the
+  table count is known and every element has a materialized default,
+  static, or stable public runtime value, lowering to either a folded
+  literal count or a finite Compact conditional count expression;
 - fixed-byte `INSPECT REPLACING` forms where target, search, and
   replacement widths are known at compile time and replacement
   preserves width, including runtime linkage and ledger byte values via
@@ -1243,12 +1247,15 @@ Backend tests:
 - fixed-byte `INSPECT TALLYING` lowers to a checked counter assignment,
   folding to a literal when target and needle are statically known and
   otherwise rendering bounded `slice<N>(target, index)` tests for
-  runtime fixed-width bytes; fixed-byte `INSPECT REPLACING` lowers to a
-  checked byte assignment, folding to a literal when target/search/
-  replacement are statically known and otherwise rendering bounded
-  `slice<N>(target, index)` tests plus typed `Bytes[...]`
-  reconstruction; ledger initializers and external inputs are not
-  treated as constants, and list/asset INSPECT forms remain diagnostics;
+  runtime fixed-width bytes; local materialized `OCCURS` table
+  `INSPECT TALLYING` folds static counts or emits a finite conditional
+  count expression over materialized element values; fixed-byte
+  `INSPECT REPLACING` lowers to a checked byte assignment, folding to a
+  literal when target/search/replacement are statically known and
+  otherwise rendering bounded `slice<N>(target, index)` tests plus typed
+  `Bytes[...]` reconstruction; ledger initializers and external inputs
+  are not treated as constants, and external list/asset INSPECT forms
+  remain diagnostics;
 - statically counted `SEARCH` and `SEARCH ALL` lower to nested `if`
   chains, bind the explicit `VARYING` index or the table's `INDEXED BY`
   name at each one-based position, run `AT END` only after all positions

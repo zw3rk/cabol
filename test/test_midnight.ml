@@ -2422,6 +2422,104 @@ END CONTRACT INSPECT-LINKAGE-BYTES-TALLYING.
   assert_contains "runtime linkage tally disclosure"
     "out_count = disclose(char_count__1);" compact
 
+let test_midnight_inspect_occurs_integer_tallying_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-OCCURS-INTEGER-TALLYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 5 TIMES.
+01 CHAR-COUNT PIC 9 VALUE 0.
+01 NEEDLE PIC 9 VALUE 7.
+
+LEDGER-STORAGE SECTION.
+01 OUT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 7 TO NUMS(1).
+    MOVE 11 TO NUMS(2).
+    MOVE 7 TO NUMS(3).
+    MOVE 5 TO NUMS(4).
+    MOVE 7 TO NUMS(5).
+    INSPECT NUMS TALLYING CHAR-COUNT FOR ALL NEEDLE.
+    MOVE CHAR-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT INSPECT-OCCURS-INTEGER-TALLYING.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_occurs_integer_tallying.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "materialized OCCURS INSPECT TALLYING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static OCCURS tally count is folded"
+    "const char_count__1: Uint<64> = 3;" compact;
+  assert_contains "static OCCURS tally disclosure"
+    "out_count = disclose(char_count__1);" compact;
+  assert_not_contains "static OCCURS tally avoids array access" "nums["
+    compact
+
+let test_midnight_inspect_occurs_runtime_materialized_tallying_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-OCCURS-RUNTIME-MATERIALIZED-TALLYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 CHAR-COUNT PIC 9 VALUE 0.
+01 NEEDLE PIC 9 VALUE 7.
+
+LEDGER-STORAGE SECTION.
+01 OUT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-VALUE.
+    MOVE 7 TO NUMS(1).
+    MOVE INPUT-VALUE TO NUMS(2).
+    MOVE 7 TO NUMS(3).
+    INSPECT NUMS TALLYING CHAR-COUNT FOR ALL NEEDLE.
+    MOVE CHAR-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT INSPECT-OCCURS-RUNTIME-MATERIALIZED-TALLYING.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"inspect_occurs_runtime_materialized_tallying.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime materialized OCCURS INSPECT should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime OCCURS tally checks materialized input"
+    "input_value == needle" compact;
+  assert_contains "runtime OCCURS tally disclosure"
+    "out_count = disclose(char_count__1);" compact;
+  assert_not_contains "runtime OCCURS tally avoids array access" "nums["
+    compact
+
 let test_midnight_inspect_replacing_width_change_is_diagnostic _ =
   let source =
     {|
@@ -6838,6 +6936,10 @@ let suite =
          >:: test_midnight_inspect_ledger_bytes_tallying_lowers;
          "inspect linkage bytes tallying lowers"
          >:: test_midnight_inspect_linkage_bytes_tallying_lowers;
+         "inspect occurs integer tallying lowers"
+         >:: test_midnight_inspect_occurs_integer_tallying_lowers;
+         "inspect occurs runtime materialized tallying lowers"
+         >:: test_midnight_inspect_occurs_runtime_materialized_tallying_lowers;
          "inspect replacing width change is diagnostic"
          >:: test_midnight_inspect_replacing_width_change_is_diagnostic;
          "string exact width lowers" >:: test_midnight_string_exact_width_lowers;

@@ -172,6 +172,13 @@ bytes. If both byte values are statically known the count is folded to a
 literal; otherwise the lowerer emits a bounded Compact expression using
 compile-time `slice<N>(target, index)` checks, so linkage and ledger
 byte fields with known widths are supported at runtime.
+`INSPECT local-occurs-table TALLYING counter FOR [ALL] needle` also
+lowers when the `WORKING-STORAGE` `OCCURS` table has a statically
+known count and every element has a materialized default, static, or
+stable public runtime value. Fully static counts fold to literals;
+otherwise the lowerer emits a finite Compact conditional count
+expression over the materialized element values and avoids unresolved
+array access.
 `INSPECT target REPLACING
 ALL/FIRST/LEADING search BY replacement` rewrites the target when
 target, search, and replacement are fixed-width bytes and
@@ -297,8 +304,8 @@ than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
-materialization model), list/asset `INSPECT`, unknown-width `STRING`
-delimiter scans, unknown-width `UNSTRING` sources/delimiters,
+materialization model), external list/asset `INSPECT`, unknown-width
+`STRING` delimiter scans, unknown-width `UNSTRING` sources/delimiters,
 non-exact pointer-bearing `UNSTRING` splits, dynamic table-value array
 modeling for `SEARCH` when table values are not materializable as
 static/default or stable public runtime expressions, and nested or

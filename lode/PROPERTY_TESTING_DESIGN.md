@@ -147,6 +147,8 @@ The first generated subset should be deliberately small:
   byte outputs;
 - runtime fixed-byte `INSPECT TALLYING` over linkage, ledger, or
   working-storage byte fields whose widths are known from declarations;
+- local materialized `OCCURS` `INSPECT TALLYING` where all elements are
+  defaults, static values, or stable public runtime values;
 - runtime fixed-byte `INSPECT REPLACING ALL/FIRST/LEADING` over
   linkage, ledger, or working-storage byte fields when search and
   replacement widths match;

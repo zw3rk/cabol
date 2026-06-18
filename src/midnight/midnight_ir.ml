@@ -4295,6 +4295,177 @@ let lower_tallying_assignment env declarations loc tallying source_expr
     ],
     diagnostics )
 
+let inspect_occurs_kind_compatible target_kind needle_kind =
+  match (target_kind, needle_kind) with
+  | KindUint, KindUint -> true
+  | KindBool, KindBool -> true
+  | KindField, KindField -> true
+  | KindBytes (Some target_width), KindBytes (Some needle_width) ->
+      target_width = needle_width
+  | _ -> false
+
+let static_bool_of_operand_now env declarations = function
+  | OpBool b -> Some b
+  | OpArrayAccess _ | OpQualifiedArray _ as op -> (
+      match materialized_occurs_value_of_operand env declarations op with
+      | Some (OpBool b) -> Some b
+      | _ -> None)
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ as op -> (
+      match decl_of_operand declarations op with
+      | Some decl -> (match decl.value with Some (OpBool b) -> Some b | _ -> None)
+      | None -> None)
+  | OpLiteral _ | OpInteger _ | OpFunctionCall _ -> None
+
+let static_inspect_occurs_equal env declarations kind left right =
+  match kind with
+  | KindUint -> (
+      match
+        ( static_integer_of_operand_now env declarations left,
+          static_integer_of_operand_now env declarations right )
+      with
+      | Some l, Some r -> Some (l = r)
+      | _ -> None)
+  | KindBytes _ -> (
+      match
+        ( static_literal_of_operand_now env declarations left,
+          static_literal_of_operand_now env declarations right )
+      with
+      | Some l, Some r -> Some (String.equal l r)
+      | _ -> None)
+  | KindBool -> (
+      match
+        ( static_bool_of_operand_now env declarations left,
+          static_bool_of_operand_now env declarations right )
+      with
+      | Some l, Some r -> Some (l = r)
+      | _ -> None)
+  | KindField | KindUnknown -> None
+
+let static_inspect_occurs_count env declarations kind values needle =
+  let equalities =
+    values
+    |> List.map (fun (_index, value) ->
+         static_inspect_occurs_equal env declarations kind value needle)
+  in
+  if List.for_all Option.is_some equalities then
+    Some
+      (List.fold_left
+         (fun count equality ->
+           if Option.value equality ~default:false then count + 1 else count)
+         0 equalities)
+  else None
+
+let runtime_inspect_occurs_count_expression declarations decl target values
+    needle_expr =
+  let value_expr value =
+    expression_of_operand_with_type declarations decl.value_type.compact_type
+      value
+  in
+  let rec count_from = function
+    | [] -> "0"
+    | (_index, value) :: rest ->
+        let rest_count = count_from rest in
+        let current = value_expr value in
+        let on_hit =
+          match rest_count with
+          | "0" -> "1"
+          | rest -> Printf.sprintf "(1 + %s)" rest
+        in
+        Printf.sprintf "((%s == %s) ? %s : %s)" current.compact
+          needle_expr.compact on_hit rest_count
+  in
+  expression
+    (Printf.sprintf "INSPECT count of %s in %s" needle_expr.source target)
+    (count_from values)
+
+let lower_inspect_occurs_tallying env declarations loc target tallying for_what
+    decl binding =
+  let needle_operand, unsupported_diags =
+    match for_what with
+    | InspectIdentifier id | InspectAll id -> (Some (OpIdentifier id), [])
+    | InspectAnyAsset id ->
+        ( None,
+          [
+            inspect_static_diagnostic loc
+              (Printf.sprintf
+                 "FOR ANY ASSET OF %s requires runtime map traversal, which is not lowered yet"
+                 id);
+          ] )
+  in
+  let values_result =
+    match static_occurs_values_for_decl env declarations decl binding with
+    | Some values -> `Values values
+    | None ->
+        `Diagnostics
+          [
+            inspect_static_diagnostic loc
+              (Printf.sprintf
+                 "INSPECT target %s is an OCCURS table, but not every occurrence has a materialized value"
+                 target);
+          ]
+  in
+  let storage_diags =
+    match decl.storage with
+    | Working -> []
+    | _ ->
+        [
+          inspect_static_diagnostic loc
+            (Printf.sprintf
+               "INSPECT target %s is %s storage, not WORKING-STORAGE"
+               decl.source_name (storage_to_string decl.storage));
+        ]
+  in
+  let target_kind = kind_of_compact_type decl.value_type.compact_type in
+  let needle_diags, needle_expr, source_private =
+    match needle_operand with
+    | Some op ->
+        let needle_kind = kind_of_operand declarations op in
+        let type_diags =
+          if inspect_occurs_kind_compatible target_kind needle_kind then []
+          else
+            [
+              inspect_static_diagnostic loc
+                (Printf.sprintf
+                   "INSPECT target %s has element type %s, but needle %s has type %s"
+                   target (string_of_kind target_kind)
+                   (Cabol_common.Ast_pp.show_operand op)
+                   (string_of_kind needle_kind));
+            ]
+        in
+        ( validate_operand_intrinsics loc op
+          @ validate_operand_maps declarations loc op
+          @ type_diags,
+          Some
+            (expression_of_operand_with_type declarations
+               decl.value_type.compact_type op),
+          operand_is_private env declarations op )
+    | None -> ([], None, false)
+  in
+  let diagnostics = unsupported_diags @ storage_diags @ needle_diags in
+  match (values_result, needle_operand, needle_expr, diagnostics) with
+  | `Values values, Some needle, Some needle_expr, [] ->
+      let values_private =
+        values
+        |> List.exists (fun (_index, value) ->
+             operand_is_private env declarations value)
+      in
+      let source_private = source_private || values_private in
+      let static_count =
+        if source_private then None
+        else static_inspect_occurs_count env declarations target_kind values needle
+      in
+      let count_expr =
+        match static_count with
+        | Some count -> expression_of_operand declarations (OpInteger count)
+        | None ->
+            runtime_inspect_occurs_count_expression declarations decl target
+              values needle_expr
+      in
+      lower_tallying_assignment env declarations loc tallying count_expr
+        source_private static_count
+  | `Diagnostics value_diags, _, _, _ -> ([], diagnostics @ value_diags)
+  | _ -> ([], diagnostics)
+
 let replace_non_overlapping ?(first_only = false) haystack search replacement =
   let hay_len = String.length haystack in
   let search_len = String.length search in
@@ -5539,17 +5710,28 @@ let lower_unstring_statement env declarations loc
         else ([], tallying_diags)
 
 let lower_inspect_tallying env declarations loc target tallying for_what =
-  let target_fixed, target_diags =
-    fixed_bytes_decl_of_identifier declarations loc target "INSPECT target"
-  in
-  let target_static =
-    match target_fixed with
-    | Some (decl, width) -> (
-        match Hashtbl.find_opt env.static_values decl.compact_name with
-        | Some lit when String.length lit = width -> Some (decl, lit)
-        | _ -> None)
-    | None -> None
-  in
+  let target_decl = find_decl declarations target in
+  match
+    Option.bind target_decl (fun decl ->
+        Option.map
+          (fun binding -> (decl, binding))
+          (find_occurs_binding_for_decl env decl))
+  with
+  | Some (decl, binding) ->
+      lower_inspect_occurs_tallying env declarations loc target tallying
+        for_what decl binding
+  | None ->
+      let target_fixed, target_diags =
+        fixed_bytes_decl_of_identifier declarations loc target "INSPECT target"
+      in
+      let target_static =
+        match target_fixed with
+        | Some (decl, width) -> (
+            match Hashtbl.find_opt env.static_values decl.compact_name with
+            | Some lit when String.length lit = width -> Some (decl, lit)
+            | _ -> None)
+        | None -> None
+      in
   let needle_operand, unsupported_diags =
     match for_what with
     | InspectIdentifier id | InspectAll id -> (Some (OpIdentifier id), [])
