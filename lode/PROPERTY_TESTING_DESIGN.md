@@ -182,7 +182,10 @@ The first generated subset should be deliberately small:
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
-  a current local fallback value, fixed-byte `INSPECT TALLYING` local
+  a current local fallback value, fixed-width runtime
+  `STRING DELIMITED BY operand` local byte assignments whose finite
+  delimiter-position combinations exactly fill the target and whose
+  target has a current local fallback value, fixed-byte `INSPECT TALLYING` local
   counter assignments whose counter has a current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
@@ -204,7 +207,10 @@ The first generated subset should be deliberately small:
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
-  a current local fallback value, fixed-byte `INSPECT TALLYING` local
+  a current local fallback value, fixed-width runtime
+  `STRING DELIMITED BY operand` local byte assignments whose finite
+  delimiter-position combinations exactly fill the target and whose
+  target has a current local fallback value, fixed-byte `INSPECT TALLYING` local
   counter assignments whose counter has a current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
@@ -420,8 +426,10 @@ Invalid generators should deliberately produce:
   cannot exactly fill the target when no `STRING POINTER` is present,
   pointer-combined runtime delimiter widths that cannot fit the target,
   partial runtime/non-static pointer writes whose target has no current
-  local byte value, and runtime delimiter or `WITH POINTER` `STRING`
-  forms inside bounded dynamic loops under `MIDNIGHT-ZKIR-V1`;
+  local byte value, `WITH POINTER` `STRING` forms inside bounded dynamic
+  loops, and bounded-dynamic-loop runtime delimiter forms whose finite
+  prefix combinations cannot exactly fill the target or whose target
+  has no current local fallback value under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` target-count mismatches, width mismatches, non-byte
   targets, pointer-bearing non-exact runtime scans, unknown-width
   runtime scans, runtime/nonlocal pointer values outside the exact

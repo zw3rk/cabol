@@ -1462,6 +1462,14 @@ Backend tests:
   pointer-overflow combinations, uninitialized-target partial runtime
   pointer writes, width mismatches, non-byte sources, and direct ledger
   targets are rejected without disclosure semantics;
+- inside bounded dynamic `PERFORM VARYING` and `PERFORM UNTIL` bodies,
+  exact-width `STRING ... DELIMITED BY SIZE` assignments and fixed-width
+  runtime delimiter scans lower as active-guarded local assignments when
+  the target has a current local fallback value. Runtime delimiter
+  scans emit an active-guarded `STRING-DELIMITER-RANGE` assertion so
+  inactive unroll slots do not reject. `STRING WITH POINTER` remains
+  outside the bounded dynamic body subset until pointer updates and
+  target preservation are active-aware;
 - exact-width `UNSTRING` lowers exact static byte source / one static
   byte delimiter forms into local byte assignments and lowers runtime
   fixed-byte source or delimiter scans by asserting the delimiter

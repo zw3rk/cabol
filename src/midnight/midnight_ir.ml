@@ -2832,6 +2832,366 @@ let dynamic_loop_collect_options options =
   in
   loop [] options
 
+type dynamic_loop_runtime_string_piece_option = {
+  dynamic_runtime_piece_expr : expression;
+  dynamic_runtime_piece_width : int;
+  dynamic_runtime_piece_condition : string;
+  dynamic_runtime_piece_private : bool;
+  dynamic_runtime_piece_full_source : bool;
+}
+
+let dynamic_loop_fixed_bytes_width_of_operand declarations = function
+  | OpLiteral lit -> Some (String.length lit)
+  | op -> (
+      match kind_of_operand declarations op with
+      | KindBytes (Some width) -> Some width
+      | KindBytes None | KindUint | KindField | KindBool | KindUnknown -> None)
+
+let dynamic_loop_delimiter_match_expr source_expr delimiter_expr delimiter_width
+    offset =
+  Printf.sprintf "(slice<%d>(%s, %d) == %s)" delimiter_width
+    source_expr.compact offset delimiter_expr.compact
+
+let rec dynamic_loop_int_range from_value to_value =
+  if from_value > to_value then []
+  else from_value :: dynamic_loop_int_range (from_value + 1) to_value
+
+let dynamic_loop_or_compact tests =
+  match tests with
+  | [] -> "false"
+  | [ test ] -> test
+  | _ -> Printf.sprintf "(%s)" (String.concat " || " tests)
+
+let dynamic_loop_not_compact = function
+  | "true" -> "false"
+  | "false" -> "true"
+  | test -> Printf.sprintf "!(%s)" test
+
+let dynamic_loop_and_compact tests =
+  let tests = List.filter (fun test -> not (String.equal test "true")) tests in
+  if List.exists (String.equal "false") tests then "false"
+  else
+    match tests with
+    | [] -> "true"
+    | [ test ] -> test
+    | _ -> Printf.sprintf "(%s)" (String.concat " && " tests)
+
+let dynamic_loop_runtime_slice_expression source_expr offset width =
+  expression
+    (Printf.sprintf "slice<%d>(%s, %d)" width source_expr.source offset)
+    (Printf.sprintf "slice<%d>(%s, %d)" width source_expr.compact offset)
+
+let dynamic_loop_runtime_string_empty_expr source_expr =
+  expression
+    (Printf.sprintf "empty prefix of %s" source_expr.source)
+    "Bytes[]"
+
+let dynamic_loop_runtime_string_prefix_expr source_expr source_width
+    prefix_width =
+  if prefix_width = 0 then dynamic_loop_runtime_string_empty_expr source_expr
+  else if prefix_width = source_width then source_expr
+  else dynamic_loop_runtime_slice_expression source_expr 0 prefix_width
+
+let dynamic_loop_runtime_string_option_for_width source_expr delimiter_expr
+    source_width delimiter_width prefix_width =
+  let last_start = source_width - delimiter_width in
+  let match_at offset =
+    dynamic_loop_delimiter_match_expr source_expr delimiter_expr delimiter_width
+      offset
+  in
+  let no_match_between first last =
+    if first > last then "true"
+    else
+      dynamic_loop_int_range first last
+      |> List.map match_at |> dynamic_loop_or_compact
+      |> dynamic_loop_not_compact
+  in
+  if prefix_width = source_width then
+    let condition =
+      if last_start < 0 then "true" else no_match_between 0 last_start
+    in
+    Some
+      {
+        dynamic_runtime_piece_expr =
+          dynamic_loop_runtime_string_prefix_expr source_expr source_width
+            prefix_width;
+        dynamic_runtime_piece_width = prefix_width;
+        dynamic_runtime_piece_condition = condition;
+        dynamic_runtime_piece_private = false;
+        dynamic_runtime_piece_full_source = true;
+      }
+  else if prefix_width + delimiter_width > source_width then None
+  else
+    let earlier = no_match_between 0 (prefix_width - 1) in
+    let condition = dynamic_loop_and_compact [ match_at prefix_width; earlier ] in
+    Some
+      {
+        dynamic_runtime_piece_expr =
+          dynamic_loop_runtime_string_prefix_expr source_expr source_width
+            prefix_width;
+        dynamic_runtime_piece_width = prefix_width;
+        dynamic_runtime_piece_condition = condition;
+        dynamic_runtime_piece_private = false;
+        dynamic_runtime_piece_full_source = false;
+      }
+
+let dynamic_loop_runtime_string_fixed_piece_options env declarations loc source =
+  match
+    dynamic_loop_string_piece perform_static_varying_diagnostic env declarations
+      loc (source, Some DelimitedSize)
+  with
+  | Some (expr, width, private_piece), diags ->
+      ( Some
+          [
+            {
+              dynamic_runtime_piece_expr = expr;
+              dynamic_runtime_piece_width = width;
+              dynamic_runtime_piece_condition = "true";
+              dynamic_runtime_piece_private = private_piece;
+              dynamic_runtime_piece_full_source = true;
+            };
+          ],
+        diags )
+  | None, diags -> (None, diags)
+
+let dynamic_loop_runtime_string_dynamic_piece_options env declarations loc source
+    delimiter =
+  let source_width =
+    dynamic_loop_fixed_bytes_width_of_operand declarations source
+  in
+  let delimiter_width =
+    dynamic_loop_fixed_bytes_width_of_operand declarations delimiter
+  in
+  let source_kind = kind_of_operand declarations source in
+  let source_diags =
+    validate_operand_intrinsics loc source
+    @ validate_operand_maps declarations loc source
+  in
+  let delimiter_diags =
+    validate_operand_intrinsics loc delimiter
+    @ validate_operand_maps declarations loc delimiter
+  in
+  let width_diags =
+    (match (source_kind, source_width) with
+    | KindBytes _, Some _ -> []
+    | KindBytes _, None -> [ string_unknown_width_diagnostic loc source ]
+    | KindUint, _ | KindField, _ | KindBool, _ ->
+        [ string_source_type_diagnostic loc source source_kind ]
+    | KindUnknown, _ -> [ string_unknown_width_diagnostic loc source ])
+    @
+    match delimiter_width with
+    | Some width when width > 0 -> []
+    | Some _ | None -> [ string_delimiter_diagnostic loc delimiter ]
+  in
+  match (source_width, delimiter_width) with
+  | Some source_width, Some delimiter_width when delimiter_width > 0 ->
+      let source_expr =
+        expression_of_operand_with_type declarations
+          (Printf.sprintf "Bytes<%d>" source_width)
+          source
+      in
+      let delimiter_expr =
+        expression_of_operand_with_type declarations
+          (Printf.sprintf "Bytes<%d>" delimiter_width)
+          delimiter
+      in
+      let source_private =
+        operand_is_private env declarations source
+        || operand_is_private env declarations delimiter
+      in
+      let options =
+        dynamic_loop_int_range 0 source_width
+        |> List.filter_map (fun prefix_width ->
+             dynamic_loop_runtime_string_option_for_width source_expr
+               delimiter_expr source_width delimiter_width prefix_width)
+        |> List.map (fun option ->
+             { option with dynamic_runtime_piece_private = source_private })
+      in
+      (Some options, source_diags @ delimiter_diags @ width_diags)
+  | _ -> (None, source_diags @ delimiter_diags @ width_diags)
+
+let dynamic_loop_runtime_string_piece_options env declarations loc
+    (source, delimiter) =
+  match delimiter with
+  | None | Some DelimitedSize ->
+      dynamic_loop_runtime_string_fixed_piece_options env declarations loc source
+  | Some (DelimitedBy delimiter) ->
+      dynamic_loop_runtime_string_dynamic_piece_options env declarations loc
+        source delimiter
+
+let rec dynamic_loop_runtime_string_width_combinations target_width
+    options_by_source =
+  match options_by_source with
+  | [] -> if target_width = 0 then [ [] ] else []
+  | options :: rest ->
+      options
+      |> List.concat_map (fun option ->
+           if option.dynamic_runtime_piece_width > target_width then []
+           else
+             dynamic_loop_runtime_string_width_combinations
+               (target_width - option.dynamic_runtime_piece_width)
+               rest
+             |> List.map (fun combo -> option :: combo))
+
+let dynamic_loop_runtime_string_combo_condition combo =
+  combo
+  |> List.map (fun option -> option.dynamic_runtime_piece_condition)
+  |> dynamic_loop_and_compact
+
+let dynamic_loop_runtime_string_combo_expression source combo =
+  combo
+  |> List.filter_map (fun option ->
+       if option.dynamic_runtime_piece_width = 0 then None
+       else
+         Some
+           ( option.dynamic_runtime_piece_expr,
+             option.dynamic_runtime_piece_width,
+             option.dynamic_runtime_piece_private ))
+  |> dynamic_loop_string_concat_expression source
+
+let dynamic_loop_runtime_string_select_expression source combos =
+  let combo_expr combo =
+    ( dynamic_loop_runtime_string_combo_condition combo,
+      dynamic_loop_runtime_string_combo_expression source combo )
+  in
+  match List.map combo_expr combos with
+  | [] -> expression source "Bytes[]"
+  | [ (_condition, expr) ] -> expr
+  | combo_exprs ->
+      let rec choose = function
+        | [] -> expression source "Bytes[]"
+        | [ (_condition, expr) ] -> expr
+        | (condition, expr) :: rest ->
+            let fallback = choose rest in
+            expression source
+              (Printf.sprintf "(%s ? %s : %s)" condition expr.compact
+                 fallback.compact)
+      in
+      choose combo_exprs
+
+let dynamic_loop_runtime_string_guard_reason sources target target_width combos =
+  match (sources, combos) with
+  | [ (_source, Some (DelimitedBy delimiter)) ], [ [ option ] ] ->
+      if option.dynamic_runtime_piece_full_source then
+        Printf.sprintf
+          "STRING delimiter %s must not occur in the %d-byte source"
+          (Cabol_common.Ast_pp.show_operand delimiter)
+          target_width
+      else
+        Printf.sprintf "STRING delimiter %s must first occur at byte %d"
+          (Cabol_common.Ast_pp.show_operand delimiter)
+          target_width
+  | _ ->
+      Printf.sprintf
+        "STRING runtime delimiters must produce exactly %d bytes for %s"
+        target_width target
+
+let dynamic_loop_runtime_string_guard loc active sources target target_width
+    combos =
+  let valid =
+    combos
+    |> List.map dynamic_loop_runtime_string_combo_condition
+    |> dynamic_loop_or_compact
+  in
+  if String.equal valid "true" then []
+  else
+    [
+      If
+        {
+          condition =
+            expression
+              (Printf.sprintf
+                 "active STRING runtime delimiter width check for %s"
+                 target)
+              (Printf.sprintf "(%s && %s)" active.compact
+                 (dynamic_loop_not_compact valid));
+          then_body =
+            [
+              Reject
+                {
+                  code = "STRING-DELIMITER-RANGE";
+                  reason =
+                    Some
+                      (dynamic_loop_runtime_string_guard_reason sources target
+                         target_width combos);
+                  loc;
+                };
+            ];
+          else_body = [];
+          loc;
+        };
+    ]
+
+let dynamic_loop_runtime_string_has_private_piece combos =
+  List.exists
+    (List.exists (fun option -> option.dynamic_runtime_piece_private))
+    combos
+
+let dynamic_loop_runtime_string_delimiter_size_diagnostic loc sources target
+    target_width =
+  diagnostic Error loc "MIDNIGHT-SIZE-001"
+    (Printf.sprintf
+       "STRING runtime delimiter result for %s requires exactly %d bytes, but the bounded delimiter combinations in %s cannot produce that width. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
+       target target_width (dynamic_loop_show_string_statement sources target))
+
+let lower_dynamic_loop_runtime_string_delimiter_statement loop_diagnostic env
+    declarations loc active sources target string_pointer target_width
+    target_type_diags pointer_diags current_target_diags disclosure_diags =
+  if
+    not
+      (List.exists
+         (function _, Some (DelimitedBy _) -> true | _ -> false)
+         sources)
+  then None
+  else
+    let option_results =
+      sources
+      |> List.map
+           (dynamic_loop_runtime_string_piece_options env declarations loc)
+    in
+    let option_lists =
+      option_results |> List.map fst |> dynamic_loop_collect_options
+    in
+    let diagnostics =
+      target_type_diags @ pointer_diags @ current_target_diags
+      @ List.concat_map snd option_results
+      @ disclosure_diags
+    in
+    match (target_width, option_lists, string_pointer, diagnostics) with
+    | _, _, _, _ when diagnostics <> [] -> Some ([], diagnostics)
+    | Some target_width, Some option_lists, None, [] ->
+        let combos =
+          dynamic_loop_runtime_string_width_combinations target_width
+            option_lists
+        in
+        if combos = [] then
+          Some
+            ( [],
+              [
+                dynamic_loop_runtime_string_delimiter_size_diagnostic loc
+                  sources target target_width;
+              ] )
+        else
+          let output =
+            dynamic_loop_runtime_string_select_expression
+              (dynamic_loop_show_string_statement sources target)
+              combos
+          in
+          let source_private =
+            dynamic_loop_runtime_string_has_private_piece combos
+          in
+          if source_private then mark_private env declarations target;
+          let assign_stmts, assign_diags =
+            dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+              active (OpIdentifier target) output
+          in
+          Some
+            ( dynamic_loop_runtime_string_guard loc active sources target
+                target_width combos
+              @ assign_stmts,
+              assign_diags )
+    | _ -> Some ([], diagnostics)
+
 let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
     active { sources; target; string_pointer } =
   let target_operand = OpIdentifier target in
@@ -2846,7 +3206,11 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
     | Some _, Some _ -> []
     | Some decl, None ->
         [ string_target_type_diagnostic loc target decl.value_type.compact_type ]
-    | None, _ -> []
+    | None, _ ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf "STRING target %s is not declared" target);
+        ]
   in
   let pointer_diags =
     match string_pointer with
@@ -2874,6 +3238,14 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
         ]
     | _ -> []
   in
+  match
+    lower_dynamic_loop_runtime_string_delimiter_statement loop_diagnostic env
+      declarations loc active sources target string_pointer target_width
+      target_type_diags pointer_diags current_target_diags
+      (disclosure_diagnostics loc target_decl false)
+  with
+  | Some result -> result
+  | None ->
   let piece_results =
     sources
     |> List.map (fun source ->

@@ -6914,8 +6914,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-STRING.
   assert_contains "dynamic STRING disclosure uses final binding"
     "out_value = disclose(joined__512);" compact
 
-let test_midnight_perform_varying_dynamic_string_runtime_delimiter_is_diagnostic
-    _ =
+let test_midnight_perform_varying_dynamic_string_runtime_delimiter_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -6952,15 +6951,61 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-STRING-RUNTIME-DELIMITER.
       source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
-  let messages =
-    ir.diagnostics
-    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
-    |> String.concat "\n"
+  assert_bool "dynamic PERFORM VARYING runtime delimiter STRING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic runtime delimiter guard is active-aware"
+    "__perform_active_1 && !("
+    compact;
+  assert_contains "dynamic runtime delimiter required position is checked"
+    "slice<1>(source_value, 2) == delim"
+    compact;
+  assert_contains "dynamic runtime delimiter rejects wrong position"
+    "assert(false, \"STRING-DELIMITER-RANGE: STRING delimiter DELIM must first occur at byte 2\");"
+    compact;
+  assert_contains "dynamic runtime delimiter assignment is active-guarded"
+    "const joined__1: Bytes<2> = (__perform_active_1 ? slice<2>(source_value, 0) : joined);"
+    compact
+
+let test_midnight_perform_varying_dynamic_string_runtime_delimiter_impossible_width_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-STRING-RUNTIME-DELIMITER-IMPOSSIBLE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 SOURCE-VALUE PIC X(5) VALUE "ABCDE".
+01 JOINED PIC X(2) VALUE "--".
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 DELIM PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT DELIM.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-STRING-RUNTIME-DELIMITER-IMPOSSIBLE.
+|}
   in
-  assert_contains "runtime delimiter diagnostic is specific"
-    "DELIMITED BY DELIM is not supported in a bounded dynamic loop body yet"
-    messages
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_string_runtime_delimiter_impossible.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
 
 let test_midnight_perform_varying_dynamic_string_pointer_is_diagnostic _ =
   let source =
@@ -8961,6 +9006,63 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-STRING.
   assert_contains "dynamic UNTIL STRING disclosure uses final binding"
     "out_value = disclose(joined__512);" compact
 
+let test_midnight_perform_until_dynamic_string_runtime_delimiter_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-STRING-RUNTIME-DELIMITER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(2) VALUE "--".
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT DELIM.
+    PERFORM UNTIL I > LIMIT
+        STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE JOINED TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-STRING-RUNTIME-DELIMITER.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_until_dynamic_string_runtime_delimiter.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL runtime delimiter STRING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL runtime delimiter guard is active-aware"
+    "__perform_active_1 && !("
+    compact;
+  assert_contains "dynamic UNTIL runtime delimiter required position is checked"
+    "slice<1>(source_value, 2) == delim"
+    compact;
+  assert_contains "dynamic UNTIL runtime delimiter assignment is active-guarded"
+    "const joined__1: Bytes<2> = (__perform_active_1 ? slice<2>(source_value, 0) : joined);"
+    compact;
+  assert_contains "dynamic UNTIL runtime delimiter disclosure uses final binding"
+    "out_value = disclose(joined__512);" compact
+
 let test_midnight_perform_until_dynamic_inspect_tallying_lowers _ =
   let source =
     {|
@@ -9815,8 +9917,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_data_constr_call_bad_index_is_diagnostic;
          "perform varying dynamic string lowers"
          >:: test_midnight_perform_varying_dynamic_string_lowers;
-         "perform varying dynamic string runtime delimiter is diagnostic"
-         >:: test_midnight_perform_varying_dynamic_string_runtime_delimiter_is_diagnostic;
+         "perform varying dynamic string runtime delimiter lowers"
+         >:: test_midnight_perform_varying_dynamic_string_runtime_delimiter_lowers;
+         "perform varying dynamic string runtime delimiter impossible width is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_string_runtime_delimiter_impossible_width_is_diagnostic;
          "perform varying dynamic string pointer is diagnostic"
          >:: test_midnight_perform_varying_dynamic_string_pointer_is_diagnostic;
          "perform varying dynamic string uninitialized target is diagnostic"
@@ -9895,6 +9999,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_data_constr_call_lowers;
          "perform until dynamic string lowers"
          >:: test_midnight_perform_until_dynamic_string_lowers;
+         "perform until dynamic string runtime delimiter lowers"
+         >:: test_midnight_perform_until_dynamic_string_runtime_delimiter_lowers;
          "perform until dynamic inspect tallying lowers"
          >:: test_midnight_perform_until_dynamic_inspect_tallying_lowers;
          "perform until dynamic inspect replacing lowers"
