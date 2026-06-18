@@ -875,18 +875,19 @@ Required IR concepts:
   locally with `PERFORM-ZERO-STEP`, using active guards for the varying
   field and supported local integer body effects, supporting
   active-guarded ledger `MOVE ... WITH DISCLOSURE` writes, supporting
-  public runtime `IF` branches over those same effects with snapshotted
-  branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if
-  the configured unroll limit is exhausted;
+  public runtime `IF` and ordinary `EVALUATE` branches over those same
+  effects with snapshotted branch conditions, plus a final
+  `PERFORM-UNROLL-LIMIT` rejection if the configured unroll limit is
+  exhausted;
 - statically bounded integer `PERFORM UNTIL` unrolling when the body
   has compile-time-simulatable integer state updates, seeded by
   declaration values or prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` lowering when the condition
   is public runtime data and the body has local integer effects or
   ledger `MOVE ... WITH DISCLOSURE` writes, including public runtime
-  `IF` branches over those same effects, using active guards plus a
-  final `PERFORM-UNTIL-UNROLL-LIMIT` rejection if the configured unroll
-  limit is exhausted;
+  `IF` and ordinary `EVALUATE` branches over those same effects, using
+  active guards plus a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection if
+  the configured unroll limit is exhausted;
 - top-level `EXIT PERFORM` in statically unrolled and bounded dynamic
   loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements in statically
@@ -896,10 +897,10 @@ Required IR concepts:
   those loop bodies, including branch-local integer state updates;
 - nested `EXIT PERFORM` inside statically selected `IF` or ordinary
   `EVALUATE` branches during static or bounded dynamic loop unrolling;
-- nested `EXIT PERFORM` inside public runtime `IF` branches in bounded
-  dynamic loop bodies, lowered by snapshotting the branch condition and
-  merging an explicit active flag for following statements and later
-  iterations;
+- nested `EXIT PERFORM` inside public runtime `IF` or ordinary
+  `EVALUATE` branches in bounded dynamic loop bodies, lowered by
+  snapshotting branch conditions and merging an explicit active flag for
+  following statements and later iterations;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
 - exact-width `STRING` static byte source / static byte delimiter forms
@@ -969,9 +970,10 @@ The IR validation pass must reject:
 - loop-style `PERFORM` forms outside the supported bounded subsets:
   private or non-integer runtime `PERFORM VARYING FROM` / `BY`, private
   runtime `UNTIL`, unsupported dynamic-loop body effects beyond public
-  runtime `IF` branches containing guarded ledger disclosure and local
-  integer updates or `EXIT PERFORM`, private or non-`IF`
-  runtime-controlled exit branches, and static non-termination;
+  runtime `IF` / ordinary `EVALUATE` branches containing guarded ledger
+  disclosure and local integer updates or `EXIT PERFORM`,
+  private/unsupported runtime-controlled exit branches, and static
+  non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
   until CABOL specifies a bounded, deterministic map-entry
   materialization model for Midnight;
@@ -1242,11 +1244,12 @@ Backend tests:
   `FROM` / `BY` once before the loop, emit a local `PERFORM-ZERO-STEP`
   rejection for runtime `BY = 0`, lower supported local integer body
   effects and ledger `MOVE ... WITH DISCLOSURE` writes through
-  active-guarded assignments, lower public runtime `IF` branches by
-  snapshotting the condition and guarding each branch's supported body
-  effects, reject private or non-integer runtime bounds, and emit a
-  final `PERFORM-UNROLL-LIMIT` rejection when the public runtime
-  condition is still false after the configured unroll limit;
+  active-guarded assignments, lower public runtime `IF` and ordinary
+  `EVALUATE` branches by snapshotting conditions and guarding each
+  branch's supported body effects, reject private or non-integer runtime
+  bounds, and emit a final `PERFORM-UNROLL-LIMIT` rejection when the
+  public runtime condition is still false after the configured unroll
+  limit;
 - statically bounded integer `PERFORM UNTIL` loops unroll to repeated
   body statements, seed loop state from prior local static integer
   assignments, reject unsupported body effects, and stop at an explicit
@@ -1254,9 +1257,10 @@ Backend tests:
 - bounded dynamic integer `PERFORM UNTIL` loops accept public runtime
   conditions, lower local integer body effects and ledger
   `MOVE ... WITH DISCLOSURE` writes through active-guarded assignments,
-  lower public runtime `IF` branches over those same effects, and emit a
-  final `PERFORM-UNTIL-UNROLL-LIMIT` rejection when the public runtime
-  condition is still false after the configured unroll limit;
+  lower public runtime `IF` and ordinary `EVALUATE` branches over those
+  same effects, and emit a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection
+  when the public runtime condition is still false after the configured
+  unroll limit;
 - top-level `EXIT PERFORM` inside static or bounded dynamic loop bodies
   stops unrolling after the current iteration and drops following
   statements in the same loop body;
@@ -1269,9 +1273,9 @@ Backend tests:
 - nested `EXIT PERFORM` inside a statically selected `IF` or ordinary
   `EVALUATE` branch stops the current static or bounded dynamic loop
   and drops subsequent statements / iterations. Nested `EXIT PERFORM`
-  inside public runtime `IF` branches in bounded dynamic loops lowers by
-  carrying an explicit active flag; private exit conditions and runtime
-  `EVALUATE` exit control remain diagnostics;
+  inside public runtime `IF` or ordinary `EVALUATE` branches in bounded
+  dynamic loops lowers by carrying an explicit active flag; private exit
+  conditions and unsupported runtime branch forms remain diagnostics;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, exact static byte source / delimiter forms
   lower after compile-time prefix extraction, `STRING POINTER` clauses

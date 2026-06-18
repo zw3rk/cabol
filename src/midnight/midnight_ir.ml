@@ -1399,7 +1399,7 @@ let perform_until_unroll_limit_diagnostic loc limit =
 
 let nested_exit_perform_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-PERFORM-008"
-    "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 must be controlled by a statically decidable branch or a public runtime IF branch inside a bounded dynamic loop."
+    "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 must be controlled by a statically decidable branch or a public runtime IF/EVALUATE branch inside a bounded dynamic loop."
 
 let move_corresponding_group_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
@@ -2017,15 +2017,16 @@ let dynamic_loop_statement_effect declarations bindings stmt =
   | _ -> static_statement_effect declarations bindings stmt
 
 let rec plan_loop_body ~statement_effect ~require_static_effects
-    ~allow_runtime_if_exit declarations bindings body =
+    ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations bindings
+    body =
   let rec loop acc current_bindings = function
     | [] -> LoopContinues (acc, current_bindings)
     | stmt :: rest -> (
         let later_nested_exit = body_has_nested_loop_scoped_exit_perform rest in
         match
           plan_loop_statement ~statement_effect ~require_static_effects
-            ~allow_runtime_if_exit declarations current_bindings stmt
-            ~later_nested_exit
+            ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations
+            current_bindings stmt ~later_nested_exit
         with
         | LoopBodyDiagnostics diags -> LoopBodyDiagnostics diags
         | LoopExits (planned, next_bindings) ->
@@ -2036,7 +2037,8 @@ let rec plan_loop_body ~statement_effect ~require_static_effects
   loop [] bindings body
 
 and plan_loop_statement ~statement_effect ~require_static_effects
-    ~allow_runtime_if_exit declarations bindings stmt ~later_nested_exit =
+    ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations bindings
+    stmt ~later_nested_exit =
   match stmt.node with
   | ExitPerformStmt -> LoopExits ([], bindings)
   | IfStmt { condition; then_stmts; else_stmts } ->
@@ -2054,14 +2056,16 @@ and plan_loop_statement ~statement_effect ~require_static_effects
               require_static_effects || later_nested_exit
             in
             plan_loop_body ~statement_effect ~require_static_effects
-              ~allow_runtime_if_exit declarations bindings then_stmts
+              ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations
+              bindings then_stmts
         | Some false ->
             let require_static_effects =
               require_static_effects || later_nested_exit
             in
             let branch = Option.value else_stmts ~default:[] in
             plan_loop_body ~statement_effect ~require_static_effects
-              ~allow_runtime_if_exit declarations bindings branch
+              ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations
+              bindings branch
         | None when allow_runtime_if_exit ->
             LoopContinues
               ( [ stmt ],
@@ -2100,7 +2104,13 @@ and plan_loop_statement ~statement_effect ~require_static_effects
               require_static_effects || later_nested_exit
             in
             plan_loop_body ~statement_effect ~require_static_effects
-              ~allow_runtime_if_exit declarations bindings branch
+              ~allow_runtime_if_exit ~allow_runtime_evaluate_exit declarations
+              bindings branch
+        | StaticEvaluateUndecidable when allow_runtime_evaluate_exit ->
+            LoopContinues
+              ( [ stmt ],
+                remove_int_bindings bindings
+                  (statement_assigned_identifiers stmt) )
         | StaticEvaluateUndecidable ->
             let diagnostic =
               if branch_has_exit || later_nested_exit then
@@ -2128,13 +2138,13 @@ and plan_loop_statement ~statement_effect ~require_static_effects
 
 let plan_static_loop_body ~require_static_effects declarations bindings body =
   plan_loop_body ~statement_effect:static_statement_effect
-    ~require_static_effects ~allow_runtime_if_exit:false declarations bindings
-    body
+    ~require_static_effects ~allow_runtime_if_exit:false
+    ~allow_runtime_evaluate_exit:false declarations bindings body
 
 let plan_dynamic_loop_body declarations bindings body =
   plan_loop_body ~statement_effect:dynamic_loop_statement_effect
-    ~require_static_effects:false ~allow_runtime_if_exit:true declarations bindings
-    body
+    ~require_static_effects:false ~allow_runtime_if_exit:true
+    ~allow_runtime_evaluate_exit:true declarations bindings body
 
 let perform_varying_values declarations initial_bindings loc varying from by
     until =
@@ -2401,6 +2411,49 @@ let dynamic_loop_overflow_check loop_name code loc active until_expr =
       };
   ]
 
+let expression_of_evaluate_value declarations conditions subject value =
+  let subject_op = evaluate_subject_operand subject in
+  let subject_expr = expression_of_operand declarations subject_op in
+  match value.node with
+  | ValueCond op ->
+      let value_expr = expression_of_operand declarations op in
+      expression
+        (Printf.sprintf "%s IS EQUAL TO %s" subject_expr.source value_expr.source)
+        (Printf.sprintf "%s == %s" subject_expr.compact value_expr.compact)
+  | RangeCond (low, high) ->
+      let low_expr = expression_of_operand declarations low in
+      let high_expr = expression_of_operand declarations high in
+      expression
+        (Printf.sprintf "%s THRU %s" low_expr.source high_expr.source)
+        (Printf.sprintf "(%s >= %s && %s <= %s)" subject_expr.compact
+           low_expr.compact subject_expr.compact high_expr.compact)
+  | Condition cond -> expression_of_condition declarations conditions cond.node
+
+let evaluate_value_diagnostics declarations value =
+  match value.node with
+  | ValueCond op ->
+      validate_operand_intrinsics value.loc op
+      @ validate_operand_maps declarations value.loc op
+  | RangeCond (low, high) ->
+      validate_operand_intrinsics value.loc low
+      @ validate_operand_intrinsics value.loc high
+      @ validate_operand_maps declarations value.loc low
+      @ validate_operand_maps declarations value.loc high
+  | Condition cond ->
+      validate_condition_intrinsics cond @ validate_condition_maps declarations cond
+
+let evaluate_value_is_private env declarations conditions subject value =
+  let subject_private =
+    operand_is_private env declarations (evaluate_subject_operand subject)
+  in
+  match value.node with
+  | ValueCond op -> subject_private || operand_is_private env declarations op
+  | RangeCond (low, high) ->
+      subject_private
+      || operand_is_private env declarations low
+      || operand_is_private env declarations high
+  | Condition cond -> condition_is_private env declarations conditions cond
+
 type dynamic_loop_body_lowering = {
   body_stmts : statement list;
   body_diags : diagnostic list;
@@ -2473,6 +2526,72 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
          @ private_control_diagnostics declarations stmt.loc condition_private
              (then_result.body_stmts @ else_result.body_stmts))
           active_after
+  | EvaluateStmt { expr; when_clauses; when_other } ->
+      let has_exit = statement_has_loop_scoped_exit_perform stmt in
+      let condition_diags =
+        List.concat_map
+          (fun (value, _body) -> evaluate_value_diagnostics declarations value)
+          when_clauses
+      in
+      let private_exit_control =
+        has_exit
+        && List.exists
+             (fun (value, _body) ->
+               evaluate_value_is_private env declarations conditions expr value)
+             when_clauses
+      in
+      if private_exit_control then
+        dynamic_loop_body_result []
+          (condition_diags @ [ nested_exit_perform_diagnostic stmt.loc ])
+          active
+      else
+        let rec lower_clauses pending = function
+          | [] -> (
+              match when_other with
+              | None -> dynamic_loop_body_result [] [] pending
+              | Some stmts ->
+                  lower_dynamic_loop_body loop_diagnostic loop_name env
+                    declarations conditions pending stmts)
+          | (value, body) :: rest ->
+              let condition_private =
+                evaluate_value_is_private env declarations conditions expr value
+              in
+              let condition_expr =
+                expression_of_evaluate_value declarations conditions expr value
+              in
+              let active_guarded_condition =
+                expression condition_expr.source
+                  (Printf.sprintf "(%s ? (%s) : false)" pending.compact
+                     condition_expr.compact)
+              in
+              let condition_setup, condition_snapshot =
+                dynamic_loop_temp_assign env stmt.loc
+                  "dynamic_evaluate_condition" active_guarded_condition
+              in
+              let then_active = dynamic_loop_and pending condition_snapshot in
+              let else_pending = dynamic_loop_and_not pending condition_snapshot in
+              let then_result =
+                lower_dynamic_loop_body loop_diagnostic loop_name env
+                  declarations conditions then_active body
+              in
+              let rest_result = lower_clauses else_pending rest in
+              let active_merge_stmts, active_after =
+                dynamic_loop_merge_active env stmt.loc condition_snapshot
+                  then_result.active_after rest_result.active_after
+              in
+              let lowered =
+                condition_setup @ then_result.body_stmts
+                @ rest_result.body_stmts @ active_merge_stmts
+              in
+              dynamic_loop_body_result lowered
+                ( evaluate_value_diagnostics declarations value
+                @ then_result.body_diags @ rest_result.body_diags
+                @ private_control_diagnostics declarations stmt.loc
+                    condition_private
+                    (then_result.body_stmts @ rest_result.body_stmts) )
+                active_after
+        in
+        lower_clauses active when_clauses
   | MoveDisclosureStmt (source, target) ->
       let stmts, diags =
         lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
@@ -2840,49 +2959,6 @@ let lower_dynamic_perform_until env declarations conditions loc until body
     in
     let initial_active = expression "PERFORM active" "true" in
     build [] static_diags initial_bindings initial_active max_perform_unroll
-
-let expression_of_evaluate_value declarations conditions subject value =
-  let subject_op = evaluate_subject_operand subject in
-  let subject_expr = expression_of_operand declarations subject_op in
-  match value.node with
-  | ValueCond op ->
-      let value_expr = expression_of_operand declarations op in
-      expression
-        (Printf.sprintf "%s IS EQUAL TO %s" subject_expr.source value_expr.source)
-        (Printf.sprintf "%s == %s" subject_expr.compact value_expr.compact)
-  | RangeCond (low, high) ->
-      let low_expr = expression_of_operand declarations low in
-      let high_expr = expression_of_operand declarations high in
-      expression
-        (Printf.sprintf "%s THRU %s" low_expr.source high_expr.source)
-        (Printf.sprintf "(%s >= %s && %s <= %s)" subject_expr.compact
-           low_expr.compact subject_expr.compact high_expr.compact)
-  | Condition cond -> expression_of_condition declarations conditions cond.node
-
-let evaluate_value_diagnostics declarations value =
-  match value.node with
-  | ValueCond op ->
-      validate_operand_intrinsics value.loc op
-      @ validate_operand_maps declarations value.loc op
-  | RangeCond (low, high) ->
-      validate_operand_intrinsics value.loc low
-      @ validate_operand_intrinsics value.loc high
-      @ validate_operand_maps declarations value.loc low
-      @ validate_operand_maps declarations value.loc high
-  | Condition cond ->
-      validate_condition_intrinsics cond @ validate_condition_maps declarations cond
-
-let evaluate_value_is_private env declarations conditions subject value =
-  let subject_private =
-    operand_is_private env declarations (evaluate_subject_operand subject)
-  in
-  match value.node with
-  | ValueCond op -> subject_private || operand_is_private env declarations op
-  | RangeCond (low, high) ->
-      subject_private
-      || operand_is_private env declarations low
-      || operand_is_private env declarations high
-  | Condition cond -> condition_is_private env declarations conditions cond
 
 let mark_assignment_privacy env source_is_private target_decl =
   Option.iter
