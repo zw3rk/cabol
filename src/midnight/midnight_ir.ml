@@ -2240,15 +2240,9 @@ let dynamic_loop_target_diagnostic loop_diagnostic loc target reason =
        reason)
 
 let dynamic_loop_target_decl loop_diagnostic declarations loc target =
-  match target_identifier target with
-  | None ->
-      ( None,
-        [
-          dynamic_loop_target_diagnostic loop_diagnostic loc target
-            "target is not a simple identifier";
-        ] )
-  | Some id -> (
-      match find_decl declarations id with
+  match target with
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ -> (
+      match decl_of_operand declarations target with
       | Some decl when decl.storage = Working -> (Some decl, [])
       | Some decl ->
           ( None,
@@ -2264,6 +2258,13 @@ let dynamic_loop_target_decl loop_diagnostic declarations loc target =
                 "target is not declared";
             ]
           ))
+  | OpArrayAccess _ | OpQualifiedArray _ | OpLiteral _ | OpInteger _ | OpBool _
+  | OpFunctionCall _ ->
+      ( None,
+        [
+          dynamic_loop_target_diagnostic loop_diagnostic loc target
+            "target is not a simple identifier or qualified elementary field";
+        ] )
 
 let mark_dynamic_loop_assignment env (decl : declaration) =
   Hashtbl.replace env.assigned_values decl.compact_name ();
@@ -2517,6 +2518,47 @@ let lower_dynamic_loop_arithmetic_disclosure env declarations loc active operato
               [] ))
       | _ -> lower_plain_assignment ())
   | _ -> lower_plain_assignment ()
+
+let lower_dynamic_loop_move_corresponding loop_diagnostic env declarations loc
+    active src_record dest_record disclosure =
+  let src_fields = declarations_under_group declarations src_record in
+  let dest_fields = declarations_under_group declarations dest_record in
+  let group_diags =
+    (if src_fields = [] then [ move_corresponding_group_diagnostic loc src_record ]
+     else [])
+    @
+    if dest_fields = [] then [ move_corresponding_group_diagnostic loc dest_record ]
+    else []
+  in
+  let dest_by_name =
+    dest_fields
+    |> List.map (fun (d : declaration) -> (normalized_name d.source_name, d))
+  in
+  let matching_pairs =
+    src_fields
+    |> List.filter_map (fun (src : declaration) ->
+         dest_by_name
+         |> List.find_opt (fun (name, _dest) ->
+              String.equal name (normalized_name src.source_name))
+         |> Option.map (fun (_name, dest) -> (src, dest)))
+  in
+  let lower_pair (src, dest) =
+    let source = operand_of_declaration src in
+    let target = operand_of_declaration dest in
+    if disclosure then
+      lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
+        loc active source target
+    else
+      match disclosure_diagnostics loc (Some dest) false with
+      | [] ->
+          dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+            active target (expression_of_operand declarations source)
+      | diags -> ([], diags)
+  in
+  let stmts, diags =
+    matching_pairs |> List.map lower_pair |> List.split
+  in
+  (List.concat stmts, group_diags @ List.concat diags)
 
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
@@ -2856,6 +2898,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       let stmts, diags =
         lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
           stmt.loc active source.node target
+      in
+      dynamic_loop_body_result stmts diags active
+  | MoveCorresponding (src, dest, disclosure) ->
+      let stmts, diags =
+        lower_dynamic_loop_move_corresponding loop_diagnostic env declarations
+          stmt.loc active src dest disclosure
       in
       dynamic_loop_body_result stmts diags active
   | MoveStmt (source, target) ->

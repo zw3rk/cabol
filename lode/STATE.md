@@ -113,11 +113,15 @@ Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` and
 active-guarded `REJECT-TRANSACTION` statements may also appear in those
 bodies; the lowerer emits public active-guarded ledger assignments for
 ordinary fields and active-guarded `map.insert(disclose(KEY),
-disclose(value))` operations for ledger `MAP-OF` entry targets. Disclosed
-`ADD` / `SUBTRACT` ledger updates in bounded dynamic loops lower through
-the same active guard, including map read-modify-write inserts for
-`MAP-OF ... TO INTEGER`, without feeding the ledger target back into
-static loop analysis. Public runtime `IF`, ordinary `EVALUATE`, and
+disclose(value))` operations for ledger `MAP-OF` entry targets.
+`MOVE CORRESPONDING` in bounded dynamic bodies expands matching group
+leaf fields into active-guarded local assignments, and
+`MOVE CORRESPONDING source TO ledger-target WITH DISCLOSURE` expands
+matching ledger leaf fields into active-guarded disclosed writes.
+Disclosed `ADD` / `SUBTRACT` ledger updates in bounded dynamic loops
+lower through the same active guard, including map read-modify-write
+inserts for `MAP-OF ... TO INTEGER`, without feeding the ledger target
+back into static loop analysis. Public runtime `IF`, ordinary `EVALUATE`, and
 `EVALUATE MATCHING` branches may guard those same supported body
 effects and may contain `EXIT PERFORM`; branch conditions are
 snapshotted before branch assignments so following statements and later
@@ -134,7 +138,8 @@ compiler can simulate the loop condition and integer state updates
 through the body, starting from declaration values or prior local
 static integer assignments. Public runtime `UNTIL` conditions lower as
 bounded dynamic unrolls when the body effects are local integer updates,
-guarded ledger disclosure moves, or active-guarded
+guarded ledger disclosure moves, local or disclosed-ledger
+`MOVE CORRESPONDING` group leaf expansion, or active-guarded
 `REJECT-TRANSACTION` statements, optionally under public runtime `IF`,
 ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each candidate
 iteration computes an active guard from the current public condition,
@@ -356,12 +361,14 @@ runtime `FROM` / `BY`, private runtime `UNTIL`, unsupported dynamic-loop
 body effects beyond public runtime `IF`, ordinary `EVALUATE`, or
 `EVALUATE MATCHING` branches containing guarded ledger disclosure,
 disclosed ledger arithmetic updates, local integer updates,
+`MOVE CORRESPONDING` local or disclosed-ledger group expansion,
 active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`, or
 private/unsupported runtime-controlled exit branches;
 `PERFORM UNTIL` with private runtime conditions, unsupported
 dynamic-loop body effects beyond public runtime `IF`, ordinary
 `EVALUATE`, or `EVALUATE MATCHING` branches containing guarded ledger
 disclosure, disclosed ledger arithmetic updates, local integer updates,
+`MOVE CORRESPONDING` local or disclosed-ledger group expansion,
 active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`, static
 non-termination, or private/unsupported runtime-controlled exit branches; map
 `PERFORM VARYING ... IN`

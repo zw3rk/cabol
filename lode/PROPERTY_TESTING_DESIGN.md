@@ -138,9 +138,11 @@ The first generated subset should be deliberately small:
   snapshot before the loop, runtime `BY = 0` is expected to produce a
   local `PERFORM-ZERO-STEP` rejection, and body effects are local
   integer updates, ledger `MOVE ... WITH DISCLOSURE` writes to ordinary
-  fields or `MAP-OF` entries, disclosed ledger `ADD` / `SUBTRACT`
-  updates including `MAP-OF ... TO INTEGER` read-modify-write inserts, or
-  `REJECT-TRANSACTION` statements lowered behind active guards,
+  fields or `MAP-OF` entries, local or disclosed-ledger
+  `MOVE CORRESPONDING` group leaf copies, disclosed ledger `ADD` /
+  `SUBTRACT` updates including `MAP-OF ... TO INTEGER`
+  read-modify-write inserts, or `REJECT-TRANSACTION` statements lowered
+  behind active guards,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
@@ -148,7 +150,8 @@ The first generated subset should be deliberately small:
 - bounded dynamic integer `PERFORM UNTIL` when `UNTIL` is public
   runtime data and body effects are local integer updates, ledger
   `MOVE ... WITH DISCLOSURE` writes to ordinary fields or `MAP-OF`
-  entries, disclosed ledger `ADD` / `SUBTRACT` updates including
+  entries, local or disclosed-ledger `MOVE CORRESPONDING` group leaf
+  copies, disclosed ledger `ADD` / `SUBTRACT` updates including
   `MAP-OF ... TO INTEGER` read-modify-write inserts, or
   `REJECT-TRANSACTION` statements lowered behind active guards,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or

@@ -916,7 +916,9 @@ Required IR concepts:
   field and supported local integer body effects, supporting
   active-guarded ledger `MOVE ... WITH DISCLOSURE` writes, including
   `MAP-OF` entry writes lowered as active-guarded `map.insert(...)`
-  statements, supporting active-guarded disclosed ledger `ADD` /
+  statements, expanding `MOVE CORRESPONDING` into active-guarded local
+  group leaf assignments or active-guarded disclosed ledger group leaf
+  writes, supporting active-guarded disclosed ledger `ADD` /
   `SUBTRACT` updates, including `MAP-OF ... TO INTEGER`
   read-modify-write inserts, and active-guarded `REJECT-TRANSACTION`
   statements, supporting public runtime `IF`, ordinary `EVALUATE`, and
@@ -930,6 +932,7 @@ Required IR concepts:
   is public runtime data and the body has local integer effects or
   ledger `MOVE ... WITH DISCLOSURE` writes, including `MAP-OF` entry
   writes lowered as active-guarded `map.insert(...)` statements,
+  local or disclosed-ledger `MOVE CORRESPONDING` group leaf expansion,
   disclosed ledger `ADD` / `SUBTRACT` updates, including
   `MAP-OF ... TO INTEGER` read-modify-write inserts, or
   `REJECT-TRANSACTION` statements, including public runtime `IF`,

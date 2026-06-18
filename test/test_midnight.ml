@@ -6502,6 +6502,63 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-MAP-ADD-DISCLOSURE.
   assert_not_contains "dynamic varying map add should not assign lookup"
     "balances.lookup(account_key) =" compact
 
+let test_midnight_perform_varying_dynamic_move_corresponding_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-MOVE-CORRESPONDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 WS-SRC.
+   05 ALPHA PIC 9 VALUE 7.
+   05 BETA  PIC 9 VALUE 11.
+   05 GAMMA PIC 9 VALUE 13.
+01 WS-DST.
+   05 ALPHA PIC 9 VALUE 0.
+   05 BETA  PIC 9 VALUE 0.
+   05 OMEGA PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        MOVE CORRESPONDING WS-SRC TO WS-DST
+    END-PERFORM.
+    MOVE ALPHA OF WS-DST TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-MOVE-CORRESPONDING.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_move_corresponding.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM VARYING MOVE CORRESPONDING should lower matching local fields"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic corresponding alpha is active-guarded"
+    "const ws_dst_alpha__1: Uint<64> = (__perform_active_1 ? ws_src_alpha : ws_dst_alpha);"
+    compact;
+  assert_contains "dynamic corresponding beta is active-guarded"
+    "const ws_dst_beta__1: Uint<64> = (__perform_active_1 ? ws_src_beta : ws_dst_beta);"
+    compact;
+  assert_not_contains "non-matching field is not copied"
+    "ws_dst_omega__1" compact
+
 let test_midnight_perform_varying_dynamic_if_body_lowers _ =
   let source =
     {|
@@ -7560,6 +7617,64 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-SUBTRACT-DISCLOSURE.
   assert_contains "dynamic until guarded subtract disclosure"
     "out_value = disclose((out_value - i));" compact
 
+let test_midnight_perform_until_dynamic_move_corresponding_disclosure_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-MOVE-CORRESPONDING-DISCLOSURE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 WS-SRC.
+   05 ALPHA PIC 9 VALUE 7.
+   05 BETA  PIC 9 VALUE 11.
+   05 GAMMA PIC 9 VALUE 13.
+
+LEDGER-STORAGE SECTION.
+01 LEDGER-DST.
+   05 ALPHA PIC 9 VALUE 0.
+   05 BETA  PIC 9 VALUE 0.
+   05 OMEGA PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM UNTIL I > LIMIT
+        MOVE CORRESPONDING WS-SRC TO LEDGER-DST WITH DISCLOSURE
+        ADD 1 TO I
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-MOVE-CORRESPONDING-DISCLOSURE.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_until_dynamic_move_corresponding_disclosure.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM UNTIL MOVE CORRESPONDING WITH DISCLOSURE should lower matching ledger fields"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic corresponding disclosure guard"
+    "if (__perform_active_1) {" compact;
+  assert_contains "dynamic corresponding alpha disclosure"
+    "ledger_dst_alpha = disclose(ws_src_alpha);" compact;
+  assert_contains "dynamic corresponding beta disclosure"
+    "ledger_dst_beta = disclose(ws_src_beta);" compact;
+  assert_not_contains "non-matching ledger field is not disclosed"
+    "ledger_dst_omega = disclose" compact
+
 let test_midnight_perform_until_dynamic_static_exit_lowers _ =
   let source =
     {|
@@ -8601,6 +8716,8 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_map_disclosure_lowers;
          "perform varying dynamic map add disclosure lowers"
          >:: test_midnight_perform_varying_dynamic_map_add_disclosure_lowers;
+         "perform varying dynamic move corresponding lowers"
+         >:: test_midnight_perform_varying_dynamic_move_corresponding_lowers;
          "perform varying dynamic if body lowers"
          >:: test_midnight_perform_varying_dynamic_if_body_lowers;
          "perform varying private if disclosure is diagnostic"
@@ -8643,6 +8760,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_map_disclosure_lowers;
          "perform until dynamic subtract disclosure lowers"
          >:: test_midnight_perform_until_dynamic_subtract_disclosure_lowers;
+         "perform until dynamic move corresponding disclosure lowers"
+         >:: test_midnight_perform_until_dynamic_move_corresponding_disclosure_lowers;
          "perform until dynamic static exit lowers"
          >:: test_midnight_perform_until_dynamic_static_exit_lowers;
          "perform until dynamic runtime exit lowers"
