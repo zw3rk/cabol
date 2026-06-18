@@ -828,6 +828,11 @@ reaches Blaster `Valid` for the same four generated modules, covering
 `FUNCTION DATA-CONSTR-FIELD-BYTES(...)` as script-hash, policy-id,
 token-name, datum-hash, and signer theorem operands, including nested
 hash-function operands.
+The data-field-function fixture is also in the strict smoke list and
+reaches Blaster `Valid` for the same four generated modules, covering
+`FUNCTION DATA-CONSTR-FIELD-DATA(...)`,
+`FUNCTION DATA-CONSTR-FIELD-INT(...)`, and nested
+`FUNCTION DATA-CONSTR-TAG(...)` theorem operands.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics
@@ -1788,12 +1793,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-112 projects, thereby validating one proof-pipeline smoke theorem
+113 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 112 smoke labels for focused Lake runs during proof work.
+the 113 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
