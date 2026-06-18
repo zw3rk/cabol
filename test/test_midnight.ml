@@ -1824,7 +1824,8 @@ END CONTRACT STRING-EXACT-WIDTH.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "string bytes concat"
-    "const joined: Bytes<5> = Bytes[...part_a, ...part_b];" compact;
+    "const joined: Bytes<5> = Bytes[...pad(2, \"AB\"), ...pad(3, \"CDE\")];"
+    compact;
   assert_contains "string result disclosure"
     "out_value = disclose(joined);" compact
 
@@ -1899,11 +1900,11 @@ END CONTRACT STRING-WIDTH-MISMATCH.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
 
-let test_midnight_string_delimiter_operand_is_diagnostic _ =
+let test_midnight_string_static_delimiter_operand_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. STRING-DELIMITER-OPERAND.
+CONTRACT-ID. STRING-STATIC-DELIMITER-OPERAND.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -1911,18 +1912,58 @@ CONFIGURATION SECTION.
 
 DATA DIVISION.
 WORKING-STORAGE SECTION.
-01 PART-A PIC X(2) VALUE "AB".
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 DELIM PIC X(1) VALUE "-".
 01 JOINED PIC X(2).
 
 PROCEDURE DIVISION.
 ENTRY-POINT RUN.
-    STRING PART-A DELIMITED BY "-" INTO JOINED END-STRING.
+    STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING.
     EXIT-CIRCUIT.
 
-END CONTRACT STRING-DELIMITER-OPERAND.
+END CONTRACT STRING-STATIC-DELIMITER-OPERAND.
 |}
   in
-  let program = parse_source ~filename:"string_delimiter_operand.cabol" source in
+  let program =
+    parse_source ~filename:"string_static_delimiter_operand.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static delimiter operand STRING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static delimiter operand string prefix"
+    "const joined: Bytes<2> = pad(2, \"AB\");" compact
+
+let test_midnight_string_runtime_delimiter_operand_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-RUNTIME-DELIMITER-OPERAND.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM.
+    STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-RUNTIME-DELIMITER-OPERAND.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_runtime_delimiter_operand.cabol" source
+  in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-STRING-001" ir.diagnostics
 
@@ -1959,7 +2000,7 @@ END CONTRACT STRING-POINTER-CLAUSE.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "string pointer assigns target"
-    "const joined: Bytes<2> = part_a;" compact;
+    "const joined: Bytes<2> = pad(2, \"AB\");" compact;
   assert_contains "string pointer advances pointer"
     "const ptr__1: Uint<64> = 3;" compact
 
@@ -1998,7 +2039,7 @@ END CONTRACT STRING-POINTER-PARTIAL.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "partial string pointer keeps prefix"
-    "const joined__1: Bytes<4> = Bytes[...pad(2, \"WX\"), ...part_a];"
+    "const joined__1: Bytes<4> = Bytes[...pad(2, \"WX\"), ...pad(2, \"AB\")];"
     compact;
   assert_contains "partial string pointer advances pointer"
     "const ptr__1: Uint<64> = 5;" compact
@@ -2228,11 +2269,11 @@ END CONTRACT UNSTRING-TARGET-COUNT.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-UNSTRING-002" ir.diagnostics
 
-let test_midnight_unstring_dynamic_source_is_diagnostic _ =
+let test_midnight_unstring_static_operands_lower _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. UNSTRING-DYNAMIC-SOURCE.
+CONTRACT-ID. UNSTRING-STATIC-OPERANDS.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -2241,21 +2282,62 @@ CONFIGURATION SECTION.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 DELIM PIC X(1) VALUE "|".
 01 LEFT-PART PIC X(2).
 01 RIGHT-PART PIC X(2).
 
 PROCEDURE DIVISION.
 ENTRY-POINT RUN.
     UNSTRING SOURCE-VALUE
+        DELIMITED BY DELIM
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-STATIC-OPERANDS.
+|}
+  in
+  let program = parse_source ~filename:"unstring_static_operands.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static operand UNSTRING should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static operand unstring first target"
+    "const left_part: Bytes<2> = pad(2, \"AB\");" compact;
+  assert_contains "static operand unstring second target"
+    "const right_part: Bytes<2> = pad(2, \"CD\");" compact
+
+let test_midnight_unstring_runtime_source_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-RUNTIME-SOURCE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 SOURCE-VALUE PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE.
+    UNSTRING SOURCE-VALUE
         DELIMITED BY "|"
         INTO LEFT-PART RIGHT-PART
     END-UNSTRING.
     EXIT-CIRCUIT.
 
-END CONTRACT UNSTRING-DYNAMIC-SOURCE.
+END CONTRACT UNSTRING-RUNTIME-SOURCE.
 |}
   in
-  let program = parse_source ~filename:"unstring_dynamic_source.cabol" source in
+  let program = parse_source ~filename:"unstring_runtime_source.cabol" source in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-UNSTRING-001" ir.diagnostics
 
@@ -3092,8 +3174,10 @@ let suite =
          >:: test_midnight_string_literal_delimiter_lowers;
          "string width mismatch is diagnostic"
          >:: test_midnight_string_width_mismatch_is_diagnostic;
-         "string delimiter operand is diagnostic"
-         >:: test_midnight_string_delimiter_operand_is_diagnostic;
+         "string static delimiter operand lowers"
+         >:: test_midnight_string_static_delimiter_operand_lowers;
+         "string runtime delimiter operand is diagnostic"
+         >:: test_midnight_string_runtime_delimiter_operand_is_diagnostic;
          "string pointer clause lowers"
          >:: test_midnight_string_pointer_clause_lowers;
          "string pointer partial static target lowers"
@@ -3111,8 +3195,10 @@ let suite =
          >:: test_midnight_unstring_literal_width_mismatch_is_diagnostic;
          "unstring target count mismatch is diagnostic"
          >:: test_midnight_unstring_target_count_mismatch_is_diagnostic;
-         "unstring dynamic source is diagnostic"
-         >:: test_midnight_unstring_dynamic_source_is_diagnostic;
+         "unstring static operands lower"
+         >:: test_midnight_unstring_static_operands_lower;
+         "unstring runtime source is diagnostic"
+         >:: test_midnight_unstring_runtime_source_is_diagnostic;
          "search static occurs lowers"
          >:: test_midnight_search_static_occurs_lowers;
          "search static table value lowers"

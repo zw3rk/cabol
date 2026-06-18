@@ -639,10 +639,11 @@ Required IR concepts:
   is statically decidable during loop unrolling;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
-- exact-width `STRING` literal source / literal delimiter forms where
-  the resulting prefix width is known at compile time;
-- exact-width `UNSTRING` literal source / one literal delimiter forms
-  where all split pieces and target widths are known at compile time;
+- exact-width `STRING` static byte source / static byte delimiter forms
+  where the resulting prefix width is known at compile time;
+- exact-width `UNSTRING` static byte source / one static byte delimiter
+  forms where all split pieces and target widths are known at compile
+  time;
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` forms
   where target, needle/search, and replacement values are known at
   compile time from local working storage or exact literal moves, and
@@ -884,17 +885,17 @@ Backend tests:
   the current static loop and drops subsequent statements / iterations,
   while dynamic nested exit control remains a diagnostic;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
-  byte-vector construction, literal source / literal delimiter forms
+  byte-vector construction, exact static byte source / delimiter forms
   lower after compile-time prefix extraction, static `STRING POINTER`
   clauses lower when the pointer has a static positive numeric
   `WORKING-STORAGE` value and partial writes can preserve a static
-  target prefix/suffix, and runtime delimiter operands, dynamic pointer
+  target prefix/suffix, and dynamic delimiter operands, dynamic pointer
   forms, width mismatches, non-byte sources, and direct ledger targets
   are rejected
   without disclosure semantics;
-- exact-width `UNSTRING` lowers literal source / one literal delimiter
-  forms into local byte assignments, and rejects runtime scans, target
-  count mismatches, width mismatches, non-byte targets, and direct
+- exact-width `UNSTRING` lowers exact static byte source / one static
+  byte delimiter forms into local byte assignments, and rejects runtime
+  scans, target count mismatches, width mismatches, non-byte targets, and direct
   ledger targets without disclosure semantics;
 - static fixed-byte `INSPECT TALLYING` lowers to a checked counter
   assignment, static fixed-byte `INSPECT REPLACING` lowers to a checked

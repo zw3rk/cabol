@@ -1099,7 +1099,7 @@ let string_width_diagnostic loc target_name expected actual =
 
 let unstring_static_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-UNSTRING-001"
-    "UNSTRING under MIDNIGHT-ZKIR-V1 currently lowers only literal sources with exactly one non-empty literal delimiter; runtime delimiter scans remain unsupported."
+    "UNSTRING under MIDNIGHT-ZKIR-V1 currently lowers only exact static byte sources with exactly one non-empty static byte delimiter; runtime delimiter scans remain unsupported."
 
 let unstring_target_count_diagnostic loc expected actual =
   diagnostic Error loc "MIDNIGHT-UNSTRING-002"
@@ -1855,15 +1855,6 @@ let split_literal_string source delimiter =
     in
     loop [] 0
 
-let literal_string_piece source delimiter =
-  match (source, delimiter) with
-  | OpLiteral lit, None | OpLiteral lit, Some DelimitedSize -> Some lit
-  | OpLiteral lit, Some (DelimitedBy (OpLiteral delimiter)) -> (
-      match find_substring lit delimiter with
-      | Some idx -> Some (String.sub lit 0 idx)
-      | None -> Some lit)
-  | _ -> None
-
 let compact_of_string_piece declarations op width lit =
   match lit with
   | Some lit ->
@@ -1903,6 +1894,32 @@ let collect_options options =
   loop [] options
 
 let static_literal_of_operand = static_literal_of_operand_now
+
+let static_string_piece env declarations source delimiter =
+  match delimiter with
+  | None | Some DelimitedSize -> static_literal_of_operand env declarations source
+  | Some (DelimitedBy delimiter) -> (
+      match
+        ( static_literal_of_operand env declarations source,
+          static_literal_of_operand env declarations delimiter )
+      with
+      | Some source_lit, Some delimiter_lit -> (
+          match find_substring source_lit delimiter_lit with
+          | Some idx -> Some (String.sub source_lit 0 idx)
+          | None -> Some source_lit)
+      | _ -> None)
+
+let static_unstring_pieces env declarations source delimiters =
+  match delimiters with
+  | [ delimiter ] -> (
+      match
+        ( static_literal_of_operand env declarations source,
+          static_literal_of_operand env declarations delimiter )
+      with
+      | Some source_lit, Some delimiter_lit ->
+          split_literal_string source_lit delimiter_lit
+      | _ -> None)
+  | _ -> None
 
 let static_exact_bytes_of_identifier env declarations loc name =
   match find_decl declarations name with
@@ -2017,7 +2034,7 @@ let show_string_statement sources target =
     target
 
 let lower_string_piece env declarations loc (op, delimiter) =
-  let literal_piece = literal_string_piece op delimiter in
+  let literal_piece = static_string_piece env declarations op delimiter in
   let delimiter_diags =
     match (delimiter, literal_piece) with
     | None, _ | Some DelimitedSize, _ -> []
@@ -2280,10 +2297,7 @@ let lower_unstring_statement env declarations loc
     @ List.concat_map (validate_operand_intrinsics loc) delimiters
   in
   let pieces =
-    match (source, delimiters) with
-    | OpLiteral source_lit, [ OpLiteral delimiter ] ->
-        split_literal_string source_lit delimiter
-    | _ -> None
+    static_unstring_pieces env declarations source delimiters
   in
   match pieces with
   | None ->

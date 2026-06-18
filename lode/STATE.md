@@ -93,18 +93,18 @@ loop body. Nested `EXIT PERFORM` inside an `IF` is also supported when
 the branch condition is statically decidable during unrolling; dynamic
 nested exits remain diagnostics until the Midnight IR has an explicit
 break/flag representation.
-Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and literal
-source / literal delimiter forms where the compiler can compute the
-result width statically. Static `STRING POINTER` clauses now lower for
-fixed-width strings when the pointer is a positive numeric
+Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and exact
+static byte source / delimiter operands where the compiler can compute
+the result width statically. Static `STRING POINTER` clauses now lower
+for fixed-width strings when the pointer is a positive numeric
 `WORKING-STORAGE` item with a static value; full overwrites do not need
 the target's prior value, while partial pointer writes require an exact
 static target byte value so the compiler can preserve prefix/suffix
-bytes. Runtime delimiter scans and dynamic/non-static pointer forms
+bytes. Dynamic delimiter scans and dynamic/non-static pointer forms
 remain diagnostics.
-`UNSTRING` lowers the same conservative static subset: literal source,
-one non-empty literal delimiter, exact target count, and exact
-fixed-byte target widths.
+`UNSTRING` lowers the same conservative static subset: exact static
+byte source / one non-empty static byte delimiter, exact target count,
+and exact fixed-byte target widths.
 `INSPECT` now lowers a conservative static fixed-byte subset:
 `INSPECT target TALLYING counter FOR [ALL] needle` counts
 non-overlapping occurrences when both target and needle are statically
@@ -156,7 +156,7 @@ Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 runtime/list/asset `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
-`GOBACK RETURNING`, runtime `STRING` delimiter operands and
+`GOBACK RETURNING`, dynamic `STRING` delimiter operands and
 dynamic/non-static pointer forms, runtime or non-exact `UNSTRING`,
 per-element or dynamic table-value array modeling for `SEARCH`, and
 nested or dynamic-loop `EXIT PERFORM` with non-static exit control.
