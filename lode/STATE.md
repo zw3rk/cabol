@@ -81,6 +81,10 @@ matching grouped leaf fields into ordinary checked assignments, with
 qualified Compact names when duplicate leaf names would collide. Simple
 paragraph `PERFORM` and `PERFORM A THRU B` inline named paragraphs into
 the entry circuit, with diagnostics for missing paragraphs and cycles.
+Statically bounded integer `PERFORM VARYING` loops are unrolled in the
+Midnight IR when `FROM`, `BY`, and `UNTIL` can be evaluated at compile
+time; non-static or non-terminating forms remain diagnostics rather than
+emitting an underspecified Compact loop.
 Bare `GOBACK` / `GO-BACK` is accepted as the same empty successful
 circuit completion as `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a
 target diagnostic because Midnight entry circuits do not yet have a
@@ -99,12 +103,12 @@ does not desugar to `PIC 9(78)`, and the mixed
 reserved until explicit bytes-to-field conversion semantics exist.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
-than silent miscompiles: loop-style `PERFORM VARYING`, `PERFORM UNTIL`,
-and map `PERFORM VARYING ... IN`, `EVALUATE MATCHING`, `INSPECT`,
-Cardano `VALIDATE` / `ASSERT`, `GOBACK RETURNING`, `STRING` delimiter
-operands and pointer forms, `UNSTRING`, `SEARCH`, and `EXIT PERFORM`.
-Direct raw-ZKIR emission remains deferred behind Compact-generated
-reference artifacts.
+than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
+`PERFORM UNTIL`, map `PERFORM VARYING ... IN`, `EVALUATE MATCHING`,
+`INSPECT`, Cardano `VALIDATE` / `ASSERT`, `GOBACK RETURNING`, `STRING`
+delimiter operands and pointer forms, `UNSTRING`, `SEARCH`, and
+`EXIT PERFORM`. Direct raw-ZKIR emission remains deferred behind
+Compact-generated reference artifacts.
 
 
 ## Feature Status Legend

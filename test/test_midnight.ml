@@ -1447,6 +1447,141 @@ END CONTRACT STRING-WITNESS-TAINT.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PRIVACY-001" ir.diagnostics
 
+let test_midnight_perform_varying_static_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-STATIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+        ADD I TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-STATIC.
+|}
+  in
+  let program = parse_source ~filename:"perform_varying_static.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static PERFORM VARYING should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first loop index" "const i__1: Uint<64> = 1;" compact;
+  assert_contains "first total update"
+    "const total__1: Uint<64> = (total + i__1);" compact;
+  assert_contains "second loop index" "const i__2: Uint<64> = 2;" compact;
+  assert_contains "second total update"
+    "const total__2: Uint<64> = (total__1 + i__2);" compact;
+  assert_contains "third loop index" "const i__3: Uint<64> = 3;" compact;
+  assert_contains "third total update"
+    "const total__3: Uint<64> = (total__2 + i__3);" compact;
+  assert_contains "loop result disclosure"
+    "out_value = disclose(total__3);" compact
+
+let test_midnight_perform_varying_dynamic_until_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-UNTIL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        ADD I TO TOTAL
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-UNTIL.
+|}
+  in
+  let program = parse_source ~filename:"perform_varying_dynamic_until.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics
+
+let test_midnight_perform_varying_zero_step_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-ZERO-STEP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING I FROM 1 BY 0 UNTIL I > 3
+        CONTINUE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-ZERO-STEP.
+|}
+  in
+  let program = parse_source ~filename:"perform_varying_zero_step.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics
+
+let test_midnight_perform_varying_unroll_limit_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-UNROLL-LIMIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I < 0
+        CONTINUE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-UNROLL-LIMIT.
+|}
+  in
+  let program = parse_source ~filename:"perform_varying_unroll_limit.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-005" ir.diagnostics
+
 let suite =
   "Midnight backend"
   >::: [
@@ -1530,6 +1665,14 @@ let suite =
          >:: test_midnight_string_to_ledger_requires_disclosure;
          "string propagates witness taint"
          >:: test_midnight_string_propagates_witness_taint;
+         "perform varying static lowers"
+         >:: test_midnight_perform_varying_static_lowers;
+         "perform varying dynamic until is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_until_is_diagnostic;
+         "perform varying zero step is diagnostic"
+         >:: test_midnight_perform_varying_zero_step_is_diagnostic;
+         "perform varying unroll limit is diagnostic"
+         >:: test_midnight_perform_varying_unroll_limit_is_diagnostic;
        ]
 
 let () = run_test_tt_main suite

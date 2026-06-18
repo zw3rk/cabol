@@ -566,6 +566,8 @@ Required IR concepts:
 - `EVALUATE` / `WHEN` value, range, and condition branches;
 - simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
   missing-target and cycle diagnostics;
+- statically bounded integer `PERFORM VARYING` unrolling when `FROM`,
+  `BY`, and `UNTIL` are compile-time evaluable;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
 - disclosure assignments;
@@ -581,8 +583,9 @@ The IR validation pass must reject:
 - witness-tainted control flow that guards public ledger writes;
 - `DISPLAY` or reject reason built from private-tainted data;
 - unbounded loops;
-- loop-style `PERFORM` forms until Compact loop semantics and exit
-  behavior are specified;
+- dynamic or non-statically-bounded loop-style `PERFORM` forms until
+  Compact loop/state-threading semantics and exit behavior are
+  specified;
 - dynamic ledger field selection;
 - Cardano-only builtins;
 - unsupported cryptographic operations;
@@ -780,6 +783,9 @@ Backend tests:
   targets without explicit disclosure semantics;
 - `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
   Compact `if` statements;
+- statically bounded integer `PERFORM VARYING` loops unroll to checked
+  assignments and body statements, reject non-static bounds, reject zero
+  steps, and stop at an explicit unroll limit;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, rejects width mismatch, rejects delimiter
   operands, rejects non-byte sources, and rejects direct ledger targets

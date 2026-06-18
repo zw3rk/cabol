@@ -956,6 +956,18 @@ let perform_thru_order_diagnostic loc from_para to_para =
        "PERFORM %s THRU %s cannot be lowered because %s appears after %s."
        from_para to_para from_para to_para)
 
+let perform_static_varying_diagnostic loc reason =
+  diagnostic Error loc "MIDNIGHT-PERFORM-004"
+    (Printf.sprintf
+       "PERFORM VARYING under MIDNIGHT-ZKIR-V1 must be statically bounded for unrolling: %s."
+       reason)
+
+let perform_unroll_limit_diagnostic loc limit =
+  diagnostic Error loc "MIDNIGHT-PERFORM-005"
+    (Printf.sprintf
+       "PERFORM VARYING did not reach its UNTIL condition within %d unrolled iterations."
+       limit)
+
 let move_corresponding_group_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
     (Printf.sprintf
@@ -1100,6 +1112,124 @@ let private_control_diagnostics declarations loc condition_private lowered =
   if condition_private && List.exists (statement_writes_ledger declarations) lowered
   then [ private_control_ledger_diagnostic loc ]
   else []
+
+let integer_value_of_decl (decl : declaration) =
+  match decl.value with
+  | Some (OpInteger n) -> Some n
+  | Some (OpLiteral lit) -> int_of_string_opt lit
+  | _ -> None
+
+let int_binding bindings name =
+  let key = normalized_name name in
+  List.assoc_opt key bindings
+
+let int_of_operand declarations bindings = function
+  | OpInteger n -> Some n
+  | OpLiteral lit -> int_of_string_opt lit
+  | OpIdentifier id -> (
+      match int_binding bindings id with
+      | Some n -> Some n
+      | None -> (
+          match find_decl declarations id with
+          | Some decl -> integer_value_of_decl decl
+          | None -> None))
+  | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ | OpBool _ | OpFunctionCall _ ->
+      None
+
+let rec int_of_arithmetic declarations bindings = function
+  | AEOperand op -> int_of_operand declarations bindings op
+  | AEBinary (left, op, right) -> (
+      match
+        ( int_of_arithmetic declarations bindings left.node,
+          int_of_arithmetic declarations bindings right.node )
+      with
+      | Some l, Some r -> (
+          match op with
+          | Add -> Some (l + r)
+          | Subtract -> Some (l - r)
+          | Multiply -> Some (l * r)
+          | Divide when r <> 0 -> Some (l / r)
+          | Divide -> None)
+      | _ -> None)
+  | AELengthOf _ -> None
+
+let compare_int op left right =
+  match op with
+  | Equal -> left = right
+  | NotEqual -> left <> right
+  | LessThan -> left < right
+  | NotLessThan -> left >= right
+  | GreaterThan -> left > right
+  | NotGreaterThan -> left <= right
+
+let rec bool_of_condition declarations bindings condition =
+  match condition.node with
+  | CondCompare (left, op, right) -> (
+      match
+        ( int_of_arithmetic declarations bindings left.node,
+          int_of_arithmetic declarations bindings right.node )
+      with
+      | Some l, Some r -> Some (compare_int op l r)
+      | _ -> None)
+  | CondNot c -> Option.map not (bool_of_condition declarations bindings c)
+  | CondAnd (a, b) -> (
+      match
+        ( bool_of_condition declarations bindings a,
+          bool_of_condition declarations bindings b )
+      with
+      | Some l, Some r -> Some (l && r)
+      | _ -> None)
+  | CondOr (a, b) -> (
+      match
+        ( bool_of_condition declarations bindings a,
+          bool_of_condition declarations bindings b )
+      with
+      | Some l, Some r -> Some (l || r)
+      | _ -> None)
+  | CondTrue -> Some true
+  | CondFalse -> Some false
+  | CondIdentifier _ | CondQualified _ | CondContains _ | CondContainsOp _
+  | CondIn _ ->
+      None
+
+let max_perform_unroll = 512
+
+type perform_varying_plan =
+  | PerformValues of int list
+  | PerformDiagnostics of diagnostic list
+
+let perform_varying_values declarations loc varying from by until =
+  match
+    ( int_of_operand declarations [] from.node,
+      int_of_operand declarations [] by.node )
+  with
+  | None, _ ->
+      PerformDiagnostics
+        [ perform_static_varying_diagnostic loc "FROM value is not a static integer" ]
+  | _, None ->
+      PerformDiagnostics
+        [ perform_static_varying_diagnostic loc "BY value is not a static integer" ]
+  | Some _start, Some 0 ->
+      PerformDiagnostics
+        [ perform_static_varying_diagnostic loc "BY value must not be zero" ]
+  | Some start, Some step ->
+      let rec loop acc current remaining =
+        let bindings = [ (normalized_name varying, current) ] in
+        match bool_of_condition declarations bindings until with
+        | None ->
+            PerformDiagnostics
+              [
+                perform_static_varying_diagnostic loc
+                  "UNTIL condition is not a static integer comparison over the varying identifier";
+              ]
+        | Some true -> PerformValues (List.rev acc)
+        | Some false when remaining = 0 ->
+            PerformDiagnostics
+              [ perform_unroll_limit_diagnostic loc max_perform_unroll ]
+        | Some false -> loop (current :: acc) (current + step) (remaining - 1)
+      in
+      loop [] start max_perform_unroll
 
 let evaluate_subject_operand expr =
   match String.uppercase_ascii expr with
@@ -1557,9 +1687,34 @@ and lower_perform env declarations conditions paragraphs active loc = function
         lower_perform_bodies env declarations conditions paragraphs active loc bodies
       in
       (stmts, diags @ body_diags)
-  | PerformVarying _ -> ([], [ unsupported loc "PERFORM VARYING" ])
+  | PerformVarying { varying; from; by; until; body } ->
+      lower_perform_varying env declarations conditions paragraphs active loc
+        varying from by until body
   | PerformUntil _ -> ([], [ unsupported loc "PERFORM UNTIL" ])
   | PerformVaryingMap _ -> ([], [ unsupported loc "PERFORM VARYING IN MAP" ])
+
+and lower_perform_varying env declarations conditions paragraphs active loc varying from by until body =
+  let static_diags =
+    validate_operand_intrinsics from.loc from.node
+    @ validate_operand_intrinsics by.loc by.node
+    @ validate_condition_intrinsics until
+  in
+  match perform_varying_values declarations loc varying from by until with
+  | PerformDiagnostics diags -> ([], static_diags @ diags)
+  | PerformValues values ->
+      values
+      |> List.fold_left
+           (fun (acc_stmts, acc_diags) current ->
+             let set_stmts, set_diags =
+               lower_assignment env declarations loc (OpInteger current)
+                 (OpIdentifier varying) false
+             in
+             let body_stmts, body_diags =
+               lower_statements env declarations conditions paragraphs active body
+             in
+             ( acc_stmts @ set_stmts @ body_stmts,
+               acc_diags @ set_diags @ body_diags ))
+           ([], static_diags)
 
 and lower_perform_paragraph env declarations conditions paragraphs active loc name =
   if paragraph_is_active active name then

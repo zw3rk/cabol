@@ -85,7 +85,7 @@ The first generated subset should be deliberately small:
   add up to the target width;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
-- statically bounded `PERFORM`;
+- statically bounded integer `PERFORM VARYING`;
 - explicit success or rejection.
 
 Excluded from the first generated subset:
@@ -184,6 +184,8 @@ Invalid generators should deliberately produce:
   declaration;
 - `STRING` width mismatches, non-byte sources, direct ledger targets, or
   `DELIMITED BY operand` forms under `MIDNIGHT-ZKIR-V1`;
+- dynamic or non-terminating `PERFORM VARYING` forms under
+  `MIDNIGHT-ZKIR-V1`;
 - witness-tainted values moved to ledger state without disclosure;
 - witness-tainted `IF` or `EVALUATE` conditions that guard ledger writes;
 - `DISPLAY` of witness-tainted values;
