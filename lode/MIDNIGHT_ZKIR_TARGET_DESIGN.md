@@ -1114,14 +1114,16 @@ Backend tests:
   pointer writes, width mismatches, non-byte sources, and direct ledger
   targets are rejected without disclosure semantics;
 - exact-width `UNSTRING` lowers exact static byte source / one static
-  byte delimiter forms into local byte assignments, supports static
-  `WITH POINTER` start/update and `TALLYING` field-count updates for
-  local numeric counters where pointer values are known from
-  declarations or prior static local integer assignments from `MOVE`,
-  `COMPUTE`, `ADD`, or `SUBTRACT`, and rejects runtime scans, target
-  count mismatches, width mismatches, non-byte targets,
-  runtime/nonlocal pointer/counter fields, and direct ledger targets
-  without disclosure semantics;
+  byte delimiter forms into local byte assignments and lowers runtime
+  fixed-byte source or delimiter scans by asserting the delimiter
+  positions implied by fixed target widths before assigning bounded
+  slices, supports static `WITH POINTER` start/update and `TALLYING`
+  field-count updates for local numeric counters where pointer values
+  are known from declarations or prior static local integer assignments
+  from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`, and rejects target
+  count mismatches, width mismatches, non-byte targets, non-exact or
+  unknown-width runtime scans, runtime/nonlocal pointer/counter fields,
+  and direct ledger targets without disclosure semantics;
 - fixed-byte `INSPECT TALLYING` lowers to a checked counter assignment,
   folding to a literal when target and needle are statically known and
   otherwise rendering bounded `slice<N>(target, index)` tests for

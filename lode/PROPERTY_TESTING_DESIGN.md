@@ -108,6 +108,10 @@ The first generated subset should be deliberately small:
   `WORKING-STORAGE` fields whose pointer values are declaration-time or
   assigned from prior static local `MOVE`, `COMPUTE`, `ADD`, or
   `SUBTRACT` statements;
+- runtime fixed-width `UNSTRING` forms with one fixed non-empty
+  delimiter where target widths exactly determine every delimiter
+  position, including static `WITH POINTER` and local numeric
+  `TALLYING` clauses;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
 - `EVALUATE MATCHING` over raw Data with integer, bytes, and raw-Data
@@ -266,9 +270,10 @@ Invalid generators should deliberately produce:
   forms, unknown-width delimiter scans, and partial runtime/non-static
   pointer writes whose target has no current local byte value under
   `MIDNIGHT-ZKIR-V1`;
-- `UNSTRING` runtime scans, target-count mismatches, width mismatches,
-  non-byte targets, runtime/nonlocal pointer or tallying fields, or
-  direct ledger targets under `MIDNIGHT-ZKIR-V1`;
+- `UNSTRING` target-count mismatches, width mismatches, non-byte
+  targets, non-exact or unknown-width runtime scans, runtime/nonlocal
+  pointer or tallying fields, or direct ledger targets under
+  `MIDNIGHT-ZKIR-V1`;
 - list/asset `INSPECT` forms, unknown-width or non-byte `INSPECT`
   targets/needles/search/replacement operands, and
   `INSPECT REPLACING` forms that would change target width under

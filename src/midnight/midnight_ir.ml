@@ -3110,6 +3110,316 @@ let static_unstring_plan env declarations loc source delimiters unstring_pointer
       | _ -> (None, []))
   | _ -> (None, [])
 
+let fixed_bytes_width_of_operand declarations = function
+  | OpLiteral lit -> Some (String.length lit)
+  | op -> (
+      match kind_of_operand declarations op with
+      | KindBytes (Some width) -> Some width
+      | KindBytes None | KindUint | KindField | KindBool | KindUnknown -> None)
+
+let delimiter_match_expr source_expr delimiter_expr delimiter_width offset =
+  Printf.sprintf "(slice<%d>(%s, %d) == %s)" delimiter_width
+    source_expr.compact offset delimiter_expr.compact
+
+let rec int_range from_value to_value =
+  if from_value > to_value then [] else from_value :: int_range (from_value + 1) to_value
+
+let or_compact tests =
+  match tests with
+  | [] -> "false"
+  | [ test ] -> test
+  | _ -> Printf.sprintf "(%s)" (String.concat " || " tests)
+
+let runtime_slice_expression source_expr offset width =
+  expression
+    (Printf.sprintf "slice<%d>(%s, %d)" width source_expr.source offset)
+    (Printf.sprintf "slice<%d>(%s, %d)" width source_expr.compact offset)
+
+let runtime_unstring_size_diagnostic loc source_width expected_width target_count =
+  diagnostic Error loc "MIDNIGHT-SIZE-001"
+    (Printf.sprintf
+       "UNSTRING fixed-width runtime split requires %d source bytes after any pointer offset, but the %d targets and delimiters require exactly %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
+       source_width target_count expected_width)
+
+let target_width_for_unstring declarations loc target =
+  let target_operand = OpIdentifier target in
+  let target_decl = decl_of_operand declarations target_operand in
+  let target_width =
+    match target_decl with
+    | Some decl -> bytes_width decl.value_type.compact_type
+    | None -> None
+  in
+  let diagnostics =
+    match (target_decl, target_width) with
+    | Some _, Some _ -> []
+    | Some decl, None ->
+        [ unstring_target_type_diagnostic loc target decl.value_type.compact_type ]
+    | None, _ -> []
+  in
+  let disclosure_diags = disclosure_diagnostics loc target_decl false in
+  (target_decl, target_width, diagnostics @ disclosure_diags)
+
+let runtime_unstring_required_delimiters source_expr delimiter_expr delimiter_width
+    source_offset target_widths =
+  let rec loop acc current_offset = function
+    | [] | [ _ ] -> List.rev acc
+    | width :: rest ->
+        let delimiter_offset = current_offset + width in
+        let match_expr =
+          delimiter_match_expr source_expr delimiter_expr delimiter_width
+            delimiter_offset
+        in
+        loop
+          ((delimiter_offset, match_expr) :: acc)
+          (delimiter_offset + delimiter_width)
+          rest
+  in
+  loop [] source_offset target_widths
+
+let runtime_unstring_forbidden_delimiter_tests source_expr delimiter_expr
+    delimiter_width source_width source_offset target_widths =
+  let match_at offset =
+    delimiter_match_expr source_expr delimiter_expr delimiter_width offset
+  in
+  let valid_last_start = source_width - delimiter_width in
+  let rec loop acc current_offset = function
+    | [] -> List.rev acc
+    | [ width ] ->
+        let piece_end = current_offset + width in
+        let last_start = min valid_last_start (piece_end - 1) in
+        let tests =
+          int_range current_offset last_start |> List.map match_at
+        in
+        List.rev_append tests acc |> List.rev
+    | width :: rest ->
+        let delimiter_offset = current_offset + width in
+        let last_start = min valid_last_start (delimiter_offset - 1) in
+        let tests =
+          int_range current_offset last_start |> List.map match_at
+        in
+        loop (List.rev_append tests acc)
+          (delimiter_offset + delimiter_width)
+          rest
+  in
+  loop [] source_offset target_widths
+
+let runtime_unstring_guard loc source_expr delimiter_expr delimiter delimiter_width
+    source_width source_offset target_widths =
+  let required =
+    runtime_unstring_required_delimiters source_expr delimiter_expr
+      delimiter_width source_offset target_widths
+  in
+  let missing_required =
+    required
+    |> List.map (fun (_offset, expr) -> Printf.sprintf "!(%s)" expr)
+  in
+  let forbidden =
+    runtime_unstring_forbidden_delimiter_tests source_expr delimiter_expr
+      delimiter_width source_width source_offset target_widths
+  in
+  let invalid = missing_required @ forbidden |> or_compact in
+  if String.equal invalid "false" then []
+  else
+    [
+      If
+        {
+          condition =
+            expression
+              (Printf.sprintf "UNSTRING delimiter %s check"
+                 (Cabol_common.Ast_pp.show_operand delimiter))
+              invalid;
+          then_body =
+            [
+              Reject
+                {
+                  code = "UNSTRING-DELIMITER-RANGE";
+                  reason =
+                    Some
+                      (Printf.sprintf
+                         "UNSTRING delimiter %s must split the source into the declared fixed-width targets"
+                         (Cabol_common.Ast_pp.show_operand delimiter));
+                  loc;
+                };
+            ];
+          else_body = [];
+          loc;
+        };
+    ]
+
+let runtime_unstring_target_exprs source_expr source_offset delimiter_width
+    target_widths =
+  let rec loop acc current_offset = function
+    | [] -> List.rev acc
+    | width :: rest ->
+        let expr = runtime_slice_expression source_expr current_offset width in
+        let next_offset = current_offset + width + delimiter_width in
+        loop (expr :: acc) next_offset rest
+  in
+  loop [] source_offset target_widths
+
+let lower_runtime_unstring_statement env declarations loc
+    { source; delimiters; targets; unstring_pointer; tallying } =
+  match delimiters with
+  | [ delimiter ] ->
+    if
+      static_unstring_plan env declarations loc source delimiters
+        unstring_pointer
+      |> fst |> Option.is_some
+    then None
+    else (
+      let source_width = fixed_bytes_width_of_operand declarations source in
+      let delimiter_width = fixed_bytes_width_of_operand declarations delimiter in
+      let intrinsic_diags =
+        validate_operand_intrinsics loc source
+        @ validate_operand_maps declarations loc source
+        @ validate_operand_static_occurs_access env declarations loc source
+        @ validate_operand_intrinsics loc delimiter
+        @ validate_operand_maps declarations loc delimiter
+        @ validate_operand_static_occurs_access env declarations loc delimiter
+      in
+      let width_diags =
+        (match source_width with
+        | Some _ -> []
+        | None -> [ unstring_static_diagnostic loc ])
+        @
+        match delimiter_width with
+        | Some width when width > 0 -> []
+        | Some _ | None -> [ unstring_static_diagnostic loc ]
+      in
+      match (source_width, delimiter_width) with
+      | Some source_width, Some delimiter_width ->
+        if delimiter_width <= 0 then
+          Some ([], intrinsic_diags @ width_diags)
+        else
+          let pointer_start, pointer_diags =
+            match unstring_pointer with
+            | None -> (Some 1, [])
+            | Some pointer_name ->
+                validate_unstring_pointer env declarations loc source_width
+                  pointer_name
+          in
+          let target_results =
+            targets
+            |> List.map (fun target ->
+                 let decl, width, diags =
+                   target_width_for_unstring declarations loc target
+                 in
+                 (target, decl, width, diags))
+          in
+          let target_diags =
+            target_results
+            |> List.concat_map (fun (_target, _decl, _width, diags) -> diags)
+          in
+          let target_widths =
+            target_results
+            |> List.map (fun (_target, _decl, width, _diags) -> width)
+            |> collect_options
+          in
+          let size_diags =
+            match (pointer_start, target_widths) with
+            | Some start, Some widths ->
+                let source_suffix_width = source_width - (start - 1) in
+                let expected_width =
+                  List.fold_left ( + ) 0 widths
+                  + (List.length widths - 1) * delimiter_width
+                in
+                if source_suffix_width = expected_width then []
+                else
+                  [
+                    runtime_unstring_size_diagnostic loc source_suffix_width
+                      expected_width (List.length widths);
+                  ]
+            | _ -> []
+          in
+          let tallying_decl, tallying_diags =
+            match tallying with
+            | Some counter -> validate_unstring_tallying declarations loc counter
+            | None -> (None, [])
+          in
+          let diagnostics =
+            intrinsic_diags @ width_diags @ pointer_diags @ target_diags
+            @ size_diags @ tallying_diags
+          in
+          if diagnostics <> [] then Some ([], diagnostics)
+          else (
+            match (pointer_start, target_widths) with
+            | Some start, Some widths ->
+                let source_offset = start - 1 in
+                let source_expr =
+                  expression_of_operand_with_type declarations
+                    (Printf.sprintf "Bytes<%d>" source_width)
+                    source
+                in
+                let delimiter_expr =
+                  expression_of_operand_with_type declarations
+                    (Printf.sprintf "Bytes<%d>" delimiter_width)
+                    delimiter
+                in
+                let target_exprs =
+                  runtime_unstring_target_exprs source_expr source_offset
+                    delimiter_width widths
+                in
+                let source_private =
+                  operand_is_private env declarations source
+                  || operand_is_private env declarations delimiter
+                in
+                let target_stmts =
+                  List.combine target_results target_exprs
+                  |> List.map
+                       (fun ((target, target_decl, _width, _diags), expr) ->
+                      mark_assignment_privacy env source_private target_decl;
+                      Assign
+                        {
+                          target =
+                            expression_of_operand declarations
+                              (OpIdentifier target);
+                          source = expr;
+                          disclosure = false;
+                          loc;
+                        })
+                in
+                let pointer_stmts, pointer_diags =
+                  match unstring_pointer with
+                  | Some pointer_name ->
+                      lower_assignment env declarations loc
+                        (OpInteger (source_width + 1))
+                        (OpIdentifier pointer_name) false
+                  | None -> ([], [])
+                in
+                let tallying_stmts =
+                  match tallying with
+                  | Some counter ->
+                      mark_assignment_privacy env source_private tallying_decl;
+                      install_static_integer_assignment_now env tallying_decl
+                        (Some (List.length widths));
+                      [
+                        Assign
+                          {
+                            target =
+                              expression_of_operand declarations
+                                (OpIdentifier counter);
+                            source =
+                              expression_of_operand declarations
+                                (OpInteger (List.length widths));
+                            disclosure = false;
+                            loc;
+                          };
+                      ]
+                  | None -> []
+                in
+                let assign_diags = pointer_diags in
+                if assign_diags <> [] then Some ([], assign_diags)
+                else
+                  Some
+                    ( runtime_unstring_guard loc source_expr delimiter_expr
+                        delimiter delimiter_width source_width source_offset widths
+                      @ target_stmts @ pointer_stmts @ tallying_stmts,
+                      [] )
+            | _ -> Some ([], []))
+      | None, _ | _, None ->
+          Some ([], intrinsic_diags @ width_diags))
+  | _ -> None
+
 let static_exact_bytes_of_identifier env declarations loc name =
   match find_decl declarations name with
   | None ->
@@ -3251,11 +3561,6 @@ let runtime_byte_piece expr width =
     piece_private = false;
     piece_literal = None;
   }
-
-let runtime_slice_expression source_expr offset width =
-  expression
-    (Printf.sprintf "slice<%d>(%s, %d)" width source_expr.source offset)
-    (Printf.sprintf "slice<%d>(%s, %d)" width source_expr.compact offset)
 
 let runtime_concat_expression source pieces =
   string_concat_expression source
@@ -3522,13 +3827,6 @@ let lower_string_piece env declarations loc (op, delimiter) =
   in
   (piece, intrinsic_diags @ delimiter_diags @ width_diags)
 
-let fixed_bytes_width_of_operand declarations = function
-  | OpLiteral lit -> Some (String.length lit)
-  | op -> (
-      match kind_of_operand declarations op with
-      | KindBytes (Some width) -> Some width
-      | KindBytes None | KindUint | KindField | KindBool | KindUnknown -> None)
-
 let bounded_string_delimiter_impossible loc target_name target_width source_width
     delimiter_width delimiter =
   diagnostic Error loc "MIDNIGHT-SIZE-001"
@@ -3536,19 +3834,6 @@ let bounded_string_delimiter_impossible loc target_name target_width source_widt
        "STRING DELIMITED BY %s cannot produce exactly %d bytes for %s from a %d-byte source and %d-byte delimiter. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
        (Cabol_common.Ast_pp.show_operand delimiter)
        target_width target_name source_width delimiter_width)
-
-let delimiter_match_expr source_expr delimiter_expr delimiter_width offset =
-  Printf.sprintf "(slice<%d>(%s, %d) == %s)" delimiter_width
-    source_expr.compact offset delimiter_expr.compact
-
-let rec int_range from_value to_value =
-  if from_value > to_value then [] else from_value :: int_range (from_value + 1) to_value
-
-let or_compact tests =
-  match tests with
-  | [] -> "false"
-  | [ test ] -> test
-  | _ -> Printf.sprintf "(%s)" (String.concat " || " tests)
 
 let runtime_string_delimiter_guard loc source_expr delimiter_expr delimiter
     source_width delimiter_width target_width =
@@ -4063,11 +4348,17 @@ let lower_unstring_statement env declarations loc
   in
   match plan with
   | None ->
-      let static_diags =
-        if pointer_diags = [] then [ unstring_static_diagnostic loc ] else []
-      in
-      ( [],
-        intrinsic_diags @ pointer_diags @ static_diags )
+      (match
+         lower_runtime_unstring_statement env declarations loc
+           { source; delimiters; targets; unstring_pointer; tallying }
+       with
+      | Some result -> result
+      | None ->
+          let static_diags =
+            if pointer_diags = [] then [ unstring_static_diagnostic loc ] else []
+          in
+          ( [],
+            intrinsic_diags @ pointer_diags @ static_diags ))
   | Some plan ->
       let pieces = plan.unstring_pieces in
       let count_diags =

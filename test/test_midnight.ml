@@ -3572,7 +3572,7 @@ END CONTRACT UNSTRING-TALLYING-NON-NUMERIC.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-UNSTRING-004" ir.diagnostics
 
-let test_midnight_unstring_runtime_source_is_diagnostic _ =
+let test_midnight_unstring_runtime_source_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -3604,7 +3604,114 @@ END CONTRACT UNSTRING-RUNTIME-SOURCE.
   in
   let program = parse_source ~filename:"unstring_runtime_source.cabol" source in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-UNSTRING-001" ir.diagnostics
+  assert_bool "runtime source UNSTRING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime unstring required delimiter"
+    "slice<1>(source_value, 2) == pad(1, \"|\")" compact;
+  assert_contains "runtime unstring rejects delimiter in first target"
+    "slice<1>(source_value, 0) == pad(1, \"|\")" compact;
+  assert_contains "runtime unstring first target"
+    "const left_part: Bytes<2> = slice<2>(source_value, 0);" compact;
+  assert_contains "runtime unstring second target"
+    "const right_part: Bytes<2> = slice<2>(source_value, 3);" compact
+
+let test_midnight_unstring_runtime_delimiter_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-RUNTIME-DELIMITER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB|CD".
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY DELIM
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-RUNTIME-DELIMITER.
+|}
+  in
+  let program = parse_source ~filename:"unstring_runtime_delimiter.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime delimiter UNSTRING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime delimiter source constant"
+    "const source_value: Bytes<5> = pad(5, \"AB|CD\");" compact;
+  assert_contains "runtime delimiter required position"
+    "slice<1>(source_value, 2) == delim" compact;
+  assert_contains "runtime delimiter first target"
+    "const left_part: Bytes<2> = slice<2>(source_value, 0);" compact;
+  assert_contains "runtime delimiter second target"
+    "const right_part: Bytes<2> = slice<2>(source_value, 3);" compact
+
+let test_midnight_unstring_runtime_source_pointer_tallying_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-RUNTIME-POINTER-TALLYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SCAN-PTR PIC 9 VALUE 2.
+01 FIELD-COUNT PIC 9 VALUE 0.
+01 LEFT-PART PIC X(1).
+01 RIGHT-PART PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 SOURCE-VALUE PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+        WITH POINTER SCAN-PTR
+        TALLYING FIELD-COUNT
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-RUNTIME-POINTER-TALLYING.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_runtime_pointer_tallying.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime source UNSTRING pointer/tallying should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime pointer unstring required delimiter"
+    "slice<1>(source_value, 2) == pad(1, \"|\")" compact;
+  assert_contains "runtime pointer unstring first target"
+    "const left_part: Bytes<1> = slice<1>(source_value, 1);" compact;
+  assert_contains "runtime pointer unstring second target"
+    "const right_part: Bytes<2> = slice<2>(source_value, 3);" compact;
+  assert_contains "runtime pointer unstring pointer update"
+    "const scan_ptr__1: Uint<64> = 6;" compact;
+  assert_contains "runtime pointer unstring tallying"
+    "const field_count__1: Uint<64> = 2;" compact
 
 let test_midnight_search_static_occurs_lowers _ =
   let source =
@@ -5356,8 +5463,12 @@ let suite =
          >:: test_midnight_unstring_pointer_after_source_is_diagnostic;
          "unstring tallying non numeric is diagnostic"
          >:: test_midnight_unstring_tallying_non_numeric_is_diagnostic;
-         "unstring runtime source is diagnostic"
-         >:: test_midnight_unstring_runtime_source_is_diagnostic;
+         "unstring runtime source lowers"
+         >:: test_midnight_unstring_runtime_source_lowers;
+         "unstring runtime delimiter lowers"
+         >:: test_midnight_unstring_runtime_delimiter_lowers;
+         "unstring runtime source pointer tallying lowers"
+         >:: test_midnight_unstring_runtime_source_pointer_tallying_lowers;
          "search static occurs lowers"
          >:: test_midnight_search_static_occurs_lowers;
          "search static table value lowers"

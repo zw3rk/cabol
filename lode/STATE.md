@@ -141,14 +141,17 @@ into static analysis, so later static `INSPECT` and `UNSTRING` lowering
 can consume the generated local value. Multi-source runtime delimiter
 scans, runtime delimiter scans combined with `STRING POINTER`, and
 unknown-width delimiter scans remain diagnostics.
-`UNSTRING` lowers the same conservative static subset: exact static
-byte source / one non-empty static byte delimiter, exact target count,
-and exact fixed-byte target widths. Static `UNSTRING POINTER` now
-starts from a positive numeric `WORKING-STORAGE` pointer with a static
-value from either declaration or a prior static local integer assignment
-from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`, updates it to the
-one-based position after the source, and `TALLYING` assigns the number
-of produced target fields to a local numeric counter.
+`UNSTRING` lowers exact fixed-width splits with one non-empty fixed
+byte delimiter, exact target count, and exact fixed-byte target widths.
+Static byte sources/delimiters fold to literal target assignments;
+runtime fixed-byte sources or delimiters lower by asserting the
+delimiter positions implied by the target widths and assigning bounded
+`slice<N>` expressions. Static `UNSTRING POINTER` starts from a
+positive numeric `WORKING-STORAGE` pointer with a static value from
+either declaration or a prior static local integer assignment from
+`MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`, updates it to the one-based
+position after the source, and `TALLYING` assigns the number of
+produced target fields to a local numeric counter.
 `INSPECT` now lowers a conservative fixed-byte subset:
 `INSPECT target TALLYING counter FOR [ALL] needle` counts
 non-overlapping occurrences when target and needle are fixed-width
@@ -229,8 +232,8 @@ dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
 materialization model), list/asset `INSPECT`, multi-source or
-pointer-combined dynamic `STRING` delimiter scans, runtime or non-exact
-`UNSTRING` sources/delimiters and runtime/non-static
+pointer-combined dynamic `STRING` delimiter scans, non-exact or
+unknown-width `UNSTRING` sources/delimiters and runtime/non-static
 `UNSTRING POINTER` values, dynamic table-value array
 modeling for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with
 non-static exit control.
