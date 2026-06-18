@@ -2523,6 +2523,169 @@ let validate_evaluate_value_static_occurs_access env declarations value =
   | Condition cond ->
       validate_condition_static_occurs_access env declarations cond
 
+type dynamic_occurs_read =
+  | Not_dynamic_occurs_read
+  | Dynamic_occurs_read of {
+      guards : statement list;
+      source : expression option;
+      source_private : bool;
+      diagnostics : diagnostic list;
+    }
+
+let static_occurs_values_for_decl env declarations (decl : declaration) binding =
+  let rec collect index acc =
+    if index > binding.occurs_count then Some (List.rev acc)
+    else
+      match
+        static_occurs_value_of_decl_access env declarations decl (OpInteger index)
+      with
+      | Some value -> collect (index + 1) ((index, value) :: acc)
+      | None -> None
+  in
+  collect 1 []
+
+let dynamic_occurs_conditional_expression declarations (decl : declaration)
+    index_expr values display_name =
+  let value_expr value =
+    expression_of_operand_with_type declarations decl.value_type.compact_type value
+  in
+  let rec compact_of_values = function
+    | [] -> None
+    | [ (_index, value) ] -> Some (value_expr value).compact
+    | (index, value) :: rest -> (
+        match compact_of_values rest with
+        | Some rest_compact ->
+            Some
+              (Printf.sprintf "(%s == %d ? %s : %s)" index_expr.compact index
+                 (value_expr value).compact rest_compact)
+        | None -> None)
+  in
+  Option.map
+    (fun compact ->
+      expression
+        (Printf.sprintf "%s(%s)" display_name index_expr.source)
+        compact)
+    (compact_of_values values)
+
+let dynamic_occurs_range_guard loc display_name index_expr occurs_count =
+  let reason =
+    Printf.sprintf "OCCURS index for %s must be between 1 and %d" display_name
+      occurs_count
+  in
+  If
+    {
+      condition =
+        expression "OCCURS index range check"
+          (Printf.sprintf "(%s < 1 || %s > %d)" index_expr.compact
+             index_expr.compact occurs_count);
+      then_body =
+        [ Reject { code = "OCCURS-INDEX-RANGE"; reason = Some reason; loc } ];
+      else_body = [];
+      loc;
+    }
+
+let dynamic_occurs_read_for_decl env declarations loc display_name
+    (decl : declaration) binding index =
+  let source_private =
+    operand_decl_is_private env decl || operand_is_private env declarations index
+  in
+  let index_diags = validate_operand_static_occurs_access env declarations loc index in
+  let storage_diags =
+    match decl.storage with
+    | Working -> []
+    | _ ->
+        [
+          static_occurs_array_diagnostic loc display_name
+            (Printf.sprintf "%s is %s storage, not WORKING-STORAGE"
+               decl.source_name (storage_to_string decl.storage));
+        ]
+  in
+  let value_result =
+    match static_occurs_values_for_decl env declarations decl binding with
+    | Some values -> `Values values
+    | None ->
+        `Diagnostics
+          [
+            static_occurs_array_diagnostic loc display_name
+              "not every occurrence has a static local value";
+          ]
+  in
+  match (index_diags @ storage_diags, value_result) with
+  | [], `Values values -> (
+      let index_expr = expression_of_operand declarations index in
+      match
+        dynamic_occurs_conditional_expression declarations decl index_expr values
+          display_name
+      with
+      | Some source ->
+          Dynamic_occurs_read
+            {
+              guards =
+                [
+                  dynamic_occurs_range_guard loc display_name index_expr
+                    binding.occurs_count;
+                ];
+              source = Some source;
+              source_private;
+              diagnostics = [];
+            }
+      | None ->
+          Dynamic_occurs_read
+            {
+              guards = [];
+              source = None;
+              source_private;
+              diagnostics =
+                [
+                  static_occurs_array_diagnostic loc display_name
+                    "the table has no materializable occurrence values";
+                ];
+            })
+  | diags, `Values _ ->
+      Dynamic_occurs_read
+        { guards = []; source = None; source_private; diagnostics = diags }
+  | diags, `Diagnostics value_diags ->
+      Dynamic_occurs_read
+        {
+          guards = [];
+          source = None;
+          source_private;
+          diagnostics = diags @ value_diags;
+        }
+
+let dynamic_occurs_read_plan env declarations loc = function
+  | OpArrayAccess (id, [ index ]) -> (
+      match
+        ( find_decl declarations id,
+          static_integer_of_operand_now env declarations index )
+      with
+      | Some { map_of = Some _; _ }, _ | _, Some _ -> Not_dynamic_occurs_read
+      | Some decl, None -> (
+          match find_occurs_binding_for_decl env decl with
+          | Some binding ->
+              dynamic_occurs_read_for_decl env declarations loc id decl binding
+                index
+          | None -> Not_dynamic_occurs_read)
+      | None, None -> Not_dynamic_occurs_read)
+  | OpQualifiedArray (field, record, [ index ]) -> (
+      match
+        ( decl_of_operand declarations
+            (OpQualifiedArray (field, record, [ index ])),
+          static_integer_of_operand_now env declarations index )
+      with
+      | _, Some _ -> Not_dynamic_occurs_read
+      | Some decl, None -> (
+          match find_occurs_binding_for_decl env decl with
+          | Some binding ->
+              dynamic_occurs_read_for_decl env declarations loc field decl binding
+                index
+          | None -> Not_dynamic_occurs_read)
+      | None, None -> Not_dynamic_occurs_read)
+  | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
+  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _
+    ->
+      Not_dynamic_occurs_read
+
 let lower_static_occurs_assignment_for_decl env declarations loc display_name
     (decl : declaration) binding indices source source_private
     existing_diagnostics =
@@ -2734,7 +2897,19 @@ let lower_static_occurs_arithmetic_update env declarations loc table_name indice
 
 let lower_assignment env declarations loc source target disclosure =
   let target_decl = decl_of_operand declarations target in
-  let source_private = operand_is_private env declarations source in
+  let dynamic_read =
+    match target with
+    | OpArrayAccess _ | OpQualifiedArray _ -> Not_dynamic_occurs_read
+    | _ -> dynamic_occurs_read_plan env declarations loc source
+  in
+  let dynamic_source_private =
+    match dynamic_read with
+    | Dynamic_occurs_read { source_private; _ } -> source_private
+    | Not_dynamic_occurs_read -> false
+  in
+  let source_private =
+    operand_is_private env declarations source || dynamic_source_private
+  in
   let source_static =
     if source_private then None
     else static_literal_of_operand_now env declarations source
@@ -2743,10 +2918,16 @@ let lower_assignment env declarations loc source target disclosure =
     if source_private then None
     else static_integer_of_operand_now env declarations source
   in
+  let static_occurs_diags =
+    match dynamic_read with
+    | Dynamic_occurs_read { diagnostics; _ } -> diagnostics
+    | Not_dynamic_occurs_read ->
+        validate_operand_static_occurs_access env declarations loc source
+  in
   let source_diags =
     validate_operand_intrinsics loc source
     @ validate_assignment_source declarations loc target_decl source
-    @ validate_operand_static_occurs_access env declarations loc source
+    @ static_occurs_diags
   in
   let map_diags = map_assignment_diagnostics declarations loc target source in
   let disclosure_diags = disclosure_diagnostics loc target_decl disclosure in
@@ -2810,15 +2991,24 @@ let lower_assignment env declarations loc source target disclosure =
         install_static_assignment_now env target_decl source_static;
       if diagnostics = [] then
         install_static_integer_assignment_now env target_decl source_static_int;
-      ( [
-          Assign
-            {
-              target = expression_of_operand declarations target;
-              source = expression_of_operand_static env declarations source;
-              disclosure;
-              loc;
-            };
-        ],
+      let guards, source_expr =
+        match dynamic_read with
+        | Dynamic_occurs_read { guards; source = Some source_expr; diagnostics = []; _ }
+          ->
+            (guards, source_expr)
+        | Dynamic_occurs_read _ | Not_dynamic_occurs_read ->
+            ([], expression_of_operand_static env declarations source)
+      in
+      ( guards
+        @ [
+            Assign
+              {
+                target = expression_of_operand declarations target;
+                source = source_expr;
+                disclosure;
+                loc;
+              };
+          ],
         diagnostics )
 
 let lower_set_condition env declarations conditions loc condition_name bool_val =

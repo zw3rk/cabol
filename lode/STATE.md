@@ -59,7 +59,7 @@ predicates, the current-* objects, and a large `FUNCTION` operand family),
 exercised by the in-tree `blaster_*` fixtures and the strict smoke gate.
 The authoritative, structured status is the Feature Status matrix below.
 
-Midnight/ZKIR implementation status (2026-06-18)
+Midnight/ZKIR implementation status (2026-06-19)
 ------------------------------------------------
 
 The in-progress Midnight/ZKIR path now has required `COMPILER-TARGET`
@@ -194,10 +194,14 @@ indexes, including qualified duplicate table names such as
 `NUMS OF GROUP-A(1)`. Static literal-index reads such as `TABLE(2)` can
 also be substituted after those assignments and updates in ordinary
 `MOVE` sources, arithmetic `COMPUTE` expressions, `ADD` / `SUBTRACT`
-source operands, and `IF` / `EVALUATE` conditions. Dynamic or
-unsupported table-value accesses are rejected with `MIDNIGHT-SEARCH-002` or
-`MIDNIGHT-ARRAY-001` instead of emitting unresolved Compact array
-access.
+source operands, and `IF` / `EVALUATE` conditions. Direct dynamic-index
+reads in ordinary scalar `MOVE` sources now lower when every
+WORKING-STORAGE occurrence has a static local value: the lowerer emits a
+local one-based range assertion and a finite conditional expression over
+the materialized element values, so no unresolved Compact array access
+is emitted. Dynamic writes, dynamic-index table values inside `SEARCH`,
+and expression-level dynamic reads outside that direct `MOVE` subset
+remain diagnostics with `MIDNIGHT-SEARCH-002` or `MIDNIGHT-ARRAY-001`.
 `EVALUATE MATCHING` lowers to constructor-tag dispatch with
 `data_constr_tag(...)` and arm binders lower through
 `data_constr_field_int`, `data_constr_field_bytes`, or
@@ -249,8 +253,9 @@ dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 materialization model), list/asset `INSPECT`, unknown-width `STRING`
 delimiter scans, unknown-width `UNSTRING` sources/delimiters,
 non-exact pointer-bearing `UNSTRING` splits, dynamic table-value array
-modeling for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with
-non-static exit control.
+modeling for `SEARCH`, expression-level dynamic table reads beyond the
+direct scalar `MOVE` subset, and nested or dynamic-loop `EXIT PERFORM`
+with non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 

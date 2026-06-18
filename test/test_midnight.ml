@@ -4270,6 +4270,109 @@ END CONTRACT STATIC-ARRAY-ELEMENT-READ.
   assert_not_contains "static array read does not render array access" "nums["
     compact
 
+let test_midnight_dynamic_array_element_read_lowers_when_values_static _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DYNAMIC-ARRAY-ELEMENT-READ-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    MOVE NUMS(INPUT-IDX) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DYNAMIC-ARRAY-ELEMENT-READ-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"dynamic_array_element_read_static_values.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic OCCURS read over static values should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS read has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS read guard rejects"
+    "assert(false, \"OCCURS-INDEX-RANGE: OCCURS index for NUMS must be between 1 and 3\");"
+    compact;
+  assert_contains "dynamic OCCURS read discloses conditional value"
+    "out_value = disclose((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)));"
+    compact;
+  assert_not_contains "dynamic OCCURS read does not render array access" "nums["
+    compact
+
+let test_midnight_qualified_dynamic_array_element_read_lowers_when_values_static _
+    =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. QUALIFIED-DYNAMIC-ARRAY-ELEMENT-READ-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 GROUP-A.
+   05 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS OF GROUP-A(1).
+    MOVE 8 TO NUMS OF GROUP-A(2).
+    MOVE 13 TO NUMS OF GROUP-A(3).
+    MOVE NUMS OF GROUP-A(INPUT-IDX) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT QUALIFIED-DYNAMIC-ARRAY-ELEMENT-READ-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"qualified_dynamic_array_element_read_static_values.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "qualified dynamic OCCURS read over static values should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "qualified dynamic OCCURS read has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "qualified dynamic OCCURS read discloses conditional value"
+    "out_value = disclose((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)));"
+    compact;
+  assert_not_contains "qualified dynamic OCCURS read does not render array access"
+    "group_a_nums[" compact
+
 let test_midnight_static_array_element_arithmetic_lowers _ =
   let source =
     {|
@@ -5875,6 +5978,10 @@ let suite =
          >:: test_midnight_search_static_per_element_table_values_lower;
          "static array element read lowers"
          >:: test_midnight_static_array_element_read_lowers;
+         "dynamic array element read lowers when values static"
+         >:: test_midnight_dynamic_array_element_read_lowers_when_values_static;
+         "qualified dynamic array element read lowers when values static"
+         >:: test_midnight_qualified_dynamic_array_element_read_lowers_when_values_static;
          "static array element arithmetic lowers"
          >:: test_midnight_static_array_element_arithmetic_lowers;
          "compute from static array element lowers"
