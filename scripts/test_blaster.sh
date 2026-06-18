@@ -3135,6 +3135,64 @@ require_text "$data_wrapper_function_manifest" "data-wrapper-function manifest" 
 
 echo -e "${GREEN}✓ CABOL Blaster data-wrapper-function theorem fixture generation${NC}"
 
+data_wrapper_function_accepts_src="test/contracts/blaster_data_wrapper_function_accepts_theorem_test.cabol"
+data_wrapper_function_accepts_uplc="$TMPDIR/blaster_data_wrapper_function_accepts_theorem_test.uplc"
+data_wrapper_function_accepts_project="$TMPDIR/blaster-data-wrapper-function-accepts"
+data_wrapper_function_accepts_spec="$data_wrapper_function_accepts_project/CabolBlaster/Spec.lean"
+data_wrapper_function_accepts_theorems="$data_wrapper_function_accepts_project/CabolBlaster/Theorems.lean"
+data_wrapper_function_accepts_manifest="$data_wrapper_function_accepts_project/manifest.json"
+
+"$CABOL" compile "$data_wrapper_function_accepts_src" -o "$data_wrapper_function_accepts_uplc" --blaster "$data_wrapper_function_accepts_project" >/dev/null
+
+for path in \
+  "$data_wrapper_function_accepts_project/lakefile.lean" \
+  "$data_wrapper_function_accepts_project/lean-toolchain" \
+  "$data_wrapper_function_accepts_project/CabolBlaster.lean" \
+  "$data_wrapper_function_accepts_project/artifacts/blaster_data_wrapper_function_accepts_theorem_test.uplc" \
+  "$data_wrapper_function_accepts_project/artifacts/blaster_data_wrapper_function_accepts_theorem_test.flat" \
+  "$data_wrapper_function_accepts_project/artifacts/blaster_data_wrapper_function_accepts_theorem_test.single-cbor.hex" \
+  "$data_wrapper_function_accepts_spec" \
+  "$data_wrapper_function_accepts_theorems" \
+  "$data_wrapper_function_accepts_manifest"
+do
+  require_nonempty_file "$path" "Blaster data-wrapper-function accepts"
+done
+
+require_text "$data_wrapper_function_accepts_spec" "data-wrapper-function accepts Spec.lean" \
+  'def cabolUnIData : Data -> Integer' \
+  'def cabolUnBData : Data -> CurrencySymbol' \
+  'def cabolData_function_i_data_deadline_timestamp_ (ctx : ScriptContext) : Data :=' \
+  'Data.I (cabolInteger_deadline_timestamp ctx)' \
+  'def cabolData_function_b_data_beneficiary_pkh_ (ctx : ScriptContext) : Data :=' \
+  'Data.B (cabolBytes_beneficiary_pkh ctx)' \
+  'def cabolInteger_function_un_i_data_vesting_redeemer_ (ctx : ScriptContext) : Integer :=' \
+  'cabolUnIData (cabolData_vesting_redeemer ctx)' \
+  'def cabolPubKeyHash_function_un_b_data_vesting_redeemer_ (ctx : ScriptContext) : PubKeyHash :=' \
+  'cabolUnBData (cabolData_vesting_redeemer ctx)'
+
+reject_text "$data_wrapper_function_accepts_spec" "data-wrapper-function accepts Spec.lean" \
+  'opaque cabolData_function_i_data_deadline_timestamp_' \
+  'opaque cabolPubKeyHash_function_un_b_data_vesting_redeemer_'
+
+require_text "$data_wrapper_function_accepts_theorems" "data-wrapper-function accepts Theorems.lean" \
+  'theorem data_wrapper_function_predicate_accepts' \
+  'CURRENT-REDEEMER IS FUNCTION I-DATA(DEADLINE-TIMESTAMP) AND CURRENT-DATUM IS FUNCTION B-DATA(BENEFICIARY-PKH) AND VALIDITY-RANGE START IS AFTER FUNCTION UN-I-DATA(VESTING-REDEEMER) AND TRANSACTION SIGNED BY FUNCTION UN-B-DATA(VESTING-REDEEMER) THEN SCRIPT ACCEPTS' \
+  'cabolCurrentRedeemerIs (cabolData_function_i_data_deadline_timestamp_ ctx) ctx' \
+  'cabolCurrentDatumIs (cabolData_function_b_data_beneficiary_pkh_ ctx) ctx' \
+  'cabolValidityRangeStartAfter (cabolInteger_function_un_i_data_vesting_redeemer_ ctx) ctx' \
+  'cabolTxSignedBy (cabolPubKeyHash_function_un_b_data_vesting_redeemer_ ctx) ctx' \
+  'isSuccessful (applied_blaster_data_wrapper_function_accepts_theorem_test.prop ctx)'
+
+require_text "$data_wrapper_function_accepts_manifest" "data-wrapper-function accepts manifest" \
+  '"contract": "BLASTER-DATA-WRAPPER-FUNCTION-ACCEPTS-THEOREM-TEST"' \
+  '"singleCborHex": "artifacts/blaster_data_wrapper_function_accepts_theorem_test.single-cbor.hex"' \
+  '"filename": "test/contracts/blaster_data_wrapper_function_accepts_theorem_test.cabol"' \
+  '"theorems": ["DATA-WRAPPER-FUNCTION-PREDICATE-ACCEPTS"]' \
+  '"leanName": "data_wrapper_function_predicate_accepts"' \
+  '"direction": "predicates-imply-accepts"'
+
+echo -e "${GREEN}✓ CABOL Blaster data-wrapper-function accepts theorem fixture generation${NC}"
+
 list_data_function_src="test/contracts/blaster_list_data_function_theorem_test.cabol"
 list_data_function_uplc="$TMPDIR/blaster_list_data_function_theorem_test.uplc"
 list_data_function_project="$TMPDIR/blaster-list-data-function"

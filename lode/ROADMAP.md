@@ -689,14 +689,19 @@ operands through totalized generated helpers; runtime `FUNCTION`
 lowering uses the matching UPLC Data wrapper/unwrapper, list-data,
 list-accessor, and constr-data builtins. The checked-in
 `blaster_data_wrapper_function_theorem_test.cabol`,
-`blaster_list_data_function_theorem_test.cabol`, and
+`blaster_data_wrapper_function_accepts_theorem_test.cabol`,
+`blaster_list_data_function_theorem_test.cabol`,
 `blaster_constr_data_function_theorem_test.cabol`, and
 `blaster_list_accessor_function_theorem_test.cabol` fixtures keep this
 path covered in generated Lean, manifest metadata, and focused
 `CabolBlaster.Spec` / `CabolBlaster.Obligations` builds when Lake is
-available, with the list-data, constr-data, and list-accessor fixtures
-also covered by the strict smoke selector for full Blaster proof
-validation.
+available, with the data-wrapper accepts, list-data, constr-data, and
+list-accessor fixtures also covered by the strict smoke selector for
+full Blaster proof validation. The original data-wrapper actionability
+fixture stays out of strict smoke for now because its vesting-style
+validator spends several minutes in `CabolBlaster.Prepared`; the
+accepts fixture keeps proof coverage on the generated wrapper
+predicates without that preparation bottleneck.
 `FUNCTION
 INTEGER-TO-BYTESTRING(endian, size, value)` lowers in byte-like theorem
 operand positions for `TRUE` / `FALSE` endian flags, validating both
