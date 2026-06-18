@@ -72,8 +72,10 @@ supported Midnight contract shape includes `LEDGER-STORAGE`,
 the `DISCLOSE source TO target` alias, fixed byte-vector and field
 element sugar, `LOW-VALUES` byte initialization, local `COMPUTE`, `ADD`,
 `SUBTRACT`, `SET` assignment, and ordinary `EVALUATE` / `WHEN` control
-flow followed by explicit disclosure. Bare `GOBACK` / `GO-BACK` is
-accepted as the same empty successful circuit completion as
+flow followed by explicit disclosure. Simple paragraph `PERFORM` and
+`PERFORM A THRU B` inline named paragraphs into the entry circuit, with
+diagnostics for missing paragraphs and cycles. Bare `GOBACK` /
+`GO-BACK` is accepted as the same empty successful circuit completion as
 `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a target diagnostic because
 Midnight entry circuits do not yet have a CABOL return-value ABI.
 Compact generation renders repeated local CABOL assignments as SSA-style
@@ -87,7 +89,8 @@ inputs as local compile/input/proof-setup errors, not classic COBOL
 truncation and not on-chain verifier rejections.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
-than silent miscompiles: `PERFORM`, `EVALUATE MATCHING`, `MOVE
+than silent miscompiles: loop-style `PERFORM VARYING`, `PERFORM UNTIL`,
+and map `PERFORM VARYING ... IN`, `EVALUATE MATCHING`, `MOVE
 CORRESPONDING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`, `GOBACK
 RETURNING`, `STRING`, `UNSTRING`, `SEARCH`, and `EXIT PERFORM`. Direct
 raw-ZKIR emission remains deferred behind Compact-generated reference

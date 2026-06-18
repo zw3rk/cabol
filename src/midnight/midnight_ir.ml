@@ -751,6 +751,12 @@ let validate_declaration_initializers declarations =
 
 type privacy_env = { private_values : (string, unit) Hashtbl.t }
 
+type paragraph_body = {
+  paragraph_name : identifier;
+  paragraph_statements : Cabol_common.Ast.statement node list;
+  paragraph_loc : loc;
+}
+
 let create_privacy_env declarations =
   let private_values = Hashtbl.create 32 in
   declarations
@@ -824,6 +830,72 @@ let display_privacy_diagnostic loc op =
 let goback_returning_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-GOBACK-001"
     "GOBACK RETURNING is not supported for MIDNIGHT-ZKIR-V1 entry circuits yet; use bare GOBACK or EXIT-CIRCUIT for [] completion."
+
+let perform_missing_paragraph_diagnostic loc name =
+  diagnostic Error loc "MIDNIGHT-PERFORM-001"
+    (Printf.sprintf
+       "PERFORM target paragraph %s was not found in PROCEDURE DIVISION."
+       name)
+
+let perform_recursive_diagnostic loc name =
+  diagnostic Error loc "MIDNIGHT-PERFORM-002"
+    (Printf.sprintf
+       "PERFORM paragraph cycle involving %s is not supported under MIDNIGHT-ZKIR-V1."
+       name)
+
+let perform_thru_order_diagnostic loc from_para to_para =
+  diagnostic Error loc "MIDNIGHT-PERFORM-003"
+    (Printf.sprintf
+       "PERFORM %s THRU %s cannot be lowered because %s appears after %s."
+       from_para to_para from_para to_para)
+
+let collect_paragraph_bodies paragraphs =
+  List.map
+    (fun p ->
+      {
+        paragraph_name = p.node.name;
+        paragraph_statements = List.concat p.node.sentences;
+        paragraph_loc = p.loc;
+      })
+    paragraphs
+
+let normalized_name name = String.uppercase_ascii name
+
+let find_paragraph paragraphs name =
+  let key = normalized_name name in
+  List.find_opt
+    (fun p -> String.equal (normalized_name p.paragraph_name) key)
+    paragraphs
+
+let paragraph_index paragraphs name =
+  let key = normalized_name name in
+  paragraphs
+  |> List.mapi (fun idx p -> (idx, p))
+  |> List.find_opt (fun (_idx, p) ->
+       String.equal (normalized_name p.paragraph_name) key)
+
+let paragraph_range paragraphs loc from_para to_para =
+  match (paragraph_index paragraphs from_para, paragraph_index paragraphs to_para) with
+  | None, None ->
+      ( [],
+        [
+          perform_missing_paragraph_diagnostic loc from_para;
+          perform_missing_paragraph_diagnostic loc to_para;
+        ] )
+  | None, _ -> ([], [ perform_missing_paragraph_diagnostic loc from_para ])
+  | _, None -> ([], [ perform_missing_paragraph_diagnostic loc to_para ])
+  | Some (from_idx, _), Some (to_idx, _) when from_idx > to_idx ->
+      ([], [ perform_thru_order_diagnostic loc from_para to_para ])
+  | Some (from_idx, _), Some (to_idx, _) ->
+      ( paragraphs
+        |> List.mapi (fun idx p -> (idx, p))
+        |> List.filter_map (fun (idx, p) ->
+             if idx >= from_idx && idx <= to_idx then Some p else None),
+        [] )
+
+let paragraph_is_active active name =
+  let key = normalized_name name in
+  List.exists (fun current -> String.equal (normalized_name current) key) active
 
 let rec arithmetic_is_private env declarations expr =
   match expr.node with
@@ -1025,7 +1097,7 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
   ( [ Assign { target = target_expr; source = assignment_source; disclosure = false; loc } ],
     diagnostics )
 
-let rec lower_statement env declarations conditions stmt =
+let rec lower_statement env declarations conditions paragraphs active stmt =
   match stmt.node with
   | MoveStmt (src, target) ->
       lower_assignment env declarations stmt.loc src.node target false
@@ -1037,12 +1109,13 @@ let rec lower_statement env declarations conditions stmt =
         condition_is_private env declarations conditions condition
       in
       let then_body, then_diags =
-        lower_statements env declarations conditions then_stmts
+        lower_statements env declarations conditions paragraphs active then_stmts
       in
       let else_body, else_diags =
         match else_stmts with
         | None -> ([], [])
-        | Some stmts -> lower_statements env declarations conditions stmts
+        | Some stmts ->
+            lower_statements env declarations conditions paragraphs active stmts
       in
       let lowered =
         [
@@ -1128,10 +1201,11 @@ let rec lower_statement env declarations conditions stmt =
       lower_assignment env declarations stmt.loc value (OpIdentifier id) false
   | SetStmt (SetCondition (id, bool_val)) ->
       lower_set_condition env declarations conditions stmt.loc id bool_val
-  | PerformStmt _ -> ([], [ unsupported stmt.loc "PERFORM" ])
+  | PerformStmt perform ->
+      lower_perform env declarations conditions paragraphs active stmt.loc perform
   | EvaluateStmt { expr; when_clauses; when_other } ->
-      lower_evaluate env declarations conditions stmt.loc expr when_clauses
-        when_other
+      lower_evaluate env declarations conditions paragraphs active stmt.loc expr
+        when_clauses when_other
   | EvaluateMatchingStmt _ -> ([], [ unsupported stmt.loc "EVALUATE MATCHING" ])
   | MoveCorresponding _ -> ([], [ unsupported stmt.loc "MOVE CORRESPONDING" ])
   | InspectStmt _ -> ([], [ unsupported stmt.loc "INSPECT" ])
@@ -1145,22 +1219,62 @@ let rec lower_statement env declarations conditions stmt =
   | SearchStmt _ -> ([], [ unsupported stmt.loc "SEARCH" ])
   | ExitPerformStmt -> ([], [ unsupported stmt.loc "EXIT PERFORM" ])
 
-and lower_evaluate env declarations conditions loc subject clauses when_other =
+and lower_perform env declarations conditions paragraphs active loc = function
+  | PerformParagraph name -> lower_perform_paragraph env declarations conditions paragraphs active loc name
+  | PerformThru { from_para; to_para } ->
+      let bodies, diags = paragraph_range paragraphs loc from_para to_para in
+      let stmts, body_diags =
+        lower_perform_bodies env declarations conditions paragraphs active loc bodies
+      in
+      (stmts, diags @ body_diags)
+  | PerformVarying _ -> ([], [ unsupported loc "PERFORM VARYING" ])
+  | PerformUntil _ -> ([], [ unsupported loc "PERFORM UNTIL" ])
+  | PerformVaryingMap _ -> ([], [ unsupported loc "PERFORM VARYING IN MAP" ])
+
+and lower_perform_paragraph env declarations conditions paragraphs active loc name =
+  if paragraph_is_active active name then
+    ([], [ perform_recursive_diagnostic loc name ])
+  else
+    match find_paragraph paragraphs name with
+    | None -> ([], [ perform_missing_paragraph_diagnostic loc name ])
+    | Some body ->
+        lower_statements env declarations conditions paragraphs
+          (body.paragraph_name :: active)
+          body.paragraph_statements
+
+and lower_perform_bodies env declarations conditions paragraphs active loc bodies =
+  List.fold_left
+    (fun (acc_stmts, acc_diags) body ->
+      if paragraph_is_active active body.paragraph_name then
+        ( acc_stmts,
+          acc_diags @ [ perform_recursive_diagnostic loc body.paragraph_name ] )
+      else
+        let stmts, diags =
+          lower_statements env declarations conditions paragraphs
+            (body.paragraph_name :: active)
+            body.paragraph_statements
+        in
+        (acc_stmts @ stmts, acc_diags @ diags))
+    ([], []) bodies
+
+and lower_evaluate env declarations conditions paragraphs active loc subject clauses when_other =
   match clauses with
   | [] -> (
       match when_other with
       | None -> ([], [])
-      | Some stmts -> lower_statements env declarations conditions stmts)
+      | Some stmts ->
+          lower_statements env declarations conditions paragraphs active stmts)
   | (value, body) :: rest ->
       let condition_private =
         evaluate_value_is_private env declarations conditions subject value
       in
       let condition_diags = evaluate_value_intrinsic_diagnostics value in
       let then_body, then_diags =
-        lower_statements env declarations conditions body
+        lower_statements env declarations conditions paragraphs active body
       in
       let else_body, else_diags =
-        lower_evaluate env declarations conditions loc subject rest when_other
+        lower_evaluate env declarations conditions paragraphs active loc subject
+          rest when_other
       in
       let lowered =
         [
@@ -1179,10 +1293,12 @@ and lower_evaluate env declarations conditions loc subject clauses when_other =
         @ private_control_diagnostics declarations loc condition_private
             (then_body @ else_body) )
 
-and lower_statements env declarations conditions stmts =
+and lower_statements env declarations conditions paragraphs active stmts =
   List.fold_left
     (fun (acc_stmts, acc_diags) stmt ->
-      let stmts, diags = lower_statement env declarations conditions stmt in
+      let stmts, diags =
+        lower_statement env declarations conditions paragraphs active stmt
+      in
       (acc_stmts @ stmts, acc_diags @ diags))
     ([], []) stmts
 
@@ -1206,10 +1322,10 @@ let lookup_entry_argument declarations loc entry_name name =
         },
         [ missing_entry_argument_diagnostic loc entry_name name ] )
 
-let lower_entry declarations conditions entry =
+let lower_entry declarations conditions paragraphs entry =
   let env = create_privacy_env declarations in
   let body, diagnostics =
-    lower_statements env declarations conditions
+    lower_statements env declarations conditions paragraphs []
       (List.concat entry.node.entry_sentences)
   in
   let public_args, arg_diagnostics =
@@ -1277,9 +1393,10 @@ let validate_witness_signatures declarations circuits =
 
 let lower_program program =
   let declarations, conditions = collect_program_declarations program in
+  let paragraphs = collect_paragraph_bodies program.procedure.node.paragraphs in
   let circuits, diagnostics =
     program.procedure.node.entry_points
-    |> List.map (lower_entry declarations conditions)
+    |> List.map (lower_entry declarations conditions paragraphs)
     |> List.split
   in
   let diagnostics =

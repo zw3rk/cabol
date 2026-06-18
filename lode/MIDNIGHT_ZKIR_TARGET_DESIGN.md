@@ -525,6 +525,8 @@ Required IR concepts:
 - local arithmetic assignments;
 - `SET` assignments;
 - `EVALUATE` / `WHEN` value, range, and condition branches;
+- simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
+  missing-target and cycle diagnostics;
 - disclosure assignments;
 - empty circuit completion from `EXIT-CIRCUIT`, `GOBACK`, or `GO-BACK`;
 - assertions and rejection codes;
@@ -536,6 +538,8 @@ The IR validation pass must reject:
 - witness-tainted control flow that guards public ledger writes;
 - `DISPLAY` or reject reason built from private-tainted data;
 - unbounded loops;
+- loop-style `PERFORM` forms until Compact loop semantics and exit
+  behavior are specified;
 - dynamic ledger field selection;
 - Cardano-only builtins;
 - unsupported cryptographic operations;
@@ -676,8 +680,8 @@ privacy product.
 
    Add parser and AST support for ledger/witness sections, entry points,
    disclosure movement, `DISCLOSE` alias, `EXIT-CIRCUIT`, bare
-   `GOBACK` / `GO-BACK`, structured reject codes, `OCTET-VECTOR`,
-   `ZK-FIELD-ELEMENT`, and `COMPUTATIONAL-X`.
+   `GOBACK` / `GO-BACK`, simple paragraph `PERFORM`, structured reject
+   codes, `OCTET-VECTOR`, `ZK-FIELD-ELEMENT`, and `COMPUTATIONAL-X`.
 
 3. **Midnight IR**
 

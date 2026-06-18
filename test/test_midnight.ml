@@ -269,6 +269,126 @@ END CONTRACT GOBACK-RETURNING.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-GOBACK-001" ir.diagnostics
 
+let test_midnight_perform_paragraph_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-PARAGRAPH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM SET-COUNT.
+    EXIT-CIRCUIT.
+
+SET-COUNT.
+    MOVE 7 TO CURRENT-COUNT WITH DISCLOSURE.
+
+END CONTRACT PERFORM-PARAGRAPH.
+|}
+  in
+  let program = parse_source ~filename:"perform_paragraph.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "paragraph perform should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "performed paragraph discloses"
+    "current_count = disclose(7);" compact
+
+let test_midnight_perform_thru_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-THRU.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM FIRST-STEP THRU SECOND-STEP.
+    EXIT-CIRCUIT.
+
+FIRST-STEP.
+    MOVE 1 TO CURRENT-COUNT WITH DISCLOSURE.
+
+SECOND-STEP.
+    MOVE 2 TO CURRENT-COUNT WITH DISCLOSURE.
+
+END CONTRACT PERFORM-THRU.
+|}
+  in
+  let program = parse_source ~filename:"perform_thru.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "perform thru should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "first performed paragraph"
+    "current_count = disclose(1);" compact;
+  assert_contains "second performed paragraph"
+    "current_count = disclose(2);" compact
+
+let test_midnight_perform_missing_paragraph_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-MISSING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM MISSING-PARAGRAPH.
+
+END CONTRACT PERFORM-MISSING.
+|}
+  in
+  let program = parse_source ~filename:"perform_missing.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-001" ir.diagnostics
+
+let test_midnight_perform_cycle_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-CYCLE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM LOOP-BODY.
+
+LOOP-BODY.
+    PERFORM LOOP-BODY.
+
+END CONTRACT PERFORM-CYCLE.
+|}
+  in
+  let program = parse_source ~filename:"perform_cycle.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-002" ir.diagnostics
+
 let test_midnight_compute_then_disclose_lowers _ =
   let source =
     {|
@@ -1052,6 +1172,13 @@ let suite =
          "goback lowers to exit" >:: test_midnight_goback_lowers_to_exit;
          "goback returning is diagnostic"
          >:: test_midnight_goback_returning_is_diagnostic;
+         "perform paragraph lowers"
+         >:: test_midnight_perform_paragraph_lowers;
+         "perform thru lowers" >:: test_midnight_perform_thru_lowers;
+         "perform missing paragraph is diagnostic"
+         >:: test_midnight_perform_missing_paragraph_is_diagnostic;
+         "perform cycle is diagnostic"
+         >:: test_midnight_perform_cycle_is_diagnostic;
          "compute then disclose lowers"
          >:: test_midnight_compute_then_disclose_lowers;
          "repeated local assignment uses SSA bindings"
