@@ -645,7 +645,10 @@ generation. `FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(script-hash)` and
 `FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(script-hash)` lower as integer
 theorem operands over the generated script-hash input/output count
 helpers, with selected script-hash constants and decoder-backed
-script-hash operands validated before Lean generation. Generator
+script-hash operands validated before Lean generation. The
+`count-tx-at-script-function` strict smoke selector covers the
+predicate-implies-accepts direction for the input/output script count
+operands and reaches Blaster `Valid` under Lake. Generator
 regression coverage now locks down nested byte-producing function
 operands inside these value-helper argument positions, including
 function-valued policy ids, token names, public key hashes, and script
@@ -1831,12 +1834,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-118 projects, thereby validating one proof-pipeline smoke theorem
+119 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 118 smoke labels for focused Lake runs during proof work.
+the 119 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
