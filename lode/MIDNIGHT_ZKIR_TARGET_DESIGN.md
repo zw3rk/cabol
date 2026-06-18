@@ -439,6 +439,7 @@ Required IR concepts:
 - assignments;
 - local arithmetic assignments;
 - `SET` assignments;
+- `EVALUATE` / `WHEN` value, range, and condition branches;
 - disclosure assignments;
 - assertions and rejection codes;
 - source spans for diagnostics.
@@ -637,6 +638,8 @@ Backend tests:
 - `DISPLAY SECRET-KEY` is rejected;
 - witness-tainted `IF` guarding a ledger write is rejected;
 - local `SET` followed by explicit disclosure lowers to Compact;
+- `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
+  Compact `if` statements;
 - unauthorized clear rejects with `BB-AUTH-001`;
 - Compact/ZKIR artifact generation runs when tooling is installed and
   skips explicitly when it is not.

@@ -71,18 +71,18 @@ supported Midnight contract shape includes `LEDGER-STORAGE`,
 `FUNCTION PERSISTENT-HASH(...)`, explicit `MOVE ... WITH DISCLOSURE`,
 the `DISCLOSE source TO target` alias, fixed byte-vector and field
 element sugar, `LOW-VALUES` byte initialization, local `COMPUTE`, `ADD`,
-`SUBTRACT`, and `SET` assignment followed by explicit disclosure.
+`SUBTRACT`, `SET` assignment, and ordinary `EVALUATE` / `WHEN` control
+flow followed by explicit disclosure.
 Compact generation renders repeated local CABOL assignments as SSA-style
 `const` bindings because Compact locals are immutable. Privacy-flow
 checks cover missing ledger disclosure, witness-tainted `DISPLAY`, and
 witness-tainted `IF` conditions that control public ledger writes.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
-than silent miscompiles: `PERFORM`, `EVALUATE`, `EVALUATE MATCHING`,
-`MOVE CORRESPONDING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
-`GOBACK`, `STRING`, `UNSTRING`, `SEARCH`, and `EXIT PERFORM`. Direct
-raw-ZKIR emission remains deferred behind Compact-generated reference
-artifacts.
+than silent miscompiles: `PERFORM`, `EVALUATE MATCHING`, `MOVE
+CORRESPONDING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`, `GOBACK`,
+`STRING`, `UNSTRING`, `SEARCH`, and `EXIT PERFORM`. Direct raw-ZKIR
+emission remains deferred behind Compact-generated reference artifacts.
 
 
 ## Feature Status Legend

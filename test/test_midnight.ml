@@ -492,6 +492,94 @@ END CONTRACT SET-LEDGER.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
 
+let test_midnight_evaluate_lowers_to_nested_ifs _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-LOWERS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 COUNTER-STATE.
+    05 CURRENT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 MODE-IN PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING MODE-IN.
+    EVALUATE MODE-IN
+        WHEN 1
+            MOVE 10 TO CURRENT-COUNT WITH DISCLOSURE
+        WHEN 2 THRU 4
+            MOVE 20 TO CURRENT-COUNT WITH DISCLOSURE
+        WHEN MODE-IN IS GREATER THAN 4
+            MOVE 30 TO CURRENT-COUNT WITH DISCLOSURE
+        WHEN OTHER
+            MOVE 40 TO CURRENT-COUNT WITH DISCLOSURE
+    END-EVALUATE.
+    EXIT-CIRCUIT.
+
+END CONTRACT EVALUATE-LOWERS.
+|}
+  in
+  let program = parse_source ~filename:"evaluate_lowers.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "evaluate should not produce diagnostics" (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "value when lowers"
+    "if (mode_in == 1) {" compact;
+  assert_contains "range when lowers"
+    "if ((mode_in >= 2 && mode_in <= 4)) {" compact;
+  assert_contains "condition when lowers"
+    "if (mode_in > 4) {" compact;
+  assert_contains "first branch discloses"
+    "current_count = disclose(10);" compact;
+  assert_contains "other branch discloses"
+    "current_count = disclose(40);" compact
+
+let test_midnight_private_evaluate_ledger_write_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-EVALUATE-LEDGER-WRITE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BOARD-STATE.
+    05 BOARD-STATUS PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EVALUATE SECRET-FLAG
+        WHEN 1
+            MOVE 1 TO BOARD-STATUS WITH DISCLOSURE
+        WHEN OTHER
+            MOVE 0 TO BOARD-STATUS WITH DISCLOSURE
+    END-EVALUATE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-EVALUATE-LEDGER-WRITE.
+|}
+  in
+  let program =
+    parse_source ~filename:"private_evaluate_ledger_write.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
 let test_midnight_rejects_bytes_arithmetic _ =
   let source =
     {|
@@ -925,6 +1013,10 @@ let suite =
          >:: test_midnight_set_condition_then_disclose_lowers;
          "set to ledger requires disclosure"
          >:: test_midnight_set_to_ledger_requires_disclosure;
+         "evaluate lowers to nested ifs"
+         >:: test_midnight_evaluate_lowers_to_nested_ifs;
+         "private evaluate ledger write is diagnostic"
+         >:: test_midnight_private_evaluate_ledger_write_is_diagnostic;
          "bytes arithmetic is diagnostic"
          >:: test_midnight_rejects_bytes_arithmetic;
          "compute to ledger requires disclosure"

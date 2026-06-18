@@ -872,6 +872,50 @@ let private_control_diagnostics declarations loc condition_private lowered =
   then [ private_control_ledger_diagnostic loc ]
   else []
 
+let evaluate_subject_operand expr =
+  match String.uppercase_ascii expr with
+  | "TRUE" -> OpBool true
+  | "FALSE" -> OpBool false
+  | _ -> OpIdentifier expr
+
+let expression_of_evaluate_value declarations conditions subject value =
+  let subject_op = evaluate_subject_operand subject in
+  let subject_expr = expression_of_operand declarations subject_op in
+  match value.node with
+  | ValueCond op ->
+      let value_expr = expression_of_operand declarations op in
+      expression
+        (Printf.sprintf "%s IS EQUAL TO %s" subject_expr.source value_expr.source)
+        (Printf.sprintf "%s == %s" subject_expr.compact value_expr.compact)
+  | RangeCond (low, high) ->
+      let low_expr = expression_of_operand declarations low in
+      let high_expr = expression_of_operand declarations high in
+      expression
+        (Printf.sprintf "%s THRU %s" low_expr.source high_expr.source)
+        (Printf.sprintf "(%s >= %s && %s <= %s)" subject_expr.compact
+           low_expr.compact subject_expr.compact high_expr.compact)
+  | Condition cond -> expression_of_condition declarations conditions cond.node
+
+let evaluate_value_intrinsic_diagnostics value =
+  match value.node with
+  | ValueCond op -> validate_operand_intrinsics value.loc op
+  | RangeCond (low, high) ->
+      validate_operand_intrinsics value.loc low
+      @ validate_operand_intrinsics value.loc high
+  | Condition cond -> validate_condition_intrinsics cond
+
+let evaluate_value_is_private env declarations conditions subject value =
+  let subject_private =
+    operand_is_private env declarations (evaluate_subject_operand subject)
+  in
+  match value.node with
+  | ValueCond op -> subject_private || operand_is_private env declarations op
+  | RangeCond (low, high) ->
+      subject_private
+      || operand_is_private env declarations low
+      || operand_is_private env declarations high
+  | Condition cond -> condition_is_private env declarations conditions cond
+
 let mark_assignment_privacy env source_is_private target_decl =
   if source_is_private then
     match target_decl with
@@ -1081,7 +1125,9 @@ let rec lower_statement env declarations conditions stmt =
   | SetStmt (SetCondition (id, bool_val)) ->
       lower_set_condition env declarations conditions stmt.loc id bool_val
   | PerformStmt _ -> ([], [ unsupported stmt.loc "PERFORM" ])
-  | EvaluateStmt _ -> ([], [ unsupported stmt.loc "EVALUATE" ])
+  | EvaluateStmt { expr; when_clauses; when_other } ->
+      lower_evaluate env declarations conditions stmt.loc expr when_clauses
+        when_other
   | EvaluateMatchingStmt _ -> ([], [ unsupported stmt.loc "EVALUATE MATCHING" ])
   | MoveCorresponding _ -> ([], [ unsupported stmt.loc "MOVE CORRESPONDING" ])
   | InspectStmt _ -> ([], [ unsupported stmt.loc "INSPECT" ])
@@ -1093,6 +1139,40 @@ let rec lower_statement env declarations conditions stmt =
   | UnstringStmt _ -> ([], [ unsupported stmt.loc "UNSTRING" ])
   | SearchStmt _ -> ([], [ unsupported stmt.loc "SEARCH" ])
   | ExitPerformStmt -> ([], [ unsupported stmt.loc "EXIT PERFORM" ])
+
+and lower_evaluate env declarations conditions loc subject clauses when_other =
+  match clauses with
+  | [] -> (
+      match when_other with
+      | None -> ([], [])
+      | Some stmts -> lower_statements env declarations conditions stmts)
+  | (value, body) :: rest ->
+      let condition_private =
+        evaluate_value_is_private env declarations conditions subject value
+      in
+      let condition_diags = evaluate_value_intrinsic_diagnostics value in
+      let then_body, then_diags =
+        lower_statements env declarations conditions body
+      in
+      let else_body, else_diags =
+        lower_evaluate env declarations conditions loc subject rest when_other
+      in
+      let lowered =
+        [
+          If
+            {
+              condition =
+                expression_of_evaluate_value declarations conditions subject value;
+              then_body;
+              else_body;
+              loc;
+            };
+        ]
+      in
+      ( lowered,
+        condition_diags @ then_diags @ else_diags
+        @ private_control_diagnostics declarations loc condition_private
+            (then_body @ else_body) )
 
 and lower_statements env declarations conditions stmts =
   List.fold_left

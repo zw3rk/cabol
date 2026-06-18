@@ -177,7 +177,7 @@ Invalid generators should deliberately produce:
 - Cardano-only constructs under `MIDNIGHT-ZKIR-V1`;
 - Midnight-only constructs under `CARDANO-UPLC-V3`;
 - witness-tainted values moved to ledger state without disclosure;
-- witness-tainted `IF` conditions that guard ledger writes;
+- witness-tainted `IF` or `EVALUATE` conditions that guard ledger writes;
 - `DISPLAY` of witness-tainted values;
 - oversized literals and runtime inputs for fixed-width fields.
 
