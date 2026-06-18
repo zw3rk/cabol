@@ -4,7 +4,7 @@
 > deterministic data-constr CALL, fixed-width STRING including
 > active-aware runtime delimiter scans and STRING WITH POINTER, fixed-byte
 > UNSTRING including top-level bounded runtime POINTER starts plus
-> active-aware bounded dynamic no-pointer UNSTRING, and fixed-byte
+> active-aware bounded dynamic UNSTRING WITH POINTER, and fixed-byte
 > INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -139,12 +139,14 @@ The lowerer emits active-guarded target and pointer assignments,
 active-guarded runtime pointer range assertions, and active-guarded runtime
 delimiter assertions; partial writes preserve bytes from the current
 local target value. Fixed-width `UNSTRING` with one non-empty fixed-width
-delimiter and no `WITH POINTER` also lowers in bounded dynamic loop
-bodies as active-guarded local byte assignments, allows trailing source
-bytes after the last declared target, emits an active-guarded
-`UNSTRING-DELIMITER-RANGE` assertion for runtime source/delimiter data,
-and optionally updates a local numeric `TALLYING` counter when all
-targets/counters have current local fallback values. Fixed-byte
+delimiter also lowers in bounded dynamic loop bodies as active-guarded
+local byte assignments, allows trailing source bytes after the last
+declared target, emits active-guarded `UNSTRING-DELIMITER-RANGE`
+assertions for runtime source/delimiter data, supports local numeric
+`WITH POINTER` start/update with active-guarded
+`UNSTRING-POINTER-RANGE` assertions, and optionally updates a local
+numeric `TALLYING` counter when all targets/pointers/counters have
+current local fallback values. Fixed-byte
 `INSPECT target TALLYING counter FOR [ALL] needle` lowers in bounded
 dynamic loops as an active-guarded local counter assignment when the
 counter has a current local fallback value. Fixed-byte
@@ -188,7 +190,7 @@ group leaf expansion, public non-OCCURS `DISPLAY`, deterministic
 Data-destructuring `CALL "data-constr-*"` assignments with `RETURNING`
 targets and literal field indexes, exact-width
 `STRING ... DELIMITED BY SIZE` local byte assignments, fixed-byte
-`UNSTRING` local byte assignments without `WITH POINTER`, fixed-byte
+`UNSTRING` local byte assignments with optional `WITH POINTER`, fixed-byte
 `INSPECT TALLYING` local counter assignments, fixed-byte
 `INSPECT REPLACING` local byte assignments, or active-guarded
 `REJECT-TRANSACTION` statements, optionally under public runtime `IF`,
@@ -432,7 +434,7 @@ disclosed-ledger group expansion, public non-OCCURS `DISPLAY`,
 deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 `RETURNING` targets and literal field indexes, exact-width
 `STRING ... DELIMITED BY SIZE` local byte assignments, fixed-byte
-`UNSTRING` local byte assignments without `WITH POINTER`, fixed-byte
+`UNSTRING` local byte assignments with optional `WITH POINTER`, fixed-byte
 `INSPECT TALLYING` local counter assignments, fixed-byte
 `INSPECT REPLACING` local byte assignments, active-guarded
 `REJECT-TRANSACTION`, or `EXIT PERFORM`. Map
@@ -443,7 +445,8 @@ materialization model), external list/asset `INSPECT`, unknown-width
 `STRING` delimiter scans, bounded-dynamic-loop runtime delimiter or
 pointer combinations whose finite prefix/write widths cannot fit the
 target or whose target/pointer has no current local fallback value,
-bounded-dynamic-loop `UNSTRING WITH POINTER`, unknown-width `UNSTRING`
+bounded-dynamic-loop `UNSTRING` forms whose target/pointer/counter has
+no current local fallback value, unknown-width `UNSTRING`
 sources/delimiters, dynamic table-value array
 modeling for `SEARCH` when table values are not materializable as
 static/default, stable public runtime, or captured local snapshot

@@ -190,10 +190,11 @@ The first generated subset should be deliberately small:
   selected write widths fit the target, whose target and pointer have
   current local fallback values, and whose runtime delimiter and pointer
   assertions are active-guarded, fixed-width `UNSTRING` local byte
-  assignments with one fixed non-empty delimiter, no `WITH POINTER`,
-  optional local numeric `TALLYING`, current local target/counter
-  fallback values, trailing source bytes allowed after the last declared
-  target, and active-guarded delimiter assertions, fixed-byte
+  assignments with one fixed non-empty delimiter, optional local numeric
+  `WITH POINTER`, optional local numeric `TALLYING`, current local
+  target/pointer/counter fallback values, trailing source bytes allowed
+  after the last declared target, and active-guarded delimiter/pointer
+  assertions, fixed-byte
   `INSPECT TALLYING` local counter assignments whose counter has a
   current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
@@ -224,10 +225,11 @@ The first generated subset should be deliberately small:
   selected write widths fit the target, whose target and pointer have
   current local fallback values, and whose runtime delimiter and pointer
   assertions are active-guarded, fixed-width `UNSTRING` local byte
-  assignments with one fixed non-empty delimiter, no `WITH POINTER`,
-  optional local numeric `TALLYING`, current local target/counter
-  fallback values, trailing source bytes allowed after the last declared
-  target, and active-guarded delimiter assertions, fixed-byte
+  assignments with one fixed non-empty delimiter, optional local numeric
+  `WITH POINTER`, optional local numeric `TALLYING`, current local
+  target/pointer/counter fallback values, trailing source bytes allowed
+  after the last declared target, and active-guarded delimiter/pointer
+  assertions, fixed-byte
   `INSPECT TALLYING` local counter assignments whose counter has a
   current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
@@ -451,8 +453,8 @@ Invalid generators should deliberately produce:
 - `UNSTRING` target-count mismatches, width mismatches, non-byte
   targets, unknown-width runtime scans, runtime/nonlocal pointer values
   outside the bounded fixed-width subset, nonlocal pointer or tallying
-  fields, bounded-dynamic-loop `UNSTRING WITH POINTER`, or direct
-  ledger targets under
+  fields, bounded-dynamic-loop `UNSTRING` target/pointer/counter fields
+  without current local fallback values, or direct ledger targets under
   `MIDNIGHT-ZKIR-V1`;
 - list/asset `INSPECT` forms, unknown-width or non-byte `INSPECT`
   targets/needles/search/replacement operands, and

@@ -3697,6 +3697,12 @@ type dynamic_loop_unstring_target = {
   dynamic_unstring_target_diags : diagnostic list;
 }
 
+type dynamic_loop_unstring_pointer_context = {
+  dynamic_unstring_pointer_name : identifier;
+  dynamic_unstring_pointer_expr : expression;
+  dynamic_unstring_pointer_static_start : int option;
+}
+
 let dynamic_loop_unstring_size_diagnostic loc source_width expected_width
     target_count =
   diagnostic Error loc "MIDNIGHT-SIZE-001"
@@ -3752,6 +3758,88 @@ let dynamic_loop_unstring_target loop_diagnostic env declarations loc target =
     dynamic_unstring_target_diags =
       type_diags @ current_diags @ disclosure_diagnostics loc target_decl false;
   }
+
+let validate_dynamic_loop_unstring_pointer_context env declarations loc source_len
+    pointer_name =
+  match find_decl declarations pointer_name with
+  | None ->
+      ( None,
+        [
+          unstring_pointer_diagnostic loc pointer_name
+            "the pointer data item is not declared";
+        ] )
+  | Some pointer_decl ->
+      let pointer_kind =
+        kind_of_compact_type pointer_decl.value_type.compact_type
+      in
+      let kind_diags =
+        match pointer_kind with
+        | KindUint -> []
+        | _ ->
+            [
+              unstring_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer must be numeric, but %s has Compact type %s"
+                   pointer_decl.source_name
+                   pointer_decl.value_type.compact_type);
+            ]
+      in
+      let storage_diags =
+        match pointer_decl.storage with
+        | Working -> []
+        | _ ->
+            [
+              unstring_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer must be a WORKING-STORAGE item, but %s is %s storage"
+                   pointer_decl.source_name
+                   (storage_to_string pointer_decl.storage));
+            ]
+      in
+      let current_diags =
+        if
+          pointer_decl.storage = Working
+          && Hashtbl.mem env.assigned_values pointer_decl.compact_name
+        then []
+        else if pointer_decl.storage = Working then
+          [
+            unstring_pointer_diagnostic loc pointer_name
+              "the pointer needs a current local value before it can be conditionally updated in a bounded dynamic loop";
+          ]
+        else []
+      in
+      let static_start = static_integer_value_of_decl env pointer_decl in
+      let static_diags =
+        match static_start with
+        | Some value when value < 1 ->
+            [
+              unstring_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer value must be at least 1, but is %d"
+                   value);
+            ]
+        | Some value when value > source_len ->
+            [
+              unstring_pointer_diagnostic loc pointer_name
+                (Printf.sprintf
+                   "the pointer value %d starts after the %d-byte source"
+                   value source_len);
+            ]
+        | _ -> []
+      in
+      let diags =
+        kind_diags @ storage_diags @ current_diags @ static_diags
+      in
+      if diags <> [] then (None, diags)
+      else
+        ( Some
+            {
+              dynamic_unstring_pointer_name = pointer_name;
+              dynamic_unstring_pointer_expr =
+                expression_of_operand declarations (OpIdentifier pointer_name);
+              dynamic_unstring_pointer_static_start = static_start;
+            },
+          [] )
 
 let dynamic_loop_unstring_tallying loop_diagnostic env declarations loc =
   function
@@ -3870,11 +3958,49 @@ let dynamic_loop_unstring_invalid_delimiter_condition source_expr delimiter_expr
   in
   missing_required @ forbidden |> dynamic_loop_or_compact
 
+let dynamic_loop_unstring_pointer_range_guard loc active pointer max_start =
+  let pointer_expr = pointer.dynamic_unstring_pointer_expr in
+  let condition =
+    if max_start = 1 then Printf.sprintf "%s != 1" pointer_expr.compact
+    else
+      Printf.sprintf "(%s < 1 || %s > %d)" pointer_expr.compact
+        pointer_expr.compact max_start
+  in
+  let reason =
+    if max_start = 1 then
+      Printf.sprintf
+        "UNSTRING POINTER %s must be 1 for this fixed-width split"
+        pointer.dynamic_unstring_pointer_name
+    else
+      Printf.sprintf
+        "UNSTRING POINTER %s must be between 1 and %d for this fixed-width split"
+        pointer.dynamic_unstring_pointer_name max_start
+  in
+  If
+    {
+      condition =
+        expression
+          (Printf.sprintf "active UNSTRING POINTER %s range check"
+             pointer.dynamic_unstring_pointer_name)
+          (Printf.sprintf "(%s && %s)" active.compact condition);
+      then_body =
+        [
+          Reject
+            {
+              code = "UNSTRING-POINTER-RANGE";
+              reason = Some reason;
+              loc;
+            };
+        ];
+      else_body = [];
+      loc;
+    }
+
 let dynamic_loop_unstring_delimiter_guard loc active source_expr delimiter_expr
-    delimiter delimiter_width source_width target_widths =
+    delimiter delimiter_width source_width source_offset target_widths =
   let invalid =
     dynamic_loop_unstring_invalid_delimiter_condition source_expr delimiter_expr
-      delimiter_width source_width 0 target_widths
+      delimiter_width source_width source_offset target_widths
   in
   if String.equal invalid "false" then []
   else
@@ -3904,7 +4030,56 @@ let dynamic_loop_unstring_delimiter_guard loc active source_expr delimiter_expr
         };
     ]
 
-let dynamic_loop_unstring_target_exprs source_expr delimiter_width target_widths =
+let dynamic_loop_unstring_pointer_delimiter_guard loc active source_expr
+    delimiter_expr delimiter delimiter_width source_width target_widths pointer
+    starts =
+  let selected_invalid =
+    starts
+    |> List.filter_map (fun start ->
+         let source_offset = start - 1 in
+         let invalid =
+           dynamic_loop_unstring_invalid_delimiter_condition source_expr
+             delimiter_expr delimiter_width source_width source_offset
+             target_widths
+         in
+         if String.equal invalid "false" then None
+         else
+           Some
+             (Printf.sprintf "(%s == %d && %s)"
+                pointer.dynamic_unstring_pointer_expr.compact start invalid))
+    |> dynamic_loop_or_compact
+  in
+  if String.equal selected_invalid "false" then []
+  else
+    [
+      If
+        {
+          condition =
+            expression
+              (Printf.sprintf "active UNSTRING delimiter %s pointer check"
+                 (Cabol_common.Ast_pp.show_operand delimiter))
+              (Printf.sprintf "(%s && %s)" active.compact selected_invalid);
+          then_body =
+            [
+              Reject
+                {
+                  code = "UNSTRING-DELIMITER-RANGE";
+                  reason =
+                    Some
+                      (Printf.sprintf
+                         "UNSTRING delimiter %s must split the source into the declared fixed-width targets at POINTER %s"
+                         (Cabol_common.Ast_pp.show_operand delimiter)
+                         pointer.dynamic_unstring_pointer_name);
+                  loc;
+                };
+            ];
+          else_body = [];
+          loc;
+        };
+    ]
+
+let dynamic_loop_unstring_target_exprs source_expr source_offset delimiter_width
+    target_widths =
   let rec loop acc current_offset = function
     | [] -> List.rev acc
     | width :: rest ->
@@ -3913,89 +4088,158 @@ let dynamic_loop_unstring_target_exprs source_expr delimiter_width target_widths
         in
         loop (expr :: acc) (current_offset + width + delimiter_width) rest
   in
-  loop [] 0 target_widths
+  loop [] source_offset target_widths
+
+let dynamic_loop_unstring_pointer_target_exprs source_expr pointer starts
+    delimiter_width target_widths =
+  let offsets_for_start start =
+    let rec loop acc current_offset = function
+      | [] -> List.rev acc
+      | width :: rest ->
+          loop (current_offset :: acc)
+            (current_offset + width + delimiter_width)
+            rest
+    in
+    loop [] (start - 1) target_widths
+  in
+  let exprs_for_start start =
+    List.map2
+      (fun offset width ->
+        dynamic_loop_runtime_slice_expression source_expr offset width)
+      (offsets_for_start start) target_widths
+  in
+  let target_count = List.length target_widths in
+  let select_for_target target_index =
+    let cases =
+      starts
+      |> List.map (fun start ->
+           ( Printf.sprintf "%s == %d"
+               pointer.dynamic_unstring_pointer_expr.compact start,
+             List.nth (exprs_for_start start) target_index ))
+    in
+    let rec choose = function
+      | [] -> expression "UNSTRING POINTER empty target" "Bytes[]"
+      | [ (_condition, expr) ] -> expr
+      | (condition, expr) :: rest ->
+          let fallback = choose rest in
+          expression
+            (Printf.sprintf "UNSTRING POINTER target %d" (target_index + 1))
+            (Printf.sprintf "(%s ? %s : %s)" condition expr.compact
+               fallback.compact)
+    in
+    choose cases
+  in
+  dynamic_loop_int_range 0 (target_count - 1) |> List.map select_for_target
 
 let lower_dynamic_loop_unstring_statement loop_diagnostic env declarations loc
     active { source; delimiters; targets; unstring_pointer; tallying } =
-  match unstring_pointer with
-  | Some pointer ->
-      ( [],
-        [
-          loop_diagnostic loc
-            (Printf.sprintf
-               "UNSTRING WITH POINTER %s is not supported in a bounded dynamic loop body yet; move the pointer-driven split outside the loop or make the loop statically bounded"
-               pointer);
-        ] )
-  | None -> (
-      match delimiters with
-      | [ delimiter ] ->
-          let source_width =
-            dynamic_loop_fixed_bytes_width_of_operand declarations source
-          in
-          let delimiter_width =
-            dynamic_loop_fixed_bytes_width_of_operand declarations delimiter
-          in
-          let source_diags =
-            validate_operand_intrinsics loc source
-            @ validate_operand_maps declarations loc source
-            @
-            match source_width with
-            | Some _ -> []
-            | None -> [ unstring_static_diagnostic loc ]
-          in
-          let delimiter_diags =
-            validate_operand_intrinsics loc delimiter
-            @ validate_operand_maps declarations loc delimiter
-            @
-            match delimiter_width with
-            | Some width when width > 0 -> []
-            | Some _ | None -> [ unstring_static_diagnostic loc ]
-          in
-          let target_diags =
-            if targets = [] then
-              [
-                loop_diagnostic loc
-                  "UNSTRING in a bounded dynamic loop body requires at least one target";
-              ]
-            else []
-          in
-          let target_results =
-            targets
-            |> List.map
-                 (dynamic_loop_unstring_target loop_diagnostic env declarations
-                    loc)
-          in
-          let target_widths =
+  match delimiters with
+  | [ delimiter ] ->
+      let source_width =
+        dynamic_loop_fixed_bytes_width_of_operand declarations source
+      in
+      let delimiter_width =
+        dynamic_loop_fixed_bytes_width_of_operand declarations delimiter
+      in
+      let source_diags =
+        validate_operand_intrinsics loc source
+        @ validate_operand_maps declarations loc source
+        @
+        match source_width with
+        | Some _ -> []
+        | None -> [ unstring_static_diagnostic loc ]
+      in
+      let delimiter_diags =
+        validate_operand_intrinsics loc delimiter
+        @ validate_operand_maps declarations loc delimiter
+        @
+        match delimiter_width with
+        | Some width when width > 0 -> []
+        | Some _ | None -> [ unstring_static_diagnostic loc ]
+      in
+      let target_diags =
+        if targets = [] then
+          [
+            loop_diagnostic loc
+              "UNSTRING in a bounded dynamic loop body requires at least one target";
+          ]
+        else []
+      in
+      let target_results =
+        targets
+        |> List.map
+             (dynamic_loop_unstring_target loop_diagnostic env declarations loc)
+      in
+      let target_widths =
+        target_results
+        |> List.map (fun result -> result.dynamic_unstring_target_width)
+        |> dynamic_loop_collect_options
+      in
+      let pointer_context, pointer_diags =
+        match (unstring_pointer, source_width) with
+        | Some pointer_name, Some source_width ->
+            validate_dynamic_loop_unstring_pointer_context env declarations loc
+              source_width pointer_name
+        | _ -> (None, [])
+      in
+      let tallying_result, tallying_diags =
+        dynamic_loop_unstring_tallying loop_diagnostic env declarations loc
+          tallying
+      in
+      let diagnostics =
+        source_diags @ delimiter_diags @ target_diags
+        @ List.concat_map
+            (fun result -> result.dynamic_unstring_target_diags)
             target_results
-            |> List.map (fun result -> result.dynamic_unstring_target_width)
-            |> dynamic_loop_collect_options
-          in
-          let tallying_result, tallying_diags =
-            dynamic_loop_unstring_tallying loop_diagnostic env declarations loc
-              tallying
-          in
-          let diagnostics =
-            source_diags @ delimiter_diags @ target_diags
-            @ List.concat_map
-                (fun result -> result.dynamic_unstring_target_diags)
-                target_results
-            @ tallying_diags
-          in
-          if diagnostics <> [] then ([], diagnostics)
-          else (
-            match (source_width, delimiter_width, target_widths) with
-            | Some source_width, Some delimiter_width, Some widths ->
-                let expected_width =
-                  List.fold_left ( + ) 0 widths
-                  + ((List.length widths - 1) * delimiter_width)
-                in
-                if source_width < expected_width then
-                  ( [],
-                    [
-                      dynamic_loop_unstring_size_diagnostic loc source_width
-                        expected_width (List.length widths);
-                    ] )
-                else
+        @ pointer_diags @ tallying_diags
+      in
+      if diagnostics <> [] then ([], diagnostics)
+      else (
+        match (source_width, delimiter_width, target_widths) with
+        | Some source_width, Some delimiter_width, Some widths ->
+            let expected_width =
+              List.fold_left ( + ) 0 widths
+              + ((List.length widths - 1) * delimiter_width)
+            in
+            let max_start = source_width - expected_width + 1 in
+            let pointer_starts, size_diags =
+              match pointer_context with
+              | None ->
+                  if source_width >= expected_width then (Some [ 1 ], [])
+                  else
+                    ( None,
+                      [
+                        dynamic_loop_unstring_size_diagnostic loc source_width
+                          expected_width (List.length widths);
+                      ] )
+              | Some pointer -> (
+                  match pointer.dynamic_unstring_pointer_static_start with
+                  | Some start ->
+                      let source_suffix_width = source_width - (start - 1) in
+                      if source_suffix_width >= expected_width then
+                        (Some [ start ], [])
+                      else
+                        ( None,
+                          [
+                            dynamic_loop_unstring_size_diagnostic loc
+                              source_suffix_width expected_width
+                              (List.length widths);
+                          ] )
+                  | None ->
+                      if max_start >= 1 then
+                        (Some (dynamic_loop_int_range 1 max_start), [])
+                      else
+                        ( None,
+                          [
+                            dynamic_loop_unstring_size_diagnostic loc
+                              source_width expected_width (List.length widths);
+                          ] ))
+            in
+            if size_diags <> [] then ([], size_diags)
+            else (
+              match pointer_starts with
+              | None -> ([], [])
+              | Some starts ->
                   let source_expr =
                     expression_of_operand_with_type declarations
                       (Printf.sprintf "Bytes<%d>" source_width)
@@ -4006,9 +4250,23 @@ let lower_dynamic_loop_unstring_statement loop_diagnostic env declarations loc
                       (Printf.sprintf "Bytes<%d>" delimiter_width)
                       delimiter
                   in
+                  let selected_start =
+                    match starts with [ start ] -> Some start | _ -> None
+                  in
+                  let source_offset =
+                    Option.map (fun start -> start - 1) selected_start
+                  in
+                  let pointer_private =
+                    match pointer_context with
+                    | Some pointer ->
+                        operand_is_private env declarations
+                          (OpIdentifier pointer.dynamic_unstring_pointer_name)
+                    | None -> false
+                  in
                   let source_private =
                     operand_is_private env declarations source
                     || operand_is_private env declarations delimiter
+                    || pointer_private
                   in
                   if source_private then
                     target_results
@@ -4016,8 +4274,14 @@ let lower_dynamic_loop_unstring_statement loop_diagnostic env declarations loc
                            mark_private env declarations
                              result.dynamic_unstring_target_name);
                   let target_exprs =
-                    dynamic_loop_unstring_target_exprs source_expr
-                      delimiter_width widths
+                    match (pointer_context, source_offset) with
+                    | Some pointer, None ->
+                        dynamic_loop_unstring_pointer_target_exprs source_expr
+                          pointer starts delimiter_width widths
+                    | _, Some source_offset ->
+                        dynamic_loop_unstring_target_exprs source_expr
+                          source_offset delimiter_width widths
+                    | None, None -> []
                   in
                   let target_assigns =
                     List.combine target_results target_exprs
@@ -4034,6 +4298,21 @@ let lower_dynamic_loop_unstring_statement loop_diagnostic env declarations loc
                            (acc_stmts @ stmts, acc_diags @ diags))
                          ([], [])
                   in
+                  let pointer_stmts, pointer_assign_diags =
+                    match pointer_context with
+                    | None -> ([], [])
+                    | Some pointer ->
+                        if pointer_private then
+                          mark_private env declarations
+                            pointer.dynamic_unstring_pointer_name;
+                        dynamic_loop_conditional_assign loop_diagnostic env
+                          declarations loc active
+                          (OpIdentifier pointer.dynamic_unstring_pointer_name)
+                          (expression
+                             (Printf.sprintf "UNSTRING POINTER %s next"
+                                pointer.dynamic_unstring_pointer_name)
+                             (string_of_int (source_width + 1)))
+                  in
                   let tallying_stmts, tallying_assign_diags =
                     match tallying_result with
                     | None -> ([], [])
@@ -4044,17 +4323,40 @@ let lower_dynamic_loop_unstring_statement loop_diagnostic env declarations loc
                           (expression_of_operand declarations
                              (OpInteger (List.length widths)))
                   in
-                  ( dynamic_loop_unstring_delimiter_guard loc active source_expr
-                      delimiter_expr delimiter delimiter_width source_width widths
-                    @ target_stmts @ tallying_stmts,
-                    target_assign_diags @ tallying_assign_diags )
-            | _ -> ([], diagnostics))
-      | _ ->
-          ( [],
-            [
-              loop_diagnostic loc
-                "UNSTRING in a bounded dynamic loop body requires exactly one delimiter";
-            ] ))
+                  let pointer_guard =
+                    match pointer_context with
+                    | Some pointer
+                      when pointer.dynamic_unstring_pointer_static_start = None
+                           && max_start >= 1 ->
+                        [
+                          dynamic_loop_unstring_pointer_range_guard loc active
+                            pointer max_start;
+                        ]
+                    | _ -> []
+                  in
+                  let delimiter_guard =
+                    match (pointer_context, source_offset) with
+                    | Some pointer, None ->
+                        dynamic_loop_unstring_pointer_delimiter_guard loc active
+                          source_expr delimiter_expr delimiter delimiter_width
+                          source_width widths pointer starts
+                    | _, Some source_offset ->
+                        dynamic_loop_unstring_delimiter_guard loc active
+                          source_expr delimiter_expr delimiter delimiter_width
+                          source_width source_offset widths
+                    | None, None -> []
+                  in
+                  ( pointer_guard @ delimiter_guard @ target_stmts
+                    @ pointer_stmts @ tallying_stmts,
+                    target_assign_diags @ pointer_assign_diags
+                    @ tallying_assign_diags ))
+        | _ -> ([], diagnostics))
+  | _ ->
+      ( [],
+        [
+          loop_diagnostic loc
+            "UNSTRING in a bounded dynamic loop body requires exactly one delimiter";
+        ] )
 
 let dynamic_loop_fixed_nonempty_bytes_operand declarations loc op role =
   match kind_of_operand declarations op with
