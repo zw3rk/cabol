@@ -6635,6 +6635,91 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-SET-CONDITION-FALSE.
   assert_not_contains "ill-typed false SET should not emit guarded assignment"
     "const local_status__1" compact
 
+let test_midnight_perform_varying_dynamic_display_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-DISPLAY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        DISPLAY I
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-DISPLAY.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_display.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING DISPLAY should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic DISPLAY is active-guarded"
+    "if (__perform_active_1) {" compact;
+  assert_contains "dynamic DISPLAY renders source comment"
+    "// DISPLAY I" compact
+
+let test_midnight_perform_varying_dynamic_display_witness_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-DISPLAY-WITNESS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-VALUE PIC 9.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        DISPLAY SECRET-VALUE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-DISPLAY-WITNESS.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_display_witness.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-001" ir.diagnostics;
+  assert_bool "witness DISPLAY should not report unsupported dynamic body"
+    (not
+       (List.exists
+          (fun (d : Cabol_midnight.Midnight_ir.diagnostic) ->
+            d.code = "MIDNIGHT-PERFORM-004")
+          ir.diagnostics))
+
 let test_midnight_perform_varying_dynamic_move_corresponding_lowers _ =
   let source =
     {|
@@ -8157,6 +8242,47 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-REJECT.
     "const total__1: Uint<64> = (__perform_active_3 ? (total + i__1) : total);"
     compact
 
+let test_midnight_perform_until_dynamic_display_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-DISPLAY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM UNTIL I > LIMIT
+        DISPLAY I
+        ADD 1 TO I
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-DISPLAY.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_display.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL DISPLAY should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL DISPLAY is active-guarded"
+    "if (__perform_active_1) {" compact;
+  assert_contains "dynamic UNTIL DISPLAY renders source comment"
+    "// DISPLAY I" compact
+
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
   let source =
     {|
@@ -8899,6 +9025,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_set_condition_lowers;
          "perform varying dynamic set condition false is diagnostic"
          >:: test_midnight_perform_varying_dynamic_set_condition_false_is_diagnostic;
+         "perform varying dynamic display lowers"
+         >:: test_midnight_perform_varying_dynamic_display_lowers;
+         "perform varying dynamic display witness is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_display_witness_is_diagnostic;
          "perform varying dynamic move corresponding lowers"
          >:: test_midnight_perform_varying_dynamic_move_corresponding_lowers;
          "perform varying dynamic if body lowers"
@@ -8957,6 +9087,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_matching_exit_lowers;
          "perform until dynamic reject lowers"
          >:: test_midnight_perform_until_dynamic_reject_lowers;
+         "perform until dynamic display lowers"
+         >:: test_midnight_perform_until_dynamic_display_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"

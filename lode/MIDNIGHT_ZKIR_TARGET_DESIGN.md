@@ -924,7 +924,8 @@ Required IR concepts:
   writes, supporting active-guarded disclosed ledger `ADD` /
   `SUBTRACT` updates, including `MAP-OF ... TO INTEGER`
   read-modify-write inserts, and active-guarded `REJECT-TRANSACTION`
-  statements, supporting public runtime `IF`, ordinary `EVALUATE`, and
+  statements, plus active-guarded public non-OCCURS `DISPLAY`, supporting
+  public runtime `IF`, ordinary `EVALUATE`, and
   `EVALUATE MATCHING` branches over those same effects with snapshotted
   branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if the
   configured unroll limit is exhausted;
@@ -941,7 +942,8 @@ Required IR concepts:
   disclosed-ledger `MOVE CORRESPONDING` group leaf expansion,
   disclosed ledger `ADD` / `SUBTRACT` updates, including
   `MAP-OF ... TO INTEGER` read-modify-write inserts, or
-  `REJECT-TRANSACTION` statements, including public runtime `IF`,
+  `REJECT-TRANSACTION` statements, plus active-guarded public
+  non-OCCURS `DISPLAY`, including public runtime `IF`,
   ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
   effects, using active guards plus a final
   `PERFORM-UNTIL-UNROLL-LIMIT` rejection if the configured unroll limit

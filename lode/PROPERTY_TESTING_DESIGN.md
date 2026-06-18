@@ -145,7 +145,7 @@ The first generated subset should be deliberately small:
   `MOVE CORRESPONDING` group leaf copies, disclosed ledger `ADD` /
   `SUBTRACT` updates including `MAP-OF ... TO INTEGER`
   read-modify-write inserts, or `REJECT-TRANSACTION` statements lowered
-  behind active guards,
+  behind active guards, plus public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
@@ -159,7 +159,8 @@ The first generated subset should be deliberately small:
   entries, local or disclosed-ledger `MOVE CORRESPONDING` group leaf
   copies, disclosed ledger `ADD` / `SUBTRACT` updates including
   `MAP-OF ... TO INTEGER` read-modify-write inserts, or
-  `REJECT-TRANSACTION` statements lowered behind active guards,
+  `REJECT-TRANSACTION` statements lowered behind active guards, plus
+  public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;

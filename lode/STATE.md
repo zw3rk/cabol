@@ -110,7 +110,9 @@ operands are snapshot before the loop, `BY = 0` emits a local
 `PERFORM-ZERO-STEP` rejection, and each iteration updates the varying
 field plus supported local integer body effects, including valid
 `SET condition-name TO TRUE` assignments to local fields, behind an
-active guard.
+active guard. Public `DISPLAY` operands without OCCURS reads lower under
+the same active guard; witness-tainted `DISPLAY` remains a privacy
+diagnostic.
 Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` and
 active-guarded `REJECT-TRANSACTION` statements may also appear in those
 bodies; the lowerer emits public active-guarded ledger assignments for
@@ -142,8 +144,8 @@ static integer assignments. Public runtime `UNTIL` conditions lower as
 bounded dynamic unrolls when the body effects are local integer updates,
 valid `SET condition-name TO TRUE` assignments to local fields, guarded
 ledger disclosure moves, local or disclosed-ledger `MOVE CORRESPONDING`
-group leaf expansion, or active-guarded `REJECT-TRANSACTION`
-statements, optionally under public runtime `IF`,
+group leaf expansion, public non-OCCURS `DISPLAY`, or active-guarded
+`REJECT-TRANSACTION` statements, optionally under public runtime `IF`,
 ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each candidate
 iteration computes an active guard from the current public condition,
 updates locals and disclosed ledger targets, including ledger `MAP-OF`
@@ -370,7 +372,8 @@ body effects beyond public runtime `IF`, ordinary `EVALUATE`, or
 disclosed ledger arithmetic updates, local integer updates,
 valid local `SET condition-name TO TRUE` assignments,
 `MOVE CORRESPONDING` local or disclosed-ledger group expansion,
-active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`, or
+public non-OCCURS `DISPLAY`, active-guarded `REJECT-TRANSACTION`, or
+`EXIT PERFORM`, or
 private/unsupported runtime-controlled exit branches;
 `PERFORM UNTIL` with private runtime conditions, unsupported
 dynamic-loop body effects beyond public runtime `IF`, ordinary
@@ -378,7 +381,8 @@ dynamic-loop body effects beyond public runtime `IF`, ordinary
 disclosure, disclosed ledger arithmetic updates, local integer updates,
 valid local `SET condition-name TO TRUE` assignments,
 `MOVE CORRESPONDING` local or disclosed-ledger group expansion,
-active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`, static
+public non-OCCURS `DISPLAY`, active-guarded `REJECT-TRANSACTION`, or
+`EXIT PERFORM`, static
 non-termination, or private/unsupported runtime-controlled exit branches; map
 `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger

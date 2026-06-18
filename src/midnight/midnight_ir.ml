@@ -2646,6 +2646,43 @@ let lower_dynamic_loop_set_condition loop_diagnostic env declarations conditions
     dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
       target (expression_of_operand declarations source)
 
+let lower_dynamic_loop_display loop_diagnostic env declarations loc active op =
+  let message = expression_of_operand declarations op in
+  let array_diags =
+    match op with
+    | OpArrayAccess _ | OpQualifiedArray _ ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "DISPLAY %s is not supported in a bounded dynamic loop body when it reads an OCCURS table; move the read into a local field first"
+               (Cabol_common.Ast_pp.show_operand op));
+        ]
+    | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
+    | OpInteger _ | OpBool _ | OpFunctionCall _ ->
+        []
+  in
+  let diagnostics =
+    validate_operand_intrinsics loc op
+    @ validate_operand_maps declarations loc op
+    @ array_diags
+    @
+    if operand_is_private env declarations op then
+      [ display_privacy_diagnostic loc op ]
+    else []
+  in
+  if diagnostics <> [] then ([], diagnostics)
+  else
+    ( [
+        If
+          {
+            condition = active;
+            then_body = [ Display { message; loc } ];
+            else_body = [];
+            loc;
+          };
+      ],
+      [] )
+
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
     If
@@ -3081,6 +3118,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
             };
         ]
         [] active
+  | DisplayStmt op ->
+      let stmts, diags =
+        lower_dynamic_loop_display loop_diagnostic env declarations stmt.loc active
+          op
+      in
+      dynamic_loop_body_result stmts diags active
   | _ ->
       dynamic_loop_body_result []
         [
