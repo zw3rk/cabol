@@ -802,8 +802,8 @@ Backend tests:
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, literal source / literal delimiter forms
   lower after compile-time prefix extraction, and runtime delimiter
-  operands, width mismatches, non-byte sources, and direct ledger targets
-  are rejected
+  operands, pointer clauses, width mismatches, non-byte sources, and
+  direct ledger targets are rejected
   without disclosure semantics;
 - unauthorized clear rejects with `BB-AUTH-001`;
 - Compact/ZKIR artifact generation runs when tooling is installed and

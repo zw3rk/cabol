@@ -187,7 +187,8 @@ Invalid generators should deliberately produce:
 - byte-vector and field-element sugar conflated in the same
   declaration;
 - `STRING` width mismatches, non-byte sources, direct ledger targets, or
-  runtime `DELIMITED BY operand` forms under `MIDNIGHT-ZKIR-V1`;
+  runtime `DELIMITED BY operand` / pointer forms under
+  `MIDNIGHT-ZKIR-V1`;
 - dynamic or non-terminating `PERFORM VARYING` forms under
   `MIDNIGHT-ZKIR-V1`;
 - dynamic, non-terminating, or non-statically-simulatable

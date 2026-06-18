@@ -346,6 +346,7 @@ rule token = parse
       | "END-STRING" -> END_STRING
       | "END-UNSTRING" -> END_UNSTRING
       | "SIZE" -> SIZE
+      | "POINTER" -> POINTER
       | "SET" -> SET
       | "COMPUTE" -> COMPUTE
       | "INSPECT" -> INSPECT
@@ -702,6 +703,7 @@ let string_of_token = function
   | Parser.END_STRING -> "END-STRING"
   | Parser.END_UNSTRING -> "END-UNSTRING"
   | Parser.SIZE -> "SIZE"
+  | Parser.POINTER -> "POINTER"
   | Parser.SET -> "SET"
   | Parser.COMPUTE -> "COMPUTE"
   | Parser.INSPECT -> "INSPECT"

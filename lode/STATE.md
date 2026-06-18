@@ -117,6 +117,9 @@ dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 `EVALUATE MATCHING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
 `GOBACK RETURNING`, runtime `STRING` delimiter operands and pointer
 forms, `UNSTRING`, `SEARCH`, and nested or dynamic `EXIT PERFORM`.
+`STRING` pointer clauses are accepted by the frontend and reported by
+the Midnight lowerer as `MIDNIGHT-STRING-003` until pointer semantics
+are implemented.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 
