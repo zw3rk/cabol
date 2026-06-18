@@ -96,11 +96,18 @@ matching grouped leaf fields into ordinary checked assignments, with
 qualified Compact names when duplicate leaf names would collide. Simple
 paragraph `PERFORM` and `PERFORM A THRU B` inline named paragraphs into
 the entry circuit, with diagnostics for missing paragraphs and cycles.
-Statically bounded integer `PERFORM VARYING` loops are unrolled in the
-Midnight IR when `FROM`, `BY`, and `UNTIL` can be evaluated at compile
-time from declaration values or prior local static integer assignments
-from `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`; non-static or
-non-terminating forms remain diagnostics rather than emitting an
+Integer `PERFORM VARYING` loops lower in two checked forms. When
+`FROM`, `BY`, and `UNTIL` can be evaluated at compile time from
+declaration values or prior local static integer assignments from
+`MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`, the loop is fully unrolled.
+When `FROM` and `BY` are static and `UNTIL` is public runtime data, the
+Midnight IR emits a bounded dynamic unroll: each iteration updates the
+varying field and statically simulatable local integer body effects
+behind an active guard, then emits a final `PERFORM-UNROLL-LIMIT`
+rejection if the public runtime condition still has not been reached
+within the configured unroll limit. Non-static `FROM` / `BY`, private
+runtime `UNTIL`, non-terminating static loops, unsupported body effects,
+and dynamic exit control remain diagnostics rather than emitting an
 underspecified Compact loop. Statically bounded integer
 `PERFORM UNTIL` loops are also unrolled when the compiler can simulate
 the loop condition and integer state updates through the body, starting
@@ -312,8 +319,10 @@ command, or automatic `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT`
 still skips invocation before command discovery.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
-than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
-dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
+than silent miscompiles: `PERFORM VARYING` with dynamic/non-static
+`FROM` or `BY`, private runtime `UNTIL`, unsupported dynamic-loop body
+effects, or dynamic exit control; dynamic/non-static `PERFORM UNTIL`,
+map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
 materialization model), external list/asset `INSPECT`, unknown-width
@@ -367,7 +376,7 @@ reference artifacts.
 | IF / ELSE | DONE | Nested conditionals |
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
 | PERFORM paragraph | DONE | Simple paragraph invocation |
-| PERFORM VARYING | DONE | Loop with index FROM BY UNTIL, accumulator threading |
+| PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime UNTIL unrolling with active guards |
 | PERFORM UNTIL | DONE | Condition-based loops via fix combinator, accumulator threading |
 | PERFORM THRU | DONE | Execute range of paragraphs in declaration order |
 | SEARCH (basic) | DONE | Sequential search through table |

@@ -864,6 +864,11 @@ Required IR concepts:
 - statically bounded integer `PERFORM VARYING` unrolling when `FROM`,
   `BY`, and `UNTIL` are compile-time evaluable from declaration values
   or prior local static integer assignments;
+- bounded dynamic integer `PERFORM VARYING` lowering when `FROM` and
+  `BY` are static and `UNTIL` is public runtime data, using active
+  guards for the varying field and local statically simulatable integer
+  body effects plus a final `PERFORM-UNROLL-LIMIT` rejection if the
+  configured unroll limit is exhausted;
 - statically bounded integer `PERFORM UNTIL` unrolling when the body
   has compile-time-simulatable integer state updates, seeded by
   declaration values or prior local static integer assignments;
@@ -940,9 +945,10 @@ The IR validation pass must reject:
 - witness-tainted control flow that guards public ledger writes;
 - `DISPLAY` or reject reason built from private-tainted data;
 - unbounded loops;
-- dynamic or non-statically-bounded loop-style `PERFORM` forms until
-  Compact loop/state-threading semantics and exit behavior are
-  specified;
+- loop-style `PERFORM` forms outside the supported bounded subsets:
+  dynamic/non-static `PERFORM VARYING FROM` or `BY`, private runtime
+  `UNTIL`, unsupported dynamic-loop body effects, dynamic exit control,
+  and dynamic/non-static `PERFORM UNTIL`;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
   until CABOL specifies a bounded, deterministic map-entry
   materialization model for Midnight;
@@ -1207,6 +1213,11 @@ Backend tests:
   assignments and body statements, use prior local static integer
   assignments for `FROM` / `BY` / `UNTIL`, reject non-static bounds,
   reject zero steps, and stop at an explicit unroll limit;
+- bounded dynamic integer `PERFORM VARYING` loops accept static
+  `FROM` / `BY` plus public runtime `UNTIL`, lower local statically
+  simulatable integer body effects through active-guarded assignments,
+  and emit a final `PERFORM-UNROLL-LIMIT` rejection when the public
+  runtime condition is still false after the configured unroll limit;
 - statically bounded integer `PERFORM UNTIL` loops unroll to repeated
   body statements, seed loop state from prior local static integer
   assignments, reject dynamic conditions, reject unsupported body

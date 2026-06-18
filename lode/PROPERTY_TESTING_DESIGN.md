@@ -131,6 +131,9 @@ The first generated subset should be deliberately small:
   binders plus optional `WHEN OTHER`;
 - statically bounded integer `PERFORM VARYING`, including `FROM` /
   `BY` / `UNTIL` operands fed by prior local static integer assignments;
+- bounded dynamic integer `PERFORM VARYING` when `FROM` and `BY` are
+  static, `UNTIL` is public runtime data, and body effects are local
+  statically simulatable integer updates lowered behind active guards;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
@@ -343,7 +346,9 @@ Invalid generators should deliberately produce:
   `INSPECT REPLACING` forms that would change target width under
   `MIDNIGHT-ZKIR-V1`, including cases that try to treat ledger
   initializers or linkage inputs as compile-time constants;
-- dynamic or non-terminating `PERFORM VARYING` forms under
+- `PERFORM VARYING` forms with dynamic/non-static `FROM` or `BY`,
+  private runtime `UNTIL`, unsupported dynamic-loop body effects,
+  dynamic exit control, or static non-termination under
   `MIDNIGHT-ZKIR-V1`;
 - dynamic, non-terminating, or non-statically-simulatable
   `PERFORM UNTIL` forms under `MIDNIGHT-ZKIR-V1`;
