@@ -6775,6 +6775,117 @@ END CONTRACT PERFORM-VARYING-PRIVATE-RUNTIME-EVALUATE-EXIT.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PERFORM-008" ir.diagnostics
 
+let test_midnight_perform_varying_dynamic_matching_exit_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-MATCHING-EXIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+01 FIELD-NUM PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT RAW-DATUM.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        EVALUATE MATCHING RAW-DATUM
+            WHEN CONSTR 0 (FIELD-NUM)
+                ADD FIELD-NUM TO TOTAL
+            WHEN CONSTR 1 ()
+                EXIT PERFORM
+            WHEN OTHER
+                ADD 10 TO TOTAL
+        END-EVALUATE
+        ADD 100 TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-MATCHING-EXIT.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_matching_exit.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING EVALUATE MATCHING EXIT should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "matching first arm condition is snapshotted"
+    "const __dynamic_matching_condition_2 = (__perform_active_1 ? (data_constr_tag(raw_datum) == 0) : false);"
+    compact;
+  assert_contains "matching bind is guarded"
+    "const field_num__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? data_constr_field_int(raw_datum, 0) : field_num);"
+    compact;
+  assert_contains "matching branch body sees bound value"
+    "const total__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? (total + field_num__1) : total);"
+    compact;
+  assert_contains "matching exit arm condition is snapshotted"
+    "const __dynamic_matching_condition_3 = ((__perform_active_1 && !(__dynamic_matching_condition_2)) ? (data_constr_tag(raw_datum) == 1) : false);"
+    compact;
+  assert_contains "matching exit merge deactivates later statements"
+    "const __perform_active_4 = (__dynamic_matching_condition_3 ? false : ((__perform_active_1 && !(__dynamic_matching_condition_2)) && !(__dynamic_matching_condition_3)));"
+    compact;
+  assert_contains "matching exit guards following body statements"
+    "const total__3: Uint<64> = (__perform_active_5 ? (total__2 + 100) : total__2);"
+    compact
+
+let test_midnight_perform_varying_private_matching_exit_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-PRIVATE-MATCHING-EXIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-DATA USAGE DATA.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        EVALUATE MATCHING SECRET-DATA
+            WHEN CONSTR 0 ()
+                EXIT PERFORM
+            WHEN OTHER
+                CONTINUE
+        END-EVALUATE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-PRIVATE-MATCHING-EXIT.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_private_matching_exit.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-008" ir.diagnostics
+
 let test_midnight_perform_varying_zero_step_is_diagnostic _ =
   let source =
     {|
@@ -7385,6 +7496,73 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-RUNTIME-EVALUATE-EXIT.
     compact;
   assert_contains "dynamic UNTIL runtime EVALUATE guards later condition"
     "const __perform_active_4 = (__perform_active_3 && !(i__1 > limit));"
+    compact
+
+let test_midnight_perform_until_dynamic_matching_exit_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-MATCHING-EXIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+01 FIELD-NUM PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT RAW-DATUM.
+    PERFORM UNTIL I > LIMIT
+        ADD 1 TO I
+        EVALUATE MATCHING RAW-DATUM
+            WHEN CONSTR 0 (FIELD-NUM)
+                ADD FIELD-NUM TO TOTAL
+            WHEN CONSTR 1 ()
+                EXIT PERFORM
+            WHEN OTHER
+                ADD 10 TO TOTAL
+        END-EVALUATE
+        ADD 100 TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-MATCHING-EXIT.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_matching_exit.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL EVALUATE MATCHING EXIT should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL matching condition is snapshotted"
+    "const __dynamic_matching_condition_2 = (__perform_active_1 ? (data_constr_tag(raw_datum) == 0) : false);"
+    compact;
+  assert_contains "dynamic UNTIL matching bind is guarded"
+    "const field_num__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? data_constr_field_int(raw_datum, 0) : field_num);"
+    compact;
+  assert_contains "dynamic UNTIL matching branch body sees bound value"
+    "const total__1: Uint<64> = ((__perform_active_1 && (__dynamic_matching_condition_2)) ? (total + field_num__1) : total);"
+    compact;
+  assert_contains "dynamic UNTIL matching exit arm deactivates"
+    "const __perform_active_4 = (__dynamic_matching_condition_3 ? false : ((__perform_active_1 && !(__dynamic_matching_condition_2)) && !(__dynamic_matching_condition_3)));"
+    compact;
+  assert_contains "dynamic UNTIL matching guards later condition"
+    "const __perform_active_6 = (__perform_active_5 && !(i__1 > limit));"
     compact
 
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
@@ -8133,6 +8311,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_runtime_evaluate_exit_lowers;
          "perform varying private runtime evaluate exit is diagnostic"
          >:: test_midnight_perform_varying_private_runtime_evaluate_exit_is_diagnostic;
+         "perform varying dynamic matching exit lowers"
+         >:: test_midnight_perform_varying_dynamic_matching_exit_lowers;
+         "perform varying private matching exit is diagnostic"
+         >:: test_midnight_perform_varying_private_matching_exit_is_diagnostic;
          "perform varying zero step is diagnostic"
          >:: test_midnight_perform_varying_zero_step_is_diagnostic;
          "perform varying unroll limit is diagnostic"
@@ -8157,6 +8339,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_runtime_exit_lowers;
          "perform until dynamic runtime evaluate exit lowers"
          >:: test_midnight_perform_until_dynamic_runtime_evaluate_exit_lowers;
+         "perform until dynamic matching exit lowers"
+         >:: test_midnight_perform_until_dynamic_matching_exit_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"

@@ -112,17 +112,17 @@ field plus supported local integer body effects behind an active guard.
 Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` may also
 appear in those bodies; the lowerer emits a public active-guarded ledger
 assignment and does not feed the ledger target back into static loop
-analysis. Public runtime `IF` and ordinary `EVALUATE` branches may
-guard those same supported body effects and may contain `EXIT PERFORM`;
-branch conditions are snapshotted before branch assignments so
-following statements and later iterations see the merged active/SSA
-values. The loop then emits a final `PERFORM-UNROLL-LIMIT` rejection if
-the public runtime condition still has not been reached within the
-configured unroll limit. Private or non-integer runtime `FROM` / `BY`,
-private runtime `UNTIL`, non-terminating static loops, other
-unsupported body effects, and private or otherwise unsupported
-runtime-controlled exit branches remain diagnostics rather than
-emitting an underspecified Compact loop. Integer
+analysis. Public runtime `IF`, ordinary `EVALUATE`, and
+`EVALUATE MATCHING` branches may guard those same supported body
+effects and may contain `EXIT PERFORM`; branch conditions are
+snapshotted before branch assignments so following statements and later
+iterations see the merged active/SSA values. The loop then emits a
+final `PERFORM-UNROLL-LIMIT` rejection if the public runtime condition
+still has not been reached within the configured unroll limit. Private
+or non-integer runtime `FROM` / `BY`, private runtime `UNTIL`,
+non-terminating static loops, other unsupported body effects, and
+private or otherwise unsupported runtime-controlled exit branches remain
+diagnostics rather than emitting an underspecified Compact loop. Integer
 `PERFORM UNTIL` loops lower in
 the same two checked forms. Static loops are fully unrolled when the
 compiler can simulate the loop condition and integer state updates
@@ -130,11 +130,11 @@ through the body, starting from declaration values or prior local
 static integer assignments. Public runtime `UNTIL` conditions lower as
 bounded dynamic unrolls when the body effects are local integer updates
 or guarded ledger disclosure moves, optionally under public runtime
-`IF` or ordinary `EVALUATE` branches; each candidate iteration computes
-an active guard from the current public condition, updates locals and
-disclosed ledger targets only while active, and emits
-`PERFORM-UNTIL-UNROLL-LIMIT` if the condition is still false after the
-configured unroll limit. A top-level
+`IF`, ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each
+candidate iteration computes an active guard from the current public
+condition, updates locals and disclosed ledger targets only while
+active, and emits `PERFORM-UNTIL-UNROLL-LIMIT` if the condition is still
+false after the configured unroll limit. A top-level
 `EXIT PERFORM` in statically unrolled or bounded dynamic loop bodies
 stops after the current iteration and drops subsequent statements in
 the same loop body. The static loop simulator accepts local integer `MOVE`,
@@ -144,10 +144,10 @@ ordinary `EVALUATE` branches inside those loop bodies are simulated
 during unrolling, including their integer state updates. Nested
 `EXIT PERFORM` inside such a statically selected `IF` or `EVALUATE`
 branch stops the current static or bounded dynamic loop and drops
-subsequent statements / iterations. Public runtime `IF` and ordinary
-`EVALUATE` branches inside bounded dynamic loops can also contain
-`EXIT PERFORM`; private exit-control conditions and unsupported runtime
-branch forms remain diagnostics.
+subsequent statements / iterations. Public runtime `IF`, ordinary
+`EVALUATE`, and `EVALUATE MATCHING` branches inside bounded dynamic
+loops can also contain `EXIT PERFORM`; private exit-control conditions
+and unsupported runtime branch forms remain diagnostics.
 Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and exact
 static byte source / delimiter operands where the compiler can compute
 the result width statically. Single-source fixed-width runtime
@@ -346,14 +346,15 @@ still skips invocation before command discovery.
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer
 runtime `FROM` / `BY`, private runtime `UNTIL`, unsupported dynamic-loop
-body effects beyond public runtime `IF` / ordinary `EVALUATE` branches
-containing guarded ledger disclosure, local integer updates, or
-`EXIT PERFORM`, or private/unsupported runtime-controlled exit branches;
-`PERFORM UNTIL` with private runtime conditions, unsupported dynamic-loop
-body effects beyond public runtime `IF` / ordinary `EVALUATE` branches
-containing guarded ledger disclosure, local integer updates, or
-`EXIT PERFORM`, static non-termination, or private/unsupported
-runtime-controlled exit branches; map
+body effects beyond public runtime `IF`, ordinary `EVALUATE`, or
+`EVALUATE MATCHING` branches containing guarded ledger disclosure,
+local integer updates, or `EXIT PERFORM`, or private/unsupported
+runtime-controlled exit branches; `PERFORM UNTIL` with private runtime
+conditions, unsupported dynamic-loop body effects beyond public runtime
+`IF`, ordinary `EVALUATE`, or `EVALUATE MATCHING` branches containing
+guarded ledger disclosure, local integer updates, or `EXIT PERFORM`,
+static non-termination, or private/unsupported runtime-controlled exit
+branches; map
 `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
@@ -408,8 +409,8 @@ reference artifacts.
 | IF / ELSE | DONE | Nested conditionals |
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
 | PERFORM paragraph | DONE | Simple paragraph invocation |
-| PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime FROM / BY / UNTIL unrolling with active guards and public runtime IF/EVALUATE body branches |
-| PERFORM UNTIL | DONE | Static loop unrolling plus bounded public-runtime condition unrolling with active guards and public runtime IF/EVALUATE body branches |
+| PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime FROM / BY / UNTIL unrolling with active guards and public runtime IF/EVALUATE/MATCHING body branches |
+| PERFORM UNTIL | DONE | Static loop unrolling plus bounded public-runtime condition unrolling with active guards and public runtime IF/EVALUATE/MATCHING body branches |
 | PERFORM THRU | DONE | Execute range of paragraphs in declaration order |
 | SEARCH (basic) | DONE | Sequential search through table |
 | SEARCH ALL | DONE | Iterative list scan via fix combinator (linear — lists don't support random access) |

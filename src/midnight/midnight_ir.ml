@@ -1799,7 +1799,9 @@ let rec statement_assigned_identifiers stmt =
           (Option.value when_other ~default:[])
   | EvaluateMatchingStmt { arms; when_other; _ } ->
       List.concat_map
-        (fun arm -> List.concat_map statement_assigned_identifiers arm.arm_stmts)
+        (fun arm ->
+          List.filter (fun bind -> not (String.equal bind "_")) arm.arm_binds
+          @ List.concat_map statement_assigned_identifiers arm.arm_stmts)
         arms
       @ List.concat_map statement_assigned_identifiers
           (Option.value when_other ~default:[])
@@ -2120,6 +2122,28 @@ and plan_loop_statement ~statement_effect ~require_static_effects
                   "EVALUATE branch is not statically decidable"
             in
             LoopBodyDiagnostics [ diagnostic ]
+      else
+        LoopContinues
+          ( [ stmt ],
+            remove_int_bindings bindings (statement_assigned_identifiers stmt) )
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      let branch_has_exit =
+        List.exists
+          (fun arm -> body_has_loop_scoped_exit_perform arm.arm_stmts)
+          arms
+        ||
+        match when_other with
+        | Some stmts -> body_has_loop_scoped_exit_perform stmts
+        | None -> false
+      in
+      if branch_has_exit || require_static_effects || later_nested_exit then
+        if allow_runtime_evaluate_exit then
+          LoopContinues
+            ( [ stmt ],
+              remove_int_bindings bindings
+                (statement_assigned_identifiers stmt) )
+        else
+          LoopBodyDiagnostics [ nested_exit_perform_diagnostic stmt.loc ]
       else
         LoopContinues
           ( [ stmt ],
@@ -2454,6 +2478,15 @@ let evaluate_value_is_private env declarations conditions subject value =
       || operand_is_private env declarations high
   | Condition cond -> condition_is_private env declarations conditions cond
 
+let evaluate_matching_field_function declarations bind_name =
+  match find_decl declarations bind_name with
+  | Some decl -> (
+      match kind_of_compact_type decl.value_type.compact_type with
+      | KindUint -> "DATA-CONSTR-FIELD-INT"
+      | KindBytes _ -> "DATA-CONSTR-FIELD-BYTES"
+      | KindField | KindBool | KindUnknown -> "DATA-CONSTR-FIELD-DATA")
+  | None -> "DATA-CONSTR-FIELD-DATA"
+
 type dynamic_loop_body_lowering = {
   body_stmts : statement list;
   body_diags : diagnostic list;
@@ -2472,6 +2505,63 @@ let dynamic_loop_merge_active env loc condition then_active else_active =
     (expression "PERFORM branch active"
        (Printf.sprintf "(%s ? %s : %s)" condition.compact
           then_active.compact else_active.compact))
+
+let dynamic_loop_evaluate_matching_condition declarations scrutinee tag =
+  expression
+    (Printf.sprintf "EVALUATE MATCHING %s WHEN CONSTR %d" scrutinee tag)
+    (Printf.sprintf "%s == %d"
+       (compact_of_operand declarations
+          (OpFunctionCall ("DATA-CONSTR-TAG", [ OpIdentifier scrutinee ])))
+       tag)
+
+let dynamic_loop_evaluate_matching_binds loop_diagnostic env declarations loc
+    active scrutinee binds =
+  binds
+  |> List.mapi (fun index bind_name ->
+         if String.equal bind_name "_" then ([], [])
+         else
+           let field_source =
+             OpFunctionCall
+               ( evaluate_matching_field_function declarations bind_name,
+                 [ OpIdentifier scrutinee; OpInteger index ] )
+           in
+           let target = OpIdentifier bind_name in
+           let target_decl = decl_of_operand declarations target in
+           let source_expr = expression_of_operand declarations field_source in
+           let diagnostics =
+             validate_operand_intrinsics loc field_source
+             @ validate_assignment_source declarations loc target_decl
+                 field_source
+           in
+           if diagnostics <> [] then ([], diagnostics)
+           else
+             dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+               active target source_expr)
+  |> List.fold_left
+       (fun (acc_stmts, acc_diags) (stmts, diags) ->
+         (acc_stmts @ stmts, acc_diags @ diags))
+       ([], [])
+
+let dynamic_loop_no_match_result loc pending =
+  dynamic_loop_body_result
+    [
+      If
+        {
+          condition = pending;
+          then_body =
+            [
+              Reject
+                {
+                  code = "EM-NO-MATCH";
+                  reason = Some "EVALUATE MATCHING no arm matched";
+                  loc;
+                };
+            ];
+          else_body = [];
+          loc;
+        };
+    ]
+    [] dynamic_loop_inactive
 
 let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
     conditions active stmt =
@@ -2592,6 +2682,68 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
                 active_after
         in
         lower_clauses active when_clauses
+  | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+      let scrutinee_private =
+        operand_is_private env declarations (OpIdentifier scrutinee)
+      in
+      if scrutinee_private && statement_has_loop_scoped_exit_perform stmt then
+        dynamic_loop_body_result []
+          [ nested_exit_perform_diagnostic stmt.loc ]
+          active
+      else
+        let rec lower_arms pending = function
+          | [] -> (
+              match when_other with
+              | None -> dynamic_loop_no_match_result stmt.loc pending
+              | Some stmts ->
+                  let result =
+                    lower_dynamic_loop_body loop_diagnostic loop_name env
+                      declarations conditions pending stmts
+                  in
+                  dynamic_loop_body_result result.body_stmts result.body_diags
+                    result.active_after)
+          | arm :: rest ->
+              let condition_expr =
+                dynamic_loop_evaluate_matching_condition declarations scrutinee
+                  arm.arm_tag
+              in
+              let active_guarded_condition =
+                expression condition_expr.source
+                  (Printf.sprintf "(%s ? (%s) : false)" pending.compact
+                     condition_expr.compact)
+              in
+              let condition_setup, condition_snapshot =
+                dynamic_loop_temp_assign env stmt.loc
+                  "dynamic_matching_condition" active_guarded_condition
+              in
+              let then_active = dynamic_loop_and pending condition_snapshot in
+              let else_pending = dynamic_loop_and_not pending condition_snapshot in
+              let bind_stmts, bind_diags =
+                dynamic_loop_evaluate_matching_binds loop_diagnostic env
+                  declarations stmt.loc then_active scrutinee arm.arm_binds
+              in
+              let then_result =
+                lower_dynamic_loop_body loop_diagnostic loop_name env
+                  declarations conditions then_active arm.arm_stmts
+              in
+              let rest_result = lower_arms else_pending rest in
+              let active_merge_stmts, active_after =
+                dynamic_loop_merge_active env stmt.loc condition_snapshot
+                  then_result.active_after rest_result.active_after
+              in
+              let then_stmts = bind_stmts @ then_result.body_stmts in
+              let lowered =
+                condition_setup @ then_stmts @ rest_result.body_stmts
+                @ active_merge_stmts
+              in
+              dynamic_loop_body_result lowered
+                ( bind_diags @ then_result.body_diags
+                @ rest_result.body_diags
+                @ private_control_diagnostics declarations stmt.loc
+                    scrutinee_private (then_stmts @ rest_result.body_stmts) )
+                active_after
+        in
+        lower_arms active arms
   | MoveDisclosureStmt (source, target) ->
       let stmts, diags =
         lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
@@ -7485,15 +7637,6 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
         condition_diags @ then_diags @ else_diags
         @ private_control_diagnostics declarations loc condition_private
             (then_body @ else_body) )
-
-and evaluate_matching_field_function declarations bind_name =
-  match find_decl declarations bind_name with
-  | Some decl -> (
-      match kind_of_compact_type decl.value_type.compact_type with
-      | KindUint -> "DATA-CONSTR-FIELD-INT"
-      | KindBytes _ -> "DATA-CONSTR-FIELD-BYTES"
-      | KindField | KindBool | KindUnknown -> "DATA-CONSTR-FIELD-DATA")
-  | None -> "DATA-CONSTR-FIELD-DATA"
 
 and lower_evaluate_matching_binds env declarations loc scrutinee binds =
   binds

@@ -138,15 +138,16 @@ The first generated subset should be deliberately small:
   snapshot before the loop, runtime `BY = 0` is expected to produce a
   local `PERFORM-ZERO-STEP` rejection, and body effects are local
   integer updates or ledger `MOVE ... WITH DISCLOSURE` writes lowered
-  behind active guards, optionally under public runtime `IF` or ordinary
-  `EVALUATE` branches that can also contain `EXIT PERFORM`;
+  behind active guards, optionally under public runtime `IF`, ordinary
+  `EVALUATE`, or `EVALUATE MATCHING` branches that can also contain
+  `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` when `UNTIL` is public
   runtime data and body effects are local integer updates or ledger
   `MOVE ... WITH DISCLOSURE` writes lowered behind active guards,
-  optionally under public runtime `IF` or ordinary `EVALUATE` branches
-  that can also contain `EXIT PERFORM`;
+  optionally under public runtime `IF`, ordinary `EVALUATE`, or
+  `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
 - top-level `EXIT PERFORM` in bounded dynamic loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements inside
@@ -159,8 +160,8 @@ The first generated subset should be deliberately small:
   `EVALUATE` branches inside statically bounded loop bodies;
 - nested `EXIT PERFORM` in statically selected `IF` or ordinary
   `EVALUATE` branches inside bounded dynamic loop bodies;
-- nested `EXIT PERFORM` in public runtime `IF` or ordinary `EVALUATE`
-  branches inside bounded dynamic loop bodies;
+- nested `EXIT PERFORM` in public runtime `IF`, ordinary `EVALUATE`, or
+  `EVALUATE MATCHING` branches inside bounded dynamic loop bodies;
 - static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` over
   local exact-width literals, exact literal moves, or prior exact static
   byte outputs;
@@ -364,23 +365,25 @@ Invalid generators should deliberately produce:
   initializers or linkage inputs as compile-time constants;
 - `PERFORM VARYING` forms with private or non-integer runtime `FROM` /
   `BY`, private runtime `UNTIL`, unsupported dynamic-loop body effects
-  beyond public runtime `IF` / ordinary `EVALUATE` branches containing
-  guarded ledger disclosure, local integer updates, or `EXIT PERFORM`,
-  private/unsupported runtime-controlled exit branches, or static
-  non-termination under `MIDNIGHT-ZKIR-V1`;
-- `PERFORM UNTIL` forms with private runtime conditions, unsupported
-  dynamic-loop body effects beyond public runtime `IF` / ordinary
-  `EVALUATE` branches containing guarded ledger disclosure, local
-  integer updates, or `EXIT PERFORM`, private/unsupported
+  beyond public runtime `IF`, ordinary `EVALUATE`, or
+  `EVALUATE MATCHING` branches containing guarded ledger disclosure,
+  local integer updates, or `EXIT PERFORM`, private/unsupported
   runtime-controlled exit branches, or static non-termination under
   `MIDNIGHT-ZKIR-V1`;
+- `PERFORM UNTIL` forms with private runtime conditions, unsupported
+  dynamic-loop body effects beyond public runtime `IF`, ordinary
+  `EVALUATE`, or `EVALUATE MATCHING` branches containing guarded ledger
+  disclosure, local integer updates, or `EXIT PERFORM`,
+  private/unsupported runtime-controlled exit branches, or static
+  non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which
   should report `MIDNIGHT-MAP-004` until map-entry materialization is
   specified;
 - standalone `EXIT PERFORM` outside loop bodies and nested
   `EXIT PERFORM` forms whose controlling branch is neither statically
-  decidable nor a public runtime `IF` / ordinary `EVALUATE` in a
-  bounded dynamic loop under `MIDNIGHT-ZKIR-V1`;
+  decidable nor a public runtime `IF`, ordinary `EVALUATE`, or
+  `EVALUATE MATCHING` in a bounded dynamic loop under
+  `MIDNIGHT-ZKIR-V1`;
 - malformed `MAP-OF` declarations, bad lookup/write key types,
   map-write value type mismatches, map writes without disclosure, bare
   arithmetic map updates without disclosure, and arithmetic map updates
