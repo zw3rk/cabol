@@ -2332,19 +2332,55 @@ let static_operand_for_decl env declarations (decl : declaration) source =
       match source with OpBool _ as op -> Some op | _ -> None)
   | KindField | KindUnknown -> None
 
+let rec stable_runtime_operand declarations = function
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ as op -> (
+      match decl_of_operand declarations op with
+      | Some decl -> decl.storage = Linkage
+      | None -> false)
+  | OpFunctionCall (fname, args) ->
+      (is_persistent_hash_name fname || data_constr_function_kind fname <> None)
+      && List.for_all (stable_runtime_operand declarations) args
+  | OpLiteral _ | OpInteger _ | OpBool _ -> true
+  | OpArrayAccess _ | OpQualifiedArray _ -> false
+
+let assignable_materialized_kind target_kind source_kind =
+  match (target_kind, source_kind) with
+  | KindBytes _, KindBytes _ -> true
+  | KindUint, KindUint -> true
+  | KindField, KindField -> true
+  | KindBool, KindBool -> true
+  | _ -> false
+
+let materialized_operand_for_decl env declarations (decl : declaration) source =
+  match static_operand_for_decl env declarations decl source with
+  | Some value -> Some value
+  | None ->
+      let target_kind = kind_of_compact_type decl.value_type.compact_type in
+      let source_kind = kind_of_operand declarations source in
+      if
+        stable_runtime_operand declarations source
+        && assignable_materialized_kind target_kind source_kind
+      then Some source
+      else None
+
+let materialized_occurs_value_of_operand env declarations = function
+  | OpArrayAccess (id, [ index ]) ->
+      static_occurs_value_of_access env declarations id index
+  | OpQualifiedArray (field, record, [ index ]) -> (
+      match decl_of_operand declarations (OpQualifiedArray (field, record, [ index ])) with
+      | Some decl -> static_occurs_value_of_decl_access env declarations decl index
+      | None -> None)
+  | _ -> None
+
 let expression_of_operand_static env declarations op =
   match op with
   | OpArrayAccess _ | OpQualifiedArray _ -> (
-      match kind_of_operand declarations op with
-      | KindUint -> (
-          match static_integer_of_operand_now env declarations op with
-          | Some n -> expression_of_operand declarations (OpInteger n)
-          | None -> expression_of_operand declarations op)
-      | KindBytes _ -> (
-          match static_literal_of_operand_now env declarations op with
-          | Some lit -> expression_of_operand declarations (OpLiteral lit)
-          | None -> expression_of_operand declarations op)
-      | KindBool | KindField | KindUnknown -> expression_of_operand declarations op)
+      match materialized_occurs_value_of_operand env declarations op with
+      | Some value ->
+          expression_of_operand_with_type declarations
+            (compact_type_of_operand declarations op)
+            value
+      | None -> expression_of_operand declarations op)
   | _ -> expression_of_operand declarations op
 
 let arithmetic_op_to_compact = function
@@ -2891,11 +2927,11 @@ let lower_static_occurs_assignment_for_decl env declarations loc display_name
         if source_private then
           `Value_error "the source is witness-tainted or otherwise private"
         else
-          match static_operand_for_decl env declarations decl source with
+          match materialized_operand_for_decl env declarations decl source with
           | Some value -> `Value value
           | None ->
               `Value_error
-                "the assigned value is not a static value compatible with the table element type"
+                "the assigned value is not a static/default or stable public runtime value compatible with the table element type"
       in
       if existing_diagnostics = [] && storage_diags = [] then
         match (index_result, value_result) with

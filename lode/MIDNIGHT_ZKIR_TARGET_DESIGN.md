@@ -857,8 +857,12 @@ Required IR concepts:
   no-`VALUE` local `OCCURS` declarations (`0`, empty bytes, or
   `false`), and per-element static values from literal-index `MOVE`,
   `ADD`, and `SUBTRACT` updates, including qualified duplicate table
-  names such as `NUMS OF GROUP-A(1)`, with those literal-index values
-  also available to ordinary `MOVE` sources, arithmetic `COMPUTE`
+  names such as `NUMS OF GROUP-A(1)`; literal-index `MOVE` assignments
+  from stable public runtime operands such as linkage fields are
+  materialized as per-element expressions for later `SEARCH`
+  predicates and reads, while witness-tainted values and mutable local
+  snapshots remain diagnostics; those materialized literal-index values
+  are also available to ordinary `MOVE` sources, arithmetic `COMPUTE`
   expressions, arithmetic source operands, and `IF` / `EVALUATE`
   conditions;
 - `EVALUATE MATCHING` constructor-tag dispatch plus arm field binding
@@ -1191,8 +1195,8 @@ Backend tests:
   `NUMS OF GROUP-A(1)`, reuse those static values in ordinary source
   reads, `COMPUTE`, arithmetic sources, and `IF` / `EVALUATE`
   conditions, reject tables without a known `OCCURS` count, and reject
-  dynamic table-value array access until the Midnight IR has
-  first-class runtime array modeling;
+  dynamic table-value array access when the table values are not
+  static/default materializable or stable public runtime materializable;
 - `EVALUATE MATCHING` lowers to tag checks, typed field extracts,
   underscore binders skip extraction while preserving field positions,
   missing `WHEN OTHER` emits a deterministic no-match rejection, and

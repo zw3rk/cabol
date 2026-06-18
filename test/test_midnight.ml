@@ -5159,6 +5159,95 @@ END CONTRACT SEARCH-TABLE-VALUE-DEFAULT.
   assert_not_contains "default search table value avoids array access" "nums["
     compact
 
+let test_midnight_search_table_value_runtime_materialized_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-TABLE-VALUE-RUNTIME-MATERIALIZED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-VALUE.
+    MOVE INPUT-VALUE TO NUMS(2).
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(IDX) = INPUT-VALUE
+            MOVE NUMS(IDX) TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-TABLE-VALUE-RUNTIME-MATERIALIZED.
+|}
+  in
+  let program =
+    parse_source ~filename:"search_table_value_runtime_materialized.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime materialized OCCURS values should feed SEARCH"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime materialized search first default"
+    "if (0 == input_value) {" compact;
+  assert_contains "runtime materialized search matching value"
+    "if (input_value == input_value) {" compact;
+  assert_contains "runtime materialized search discloses input"
+    "out_value = disclose(input_value);" compact;
+  assert_not_contains "runtime materialized search avoids array access" "nums["
+    compact
+
+let test_midnight_occurs_mutable_local_materialization_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OCCURS-MUTABLE-LOCAL-MATERIALIZATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX.
+01 LOCAL-VALUE PIC 9.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-VALUE.
+    MOVE INPUT-VALUE TO LOCAL-VALUE.
+    MOVE LOCAL-VALUE TO NUMS(2).
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(IDX) = LOCAL-VALUE
+            DISPLAY "FOUND"
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT OCCURS-MUTABLE-LOCAL-MATERIALIZATION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"occurs_mutable_local_materialization.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+
 let test_midnight_dynamic_array_element_assignment_is_diagnostic _ =
   let source =
     {|
@@ -5234,6 +5323,98 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-READ.
     compact;
   assert_not_contains "default dynamic OCCURS read avoids array access" "nums["
     compact
+
+let test_midnight_static_array_element_read_runtime_materialized_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STATIC-ARRAY-ELEMENT-READ-RUNTIME-MATERIALIZED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-VALUE.
+    MOVE INPUT-VALUE TO NUMS(2).
+    MOVE NUMS(2) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT STATIC-ARRAY-ELEMENT-READ-RUNTIME-MATERIALIZED.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"static_array_element_read_runtime_materialized.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime materialized literal-index read should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime materialized literal-index read discloses input"
+    "out_value = disclose(input_value);" compact;
+  assert_not_contains "runtime materialized literal-index read avoids array access"
+    "nums[" compact
+
+let test_midnight_dynamic_array_element_read_runtime_materialized_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DYNAMIC-ARRAY-ELEMENT-READ-RUNTIME-MATERIALIZED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-VALUE PIC 9.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-VALUE INPUT-IDX.
+    MOVE INPUT-VALUE TO NUMS(2).
+    MOVE NUMS(INPUT-IDX) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DYNAMIC-ARRAY-ELEMENT-READ-RUNTIME-MATERIALIZED.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"dynamic_array_element_read_runtime_materialized.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime materialized dynamic read should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime materialized dynamic read has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "runtime materialized dynamic read uses input"
+    "out_value = disclose((input_idx == 1 ? 0 : (input_idx == 2 ? input_value : 0)));"
+    compact;
+  assert_not_contains "runtime materialized dynamic read avoids array access"
+    "nums[" compact
 
 let test_midnight_qualified_dynamic_array_element_default_initializer_lowers _ =
   let source =
@@ -6462,10 +6643,18 @@ let suite =
          >:: test_midnight_search_missing_occurs_is_diagnostic;
          "search table value default initializer lowers"
          >:: test_midnight_search_table_value_default_initializer_lowers;
+         "search table value runtime materialized lowers"
+         >:: test_midnight_search_table_value_runtime_materialized_lowers;
+         "occurs mutable local materialization is diagnostic"
+         >:: test_midnight_occurs_mutable_local_materialization_is_diagnostic;
          "dynamic array element assignment is diagnostic"
          >:: test_midnight_dynamic_array_element_assignment_is_diagnostic;
          "dynamic array element read default initializer lowers"
          >:: test_midnight_dynamic_array_element_read_default_initializer_lowers;
+         "static array element read runtime materialized lowers"
+         >:: test_midnight_static_array_element_read_runtime_materialized_lowers;
+         "dynamic array element read runtime materialized lowers"
+         >:: test_midnight_dynamic_array_element_read_runtime_materialized_lowers;
          "qualified dynamic array element default initializer lowers"
          >:: test_midnight_qualified_dynamic_array_element_default_initializer_lowers;
          "dynamic array element arithmetic is diagnostic"

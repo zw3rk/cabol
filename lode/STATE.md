@@ -195,11 +195,14 @@ indexes, including qualified duplicate table names such as
 same scalar defaults as the Cardano pipeline for static element
 modeling (`0` for numeric tables, empty bytes for byte tables, and
 `false` for boolean tables), so default-initialized table values can be
-searched and read without diagnostics. Static literal-index reads such
-as `TABLE(2)` can
-also be substituted after those assignments and updates in ordinary
-`MOVE` sources, arithmetic `COMPUTE` expressions, `ADD` / `SUBTRACT`
-source operands, and `IF` / `EVALUATE` conditions. Direct dynamic-index
+searched and read without diagnostics. Literal-index assignments from
+stable public runtime operands, such as `MOVE LINKAGE-VALUE TO
+TABLE(2)`, are also materialized for later `SEARCH` predicates and
+reads; witness-tainted values and mutable local snapshots remain
+diagnostics. Static literal-index reads such as `TABLE(2)` can also be
+substituted after those assignments and updates in ordinary `MOVE`
+sources, arithmetic `COMPUTE` expressions, `ADD` / `SUBTRACT` source
+operands, and `IF` / `EVALUATE` conditions. Direct dynamic-index
 reads in ordinary scalar `MOVE` sources now lower when every
 WORKING-STORAGE occurrence has a static local value: the lowerer emits a
 local one-based range assertion and a finite conditional expression over
@@ -268,8 +271,8 @@ materialization model), list/asset `INSPECT`, unknown-width `STRING`
 delimiter scans, unknown-width `UNSTRING` sources/delimiters,
 non-exact pointer-bearing `UNSTRING` splits, dynamic table-value array
 modeling for `SEARCH` when table values are not static/default
-materializable, and nested or dynamic-loop `EXIT PERFORM` with
-non-static exit control.
+materializable or stable public runtime materializable, and nested or
+dynamic-loop `EXIT PERFORM` with non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 
