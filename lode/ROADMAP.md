@@ -577,7 +577,10 @@ runtime `FUNCTION` spellings. `FUNCTION
 VALUE-OF-MINT-ASSET(policy, name)` lowers as an integer theorem
 operand over `txInfoMint`, validating policy-id arguments through the
 byte operand path and asset-name arguments through the token-name
-operand path, including decoder-backed linkage fields. `FUNCTION
+operand path, including decoder-backed linkage fields. The
+`value-of-mint-asset-function` strict smoke selector covers the
+predicate-implies-accepts direction for this operand and reaches
+Blaster `Valid` under Lake. `FUNCTION
 VALUE-OF-OUTPUT-ASSET(index, policy, name)` lowers as an integer
 theorem operand over an indexed output's `txOutValue`, requiring a
 non-negative integer-literal output index, validating policy/name
@@ -1794,12 +1797,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-116 projects, thereby validating one proof-pipeline smoke theorem
+117 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 116 smoke labels for focused Lake runs during proof work.
+the 117 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:
