@@ -1,7 +1,8 @@
 # CABOL Implementation State
 
 > Last updated: 2026-06-19 (Midnight bounded dynamic loops now cover
-> deterministic data-constr CALL and fixed-width STRING assignments;
+> deterministic data-constr CALL, fixed-width STRING, and fixed-byte
+> INSPECT TALLYING assignments;
 > Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
@@ -122,7 +123,11 @@ also lowers as active-guarded local assignments. Exact-width
 active-guarded local byte assignments when the target already has a
 current local value for inactive iterations; `STRING WITH POINTER` and
 runtime delimiter scans in dynamic loops remain diagnostics until their
-local assertions are made active-aware.
+local assertions are made active-aware. Fixed-byte
+`INSPECT target TALLYING counter FOR [ALL] needle` lowers in bounded
+dynamic loops as an active-guarded local counter assignment when the
+counter has a current local fallback value; `INSPECT ANY ASSET` and
+`INSPECT REPLACING` remain outside the dynamic-loop body subset.
 Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` and
 active-guarded `REJECT-TRANSACTION` statements may also appear in those
 bodies; the lowerer emits public active-guarded ledger assignments for
@@ -157,7 +162,8 @@ ledger disclosure moves, local or disclosed-ledger `MOVE CORRESPONDING`
 group leaf expansion, public non-OCCURS `DISPLAY`, deterministic
 Data-destructuring `CALL "data-constr-*"` assignments with `RETURNING`
 targets and literal field indexes, exact-width
-`STRING ... DELIMITED BY SIZE` local byte assignments, or active-guarded
+`STRING ... DELIMITED BY SIZE` local byte assignments, fixed-byte
+`INSPECT TALLYING` local counter assignments, or active-guarded
 `REJECT-TRANSACTION` statements, optionally under public runtime `IF`,
 ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each candidate
 iteration computes an active guard from the current public condition,
@@ -391,12 +397,14 @@ disclosed ledger arithmetic updates, local integer updates, valid local
 disclosed-ledger group expansion, public non-OCCURS `DISPLAY`,
 deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 `RETURNING` targets and literal field indexes, exact-width
-`STRING ... DELIMITED BY SIZE` local byte assignments, active-guarded
+`STRING ... DELIMITED BY SIZE` local byte assignments, fixed-byte
+`INSPECT TALLYING` local counter assignments, active-guarded
 `REJECT-TRANSACTION`, or `EXIT PERFORM`. Map
 `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
-materialization model), external list/asset `INSPECT`, unknown-width
+materialization model), external list/asset `INSPECT`,
+`INSPECT REPLACING` inside bounded dynamic loops, unknown-width
 `STRING` delimiter scans, `STRING WITH POINTER` or runtime delimiter
 scans inside bounded dynamic loops, unknown-width `UNSTRING` sources/delimiters,
 non-exact pointer-bearing `UNSTRING` splits, dynamic table-value array
@@ -448,8 +456,8 @@ reference artifacts.
 | IF / ELSE | DONE | Nested conditionals |
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
 | PERFORM paragraph | DONE | Simple paragraph invocation |
-| PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime FROM / BY / UNTIL unrolling with active guards, deterministic data-constr CALL and fixed-width STRING body effects, and public runtime IF/EVALUATE/MATCHING body branches |
-| PERFORM UNTIL | DONE | Static loop unrolling plus bounded public-runtime condition unrolling with active guards, deterministic data-constr CALL and fixed-width STRING body effects, and public runtime IF/EVALUATE/MATCHING body branches |
+| PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime FROM / BY / UNTIL unrolling with active guards, deterministic data-constr CALL, fixed-width STRING, and fixed-byte INSPECT TALLYING body effects, and public runtime IF/EVALUATE/MATCHING body branches |
+| PERFORM UNTIL | DONE | Static loop unrolling plus bounded public-runtime condition unrolling with active guards, deterministic data-constr CALL, fixed-width STRING, and fixed-byte INSPECT TALLYING body effects, and public runtime IF/EVALUATE/MATCHING body branches |
 | PERFORM THRU | DONE | Execute range of paragraphs in declaration order |
 | SEARCH (basic) | DONE | Sequential search through table |
 | SEARCH ALL | DONE | Iterative list scan via fix combinator (linear — lists don't support random access) |

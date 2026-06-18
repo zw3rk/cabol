@@ -2912,6 +2912,166 @@ let lower_dynamic_loop_string_statement loop_diagnostic env declarations loc
           active target_operand rhs
   | _ -> ([], diagnostics)
 
+let dynamic_loop_fixed_nonempty_bytes_operand declarations loc op role =
+  match kind_of_operand declarations op with
+  | KindBytes (Some width) when width > 0 ->
+      ( Some
+          ( width,
+            expression_of_operand_with_type declarations
+              (Printf.sprintf "Bytes<%d>" width)
+              op ),
+        [] )
+  | KindBytes (Some _) ->
+      (None, [ inspect_static_diagnostic loc (role ^ " must not be empty bytes") ])
+  | KindBytes None | KindUnknown ->
+      ( None,
+        [
+          inspect_static_diagnostic loc
+            (Printf.sprintf "%s %s is not fixed-width bytes" role
+               (Cabol_common.Ast_pp.show_operand op));
+        ] )
+  | KindUint | KindField | KindBool ->
+      ( None,
+        [
+          inspect_static_diagnostic loc
+            (Printf.sprintf "%s %s is not fixed-width bytes" role
+               (Cabol_common.Ast_pp.show_operand op));
+        ] )
+
+let dynamic_loop_inspect_count_expression target_expr target_width needle_expr
+    needle_width =
+  let rec count_from idx =
+    if idx + needle_width > target_width then "0"
+    else
+      let test =
+        Printf.sprintf "(slice<%d>(%s, %d) == %s)" needle_width
+          target_expr.compact idx needle_expr.compact
+      in
+      let on_hit =
+        match count_from (idx + needle_width) with
+        | "0" -> "1"
+        | rest -> Printf.sprintf "(1 + %s)" rest
+      in
+      let on_miss = count_from (idx + 1) in
+      Printf.sprintf "(%s ? %s : %s)" test on_hit on_miss
+  in
+  expression
+    (Printf.sprintf "INSPECT count of %s in %s" needle_expr.source
+       target_expr.source)
+    (count_from 0)
+
+let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
+    active target tallying for_what =
+  let target_operand = OpIdentifier target in
+  let target_decl = decl_of_operand declarations target_operand in
+  let target_fixed, target_diags =
+    match target_decl with
+    | Some decl -> (
+        match bytes_width decl.value_type.compact_type with
+        | Some width ->
+            ( Some
+                ( width,
+                  expression_of_operand_with_type declarations
+                    (Printf.sprintf "Bytes<%d>" width)
+                    target_operand ),
+              [] )
+        | None ->
+            ( None,
+              [
+                inspect_static_diagnostic loc
+                  (Printf.sprintf
+                     "INSPECT target %s has Compact type %s, not Bytes<N>"
+                     decl.source_name decl.value_type.compact_type);
+              ] ))
+    | None ->
+        ( None,
+          [
+            inspect_static_diagnostic loc
+              (Printf.sprintf
+                 "INSPECT target %s is not declared as a fixed-width byte field"
+                 target);
+          ] )
+  in
+  let needle_operand, unsupported_diags =
+    match for_what with
+    | InspectIdentifier id | InspectAll id -> (Some (OpIdentifier id), [])
+    | InspectAnyAsset id ->
+        ( None,
+          [
+            loop_diagnostic loc
+              (Printf.sprintf
+                 "INSPECT FOR ANY ASSET OF %s is not supported in a bounded dynamic loop body"
+                 id);
+          ] )
+  in
+  let needle_fixed, needle_diags =
+    match needle_operand with
+    | Some op -> dynamic_loop_fixed_nonempty_bytes_operand declarations loc op "needle"
+    | None -> (None, [])
+  in
+  let needle_intrinsic_diags =
+    match needle_operand with
+    | Some op ->
+        validate_operand_intrinsics loc op
+        @ validate_operand_maps declarations loc op
+    | None -> []
+  in
+  let tallying_operand = OpIdentifier tallying in
+  let tallying_decl = decl_of_operand declarations tallying_operand in
+  let tallying_current_diags =
+    match tallying_decl with
+    | Some decl
+      when decl.storage = Working
+           && Hashtbl.mem env.assigned_values decl.compact_name ->
+        []
+    | Some decl when decl.storage = Working ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "INSPECT TALLYING counter %s needs a current local value before it can be conditionally updated in a bounded dynamic loop"
+               decl.source_name);
+        ]
+    | Some decl ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "INSPECT TALLYING counter %s is %s storage, not WORKING-STORAGE"
+               decl.source_name (storage_to_string decl.storage));
+        ]
+    | None ->
+        [
+          loop_diagnostic loc
+            "INSPECT TALLYING counter is not a declared WORKING-STORAGE item";
+        ]
+  in
+  let assignment_diags =
+    validate_assignment_kind loc tallying_decl KindUint
+    @ disclosure_diagnostics loc tallying_decl false
+  in
+  let diagnostics =
+    target_diags @ unsupported_diags @ needle_diags @ needle_intrinsic_diags
+    @ tallying_current_diags @ assignment_diags
+  in
+  match (target_fixed, needle_fixed, diagnostics) with
+  | Some (target_width, target_expr), Some (needle_width, needle_expr), [] ->
+      let count_expr =
+        if needle_width > target_width then expression "INSPECT count" "0"
+        else
+          dynamic_loop_inspect_count_expression target_expr target_width
+            needle_expr needle_width
+      in
+      let source_private =
+        operand_is_private env declarations target_operand
+        ||
+        match needle_operand with
+        | Some op -> operand_is_private env declarations op
+        | None -> false
+      in
+      if source_private then mark_private env declarations tallying;
+      dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+        active tallying_operand count_expr
+  | _ -> ([], diagnostics)
+
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
     If
@@ -3357,6 +3517,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       let stmts, diags =
         lower_dynamic_loop_string_statement loop_diagnostic env declarations
           stmt.loc active string_stmt
+      in
+      dynamic_loop_body_result stmts diags active
+  | InspectStmt { target; tallying; for_what } ->
+      let stmts, diags =
+        lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations
+          stmt.loc active target tallying for_what
       in
       dynamic_loop_body_result stmts diags active
   | CallStmt c ->

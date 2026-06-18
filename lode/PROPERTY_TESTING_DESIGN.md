@@ -148,8 +148,10 @@ The first generated subset should be deliberately small:
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
-  a current local fallback value, or `REJECT-TRANSACTION` statements
-  lowered behind active guards, plus public non-OCCURS `DISPLAY`,
+  a current local fallback value, fixed-byte `INSPECT TALLYING` local
+  counter assignments whose counter has a current local fallback value,
+  or `REJECT-TRANSACTION` statements lowered behind active guards, plus
+  public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
@@ -166,7 +168,9 @@ The first generated subset should be deliberately small:
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
-  a current local fallback value, or
+  a current local fallback value, fixed-byte `INSPECT TALLYING` local
+  counter assignments whose counter has a current local fallback value,
+  or
   `REJECT-TRANSACTION` statements lowered behind active guards, plus
   public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
@@ -391,6 +395,8 @@ Invalid generators should deliberately produce:
   `INSPECT REPLACING` forms that would change target width under
   `MIDNIGHT-ZKIR-V1`, including cases that try to treat ledger
   initializers or linkage inputs as compile-time constants;
+- `INSPECT REPLACING` inside bounded dynamic loop bodies under
+  `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING` forms with private or non-integer runtime `FROM` /
   `BY`, private runtime `UNTIL`, unsupported dynamic-loop body effects
   beyond public runtime `IF`, ordinary `EVALUATE`, or
@@ -402,8 +408,10 @@ Invalid generators should deliberately produce:
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
-  local fallback values, active-guarded `REJECT-TRANSACTION`, or
-  `EXIT PERFORM`, private/unsupported runtime-controlled exit branches,
+  local fallback values, fixed-byte `INSPECT TALLYING` local counter
+  assignments with current local fallback values, active-guarded
+  `REJECT-TRANSACTION`, or `EXIT PERFORM`,
+  private/unsupported runtime-controlled exit branches,
   or static non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM UNTIL` forms with private runtime conditions, unsupported
   dynamic-loop body effects beyond public runtime `IF`, ordinary
@@ -415,8 +423,10 @@ Invalid generators should deliberately produce:
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
-  local fallback values, active-guarded `REJECT-TRANSACTION`, or
-  `EXIT PERFORM`, private/unsupported runtime-controlled exit branches,
+  local fallback values, fixed-byte `INSPECT TALLYING` local counter
+  assignments with current local fallback values, active-guarded
+  `REJECT-TRANSACTION`, or `EXIT PERFORM`,
+  private/unsupported runtime-controlled exit branches,
   or static non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which
   should report `MIDNIGHT-MAP-004` until map-entry materialization is

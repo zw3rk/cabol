@@ -7007,6 +7007,150 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-STRING-UNINITIALIZED-TARGET.
     "needs a current local value before it can be conditionally updated"
     messages
 
+let test_midnight_perform_varying_dynamic_inspect_tallying_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-INSPECT-TALLYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NEEDLE PIC X VALUE "A".
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT PASSING-TEXT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ALL NEEDLE
+    END-PERFORM.
+    MOVE CHAR-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-TALLYING.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_inspect_tallying.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING INSPECT TALLYING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic INSPECT TALLYING is active-guarded"
+    "const char_count__1: Uint<64> = (__perform_active_1 ?" compact;
+  assert_contains "dynamic INSPECT TALLYING uses bounded slice"
+    "slice<1>(passing_text, 0) == needle" compact;
+  assert_contains "dynamic INSPECT TALLYING disclosure uses final binding"
+    "out_count = disclose(char_count__512);" compact
+
+let test_midnight_perform_varying_dynamic_inspect_any_asset_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-INSPECT-ANY-ASSET.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 POLICY-ID PIC X(28) VALUE "POLICY".
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT PASSING-TEXT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ANY ASSET OF POLICY-ID
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-ANY-ASSET.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_inspect_any_asset.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
+  let messages =
+    ir.diagnostics
+    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
+    |> String.concat "\n"
+  in
+  assert_contains "dynamic INSPECT ANY ASSET diagnostic is specific"
+    "INSPECT FOR ANY ASSET OF POLICY-ID is not supported in a bounded dynamic loop body"
+    messages
+
+let test_midnight_perform_varying_dynamic_inspect_uninitialized_counter_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-INSPECT-UNINITIALIZED-COUNTER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NEEDLE PIC X VALUE "A".
+01 CHAR-COUNT PIC 9.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT PASSING-TEXT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ALL NEEDLE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-UNINITIALIZED-COUNTER.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_inspect_uninitialized_counter.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
+  let messages =
+    ir.diagnostics
+    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
+    |> String.concat "\n"
+  in
+  assert_contains "uninitialized counter diagnostic explains fallback"
+    "INSPECT TALLYING counter CHAR-COUNT needs a current local value"
+    messages
+
 let test_midnight_perform_varying_dynamic_move_corresponding_lowers _ =
   let source =
     {|
@@ -8671,6 +8815,56 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-STRING.
   assert_contains "dynamic UNTIL STRING disclosure uses final binding"
     "out_value = disclose(joined__512);" compact
 
+let test_midnight_perform_until_dynamic_inspect_tallying_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-INSPECT-TALLYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 NEEDLE PIC X VALUE "A".
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT PASSING-TEXT.
+    PERFORM UNTIL I > LIMIT
+        INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ALL NEEDLE
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE CHAR-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-INSPECT-TALLYING.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_inspect_tallying.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL INSPECT TALLYING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL INSPECT TALLYING is active-guarded"
+    "const char_count__1: Uint<64> = (__perform_active_1 ?" compact;
+  assert_contains "dynamic UNTIL INSPECT TALLYING uses bounded slice"
+    "slice<1>(passing_text, 0) == needle" compact;
+  assert_contains "dynamic UNTIL INSPECT TALLYING disclosure uses final binding"
+    "out_count = disclose(char_count__512);" compact
+
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
   let source =
     {|
@@ -9429,6 +9623,12 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_string_pointer_is_diagnostic;
          "perform varying dynamic string uninitialized target is diagnostic"
          >:: test_midnight_perform_varying_dynamic_string_uninitialized_target_is_diagnostic;
+         "perform varying dynamic inspect tallying lowers"
+         >:: test_midnight_perform_varying_dynamic_inspect_tallying_lowers;
+         "perform varying dynamic inspect any asset is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_inspect_any_asset_is_diagnostic;
+         "perform varying dynamic inspect uninitialized counter is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_inspect_uninitialized_counter_is_diagnostic;
          "perform varying dynamic move corresponding lowers"
          >:: test_midnight_perform_varying_dynamic_move_corresponding_lowers;
          "perform varying dynamic if body lowers"
@@ -9493,6 +9693,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_data_constr_call_lowers;
          "perform until dynamic string lowers"
          >:: test_midnight_perform_until_dynamic_string_lowers;
+         "perform until dynamic inspect tallying lowers"
+         >:: test_midnight_perform_until_dynamic_inspect_tallying_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"

@@ -926,9 +926,10 @@ Required IR concepts:
   read-modify-write inserts, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width `STRING ... DELIMITED BY SIZE`
-  local byte assignments with current local fallback values, and
-  active-guarded `REJECT-TRANSACTION` statements, plus active-guarded
-  public non-OCCURS `DISPLAY`, supporting
+  local byte assignments with current local fallback values, fixed-byte
+  `INSPECT TALLYING` local counter assignments with current local
+  fallback values, and active-guarded `REJECT-TRANSACTION` statements,
+  plus active-guarded public non-OCCURS `DISPLAY`, supporting
   public runtime `IF`, ordinary `EVALUATE`, and
   `EVALUATE MATCHING` branches over those same effects with snapshotted
   branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if the
@@ -949,7 +950,8 @@ Required IR concepts:
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
-  local fallback values, or
+  local fallback values, fixed-byte `INSPECT TALLYING` local counter
+  assignments with current local fallback values, or
   `REJECT-TRANSACTION` statements, plus active-guarded public
   non-OCCURS `DISPLAY`, including public runtime `IF`,
   ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
@@ -1046,8 +1048,9 @@ The IR validation pass must reject:
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
-  local fallback values, active-guarded `REJECT-TRANSACTION` or
-  `EXIT PERFORM`,
+  local fallback values, fixed-byte `INSPECT TALLYING` local counter
+  assignments with current local fallback values, active-guarded
+  `REJECT-TRANSACTION` or `EXIT PERFORM`,
   private/unsupported runtime-controlled exit branches, and static
   non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
@@ -1324,7 +1327,8 @@ Backend tests:
   deterministic Data-destructuring `CALL "data-constr-*"` assignments
   with `RETURNING` targets and literal field indexes through active
   guards, lower exact-width `STRING ... DELIMITED BY SIZE` local byte
-  assignments through active guards, lower
+  assignments through active guards, lower fixed-byte `INSPECT TALLYING`
+  local counter assignments through active guards, lower
   active-guarded `REJECT-TRANSACTION` statements, lower public runtime
   `IF`, ordinary `EVALUATE`, and `EVALUATE MATCHING` branches by
   snapshotting conditions and guarding each branch's supported body
@@ -1342,7 +1346,8 @@ Backend tests:
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes through active guards,
   lower exact-width `STRING ... DELIMITED BY SIZE` local byte
-  assignments through active guards, lower active-guarded
+  assignments through active guards, lower fixed-byte `INSPECT TALLYING`
+  local counter assignments through active guards, lower active-guarded
   `REJECT-TRANSACTION` statements, lower public runtime `IF`, ordinary
   `EVALUATE`, and `EVALUATE MATCHING` branches over those same effects,
   and emit a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection when the public
