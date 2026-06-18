@@ -194,6 +194,9 @@ The generator must preserve these invariants:
 - hash preimages, hashes, public keys, and message fragments are
   generated as byte-vector values, not as field scalars merely because
   a backend may serialize both domains into compact byte encodings;
+- cryptographic byte-vector values use `PIC X(N) USAGE IS OCTET-VECTOR`
+  or `OCTET-VECTOR LENGTH N`, not bare `PIC X(N)` when the property
+  oracle needs to preserve hash/preimage/public-key intent;
 - syntactic sugar is expanded to the same canonical type the compiler
   sees, while the generator still remembers the source intent for
   diagnostics and shrinking;
@@ -481,7 +484,7 @@ and produce the wrong diagnostic.
 
 ## Type Sugar in Generated Sources
 
-Generated CABOL should prefer canonical PIC/USAGE forms when a test is
+Generated CABOL should use canonical PIC/USAGE forms when a test is
 about type checking, and may use sugar when the test is about ordinary
 contract behavior. The sugar must expand exactly:
 
@@ -501,6 +504,13 @@ The generator must not treat `OCTET-VECTOR LENGTH 32` as a field
 element. A byte vector and a field scalar have different shrinking,
 range-checking, and equality semantics even when both are commonly
 serialized as 32 bytes.
+
+Bare `PIC X(32)` is not a field element either. It is ordinary
+fixed-width byte/text storage. When a generated value is a hash
+preimage, digest, public key, or Compact byte-vector ABI value, the
+generator should attach `USAGE IS OCTET-VECTOR` or emit
+`OCTET-VECTOR LENGTH 32` so the source intent survives parsing,
+shrinking, replay, and diagnostics.
 
 The generator must also not use this false expansion:
 
@@ -588,7 +598,8 @@ They are not two spellings for the same generated domain.
 
 ## Disclosure Forms in Generated Sources
 
-Generated positive examples should prefer:
+Generated positive examples should use the canonical COBOL movement
+form:
 
 ```cobol
 MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.

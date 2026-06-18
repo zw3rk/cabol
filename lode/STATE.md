@@ -265,7 +265,11 @@ test input with a fix-it diagnostic.
 Midnight storage declarations are read as `PIC`
 shape plus `USAGE` interpretation. `OCTET-VECTOR LENGTH N` is exact
 byte-vector sugar for `PIC X(N) USAGE IS OCTET-VECTOR` and does not
-desugar to `PIC 9(78)`. `ZK-FIELD-ELEMENT` and
+desugar to `PIC 9(78)`. Bare `PIC X(N)` remains ordinary fixed-width
+byte/text storage; cryptographic byte-vector values such as hash
+preimages, digests, and public keys should use `USAGE IS OCTET-VECTOR`
+or `OCTET-VECTOR LENGTH N` so the compiler and property shrinker keep
+that intent. `ZK-FIELD-ELEMENT` and
 `USAGE IS ZK-FIELD-ELEMENT` are scalar-field sugar for
 `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and the mixed
 `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` spelling remains

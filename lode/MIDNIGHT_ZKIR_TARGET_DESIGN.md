@@ -35,6 +35,11 @@ inconsistencies:
   defines the source-level representation, and `USAGE` defines the
   backend interpretation. Sugar may fill in one or both facts, but it
   must not erase that distinction.
+- Bare `PIC X(N)` remains ordinary fixed-width byte/text storage. Use
+  `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N` when the
+  value is a cryptographic byte vector, hash preimage, digest, public
+  key, or Compact byte-vector ABI value that the compiler, generator,
+  and shrinker must distinguish from generic text.
 - The sugar is type-preserving. It is a source shorthand for the
   canonical CABOL storage class, not permission to reinterpret bytes as
   scalars or scalars as bytes.
@@ -47,8 +52,8 @@ inconsistencies:
   explicit numeric `PIC`, it is an alias for `COMPUTATIONAL-X`; it is
   not a byte-vector length declaration and it must not be combined with
   `OCTET-VECTOR LENGTH N` in v1.
-- The preferred disclosure spelling is `MOVE source TO target WITH
-  DISCLOSURE`; `DISCLOSE source TO target` is an alias.
+- The canonical disclosure spelling is `MOVE source TO target WITH
+  DISCLOSURE`; `DISCLOSE source TO target` is an accepted alias.
 - The old sketch spelling `DISCLOSE target FROM source` is rejected.
   CABOL should keep the ordinary COBOL source-before-target movement
   order everywhere.
@@ -75,6 +80,12 @@ Equivalent explicit storage spelling for the secret-key declaration:
 ```cobol
 05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR.
 ```
+
+Plain `PIC X(32)` is still legal fixed-width storage, but it does not
+carry the cryptographic byte-vector intent needed by `PERSISTENT-HASH`
+arguments, public-key commitments, or property shrinkers. For those
+values, use `USAGE IS OCTET-VECTOR` or the `OCTET-VECTOR LENGTH N`
+sugar.
 
 Scalar field storage is a different declaration family. Either of these
 forms may be used for a scalar:
@@ -115,7 +126,7 @@ The design review resolved the draft inconsistencies as follows:
 | Draft question | CABOL v1 decision |
 | --- | --- |
 | `CALL "PERSISTENT-HASH" ... RETURNING DERIVED-KEY` vs `FUNCTION PERSISTENT-HASH(...)` | Use `FUNCTION PERSISTENT-HASH(...)` everywhere. It is a deterministic intrinsic in the COBOL-85 sense. `CALL` remains for witness callbacks and host/context operations. |
-| `PIC X(32)` vs `PIC 9(78) USAGE IS COMPUTATIONAL-X` for a secret key | Pick the type from the value semantics. The bulletin-board secret key is a hash preimage, so it is bytes: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Use `PIC 9(78) USAGE IS COMPUTATIONAL-X` only for scalar-field arithmetic values. This is not cosmetic: it changes accepted inputs, generated values, shrinking, and exact-size checks. |
+| `PIC X(32)` vs `PIC 9(78) USAGE IS COMPUTATIONAL-X` for a secret key | Pick the type from the value semantics. The bulletin-board secret key is a hash preimage, so it is a cryptographic byte vector: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Bare `PIC X(32)` is ordinary fixed-width byte/text storage; it is not scalar storage. Use `PIC 9(78) USAGE IS COMPUTATIONAL-X` only for scalar-field arithmetic values. This is not cosmetic: it changes accepted inputs, generated values, shrinking, and exact-size checks. |
 | `OCTET-VECTOR LENGTH 32` as shorthand for `PIC 9(78)` | Reject this shorthand. `OCTET-VECTOR LENGTH 32` expands to `PIC X(32) USAGE IS OCTET-VECTOR`. Only `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
 | `OCTET-ECTOR LENGTH 32` | Treat as a spelling error. The parser may suggest `OCTET-VECTOR`, but must not silently accept another sugar name. |
 | `USAGE IS ZK-FIELD-ELEMENT` | Allow it only as scalar-field sugar equivalent to `USAGE IS COMPUTATIONAL-X` on a numeric field. Standalone `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |

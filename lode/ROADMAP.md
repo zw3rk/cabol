@@ -25,11 +25,11 @@ Those documents record the breaking decision to require
 `COMPILER-TARGET`, use `CARDANO-UPLC-V3` for the current Cardano backend
 and `MIDNIGHT-ZKIR-V1` for the planned Midnight path, treat
 `PERSISTENT-HASH` as a COBOL-85 style intrinsic `FUNCTION` rather than
-`CALL "PERSISTENT-HASH"`, prefer `MOVE source TO target WITH
-DISCLOSURE` for ledger disclosure writes with `DISCLOSE source TO
-target` as an alias, reject the reversed draft form `DISCLOSE target
-FROM source`, keep `OCTET-VECTOR LENGTH N` as exact byte-vector sugar
-for `PIC X(N) USAGE IS OCTET-VECTOR`, keep `ZK-FIELD-ELEMENT` and
+`CALL "PERSISTENT-HASH"`, use `MOVE source TO target WITH DISCLOSURE`
+as the canonical ledger disclosure write with `DISCLOSE source TO
+target` as an accepted alias, reject the reversed draft form `DISCLOSE
+target FROM source`, keep `OCTET-VECTOR LENGTH N` as exact byte-vector
+sugar for `PIC X(N) USAGE IS OCTET-VECTOR`, keep `ZK-FIELD-ELEMENT` and
 `USAGE IS ZK-FIELD-ELEMENT` as field scalar sugar for
 `PIC 9(78) USAGE IS COMPUTATIONAL-X`, explicitly reject the false
 expansion `OCTET-VECTOR LENGTH N -> PIC 9(78)`, reject mixed
