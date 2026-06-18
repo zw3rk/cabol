@@ -1273,12 +1273,20 @@ blaster_int_mul:
 
 blaster_int_atom:
   | op = operand { op }
-  (* No LPAREN grouping: a bare parenthesized sub-expression would collide
-     with the procedure-division `IF (...)` parenthesized-condition states
-     (both share `operand`), producing an unresolvable reduce/reduce
-     conflict. Flat left-associative arithmetic covers the common theorem
-     cases; for explicit grouping, the FUNCTION ADD-INTEGER(...) etc.
-     spelling remains available. *)
+  (* No LPAREN grouping. A bare `( expr )` atom is grammatically
+     indistinguishable from CABOL's array-access operand
+     `IDENTIFIER LPAREN index-list RPAREN`: in a position like
+     `<metric> <expected>` where the metric keyword is parsed as a plain
+     IDENTIFIER (the `expect_keyword` pattern, e.g. TOTAL-QUANTITY /
+     ASSET-COUNT), `TOTAL-QUANTITY ( x )` could be either "the metric,
+     then the grouped expression `(x)`" or "an array access
+     `TOTAL-QUANTITY(x)`". Menhir reports this as an unresolvable
+     reduce/reduce conflict (`blaster_int_atom -> operand` vs
+     `separated_nonempty_list(COMMA_DELIM, operand) -> operand`, the
+     array index list). Lifting it would require promoting those metric
+     keywords from IDENTIFIER to real lexer tokens. Flat
+     left-associative arithmetic covers the common cases; for explicit
+     grouping the FUNCTION ADD-INTEGER(...) spelling remains available. *)
 
 blaster_integer_comparison:
   | IS LESS_THAN { LessThan }
