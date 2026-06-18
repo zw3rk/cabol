@@ -142,6 +142,15 @@ The design review resolved the draft inconsistencies as follows:
 | `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | Reject. Use `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` or alias `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE`. |
 | 100-byte input passed to `PIC X(64)` | Local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, no contract-level `REJECT-TRANSACTION`, and no on-chain rejection. |
 
+The practical rule for authors and generators is simple: positive
+Midnight examples get one canonical spelling per concept. Use
+`FUNCTION PERSISTENT-HASH(...)` for pure hash computation, `MOVE source
+TO target WITH DISCLOSURE` for public ledger writes, and byte-vector
+storage for byte preimages and public commitments. Keep the accepted
+`DISCLOSE source TO target` alias for compatibility tests and examples
+where the disclosure operation itself is the subject, but do not mix it
+into ordinary examples as a second house style.
+
 These rows are normative for examples in this document: if an old form
 appears later, it must be in a rejected-example block or an invalid-test
 case. Positive Midnight examples should use `FUNCTION
@@ -196,6 +205,14 @@ normalize to a checked disclosure move. It does not mean
 and it does not mean `DISCLOSE target FROM source` is a tolerated
 legacy spelling. Those older forms are negative-test inputs with
 actionable fix-it diagnostics.
+
+Conformance diagnostics should also distinguish typo recovery from
+language compatibility. `OCTET-ECTOR LENGTH 32` may receive a fuzzy
+suggestion for `OCTET-VECTOR LENGTH 32`, but accepting the misspelling
+would create a hidden third spelling for byte vectors. Likewise, a
+compiler diagnostic may say that `CALL "PERSISTENT-HASH"` should be
+rewritten as `FUNCTION PERSISTENT-HASH(...)`, but the compiler should
+not silently rewrite it and proceed under `MIDNIGHT-ZKIR-V1`.
 
 ## Target Names
 
@@ -315,6 +332,21 @@ CABOL should keep PIC/USAGE as the canonical source type layer and add
 syntactic sugar only where the expansion is exact and unsurprising. The
 parser should desugar the convenient forms before type checking so the
 rest of the compiler sees one representation.
+
+The canonical model is still PIC/USAGE. The sugar exists so Midnight
+authors can say what they mean without repeating the full storage shape
+everywhere:
+
+- `OCTET-VECTOR LENGTH N` fills in byte storage:
+  `PIC X(N) USAGE IS OCTET-VECTOR`.
+- `ZK-FIELD-ELEMENT` fills in scalar storage:
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`.
+- `USAGE IS ZK-FIELD-ELEMENT` is only a scalar-field usage alias on an
+  explicit numeric PIC; it is not a byte-vector usage.
+
+Those are source-level type declarations, not conversion operations.
+Converting bytes to a field element, if CABOL later supports it, must be
+a visible intrinsic with explicit failure semantics.
 
 V1 type policy:
 
@@ -573,6 +605,14 @@ Recommended diagnostic code:
 MIDNIGHT-INTRINSIC-001: PERSISTENT-HASH is a deterministic intrinsic;
 use FUNCTION PERSISTENT-HASH(...) instead of CALL "PERSISTENT-HASH".
 ```
+
+This is not merely a pretty-printer preference. `FUNCTION
+PERSISTENT-HASH(...)` is an expression in the COBOL-85
+intrinsic-function sense: it can appear on the right side of `MOVE`,
+inside an `IF` condition, in a `COMPUTE` expression if the result type
+fits, and in an `EXPECT` clause used by the property harness. `CALL` is
+reserved for operations whose behavior is not a pure expression in the
+source model, such as host-provided witness reads.
 
 Use `CALL` for effectful host or local-context operations:
 

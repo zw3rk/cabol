@@ -240,6 +240,10 @@ The generator must preserve these invariants:
 - valid disclosure writes use source-before-target ordering:
   `MOVE source TO target WITH DISCLOSURE` or
   `DISCLOSE source TO target`;
+- positive Midnight generators should prefer the canonical `MOVE source
+  TO target WITH DISCLOSURE` form, reserving `DISCLOSE source TO target`
+  for alias-compatibility properties and examples focused on disclosure
+  syntax;
 - every loop has a static bound;
 - every generated program has an observable result;
 - every generated Midnight ledger write either uses disclosure or is
@@ -462,6 +466,15 @@ message wider than `PASSING-MESSAGE PIC X(64)` is rejected by the local
 entry-point input adapter before the CABOL procedure runs, so no
 `REJECT-TRANSACTION` branch is involved.
 
+This distinction is part of the property contract: generators must model
+hashing, disclosure, and fixed-width failures exactly as the source
+language does. `FUNCTION PERSISTENT-HASH(...)` is an ordinary
+COBOL-85-style expression in both executable code and `EXPECT` clauses.
+`CALL "PERSISTENT-HASH"` and `DISCLOSE target FROM source` belong only
+in invalid-profile fixtures. Overwide inputs should shrink to the
+smallest still-overwide value and remain `EXPECT INPUT-ERROR` cases, not
+be truncated into successful inputs or rewritten as `EXPECT REJECTS`.
+
 ## Intrinsics and Calls
 
 Use COBOL-85 style intrinsic functions for deterministic computation:
@@ -561,6 +574,12 @@ the compiler: `PIC` shape plus `USAGE` interpretation. Syntactic sugar
 is an authoring convenience that expands into those layers before type
 checking. It is not a third runtime type and it is not a backend
 coercion.
+
+The generated model should therefore store both facts explicitly: the
+canonical post-desugaring PIC/USAGE type and the source spelling that
+produced it. The canonical type drives checking and oracle execution; the
+source spelling lets replayed counterexamples preserve the author's
+intent and lets diagnostics point at the sugar that caused confusion.
 
 The generator must not treat `OCTET-VECTOR LENGTH 32` as a field
 element. A byte vector and a field scalar have different shrinking,
