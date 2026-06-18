@@ -4642,6 +4642,147 @@ END CONTRACT FUNCTION-ARG-DYNAMIC-ARRAY-STATIC-VALUES.
   assert_not_contains "dynamic OCCURS intrinsic argument avoids array access"
     "keys[" compact
 
+let test_midnight_witness_call_dynamic_array_arg_lowers_when_values_static _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WITNESS-CALL-DYNAMIC-ARRAY-ARG-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 KEYS PIC X(32) OCCURS 3 TIMES.
+
+WITNESS-STORAGE SECTION.
+01 DERIVED-KEY PIC X(32).
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" TO KEYS(1).
+    MOVE "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" TO KEYS(2).
+    MOVE "cccccccccccccccccccccccccccccccc" TO KEYS(3).
+    CALL "READ-WITNESS" USING KEYS(INPUT-IDX)
+        RETURNING DERIVED-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT WITNESS-CALL-DYNAMIC-ARRAY-ARG-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"witness_call_dynamic_array_arg_static_values.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic OCCURS witness argument should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS witness argument is typed"
+    "witness read_witness(arg0: Bytes<32>): Bytes<32>;" compact;
+  assert_contains "dynamic OCCURS witness argument has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS witness argument uses conditional bytes"
+    "read_witness((input_idx == 1 ? pad(32, \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\") :"
+    compact;
+  assert_not_contains "dynamic OCCURS witness argument avoids array access"
+    "keys[" compact
+
+let test_midnight_display_dynamic_array_lowers_when_values_static _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISPLAY-DYNAMIC-ARRAY-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    DISPLAY NUMS(INPUT-IDX).
+    EXIT-CIRCUIT.
+
+END CONTRACT DISPLAY-DYNAMIC-ARRAY-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source ~filename:"display_dynamic_array_static_values.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic OCCURS DISPLAY operand should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS display has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS display is still rendered"
+    "// DISPLAY NUMS(INPUT-IDX)" compact;
+  assert_not_contains "dynamic OCCURS display avoids array access" "nums["
+    compact
+
+let test_midnight_goback_returning_dynamic_array_lowers_when_values_static _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GOBACK-RETURNING-DYNAMIC-ARRAY-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    GOBACK RETURNING NUMS(INPUT-IDX).
+
+END CONTRACT GOBACK-RETURNING-DYNAMIC-ARRAY-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"goback_returning_dynamic_array_static_values.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic OCCURS GOBACK RETURNING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS returning circuit type"
+    "export circuit run(input_idx: Uint<64>): Uint<64> {" compact;
+  assert_contains "dynamic OCCURS returning has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS returning uses conditional value"
+    "return (input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13));" compact;
+  assert_not_contains "dynamic OCCURS returning avoids array access" "nums["
+    compact
+
 let test_midnight_static_array_element_arithmetic_lowers _ =
   let source =
     {|
@@ -6261,6 +6402,12 @@ let suite =
          >:: test_midnight_evaluate_dynamic_array_condition_lowers_when_values_static;
          "function arg dynamic array lowers when values static"
          >:: test_midnight_function_arg_dynamic_array_lowers_when_values_static;
+         "witness call dynamic array arg lowers when values static"
+         >:: test_midnight_witness_call_dynamic_array_arg_lowers_when_values_static;
+         "display dynamic array lowers when values static"
+         >:: test_midnight_display_dynamic_array_lowers_when_values_static;
+         "goback returning dynamic array lowers when values static"
+         >:: test_midnight_goback_returning_dynamic_array_lowers_when_values_static;
          "static array element arithmetic lowers"
          >:: test_midnight_static_array_element_arithmetic_lowers;
          "compute from static array element lowers"

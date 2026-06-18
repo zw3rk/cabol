@@ -86,6 +86,7 @@ type statement =
       target : string;
       compact_target : string;
       args : expression list;
+      arg_types : string list;
       returning : expression option;
       loc : loc;
     }
@@ -228,13 +229,14 @@ let rec statement_to_yojson = function
           ("reason", (match reason with None -> `Null | Some r -> `String r));
           ("location", loc_to_yojson loc);
         ]
-  | HostCall { target; compact_target; args; returning; loc } ->
+  | HostCall { target; compact_target; args; arg_types; returning; loc } ->
       `Assoc
         [
           ("kind", `String "host_call");
           ("target", `String target);
           ("compact_target", `String compact_target);
           ("args", `List (List.map expression_to_yojson args));
+          ("arg_types", `List (List.map (fun typ -> `String typ) arg_types));
           ( "returning",
             match returning with None -> `Null | Some e -> expression_to_yojson e );
           ("location", loc_to_yojson loc);
@@ -5959,34 +5961,45 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         lower_data_constr_call env declarations stmt.loc target c.using_params
           c.returning
       else
+        let args =
+          List.map
+            (guarded_operand_expression env declarations stmt.loc)
+            c.using_params
+        in
         let returning =
           Option.map
             (fun id -> expression id (compact_name_of_identifier id))
             c.returning
         in
         Option.iter (mark_private env declarations) c.returning;
-        ( [ HostCall
+        ( List.concat_map (fun arg -> arg.guards) args
+          @ [
+              HostCall
               {
                 target;
                 compact_target;
-                args = List.map (expression_of_operand declarations) c.using_params;
+                args = List.map (fun arg -> arg.expr) args;
+                arg_types =
+                  List.map (compact_type_of_operand declarations) c.using_params;
                 returning;
                 loc = stmt.loc;
               };
-          ],
-          arg_diagnostics )
+            ],
+          arg_diagnostics @ List.concat_map (fun arg -> arg.diagnostics) args )
   | DisplayStmt op ->
+      let message = guarded_operand_expression env declarations stmt.loc op in
       let diagnostics =
         if operand_is_private env declarations op then
           [ display_privacy_diagnostic stmt.loc op ]
         else []
       in
-      ([ Display { message = expression_of_operand declarations op; loc = stmt.loc } ], [])
+      ( message.guards @ [ Display { message = message.expr; loc = stmt.loc } ],
+        [] )
       |> fun (stmts, diags) ->
       ( stmts,
         validate_operand_intrinsics stmt.loc op
         @ validate_operand_maps declarations stmt.loc op
-        @ diagnostics @ diags )
+        @ message.diagnostics @ diagnostics @ diags )
   | ExitCircuitStmt -> ([ ExitCircuit stmt.loc ], [])
   | AcceptStmt -> ([ ExitCircuit stmt.loc ], [])
   | ContinueStmt -> ([], [])
@@ -6043,16 +6056,19 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | AssertStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "ASSERT" ])
   | GobackStmt None -> ([ ExitCircuit stmt.loc ], [])
   | GobackStmt (Some value) ->
-      ( [
-          Return
+      let value_expr = guarded_operand_expression env declarations stmt.loc value in
+      ( value_expr.guards
+        @ [
+            Return
             {
-              value = expression_of_operand declarations value;
+              value = value_expr.expr;
               value_type = compact_type_of_operand declarations value;
               loc = stmt.loc;
             };
-        ],
+          ],
         validate_operand_intrinsics stmt.loc value
-        @ validate_operand_maps declarations stmt.loc value )
+        @ validate_operand_maps declarations stmt.loc value
+        @ value_expr.diagnostics )
   | StringStmt string_stmt ->
       lower_string_statement env declarations stmt.loc string_stmt
   | UnstringStmt unstring_stmt ->
@@ -7044,8 +7060,8 @@ let type_of_expression declarations expr =
           | None -> "Field"))
 
 let rec host_calls_of_statement = function
-  | HostCall { target; compact_target; args; returning; loc } ->
-      [ (target, compact_target, args, returning, loc) ]
+  | HostCall { target; compact_target; args; arg_types; returning; loc } ->
+      [ (target, compact_target, args, arg_types, returning, loc) ]
   | If { then_body; else_body; _ } ->
       List.concat_map host_calls_of_statement then_body
       @ List.concat_map host_calls_of_statement else_body
@@ -7056,8 +7072,7 @@ let validate_witness_signatures declarations circuits =
   circuits
   |> List.concat_map (fun c -> List.concat_map host_calls_of_statement c.body)
   |> List.filter_map
-       (fun (target, compact_target, args, returning, loc) ->
-         let arg_types = List.map (type_of_expression declarations) args in
+       (fun (target, compact_target, _args, arg_types, returning, loc) ->
          let return_type =
            match returning with
            | Some r -> type_of_expression declarations r

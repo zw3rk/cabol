@@ -86,8 +86,8 @@ let unique_by key xs =
     xs
 
 let rec witness_calls_of_statement = function
-  | HostCall { compact_target; args; returning; _ } ->
-      [ (compact_target, args, returning) ]
+  | HostCall { compact_target; args; arg_types; returning; _ } ->
+      [ (compact_target, args, arg_types, returning) ]
   | If { then_body; else_body; _ } ->
       List.concat_map witness_calls_of_statement then_body
       @ List.concat_map witness_calls_of_statement else_body
@@ -108,9 +108,8 @@ let type_of_expression ir expr =
 let witness_declarations ir =
   ir.circuits
   |> List.concat_map (fun c -> List.concat_map witness_calls_of_statement c.body)
-  |> unique_by (fun (compact_target, _, _) -> compact_target)
-  |> List.map (fun (compact_target, args, returning) ->
-       let arg_types = List.map (type_of_expression ir) args in
+  |> unique_by (fun (compact_target, _, _, _) -> compact_target)
+  |> List.map (fun (compact_target, _args, arg_types, returning) ->
        let return_type =
          match returning with
          | Some r -> (

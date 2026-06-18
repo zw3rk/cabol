@@ -205,11 +205,12 @@ operands, `IF` conditions, `EVALUATE` conditions, and search-branch
 conditions after static `SEARCH` replacement has run. Nested
 intrinsic/function arguments reached from those guarded read-expression
 positions are also lowered, including
-`FUNCTION PERSISTENT-HASH(..., TABLE(runtime-index))`. Dynamic writes,
-dynamic-index table values inside `SEARCH`, and dynamic table reads in
-statement-specific operands that have not been routed through guarded
-expression lowering remain diagnostics with `MIDNIGHT-SEARCH-002` or
-`MIDNIGHT-ARRAY-001`.
+`FUNCTION PERSISTENT-HASH(..., TABLE(runtime-index))`. Witness
+`CALL ... USING`, `DISPLAY`, and `GOBACK RETURNING` operands are routed
+through the same guarded lowering, with witness callback argument types
+preserved from the original CABOL operands. Dynamic writes and
+dynamic-index table values inside `SEARCH` remain diagnostics with
+`MIDNIGHT-SEARCH-002` or `MIDNIGHT-ARRAY-001`.
 `EVALUATE MATCHING` lowers to constructor-tag dispatch with
 `data_constr_tag(...)` and arm binders lower through
 `data_constr_field_int`, `data_constr_field_bytes`, or
@@ -261,9 +262,8 @@ dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 materialization model), list/asset `INSPECT`, unknown-width `STRING`
 delimiter scans, unknown-width `UNSTRING` sources/delimiters,
 non-exact pointer-bearing `UNSTRING` splits, dynamic table-value array
-modeling for `SEARCH`, dynamic table reads in statement-specific
-operands outside the guarded expression lowerer, and nested or
-dynamic-loop `EXIT PERFORM` with non-static exit control.
+modeling for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with
+non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 
