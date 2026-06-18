@@ -585,7 +585,9 @@ VALUE-OF-OUTPUT-ASSET(index, policy, name)` lowers as an integer
 theorem operand over an indexed output's `txOutValue`, requiring a
 non-negative integer-literal output index, validating policy/name
 arguments through the same operand paths, and totalizing missing
-output indices to `0`. `FUNCTION
+output indices to `0`. The `value-of-output-asset-function` strict
+smoke selector covers the predicate-implies-accepts direction for this
+operand and reaches Blaster `Valid` under Lake. `FUNCTION
 VALUE-SPENT-OF-ASSET(policy, name)` lowers as an integer theorem
 operand over all resolved transaction inputs' `txOutValue`s,
 validating policy-id and token-name arguments through the same
@@ -1797,12 +1799,12 @@ sets
 runner to build
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics` for all
-117 projects, thereby validating one proof-pipeline smoke theorem
+118 projects, thereby validating one proof-pipeline smoke theorem
 plus the current predicate-bearing theorem suite while reporting
 whether failures occur in UPLC preparation, source obligations, theorem
 proving, or diagnostics. Set
 `BLASTER_SMOKE_CASES=deadline-accepts` or a comma-separated subset of
-the 117 smoke labels for focused Lake runs during proof work.
+the 118 smoke labels for focused Lake runs during proof work.
 Set `BLASTER_SMOKE_CASES=list` to print the generated strict-smoke
 label list without requiring a built `cabol` executable or invoking
 Lake. Evidence recorded 2026-06-14:

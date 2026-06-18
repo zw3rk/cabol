@@ -2323,16 +2323,16 @@ reject_text "$value_of_output_asset_function_spec" "value-of-output-asset-functi
   'opaque cabolInteger_function_value_of_output_asset_0__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_'
 
 require_text "$value_of_output_asset_function_theorems" "value-of-output-asset-function Theorems.lean" \
-  'theorem value_of_output_asset_function_operands_are_actionable' \
-  'SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION VALUE-OF-OUTPUT-ASSET(0, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)' \
-  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_of_output_asset_0__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx'
+  'theorem value_of_output_asset_function_predicate_accepts' \
+  'TRANSACTION FEE IS LESS THAN FUNCTION VALUE-OF-OUTPUT-ASSET(0, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER) THEN SCRIPT ACCEPTS' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_value_of_output_asset_0__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ ctx) ctx ->'
 
 require_text "$value_of_output_asset_function_manifest" "value-of-output-asset-function manifest" \
   '"contract": "BLASTER-VALUE-OF-OUTPUT-ASSET-FUNCTION-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_value_of_output_asset_function_theorem_test.single-cbor.hex"' \
   '"filename": "test/contracts/blaster_value_of_output_asset_function_theorem_test.cabol"' \
-  '"conclusion": "SCRIPT ACCEPTS THEN TRANSACTION FEE IS LESS THAN FUNCTION VALUE-OF-OUTPUT-ASSET(0, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)"' \
-  '"leanName": "value_of_output_asset_function_operands_are_actionable"'
+  '"conclusion": "TRANSACTION FEE IS LESS THAN FUNCTION VALUE-OF-OUTPUT-ASSET(0, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "value_of_output_asset_function_predicate_accepts"'
 
 echo -e "${GREEN}✓ CABOL Blaster value-of-output-asset-function theorem fixture generation${NC}"
 

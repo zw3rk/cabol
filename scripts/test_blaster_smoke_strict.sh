@@ -269,6 +269,12 @@ build_smoke \
   "$TMPDIR/blaster-value-of-mint-asset-function-smoke"
 
 build_smoke \
+  "value-of-output-asset-function" \
+  "$REPO_ROOT/test/contracts/blaster_value_of_output_asset_function_theorem_test.cabol" \
+  "blaster_value_of_output_asset_function_theorem_test" \
+  "$TMPDIR/blaster-value-of-output-asset-function-smoke"
+
+build_smoke \
   "function-pubkey-hash-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_function_pubkey_hash_theorem_test.cabol" \
   "blaster_function_pubkey_hash_theorem_test" \
