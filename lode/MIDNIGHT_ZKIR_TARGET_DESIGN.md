@@ -1222,9 +1222,12 @@ Backend tests:
   reads, `COMPUTE`, arithmetic sources, and `IF` / `EVALUATE`
   conditions, reuse stable public runtime values transitively through
   literal-index table-to-table moves and deterministic function-call
-  assignments, reject tables without a known `OCCURS` count, and reject
-  dynamic table-value array access when the table values are not
-  static/default materializable or stable public runtime materializable;
+  assignments, lower dynamic-index table-value reads inside `SEARCH`
+  branches through the same bounded finite-expression model when every
+  occurrence is materialized, reject tables without a known `OCCURS`
+  count, and reject dynamic table-value array access when the table
+  values are not static/default materializable or stable public runtime
+  materializable;
 - `EVALUATE MATCHING` lowers to tag checks, typed field extracts,
   underscore binders skip extraction while preserving field positions,
   missing `WHEN OTHER` emits a deterministic no-match rejection, and

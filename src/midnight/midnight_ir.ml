@@ -1471,7 +1471,7 @@ let search_occurs_diagnostic loc table_name =
 let search_table_value_diagnostic loc table_name reason =
   diagnostic Error loc "MIDNIGHT-SEARCH-002"
     (Printf.sprintf
-       "SEARCH table value access %s(...) under MIDNIGHT-ZKIR-V1 requires static OCCURS element values: %s."
+       "SEARCH table value access %s(...) under MIDNIGHT-ZKIR-V1 requires materialized OCCURS element values: %s."
        table_name reason)
 
 let static_occurs_array_diagnostic loc table_name reason =
@@ -6431,6 +6431,10 @@ and search_index_supported ctx allow_current_index = function
   | [ OpInteger n ] when n >= 1 && n <= ctx.search_occurs_count -> true
   | _ -> false
 
+and search_current_index_used ctx = function
+  | [ OpIdentifier id ] when same_identifier id ctx.search_index_name -> true
+  | _ -> false
+
 and search_replacement_value ctx allow_current_index = function
   | [ OpIdentifier id ]
     when allow_current_index && same_identifier id ctx.search_index_name ->
@@ -6457,19 +6461,29 @@ and search_operand_value_diagnostics loc ctx allow_current_index = function
           | None ->
               [
                 search_table_value_diagnostic loc ctx.search_table_name
-                  (Printf.sprintf "occurrence %d has no static value" n);
+                  (Printf.sprintf "occurrence %d has no materialized value" n);
               ])
-      | _ when not (search_index_supported ctx allow_current_index indices) ->
+      | _ when search_current_index_used ctx indices ->
           [
             search_table_value_diagnostic loc ctx.search_table_name
               (Printf.sprintf
-                 "only %s(%s) in a matching WHEN branch or an in-range literal index is supported"
+                 "%s(%s) is only valid in a matching WHEN branch"
                  ctx.search_table_name ctx.search_index_name);
           ]
+      | _ when not (search_index_supported ctx allow_current_index indices) ->
+          if search_all_current_values_available ctx then
+            List.concat_map
+              (search_operand_value_diagnostics loc ctx allow_current_index)
+              indices
+          else
+            [
+              search_table_value_diagnostic loc ctx.search_table_name
+                "not every occurrence has a materialized value for dynamic lookup";
+            ]
       | _ ->
           [
             search_table_value_diagnostic loc ctx.search_table_name
-              "the table access has no static replacement value";
+              "the table access has no materialized replacement value";
           ])
   | OpArrayAccess (_name, indices) ->
       List.concat_map

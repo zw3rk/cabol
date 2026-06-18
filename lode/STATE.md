@@ -210,21 +210,23 @@ those assignments and updates in ordinary `MOVE` sources, arithmetic
 `COMPUTE` expressions, `ADD` / `SUBTRACT` source operands, and `IF` /
 `EVALUATE` conditions. Direct dynamic-index
 reads in ordinary scalar `MOVE` sources now lower when every
-WORKING-STORAGE occurrence has a static local value: the lowerer emits a
-local one-based range assertion and a finite conditional expression over
-the materialized element values, so no unresolved Compact array access
-is emitted. The same guarded finite-expression model is also used in
-integer `COMPUTE` expressions, scalar `ADD` / `SUBTRACT` source
-operands, `IF` conditions, `EVALUATE` conditions, and search-branch
-conditions after static `SEARCH` replacement has run. Nested
+WORKING-STORAGE occurrence has a materialized local value: the lowerer
+emits a local one-based range assertion and a finite conditional
+expression over those element values, so no unresolved Compact array
+access is emitted. The same guarded finite-expression model is also
+used in integer `COMPUTE` expressions, scalar `ADD` / `SUBTRACT` source
+operands, `IF` conditions, `EVALUATE` conditions, and `SEARCH` branch
+conditions/bodies after static current-index replacement has run.
+Nested
 intrinsic/function arguments reached from those guarded read-expression
 positions are also lowered, including
 `FUNCTION PERSISTENT-HASH(..., TABLE(runtime-index))`. Witness
 `CALL ... USING`, `DISPLAY`, and `GOBACK RETURNING` operands are routed
 through the same guarded lowering, with witness callback argument types
-preserved from the original CABOL operands. Dynamic writes and
-dynamic-index table values inside `SEARCH` remain diagnostics with
-`MIDNIGHT-SEARCH-002` or `MIDNIGHT-ARRAY-001`.
+preserved from the original CABOL operands. Dynamic writes remain
+diagnostics, and dynamic-index table values inside `SEARCH` report
+`MIDNIGHT-SEARCH-002` when the table cannot be represented as a finite
+materialized value set.
 `EVALUATE MATCHING` lowers to constructor-tag dispatch with
 `data_constr_tag(...)` and arm binders lower through
 `data_constr_field_int`, `data_constr_field_bytes`, or
@@ -281,8 +283,8 @@ dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 materialization model), list/asset `INSPECT`, unknown-width `STRING`
 delimiter scans, unknown-width `UNSTRING` sources/delimiters,
 non-exact pointer-bearing `UNSTRING` splits, dynamic table-value array
-modeling for `SEARCH` when table values are not static/default
-materializable or stable public runtime materializable, and nested or
+modeling for `SEARCH` when table values are not materializable as
+static/default or stable public runtime expressions, and nested or
 dynamic-loop `EXIT PERFORM` with non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.

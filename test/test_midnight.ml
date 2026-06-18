@@ -5208,6 +5208,102 @@ END CONTRACT SEARCH-TABLE-VALUE-RUNTIME-MATERIALIZED.
   assert_not_contains "runtime materialized search avoids array access" "nums["
     compact
 
+let test_midnight_search_dynamic_table_value_lowers_when_materialized _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-DYNAMIC-TABLE-VALUE-MATERIALIZED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    SEARCH NUMS VARYING IDX
+        WHEN NUMS(INPUT-IDX) = IDX
+            MOVE NUMS(INPUT-IDX) TO OUT-VALUE WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-DYNAMIC-TABLE-VALUE-MATERIALIZED.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"search_dynamic_table_value_materialized.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic SEARCH table values should lower when materialized"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic SEARCH table value has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic SEARCH table value condition uses finite value"
+    "if ((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) == idx) {"
+    compact;
+  assert_contains "dynamic SEARCH table value disclosure uses finite value"
+    "out_value = disclose((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)));"
+    compact;
+  assert_not_contains "dynamic SEARCH table value avoids array access" "nums["
+    compact
+
+let test_midnight_search_dynamic_table_value_without_materialization_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-DYNAMIC-TABLE-VALUE-NON-MATERIALIZED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FIELD-VALUES PIC 9(78) USAGE IS ZK-FIELD-ELEMENT OCCURS 3 TIMES INDEXED BY IDX.
+
+LEDGER-STORAGE SECTION.
+01 OUT-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    SEARCH FIELD-VALUES VARYING IDX
+        WHEN IDX = 1
+            MOVE FIELD-VALUES(INPUT-IDX) TO OUT-FIELD WITH DISCLOSURE
+    END-SEARCH.
+    EXIT-CIRCUIT.
+
+END CONTRACT SEARCH-DYNAMIC-TABLE-VALUE-NON-MATERIALIZED.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"search_dynamic_table_value_non_materialized.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SEARCH-002" ir.diagnostics
+
 let test_midnight_occurs_transitive_runtime_materialization_lowers _ =
   let source =
     {|
@@ -6749,6 +6845,10 @@ let suite =
          >:: test_midnight_search_table_value_default_initializer_lowers;
          "search table value runtime materialized lowers"
          >:: test_midnight_search_table_value_runtime_materialized_lowers;
+         "search dynamic table value lowers when materialized"
+         >:: test_midnight_search_dynamic_table_value_lowers_when_materialized;
+         "search dynamic table value without materialization is diagnostic"
+         >:: test_midnight_search_dynamic_table_value_without_materialization_is_diagnostic;
          "occurs transitive runtime materialization lowers"
          >:: test_midnight_occurs_transitive_runtime_materialization_lowers;
          "occurs function arg runtime materialization lowers"

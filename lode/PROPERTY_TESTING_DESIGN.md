@@ -165,8 +165,9 @@ The first generated subset should be deliberately small:
   values in `MOVE` sources, literal-index table-to-table moves,
   deterministic function-call assignments such as
   `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, TABLE(2))`, `COMPUTE`
-  expressions, arithmetic source operands, and `IF` / `EVALUATE`
-  conditions;
+  expressions, arithmetic source operands, `IF` / `EVALUATE`
+  conditions, and dynamic-index table reads inside `SEARCH` branches
+  when every occurrence is materialized;
 - ledger `MAP-OF` lookup and `MOVE source TO MAP-NAME(KEY) WITH
   DISCLOSURE` writes for the BYTESTRING / INTEGER / DATA subset when
   key and value generators match the declared map types;
@@ -325,10 +326,10 @@ Invalid generators should deliberately produce:
   arithmetic map updates without disclosure, and arithmetic map updates
   over non-INTEGER map values under `MIDNIGHT-ZKIR-V1`;
 - `SEARCH` over tables without a known `OCCURS` count, table-value
-  predicates without exact repeated or per-element static values, and
-  dynamic table-value array predicates, source reads, arithmetic
-  expressions, conditions, or arithmetic updates until the Midnight
-  target has first-class runtime array modeling;
+  predicates without exact repeated, default, per-element static, or
+  stable public runtime materialized values, and dynamic table-value
+  array predicates/source reads/conditions when the table cannot be
+  represented as a finite materialized value set;
 - malformed direct Data-destructuring calls under `MIDNIGHT-ZKIR-V1`,
   including missing `RETURNING`, wrong arity, dynamic field indexes, and
   negative field indexes;
