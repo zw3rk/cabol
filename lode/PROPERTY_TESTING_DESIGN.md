@@ -96,7 +96,8 @@ The first generated subset should be deliberately small:
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
 - nested `EXIT PERFORM` in statically decidable `IF` branches inside
   statically bounded loop bodies;
-- static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING`;
+- static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` over
+  local exact-width literals or exact literal moves;
 - statically counted `SEARCH` / `SEARCH ALL` over known `OCCURS`
   tables, with index-only predicates in the first generator profile;
 - explicit success or rejection.
@@ -205,7 +206,8 @@ Invalid generators should deliberately produce:
   non-byte targets, or direct ledger targets under `MIDNIGHT-ZKIR-V1`;
 - dynamic/list/asset `INSPECT` forms, non-static fixed-byte targets,
   and `INSPECT REPLACING` forms that would change target width under
-  `MIDNIGHT-ZKIR-V1`;
+  `MIDNIGHT-ZKIR-V1`, including cases that try to treat ledger
+  initializers or linkage inputs as compile-time constants;
 - dynamic or non-terminating `PERFORM VARYING` forms under
   `MIDNIGHT-ZKIR-V1`;
 - dynamic, non-terminating, or non-statically-simulatable

@@ -1655,11 +1655,11 @@ END CONTRACT STATIC-INSPECT-REPLACING.
   assert_contains "replacing disclosure"
     "out_text = disclose(text_data__1);" compact
 
-let test_midnight_inspect_after_mutation_is_diagnostic _ =
+let test_midnight_inspect_after_exact_literal_move_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. INSPECT-AFTER-MUTATION.
+CONTRACT-ID. INSPECT-AFTER-LITERAL-MOVE.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -1669,16 +1669,93 @@ DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 TEXT-DATA PIC X(5) VALUE "ABABA".
 
+LEDGER-STORAGE SECTION.
+01 OUT-TEXT PIC X(5) VALUE SPACES.
+
 PROCEDURE DIVISION.
 ENTRY-POINT RUN.
     MOVE "BBBBB" TO TEXT-DATA.
     INSPECT TEXT-DATA REPLACING ALL "B" BY "C".
+    MOVE TEXT-DATA TO OUT-TEXT WITH DISCLOSURE.
     EXIT-CIRCUIT.
 
-END CONTRACT INSPECT-AFTER-MUTATION.
+END CONTRACT INSPECT-AFTER-LITERAL-MOVE.
 |}
   in
-  let program = parse_source ~filename:"inspect_after_mutation.cabol" source in
+  let program =
+    parse_source ~filename:"inspect_after_literal_move.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "INSPECT after exact literal MOVE should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "literal move result is replaced"
+    "const text_data__2: Bytes<5> = pad(5, \"CCCCC\");" compact;
+  assert_contains "literal move replacement disclosure"
+    "out_text = disclose(text_data__2);" compact
+
+let test_midnight_inspect_after_dynamic_move_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-AFTER-DYNAMIC-MOVE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TEXT-DATA PIC X(5) VALUE "ABABA".
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT.
+    MOVE PASSING-TEXT TO TEXT-DATA.
+    INSPECT TEXT-DATA REPLACING ALL "B" BY "C".
+    EXIT-CIRCUIT.
+
+END CONTRACT INSPECT-AFTER-DYNAMIC-MOVE.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_after_dynamic_move.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-INSPECT-001" ir.diagnostics
+
+let test_midnight_inspect_ledger_initializer_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-LEDGER-INITIALIZER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NEEDLE PIC X VALUE "A".
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 TEXT-DATA PIC X(5) VALUE "ABABA".
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    INSPECT TEXT-DATA TALLYING CHAR-COUNT FOR ALL NEEDLE.
+    EXIT-CIRCUIT.
+
+END CONTRACT INSPECT-LEDGER-INITIALIZER.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_ledger_initializer.cabol" source
+  in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-INSPECT-001" ir.diagnostics
 
@@ -2845,8 +2922,12 @@ let suite =
          >:: test_midnight_static_inspect_tallying_lowers;
          "static inspect replacing lowers"
          >:: test_midnight_static_inspect_replacing_lowers;
-         "inspect after mutation is diagnostic"
-         >:: test_midnight_inspect_after_mutation_is_diagnostic;
+         "inspect after exact literal move lowers"
+         >:: test_midnight_inspect_after_exact_literal_move_lowers;
+         "inspect after dynamic move is diagnostic"
+         >:: test_midnight_inspect_after_dynamic_move_is_diagnostic;
+         "inspect ledger initializer is diagnostic"
+         >:: test_midnight_inspect_ledger_initializer_is_diagnostic;
          "inspect replacing width change is diagnostic"
          >:: test_midnight_inspect_replacing_width_change_is_diagnostic;
          "string exact width lowers" >:: test_midnight_string_exact_width_lowers;

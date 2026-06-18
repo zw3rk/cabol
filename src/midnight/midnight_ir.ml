@@ -934,7 +934,11 @@ let create_privacy_env declarations occurs_bindings =
   |> List.iter (fun (decl : declaration) ->
        if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ();
        match decl.value with
-       | Some (OpLiteral lit) -> Hashtbl.replace static_values decl.compact_name lit
+       | Some (OpLiteral lit) when decl.storage = Working -> (
+           match bytes_width decl.value_type.compact_type with
+           | Some width when String.length lit = width ->
+               Hashtbl.replace static_values decl.compact_name lit
+           | _ -> ())
        | _ -> ());
   { private_values; static_values; occurs_bindings }
 
@@ -1705,14 +1709,40 @@ let condition_value_operand value =
   | Some n -> OpInteger n
   | None -> OpLiteral value
 
+let static_literal_of_operand_now env declarations = function
+  | OpLiteral lit -> Some lit
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ as op -> (
+      match decl_of_operand declarations op with
+      | Some decl -> Hashtbl.find_opt env.static_values decl.compact_name
+      | None -> None)
+  | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
+
+let install_static_assignment_now env target_decl source_static =
+  match (target_decl, source_static) with
+  | Some decl, Some lit when decl.storage = Working -> (
+      match bytes_width decl.value_type.compact_type with
+      | Some width when String.length lit = width ->
+          Hashtbl.replace env.static_values decl.compact_name lit
+      | _ -> ())
+  | _ -> ()
+
 let lower_assignment env declarations loc source target disclosure =
   let target_decl = decl_of_operand declarations target in
+  let source_private = operand_is_private env declarations source in
+  let source_static =
+    if source_private then None
+    else static_literal_of_operand_now env declarations source
+  in
   let source_diags =
     validate_operand_intrinsics loc source
     @ validate_assignment_source declarations loc target_decl source
   in
   let disclosure_diags = disclosure_diagnostics loc target_decl disclosure in
-  mark_assignment_privacy env (operand_is_private env declarations source) target_decl;
+  let diagnostics = source_diags @ disclosure_diags in
+  mark_assignment_privacy env source_private target_decl;
+  if diagnostics = [] then
+    install_static_assignment_now env target_decl source_static;
   ( [ Assign
         {
           target = expression_of_operand declarations target;
@@ -1721,7 +1751,7 @@ let lower_assignment env declarations loc source target disclosure =
           loc;
         };
     ],
-    source_diags @ disclosure_diags )
+    diagnostics )
 
 let lower_set_condition env declarations conditions loc condition_name bool_val =
   match find_condition conditions condition_name with
@@ -1828,14 +1858,7 @@ let collect_options options =
   in
   loop [] options
 
-let static_literal_of_operand env declarations = function
-  | OpLiteral lit -> Some lit
-  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
-  | OpQualifiedArray _ as op -> (
-      match decl_of_operand declarations op with
-      | Some decl -> Hashtbl.find_opt env.static_values decl.compact_name
-      | None -> None)
-  | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
+let static_literal_of_operand = static_literal_of_operand_now
 
 let static_exact_bytes_of_identifier env declarations loc name =
   match find_decl declarations name with

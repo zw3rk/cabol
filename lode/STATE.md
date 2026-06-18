@@ -105,7 +105,10 @@ non-overlapping occurrences when both target and needle are statically
 known exact-width bytes, and `INSPECT target REPLACING
 ALL/FIRST/LEADING search BY replacement` rewrites the target when all
 byte values are statically known and the search/replacement widths
-match.
+match. Static byte knowledge is limited to local `WORKING-STORAGE`
+exact-width byte literals and exact-width local literal moves; ledger
+initializers, linkage inputs, and witness values are not treated as
+compile-time constants.
 `SEARCH` and `SEARCH ALL` lower to nested Compact `if` chains when the
 searched table has a statically known `OCCURS` count; the generated
 control flow binds the explicit `VARYING` index or the table's
