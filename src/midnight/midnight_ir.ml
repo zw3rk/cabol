@@ -1004,6 +1004,55 @@ let data_constr_call_diagnostic loc target message =
   diagnostic Error loc "MIDNIGHT-DATA-CONSTR-001"
     (Printf.sprintf "%s: %s" target message)
 
+let data_constr_call_diagnostics loc target using_params returning =
+  let require_returning =
+    match returning with
+    | Some _ -> []
+    | None ->
+        [
+          data_constr_call_diagnostic loc target
+            "requires a RETURNING target under MIDNIGHT-ZKIR-V1";
+        ]
+  in
+  match normalized_intrinsic_name target with
+  | "DATA-CONSTR-TAG" ->
+      let arity_diags =
+        if List.length using_params = 1 then []
+        else
+          [
+            data_constr_call_diagnostic loc target
+              "requires exactly one data argument";
+          ]
+      in
+      require_returning @ arity_diags
+  | "DATA-CONSTR-FIELD-INT" | "DATA-CONSTR-FIELD-BYTES"
+  | "DATA-CONSTR-FIELD-DATA" ->
+      let arity_diags =
+        if List.length using_params = 2 then []
+        else
+          [
+            data_constr_call_diagnostic loc target
+              "requires a data argument and an integer literal field index";
+          ]
+      in
+      let index_diags =
+        match using_params with
+        | [ _; OpInteger n ] when n >= 0 -> []
+        | [ _; OpInteger _ ] ->
+            [
+              data_constr_call_diagnostic loc target
+                "field index must be non-negative";
+            ]
+        | [ _; _ ] ->
+            [
+              data_constr_call_diagnostic loc target
+                "field index must be an integer literal";
+            ]
+        | _ -> []
+      in
+      require_returning @ arity_diags @ index_diags
+  | _ -> []
+
 let map_lookup_diagnostic loc map_name message =
   diagnostic Error loc "MIDNIGHT-MAP-001"
     (Printf.sprintf "%s lookup: %s" map_name message)
@@ -2683,6 +2732,29 @@ let lower_dynamic_loop_display loop_diagnostic env declarations loc active op =
       ],
       [] )
 
+let lower_dynamic_loop_data_constr_call loop_diagnostic env declarations loc active
+    target using_params returning =
+  let source = OpFunctionCall (target, using_params) in
+  let diagnostics =
+    List.concat_map (validate_operand_intrinsics loc) using_params
+    @ List.concat_map (validate_operand_maps declarations loc) using_params
+    @ data_constr_call_diagnostics loc target using_params returning
+    @
+    match returning with
+    | Some returning ->
+        let target_decl =
+          decl_of_operand declarations (OpIdentifier returning)
+        in
+        validate_assignment_source declarations loc target_decl source
+        @ disclosure_diagnostics loc target_decl false
+    | None -> []
+  in
+  match returning with
+  | Some returning when diagnostics = [] ->
+      dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
+        (OpIdentifier returning) (expression_of_operand declarations source)
+  | _ -> ([], diagnostics)
+
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
     If
@@ -3124,6 +3196,30 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
           op
       in
       dynamic_loop_body_result stmts diags active
+  | CallStmt c ->
+      let target =
+        match c.call_target with CallLiteral s | CallIdentifier s -> s
+      in
+      if is_persistent_hash_name target then
+        dynamic_loop_body_result []
+          [ persistent_hash_call_diagnostic stmt.loc ]
+          active
+      else if data_constr_function_kind target <> None then
+        let stmts, diags =
+          lower_dynamic_loop_data_constr_call loop_diagnostic env declarations
+            stmt.loc active target c.using_params c.returning
+        in
+        dynamic_loop_body_result stmts diags active
+      else
+        dynamic_loop_body_result []
+          [
+            loop_diagnostic stmt.loc
+              (Printf.sprintf
+                 "%s is not supported in a bounded dynamic %s body"
+                 (Cabol_common.Ast_pp.show_statement stmt.node)
+                 loop_name);
+          ]
+          active
   | _ ->
       dynamic_loop_body_result []
         [
@@ -7532,55 +7628,6 @@ let lower_arithmetic_update env declarations loc operator
               };
           ],
         diagnostics )
-
-let data_constr_call_diagnostics loc target using_params returning =
-  let require_returning =
-    match returning with
-    | Some _ -> []
-    | None ->
-        [
-          data_constr_call_diagnostic loc target
-            "requires a RETURNING target under MIDNIGHT-ZKIR-V1";
-        ]
-  in
-  match normalized_intrinsic_name target with
-  | "DATA-CONSTR-TAG" ->
-      let arity_diags =
-        if List.length using_params = 1 then []
-        else
-          [
-            data_constr_call_diagnostic loc target
-              "requires exactly one data argument";
-          ]
-      in
-      require_returning @ arity_diags
-  | "DATA-CONSTR-FIELD-INT" | "DATA-CONSTR-FIELD-BYTES"
-  | "DATA-CONSTR-FIELD-DATA" ->
-      let arity_diags =
-        if List.length using_params = 2 then []
-        else
-          [
-            data_constr_call_diagnostic loc target
-              "requires a data argument and an integer literal field index";
-          ]
-      in
-      let index_diags =
-        match using_params with
-        | [ _; OpInteger n ] when n >= 0 -> []
-        | [ _; OpInteger _ ] ->
-            [
-              data_constr_call_diagnostic loc target
-                "field index must be non-negative";
-            ]
-        | [ _; _ ] ->
-            [
-              data_constr_call_diagnostic loc target
-                "field index must be an integer literal";
-            ]
-        | _ -> []
-      in
-      require_returning @ arity_diags @ index_diags
-  | _ -> []
 
 let lower_data_constr_call env declarations loc target using_params returning =
   let diagnostics =

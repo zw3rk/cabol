@@ -1,6 +1,7 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-15 (Tiers 1–4 shipped + the full
+> Last updated: 2026-06-19 (Midnight bounded dynamic loops now cover
+> deterministic data-constr CALL assignments; Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
 > end-to-end; nested-Constr Data destructuring (incl. raw-Data
@@ -112,7 +113,10 @@ field plus supported local integer body effects, including valid
 `SET condition-name TO TRUE` assignments to local fields, behind an
 active guard. Public `DISPLAY` operands without OCCURS reads lower under
 the same active guard; witness-tainted `DISPLAY` remains a privacy
-diagnostic.
+diagnostic. The deterministic Data-destructuring CALL family
+(`CALL "data-constr-tag"` and `CALL "data-constr-field-*"` with
+`RETURNING`, and literal non-negative field indexes for the field forms)
+also lowers as active-guarded local assignments.
 Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` and
 active-guarded `REJECT-TRANSACTION` statements may also appear in those
 bodies; the lowerer emits public active-guarded ledger assignments for
@@ -144,7 +148,9 @@ static integer assignments. Public runtime `UNTIL` conditions lower as
 bounded dynamic unrolls when the body effects are local integer updates,
 valid `SET condition-name TO TRUE` assignments to local fields, guarded
 ledger disclosure moves, local or disclosed-ledger `MOVE CORRESPONDING`
-group leaf expansion, public non-OCCURS `DISPLAY`, or active-guarded
+group leaf expansion, public non-OCCURS `DISPLAY`, deterministic
+Data-destructuring `CALL "data-constr-*"` assignments with `RETURNING`
+targets and literal field indexes, or active-guarded
 `REJECT-TRANSACTION` statements, optionally under public runtime `IF`,
 ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each candidate
 iteration computes an active guard from the current public condition,
@@ -366,24 +372,19 @@ still skips invocation before command discovery.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer
-runtime `FROM` / `BY`, private runtime `UNTIL`, unsupported dynamic-loop
-body effects beyond public runtime `IF`, ordinary `EVALUATE`, or
+runtime `FROM` / `BY`, private runtime `UNTIL`, body effects outside
+the supported set, or private/unsupported runtime-controlled exit
+branches; `PERFORM UNTIL` with private runtime conditions, body effects
+outside the supported set, static non-termination, or
+private/unsupported runtime-controlled exit branches. The supported
+bounded dynamic body set is public runtime `IF`, ordinary `EVALUATE`, or
 `EVALUATE MATCHING` branches containing guarded ledger disclosure,
-disclosed ledger arithmetic updates, local integer updates,
-valid local `SET condition-name TO TRUE` assignments,
-`MOVE CORRESPONDING` local or disclosed-ledger group expansion,
-public non-OCCURS `DISPLAY`, active-guarded `REJECT-TRANSACTION`, or
-`EXIT PERFORM`, or
-private/unsupported runtime-controlled exit branches;
-`PERFORM UNTIL` with private runtime conditions, unsupported
-dynamic-loop body effects beyond public runtime `IF`, ordinary
-`EVALUATE`, or `EVALUATE MATCHING` branches containing guarded ledger
-disclosure, disclosed ledger arithmetic updates, local integer updates,
-valid local `SET condition-name TO TRUE` assignments,
-`MOVE CORRESPONDING` local or disclosed-ledger group expansion,
-public non-OCCURS `DISPLAY`, active-guarded `REJECT-TRANSACTION`, or
-`EXIT PERFORM`, static
-non-termination, or private/unsupported runtime-controlled exit branches; map
+disclosed ledger arithmetic updates, local integer updates, valid local
+`SET condition-name TO TRUE` assignments, `MOVE CORRESPONDING` local or
+disclosed-ledger group expansion, public non-OCCURS `DISPLAY`,
+deterministic Data-destructuring `CALL "data-constr-*"` assignments with
+`RETURNING` targets and literal field indexes, active-guarded
+`REJECT-TRANSACTION`, or `EXIT PERFORM`. Map
 `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
@@ -438,8 +439,8 @@ reference artifacts.
 | IF / ELSE | DONE | Nested conditionals |
 | EVALUATE / WHEN | DONE | Multi-way branching, WHEN OTHER, WHEN THRU ranges |
 | PERFORM paragraph | DONE | Simple paragraph invocation |
-| PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime FROM / BY / UNTIL unrolling with active guards and public runtime IF/EVALUATE/MATCHING body branches |
-| PERFORM UNTIL | DONE | Static loop unrolling plus bounded public-runtime condition unrolling with active guards and public runtime IF/EVALUATE/MATCHING body branches |
+| PERFORM VARYING | DONE | Static loop unrolling plus bounded public-runtime FROM / BY / UNTIL unrolling with active guards, deterministic data-constr CALL body effects, and public runtime IF/EVALUATE/MATCHING body branches |
+| PERFORM UNTIL | DONE | Static loop unrolling plus bounded public-runtime condition unrolling with active guards, deterministic data-constr CALL body effects, and public runtime IF/EVALUATE/MATCHING body branches |
 | PERFORM THRU | DONE | Execute range of paragraphs in declaration order |
 | SEARCH (basic) | DONE | Sequential search through table |
 | SEARCH ALL | DONE | Iterative list scan via fix combinator (linear — lists don't support random access) |

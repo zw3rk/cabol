@@ -144,7 +144,9 @@ The first generated subset should be deliberately small:
   fields or `MAP-OF` entries, local or disclosed-ledger
   `MOVE CORRESPONDING` group leaf copies, disclosed ledger `ADD` /
   `SUBTRACT` updates including `MAP-OF ... TO INTEGER`
-  read-modify-write inserts, or `REJECT-TRANSACTION` statements lowered
+  read-modify-write inserts, deterministic Data-destructuring
+  `CALL "data-constr-*"` assignments with `RETURNING` targets and
+  literal field indexes, or `REJECT-TRANSACTION` statements lowered
   behind active guards, plus public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
@@ -158,7 +160,9 @@ The first generated subset should be deliberately small:
   `MOVE ... WITH DISCLOSURE` writes to ordinary fields or `MAP-OF`
   entries, local or disclosed-ledger `MOVE CORRESPONDING` group leaf
   copies, disclosed ledger `ADD` / `SUBTRACT` updates including
-  `MAP-OF ... TO INTEGER` read-modify-write inserts, or
+  `MAP-OF ... TO INTEGER` read-modify-write inserts, deterministic
+  Data-destructuring `CALL "data-constr-*"` assignments with
+  `RETURNING` targets and literal field indexes, or
   `REJECT-TRANSACTION` statements lowered behind active guards, plus
   public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
@@ -386,17 +390,25 @@ Invalid generators should deliberately produce:
   `BY`, private runtime `UNTIL`, unsupported dynamic-loop body effects
   beyond public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches containing guarded ledger disclosure,
-  disclosed ledger arithmetic updates, local integer updates,
-  active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`,
-  private/unsupported runtime-controlled exit branches, or static
-  non-termination under `MIDNIGHT-ZKIR-V1`;
+  disclosed ledger arithmetic updates, local integer updates, valid
+  local `SET condition-name TO TRUE` assignments, local or
+  disclosed-ledger `MOVE CORRESPONDING` group expansion, public
+  non-OCCURS `DISPLAY`, deterministic Data-destructuring
+  `CALL "data-constr-*"` assignments with `RETURNING` targets and
+  literal field indexes, active-guarded `REJECT-TRANSACTION`, or
+  `EXIT PERFORM`, private/unsupported runtime-controlled exit branches,
+  or static non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM UNTIL` forms with private runtime conditions, unsupported
   dynamic-loop body effects beyond public runtime `IF`, ordinary
   `EVALUATE`, or `EVALUATE MATCHING` branches containing guarded ledger
   disclosure, disclosed ledger arithmetic updates, local integer updates,
-  active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`,
-  private/unsupported runtime-controlled exit branches, or static
-  non-termination under `MIDNIGHT-ZKIR-V1`;
+  valid local `SET condition-name TO TRUE` assignments, local or
+  disclosed-ledger `MOVE CORRESPONDING` group expansion, public
+  non-OCCURS `DISPLAY`, deterministic Data-destructuring
+  `CALL "data-constr-*"` assignments with `RETURNING` targets and
+  literal field indexes, active-guarded `REJECT-TRANSACTION`, or
+  `EXIT PERFORM`, private/unsupported runtime-controlled exit branches,
+  or static non-termination under `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which
   should report `MIDNIGHT-MAP-004` until map-entry materialization is
   specified;
@@ -551,6 +563,13 @@ and `data-constr-field-data` as pure deterministic operations, not as
 host witness callbacks. Invalid-profile generators should cover the
 strict Midnight requirements: every call needs `RETURNING`, and field
 indexes must be literal non-negative integers.
+
+The same deterministic CALL family may appear inside bounded dynamic
+`PERFORM VARYING` or `PERFORM UNTIL` bodies. In that position, valid
+calls lower as active-guarded local assignments. Property generators
+must still avoid treating arbitrary `CALL`s as loop-safe: witness and
+host callbacks remain unsupported dynamic-loop effects unless a future
+backend model defines active-guarded callback semantics.
 
 Generator conformance rule: deterministic Midnight intrinsics use the
 same expression grammar in properties and contracts. The generator may

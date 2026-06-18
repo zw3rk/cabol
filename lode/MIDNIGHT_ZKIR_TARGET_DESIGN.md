@@ -923,7 +923,9 @@ Required IR concepts:
   group leaf assignments or active-guarded disclosed ledger group leaf
   writes, supporting active-guarded disclosed ledger `ADD` /
   `SUBTRACT` updates, including `MAP-OF ... TO INTEGER`
-  read-modify-write inserts, and active-guarded `REJECT-TRANSACTION`
+  read-modify-write inserts, deterministic Data-destructuring
+  `CALL "data-constr-*"` assignments with `RETURNING` targets and
+  literal field indexes, and active-guarded `REJECT-TRANSACTION`
   statements, plus active-guarded public non-OCCURS `DISPLAY`, supporting
   public runtime `IF`, ordinary `EVALUATE`, and
   `EVALUATE MATCHING` branches over those same effects with snapshotted
@@ -941,7 +943,9 @@ Required IR concepts:
   lowered as active-guarded `map.insert(...)` statements, local or
   disclosed-ledger `MOVE CORRESPONDING` group leaf expansion,
   disclosed ledger `ADD` / `SUBTRACT` updates, including
-  `MAP-OF ... TO INTEGER` read-modify-write inserts, or
+  `MAP-OF ... TO INTEGER` read-modify-write inserts, deterministic
+  Data-destructuring `CALL "data-constr-*"` assignments with
+  `RETURNING` targets and literal field indexes, or
   `REJECT-TRANSACTION` statements, plus active-guarded public
   non-OCCURS `DISPLAY`, including public runtime `IF`,
   ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
@@ -1031,8 +1035,13 @@ The IR validation pass must reject:
   private or non-integer runtime `PERFORM VARYING FROM` / `BY`, private
   runtime `UNTIL`, unsupported dynamic-loop body effects beyond public
   runtime `IF`, ordinary `EVALUATE`, or `EVALUATE MATCHING` branches
-  containing guarded ledger disclosure and local integer updates or
-  active-guarded `REJECT-TRANSACTION` or `EXIT PERFORM`,
+  containing guarded ledger disclosure, disclosed ledger arithmetic
+  updates, local integer updates, valid local `SET condition-name TO
+  TRUE` assignments, local or disclosed-ledger `MOVE CORRESPONDING`,
+  active-guarded public non-OCCURS `DISPLAY`, deterministic
+  Data-destructuring `CALL "data-constr-*"` assignments with
+  `RETURNING` targets and literal field indexes, active-guarded
+  `REJECT-TRANSACTION` or `EXIT PERFORM`,
   private/unsupported runtime-controlled exit branches, and static
   non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
@@ -1306,6 +1315,9 @@ Backend tests:
   rejection for runtime `BY = 0`, lower supported local integer body
   effects, ledger `MOVE ... WITH DISCLOSURE` writes, and disclosed
   ledger `ADD` / `SUBTRACT` updates through active guards, lower
+  deterministic Data-destructuring `CALL "data-constr-*"` assignments
+  with `RETURNING` targets and literal field indexes through active
+  guards, lower
   active-guarded `REJECT-TRANSACTION` statements, lower public runtime
   `IF`, ordinary `EVALUATE`, and `EVALUATE MATCHING` branches by
   snapshotting conditions and guarding each branch's supported body
@@ -1319,7 +1331,10 @@ Backend tests:
 - bounded dynamic integer `PERFORM UNTIL` loops accept public runtime
   conditions, lower local integer body effects and ledger
   `MOVE ... WITH DISCLOSURE` writes plus disclosed ledger `ADD` /
-  `SUBTRACT` updates through active guards, lower active-guarded
+  `SUBTRACT` updates through active guards, lower deterministic
+  Data-destructuring `CALL "data-constr-*"` assignments with
+  `RETURNING` targets and literal field indexes through active guards,
+  lower active-guarded
   `REJECT-TRANSACTION` statements, lower public runtime `IF`, ordinary
   `EVALUATE`, and `EVALUATE MATCHING` branches over those same effects,
   and emit a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection when the public
