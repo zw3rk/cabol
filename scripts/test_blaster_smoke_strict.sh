@@ -257,6 +257,12 @@ build_smoke \
   "$TMPDIR/blaster-data-field-function-smoke"
 
 build_smoke \
+  "function-integer" \
+  "$REPO_ROOT/test/contracts/blaster_function_integer_theorem_test.cabol" \
+  "blaster_function_integer_theorem_test" \
+  "$TMPDIR/blaster-function-integer-smoke"
+
+build_smoke \
   "function-pubkey-hash-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_function_pubkey_hash_theorem_test.cabol" \
   "blaster_function_pubkey_hash_theorem_test" \
