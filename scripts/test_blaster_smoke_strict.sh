@@ -209,6 +209,12 @@ build_smoke \
   "$TMPDIR/blaster-construct-bytes-function-smoke"
 
 build_smoke \
+  "slice-bytestring-function" \
+  "$REPO_ROOT/test/contracts/blaster_slice_bytestring_function_theorem_test.cabol" \
+  "blaster_slice_bytestring_function_theorem_test" \
+  "$TMPDIR/blaster-slice-bytestring-function-smoke"
+
+build_smoke \
   "length-bytestring-function" \
   "$REPO_ROOT/test/contracts/blaster_length_bytestring_function_theorem_test.cabol" \
   "blaster_length_bytestring_function_theorem_test" \
