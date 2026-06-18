@@ -73,7 +73,14 @@ if [ -z "$PYTHON3" ]; then
 fi
 
 manifest_tmp=$(mktemp -d)
-trap 'rm -rf "$manifest_tmp"' EXIT
+WS_LOCKDIR=""
+cleanup() {
+  rm -rf "$manifest_tmp"
+  # Release the shared-workspace lock if we still hold it (e.g. on abnormal exit).
+  [ -n "${WS_LOCKDIR:-}" ] && rmdir "$WS_LOCKDIR" 2>/dev/null
+  return 0
+}
+trap cleanup EXIT
 
 manifest_targets_file="$manifest_tmp/build-targets"
 manifest_allowed_targets_file="$manifest_tmp/allowed-targets"
@@ -214,12 +221,114 @@ run_lake() {
   "$@"
 }
 
-(
-  cd "$project_dir"
-  run_lake "update" "${LAKE_CMD[@]}" update
-  for target in "${targets[@]}"; do
-    run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
+# --- Dependency-build reuse via a persistent, rev-keyed Lake workspace -------
+#
+# Every generated Blaster project pins the SAME three Lean dependencies
+# (PlutusCore + CardanoLedgerApi + Blaster) at the SAME revs, and the
+# dependency build is a pure function of {those revs, lean-toolchain} —
+# nothing fixture-specific. Building them in a throwaway PROJECT_DIR per
+# fixture re-clones and re-compiles ~300 identical modules every time
+# (~30 min each). Instead we keep ONE workspace per dependency key, build the
+# deps there once, and for each fixture only swap in its generated
+# CabolBlaster/ sources + artifacts and rebuild those — Lake's incremental
+# build reuses the unchanged dependency oleans.
+#
+#   BLASTER_LAKE_REUSE=0            Disable reuse; build in PROJECT_DIR (legacy).
+#   BLASTER_LAKE_WORKSPACE_CACHE    Cache root (default: XDG cache / cabol-blaster).
+#   BLASTER_NIX_DEPS               Path to a prebuilt dependency tree (a
+#                                   directory with .lake/packages + a
+#                                   lake-manifest.json) to seed the workspace
+#                                   from, skipping the one-time local dep build
+#                                   (the Tier-2 nix store output).
+
+sha256_16() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi \
+    | cut -c1-16
+}
+
+# Portable best-effort lock (flock is absent on macOS). Serializes concurrent
+# callers that share a workspace; serial callers acquire immediately.
+ws_lock() {
+  local lockdir=$1 waited=0
+  while ! mkdir "$lockdir" 2>/dev/null; do
+    sleep 1; waited=$((waited + 1))
+    if [ "$waited" -ge 1800 ]; then
+      echo -e "${RED}timed out waiting for Blaster workspace lock:${NC} $lockdir" >&2
+      return 1
+    fi
   done
-)
+  WS_LOCKDIR=$lockdir
+}
+ws_unlock() {
+  [ -n "${WS_LOCKDIR:-}" ] && rmdir "$WS_LOCKDIR" 2>/dev/null
+  WS_LOCKDIR=""
+}
+
+build_in_project() {
+  ( cd "$project_dir"
+    run_lake "update" "${LAKE_CMD[@]}" update
+    for target in "${targets[@]}"; do
+      run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
+    done
+  )
+}
+
+build_in_shared_workspace() {
+  # Cache key = the dependency-defining files: lakefile (pins the 3 dep revs)
+  # + lean-toolchain (pins the compiler). Nothing fixture-specific.
+  local sha
+  sha=$( { cat "$project_dir/lakefile.lean";
+           cat "$project_dir/lean-toolchain" 2>/dev/null; } | sha256_16 )
+  local cache_root="${BLASTER_LAKE_WORKSPACE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/cabol-blaster}"
+  local ws="$cache_root/ws-$sha"
+  mkdir -p "$cache_root"
+  ws_lock "$cache_root/ws-$sha.lock" || return 1
+
+  # First-time skeleton: the dependency-defining files (+ optional prebuilt deps).
+  if [ ! -d "$ws" ]; then
+    mkdir -p "$ws"
+    cp "$project_dir/lakefile.lean" "$ws/lakefile.lean"
+    [ -f "$project_dir/lean-toolchain" ] && cp "$project_dir/lean-toolchain" "$ws/lean-toolchain"
+    # Tier-2: seed prebuilt dependency oleans from a nix store output, which
+    # skips the one-time local `lake update` + dep build entirely.
+    if [ -n "${BLASTER_NIX_DEPS:-}" ] && [ -d "$BLASTER_NIX_DEPS/.lake/packages" ]; then
+      mkdir -p "$ws/.lake"
+      cp -R "$BLASTER_NIX_DEPS/.lake/packages" "$ws/.lake/packages"
+      [ -f "$BLASTER_NIX_DEPS/lake-manifest.json" ] && \
+        cp "$BLASTER_NIX_DEPS/lake-manifest.json" "$ws/lake-manifest.json"
+      : > "$ws/.deps-resolved"
+    fi
+  fi
+
+  # Swap in this fixture's generated content. Sources + artifacts only — never
+  # touch .lake, which holds the reusable dependency oleans.
+  rm -rf "$ws/CabolBlaster" "$ws/artifacts"
+  cp -R "$project_dir/CabolBlaster" "$ws/CabolBlaster"
+  [ -f "$project_dir/CabolBlaster.lean" ] && cp "$project_dir/CabolBlaster.lean" "$ws/CabolBlaster.lean"
+  [ -d "$project_dir/artifacts" ] && cp -R "$project_dir/artifacts" "$ws/artifacts"
+  cp "$manifest" "$ws/manifest.json"
+
+  local rc=0
+  ( cd "$ws"
+    # Resolve the manifest (clone deps) exactly once per workspace.
+    if [ ! -f .deps-resolved ]; then
+      run_lake "update" "${LAKE_CMD[@]}" update && : > .deps-resolved
+    fi
+    for target in "${targets[@]}"; do
+      run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
+    done
+  ) || rc=$?
+  ws_unlock
+  return "$rc"
+}
+
+reuse=${BLASTER_LAKE_REUSE:-1}
+if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+  build_in_project          # dry-run only prints commands; keep it simple
+elif [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; then
+  build_in_shared_workspace
+else
+  build_in_project
+fi
 
 echo -e "${GREEN}✓ Blaster manifest Lake targets complete:${NC} ${targets[*]}"
