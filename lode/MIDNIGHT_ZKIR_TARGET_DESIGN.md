@@ -907,9 +907,11 @@ Required IR concepts:
   local snapshot; witness-tainted values and non-capturable local values
   remain diagnostics; dynamic-index `MOVE` into local `OCCURS` tables
   updates every materialized slot with a finite conditional snapshot
-  expression; those materialized literal-index values are also available
-  to ordinary `MOVE` sources, arithmetic `COMPUTE` expressions,
-  arithmetic source operands, and `IF` / `EVALUATE` conditions;
+  expression, and dynamic-index integer `ADD` / `SUBTRACT` updates do
+  the same with per-slot arithmetic expressions; those materialized
+  literal-index values are also available to ordinary `MOVE` sources,
+  arithmetic `COMPUTE` expressions, arithmetic source operands, and
+  `IF` / `EVALUATE` conditions;
 - `EVALUATE MATCHING` constructor-tag dispatch plus arm field binding
   through the `data_constr_*` helper expression family;
 - disclosure assignments;
@@ -1276,8 +1278,10 @@ Backend tests:
   literal-index table slots with synthetic Compact snapshot bindings,
   lower dynamic-index `MOVE` writes into local materialized
   `WORKING-STORAGE` tables as range-checked per-slot conditional
-  snapshots, lower dynamic-index table-value reads inside `SEARCH`
-  branches through the same bounded finite-expression model when every
+  snapshots, lower dynamic-index integer `ADD` / `SUBTRACT` writes with
+  range-checked per-slot arithmetic snapshots, lower dynamic-index
+  table-value reads inside `SEARCH` branches through the same bounded
+  finite-expression model when every
   occurrence is materialized, reject tables without a known `OCCURS`
   count, and reject dynamic table-value array access when the table
   values are not static/default materializable, stable public runtime

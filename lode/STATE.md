@@ -241,8 +241,11 @@ preserved from the original CABOL operands. Dynamic-index
 tables when every occurrence has a materialized old value and `source`
 is static/default, stable public runtime, or a captured local snapshot:
 the lowerer emits a range assertion and per-slot finite conditional
-snapshot bindings. Dynamic-index arithmetic writes remain diagnostics,
-and dynamic-index table values inside `SEARCH` report
+snapshot bindings. Dynamic-index `ADD source TO TABLE(IDX)` and
+`SUBTRACT source FROM TABLE(IDX)` lower for local integer
+`WORKING-STORAGE` tables under the same materialized-slot rule, using
+range-checked per-slot arithmetic snapshot bindings. Dynamic-index
+table values inside `SEARCH` report
 `MIDNIGHT-SEARCH-002` when the table cannot be represented as a finite
 materialized value set.
 `EVALUATE MATCHING` lowers to constructor-tag dispatch with

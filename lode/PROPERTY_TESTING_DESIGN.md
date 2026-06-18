@@ -169,7 +169,10 @@ The first generated subset should be deliberately small:
   values in `MOVE` sources, literal-index table-to-table moves,
   dynamic-index `MOVE source TO TABLE(IDX)` writes when every old slot
   is materialized and the source is static/default, stable public
-  runtime, or a captured local snapshot,
+  runtime, or a captured local snapshot, dynamic-index
+  `ADD source TO TABLE(IDX)` and
+  `SUBTRACT source FROM TABLE(IDX)` over local integer tables under the
+  same materialized-slot rule,
   deterministic function-call assignments such as
   `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, TABLE(2))`, `COMPUTE`
   expressions, arithmetic source operands, `IF` / `EVALUATE`

@@ -3038,6 +3038,55 @@ let dynamic_occurs_assignment_for_decl env declarations loc display_name
       in
       (source_stmts @ [ guard ] @ List.map slot_assignment values, [])
 
+let dynamic_occurs_arithmetic_update_for_decl env declarations loc display_name
+    (decl : declaration) binding index operator source_expr =
+  let value_result =
+    match static_occurs_values_for_decl env declarations decl binding with
+    | Some values -> `Values values
+    | None ->
+        `Diagnostics
+          [
+            static_occurs_array_diagnostic loc display_name
+              "not every occurrence has a materialized value for dynamic arithmetic update";
+          ]
+  in
+  match value_result with
+  | `Diagnostics diags -> ([], diags)
+  | `Values values ->
+      let index_expr = expression_of_operand declarations index in
+      let guard =
+        dynamic_occurs_range_guard loc display_name index_expr
+          binding.occurs_count
+      in
+      let slot_assignment (slot, old_value) =
+        let old_expr =
+          expression_of_operand_with_type declarations decl.value_type.compact_type
+            old_value
+        in
+        let snapshot_name = fresh_occurs_snapshot_name env decl slot in
+        let snapshot_expr = expression snapshot_name snapshot_name in
+        let updated =
+          Printf.sprintf "(%s %s %s)" old_expr.compact operator
+            source_expr.expr.compact
+        in
+        let selected =
+          expression
+            (Printf.sprintf "%s(%s) dynamic arithmetic slot %d" display_name
+               index_expr.source slot)
+            (Printf.sprintf "(%s == %d ? %s : %s)" index_expr.compact slot
+               updated old_expr.compact)
+        in
+        install_static_array_value env decl slot (OpIdentifier snapshot_name);
+        Assign
+          {
+            target = snapshot_expr;
+            source = selected;
+            disclosure = false;
+            loc;
+          }
+      in
+      (source_expr.guards @ [ guard ] @ List.map slot_assignment values, [])
+
 let lower_static_occurs_assignment_for_decl env declarations loc display_name
     (decl : declaration) binding indices source source_expr source_private
     existing_diagnostics =
@@ -3137,19 +3186,19 @@ let lower_static_occurs_assignment env declarations loc table_name indices sourc
 
 let lower_static_occurs_arithmetic_update_for_decl env declarations loc
     display_name (decl : declaration) binding indices operator source_operand
-    source_private existing_diagnostics =
+    source_expr source_private existing_diagnostics =
       let index_result =
         match indices with
         | [ index ] -> (
             match static_integer_of_operand_now env declarations index with
-            | Some n when n >= 1 && n <= binding.occurs_count -> `Index n
+            | Some n when n >= 1 && n <= binding.occurs_count -> StaticIndex n
             | Some n ->
-                `Reason
+                InvalidIndex
                   (Printf.sprintf
                      "index %d is outside the declared 1..%d range" n
                      binding.occurs_count)
-            | None -> `Reason "the index is not a static integer")
-        | _ -> `Reason "exactly one static index is required"
+            | None -> DynamicIndex index)
+        | _ -> InvalidIndex "exactly one static index is required"
       in
       let storage_diags =
         match decl.storage with
@@ -3166,8 +3215,9 @@ let lower_static_occurs_arithmetic_update_for_decl env declarations loc
           `Value_error "the source or target is witness-tainted or otherwise private"
         else
           match index_result with
-          | `Reason _ -> `Value_skipped
-          | `Index index -> (
+          | InvalidIndex _ -> `Value_skipped
+          | DynamicIndex _ -> `Value_dynamic
+          | StaticIndex index -> (
               match
                 ( (match
                      static_occurs_value_of_decl_access env declarations decl
@@ -3193,20 +3243,24 @@ let lower_static_occurs_arithmetic_update_for_decl env declarations loc
       in
       if existing_diagnostics = [] && storage_diags = [] then
         match (index_result, value_result) with
-        | `Index index, `Value value ->
+        | StaticIndex index, `Value value ->
             install_static_array_value env decl index value;
             ([], [])
+        | DynamicIndex index, `Value_dynamic ->
+            dynamic_occurs_arithmetic_update_for_decl env declarations loc
+              display_name decl binding index operator source_expr
         | _ ->
             let index_diags =
               match index_result with
-              | `Index _ -> []
-              | `Reason reason ->
+              | StaticIndex _ | DynamicIndex _ -> []
+              | InvalidIndex reason ->
                   [ static_occurs_array_diagnostic loc display_name reason ]
             in
             let value_diags =
               match value_result with
               | `Value _ -> []
               | `Value_skipped -> []
+              | `Value_dynamic -> []
               | `Value_error reason ->
                   [ static_occurs_array_diagnostic loc display_name reason ]
             in
@@ -3214,28 +3268,29 @@ let lower_static_occurs_arithmetic_update_for_decl env declarations loc
       else
         let index_diags =
           match index_result with
-          | `Index _ -> []
-          | `Reason reason ->
+          | StaticIndex _ | DynamicIndex _ -> []
+          | InvalidIndex reason ->
               [ static_occurs_array_diagnostic loc display_name reason ]
         in
         let value_diags =
           match value_result with
           | `Value _ -> []
           | `Value_skipped -> []
+          | `Value_dynamic -> []
           | `Value_error reason ->
               [ static_occurs_array_diagnostic loc display_name reason ]
         in
         ([], existing_diagnostics @ storage_diags @ index_diags @ value_diags)
 
 let lower_static_occurs_arithmetic_update env declarations loc table_name indices
-    operator source_operand source_private existing_diagnostics =
+    operator source_operand source_expr source_private existing_diagnostics =
   match find_decl declarations table_name with
   | Some decl -> (
       match find_occurs_binding_for_decl env decl with
       | Some binding ->
           lower_static_occurs_arithmetic_update_for_decl env declarations loc
-            table_name decl binding indices operator source_operand source_private
-            existing_diagnostics
+            table_name decl binding indices operator source_operand source_expr
+            source_private existing_diagnostics
       | None ->
           ( [],
             existing_diagnostics
@@ -6164,15 +6219,15 @@ let lower_arithmetic_update env declarations loc operator
       | Some { map_of = Some _; _ } -> ([], diagnostics)
       | _ ->
           lower_static_occurs_arithmetic_update env declarations loc array_name
-            indices operator source_operand source_private diagnostics)
+            indices operator source_operand source_expr source_private diagnostics)
   | OpQualifiedArray (field, record, indices) -> (
       match decl_of_operand declarations (OpQualifiedArray (field, record, indices)) with
       | Some decl -> (
           match find_occurs_binding_for_decl env decl with
           | Some binding ->
               lower_static_occurs_arithmetic_update_for_decl env declarations loc
-                field decl binding indices operator source_operand source_private
-                diagnostics
+                field decl binding indices operator source_operand source_expr
+                source_private diagnostics
           | None ->
               ( [],
                 diagnostics

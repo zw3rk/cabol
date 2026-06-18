@@ -5961,7 +5961,7 @@ END CONTRACT QUALIFIED-DYNAMIC-ARRAY-ELEMENT.
   assert_not_contains "qualified default dynamic OCCURS avoids array access"
     "group_a_nums[" compact
 
-let test_midnight_dynamic_array_element_arithmetic_is_diagnostic _ =
+let test_midnight_dynamic_array_element_arithmetic_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -5975,13 +5975,18 @@ DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 NUMS PIC 9 OCCURS 3 TIMES.
 
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
 LINKAGE SECTION.
 01 INPUTS.
+   05 INPUT-VALUE PIC 9.
    05 INPUT-IDX PIC 9.
 
 PROCEDURE DIVISION.
-ENTRY-POINT RUN USING INPUT-IDX.
-    ADD 1 TO NUMS(INPUT-IDX).
+ENTRY-POINT RUN USING INPUT-VALUE INPUT-IDX.
+    ADD INPUT-VALUE TO NUMS(INPUT-IDX).
+    MOVE NUMS(INPUT-IDX) TO OUT-VALUE WITH DISCLOSURE.
     EXIT-CIRCUIT.
 
 END CONTRACT DYNAMIC-ARRAY-ELEMENT-ARITHMETIC.
@@ -5991,7 +5996,25 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-ARITHMETIC.
     parse_source ~filename:"dynamic_array_element_arithmetic.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+  assert_bool "dynamic OCCURS arithmetic should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS arithmetic has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS arithmetic updates first slot"
+    "const nums__occurs_1_snapshot_1 = (input_idx == 1 ? (0 + input_value) : 0);"
+    compact;
+  assert_contains "dynamic OCCURS arithmetic updates second slot"
+    "const nums__occurs_2_snapshot_2 = (input_idx == 2 ? (0 + input_value) : 0);"
+    compact;
+  assert_contains "dynamic OCCURS arithmetic updates third slot"
+    "const nums__occurs_3_snapshot_3 = (input_idx == 3 ? (0 + input_value) : 0);"
+    compact;
+  assert_contains "dynamic OCCURS arithmetic read discloses snapshots"
+    "out_value = disclose((input_idx == 1 ? nums__occurs_1_snapshot_1 : (input_idx == 2 ? nums__occurs_2_snapshot_2 : nums__occurs_3_snapshot_3)));"
+    compact;
+  assert_not_contains "dynamic OCCURS arithmetic avoids array access" "nums["
+    compact
 
 let test_midnight_compute_from_dynamic_array_element_default_initializer_lowers _
     =
@@ -7175,8 +7198,8 @@ let suite =
          >:: test_midnight_dynamic_array_element_read_runtime_materialized_lowers;
          "qualified dynamic array element default initializer lowers"
          >:: test_midnight_qualified_dynamic_array_element_default_initializer_lowers;
-         "dynamic array element arithmetic is diagnostic"
-         >:: test_midnight_dynamic_array_element_arithmetic_is_diagnostic;
+         "dynamic array element arithmetic lowers"
+         >:: test_midnight_dynamic_array_element_arithmetic_lowers;
          "compute from dynamic array element default initializer lowers"
          >:: test_midnight_compute_from_dynamic_array_element_default_initializer_lowers;
          "perform varying static lowers"
