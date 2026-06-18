@@ -2749,17 +2749,17 @@ reject_text "$count_tx_at_script_function_spec" "count-tx-at-script-function Spe
   'opaque cabolInteger_function_count_tx_outputs_at_script_pool_script_'
 
 require_text "$count_tx_at_script_function_theorems" "count-tx-at-script-function Theorems.lean" \
-  'theorem count_tx_at_script_function_operands_are_actionable' \
-  'SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(POOL-SCRIPT) AND TRANSACTION FEE IS LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT)' \
-  'cabolValidityRangeStartAfter (cabolInteger_function_count_tx_inputs_at_script_pool_script_ ctx) ctx' \
-  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_count_tx_outputs_at_script_pool_script_ ctx) ctx'
+  'theorem count_tx_at_script_function_predicate_accepts' \
+  'VALIDITY-RANGE START IS AFTER FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(POOL-SCRIPT) AND TRANSACTION FEE IS LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT) THEN SCRIPT ACCEPTS' \
+  'cabolValidityRangeStartAfter (cabolInteger_function_count_tx_inputs_at_script_pool_script_ ctx) ctx ->' \
+  'cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan (cabolInteger_function_count_tx_outputs_at_script_pool_script_ ctx) ctx ->'
 
 require_text "$count_tx_at_script_function_manifest" "count-tx-at-script-function manifest" \
   '"contract": "BLASTER-COUNT-TX-AT-SCRIPT-FUNCTION-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_count_tx_at_script_function_theorem_test.single-cbor.hex"' \
   '"filename": "test/contracts/blaster_count_tx_at_script_function_theorem_test.cabol"' \
-  '"conclusion": "SCRIPT ACCEPTS THEN VALIDITY-RANGE START IS AFTER FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(POOL-SCRIPT) AND TRANSACTION FEE IS LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT)"' \
-  '"leanName": "count_tx_at_script_function_operands_are_actionable"'
+  '"conclusion": "VALIDITY-RANGE START IS AFTER FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(POOL-SCRIPT) AND TRANSACTION FEE IS LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT) THEN SCRIPT ACCEPTS"' \
+  '"leanName": "count_tx_at_script_function_predicate_accepts"'
 
 echo -e "${GREEN}✓ CABOL Blaster count-tx-at-script-function theorem fixture generation${NC}"
 
