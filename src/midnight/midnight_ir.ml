@@ -2196,6 +2196,179 @@ let expression_of_operand_static env declarations op =
       | KindBool | KindField | KindUnknown -> expression_of_operand declarations op)
   | _ -> expression_of_operand declarations op
 
+let arithmetic_op_to_compact = function
+  | Add -> "+"
+  | Subtract -> "-"
+  | Multiply -> "*"
+  | Divide -> "/"
+
+let rec compact_of_arithmetic_expr_static env declarations expr =
+  match static_integer_of_arithmetic_now env declarations expr with
+  | Some n -> string_of_int n
+  | None -> (
+      match expr.node with
+      | AEOperand op -> (expression_of_operand_static env declarations op).compact
+      | AEBinary (left, op, right) ->
+          Printf.sprintf "(%s %s %s)"
+            (compact_of_arithmetic_expr_static env declarations left)
+            (arithmetic_op_to_compact op)
+            (compact_of_arithmetic_expr_static env declarations right)
+      | AELengthOf id -> Printf.sprintf "%s.length" (compact_name_of_identifier id))
+
+let rec compact_of_condition_static env declarations conditions = function
+  | CondCompare (left, op, right) ->
+      Printf.sprintf "%s %s %s"
+        (compact_of_arithmetic_expr_static env declarations left)
+        (comparison_to_compact op)
+        (compact_of_arithmetic_expr_static env declarations right)
+  | CondIdentifier (id, _qualifier) -> (
+      match find_condition conditions id with
+      | Some c -> (
+          match integer_literal_from_string c.condition_value with
+          | Some n -> Printf.sprintf "%s == %d" c.field_compact_name n
+          | None ->
+              Printf.sprintf "%s == %s" c.field_compact_name
+                (literal_to_compact c.condition_value))
+      | None -> compact_name_of_identifier id)
+  | CondQualified (cond_name, _field, _record) -> (
+      match find_condition conditions cond_name with
+      | Some c -> (
+          match integer_literal_from_string c.condition_value with
+          | Some n -> Printf.sprintf "%s == %d" c.field_compact_name n
+          | None ->
+              Printf.sprintf "%s == %s" c.field_compact_name
+                (literal_to_compact c.condition_value))
+      | None -> compact_name_of_identifier cond_name)
+  | CondContains (list, item) ->
+      Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier list)
+        (compact_name_of_identifier item)
+  | CondContainsOp (list, op) ->
+      Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier list)
+        (expression_of_operand_static env declarations op).compact
+  | CondIn (op, arr) ->
+      Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier arr)
+        (expression_of_operand_static env declarations op).compact
+  | CondNot c ->
+      Printf.sprintf "!(%s)"
+        (compact_of_condition_static env declarations conditions c.node)
+  | CondAnd (a, b) ->
+      Printf.sprintf "(%s && %s)"
+        (compact_of_condition_static env declarations conditions a.node)
+        (compact_of_condition_static env declarations conditions b.node)
+  | CondOr (a, b) ->
+      Printf.sprintf "(%s || %s)"
+        (compact_of_condition_static env declarations conditions a.node)
+        (compact_of_condition_static env declarations conditions b.node)
+  | CondTrue -> "true"
+  | CondFalse -> "false"
+
+let expression_of_condition_static env declarations conditions cond =
+  expression
+    (Cabol_common.Ast_pp.show_condition cond)
+    (compact_of_condition_static env declarations conditions cond)
+
+let expression_of_evaluate_value_static env declarations conditions subject value =
+  let subject_op = evaluate_subject_operand subject in
+  let subject_expr = expression_of_operand_static env declarations subject_op in
+  match value.node with
+  | ValueCond op ->
+      let value_expr = expression_of_operand_static env declarations op in
+      expression
+        (Printf.sprintf "%s IS EQUAL TO %s" subject_expr.source value_expr.source)
+        (Printf.sprintf "%s == %s" subject_expr.compact value_expr.compact)
+  | RangeCond (low, high) ->
+      let low_expr = expression_of_operand_static env declarations low in
+      let high_expr = expression_of_operand_static env declarations high in
+      expression
+        (Printf.sprintf "%s THRU %s" low_expr.source high_expr.source)
+        (Printf.sprintf "(%s >= %s && %s <= %s)" subject_expr.compact
+           low_expr.compact subject_expr.compact high_expr.compact)
+  | Condition cond ->
+      expression_of_condition_static env declarations conditions cond.node
+
+let rec validate_operand_static_occurs_access env declarations loc = function
+  | OpArrayAccess (id, indices) -> (
+      let index_diags =
+        List.concat_map
+          (validate_operand_static_occurs_access env declarations loc)
+          indices
+      in
+      match find_decl declarations id with
+      | Some { map_of = Some _; _ } -> index_diags
+      | _ ->
+          let access_diags =
+            match indices with
+            | [ index ] -> (
+                match static_integer_of_operand_now env declarations index with
+                | Some _ -> (
+                    match static_occurs_value_of_access env declarations id index with
+                    | Some _ -> []
+                    | None ->
+                        [
+                          static_occurs_array_diagnostic loc id
+                            "the occurrence does not have a static local value";
+                        ])
+                | None ->
+                    [
+                      static_occurs_array_diagnostic loc id
+                        "the index is not a static integer";
+                    ])
+            | _ ->
+                [
+                  static_occurs_array_diagnostic loc id
+                    "exactly one static index is required";
+                ]
+          in
+          index_diags @ access_diags)
+  | OpQualifiedArray (id, _record, indices) ->
+      List.concat_map
+        (validate_operand_static_occurs_access env declarations loc)
+        indices
+      @ [
+          static_occurs_array_diagnostic loc id
+            "qualified OCCURS array access is not statically modeled yet";
+        ]
+  | OpFunctionCall (_fname, args) ->
+      List.concat_map
+        (validate_operand_static_occurs_access env declarations loc)
+        args
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
+  | OpInteger _ | OpBool _ ->
+      []
+
+let rec validate_arithmetic_static_occurs_access env declarations expr =
+  match expr.node with
+  | AEOperand op ->
+      validate_operand_static_occurs_access env declarations expr.loc op
+  | AEBinary (left, _op, right) ->
+      validate_arithmetic_static_occurs_access env declarations left
+      @ validate_arithmetic_static_occurs_access env declarations right
+  | AELengthOf _ -> []
+
+let rec validate_condition_static_occurs_access env declarations condition =
+  match condition.node with
+  | CondCompare (left, _op, right) ->
+      validate_arithmetic_static_occurs_access env declarations left
+      @ validate_arithmetic_static_occurs_access env declarations right
+  | CondContainsOp (_, op) | CondIn (op, _) ->
+      validate_operand_static_occurs_access env declarations condition.loc op
+  | CondNot c -> validate_condition_static_occurs_access env declarations c
+  | CondAnd (a, b) | CondOr (a, b) ->
+      validate_condition_static_occurs_access env declarations a
+      @ validate_condition_static_occurs_access env declarations b
+  | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse ->
+      []
+
+let validate_evaluate_value_static_occurs_access env declarations value =
+  match value.node with
+  | ValueCond op ->
+      validate_operand_static_occurs_access env declarations value.loc op
+  | RangeCond (low, high) ->
+      validate_operand_static_occurs_access env declarations value.loc low
+      @ validate_operand_static_occurs_access env declarations value.loc high
+  | Condition cond ->
+      validate_condition_static_occurs_access env declarations cond
+
 let lower_static_occurs_assignment env declarations loc table_name indices source
     source_private existing_diagnostics =
   match (find_decl declarations table_name, find_occurs_binding_now env table_name) with
@@ -2381,6 +2554,7 @@ let lower_assignment env declarations loc source target disclosure =
   let source_diags =
     validate_operand_intrinsics loc source
     @ validate_assignment_source declarations loc target_decl source
+    @ validate_operand_static_occurs_access env declarations loc source
   in
   let map_diags = map_assignment_diagnostics declarations loc target source in
   let disclosure_diags = disclosure_diagnostics loc target_decl disclosure in
@@ -3340,11 +3514,12 @@ let lower_compute_assignment env declarations loc expr target_name =
   let source =
     expression
       (Cabol_common.Ast_pp.show_arithmetic_expr expr.node)
-      (compact_of_arithmetic_expr declarations expr.node)
+      (compact_of_arithmetic_expr_static env declarations expr)
   in
   let diagnostics =
     validate_arithmetic_intrinsics expr
     @ validate_arithmetic_maps declarations expr
+    @ validate_arithmetic_static_occurs_access env declarations expr
     @ validate_arithmetic_kinds declarations loc expr
     @ validate_assignment_kind loc target_decl
         (kind_of_arithmetic_expr declarations expr)
@@ -3365,7 +3540,9 @@ let lower_compute_assignment env declarations loc expr target_name =
 let lower_arithmetic_update env declarations loc operator source_operand target =
   let target_decl = decl_of_operand declarations target in
   let target_expr = expression_of_operand declarations target in
-  let source_expr = expression_of_operand declarations source_operand.node in
+  let source_expr =
+    expression_of_operand_static env declarations source_operand.node
+  in
   let target_kind = kind_of_operand declarations target in
   let source_kind = kind_of_operand declarations source_operand.node in
   let result_kind = arithmetic_result_kind target_kind source_kind in
@@ -3395,6 +3572,8 @@ let lower_arithmetic_update env declarations loc operator source_operand target 
   let diagnostics =
     validate_operand_intrinsics source_operand.loc source_operand.node
     @ validate_operand_maps declarations source_operand.loc source_operand.node
+    @ validate_operand_static_occurs_access env declarations source_operand.loc
+        source_operand.node
     @ validate_operand_maps declarations loc target
     @ map_arithmetic_target_diagnostics declarations loc target
     @ validate_arithmetic_operand_kind loc target_kind
@@ -3507,6 +3686,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       let condition_diags =
         validate_condition_intrinsics condition
         @ validate_condition_maps declarations condition
+        @ validate_condition_static_occurs_access env declarations condition
       in
       let condition_private =
         condition_is_private env declarations conditions condition
@@ -3524,7 +3704,9 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         [
           If
             {
-              condition = expression_of_condition declarations conditions condition.node;
+              condition =
+                expression_of_condition_static env declarations conditions
+                  condition.node;
               then_body;
               else_body;
               loc = stmt.loc;
@@ -3778,6 +3960,10 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
         evaluate_value_is_private env declarations conditions subject value
       in
       let condition_diags = evaluate_value_diagnostics declarations value in
+      let condition_diags =
+        condition_diags
+        @ validate_evaluate_value_static_occurs_access env declarations value
+      in
       let then_body, then_diags =
         lower_statements env declarations conditions paragraphs active body
       in
@@ -3790,7 +3976,8 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
           If
             {
               condition =
-                expression_of_evaluate_value declarations conditions subject value;
+                expression_of_evaluate_value_static env declarations conditions
+                  subject value;
               then_body;
               else_body;
               loc;
@@ -4396,6 +4583,7 @@ and lower_search_when_clauses env declarations conditions paragraphs active loc
       let condition_diags =
         validate_condition_intrinsics condition
         @ validate_condition_maps declarations condition
+        @ validate_condition_static_occurs_access env declarations condition
       in
       let condition_private =
         condition_is_private env declarations conditions condition
@@ -4411,7 +4599,9 @@ and lower_search_when_clauses env declarations conditions paragraphs active loc
         [
           If
             {
-              condition = expression_of_condition declarations conditions condition.node;
+              condition =
+                expression_of_condition_static env declarations conditions
+                  condition.node;
               then_body;
               else_body;
               loc;

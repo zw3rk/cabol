@@ -3044,7 +3044,7 @@ END CONTRACT UNSTRING-POINTER-AFTER-COMPUTE.
   assert_contains "computed unstring pointer first target"
     "const left_part: Bytes<1> = pad(1, \"B\");" compact;
   assert_contains "computed unstring pointer assignment"
-    "const scan_ptr__1: Uint<64> = (scan_ptr + 1);" compact;
+    "const scan_ptr__1: Uint<64> = 2;" compact;
   assert_contains "computed unstring pointer update"
     "const scan_ptr__2: Uint<64> = 6;" compact;
   assert_contains "computed unstring tallying update"
@@ -3369,6 +3369,133 @@ END CONTRACT STATIC-ARRAY-ELEMENT-ARITHMETIC.
   assert_not_contains "static array arithmetic does not render array access"
     "nums[" compact
 
+let test_midnight_compute_from_static_array_element_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. COMPUTE-FROM-STATIC-ARRAY-ELEMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 2 TIMES.
+01 TOTAL PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 5 TO NUMS(1).
+    COMPUTE TOTAL = NUMS(1) + 2.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT COMPUTE-FROM-STATIC-ARRAY-ELEMENT.
+|}
+  in
+  let program =
+    parse_source ~filename:"compute_from_static_array_element.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static OCCURS compute source should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "compute uses static array value"
+    "const total: Uint<64> = 7;" compact;
+  assert_contains "computed value is disclosed" "out_value = disclose(total);"
+    compact;
+  assert_not_contains "static OCCURS compute does not render array access"
+    "nums[" compact
+
+let test_midnight_arithmetic_source_from_static_array_element_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ARITHMETIC-SOURCE-FROM-STATIC-ARRAY-ELEMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 2 TIMES.
+01 TOTAL PIC 9 VALUE 1.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 5 TO NUMS(1).
+    ADD NUMS(1) TO TOTAL.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT ARITHMETIC-SOURCE-FROM-STATIC-ARRAY-ELEMENT.
+|}
+  in
+  let program =
+    parse_source ~filename:"arithmetic_source_from_static_array_element.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static OCCURS arithmetic source should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "arithmetic source uses static array value"
+    "const total__1: Uint<64> = (total + 5);" compact;
+  assert_contains "arithmetic source disclosure uses updated total"
+    "out_value = disclose(total__1);" compact;
+  assert_not_contains "static OCCURS arithmetic source does not render array access"
+    "nums[" compact
+
+let test_midnight_if_static_array_condition_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. IF-STATIC-ARRAY-CONDITION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 2 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE 5 TO NUMS(1).
+    IF NUMS(1) = 5
+        MOVE 1 TO OUT-VALUE WITH DISCLOSURE
+    ELSE
+        MOVE 0 TO OUT-VALUE WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT IF-STATIC-ARRAY-CONDITION.
+|}
+  in
+  let program =
+    parse_source ~filename:"if_static_array_condition.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static OCCURS IF condition should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "if condition uses static array value" "if (5 == 5) {"
+    compact;
+  assert_not_contains "static OCCURS IF does not render array access" "nums["
+    compact
+
 let test_midnight_search_static_array_arithmetic_values_lower _ =
   let source =
     {|
@@ -3553,6 +3680,41 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-ASSIGNMENT.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
 
+let test_midnight_dynamic_array_element_read_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DYNAMIC-ARRAY-ELEMENT-READ.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE NUMS(INPUT-IDX) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DYNAMIC-ARRAY-ELEMENT-READ.
+|}
+  in
+  let program =
+    parse_source ~filename:"dynamic_array_element_read.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+
 let test_midnight_dynamic_array_element_arithmetic_is_diagnostic _ =
   let source =
     {|
@@ -3581,6 +3743,39 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-ARITHMETIC.
   in
   let program =
     parse_source ~filename:"dynamic_array_element_arithmetic.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+
+let test_midnight_compute_from_dynamic_array_element_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. COMPUTE-FROM-DYNAMIC-ARRAY-ELEMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 TOTAL PIC 9.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    COMPUTE TOTAL = NUMS(INPUT-IDX) + 2.
+    EXIT-CIRCUIT.
+
+END CONTRACT COMPUTE-FROM-DYNAMIC-ARRAY-ELEMENT.
+|}
+  in
+  let program =
+    parse_source ~filename:"compute_from_dynamic_array_element.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
@@ -4303,6 +4498,12 @@ let suite =
          >:: test_midnight_static_array_element_read_lowers;
          "static array element arithmetic lowers"
          >:: test_midnight_static_array_element_arithmetic_lowers;
+         "compute from static array element lowers"
+         >:: test_midnight_compute_from_static_array_element_lowers;
+         "arithmetic source from static array element lowers"
+         >:: test_midnight_arithmetic_source_from_static_array_element_lowers;
+         "if static array condition lowers"
+         >:: test_midnight_if_static_array_condition_lowers;
          "search static array arithmetic values lower"
          >:: test_midnight_search_static_array_arithmetic_values_lower;
          "search all uses indexed by name"
@@ -4313,8 +4514,12 @@ let suite =
          >:: test_midnight_search_table_value_without_static_initializer_is_diagnostic;
          "dynamic array element assignment is diagnostic"
          >:: test_midnight_dynamic_array_element_assignment_is_diagnostic;
+         "dynamic array element read is diagnostic"
+         >:: test_midnight_dynamic_array_element_read_is_diagnostic;
          "dynamic array element arithmetic is diagnostic"
          >:: test_midnight_dynamic_array_element_arithmetic_is_diagnostic;
+         "compute from dynamic array element is diagnostic"
+         >:: test_midnight_compute_from_dynamic_array_element_is_diagnostic;
          "perform varying static lowers"
          >:: test_midnight_perform_varying_static_lowers;
          "perform varying dynamic until is diagnostic"

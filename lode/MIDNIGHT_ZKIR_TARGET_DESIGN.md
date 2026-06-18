@@ -781,7 +781,9 @@ Required IR concepts:
   for `OCCURS` tables, including repeated static `VALUE` initializers
   referenced as `TABLE(IDX)` in matching branches and per-element
   static values from literal-index `MOVE`, `ADD`, and `SUBTRACT`
-  updates;
+  updates, with those literal-index values also available to ordinary
+  `MOVE` sources, arithmetic `COMPUTE` expressions, arithmetic source
+  operands, and `IF` / `EVALUATE` conditions;
 - `EVALUATE MATCHING` constructor-tag dispatch plus arm field binding
   through the `data_constr_*` helper expression family;
 - disclosure assignments;
@@ -1066,9 +1068,11 @@ Backend tests:
   fail, substitute exact repeated static `OCCURS VALUE` table accesses
   in matching branches, substitute per-element local static `OCCURS`
   values from literal-index `MOVE`, `ADD`, and `SUBTRACT` updates such
-  as `MOVE 13 TO TABLE(3)` or `ADD 2 TO TABLE(3)`, reject tables without
-  a known `OCCURS` count, and reject dynamic table-value array access
-  until the Midnight IR has first-class runtime array modeling;
+  as `MOVE 13 TO TABLE(3)` or `ADD 2 TO TABLE(3)`, reuse those static
+  values in ordinary source reads, `COMPUTE`, arithmetic sources, and
+  `IF` / `EVALUATE` conditions, reject tables without a known `OCCURS`
+  count, and reject dynamic table-value array access until the Midnight
+  IR has first-class runtime array modeling;
 - `EVALUATE MATCHING` lowers to tag checks, typed field extracts,
   underscore binders skip extraction while preserving field positions,
   missing `WHEN OTHER` emits a deterministic no-match rejection, and
