@@ -41,6 +41,15 @@ per-commit detail use `git log` and the `lode/SESSION-*.md` handoff docs;
 `lode/ROADMAP.md` tracks deferred work and `lode/GAPS.md` / `lode/DEBT.md`
 track open items.
 
+2026-06-18 — Blaster theorem DSL gained native operator sugar in integer
+operand positions: `a + b`, `a - b`, `a * b`, `a / b` desugar to FUNCTION
+ADD/SUBTRACT/MULTIPLY/DIVIDE-INTEGER, and a non-current `<field> IS LESS/
+GREATER THAN <expr>` (plus the NOT variants) desugars to FUNCTION
+LT/LE-INTEGER(...) IS TRUE. The FUNCTION spellings remain valid aliases;
+both lower to byte-identical Lean. Operator-less builtins
+(QUOTIENT/REMAINDER/MOD/LENGTH/…) keep the FUNCTION form; equality and a
+non-bare-identifier comparison LHS still use FUNCTION EQ/LT/LE-INTEGER.
+
 High-level: as of the snapshot above the corpus compiles end-to-end, all
 six V3 script purposes are wired, Map/Constr/Data-destructuring language
 support has shipped, and the Blaster `VERIFICATION DIVISION` theorem

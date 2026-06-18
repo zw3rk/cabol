@@ -268,7 +268,7 @@ reference_input_filter:
   | WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
     { ReferenceInputDatumFieldEquals (idx, expected) }
   | WITH_KW DATUM_FIELD idx = INTEGER_LITERAL
-    op = blaster_integer_comparison expected = operand
+    op = blaster_integer_comparison expected = blaster_int_expr
     { ReferenceInputDatumFieldCompare (idx, op, expected) }
   | WITH_KW DATUM_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
     { ReferenceInputDatumFieldConstrTagIs (idx, expected) }
@@ -573,31 +573,31 @@ blaster_predicate:
     { BlasterFunctionBoolIs (fn, false) }
   | TRANSACTION signed_kw BY
     signers = separated_nonempty_list(COMMA_DELIM, blaster_field_operand)
-    AT LEAST threshold = operand
+    AT LEAST threshold = blaster_int_expr
     { BlasterTransactionSignedByAtLeast (signers, threshold) }
   | TRANSACTION signed_kw BY signer = blaster_field_operand
     { BlasterTransactionSignedBy signer }
-  | TRANSACTION fee_kw = IDENTIFIER IS expected = operand
+  | TRANSACTION fee_kw = IDENTIFIER IS expected = blaster_int_expr
     { expect_keyword "FEE" fee_kw;
       BlasterTransactionFeeIs expected }
   | TRANSACTION fee_kw = IDENTIFIER
-    op = blaster_integer_comparison expected = operand
+    op = blaster_integer_comparison expected = blaster_int_expr
     { expect_keyword "FEE" fee_kw;
       BlasterTransactionFeeCompare (op, expected) }
-  | validity_range = IDENTIFIER start_kw IS AFTER deadline = operand
+  | validity_range = IDENTIFIER start_kw IS AFTER deadline = blaster_int_expr
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeStartAfter deadline }
-  | validity_range = IDENTIFIER start_kw IS BEFORE deadline = operand
+  | validity_range = IDENTIFIER start_kw IS BEFORE deadline = blaster_int_expr
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeStartBefore deadline }
-  | validity_range = IDENTIFIER end_kw IS AFTER deadline = operand
+  | validity_range = IDENTIFIER end_kw IS AFTER deadline = blaster_int_expr
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeEndAfter deadline }
-  | validity_range = IDENTIFIER end_kw IS BEFORE deadline = operand
+  | validity_range = IDENTIFIER end_kw IS BEFORE deadline = blaster_int_expr
     { expect_keyword "VALIDITY-RANGE" validity_range;
       BlasterValidityRangeEndBefore deadline }
   | container = IDENTIFIER contain_kw ASSET policy = operand
-    asset_name = operand metric = IDENTIFIER expected = operand
+    asset_name = operand metric = IDENTIFIER expected = blaster_int_expr
     {
       expect_keyword "MINT" container;
       match String.uppercase_ascii metric with
@@ -646,7 +646,7 @@ blaster_predicate:
           BlasterMintCurrentPolicyTotalQuantity expected
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
-    COUNT expected = operand
+    COUNT expected = blaster_int_expr
     {
       match String.uppercase_ascii io with
       | "INPUTS" -> BlasterInputsAtScriptHashCount (script_hash, expected)
@@ -680,7 +680,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL
-    op = blaster_integer_comparison expected = operand
+    op = blaster_integer_comparison expected = blaster_int_expr
     COUNT count = operand
     {
       match String.uppercase_ascii io with
@@ -760,7 +760,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     contain_kw ASSET policy_id = operand asset_name = operand
-    COUNT expected = operand
+    COUNT expected = blaster_int_expr
     {
       match String.uppercase_ascii io with
       | "INPUTS" ->
@@ -779,7 +779,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     contain_kw ASSET policy_id = operand asset_name = operand
-    metric = IDENTIFIER expected = operand
+    metric = IDENTIFIER expected = blaster_int_expr
     {
       match String.uppercase_ascii metric with
       | "TOTAL-QUANTITY" ->
@@ -823,7 +823,7 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
-    WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = operand
+    WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = blaster_int_expr
     {
       expect_keyword "LOVELACE" lovelace_kw;
       match String.uppercase_ascii metric with
@@ -848,7 +848,7 @@ blaster_predicate:
             metric)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
-    COUNT expected = operand
+    COUNT expected = blaster_int_expr
     {
       expect_keyword "ADDRESS" address_kw;
       match String.uppercase_ascii io with
@@ -926,7 +926,7 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
-    WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = operand
+    WITH_KW lovelace_kw = IDENTIFIER metric = IDENTIFIER expected = blaster_int_expr
     {
       expect_keyword "ADDRESS" address_kw;
       expect_keyword "LOVELACE" lovelace_kw;
@@ -953,7 +953,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     contain_kw ASSET policy_id = operand asset_name = operand
-    COUNT expected = operand
+    COUNT expected = blaster_int_expr
     {
       expect_keyword "ADDRESS" address_kw;
       match String.uppercase_ascii io with
@@ -973,7 +973,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     contain_kw ASSET policy_id = operand asset_name = operand
-    metric = IDENTIFIER expected = operand
+    metric = IDENTIFIER expected = blaster_int_expr
     {
       expect_keyword "ADDRESS" address_kw;
       match String.uppercase_ascii metric with
@@ -1019,7 +1019,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL
-    op = blaster_integer_comparison expected = operand
+    op = blaster_integer_comparison expected = blaster_int_expr
     COUNT count = operand
     {
       expect_keyword "ADDRESS" address_kw;
@@ -1058,7 +1058,7 @@ blaster_predicate:
             "Expected INPUTS, REFERENCE-INPUTS, or OUTPUTS before AT ADDRESS ... WITH DATUM-FIELD, got %s"
             io)
     }
-  | current = IDENTIFIER op = blaster_integer_comparison expected = operand
+  | current = IDENTIFIER op = blaster_integer_comparison expected = blaster_int_expr
     {
       match String.uppercase_ascii current with
       | "CURRENT-CERT-INDEX" ->
@@ -1066,9 +1066,22 @@ blaster_predicate:
       | "CURRENT-PROPOSAL-INDEX" ->
           BlasterCurrentProposalIndexCompare (op, expected)
       | _ ->
-          failwith (Printf.sprintf
-            "Expected CURRENT-CERT-INDEX or CURRENT-PROPOSAL-INDEX before integer comparison, got %s"
-            current)
+          (* General integer comparison of two operands. `a < b` desugars
+             to the `FUNCTION LT-INTEGER(a,b) IS TRUE` form so it reuses the
+             existing function-bool lowering; >, <=, >= map to LT/LE-INTEGER
+             with the operands swapped. blaster_integer_comparison only
+             yields the four inequality operators (never Equal/NotEqual),
+             so equality stays the explicit FUNCTION EQ-INTEGER form. *)
+          let fn, l, r =
+            match op with
+            | LessThan       -> "LT-INTEGER", OpIdentifier current, expected
+            | GreaterThan    -> "LT-INTEGER", expected, OpIdentifier current
+            | NotGreaterThan -> "LE-INTEGER", OpIdentifier current, expected
+            | NotLessThan    -> "LE-INTEGER", expected, OpIdentifier current
+            | Equal | NotEqual ->
+                failwith "integer comparison desugar: unexpected equality op"
+          in
+          BlasterFunctionBoolIs (OpFunctionCall (fn, [l; r]), true)
     }
   | current = IDENTIFIER IS expected = operand
     {
@@ -1135,7 +1148,7 @@ blaster_predicate:
             current)
     }
   | current = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL
-    op = blaster_integer_comparison expected = operand
+    op = blaster_integer_comparison expected = blaster_int_expr
     {
       match String.uppercase_ascii current with
       | "CURRENT-DATUM" ->
@@ -1188,7 +1201,7 @@ blaster_predicate:
       BlasterCurrentProposalActionDataFieldEquals (idx, expected)
     }
   | current = IDENTIFIER action = IDENTIFIER DATA_FIELD idx = INTEGER_LITERAL
-    op = blaster_integer_comparison expected = operand
+    op = blaster_integer_comparison expected = blaster_int_expr
     {
       expect_keyword "CURRENT-PROPOSAL" current;
       expect_keyword "ACTION" action;
@@ -1237,6 +1250,36 @@ blaster_function_operand:
   | FUNCTION fname = IDENTIFIER LPAREN args = separated_list(COMMA_DELIM, operand) RPAREN
     { OpFunctionCall (fname, args) }
 
+(* Native integer expressions in theorem operand positions. `a + b` etc.
+   desugar to the same OpFunctionCall the explicit FUNCTION ADD-INTEGER(a,b)
+   spelling produces, so both syntaxes lower identically in blaster_gen and
+   the FUNCTION forms remain valid. Layered expr/mul/atom gives the usual
+   left-associative +,-  /  *,/  precedence without %left declarations (which
+   are reserved for the runtime arithmetic_expr grammar). The atom base is a
+   plain `operand`, so identifiers, literals, and FUNCTION calls all compose. *)
+blaster_int_expr:
+  | t = blaster_int_mul { t }
+  | l = blaster_int_expr PLUS r = blaster_int_mul
+    { OpFunctionCall ("ADD-INTEGER", [l; r]) }
+  | l = blaster_int_expr MINUS r = blaster_int_mul
+    { OpFunctionCall ("SUBTRACT-INTEGER", [l; r]) }
+
+blaster_int_mul:
+  | a = blaster_int_atom { a }
+  | l = blaster_int_mul MULTIPLY r = blaster_int_atom
+    { OpFunctionCall ("MULTIPLY-INTEGER", [l; r]) }
+  | l = blaster_int_mul DIVIDE r = blaster_int_atom
+    { OpFunctionCall ("DIVIDE-INTEGER", [l; r]) }
+
+blaster_int_atom:
+  | op = operand { op }
+  (* No LPAREN grouping: a bare parenthesized sub-expression would collide
+     with the procedure-division `IF (...)` parenthesized-condition states
+     (both share `operand`), producing an unresolvable reduce/reduce
+     conflict. Flat left-associative arithmetic covers the common theorem
+     cases; for explicit grouping, the FUNCTION ADD-INTEGER(...) etc.
+     spelling remains available. *)
+
 blaster_integer_comparison:
   | IS LESS_THAN { LessThan }
   | IS LESS THAN { LessThan }
@@ -1252,9 +1295,9 @@ blaster_integer_comparison:
   | LESS_EQUAL { NotGreaterThan }
 
 blaster_contains_tail:
-  | COUNT expected = operand
+  | COUNT expected = blaster_int_expr
     { `Inputs expected }
-  | metric = IDENTIFIER expected = operand
+  | metric = IDENTIFIER expected = blaster_int_expr
     {
       match String.uppercase_ascii metric with
       | "ASSET-COUNT" -> `MintAssetCount expected
@@ -1643,7 +1686,7 @@ assert_clause:
     { AssertTxInputAtScriptHash id }
 
 continuing_assert_clause:
-  | COUNT expected = operand
+  | COUNT expected = blaster_int_expr
     { ContinuingCount expected }
   | HAS_DATUM FROM source = IDENTIFIER
       replacements = option(datum_replacement_clause)
