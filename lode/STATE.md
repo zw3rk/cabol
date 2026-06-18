@@ -2,7 +2,8 @@
 
 > Last updated: 2026-06-19 (Midnight bounded dynamic loops now cover
 > deterministic data-constr CALL, fixed-width STRING including
-> active-aware runtime delimiter scans and STRING WITH POINTER, and fixed-byte
+> active-aware runtime delimiter scans and STRING WITH POINTER, fixed-byte
+> UNSTRING including bounded runtime POINTER starts, and fixed-byte
 > INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -245,16 +246,18 @@ byte delimiter, exact target count, and exact fixed-byte target widths.
 Static byte sources/delimiters fold to literal target assignments;
 runtime fixed-byte sources or delimiters lower by asserting the
 delimiter positions implied by the target widths and assigning bounded
-`slice<N>` expressions. No-pointer runtime `UNSTRING` may leave
-trailing source bytes after the last declared target; those bytes are
-not copied into any target. `UNSTRING POINTER` starts from a positive
-numeric `WORKING-STORAGE` pointer. Static values may come from either
+`slice<N>` expressions. Runtime `UNSTRING` may leave trailing source
+bytes after the last declared target; those bytes are not copied into
+any target. `UNSTRING POINTER` starts from a positive numeric
+`WORKING-STORAGE` pointer. Static values may come from either
 declaration or a prior local integer assignment from `MOVE`, `COMPUTE`,
-`ADD`, or `SUBTRACT`; runtime/non-static values lower in the exact-width
-subset by asserting the single legal start position implied by the
-source and target widths. Successful pointer-bearing `UNSTRING` updates
-the pointer to the one-based position after the source, and `TALLYING`
-assigns the number of produced target fields to a local numeric counter.
+`ADD`, or `SUBTRACT`; runtime/non-static values lower through a bounded
+range assertion over every start position that leaves enough fixed-width
+source bytes, with conditional `slice<N>` expressions selecting the
+pieces for the runtime pointer value. Successful pointer-bearing
+`UNSTRING` updates the pointer to the one-based position after the
+source, and `TALLYING` assigns the number of produced target fields to a
+local numeric counter.
 `INSPECT` now lowers a conservative fixed-byte subset:
 `INSPECT target TALLYING counter FOR [ALL] needle` counts
 non-overlapping occurrences when target and needle are fixed-width
@@ -432,8 +435,7 @@ materialization model), external list/asset `INSPECT`, unknown-width
 pointer combinations whose finite prefix/write widths cannot fit the
 target or whose target/pointer has no current local fallback value,
 unknown-width `UNSTRING`
-sources/delimiters, non-exact pointer-bearing `UNSTRING` splits,
-dynamic table-value array
+sources/delimiters, dynamic table-value array
 modeling for `SEARCH` when table values are not materializable as
 static/default, stable public runtime, or captured local snapshot
 expressions, and nested `EXIT PERFORM` with private or otherwise

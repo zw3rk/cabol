@@ -156,9 +156,9 @@ The first generated subset should be deliberately small:
   `SUBTRACT` statements;
 - runtime fixed-width `UNSTRING` forms with one fixed non-empty
   delimiter where target widths exactly determine every delimiter
-  position, allowing trailing source bytes when there is no
-  `WITH POINTER`, and including exact static or runtime local numeric
-  `WITH POINTER` and local numeric `TALLYING` clauses;
+  position, allowing trailing source bytes after the last declared
+  target, and including static or bounded-runtime local numeric
+  `WITH POINTER` plus local numeric `TALLYING` clauses;
 - `MOVE CORRESPONDING`, including `WITH DISCLOSURE` into
   `LEDGER-STORAGE` groups with matching elementary fields;
 - `IF` / `ELSE`;
@@ -439,9 +439,9 @@ Invalid generators should deliberately produce:
   target or whose target/pointer has no current local fallback value
   under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` target-count mismatches, width mismatches, non-byte
-  targets, pointer-bearing non-exact runtime scans, unknown-width
-  runtime scans, runtime/nonlocal pointer values outside the exact
-  fixed-width subset, nonlocal pointer or tallying fields, or direct
+  targets, unknown-width runtime scans, runtime/nonlocal pointer values
+  outside the bounded fixed-width subset, nonlocal pointer or tallying
+  fields, or direct
   ledger targets under
   `MIDNIGHT-ZKIR-V1`;
 - list/asset `INSPECT` forms, unknown-width or non-byte `INSPECT`

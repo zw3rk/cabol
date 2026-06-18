@@ -4303,6 +4303,61 @@ END CONTRACT UNSTRING-RUNTIME-POINTER-TALLYING.
   assert_contains "runtime pointer unstring tallying"
     "const field_count__1: Uint<64> = 2;" compact
 
+let test_midnight_unstring_runtime_source_static_pointer_trailing_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-RUNTIME-STATIC-POINTER-TRAILING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SCAN-PTR PIC 9 VALUE 2.
+01 FIELD-COUNT PIC 9 VALUE 0.
+01 LEFT-PART PIC X(1).
+01 RIGHT-PART PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 SOURCE-VALUE PIC X(7).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+        WITH POINTER SCAN-PTR
+        TALLYING FIELD-COUNT
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-RUNTIME-STATIC-POINTER-TRAILING.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"unstring_runtime_static_pointer_trailing.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static-pointer runtime UNSTRING should allow trailing bytes"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static pointer trailing delimiter"
+    "slice<1>(source_value, 2) == pad(1, \"|\")" compact;
+  assert_contains "static pointer trailing first target"
+    "const left_part: Bytes<1> = slice<1>(source_value, 1);" compact;
+  assert_contains "static pointer trailing second target"
+    "const right_part: Bytes<2> = slice<2>(source_value, 3);" compact;
+  assert_contains "static pointer trailing pointer update"
+    "const scan_ptr__1: Uint<64> = 8;" compact;
+  assert_contains "static pointer trailing tallying"
+    "const field_count__1: Uint<64> = 2;" compact;
+  assert_not_contains "static pointer trailing bytes are not copied"
+    "const right_part: Bytes<2> = slice<2>(source_value, 5);" compact
+
 let test_midnight_unstring_runtime_pointer_lowers _ =
   let source =
     {|
@@ -4349,17 +4404,79 @@ END CONTRACT UNSTRING-RUNTIME-POINTER.
   assert_contains "runtime unstring pointer assignment"
     "const scan_ptr__1: Uint<64> = input_ptr;" compact;
   assert_contains "runtime unstring pointer is guarded"
-    "if (scan_ptr__1 != 2) {" compact;
+    "if ((scan_ptr__1 < 1 || scan_ptr__1 > 2)) {" compact;
   assert_contains "runtime unstring pointer guard rejects"
-    "assert(false, \"UNSTRING-POINTER-RANGE: UNSTRING POINTER SCAN-PTR must be 2 for this fixed-width split\");"
+    "assert(false, \"UNSTRING-POINTER-RANGE: UNSTRING POINTER SCAN-PTR must be between 1 and 2 for this fixed-width split\");"
     compact;
+  assert_contains "runtime unstring selected delimiter guard"
+    "UNSTRING-DELIMITER-RANGE" compact;
   assert_contains "runtime unstring pointer first target"
-    "const left_part: Bytes<1> = slice<1>(source_value, 1);" compact;
+    "const left_part: Bytes<1> = (scan_ptr__1 == 1 ? slice<1>(source_value, 0) : slice<1>(source_value, 1));"
+    compact;
   assert_contains "runtime unstring pointer second target"
-    "const right_part: Bytes<2> = slice<2>(source_value, 3);" compact;
+    "const right_part: Bytes<2> = (scan_ptr__1 == 1 ? slice<2>(source_value, 2) : slice<2>(source_value, 3));"
+    compact;
   assert_contains "runtime unstring pointer update"
     "const scan_ptr__2: Uint<64> = 6;" compact;
   assert_contains "runtime unstring pointer tallying"
+    "const field_count__1: Uint<64> = 2;" compact
+
+let test_midnight_unstring_runtime_pointer_trailing_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-RUNTIME-POINTER-TRAILING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(7) VALUE "AB|CDZZ".
+01 SCAN-PTR PIC 9 VALUE 1.
+01 FIELD-COUNT PIC 9 VALUE 0.
+01 LEFT-PART PIC X(1).
+01 RIGHT-PART PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 INPUT-PTR PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-PTR.
+    MOVE INPUT-PTR TO SCAN-PTR.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY "|"
+        INTO LEFT-PART RIGHT-PART
+        WITH POINTER SCAN-PTR
+        TALLYING FIELD-COUNT
+    END-UNSTRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT UNSTRING-RUNTIME-POINTER-TRAILING.
+|}
+  in
+  let program =
+    parse_source ~filename:"unstring_runtime_pointer_trailing.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime UNSTRING POINTER should allow trailing bytes"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime trailing pointer range"
+    "if ((scan_ptr__1 < 1 || scan_ptr__1 > 4)) {" compact;
+  assert_contains "runtime trailing pointer delimiter guard"
+    "UNSTRING-DELIMITER-RANGE" compact;
+  assert_contains "runtime trailing pointer first target conditional"
+    "const left_part: Bytes<1> = (scan_ptr__1 == 1 ? slice<1>(source_value, 0) : (scan_ptr__1 == 2 ? slice<1>(source_value, 1) : (scan_ptr__1 == 3 ? slice<1>(source_value, 2) : slice<1>(source_value, 3))));"
+    compact;
+  assert_contains "runtime trailing pointer second target conditional"
+    "const right_part: Bytes<2> = (scan_ptr__1 == 1 ? slice<2>(source_value, 2) : (scan_ptr__1 == 2 ? slice<2>(source_value, 3) : (scan_ptr__1 == 3 ? slice<2>(source_value, 4) : slice<2>(source_value, 5))));"
+    compact;
+  assert_contains "runtime trailing pointer update"
+    "const scan_ptr__2: Uint<64> = 8;" compact;
+  assert_contains "runtime trailing pointer tallying"
     "const field_count__1: Uint<64> = 2;" compact
 
 let test_midnight_search_static_occurs_lowers _ =
@@ -9936,8 +10053,12 @@ let suite =
          >:: test_midnight_unstring_runtime_delimiter_lowers;
          "unstring runtime source pointer tallying lowers"
          >:: test_midnight_unstring_runtime_source_pointer_tallying_lowers;
+         "unstring runtime source static pointer trailing bytes lowers"
+         >:: test_midnight_unstring_runtime_source_static_pointer_trailing_lowers;
          "unstring runtime pointer lowers"
          >:: test_midnight_unstring_runtime_pointer_lowers;
+         "unstring runtime pointer trailing bytes lowers"
+         >:: test_midnight_unstring_runtime_pointer_trailing_lowers;
          "search static occurs lowers"
          >:: test_midnight_search_static_occurs_lowers;
          "search static table value lowers"
