@@ -6886,6 +6886,63 @@ END CONTRACT PERFORM-VARYING-PRIVATE-MATCHING-EXIT.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PERFORM-008" ir.diagnostics
 
+let test_midnight_perform_varying_dynamic_reject_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-REJECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 STOP-AT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT STOP-AT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        IF I = STOP-AT
+            REJECT-TRANSACTION
+                BECAUSE "STOPPED"
+                CODE "LOOP-STOP"
+        END-IF
+        ADD I TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-REJECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_varying_dynamic_reject.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING reject should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic reject condition is snapshotted"
+    "const __dynamic_if_condition_2 = (__perform_active_1 ? (i__1 == stop_at) : false);"
+    compact;
+  assert_contains "dynamic reject is active-guarded"
+    "if ((__perform_active_1 && (__dynamic_if_condition_2))) {" compact;
+  assert_contains "dynamic reject renders code and reason"
+    "assert(false, \"LOOP-STOP: STOPPED\");" compact;
+  assert_contains "dynamic reject preserves later guarded state"
+    "const total__1: Uint<64> = (__perform_active_3 ? (total + i__1) : total);"
+    compact
+
 let test_midnight_perform_varying_zero_step_is_diagnostic _ =
   let source =
     {|
@@ -7563,6 +7620,63 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-MATCHING-EXIT.
     compact;
   assert_contains "dynamic UNTIL matching guards later condition"
     "const __perform_active_6 = (__perform_active_5 && !(i__1 > limit));"
+    compact
+
+let test_midnight_perform_until_dynamic_reject_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-REJECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 STOP-AT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT STOP-AT.
+    PERFORM UNTIL I > LIMIT
+        ADD 1 TO I
+        IF I = STOP-AT
+            REJECT-TRANSACTION
+                BECAUSE "STOPPED"
+                CODE "UNTIL-STOP"
+        END-IF
+        ADD I TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-REJECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_reject.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL reject should lower" (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL reject condition is snapshotted"
+    "const __dynamic_if_condition_2 = (__perform_active_1 ? (i__1 == stop_at) : false);"
+    compact;
+  assert_contains "dynamic UNTIL reject is active-guarded"
+    "if ((__perform_active_1 && (__dynamic_if_condition_2))) {" compact;
+  assert_contains "dynamic UNTIL reject renders code and reason"
+    "assert(false, \"UNTIL-STOP: STOPPED\");" compact;
+  assert_contains "dynamic UNTIL reject preserves later guarded state"
+    "const total__1: Uint<64> = (__perform_active_3 ? (total + i__1) : total);"
     compact
 
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
@@ -8315,6 +8429,8 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_matching_exit_lowers;
          "perform varying private matching exit is diagnostic"
          >:: test_midnight_perform_varying_private_matching_exit_is_diagnostic;
+         "perform varying dynamic reject lowers"
+         >:: test_midnight_perform_varying_dynamic_reject_lowers;
          "perform varying zero step is diagnostic"
          >:: test_midnight_perform_varying_zero_step_is_diagnostic;
          "perform varying unroll limit is diagnostic"
@@ -8341,6 +8457,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_runtime_evaluate_exit_lowers;
          "perform until dynamic matching exit lowers"
          >:: test_midnight_perform_until_dynamic_matching_exit_lowers;
+         "perform until dynamic reject lowers"
+         >:: test_midnight_perform_until_dynamic_reject_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"

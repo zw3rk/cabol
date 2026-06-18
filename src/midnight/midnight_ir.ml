@@ -1399,7 +1399,7 @@ let perform_until_unroll_limit_diagnostic loc limit =
 
 let nested_exit_perform_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-PERFORM-008"
-    "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 must be controlled by a statically decidable branch or a public runtime IF/EVALUATE branch inside a bounded dynamic loop."
+    "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 must be controlled by a statically decidable branch or a public runtime IF/EVALUATE/EVALUATE MATCHING branch inside a bounded dynamic loop."
 
 let move_corresponding_group_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
@@ -2807,6 +2807,19 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
              (acc_stmts @ stmts, acc_diags @ diags))
            ([], [])
       |> fun (stmts, diags) -> dynamic_loop_body_result stmts diags active
+  | RejectTransactionStmt { reject_reason; reject_code } ->
+      dynamic_loop_body_result
+        [
+          If
+            {
+              condition = active;
+              then_body =
+                [ Reject { code = reject_code; reason = reject_reason; loc = stmt.loc } ];
+              else_body = [];
+              loc = stmt.loc;
+            };
+        ]
+        [] active
   | _ ->
       dynamic_loop_body_result []
         [

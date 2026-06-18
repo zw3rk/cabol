@@ -109,10 +109,11 @@ Midnight IR emits a bounded dynamic unroll: runtime `FROM` and `BY`
 operands are snapshot before the loop, `BY = 0` emits a local
 `PERFORM-ZERO-STEP` rejection, and each iteration updates the varying
 field plus supported local integer body effects behind an active guard.
-Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` may also
-appear in those bodies; the lowerer emits a public active-guarded ledger
-assignment and does not feed the ledger target back into static loop
-analysis. Public runtime `IF`, ordinary `EVALUATE`, and
+Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` and
+active-guarded `REJECT-TRANSACTION` statements may also appear in those
+bodies; the lowerer emits a public active-guarded ledger assignment and
+does not feed the ledger target back into static loop analysis. Public
+runtime `IF`, ordinary `EVALUATE`, and
 `EVALUATE MATCHING` branches may guard those same supported body
 effects and may contain `EXIT PERFORM`; branch conditions are
 snapshotted before branch assignments so following statements and later
@@ -128,12 +129,13 @@ the same two checked forms. Static loops are fully unrolled when the
 compiler can simulate the loop condition and integer state updates
 through the body, starting from declaration values or prior local
 static integer assignments. Public runtime `UNTIL` conditions lower as
-bounded dynamic unrolls when the body effects are local integer updates
-or guarded ledger disclosure moves, optionally under public runtime
-`IF`, ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each
-candidate iteration computes an active guard from the current public
-condition, updates locals and disclosed ledger targets only while
-active, and emits `PERFORM-UNTIL-UNROLL-LIMIT` if the condition is still
+bounded dynamic unrolls when the body effects are local integer updates,
+guarded ledger disclosure moves, or active-guarded
+`REJECT-TRANSACTION` statements, optionally under public runtime `IF`,
+ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each candidate
+iteration computes an active guard from the current public condition,
+updates locals and disclosed ledger targets only while active, and emits
+`PERFORM-UNTIL-UNROLL-LIMIT` if the condition is still
 false after the configured unroll limit. A top-level
 `EXIT PERFORM` in statically unrolled or bounded dynamic loop bodies
 stops after the current iteration and drops subsequent statements in
@@ -348,13 +350,14 @@ than silent miscompiles: `PERFORM VARYING` with private or non-integer
 runtime `FROM` / `BY`, private runtime `UNTIL`, unsupported dynamic-loop
 body effects beyond public runtime `IF`, ordinary `EVALUATE`, or
 `EVALUATE MATCHING` branches containing guarded ledger disclosure,
-local integer updates, or `EXIT PERFORM`, or private/unsupported
-runtime-controlled exit branches; `PERFORM UNTIL` with private runtime
-conditions, unsupported dynamic-loop body effects beyond public runtime
-`IF`, ordinary `EVALUATE`, or `EVALUATE MATCHING` branches containing
-guarded ledger disclosure, local integer updates, or `EXIT PERFORM`,
-static non-termination, or private/unsupported runtime-controlled exit
-branches; map
+local integer updates, active-guarded `REJECT-TRANSACTION`, or
+`EXIT PERFORM`, or private/unsupported runtime-controlled exit branches;
+`PERFORM UNTIL` with private runtime conditions, unsupported
+dynamic-loop body effects beyond public runtime `IF`, ordinary
+`EVALUATE`, or `EVALUATE MATCHING` branches containing guarded ledger
+disclosure, local integer updates, active-guarded `REJECT-TRANSACTION`,
+or `EXIT PERFORM`, static non-termination, or private/unsupported
+runtime-controlled exit branches; map
 `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
