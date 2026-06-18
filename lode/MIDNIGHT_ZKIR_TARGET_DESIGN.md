@@ -1106,10 +1106,13 @@ Backend tests:
   conditional target reconstruction for every legal one-based pointer
   position, partial runtime writes require the target to have a current
   local byte value, successful exact static assignments are recorded
-  for later static byte consumers, and dynamic delimiter operands,
-  uninitialized-target partial runtime pointer writes, width mismatches,
-  non-byte sources, and direct ledger targets are rejected without
-  disclosure semantics;
+  for later static byte consumers, single-source fixed-width runtime
+  delimiter scans lower by asserting the required first delimiter
+  position or delimiter absence before writing a fixed-width prefix
+  slice, and multi-source runtime delimiter scans, delimiter scans
+  combined with `STRING POINTER`, uninitialized-target partial runtime
+  pointer writes, width mismatches, non-byte sources, and direct ledger
+  targets are rejected without disclosure semantics;
 - exact-width `UNSTRING` lowers exact static byte source / one static
   byte delimiter forms into local byte assignments, supports static
   `WITH POINTER` start/update and `TALLYING` field-count updates for

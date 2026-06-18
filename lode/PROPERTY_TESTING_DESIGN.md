@@ -88,6 +88,10 @@ The first generated subset should be deliberately small:
   where the prefix width can be computed before lowering, including
   chains where the generated `STRING` output feeds a later static
   `INSPECT` or `UNSTRING`;
+- single-source fixed-width runtime `STRING DELIMITED BY operand`
+  forms where the target width determines the required first delimiter
+  position, or full-width target forms where the delimiter must be
+  absent;
 - static `STRING POINTER` forms where the pointer is a positive numeric
   `WORKING-STORAGE` item whose value is known from declaration or a
   prior static local integer assignment from `MOVE`, `COMPUTE`, `ADD`,
@@ -258,8 +262,9 @@ Invalid generators should deliberately produce:
 - byte-vector and field-element sugar conflated in the same
   declaration;
 - `STRING` width mismatches, non-byte sources, direct ledger targets,
-  dynamic `DELIMITED BY operand`, and partial runtime/non-static pointer
-  writes whose target has no current local byte value under
+  multi-source or pointer-combined dynamic `DELIMITED BY operand`
+  forms, unknown-width delimiter scans, and partial runtime/non-static
+  pointer writes whose target has no current local byte value under
   `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` runtime scans, target-count mismatches, width mismatches,
   non-byte targets, runtime/nonlocal pointer or tallying fields, or

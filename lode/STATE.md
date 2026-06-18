@@ -117,8 +117,13 @@ iterations; dynamic nested exits remain diagnostics until the Midnight
 IR has an explicit break/flag representation.
 Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and exact
 static byte source / delimiter operands where the compiler can compute
-the result width statically. `STRING POINTER` clauses now lower for
-fixed-width strings when the pointer is a positive numeric
+the result width statically. Single-source fixed-width runtime
+delimiter scans also lower when the target width determines an exact
+valid first-delimiter position, or when a full-width target requires
+the delimiter to be absent; the lowerer emits a local assertion for
+that delimiter condition and writes a fixed-width prefix slice.
+`STRING POINTER` clauses now lower for fixed-width strings when the
+pointer is a positive numeric
 `WORKING-STORAGE` item. Static pointer values may come from a
 declaration-time value or a prior static local integer assignment from
 `MOVE`, `COMPUTE`, `ADD`, or `SUBTRACT`; full overwrites do not need the
@@ -133,8 +138,9 @@ the target's current local byte value. Partial runtime writes whose
 target has no current local byte value remain diagnostics. Successful
 exact static `STRING` assignments feed their resulting byte value back
 into static analysis, so later static `INSPECT` and `UNSTRING` lowering
-can consume the generated local value. Dynamic delimiter scans remain
-diagnostics.
+can consume the generated local value. Multi-source runtime delimiter
+scans, runtime delimiter scans combined with `STRING POINTER`, and
+unknown-width delimiter scans remain diagnostics.
 `UNSTRING` lowers the same conservative static subset: exact static
 byte source / one non-empty static byte delimiter, exact target count,
 and exact fixed-byte target widths. Static `UNSTRING POINTER` now
@@ -222,9 +228,9 @@ than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
-materialization model), list/asset `INSPECT`, dynamic `STRING`
-delimiter operands, runtime or non-exact `UNSTRING` sources/delimiters
-and runtime/non-static
+materialization model), list/asset `INSPECT`, multi-source or
+pointer-combined dynamic `STRING` delimiter scans, runtime or non-exact
+`UNSTRING` sources/delimiters and runtime/non-static
 `UNSTRING POINTER` values, dynamic table-value array
 modeling for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with
 non-static exit control.

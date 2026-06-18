@@ -2613,7 +2613,7 @@ END CONTRACT STRING-STATIC-DELIMITER-OPERAND.
   assert_contains "static delimiter operand string prefix"
     "const joined: Bytes<2> = pad(2, \"AB\");" compact
 
-let test_midnight_string_runtime_delimiter_operand_is_diagnostic _ =
+let test_midnight_string_runtime_delimiter_operand_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -2644,7 +2644,106 @@ END CONTRACT STRING-RUNTIME-DELIMITER-OPERAND.
     parse_source ~filename:"string_runtime_delimiter_operand.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-STRING-001" ir.diagnostics
+  assert_bool "runtime delimiter operand STRING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime delimiter source constant"
+    "const source_value: Bytes<5> = pad(5, \"AB-CD\");" compact;
+  assert_contains "runtime delimiter required position is checked"
+    "slice<1>(source_value, 2) == delim"
+    compact;
+  assert_contains "runtime delimiter rejects earlier first position"
+    "slice<1>(source_value, 0) == delim"
+    compact;
+  assert_contains "runtime delimiter rejects earlier second position"
+    "slice<1>(source_value, 1) == delim"
+    compact;
+  assert_contains "runtime delimiter rejects wrong position"
+    "assert(false, \"STRING-DELIMITER-RANGE: STRING delimiter DELIM must first occur at byte 2\");"
+    compact;
+  assert_contains "runtime delimiter writes fixed prefix"
+    "const joined: Bytes<2> = slice<2>(source_value, 0);" compact
+
+let test_midnight_string_runtime_source_static_delimiter_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-RUNTIME-SOURCE-STATIC-DELIMITER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DELIM PIC X(1) VALUE "-".
+01 JOINED PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 SOURCE-VALUE PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE.
+    STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-RUNTIME-SOURCE-STATIC-DELIMITER.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_runtime_source_static_delimiter.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime source static delimiter STRING should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static delimiter constant"
+    "const delim: Bytes<1> = pad(1, \"-\");" compact;
+  assert_contains "runtime source delimiter required position is checked"
+    "slice<1>(source_value, 2) == delim"
+    compact;
+  assert_contains "runtime source delimiter rejects earlier first position"
+    "slice<1>(source_value, 0) == delim"
+    compact;
+  assert_contains "runtime source delimiter rejects earlier second position"
+    "slice<1>(source_value, 1) == delim"
+    compact;
+  assert_contains "runtime source delimiter writes fixed prefix"
+    "const joined: Bytes<2> = slice<2>(source_value, 0);" compact
+
+let test_midnight_string_runtime_delimiter_impossible_width_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-RUNTIME-DELIMITER-IMPOSSIBLE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "ABCDE".
+01 JOINED PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 DELIM PIC X(4).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM.
+    STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-RUNTIME-DELIMITER-IMPOSSIBLE.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_runtime_delimiter_impossible.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
 
 let test_midnight_string_pointer_clause_lowers _ =
   let source =
@@ -5210,8 +5309,12 @@ let suite =
          >:: test_midnight_string_width_mismatch_is_diagnostic;
          "string static delimiter operand lowers"
          >:: test_midnight_string_static_delimiter_operand_lowers;
-         "string runtime delimiter operand is diagnostic"
-         >:: test_midnight_string_runtime_delimiter_operand_is_diagnostic;
+         "string runtime delimiter operand lowers"
+         >:: test_midnight_string_runtime_delimiter_operand_lowers;
+         "string runtime source static delimiter lowers"
+         >:: test_midnight_string_runtime_source_static_delimiter_lowers;
+         "string runtime delimiter impossible width is diagnostic"
+         >:: test_midnight_string_runtime_delimiter_impossible_width_is_diagnostic;
          "string pointer clause lowers"
          >:: test_midnight_string_pointer_clause_lowers;
          "string pointer partial static target lowers"
