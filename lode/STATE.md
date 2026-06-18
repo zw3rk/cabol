@@ -108,18 +108,19 @@ Exact-width `STRING` lowering covers `DELIMITED BY SIZE` and exact
 static byte source / delimiter operands where the compiler can compute
 the result width statically. Static `STRING POINTER` clauses now lower
 for fixed-width strings when the pointer is a positive numeric
-`WORKING-STORAGE` item with a static value; full overwrites do not need
-the target's prior value, while partial pointer writes require an exact
-static target byte value so the compiler can preserve prefix/suffix
-bytes. Dynamic delimiter scans and dynamic/non-static pointer forms
-remain diagnostics.
+`WORKING-STORAGE` item with a declaration-time value or a prior static
+local integer assignment; full overwrites do not need the target's prior
+value, while partial pointer writes require an exact static target byte
+value so the compiler can preserve prefix/suffix bytes. Dynamic
+delimiter scans and runtime/non-static pointer values remain
+diagnostics.
 `UNSTRING` lowers the same conservative static subset: exact static
 byte source / one non-empty static byte delimiter, exact target count,
 and exact fixed-byte target widths. Static `UNSTRING POINTER` now
 starts from a positive numeric `WORKING-STORAGE` pointer with a static
-value, updates it to the one-based position after the source, and
-`TALLYING` assigns the number of produced target fields to a local
-numeric counter.
+value from either declaration or prior local integer assignment, updates
+it to the one-based position after the source, and `TALLYING` assigns
+the number of produced target fields to a local numeric counter.
 `INSPECT` now lowers a conservative static fixed-byte subset:
 `INSPECT target TALLYING counter FOR [ALL] needle` counts
 non-overlapping occurrences when both target and needle are statically
@@ -182,8 +183,8 @@ Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
 runtime/list/asset `INSPECT`, dynamic `STRING` delimiter operands and
-dynamic/non-static pointer forms, runtime or non-exact `UNSTRING`
-sources/delimiters and dynamic `UNSTRING POINTER` values,
+runtime/non-static pointer values, runtime or non-exact `UNSTRING`
+sources/delimiters and runtime/non-static `UNSTRING POINTER` values,
 per-element or dynamic table-value array modeling for `SEARCH`, and
 nested or dynamic-loop `EXIT PERFORM` with non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated

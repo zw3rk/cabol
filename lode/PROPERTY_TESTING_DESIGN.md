@@ -87,12 +87,14 @@ The first generated subset should be deliberately small:
 - exact-width `STRING` static byte source / static byte delimiter forms
   where the prefix width can be computed before lowering;
 - static `STRING POINTER` forms where the pointer is a positive numeric
-  `WORKING-STORAGE` item and partial writes preserve a static target
-  prefix/suffix;
+  `WORKING-STORAGE` item whose value is known from declaration or a
+  prior static local integer assignment, and partial writes preserve a
+  static target prefix/suffix;
 - exact-width `UNSTRING` static byte source / one static byte delimiter
   forms where split pieces exactly fit their targets, including static
   `WITH POINTER` and `TALLYING` clauses over local numeric
-  `WORKING-STORAGE` fields;
+  `WORKING-STORAGE` fields whose pointer values are declaration-time or
+  assigned from prior static local integers;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
 - `EVALUATE MATCHING` over raw Data with integer, bytes, and raw-Data
@@ -214,10 +216,10 @@ Invalid generators should deliberately produce:
 - byte-vector and field-element sugar conflated in the same
   declaration;
 - `STRING` width mismatches, non-byte sources, direct ledger targets,
-  dynamic `DELIMITED BY operand`, and dynamic/non-static pointer forms
+  dynamic `DELIMITED BY operand`, and runtime/non-static pointer values
   under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` runtime scans, target-count mismatches, width mismatches,
-  non-byte targets, dynamic/nonlocal pointer or tallying fields, or
+  non-byte targets, runtime/nonlocal pointer or tallying fields, or
   direct ledger targets under `MIDNIGHT-ZKIR-V1`;
 - dynamic/list/asset `INSPECT` forms, non-static fixed-byte targets,
   and `INSPECT REPLACING` forms that would change target width under

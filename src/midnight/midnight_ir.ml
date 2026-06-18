@@ -1183,6 +1183,7 @@ let validate_map_declarations declarations =
 type privacy_env = {
   private_values : (string, unit) Hashtbl.t;
   static_values : (string, string) Hashtbl.t;
+  static_int_values : (string, int) Hashtbl.t;
   occurs_bindings : occurs_binding list;
 }
 
@@ -1195,26 +1196,40 @@ type paragraph_body = {
 let create_privacy_env declarations occurs_bindings =
   let private_values = Hashtbl.create 32 in
   let static_values = Hashtbl.create 32 in
+  let static_int_values = Hashtbl.create 32 in
   declarations
   |> List.iter (fun (decl : declaration) ->
        if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ();
        match decl.value with
        | Some (OpLiteral lit) when decl.storage = Working -> (
-           match bytes_width decl.value_type.compact_type with
-           | Some width when String.length lit = width ->
+           match
+             ( bytes_width decl.value_type.compact_type,
+               kind_of_compact_type decl.value_type.compact_type )
+           with
+           | Some width, _ when String.length lit = width ->
                Hashtbl.replace static_values decl.compact_name lit
+           | _, KindUint -> (
+               match int_of_string_opt lit with
+               | Some n -> Hashtbl.replace static_int_values decl.compact_name n
+               | None -> ())
+           | _ -> ())
+       | Some (OpInteger n) when decl.storage = Working -> (
+           match kind_of_compact_type decl.value_type.compact_type with
+           | KindUint -> Hashtbl.replace static_int_values decl.compact_name n
            | _ -> ())
        | _ -> ());
-  { private_values; static_values; occurs_bindings }
+  { private_values; static_values; static_int_values; occurs_bindings }
 
 let mark_private env declarations name =
   match find_decl declarations name with
   | Some d ->
       Hashtbl.remove env.static_values d.compact_name;
+      Hashtbl.remove env.static_int_values d.compact_name;
       Hashtbl.replace env.private_values d.compact_name ()
   | None ->
       let compact_name = compact_name_of_identifier name in
       Hashtbl.remove env.static_values compact_name;
+      Hashtbl.remove env.static_int_values compact_name;
       Hashtbl.replace env.private_values compact_name ()
 
 let operand_decl_is_private env (decl : declaration) =
@@ -1540,6 +1555,9 @@ let integer_value_of_decl (decl : declaration) =
   | Some (OpInteger n) -> Some n
   | Some (OpLiteral lit) -> int_of_string_opt lit
   | _ -> None
+
+let static_integer_value_of_decl env (decl : declaration) =
+  Hashtbl.find_opt env.static_int_values decl.compact_name
 
 let int_binding bindings name =
   let key = normalized_name name in
@@ -1997,7 +2015,9 @@ let evaluate_value_is_private env declarations conditions subject value =
 
 let mark_assignment_privacy env source_is_private target_decl =
   Option.iter
-    (fun (d : declaration) -> Hashtbl.remove env.static_values d.compact_name)
+    (fun (d : declaration) ->
+      Hashtbl.remove env.static_values d.compact_name;
+      Hashtbl.remove env.static_int_values d.compact_name)
     target_decl;
   if source_is_private then
     match target_decl with
@@ -2019,12 +2039,30 @@ let static_literal_of_operand_now env declarations = function
       | None -> None)
   | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
 
+let static_integer_of_operand_now env declarations = function
+  | OpInteger n -> Some n
+  | OpLiteral lit -> int_of_string_opt lit
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ as op -> (
+      match decl_of_operand declarations op with
+      | Some decl -> Hashtbl.find_opt env.static_int_values decl.compact_name
+      | None -> None)
+  | OpBool _ | OpFunctionCall _ -> None
+
 let install_static_assignment_now env target_decl source_static =
   match (target_decl, source_static) with
   | Some decl, Some lit when decl.storage = Working -> (
       match bytes_width decl.value_type.compact_type with
       | Some width when String.length lit = width ->
           Hashtbl.replace env.static_values decl.compact_name lit
+      | _ -> ())
+  | _ -> ()
+
+let install_static_integer_assignment_now env target_decl source_static =
+  match (target_decl, source_static) with
+  | Some decl, Some n when decl.storage = Working -> (
+      match kind_of_compact_type decl.value_type.compact_type with
+      | KindUint -> Hashtbl.replace env.static_int_values decl.compact_name n
       | _ -> ())
   | _ -> ()
 
@@ -2043,6 +2081,10 @@ let lower_assignment env declarations loc source target disclosure =
   let source_static =
     if source_private then None
     else static_literal_of_operand_now env declarations source
+  in
+  let source_static_int =
+    if source_private then None
+    else static_integer_of_operand_now env declarations source
   in
   let source_diags =
     validate_operand_intrinsics loc source
@@ -2078,6 +2120,9 @@ let lower_assignment env declarations loc source target disclosure =
           mark_assignment_privacy env source_private target_decl;
           if diagnostics = [] then
             install_static_assignment_now env target_decl source_static;
+          if diagnostics = [] then
+            install_static_integer_assignment_now env target_decl
+              source_static_int;
           ( [
               Assign
                 {
@@ -2092,6 +2137,8 @@ let lower_assignment env declarations loc source target disclosure =
       mark_assignment_privacy env source_private target_decl;
       if diagnostics = [] then
         install_static_assignment_now env target_decl source_static;
+      if diagnostics = [] then
+        install_static_integer_assignment_now env target_decl source_static_int;
       ( [
           Assign
             {
@@ -2251,7 +2298,7 @@ let static_string_piece env declarations source delimiter =
           | None -> Some source_lit)
       | _ -> None)
 
-let validate_unstring_pointer declarations loc source_len pointer_name =
+let validate_unstring_pointer env declarations loc source_len pointer_name =
   match find_decl declarations pointer_name with
   | None ->
       ( None,
@@ -2288,12 +2335,12 @@ let validate_unstring_pointer declarations loc source_len pointer_name =
       let diags = kind_diags @ storage_diags in
       if diags <> [] then (None, diags)
       else
-        match integer_value_of_decl pointer_decl with
+        match static_integer_value_of_decl env pointer_decl with
         | None ->
             ( None,
               [
                 unstring_pointer_diagnostic loc pointer_name
-                  "the pointer must have a static integer VALUE";
+                  "the pointer must have a static integer value";
               ] )
         | Some pointer_start when pointer_start < 1 ->
             ( None,
@@ -2363,7 +2410,7 @@ let static_unstring_plan env declarations loc source delimiters unstring_pointer
             match unstring_pointer with
             | None -> (Some 1, [])
             | Some pointer_name ->
-                validate_unstring_pointer declarations loc source_len pointer_name
+                validate_unstring_pointer env declarations loc source_len pointer_name
           in
           let pieces =
             match pointer_start with
@@ -2594,12 +2641,12 @@ let lower_string_pointer_plan env declarations loc (target_decl : declaration op
           let diags = kind_diags @ storage_diags in
           if diags <> [] then (None, diags)
           else
-            match integer_value_of_decl pointer_decl with
+            match static_integer_value_of_decl env pointer_decl with
             | None ->
                 ( None,
                   [
                     string_pointer_diagnostic loc pointer_name
-                      "the pointer must have a static integer VALUE";
+                      "the pointer must have a static integer value";
                   ] )
             | Some pointer_start ->
                 if pointer_start < 1 then
