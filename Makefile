@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-smoke-strict test-blaster-ctf-strict test-blaster-ctf-obligations test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-ctf-strict test-blaster-ctf-obligations test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -226,6 +226,13 @@ test-blaster: ## Generate Blaster projects and prove the smoke theorem when lake
 test-blaster-strict: ## Generate Blaster projects and require Lake, using nix develop if needed
 	@dune build src/cabol.exe
 	@REQUIRE_LAKE=1 ./scripts/test_blaster.sh
+
+test-blaster-nix: ## Prove Blaster theorems reusing the nix-built Lean dep closure (.#blaster-lean-deps); rebuilt only when a dep rev/toolchain changes
+	@dune build src/cabol.exe
+	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
+	 TC=$$(nix build .#blaster-lean-toolchain --no-link --print-out-paths) ; \
+	 echo "nix Lean deps : $$DEPS" ; echo "nix Lean lake : $$TC/bin/lake" ; \
+	 BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TC/bin/lake" REQUIRE_LAKE=1 ./scripts/test_blaster.sh
 
 test-blaster-smoke-strict: ## Prove the generated Blaster smoke theorem, using nix develop if needed
 	@dune build src/cabol.exe

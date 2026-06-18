@@ -275,10 +275,13 @@ build_in_project() {
 
 build_in_shared_workspace() {
   # Cache key = the dependency-defining files: lakefile (pins the 3 dep revs)
-  # + lean-toolchain (pins the compiler). Nothing fixture-specific.
+  # + lean-toolchain (pins the compiler), plus the nix-deps path so nix-mode
+  # and local-mode (and a changed nix output) get distinct workspaces.
+  # Nothing fixture-specific.
   local sha
   sha=$( { cat "$project_dir/lakefile.lean";
-           cat "$project_dir/lean-toolchain" 2>/dev/null; } | sha256_16 )
+           cat "$project_dir/lean-toolchain" 2>/dev/null;
+           printf '%s' "${BLASTER_NIX_DEPS:-}"; } | sha256_16 )
   local cache_root="${BLASTER_LAKE_WORKSPACE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/cabol-blaster}"
   local ws="$cache_root/ws-$sha"
   mkdir -p "$cache_root"
@@ -289,13 +292,28 @@ build_in_shared_workspace() {
     mkdir -p "$ws"
     cp "$project_dir/lakefile.lean" "$ws/lakefile.lean"
     [ -f "$project_dir/lean-toolchain" ] && cp "$project_dir/lean-toolchain" "$ws/lean-toolchain"
-    # Tier-2: seed prebuilt dependency oleans from a nix store output, which
-    # skips the one-time local `lake update` + dep build entirely.
-    if [ -n "${BLASTER_NIX_DEPS:-}" ] && [ -d "$BLASTER_NIX_DEPS/.lake/packages" ]; then
-      mkdir -p "$ws/.lake"
-      cp -R "$BLASTER_NIX_DEPS/.lake/packages" "$ws/.lake/packages"
-      [ -f "$BLASTER_NIX_DEPS/lake-manifest.json" ] && \
-        cp "$BLASTER_NIX_DEPS/lake-manifest.json" "$ws/lake-manifest.json"
+    # Tier-2: seed the prebuilt dependency closure from a nix store output
+    # (`nix build .#blaster-lean-deps`), which skips the one-time local dep
+    # build entirely. The nix output is a PATH-dep layout: vendor/<dep> with
+    # built oleans + a pre-resolved path lake-manifest.json. We copy them in
+    # (writable; the store is read-only) and write a path-dep root lakefile
+    # whose package name matches the baked manifest, so lake honours the
+    # manifest and neither re-resolves nor fetches. Pair with LAKE pointing at
+    # `.#blaster-lean-toolchain` so the oleans are reused, not rebuilt.
+    if [ -n "${BLASTER_NIX_DEPS:-}" ] && [ -d "$BLASTER_NIX_DEPS/vendor" ]; then
+      cp -R "$BLASTER_NIX_DEPS/vendor" "$ws/vendor"
+      chmod -R u+w "$ws/vendor"
+      cp "$BLASTER_NIX_DEPS/lake-manifest.json" "$ws/lake-manifest.json"
+      [ -f "$BLASTER_NIX_DEPS/lean-toolchain" ] && cp "$BLASTER_NIX_DEPS/lean-toolchain" "$ws/lean-toolchain"
+      cat > "$ws/lakefile.lean" <<'NIXLAKE'
+import Lake
+open Lake DSL
+package «cabol_blaster_deps» where
+require Blaster from "vendor/Blaster"
+require PlutusCore from "vendor/PlutusCore"
+require «CardanoLedgerApi» from "vendor/CardanoLedgerApi"
+@[default_target] lean_lib «CabolBlaster» where
+NIXLAKE
       : > "$ws/.deps-resolved"
     fi
   fi
