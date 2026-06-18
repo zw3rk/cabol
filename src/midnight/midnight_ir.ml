@@ -2190,7 +2190,13 @@ let static_repeated_value_of_decl (decl : declaration) =
       | Some width when String.length lit = width -> Some op
       | None -> Some op
       | _ -> None)
-  | Some _ | None -> None
+  | Some _ -> None
+  | None -> (
+      match kind_of_compact_type decl.value_type.compact_type with
+      | KindUint -> Some (OpInteger 0)
+      | KindBytes _ -> Some (OpLiteral "")
+      | KindBool -> Some (OpBool false)
+      | KindField | KindUnknown -> None)
 
 let static_array_override env (decl : declaration) index =
   match Hashtbl.find_opt env.static_array_values decl.compact_name with

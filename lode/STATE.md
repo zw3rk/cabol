@@ -191,7 +191,12 @@ an exact repeated static initializer such as `VALUE 7`, or when every
 searched occurrence has a prior local static element value, including
 `MOVE 13 TO TABLE(3)` and static `ADD` / `SUBTRACT` updates to literal
 indexes, including qualified duplicate table names such as
-`NUMS OF GROUP-A(1)`. Static literal-index reads such as `TABLE(2)` can
+`NUMS OF GROUP-A(1)`. No-`VALUE` local `OCCURS` declarations use the
+same scalar defaults as the Cardano pipeline for static element
+modeling (`0` for numeric tables, empty bytes for byte tables, and
+`false` for boolean tables), so default-initialized table values can be
+searched and read without diagnostics. Static literal-index reads such
+as `TABLE(2)` can
 also be substituted after those assignments and updates in ordinary
 `MOVE` sources, arithmetic `COMPUTE` expressions, `ADD` / `SUBTRACT`
 source operands, and `IF` / `EVALUATE` conditions. Direct dynamic-index
@@ -262,7 +267,8 @@ dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
 materialization model), list/asset `INSPECT`, unknown-width `STRING`
 delimiter scans, unknown-width `UNSTRING` sources/delimiters,
 non-exact pointer-bearing `UNSTRING` splits, dynamic table-value array
-modeling for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with
+modeling for `SEARCH` when table values are not static/default
+materializable, and nested or dynamic-loop `EXIT PERFORM` with
 non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.

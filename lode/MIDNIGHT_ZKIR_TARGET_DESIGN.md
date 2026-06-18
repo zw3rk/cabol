@@ -853,12 +853,14 @@ Required IR concepts:
   reconstruction;
 - statically counted `SEARCH` / `SEARCH ALL` control-flow unrolling
   for `OCCURS` tables, including repeated static `VALUE` initializers
-  referenced as `TABLE(IDX)` in matching branches and per-element
-  static values from literal-index `MOVE`, `ADD`, and `SUBTRACT`
-  updates, including qualified duplicate table names such as
-  `NUMS OF GROUP-A(1)`, with those literal-index values also available
-  to ordinary `MOVE` sources, arithmetic `COMPUTE` expressions,
-  arithmetic source operands, and `IF` / `EVALUATE` conditions;
+  referenced as `TABLE(IDX)` in matching branches, scalar defaults for
+  no-`VALUE` local `OCCURS` declarations (`0`, empty bytes, or
+  `false`), and per-element static values from literal-index `MOVE`,
+  `ADD`, and `SUBTRACT` updates, including qualified duplicate table
+  names such as `NUMS OF GROUP-A(1)`, with those literal-index values
+  also available to ordinary `MOVE` sources, arithmetic `COMPUTE`
+  expressions, arithmetic source operands, and `IF` / `EVALUATE`
+  conditions;
 - `EVALUATE MATCHING` constructor-tag dispatch plus arm field binding
   through the `data_constr_*` helper expression family;
 - disclosure assignments;

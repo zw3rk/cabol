@@ -5117,11 +5117,11 @@ END CONTRACT SEARCH-MISSING-OCCURS.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-SEARCH-001" ir.diagnostics
 
-let test_midnight_search_table_value_without_static_initializer_is_diagnostic _ =
+let test_midnight_search_table_value_default_initializer_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. SEARCH-TABLE-VALUE-DYNAMIC.
+CONTRACT-ID. SEARCH-TABLE-VALUE-DEFAULT.
 
 ENVIRONMENT DIVISION.
 CONFIGURATION SECTION.
@@ -5137,19 +5137,27 @@ LEDGER-STORAGE SECTION.
 PROCEDURE DIVISION.
 ENTRY-POINT RUN.
     SEARCH NUMS VARYING IDX
-        WHEN NUMS(IDX) = 7
+        WHEN NUMS(IDX) = 0
             MOVE 1 TO OUT-VALUE WITH DISCLOSURE
     END-SEARCH.
     EXIT-CIRCUIT.
 
-END CONTRACT SEARCH-TABLE-VALUE-DYNAMIC.
+END CONTRACT SEARCH-TABLE-VALUE-DEFAULT.
 |}
   in
   let program =
-    parse_source ~filename:"search_table_value_dynamic.cabol" source
+    parse_source ~filename:"search_table_value_default.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-SEARCH-002" ir.diagnostics
+  assert_bool "default OCCURS values should feed SEARCH table values"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "default search table value condition" "if (0 == 0) {"
+    compact;
+  assert_contains "default search table value disclosure"
+    "out_value = disclose(1);" compact;
+  assert_not_contains "default search table value avoids array access" "nums["
+    compact
 
 let test_midnight_dynamic_array_element_assignment_is_diagnostic _ =
   let source =
@@ -5183,7 +5191,7 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-ASSIGNMENT.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
 
-let test_midnight_dynamic_array_element_read_is_diagnostic _ =
+let test_midnight_dynamic_array_element_read_default_initializer_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -5216,9 +5224,18 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-READ.
     parse_source ~filename:"dynamic_array_element_read.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+  assert_bool "default OCCURS values should feed dynamic reads"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "default dynamic OCCURS read has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "default dynamic OCCURS read discloses zero"
+    "out_value = disclose((input_idx == 1 ? 0 : (input_idx == 2 ? 0 : 0)));"
+    compact;
+  assert_not_contains "default dynamic OCCURS read avoids array access" "nums["
+    compact
 
-let test_midnight_qualified_dynamic_array_element_is_diagnostic _ =
+let test_midnight_qualified_dynamic_array_element_default_initializer_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -5252,7 +5269,16 @@ END CONTRACT QUALIFIED-DYNAMIC-ARRAY-ELEMENT.
     parse_source ~filename:"qualified_dynamic_array_element.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+  assert_bool "qualified default OCCURS values should feed dynamic reads"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "qualified default dynamic OCCURS read has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "qualified default dynamic OCCURS read discloses zero"
+    "out_value = disclose((input_idx == 1 ? 0 : (input_idx == 2 ? 0 : 0)));"
+    compact;
+  assert_not_contains "qualified default dynamic OCCURS avoids array access"
+    "group_a_nums[" compact
 
 let test_midnight_dynamic_array_element_arithmetic_is_diagnostic _ =
   let source =
@@ -5286,7 +5312,8 @@ END CONTRACT DYNAMIC-ARRAY-ELEMENT-ARITHMETIC.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
 
-let test_midnight_compute_from_dynamic_array_element_is_diagnostic _ =
+let test_midnight_compute_from_dynamic_array_element_default_initializer_lowers _
+    =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -5317,7 +5344,16 @@ END CONTRACT COMPUTE-FROM-DYNAMIC-ARRAY-ELEMENT.
     parse_source ~filename:"compute_from_dynamic_array_element.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-ARRAY-001" ir.diagnostics
+  assert_bool "default OCCURS values should feed dynamic compute"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "default dynamic OCCURS compute has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "default dynamic OCCURS compute uses zero"
+    "const total: Uint<64> = ((input_idx == 1 ? 0 : (input_idx == 2 ? 0 : 0)) + 2);"
+    compact;
+  assert_not_contains "default dynamic OCCURS compute avoids array access"
+    "nums[" compact
 
 let test_midnight_perform_varying_static_lowers _ =
   let source =
@@ -6424,18 +6460,18 @@ let suite =
          >:: test_midnight_search_all_uses_indexed_by_name;
          "search missing occurs is diagnostic"
          >:: test_midnight_search_missing_occurs_is_diagnostic;
-         "search table value without static initializer is diagnostic"
-         >:: test_midnight_search_table_value_without_static_initializer_is_diagnostic;
+         "search table value default initializer lowers"
+         >:: test_midnight_search_table_value_default_initializer_lowers;
          "dynamic array element assignment is diagnostic"
          >:: test_midnight_dynamic_array_element_assignment_is_diagnostic;
-         "dynamic array element read is diagnostic"
-         >:: test_midnight_dynamic_array_element_read_is_diagnostic;
-         "qualified dynamic array element is diagnostic"
-         >:: test_midnight_qualified_dynamic_array_element_is_diagnostic;
+         "dynamic array element read default initializer lowers"
+         >:: test_midnight_dynamic_array_element_read_default_initializer_lowers;
+         "qualified dynamic array element default initializer lowers"
+         >:: test_midnight_qualified_dynamic_array_element_default_initializer_lowers;
          "dynamic array element arithmetic is diagnostic"
          >:: test_midnight_dynamic_array_element_arithmetic_is_diagnostic;
-         "compute from dynamic array element is diagnostic"
-         >:: test_midnight_compute_from_dynamic_array_element_is_diagnostic;
+         "compute from dynamic array element default initializer lowers"
+         >:: test_midnight_compute_from_dynamic_array_element_default_initializer_lowers;
          "perform varying static lowers"
          >:: test_midnight_perform_varying_static_lowers;
          "perform varying uses prior static assignments"
