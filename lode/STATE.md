@@ -202,12 +202,15 @@ and shrinkers must preserve failure phase, for example shrinking a
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
-dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
-runtime/list/asset `INSPECT`, dynamic `STRING` delimiter operands and
-runtime/non-static pointer values, runtime or non-exact `UNSTRING`
-sources/delimiters and runtime/non-static `UNSTRING POINTER` values,
-dynamic table-value array modeling for `SEARCH`, and nested or
-dynamic-loop `EXIT PERFORM` with non-static exit control.
+dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`
+(`MIDNIGHT-MAP-004`, because the current Compact target has ledger
+`Map` lookup/insert but no CABOL-specified bounded entry
+materialization model), runtime/list/asset `INSPECT`, dynamic `STRING`
+delimiter operands and runtime/non-static pointer values, runtime or
+non-exact `UNSTRING` sources/delimiters and runtime/non-static
+`UNSTRING POINTER` values, dynamic table-value array modeling for
+`SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with non-static exit
+control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 

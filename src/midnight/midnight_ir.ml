@@ -803,6 +803,12 @@ let unsupported loc construct =
   diagnostic Error loc "MIDNIGHT-LOWER-UNSUPPORTED"
     (Printf.sprintf "MIDNIGHT-ZKIR-V1 backend does not yet lower %s." construct)
 
+let map_iteration_diagnostic loc map_name =
+  diagnostic Error loc "MIDNIGHT-MAP-004"
+    (Printf.sprintf
+       "PERFORM VARYING ... IN %s is not supported under MIDNIGHT-ZKIR-V1. The current Compact target supports ledger MAP-OF lookup and insert, but CABOL has not specified a bounded, deterministic ledger-map entry materialization model for circuit iteration; pass an explicit key and use %s(KEY) instead."
+       map_name map_name)
+
 let cardano_only_diagnostic loc construct =
   diagnostic Error loc "MIDNIGHT-TARGET-001"
     (Printf.sprintf
@@ -4066,7 +4072,8 @@ and lower_perform env declarations conditions paragraphs active loc = function
         varying from by until body
   | PerformUntil { until; body } ->
       lower_perform_until env declarations conditions paragraphs active loc until body
-  | PerformVaryingMap _ -> ([], [ unsupported loc "PERFORM VARYING IN MAP" ])
+  | PerformVaryingMap { map_name; _ } ->
+      ([], [ map_iteration_diagnostic loc map_name ])
 
 and lower_perform_varying env declarations conditions paragraphs active loc varying from by until body =
   let initial_bindings = static_int_bindings_now env declarations in

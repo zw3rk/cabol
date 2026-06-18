@@ -255,6 +255,9 @@ Invalid generators should deliberately produce:
   `MIDNIGHT-ZKIR-V1`;
 - dynamic, non-terminating, or non-statically-simulatable
   `PERFORM UNTIL` forms under `MIDNIGHT-ZKIR-V1`;
+- `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which
+  should report `MIDNIGHT-MAP-004` until map-entry materialization is
+  specified;
 - standalone `EXIT PERFORM`, dynamic-loop `EXIT PERFORM`, and nested
   `EXIT PERFORM` forms whose controlling branch is not statically
   decidable under `MIDNIGHT-ZKIR-V1`;

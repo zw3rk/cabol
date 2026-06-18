@@ -570,6 +570,34 @@ END CONTRACT MAP-WORKING-STORAGE.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-MAP-003" ir.diagnostics
 
+let test_midnight_map_iteration_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ITERATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING ACCOUNT-KEY, BALANCE-VALUE IN BALANCES
+        DISPLAY BALANCE-VALUE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ITERATION.
+|}
+  in
+  let program = parse_source ~filename:"map_iteration.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-MAP-004" ir.diagnostics
+
 let test_midnight_perform_paragraph_lowers _ =
   let source =
     {|
@@ -4747,6 +4775,8 @@ let suite =
          >:: test_midnight_map_arithmetic_update_is_diagnostic;
          "non-ledger map is diagnostic"
          >:: test_midnight_non_ledger_map_is_diagnostic;
+         "map iteration is diagnostic"
+         >:: test_midnight_map_iteration_is_diagnostic;
          "perform paragraph lowers"
          >:: test_midnight_perform_paragraph_lowers;
          "perform thru lowers" >:: test_midnight_perform_thru_lowers;
