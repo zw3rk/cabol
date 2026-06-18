@@ -700,12 +700,22 @@ let validate_literal_width loc (decl : declaration) lit =
 let is_persistent_hash_name name =
   String.equal (String.uppercase_ascii name) "PERSISTENT-HASH"
 
+let normalized_intrinsic_name name =
+  String.uppercase_ascii name |> String.map (function '_' -> '-' | ch -> ch)
+
 type value_kind =
   | KindBytes of int option
   | KindUint
   | KindField
   | KindBool
   | KindUnknown
+
+let data_constr_function_kind name =
+  match normalized_intrinsic_name name with
+  | "DATA-CONSTR-TAG" | "DATA-CONSTR-FIELD-INT" -> Some KindUint
+  | "DATA-CONSTR-FIELD-BYTES" -> Some (KindBytes None)
+  | "DATA-CONSTR-FIELD-DATA" -> Some KindField
+  | _ -> None
 
 let kind_of_compact_type compact_type =
   if String.length compact_type >= 7 && String.sub compact_type 0 6 = "Bytes<" then
@@ -738,7 +748,10 @@ let kind_of_operand declarations op =
   | OpBool _ -> KindBool
   | OpFunctionCall (fname, _args) when is_persistent_hash_name fname ->
       KindBytes (Some 32)
-  | OpFunctionCall _ -> KindUnknown
+  | OpFunctionCall (fname, _args) -> (
+      match data_constr_function_kind fname with
+      | Some kind -> kind
+      | None -> KindUnknown)
 
 let string_of_kind = function
   | KindBytes None -> "Bytes"
@@ -2076,7 +2089,9 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | EvaluateStmt { expr; when_clauses; when_other } ->
       lower_evaluate env declarations conditions paragraphs active stmt.loc expr
         when_clauses when_other
-  | EvaluateMatchingStmt _ -> ([], [ unsupported stmt.loc "EVALUATE MATCHING" ])
+  | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+      lower_evaluate_matching env declarations conditions paragraphs active
+        stmt.loc scrutinee arms when_other
   | MoveCorresponding (src, dest) ->
       lower_move_corresponding env declarations stmt.loc src dest
   | InspectStmt _ -> ([], [ unsupported stmt.loc "INSPECT" ])
@@ -2214,6 +2229,86 @@ and lower_evaluate env declarations conditions paragraphs active loc subject cla
       in
       ( lowered,
         condition_diags @ then_diags @ else_diags
+        @ private_control_diagnostics declarations loc condition_private
+            (then_body @ else_body) )
+
+and evaluate_matching_field_function declarations bind_name =
+  match find_decl declarations bind_name with
+  | Some decl -> (
+      match kind_of_compact_type decl.value_type.compact_type with
+      | KindUint -> "DATA-CONSTR-FIELD-INT"
+      | KindBytes _ -> "DATA-CONSTR-FIELD-BYTES"
+      | KindField | KindBool | KindUnknown -> "DATA-CONSTR-FIELD-DATA")
+  | None -> "DATA-CONSTR-FIELD-DATA"
+
+and lower_evaluate_matching_binds env declarations loc scrutinee binds =
+  binds
+  |> List.mapi (fun index bind_name ->
+       if String.equal bind_name "_" then ([], [])
+       else
+         let field_source =
+           OpFunctionCall
+             ( evaluate_matching_field_function declarations bind_name,
+               [ OpIdentifier scrutinee; OpInteger index ] )
+         in
+         lower_assignment env declarations loc field_source
+           (OpIdentifier bind_name) false)
+  |> List.fold_left
+       (fun (acc_stmts, acc_diags) (stmts, diags) ->
+         (acc_stmts @ stmts, acc_diags @ diags))
+       ([], [])
+
+and lower_evaluate_matching env declarations conditions paragraphs active loc scrutinee
+    arms when_other =
+  match arms with
+  | [] -> (
+      match when_other with
+      | None ->
+          ( [
+              Reject
+                {
+                  code = "EM-NO-MATCH";
+                  reason = Some "EVALUATE MATCHING no arm matched";
+                  loc;
+                };
+            ],
+            [] )
+      | Some stmts ->
+          lower_statements env declarations conditions paragraphs active stmts)
+  | arm :: rest ->
+      let bind_stmts, bind_diags =
+        lower_evaluate_matching_binds env declarations loc scrutinee arm.arm_binds
+      in
+      let body_stmts, body_diags =
+        lower_statements env declarations conditions paragraphs active arm.arm_stmts
+      in
+      let else_body, else_diags =
+        lower_evaluate_matching env declarations conditions paragraphs active loc
+          scrutinee rest when_other
+      in
+      let condition =
+        expression
+          (Printf.sprintf "EVALUATE MATCHING %s WHEN CONSTR %d" scrutinee
+             arm.arm_tag)
+          (Printf.sprintf "%s == %d"
+             (compact_of_operand declarations
+                (OpFunctionCall ("DATA-CONSTR-TAG", [ OpIdentifier scrutinee ])))
+             arm.arm_tag)
+      in
+      let then_body = bind_stmts @ body_stmts in
+      let condition_private =
+        operand_is_private env declarations (OpIdentifier scrutinee)
+      in
+      ( [
+          If
+            {
+              condition;
+              then_body;
+              else_body;
+              loc;
+            };
+        ],
+        bind_diags @ body_diags @ else_diags
         @ private_control_diagnostics declarations loc condition_private
             (then_body @ else_body) )
 

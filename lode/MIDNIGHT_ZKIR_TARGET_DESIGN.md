@@ -579,6 +579,8 @@ Required IR concepts:
   where all split pieces and target widths are known at compile time;
 - statically counted `SEARCH` / `SEARCH ALL` control-flow unrolling
   for `OCCURS` tables;
+- `EVALUATE MATCHING` constructor-tag dispatch plus arm field binding
+  through the `data_constr_*` helper expression family;
 - disclosure assignments;
 - empty circuit completion from `EXIT-CIRCUIT`, `GOBACK`, or `GO-BACK`;
 - assertions and rejection codes;
@@ -817,6 +819,10 @@ Backend tests:
   chains, bind the explicit `VARYING` index or the table's `INDEXED BY`
   name at each one-based position, run `AT END` only after all positions
   fail, and reject tables without a known `OCCURS` count;
+- `EVALUATE MATCHING` lowers to tag checks, typed field extracts,
+  underscore binders skip extraction while preserving field positions,
+  missing `WHEN OTHER` emits a deterministic no-match rejection, and
+  witness-tainted scrutinees cannot guard ledger writes;
 - unauthorized clear rejects with `BB-AUTH-001`;
 - Compact/ZKIR artifact generation runs when tooling is installed and
   skips explicitly when it is not.

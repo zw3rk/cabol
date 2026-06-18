@@ -820,6 +820,136 @@ END CONTRACT EVALUATE-LOWERS.
   assert_contains "other branch discloses"
     "current_count = disclose(40);" compact
 
+let test_midnight_evaluate_matching_lowers_to_tag_dispatch _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-MATCHING-LOWERS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FIELD-BYTES PIC X(2).
+01 FIELD-NUM PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 OUT-NUM PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    EVALUATE MATCHING RAW-DATUM
+        WHEN CONSTR 0 (FIELD-BYTES, FIELD-NUM)
+            MOVE FIELD-NUM TO OUT-NUM WITH DISCLOSURE
+        WHEN CONSTR 1 (_, FIELD-NUM)
+            MOVE 9 TO OUT-NUM WITH DISCLOSURE
+        WHEN OTHER
+            REJECT-TRANSACTION
+                BECAUSE "BAD CONSTR"
+                CODE "EM-OTHER"
+    END-EVALUATE.
+    EXIT-CIRCUIT.
+
+END CONTRACT EVALUATE-MATCHING-LOWERS.
+|}
+  in
+  let program = parse_source ~filename:"evaluate_matching_lowers.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "evaluate matching should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "constr tag branch"
+    "if (data_constr_tag(raw_datum) == 0) {" compact;
+  assert_contains "bytes field bind"
+    "const field_bytes: Bytes<2> = data_constr_field_bytes(raw_datum, 0);"
+    compact;
+  assert_contains "integer field bind"
+    "const field_num: Uint<64> = data_constr_field_int(raw_datum, 1);"
+    compact;
+  assert_contains "matching branch disclosure"
+    "out_num = disclose(field_num);" compact;
+  assert_contains "underscore skips first field"
+    "data_constr_field_int(raw_datum, 1)" compact;
+  assert_contains "when other rejection"
+    "assert(false, \"EM-OTHER: BAD CONSTR\");" compact
+
+let test_midnight_evaluate_matching_without_other_rejects _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-MATCHING-NO-OTHER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    EVALUATE MATCHING RAW-DATUM
+        WHEN CONSTR 0 ()
+            DISPLAY "ZERO"
+    END-EVALUATE.
+    EXIT-CIRCUIT.
+
+END CONTRACT EVALUATE-MATCHING-NO-OTHER.
+|}
+  in
+  let program = parse_source ~filename:"evaluate_matching_no_other.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "evaluate matching without OTHER should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "no-match rejection"
+    "assert(false, \"EM-NO-MATCH: EVALUATE MATCHING no arm matched\");"
+    compact
+
+let test_midnight_private_evaluate_matching_ledger_write_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-EVALUATE-MATCHING-LEDGER-WRITE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BOARD-STATUS PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+77 SECRET-DATA USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EVALUATE MATCHING SECRET-DATA
+        WHEN CONSTR 0 ()
+            MOVE 1 TO BOARD-STATUS WITH DISCLOSURE
+        WHEN OTHER
+            MOVE 0 TO BOARD-STATUS WITH DISCLOSURE
+    END-EVALUATE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PRIVATE-EVALUATE-MATCHING-LEDGER-WRITE.
+|}
+  in
+  let program =
+    parse_source ~filename:"private_evaluate_matching_ledger.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
 let test_midnight_private_evaluate_ledger_write_is_diagnostic _ =
   let source =
     {|
@@ -2271,6 +2401,12 @@ let suite =
          >:: test_midnight_set_to_ledger_requires_disclosure;
          "evaluate lowers to nested ifs"
          >:: test_midnight_evaluate_lowers_to_nested_ifs;
+         "evaluate matching lowers to tag dispatch"
+         >:: test_midnight_evaluate_matching_lowers_to_tag_dispatch;
+         "evaluate matching without other rejects"
+         >:: test_midnight_evaluate_matching_without_other_rejects;
+         "private evaluate matching ledger write is diagnostic"
+         >:: test_midnight_private_evaluate_matching_ledger_write_is_diagnostic;
          "private evaluate ledger write is diagnostic"
          >:: test_midnight_private_evaluate_ledger_write_is_diagnostic;
          "bytes arithmetic is diagnostic"

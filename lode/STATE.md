@@ -100,6 +100,10 @@ fixed-byte target widths.
 searched table has a statically known `OCCURS` count; the generated
 control flow binds the explicit `VARYING` index or the table's
 `INDEXED BY` name for each one-based position.
+`EVALUATE MATCHING` lowers to constructor-tag dispatch with
+`data_constr_tag(...)` and arm binders lower through
+`data_constr_field_int`, `data_constr_field_bytes`, or
+`data_constr_field_data` based on the bound target's Compact type.
 Bare `GOBACK` / `GO-BACK` is accepted as the same empty successful
 circuit completion as `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a
 target diagnostic because Midnight entry circuits do not yet have a
@@ -121,10 +125,10 @@ reserved until explicit bytes-to-field conversion semantics exist.
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
-`EVALUATE MATCHING`, `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
-`GOBACK RETURNING`, runtime `STRING` delimiter operands and pointer
-forms, runtime or non-exact `UNSTRING`, full table-value array modeling
-for `SEARCH`, and nested or dynamic `EXIT PERFORM`.
+`INSPECT`, Cardano `VALIDATE` / `ASSERT`, `GOBACK RETURNING`, runtime
+`STRING` delimiter operands and pointer forms, runtime or non-exact
+`UNSTRING`, full table-value array modeling for `SEARCH`, and nested or
+dynamic `EXIT PERFORM`.
 `STRING` pointer clauses are accepted by the frontend and reported by
 the Midnight lowerer as `MIDNIGHT-STRING-003` until pointer semantics
 are implemented.

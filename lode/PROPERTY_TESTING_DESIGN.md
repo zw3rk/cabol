@@ -89,6 +89,8 @@ The first generated subset should be deliberately small:
   where split pieces exactly fit their targets;
 - `IF` / `ELSE`;
 - simple `EVALUATE`;
+- `EVALUATE MATCHING` over raw Data with integer, bytes, and raw-Data
+  binders plus optional `WHEN OTHER`;
 - statically bounded integer `PERFORM VARYING`;
 - statically bounded integer `PERFORM UNTIL`;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
