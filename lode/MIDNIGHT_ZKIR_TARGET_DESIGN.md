@@ -896,6 +896,10 @@ Required IR concepts:
   those loop bodies, including branch-local integer state updates;
 - nested `EXIT PERFORM` inside statically selected `IF` or ordinary
   `EVALUATE` branches during static or bounded dynamic loop unrolling;
+- nested `EXIT PERFORM` inside public runtime `IF` branches in bounded
+  dynamic loop bodies, lowered by snapshotting the branch condition and
+  merging an explicit active flag for following statements and later
+  iterations;
 - exact-width `STRING ... DELIMITED BY SIZE` byte-vector concatenation
   into local fixed-width byte fields;
 - exact-width `STRING` static byte source / static byte delimiter forms
@@ -966,8 +970,8 @@ The IR validation pass must reject:
   private or non-integer runtime `PERFORM VARYING FROM` / `BY`, private
   runtime `UNTIL`, unsupported dynamic-loop body effects beyond public
   runtime `IF` branches containing guarded ledger disclosure and local
-  integer updates, runtime-controlled exit branches, and static
-  non-termination;
+  integer updates or `EXIT PERFORM`, private or non-`IF`
+  runtime-controlled exit branches, and static non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
   until CABOL specifies a bounded, deterministic map-entry
   materialization model for Midnight;
@@ -1264,8 +1268,10 @@ Backend tests:
   diagnostics;
 - nested `EXIT PERFORM` inside a statically selected `IF` or ordinary
   `EVALUATE` branch stops the current static or bounded dynamic loop
-  and drops subsequent statements / iterations, while runtime-controlled
-  nested exit control remains a diagnostic;
+  and drops subsequent statements / iterations. Nested `EXIT PERFORM`
+  inside public runtime `IF` branches in bounded dynamic loops lowers by
+  carrying an explicit active flag; private exit conditions and runtime
+  `EVALUATE` exit control remain diagnostics;
 - exact-width `STRING ... DELIMITED BY SIZE` lowers to Compact
   byte-vector construction, exact static byte source / delimiter forms
   lower after compile-time prefix extraction, `STRING POINTER` clauses

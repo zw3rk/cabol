@@ -1399,7 +1399,7 @@ let perform_until_unroll_limit_diagnostic loc limit =
 
 let nested_exit_perform_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-PERFORM-008"
-    "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 requires a statically decidable IF or EVALUATE branch inside a bounded loop."
+    "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 must be controlled by a statically decidable branch or a public runtime IF branch inside a bounded dynamic loop."
 
 let move_corresponding_group_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
@@ -2016,15 +2016,16 @@ let dynamic_loop_statement_effect declarations bindings stmt =
       | _ -> static_statement_effect declarations bindings stmt)
   | _ -> static_statement_effect declarations bindings stmt
 
-let rec plan_loop_body ~statement_effect ~require_static_effects declarations
-    bindings body =
+let rec plan_loop_body ~statement_effect ~require_static_effects
+    ~allow_runtime_if_exit declarations bindings body =
   let rec loop acc current_bindings = function
     | [] -> LoopContinues (acc, current_bindings)
     | stmt :: rest -> (
         let later_nested_exit = body_has_nested_loop_scoped_exit_perform rest in
         match
           plan_loop_statement ~statement_effect ~require_static_effects
-            declarations current_bindings stmt ~later_nested_exit
+            ~allow_runtime_if_exit declarations current_bindings stmt
+            ~later_nested_exit
         with
         | LoopBodyDiagnostics diags -> LoopBodyDiagnostics diags
         | LoopExits (planned, next_bindings) ->
@@ -2034,8 +2035,8 @@ let rec plan_loop_body ~statement_effect ~require_static_effects declarations
   in
   loop [] bindings body
 
-and plan_loop_statement ~statement_effect ~require_static_effects declarations
-    bindings stmt ~later_nested_exit =
+and plan_loop_statement ~statement_effect ~require_static_effects
+    ~allow_runtime_if_exit declarations bindings stmt ~later_nested_exit =
   match stmt.node with
   | ExitPerformStmt -> LoopExits ([], bindings)
   | IfStmt { condition; then_stmts; else_stmts } ->
@@ -2053,14 +2054,19 @@ and plan_loop_statement ~statement_effect ~require_static_effects declarations
               require_static_effects || later_nested_exit
             in
             plan_loop_body ~statement_effect ~require_static_effects
-              declarations bindings then_stmts
+              ~allow_runtime_if_exit declarations bindings then_stmts
         | Some false ->
             let require_static_effects =
               require_static_effects || later_nested_exit
             in
             let branch = Option.value else_stmts ~default:[] in
             plan_loop_body ~statement_effect ~require_static_effects
-              declarations bindings branch
+              ~allow_runtime_if_exit declarations bindings branch
+        | None when allow_runtime_if_exit ->
+            LoopContinues
+              ( [ stmt ],
+                remove_int_bindings bindings
+                  (statement_assigned_identifiers stmt) )
         | None ->
             let diagnostic =
               if branch_has_exit || later_nested_exit then
@@ -2094,7 +2100,7 @@ and plan_loop_statement ~statement_effect ~require_static_effects declarations
               require_static_effects || later_nested_exit
             in
             plan_loop_body ~statement_effect ~require_static_effects
-              declarations bindings branch
+              ~allow_runtime_if_exit declarations bindings branch
         | StaticEvaluateUndecidable ->
             let diagnostic =
               if branch_has_exit || later_nested_exit then
@@ -2122,11 +2128,13 @@ and plan_loop_statement ~statement_effect ~require_static_effects declarations
 
 let plan_static_loop_body ~require_static_effects declarations bindings body =
   plan_loop_body ~statement_effect:static_statement_effect
-    ~require_static_effects declarations bindings body
+    ~require_static_effects ~allow_runtime_if_exit:false declarations bindings
+    body
 
 let plan_dynamic_loop_body declarations bindings body =
   plan_loop_body ~statement_effect:dynamic_loop_statement_effect
-    ~require_static_effects:false declarations bindings body
+    ~require_static_effects:false ~allow_runtime_if_exit:true declarations bindings
+    body
 
 let perform_varying_values declarations initial_bindings loc varying from by
     until =
@@ -2393,10 +2401,31 @@ let dynamic_loop_overflow_check loop_name code loc active until_expr =
       };
   ]
 
+type dynamic_loop_body_lowering = {
+  body_stmts : statement list;
+  body_diags : diagnostic list;
+  active_after : expression;
+  hard_exit : bool;
+}
+
+let dynamic_loop_body_result ?(hard_exit = false) body_stmts body_diags
+    active_after =
+  { body_stmts; body_diags; active_after; hard_exit }
+
+let dynamic_loop_inactive = expression "PERFORM inactive" "false"
+
+let dynamic_loop_merge_active env loc condition then_active else_active =
+  dynamic_loop_temp_assign env loc "perform_active"
+    (expression "PERFORM branch active"
+       (Printf.sprintf "(%s ? %s : %s)" condition.compact
+          then_active.compact else_active.compact))
+
 let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
     conditions active stmt =
   match stmt.node with
-  | ContinueStmt -> ([], [])
+  | ContinueStmt -> dynamic_loop_body_result [] [] active
+  | ExitPerformStmt ->
+      dynamic_loop_body_result ~hard_exit:true [] [] dynamic_loop_inactive
   | IfStmt { condition; then_stmts; else_stmts } ->
       let condition_expr = expression_of_condition declarations conditions condition.node in
       let condition_diags =
@@ -2406,44 +2435,64 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       let condition_private =
         condition_is_private env declarations conditions condition
       in
-      let active_guarded_condition =
-        expression condition_expr.source
-          (Printf.sprintf "(%s ? (%s) : false)" active.compact
-             condition_expr.compact)
-      in
-      let condition_setup, condition_snapshot =
-        dynamic_loop_temp_assign env stmt.loc "dynamic_if_condition"
-          active_guarded_condition
-      in
-      let then_active = dynamic_loop_and active condition_snapshot in
-      let else_active = dynamic_loop_and_not active condition_snapshot in
-      let then_body, then_diags =
-        lower_dynamic_loop_body loop_diagnostic loop_name env declarations
-          conditions then_active then_stmts
-      in
-      let else_body, else_diags =
-        match else_stmts with
-        | None -> ([], [])
-        | Some stmts ->
-            lower_dynamic_loop_body loop_diagnostic loop_name env declarations
-              conditions else_active stmts
-      in
-      let lowered = condition_setup @ then_body @ else_body in
-      ( lowered,
-        condition_diags @ then_diags @ else_diags
-        @ private_control_diagnostics declarations stmt.loc condition_private
-            (then_body @ else_body) )
+      if condition_private && statement_has_loop_scoped_exit_perform stmt then
+        dynamic_loop_body_result [] (condition_diags @ [ nested_exit_perform_diagnostic stmt.loc ]) active
+      else
+        let active_guarded_condition =
+          expression condition_expr.source
+            (Printf.sprintf "(%s ? (%s) : false)" active.compact
+               condition_expr.compact)
+        in
+        let condition_setup, condition_snapshot =
+          dynamic_loop_temp_assign env stmt.loc "dynamic_if_condition"
+            active_guarded_condition
+        in
+        let then_active = dynamic_loop_and active condition_snapshot in
+        let else_active = dynamic_loop_and_not active condition_snapshot in
+        let then_result =
+          lower_dynamic_loop_body loop_diagnostic loop_name env declarations
+            conditions then_active then_stmts
+        in
+        let else_result =
+          match else_stmts with
+          | None -> dynamic_loop_body_result [] [] else_active
+          | Some stmts ->
+              lower_dynamic_loop_body loop_diagnostic loop_name env declarations
+                conditions else_active stmts
+        in
+        let active_merge_stmts, active_after =
+          dynamic_loop_merge_active env stmt.loc condition_snapshot
+            then_result.active_after else_result.active_after
+        in
+        let lowered =
+          condition_setup @ then_result.body_stmts @ else_result.body_stmts
+          @ active_merge_stmts
+        in
+        dynamic_loop_body_result lowered
+          (condition_diags @ then_result.body_diags @ else_result.body_diags
+         @ private_control_diagnostics declarations stmt.loc condition_private
+             (then_result.body_stmts @ else_result.body_stmts))
+          active_after
   | MoveDisclosureStmt (source, target) ->
-      lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
-        stmt.loc active source.node target
+      let stmts, diags =
+        lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
+          stmt.loc active source.node target
+      in
+      dynamic_loop_body_result stmts diags active
   | MoveStmt (source, target) ->
       let rhs = expression_of_operand declarations source.node in
-      dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
-        active target rhs
+      let stmts, diags =
+        dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
+          active target rhs
+      in
+      dynamic_loop_body_result stmts diags active
   | SetStmt (SetIndex (id, value)) ->
       let rhs = expression_of_operand declarations value in
-      dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc active
-        (OpIdentifier id) rhs
+      let stmts, diags =
+        dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
+          active (OpIdentifier id) rhs
+      in
+      dynamic_loop_body_result stmts diags active
   | AddStmt { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
       let target_expr = expression_of_operand declarations dest in
       let source_expr = expression_of_operand declarations source.node in
@@ -2452,8 +2501,11 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
           (Cabol_common.Ast_pp.show_statement stmt.node)
           (Printf.sprintf "(%s + %s)" target_expr.compact source_expr.compact)
       in
-      dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
-        active dest rhs
+      let stmts, diags =
+        dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
+          active dest rhs
+      in
+      dynamic_loop_body_result stmts diags active
   | SubtractStmt
       { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
       let target_expr = expression_of_operand declarations dest in
@@ -2463,8 +2515,11 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
           (Cabol_common.Ast_pp.show_statement stmt.node)
           (Printf.sprintf "(%s - %s)" target_expr.compact source_expr.compact)
       in
-      dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
-        active dest rhs
+      let stmts, diags =
+        dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
+          active dest rhs
+      in
+      dynamic_loop_body_result stmts diags active
   | ComputeStmt { dest; extra_dests; expr; on_size_error = None; not_on_size_error = None } ->
       let rhs =
         expression
@@ -2480,51 +2535,35 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
            (fun (acc_stmts, acc_diags) (stmts, diags) ->
              (acc_stmts @ stmts, acc_diags @ diags))
            ([], [])
+      |> fun (stmts, diags) -> dynamic_loop_body_result stmts diags active
   | _ ->
-      ( [],
+      dynamic_loop_body_result []
         [
           loop_diagnostic stmt.loc
             (Printf.sprintf
                "%s is not supported in a bounded dynamic %s body"
                (Cabol_common.Ast_pp.show_statement stmt.node)
-          loop_name);
-        ] )
+               loop_name);
+        ]
+        active
 
 and lower_dynamic_loop_body loop_diagnostic loop_name env declarations conditions active
     body =
-  body
-  |> List.map
-       (lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
-          conditions active)
-  |> List.fold_left
-       (fun (acc_stmts, acc_diags) (stmts, diags) ->
-         (acc_stmts @ stmts, acc_diags @ diags))
-       ([], [])
-
-type runtime_dynamic_loop_body =
-  | RuntimeLoopContinues of statement list * diagnostic list
-  | RuntimeLoopExits of statement list * diagnostic list
-  | RuntimeLoopDiagnostics of statement list * diagnostic list
-
-let lower_runtime_dynamic_loop_body loop_diagnostic loop_name env declarations
-    conditions active body =
-  let rec loop acc_stmts acc_diags = function
-    | [] -> RuntimeLoopContinues (acc_stmts, acc_diags)
-    | stmt :: rest -> (
-        match stmt.node with
-        | ExitPerformStmt -> RuntimeLoopExits (acc_stmts, acc_diags)
-        | _ when statement_has_loop_scoped_exit_perform stmt ->
-            RuntimeLoopDiagnostics
-              (acc_stmts, acc_diags @ [ nested_exit_perform_diagnostic stmt.loc ])
-        | _ ->
-            let stmts, diags =
-              lower_dynamic_loop_statement loop_diagnostic loop_name env
-                declarations conditions active stmt
-            in
-            if diags <> [] then RuntimeLoopDiagnostics (acc_stmts @ stmts, acc_diags @ diags)
-            else loop (acc_stmts @ stmts) acc_diags rest)
+  let rec loop acc_stmts acc_diags current_active = function
+    | [] -> dynamic_loop_body_result acc_stmts acc_diags current_active
+    | stmt :: rest ->
+        let result =
+          lower_dynamic_loop_statement loop_diagnostic loop_name env
+            declarations conditions current_active stmt
+        in
+        let acc_stmts = acc_stmts @ result.body_stmts in
+        let acc_diags = acc_diags @ result.body_diags in
+        if result.hard_exit then
+          dynamic_loop_body_result ~hard_exit:true acc_stmts acc_diags
+            result.active_after
+        else loop acc_stmts acc_diags result.active_after rest
   in
-  loop [] [] body
+  loop [] [] active body
 
 let runtime_varying_operand_diagnostics env declarations loc label target_kind
     operand =
@@ -2625,27 +2664,25 @@ let lower_runtime_perform_varying env declarations conditions loc varying
               let active_stmts, active_expr =
                 dynamic_loop_active_assign env loc previous_active until_expr
               in
-              match
-                lower_runtime_dynamic_loop_body
-                  perform_static_varying_diagnostic "PERFORM VARYING" env
-                  declarations conditions active_expr body
-              with
-              | RuntimeLoopDiagnostics (body_stmts, body_diags) ->
-                  ( acc_stmts @ set_stmts @ active_stmts @ body_stmts,
-                    acc_diags @ set_diags @ body_diags )
-              | RuntimeLoopExits (body_stmts, body_diags) ->
-                  ( acc_stmts @ set_stmts @ active_stmts @ body_stmts,
-                    acc_diags @ set_diags @ body_diags )
-              | RuntimeLoopContinues (body_stmts, body_diags) ->
+              let body_result =
+                lower_dynamic_loop_body perform_static_varying_diagnostic
+                  "PERFORM VARYING" env declarations conditions active_expr body
+              in
+              if body_result.body_diags <> [] || body_result.hard_exit then
+                ( acc_stmts @ set_stmts @ active_stmts
+                  @ body_result.body_stmts,
+                  acc_diags @ set_diags @ body_result.body_diags )
+              else
                   let next_stmts, next_expr =
-                    dynamic_loop_next_index env loc active_expr current_expr
-                      step_expr
+                    dynamic_loop_next_index env loc body_result.active_after
+                      current_expr step_expr
                   in
                   build
-                    (acc_stmts @ set_stmts @ active_stmts @ body_stmts
+                    (acc_stmts @ set_stmts @ active_stmts
+                   @ body_result.body_stmts
                    @ next_stmts)
-                    (acc_diags @ set_diags @ body_diags)
-                    active_expr next_expr (remaining - 1)
+                    (acc_diags @ set_diags @ body_result.body_diags)
+                    body_result.active_after next_expr (remaining - 1)
           in
           let initial_active = expression "PERFORM active" "true" in
           let stmts, diags =
@@ -2717,23 +2754,31 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                 | LoopBodyDiagnostics diags ->
                     (acc_stmts @ set_stmts @ active_stmts, acc_diags @ set_diags @ diags)
                 | LoopExits (planned_body, _next_bindings) ->
-                    let body_stmts, body_diags =
+                    let body_result =
                       lower_dynamic_loop_body perform_static_varying_diagnostic
                         "PERFORM VARYING" env declarations conditions active_expr
                         planned_body
                     in
-                    ( acc_stmts @ set_stmts @ active_stmts @ body_stmts,
-                      acc_diags @ set_diags @ body_diags )
+                    ( acc_stmts @ set_stmts @ active_stmts
+                      @ body_result.body_stmts,
+                      acc_diags @ set_diags @ body_result.body_diags )
                 | LoopContinues (planned_body, next_bindings) ->
-                    let body_stmts, body_diags =
+                    let body_result =
                       lower_dynamic_loop_body perform_static_varying_diagnostic
                         "PERFORM VARYING" env declarations conditions active_expr
                         planned_body
                     in
-                    build
-                      (acc_stmts @ set_stmts @ active_stmts @ body_stmts)
-                      (acc_diags @ set_diags @ body_diags)
-                      next_bindings active_expr (current + step) (remaining - 1)
+                    if body_result.body_diags <> [] || body_result.hard_exit then
+                      ( acc_stmts @ set_stmts @ active_stmts
+                        @ body_result.body_stmts,
+                        acc_diags @ set_diags @ body_result.body_diags )
+                    else
+                      build
+                        (acc_stmts @ set_stmts @ active_stmts
+                       @ body_result.body_stmts)
+                        (acc_diags @ set_diags @ body_result.body_diags)
+                        next_bindings body_result.active_after (current + step)
+                        (remaining - 1)
             in
             let initial_active = expression "PERFORM active" "true" in
             let stmts, diags =
@@ -2773,20 +2818,25 @@ let lower_dynamic_perform_until env declarations conditions loc until body
         with
         | LoopBodyDiagnostics diags -> (acc_stmts @ active_stmts, acc_diags @ diags)
         | LoopExits (planned_body, _next_bindings) ->
-            let body_stmts, body_diags =
+            let body_result =
               lower_dynamic_loop_body perform_static_until_diagnostic
                 "PERFORM UNTIL" env declarations conditions active_expr planned_body
             in
-            (acc_stmts @ active_stmts @ body_stmts, acc_diags @ body_diags)
+            ( acc_stmts @ active_stmts @ body_result.body_stmts,
+              acc_diags @ body_result.body_diags )
         | LoopContinues (planned_body, next_bindings) ->
-            let body_stmts, body_diags =
+            let body_result =
               lower_dynamic_loop_body perform_static_until_diagnostic
                 "PERFORM UNTIL" env declarations conditions active_expr planned_body
             in
-            build
-              (acc_stmts @ active_stmts @ body_stmts)
-              (acc_diags @ body_diags)
-              next_bindings active_expr (remaining - 1)
+            if body_result.body_diags <> [] || body_result.hard_exit then
+              ( acc_stmts @ active_stmts @ body_result.body_stmts,
+                acc_diags @ body_result.body_diags )
+            else
+              build
+                (acc_stmts @ active_stmts @ body_result.body_stmts)
+                (acc_diags @ body_result.body_diags)
+                next_bindings body_result.active_after (remaining - 1)
     in
     let initial_active = expression "PERFORM active" "true" in
     build [] static_diags initial_bindings initial_active max_perform_unroll

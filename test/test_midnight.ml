@@ -6465,8 +6465,11 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-IF-BODY.
   assert_contains "dynamic IF else branch is guarded"
     "const total__3: Uint<64> = ((__perform_active_1 && !(__dynamic_if_condition_2)) ? (total__2 + 2) : total__2);"
     compact;
+  assert_contains "dynamic IF merges active state"
+    "const __perform_active_3 = (__dynamic_if_condition_2 ? (__perform_active_1 && (__dynamic_if_condition_2)) : (__perform_active_1 && !(__dynamic_if_condition_2)));"
+    compact;
   assert_contains "dynamic IF merges before following statement"
-    "const total__4: Uint<64> = (__perform_active_1 ? (total__3 + 1) : total__3);"
+    "const total__4: Uint<64> = (__perform_active_3 ? (total__3 + 1) : total__3);"
     compact
 
 let test_midnight_perform_varying_private_if_disclosure_is_diagnostic _ =
@@ -6606,7 +6609,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-STATIC-EXIT.
   assert_not_contains "dynamic varying static exit has no overflow guard"
     "PERFORM-UNROLL-LIMIT" compact
 
-let test_midnight_perform_varying_dynamic_runtime_exit_is_diagnostic _ =
+let test_midnight_perform_varying_dynamic_runtime_exit_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -6619,6 +6622,10 @@ CONFIGURATION SECTION.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
 01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
 
 LINKAGE SECTION.
 01 INPUTS.
@@ -6628,10 +6635,13 @@ LINKAGE SECTION.
 PROCEDURE DIVISION.
 ENTRY-POINT RUN USING LIMIT SHOULD-EXIT.
     PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        ADD I TO TOTAL
         IF SHOULD-EXIT = 1
             EXIT PERFORM
         END-IF
+        ADD 10 TO TOTAL
     END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
     EXIT-CIRCUIT.
 
 END CONTRACT PERFORM-VARYING-DYNAMIC-RUNTIME-EXIT.
@@ -6641,7 +6651,22 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-RUNTIME-EXIT.
     parse_source ~filename:"perform_varying_dynamic_runtime_exit.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-PERFORM-008" ir.diagnostics
+  assert_bool "dynamic PERFORM VARYING runtime EXIT should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime EXIT condition is snapshotted"
+    "const __dynamic_if_condition_2 = (__perform_active_1 ? (should_exit == 1) : false);"
+    compact;
+  assert_contains "runtime EXIT merges active state"
+    "const __perform_active_3 = (__dynamic_if_condition_2 ? false : (__perform_active_1 && !(__dynamic_if_condition_2)));"
+    compact;
+  assert_contains "runtime EXIT guards following body statements"
+    "const total__2: Uint<64> = (__perform_active_3 ? (total__1 + 10) : total__1);"
+    compact;
+  assert_contains "runtime EXIT guards later iterations"
+    "const i__2: Uint<64> = (__perform_active_3 ? 2 : i__1);" compact;
+  assert_contains "runtime EXIT final disclosure uses guarded accumulator"
+    "out_value = disclose(total__1024);" compact
 
 let test_midnight_perform_varying_zero_step_is_diagnostic _ =
   let source =
@@ -7014,8 +7039,11 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-IF-BODY.
   assert_contains "dynamic UNTIL IF else branch is guarded"
     "const i__2: Uint<64> = ((__perform_active_1 && !(__dynamic_if_condition_2)) ? (i__1 + 1) : i__1);"
     compact;
+  assert_contains "dynamic UNTIL IF merges active state"
+    "const __perform_active_3 = (__dynamic_if_condition_2 ? (__perform_active_1 && (__dynamic_if_condition_2)) : (__perform_active_1 && !(__dynamic_if_condition_2)));"
+    compact;
   assert_contains "dynamic UNTIL carries merged value"
-    "const __perform_active_3 = (__perform_active_1 && !(i__2 > limit));"
+    "const __perform_active_4 = (__perform_active_3 && !(i__2 > limit));"
     compact
 
 let test_midnight_perform_until_dynamic_disclosure_lowers _ =
@@ -7127,6 +7155,66 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-STATIC-EXIT.
     "const i__2" compact;
   assert_not_contains "dynamic until static exit has no overflow guard"
     "PERFORM-UNTIL-UNROLL-LIMIT" compact
+
+let test_midnight_perform_until_dynamic_runtime_exit_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-RUNTIME-EXIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 SHOULD-EXIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT SHOULD-EXIT.
+    PERFORM UNTIL I > LIMIT
+        ADD 1 TO I
+        IF SHOULD-EXIT = 1
+            EXIT PERFORM
+        END-IF
+        ADD 10 TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-RUNTIME-EXIT.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_runtime_exit.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL runtime EXIT should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL runtime EXIT condition is snapshotted"
+    "const __dynamic_if_condition_2 = (__perform_active_1 ? (should_exit == 1) : false);"
+    compact;
+  assert_contains "dynamic UNTIL runtime EXIT merges active state"
+    "const __perform_active_3 = (__dynamic_if_condition_2 ? false : (__perform_active_1 && !(__dynamic_if_condition_2)));"
+    compact;
+  assert_contains "dynamic UNTIL runtime EXIT guards following body statements"
+    "const total__1: Uint<64> = (__perform_active_3 ? (total + 10) : total);"
+    compact;
+  assert_contains "dynamic UNTIL runtime EXIT guards later condition"
+    "const __perform_active_4 = (__perform_active_3 && !(i__1 > limit));"
+    compact;
+  assert_contains "dynamic UNTIL runtime EXIT final disclosure"
+    "out_value = disclose(total__512);" compact
 
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
   let source =
@@ -7868,8 +7956,8 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_disclosure_to_local_is_diagnostic;
          "perform varying dynamic static exit lowers"
          >:: test_midnight_perform_varying_dynamic_static_exit_lowers;
-         "perform varying dynamic runtime exit is diagnostic"
-         >:: test_midnight_perform_varying_dynamic_runtime_exit_is_diagnostic;
+         "perform varying dynamic runtime exit lowers"
+         >:: test_midnight_perform_varying_dynamic_runtime_exit_lowers;
          "perform varying zero step is diagnostic"
          >:: test_midnight_perform_varying_zero_step_is_diagnostic;
          "perform varying unroll limit is diagnostic"
@@ -7890,6 +7978,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_disclosure_lowers;
          "perform until dynamic static exit lowers"
          >:: test_midnight_perform_until_dynamic_static_exit_lowers;
+         "perform until dynamic runtime exit lowers"
+         >:: test_midnight_perform_until_dynamic_runtime_exit_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"
