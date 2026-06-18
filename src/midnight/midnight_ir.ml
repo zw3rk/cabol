@@ -624,6 +624,29 @@ let literal_to_compact ?expected_type lit =
 let integer_literal_from_string s =
   try Some (int_of_string s) with _ -> None
 
+let function_type_arg_of_operand declarations = function
+  | OpLiteral _ -> "Bytes<32>"
+  | OpInteger _ -> "Uint<64>"
+  | OpBool _ -> "Boolean"
+  | op -> (
+      match decl_of_operand declarations op with
+      | Some d -> d.value_type.compact_type
+      | None -> "Field")
+
+let compact_of_function_call declarations fname args compact_args =
+  let type_args = List.map (function_type_arg_of_operand declarations) args in
+  let fname_upper = String.uppercase_ascii fname in
+  if fname_upper = "PERSISTENT-HASH" then
+    match (compact_args, type_args) with
+    | [ arg ], [ typ ] -> Printf.sprintf "persistentHash<%s>(%s)" typ arg
+    | _ ->
+        Printf.sprintf "persistentHash<[%s]>([%s])"
+          (String.concat ", " type_args)
+          (String.concat ", " compact_args)
+  else
+    Printf.sprintf "%s(%s)" (compact_name_of_identifier fname)
+      (String.concat ", " compact_args)
+
 let rec compact_of_operand declarations = function
   | OpIdentifier id -> (
       match find_decl declarations id with
@@ -664,28 +687,7 @@ let rec compact_of_operand declarations = function
         (String.concat "][" (List.map (compact_of_operand declarations) indices))
   | OpFunctionCall (fname, args) ->
       let compact_args = List.map (compact_of_operand declarations) args in
-      let type_args =
-        args
-        |> List.map (function
-             | OpLiteral _ -> "Bytes<32>"
-             | OpInteger _ -> "Uint<64>"
-             | OpBool _ -> "Boolean"
-             | op -> (
-                 match decl_of_operand declarations op with
-                 | Some d -> d.value_type.compact_type
-                 | None -> "Field"))
-      in
-      let fname_upper = String.uppercase_ascii fname in
-      if fname_upper = "PERSISTENT-HASH" then
-        match (compact_args, type_args) with
-        | [ arg ], [ typ ] -> Printf.sprintf "persistentHash<%s>(%s)" typ arg
-        | _ ->
-            Printf.sprintf "persistentHash<[%s]>([%s])"
-              (String.concat ", " type_args)
-              (String.concat ", " compact_args)
-      else
-        Printf.sprintf "%s(%s)" (compact_name_of_identifier fname)
-          (String.concat ", " compact_args)
+      compact_of_function_call declarations fname args compact_args
 
 let compact_type_of_operand declarations = function
   | OpArrayAccess (arr, _) -> (
@@ -2694,33 +2696,50 @@ type guarded_expression = {
 
 let guarded expr = { expr; guards = []; diagnostics = [] }
 
-let guarded_operand_expression ?(allow_dynamic = true) env declarations loc op =
-  let dynamic_read =
-    if allow_dynamic then dynamic_occurs_read_plan env declarations loc op
-    else Not_dynamic_occurs_read
-  in
-  match dynamic_read with
-  | Dynamic_occurs_read { guards; source = Some source; diagnostics = []; _ } ->
-      { expr = source; guards; diagnostics = [] }
-  | Dynamic_occurs_read { diagnostics; _ } ->
-      {
-        expr = expression_of_operand_static env declarations op;
-        guards = [];
-        diagnostics;
-      }
-  | Not_dynamic_occurs_read ->
-      {
-        expr = expression_of_operand_static env declarations op;
-        guards = [];
-        diagnostics = validate_operand_static_occurs_access env declarations loc op;
-      }
-
 let combine_guarded expr parts =
   {
     expr;
     guards = List.concat_map (fun part -> part.guards) parts;
     diagnostics = List.concat_map (fun part -> part.diagnostics) parts;
   }
+
+let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
+    op =
+  match op with
+  | OpFunctionCall (fname, args) ->
+      let arg_exprs =
+        List.map
+          (guarded_operand_expression ~allow_dynamic env declarations loc)
+          args
+      in
+      let expr =
+        expression
+          (Cabol_common.Ast_pp.show_operand op)
+          (compact_of_function_call declarations fname args
+             (List.map (fun arg -> arg.expr.compact) arg_exprs))
+      in
+      combine_guarded expr arg_exprs
+  | _ ->
+      let dynamic_read =
+        if allow_dynamic then dynamic_occurs_read_plan env declarations loc op
+        else Not_dynamic_occurs_read
+      in
+      (match dynamic_read with
+      | Dynamic_occurs_read { guards; source = Some source; diagnostics = []; _ } ->
+          { expr = source; guards; diagnostics = [] }
+      | Dynamic_occurs_read { diagnostics; _ } ->
+          {
+            expr = expression_of_operand_static env declarations op;
+            guards = [];
+            diagnostics;
+          }
+      | Not_dynamic_occurs_read ->
+          {
+            expr = expression_of_operand_static env declarations op;
+            guards = [];
+            diagnostics =
+              validate_operand_static_occurs_access env declarations loc op;
+          })
 
 let rec guarded_arithmetic_expression env declarations arith =
   match static_integer_of_arithmetic_now env declarations arith with
@@ -3045,19 +3064,16 @@ let lower_static_occurs_arithmetic_update env declarations loc table_name indice
 
 let lower_assignment env declarations loc source target disclosure =
   let target_decl = decl_of_operand declarations target in
-  let dynamic_read =
+  let allow_dynamic_source =
     match target with
-    | OpArrayAccess _ | OpQualifiedArray _ -> Not_dynamic_occurs_read
-    | _ -> dynamic_occurs_read_plan env declarations loc source
+    | OpArrayAccess _ | OpQualifiedArray _ -> false
+    | _ -> true
   in
-  let dynamic_source_private =
-    match dynamic_read with
-    | Dynamic_occurs_read { source_private; _ } -> source_private
-    | Not_dynamic_occurs_read -> false
+  let source_expr =
+    guarded_operand_expression ~allow_dynamic:allow_dynamic_source env
+      declarations loc source
   in
-  let source_private =
-    operand_is_private env declarations source || dynamic_source_private
-  in
+  let source_private = operand_is_private env declarations source in
   let source_static =
     if source_private then None
     else static_literal_of_operand_now env declarations source
@@ -3066,16 +3082,10 @@ let lower_assignment env declarations loc source target disclosure =
     if source_private then None
     else static_integer_of_operand_now env declarations source
   in
-  let static_occurs_diags =
-    match dynamic_read with
-    | Dynamic_occurs_read { diagnostics; _ } -> diagnostics
-    | Not_dynamic_occurs_read ->
-        validate_operand_static_occurs_access env declarations loc source
-  in
   let source_diags =
     validate_operand_intrinsics loc source
     @ validate_assignment_source declarations loc target_decl source
-    @ static_occurs_diags
+    @ source_expr.diagnostics
   in
   let map_diags = map_assignment_diagnostics declarations loc target source in
   let disclosure_diags = disclosure_diagnostics loc target_decl disclosure in
@@ -3139,20 +3149,12 @@ let lower_assignment env declarations loc source target disclosure =
         install_static_assignment_now env target_decl source_static;
       if diagnostics = [] then
         install_static_integer_assignment_now env target_decl source_static_int;
-      let guards, source_expr =
-        match dynamic_read with
-        | Dynamic_occurs_read { guards; source = Some source_expr; diagnostics = []; _ }
-          ->
-            (guards, source_expr)
-        | Dynamic_occurs_read _ | Not_dynamic_occurs_read ->
-            ([], expression_of_operand_static env declarations source)
-      in
-      ( guards
+      ( source_expr.guards
         @ [
             Assign
               {
                 target = expression_of_operand declarations target;
-                source = source_expr;
+                source = source_expr.expr;
                 disclosure;
                 loc;
               };

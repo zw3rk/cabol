@@ -4589,6 +4589,59 @@ END CONTRACT EVALUATE-DYNAMIC-ARRAY-CONDITION-STATIC-VALUES.
   assert_not_contains "dynamic OCCURS EVALUATE does not render array access"
     "nums[" compact
 
+let test_midnight_function_arg_dynamic_array_lowers_when_values_static _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FUNCTION-ARG-DYNAMIC-ARRAY-STATIC-VALUES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOMAIN-SEPARATOR PIC X(6) VALUE "domain".
+01 KEYS PIC X(32) OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-HASH PIC X(32) VALUE LOW-VALUES.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" TO KEYS(1).
+    MOVE "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" TO KEYS(2).
+    MOVE "cccccccccccccccccccccccccccccccc" TO KEYS(3).
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, KEYS(INPUT-IDX))
+        TO OUT-HASH WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT FUNCTION-ARG-DYNAMIC-ARRAY-STATIC-VALUES.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"function_arg_dynamic_array_static_values.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic OCCURS intrinsic argument should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS intrinsic argument has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "dynamic OCCURS intrinsic argument uses conditional bytes"
+    "persistentHash<[Bytes<6>, Bytes<32>]>([domain_separator, (input_idx == 1 ? pad(32, \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\") :"
+    compact;
+  assert_contains "dynamic OCCURS intrinsic result is disclosed"
+    "out_hash = disclose(persistentHash<[Bytes<6>, Bytes<32>]>" compact;
+  assert_not_contains "dynamic OCCURS intrinsic argument avoids array access"
+    "keys[" compact
+
 let test_midnight_static_array_element_arithmetic_lowers _ =
   let source =
     {|
@@ -6206,6 +6259,8 @@ let suite =
          >:: test_midnight_if_dynamic_array_condition_lowers_when_values_static;
          "evaluate dynamic array condition lowers when values static"
          >:: test_midnight_evaluate_dynamic_array_condition_lowers_when_values_static;
+         "function arg dynamic array lowers when values static"
+         >:: test_midnight_function_arg_dynamic_array_lowers_when_values_static;
          "static array element arithmetic lowers"
          >:: test_midnight_static_array_element_arithmetic_lowers;
          "compute from static array element lowers"
