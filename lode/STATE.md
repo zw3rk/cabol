@@ -134,8 +134,11 @@ The Midnight lowerer rejects the older sketch form
 target design reject `DISCLOSE target FROM source` for disclosure moves.
 It also treats overwide fixed-width inputs as local
 compile/input/proof-setup errors, not classic COBOL truncation and not
-on-chain verifier rejections. `OCTET-VECTOR LENGTH N` does not desugar
-to `PIC 9(78)`, and the mixed
+on-chain verifier rejections; an overwide `PIC X(64)` entry-point
+argument must fail before proof construction, not enter contract logic
+as a truncated value. `OCTET-VECTOR LENGTH N` does not desugar to
+`PIC 9(78)`, `USAGE IS ZK-FIELD-ELEMENT` is only scalar-field sugar for
+`USAGE IS COMPUTATIONAL-X` on numeric field storage, and the mixed
 `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` spelling remains
 reserved until explicit bytes-to-field conversion semantics exist.
 

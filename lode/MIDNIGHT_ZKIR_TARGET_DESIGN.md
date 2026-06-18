@@ -6,8 +6,10 @@ This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
 existing Cardano backend.
 
-The source-level syntax in this document is a design target. It is not
-implemented by the parser at the time this document is written.
+This document records the target language policy and the planned end
+state for the backend. Some pieces are already implemented; `STATE.md`
+is authoritative for the exact subset accepted by the current parser and
+lowerer.
 
 ## Design Decisions From Review
 
@@ -17,6 +19,9 @@ inconsistencies:
 - `COMPILER-TARGET` is required. There is no default target.
 - The canonical target names are `CARDANO-UPLC-V3` and
   `MIDNIGHT-ZKIR-V1`.
+- `CARDANO-UPLC-V3` is the current UPLC backend name. Do not use
+  `PLUTUS-UPLC-V3`: UPLC already names Untyped Plutus Core, while
+  `CARDANO` names the host ledger and V3 script-context semantics.
 - Deterministic circuit operations such as `PERSISTENT-HASH` are
   COBOL-85 style intrinsic `FUNCTION`s, not string-named `CALL`s.
 - PIC/USAGE remains the canonical type layer. Convenience forms such as
@@ -24,8 +29,10 @@ inconsistencies:
   expands before type checking.
 - `OCTET-VECTOR LENGTH 32` is a fixed byte vector. It must not desugar
   to `PIC 9(78)` or otherwise become a field element by accident.
-- `ZK-FIELD-ELEMENT` is scalar-field sugar. It is not a byte-vector
-  length declaration, and it should not be combined with
+- `ZK-FIELD-ELEMENT` is scalar-field sugar for
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`. As a `USAGE` spelling after an
+  explicit numeric `PIC`, it is an alias for `COMPUTATIONAL-X`; it is
+  not a byte-vector length declaration and it must not be combined with
   `OCTET-VECTOR LENGTH N` in v1.
 - The preferred disclosure spelling is `MOVE source TO target WITH
   DISCLOSURE`; `DISCLOSE source TO target` is an alias.
@@ -37,6 +44,20 @@ inconsistencies:
   with diagnostics before proof construction. For a Midnight entry
   point, this is a local ZK circuit-input/proof-generation error, not
   an on-chain rejection.
+
+## Review Resolutions
+
+The design review resolved the draft inconsistencies as follows:
+
+| Draft question | CABOL v1 decision |
+| --- | --- |
+| `CALL "PERSISTENT-HASH" ... RETURNING DERIVED-KEY` vs `FUNCTION PERSISTENT-HASH(...)` | Use `FUNCTION PERSISTENT-HASH(...)` everywhere. It is a deterministic intrinsic in the COBOL-85 sense. `CALL` remains for witness callbacks and host/context operations. |
+| `PIC X(32)` vs `PIC 9(78) USAGE IS COMPUTATIONAL-X` for a secret key | Pick the type from the value semantics. The bulletin-board secret key is a hash preimage, so it is bytes: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Use `PIC 9(78) USAGE IS COMPUTATIONAL-X` only for scalar-field arithmetic values. |
+| `OCTET-VECTOR LENGTH 32` as shorthand for `PIC 9(78)` | Reject this shorthand. Byte vectors and scalar fields have different size, range, equality, and shrinking rules. |
+| `USAGE IS ZK-FIELD-ELEMENT` | Allow it only as scalar-field sugar equivalent to `USAGE IS COMPUTATIONAL-X` on a numeric field. Standalone `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
+| `OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` | Reserve/reject in v1. It attempts to declare both byte transport and scalar arithmetic without an explicit conversion. |
+| `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | Reject. Use `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` or alias `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE`. |
+| 100-byte input passed to `PIC X(64)` | Local circuit-input/proof-generation error, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, and no on-chain rejection. |
 
 ## Target Names
 
@@ -163,6 +184,8 @@ V1 type policy:
 - `PIC 9(78) USAGE IS COMPUTATIONAL-X` is the canonical field-element
   form.
 - `ZK-FIELD-ELEMENT` is sugar for that field-element form.
+- `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` is also accepted as a
+  COBOL-like usage spelling for the same scalar-field form.
 - A byte vector is transport data. A field element is arithmetic data.
   The compiler must not silently reinterpret either one as the other.
 - Choose the spelling from the value's semantics. A hash preimage,
@@ -193,12 +216,19 @@ Sugar:
 05 SOME-FIELD ZK-FIELD-ELEMENT.
 ```
 
+Usage alias:
+
+```cobol
+05 SOME-FIELD PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+```
+
 Expansion table:
 
 | Source spelling | Canonical form | Meaning |
 | --- | --- | --- |
 | `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | exactly `N` uninterpreted bytes |
 | `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | backend-native scalar field element |
+| `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | backend-native scalar field element |
 
 Important distinction:
 
@@ -538,6 +568,12 @@ For example, if `PASSING-MESSAGE` is `PIC X(64)` and the caller supplies
 raise `MIDNIGHT-SIZE-001` before proof construction. No proof should be
 created, no transaction should be submitted, and this should not be
 reported as an on-chain rejection.
+
+Because the entry-point adapter rejects the input before procedure
+execution starts, contract code cannot handle this case with
+`REJECT-TRANSACTION`; properties should assert
+`EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` rather than
+`EXPECT REJECTS`.
 
 ## Backend Architecture
 

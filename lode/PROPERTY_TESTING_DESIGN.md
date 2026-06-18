@@ -7,8 +7,9 @@ for CABOL. It extends the existing QCheck corpus properties into a
 target-aware system that can test generated CABOL source, generated
 ledger/witness scenarios, shrinking, replay, and future backend parity.
 
-The source-level syntax in this document is a design target. It is not
-implemented by the parser at the time this document is written.
+The property syntax in this document is a design target. Target
+directives and much of the Midnight source syntax already exist; see
+`STATE.md` for the exact implemented subset.
 
 ## Current State
 
@@ -115,6 +116,7 @@ The generator must preserve these invariants:
 
 - every generated identifier is declared exactly once;
 - every operand is type-compatible with its destination;
+- byte-vector and scalar-field values keep distinct generated types;
 - every loop has a static bound;
 - every generated program has an observable result;
 - every generated Midnight ledger write either uses disclosure or is
@@ -328,6 +330,7 @@ contract behavior. The sugar must expand exactly:
 | --- | --- | --- |
 | `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | generated value has exactly `N` bytes |
 | `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | generated value is below the backend field modulus |
+| `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | generated value is below the backend field modulus |
 
 The generator must not treat `OCTET-VECTOR LENGTH 32` as a field
 element. A byte vector and a field scalar have different shrinking,
@@ -342,8 +345,9 @@ OCTET-VECTOR LENGTH 32  ->  PIC 9(78) USAGE IS COMPUTATIONAL-X
 
 If the generated value is a byte preimage, digest, public key, or
 message fragment, generate the byte-vector form. If it is a backend
-field scalar, generate `ZK-FIELD-ELEMENT` or the canonical
-`PIC 9(78) USAGE IS COMPUTATIONAL-X` form.
+field scalar, generate `ZK-FIELD-ELEMENT`, the canonical
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` form, or the usage alias
+`PIC 9(78) USAGE IS ZK-FIELD-ELEMENT`.
 
 For the bulletin-board examples, generated secrets are byte-vector hash
 preimages:
@@ -366,6 +370,11 @@ OCTET-VECTOR LENGTH 32  ==  ZK-FIELD-ELEMENT
 That equivalence is false. `OCTET-VECTOR LENGTH 32` shrinks as bytes and
 is checked for exact length. `ZK-FIELD-ELEMENT` shrinks as a scalar and
 is checked against the backend field modulus.
+
+When the generator emits `USAGE IS ZK-FIELD-ELEMENT`, the surrounding
+`PIC` must still be numeric and field-sized. The invalid mixed spelling
+below must stay in the invalid-profile corpus because it combines byte
+transport and scalar arithmetic without an explicit conversion.
 
 Generator conformance tests should guard against both accidental
 conflations with invalid fixtures:
@@ -447,6 +456,12 @@ In property terms, a 100-byte value passed to a `PIC X(64)` entry-point
 argument is an input-generation failure before proof construction. The
 harness should assert a local diagnostic such as `MIDNIGHT-SIZE-001`,
 not an on-chain rejection.
+
+The generator must keep that 100-byte value intact until the
+entry-point adapter sees it. Shrinking may reduce the payload to the
+smallest still-overwide case, but it must not shrink by silently
+truncating the value to 64 bytes because that changes the expected
+failure class.
 
 That means the oversized-message bulletin-board property should use:
 
