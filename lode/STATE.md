@@ -113,9 +113,11 @@ Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` and
 active-guarded `REJECT-TRANSACTION` statements may also appear in those
 bodies; the lowerer emits public active-guarded ledger assignments for
 ordinary fields and active-guarded `map.insert(disclose(KEY),
-disclose(value))` operations for ledger `MAP-OF` entry targets, without
-feeding the ledger target back into static loop analysis. Public runtime
-`IF`, ordinary `EVALUATE`, and
+disclose(value))` operations for ledger `MAP-OF` entry targets. Disclosed
+`ADD` / `SUBTRACT` ledger updates in bounded dynamic loops lower through
+the same active guard, including map read-modify-write inserts for
+`MAP-OF ... TO INTEGER`, without feeding the ledger target back into
+static loop analysis. Public runtime `IF`, ordinary `EVALUATE`, and
 `EVALUATE MATCHING` branches may guard those same supported body
 effects and may contain `EXIT PERFORM`; branch conditions are
 snapshotted before branch assignments so following statements and later
@@ -137,7 +139,7 @@ guarded ledger disclosure moves, or active-guarded
 ordinary `EVALUATE`, or `EVALUATE MATCHING` branches; each candidate
 iteration computes an active guard from the current public condition,
 updates locals and disclosed ledger targets, including ledger `MAP-OF`
-entry inserts, only while active, and emits
+entry inserts and disclosed arithmetic updates, only while active, and emits
 `PERFORM-UNTIL-UNROLL-LIMIT` if the condition is still
 false after the configured unroll limit. A top-level
 `EXIT PERFORM` in statically unrolled or bounded dynamic loop bodies
@@ -353,14 +355,15 @@ than silent miscompiles: `PERFORM VARYING` with private or non-integer
 runtime `FROM` / `BY`, private runtime `UNTIL`, unsupported dynamic-loop
 body effects beyond public runtime `IF`, ordinary `EVALUATE`, or
 `EVALUATE MATCHING` branches containing guarded ledger disclosure,
-local integer updates, active-guarded `REJECT-TRANSACTION`, or
-`EXIT PERFORM`, or private/unsupported runtime-controlled exit branches;
+disclosed ledger arithmetic updates, local integer updates,
+active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`, or
+private/unsupported runtime-controlled exit branches;
 `PERFORM UNTIL` with private runtime conditions, unsupported
 dynamic-loop body effects beyond public runtime `IF`, ordinary
 `EVALUATE`, or `EVALUATE MATCHING` branches containing guarded ledger
-disclosure, local integer updates, active-guarded `REJECT-TRANSACTION`,
-or `EXIT PERFORM`, static non-termination, or private/unsupported
-runtime-controlled exit branches; map
+disclosure, disclosed ledger arithmetic updates, local integer updates,
+active-guarded `REJECT-TRANSACTION`, or `EXIT PERFORM`, static
+non-termination, or private/unsupported runtime-controlled exit branches; map
 `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry

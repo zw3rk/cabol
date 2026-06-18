@@ -916,8 +916,10 @@ Required IR concepts:
   field and supported local integer body effects, supporting
   active-guarded ledger `MOVE ... WITH DISCLOSURE` writes, including
   `MAP-OF` entry writes lowered as active-guarded `map.insert(...)`
-  statements, and active-guarded `REJECT-TRANSACTION` statements,
-  supporting public runtime `IF`, ordinary `EVALUATE`, and
+  statements, supporting active-guarded disclosed ledger `ADD` /
+  `SUBTRACT` updates, including `MAP-OF ... TO INTEGER`
+  read-modify-write inserts, and active-guarded `REJECT-TRANSACTION`
+  statements, supporting public runtime `IF`, ordinary `EVALUATE`, and
   `EVALUATE MATCHING` branches over those same effects with snapshotted
   branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if the
   configured unroll limit is exhausted;
@@ -927,7 +929,9 @@ Required IR concepts:
 - bounded dynamic integer `PERFORM UNTIL` lowering when the condition
   is public runtime data and the body has local integer effects or
   ledger `MOVE ... WITH DISCLOSURE` writes, including `MAP-OF` entry
-  writes lowered as active-guarded `map.insert(...)` statements, or
+  writes lowered as active-guarded `map.insert(...)` statements,
+  disclosed ledger `ADD` / `SUBTRACT` updates, including
+  `MAP-OF ... TO INTEGER` read-modify-write inserts, or
   `REJECT-TRANSACTION` statements, including public runtime `IF`,
   ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
   effects, using active guards plus a final
@@ -1289,12 +1293,12 @@ Backend tests:
   integer `FROM`, `BY`, and `UNTIL` operands, snapshot runtime
   `FROM` / `BY` once before the loop, emit a local `PERFORM-ZERO-STEP`
   rejection for runtime `BY = 0`, lower supported local integer body
-  effects and ledger `MOVE ... WITH DISCLOSURE` writes through
-  active-guarded assignments, lower active-guarded
-  `REJECT-TRANSACTION` statements, lower public runtime `IF`, ordinary
-  `EVALUATE`, and `EVALUATE MATCHING` branches by snapshotting
-  conditions and guarding each branch's supported body effects, reject
-  private or non-integer runtime bounds, and emit a final
+  effects, ledger `MOVE ... WITH DISCLOSURE` writes, and disclosed
+  ledger `ADD` / `SUBTRACT` updates through active guards, lower
+  active-guarded `REJECT-TRANSACTION` statements, lower public runtime
+  `IF`, ordinary `EVALUATE`, and `EVALUATE MATCHING` branches by
+  snapshotting conditions and guarding each branch's supported body
+  effects, reject private or non-integer runtime bounds, and emit a final
   `PERFORM-UNROLL-LIMIT` rejection when the public runtime condition is
   still false after the configured unroll limit;
 - statically bounded integer `PERFORM UNTIL` loops unroll to repeated
@@ -1303,12 +1307,12 @@ Backend tests:
   unroll limit;
 - bounded dynamic integer `PERFORM UNTIL` loops accept public runtime
   conditions, lower local integer body effects and ledger
-  `MOVE ... WITH DISCLOSURE` writes through active-guarded assignments,
-  lower active-guarded `REJECT-TRANSACTION` statements, lower public
-  runtime `IF`, ordinary `EVALUATE`, and `EVALUATE MATCHING` branches
-  over those same effects, and emit a final `PERFORM-UNTIL-UNROLL-LIMIT`
-  rejection when the public runtime condition is still false after the
-  configured unroll limit;
+  `MOVE ... WITH DISCLOSURE` writes plus disclosed ledger `ADD` /
+  `SUBTRACT` updates through active guards, lower active-guarded
+  `REJECT-TRANSACTION` statements, lower public runtime `IF`, ordinary
+  `EVALUATE`, and `EVALUATE MATCHING` branches over those same effects,
+  and emit a final `PERFORM-UNTIL-UNROLL-LIMIT` rejection when the public
+  runtime condition is still false after the configured unroll limit;
 - top-level `EXIT PERFORM` inside static or bounded dynamic loop bodies
   stops unrolling after the current iteration and drops following
   statements in the same loop body;

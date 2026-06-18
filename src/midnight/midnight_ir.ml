@@ -2442,6 +2442,82 @@ let lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations lo
       | _ -> lower_plain_assignment ())
   | _ -> lower_plain_assignment ()
 
+let lower_dynamic_loop_arithmetic_disclosure env declarations loc active operator
+    (source_operand : operand node) target =
+  let target_decl = decl_of_operand declarations target in
+  let target_expr = expression_of_operand declarations target in
+  let source_expr = expression_of_operand declarations source_operand.node in
+  let target_kind = kind_of_operand declarations target in
+  let source_kind = kind_of_operand declarations source_operand.node in
+  let result_kind = arithmetic_result_kind target_kind source_kind in
+  let assignment_source =
+    expression
+      (Printf.sprintf "%s %s %s" target_expr.source operator source_expr.source)
+      (Printf.sprintf "(%s %s %s)" target_expr.compact operator
+         source_expr.compact)
+  in
+  let diagnostics =
+    validate_operand_intrinsics source_operand.loc source_operand.node
+    @ validate_operand_maps declarations source_operand.loc source_operand.node
+    @ validate_operand_maps declarations loc target
+    @ map_arithmetic_target_diagnostics declarations loc true target
+    @ validate_arithmetic_operand_kind loc target_kind
+    @ validate_arithmetic_operand_kind loc source_kind
+    @ validate_assignment_kind loc target_decl result_kind
+    @ disclosure_diagnostics loc target_decl true
+  in
+  let guarded_then then_body =
+    [
+      If
+        {
+          condition = active;
+          then_body;
+          else_body = [];
+          loc;
+        };
+    ]
+  in
+  let lower_plain_assignment () =
+    if diagnostics <> [] then ([], diagnostics)
+    else (
+      mark_dynamic_disclosure_assignment env target_decl;
+      ( guarded_then
+          [
+            Assign
+              {
+                target = target_expr;
+                source = assignment_source;
+                disclosure = true;
+                loc;
+              };
+          ],
+        [] ))
+  in
+  match target with
+  | OpArrayAccess (map_name, [ key ]) -> (
+      match find_decl declarations map_name with
+      | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } ->
+          if diagnostics <> [] then ([], diagnostics)
+          else (
+            mark_dynamic_disclosure_assignment env target_decl;
+            ( guarded_then
+                [
+                  MapInsert
+                    {
+                      map_name = compact_name;
+                      key =
+                        expression_of_operand_with_type declarations
+                          (compact_type_of_map_type map_decl.key_type)
+                          key;
+                      value = assignment_source;
+                      disclosure = true;
+                      loc;
+                    };
+                ],
+              [] ))
+      | _ -> lower_plain_assignment ())
+  | _ -> lower_plain_assignment ()
+
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
   [
     If
@@ -2809,6 +2885,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
           active dest rhs
       in
       dynamic_loop_body_result stmts diags active
+  | AddStmt { source; dest; disclosure = true; on_size_error = None; not_on_size_error = None } ->
+      let stmts, diags =
+        lower_dynamic_loop_arithmetic_disclosure env declarations stmt.loc
+          active "+" source dest
+      in
+      dynamic_loop_body_result stmts diags active
   | SubtractStmt
       { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
       let target_expr = expression_of_operand declarations dest in
@@ -2821,6 +2903,13 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       let stmts, diags =
         dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
           active dest rhs
+      in
+      dynamic_loop_body_result stmts diags active
+  | SubtractStmt
+      { source; dest; disclosure = true; on_size_error = None; not_on_size_error = None } ->
+      let stmts, diags =
+        lower_dynamic_loop_arithmetic_disclosure env declarations stmt.loc
+          active "-" source dest
       in
       dynamic_loop_body_result stmts diags active
   | ComputeStmt { dest; extra_dests; expr; on_size_error = None; not_on_size_error = None } ->
