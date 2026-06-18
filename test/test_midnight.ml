@@ -251,7 +251,7 @@ END CONTRACT GOBACK-EXIT.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "goback returns empty circuit result" "return [];" compact
 
-let test_midnight_goback_returning_is_diagnostic _ =
+let test_midnight_goback_returning_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -273,6 +273,76 @@ END CONTRACT GOBACK-RETURNING.
 |}
   in
   let program = parse_source ~filename:"goback_returning.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "GOBACK RETURNING should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "returning circuit type"
+    "export circuit run(): Uint<64> {" compact;
+  assert_contains "returning value" "return result_value;" compact
+
+let test_midnight_goback_returning_mixed_exit_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GOBACK-RETURNING-MIXED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 1.
+01 FLAG PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF FLAG = 1
+        GOBACK RETURNING RESULT-VALUE
+    ELSE
+        EXIT-CIRCUIT
+    END-IF.
+
+END CONTRACT GOBACK-RETURNING-MIXED.
+|}
+  in
+  let program =
+    parse_source ~filename:"goback_returning_mixed.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-GOBACK-001" ir.diagnostics
+
+let test_midnight_goback_returning_type_mismatch_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GOBACK-RETURNING-TYPE-MISMATCH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 1.
+01 RESULT-BYTES PIC X(2) VALUE "OK".
+01 FLAG PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF FLAG = 1
+        GOBACK RETURNING RESULT-VALUE
+    ELSE
+        GOBACK RETURNING RESULT-BYTES
+    END-IF.
+
+END CONTRACT GOBACK-RETURNING-TYPE-MISMATCH.
+|}
+  in
+  let program =
+    parse_source ~filename:"goback_returning_type_mismatch.cabol" source
+  in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-GOBACK-001" ir.diagnostics
 
@@ -3136,8 +3206,11 @@ let suite =
          "low-values initializer lowers"
          >:: test_midnight_low_values_initializer_lowers;
          "goback lowers to exit" >:: test_midnight_goback_lowers_to_exit;
-         "goback returning is diagnostic"
-         >:: test_midnight_goback_returning_is_diagnostic;
+         "goback returning lowers" >:: test_midnight_goback_returning_lowers;
+         "goback returning mixed exit is diagnostic"
+         >:: test_midnight_goback_returning_mixed_exit_is_diagnostic;
+         "goback returning type mismatch is diagnostic"
+         >:: test_midnight_goback_returning_type_mismatch_is_diagnostic;
          "perform paragraph lowers"
          >:: test_midnight_perform_paragraph_lowers;
          "perform thru lowers" >:: test_midnight_perform_thru_lowers;

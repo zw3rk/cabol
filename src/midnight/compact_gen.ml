@@ -91,7 +91,7 @@ let rec witness_calls_of_statement = function
   | If { then_body; else_body; _ } ->
       List.concat_map witness_calls_of_statement then_body
       @ List.concat_map witness_calls_of_statement else_body
-  | Assign _ | Reject _ | Display _ | ExitCircuit _ -> []
+  | Assign _ | Reject _ | Display _ | Return _ | ExitCircuit _ -> []
 
 let type_of_expression ir expr =
   match find_decl_by_compact ir expr.compact with
@@ -309,6 +309,9 @@ and render_statement ir env depth stmt =
             render_local_binding ir env depth r.compact call)
     | Display { message; _ } ->
         line depth (Printf.sprintf "// DISPLAY %s" message.source)
+    | Return { value; _ } ->
+        let value = { value with compact = rewrite_aliases env value.compact } in
+        line depth (Printf.sprintf "return %s;" value.compact)
     | ExitCircuit _ -> line depth "return [];"
   in
   render depth stmt
@@ -330,13 +333,15 @@ let render_circuit (ir : t) (circuit : circuit) =
   let body = render_statements ir env 1 circuit.body in
   let has_exit =
     List.exists
-      (function ExitCircuit _ -> true | _ -> false)
+      (function ExitCircuit _ | Return _ -> true | _ -> false)
       circuit.body
   in
-  line 0 (Printf.sprintf "export circuit %s(%s): [] {" circuit.compact_name args)
+  line 0
+    (Printf.sprintf "export circuit %s(%s): %s {" circuit.compact_name args
+       circuit.return_type)
   ^ render_local_constants ir
   ^ body
-  ^ (if has_exit then "" else line 1 "return [];")
+  ^ (if has_exit || circuit.return_type <> "[]" then "" else line 1 "return [];")
   ^ line 0 "}"
 
 let render (ir : t) =

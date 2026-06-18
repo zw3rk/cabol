@@ -345,8 +345,12 @@ Rules:
 - `EXIT-CIRCUIT` is successful completion;
 - bare `GOBACK` and `GO-BACK` are accepted as legacy COBOL-style aliases
   for successful completion and lower to the same empty circuit result;
-- `GOBACK RETURNING value` is rejected under `MIDNIGHT-ZKIR-V1` until
-  CABOL specifies an entry-circuit return-value ABI.
+- `GOBACK RETURNING value` lowers to a Compact circuit return whose
+  type is inferred from `value`;
+- an entry circuit that uses `GOBACK RETURNING` must return a value of
+  the same Compact type, or reject, on every path. Bare `GOBACK`,
+  `ACCEPT`, and `EXIT-CIRCUIT` are diagnostics in that same circuit
+  because they return `[]`.
 
 ### Intrinsics and Witness Calls
 
@@ -671,6 +675,9 @@ Required IR concepts:
   through the `data_constr_*` helper expression family;
 - disclosure assignments;
 - empty circuit completion from `EXIT-CIRCUIT`, `GOBACK`, or `GO-BACK`;
+- typed circuit completion from `GOBACK RETURNING value`, with
+  diagnostics for mixed empty/value exits and mismatched value-return
+  types;
 - assertions and rejection codes;
 - source spans for diagnostics.
 
@@ -888,6 +895,9 @@ Backend tests:
   lower to deterministic Compact expressions rather than witness
   callbacks, and malformed calls report arity / index / `RETURNING`
   diagnostics;
+- `GOBACK RETURNING value` sets the Compact circuit return type, while
+  mixed value-return / empty-exit paths and mismatched value-return
+  types report `MIDNIGHT-GOBACK-001`;
 - `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
   Compact `if` statements;
 - statically bounded integer `PERFORM VARYING` loops unroll to checked

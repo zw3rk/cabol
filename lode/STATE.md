@@ -132,9 +132,11 @@ family now lowers as deterministic Compact expressions, not witness
 callbacks; field extraction requires a literal non-negative index and a
 `RETURNING` target.
 Bare `GOBACK` / `GO-BACK` is accepted as the same empty successful
-circuit completion as `EXIT-CIRCUIT`; `GOBACK RETURNING` is still a
-target diagnostic because Midnight entry circuits do not yet have a
-CABOL return-value ABI.
+circuit completion as `EXIT-CIRCUIT`. `GOBACK RETURNING value` now
+lowers to a typed Compact circuit return. The lowerer rejects mixed
+value-return / empty-exit paths and mismatched value-return types with
+`MIDNIGHT-GOBACK-001`, so a non-empty-return entry circuit must either
+return a value or reject on every path.
 Compact generation renders repeated local CABOL assignments as SSA-style
 `const` bindings because Compact locals are immutable. Privacy-flow
 checks cover missing ledger disclosure, witness-tainted `DISPLAY`, and
@@ -159,11 +161,10 @@ reserved until explicit bytes-to-field conversion semantics exist.
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
-runtime/list/asset `INSPECT`, `GOBACK RETURNING`, dynamic `STRING`
-delimiter operands and dynamic/non-static pointer forms, runtime or
-non-exact `UNSTRING`, per-element or dynamic table-value array modeling
-for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with non-static
-exit control.
+runtime/list/asset `INSPECT`, dynamic `STRING` delimiter operands and
+dynamic/non-static pointer forms, runtime or non-exact `UNSTRING`,
+per-element or dynamic table-value array modeling for `SEARCH`, and
+nested or dynamic-loop `EXIT PERFORM` with non-static exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 

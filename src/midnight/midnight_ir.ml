@@ -83,12 +83,18 @@ type statement =
       message : expression;
       loc : loc;
     }
+  | Return of {
+      value : expression;
+      value_type : string;
+      loc : loc;
+    }
   | ExitCircuit of loc
 
 type circuit = {
   source_name : identifier;
   compact_name : string;
   public_args : declaration list;
+  return_type : string;
   body : statement list;
   loc : loc;
 }
@@ -206,6 +212,14 @@ let rec statement_to_yojson = function
           ("message", expression_to_yojson message);
           ("location", loc_to_yojson loc);
         ]
+  | Return { value; value_type; loc } ->
+      `Assoc
+        [
+          ("kind", `String "return");
+          ("value", expression_to_yojson value);
+          ("return_type", `String value_type);
+          ("location", loc_to_yojson loc);
+        ]
   | ExitCircuit loc ->
       `Assoc [ ("kind", `String "exit_circuit"); ("location", loc_to_yojson loc) ]
 
@@ -227,6 +241,7 @@ let circuit_to_yojson (c : circuit) =
       ("source_name", `String c.source_name);
       ("compact_name", `String c.compact_name);
       ("public_args", `List (List.map declaration_to_yojson c.public_args));
+      ("return_type", `String c.return_type);
       ("body", `List (List.map statement_to_yojson c.body));
       ("location", loc_to_yojson c.loc);
     ]
@@ -601,6 +616,27 @@ let rec compact_of_operand declarations = function
       else
         Printf.sprintf "%s(%s)" (compact_name_of_identifier fname)
           (String.concat ", " compact_args)
+
+let compact_type_of_operand declarations = function
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ as op -> (
+      match decl_of_operand declarations op with
+      | Some d -> d.value_type.compact_type
+      | None -> "Field")
+  | OpLiteral lit -> Printf.sprintf "Bytes<%d>" (String.length lit)
+  | OpInteger _ -> "Uint<64>"
+  | OpBool _ -> "Boolean"
+  | OpFunctionCall (fname, _args) ->
+      let normalized =
+        String.uppercase_ascii fname |> String.map (function '_' -> '-' | ch -> ch)
+      in
+      if String.equal normalized "PERSISTENT-HASH" then "Bytes<32>"
+      else
+        match normalized with
+        | "DATA-CONSTR-TAG" | "DATA-CONSTR-FIELD-INT" -> "Uint<64>"
+        | "DATA-CONSTR-FIELD-BYTES" -> "Bytes<32>"
+        | "DATA-CONSTR-FIELD-DATA" -> "Field"
+        | _ -> "Field"
 
 let expression_of_operand declarations op =
   expression
@@ -1025,7 +1061,19 @@ let display_privacy_diagnostic loc op =
 
 let goback_returning_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-GOBACK-001"
-    "GOBACK RETURNING is not supported for MIDNIGHT-ZKIR-V1 entry circuits yet; use bare GOBACK or EXIT-CIRCUIT for [] completion."
+    "GOBACK RETURNING circuits must return a value on every non-rejecting path and must not mix value returns with [] exits."
+
+let goback_return_type_diagnostic loc expected actual =
+  diagnostic Error loc "MIDNIGHT-GOBACK-001"
+    (Printf.sprintf
+       "GOBACK RETURNING type mismatch: this entry circuit already returns %s, but this path returns %s."
+       expected actual)
+
+let goback_empty_exit_diagnostic loc expected =
+  diagnostic Error loc "MIDNIGHT-GOBACK-001"
+    (Printf.sprintf
+       "This entry circuit returns %s through GOBACK RETURNING, so bare GOBACK, ACCEPT, and EXIT-CIRCUIT cannot be used on another path."
+       expected)
 
 let perform_missing_paragraph_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-PERFORM-001"
@@ -1251,7 +1299,7 @@ let rec statement_writes_ledger declarations = function
   | If { then_body; else_body; _ } ->
       List.exists (statement_writes_ledger declarations) then_body
       || List.exists (statement_writes_ledger declarations) else_body
-  | Reject _ | HostCall _ | Display _ | ExitCircuit _ -> false
+  | Reject _ | HostCall _ | Display _ | Return _ | ExitCircuit _ -> false
 
 let private_control_diagnostics declarations loc condition_private lowered =
   if condition_private && List.exists (statement_writes_ledger declarations) lowered
@@ -2737,7 +2785,16 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | ValidateStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "VALIDATE" ])
   | AssertStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "ASSERT" ])
   | GobackStmt None -> ([ ExitCircuit stmt.loc ], [])
-  | GobackStmt (Some _value) -> ([], [ goback_returning_diagnostic stmt.loc ])
+  | GobackStmt (Some value) ->
+      ( [
+          Return
+            {
+              value = expression_of_operand declarations value;
+              value_type = compact_type_of_operand declarations value;
+              loc = stmt.loc;
+            };
+        ],
+        validate_operand_intrinsics stmt.loc value )
   | StringStmt string_stmt ->
       lower_string_statement env declarations stmt.loc string_stmt
   | UnstringStmt unstring_stmt ->
@@ -3546,6 +3603,65 @@ let missing_entry_argument_diagnostic loc entry_name name =
        "ENTRY-POINT %s USING argument %s was not found in LINKAGE SECTION."
        entry_name name)
 
+type return_summary = {
+  value_returns : (string * loc) list;
+  empty_returns : loc list;
+  guaranteed_terminal : bool;
+}
+
+let empty_return_summary =
+  { value_returns = []; empty_returns = []; guaranteed_terminal = false }
+
+let merge_return_summaries summaries guaranteed_terminal =
+  {
+    value_returns =
+      List.concat_map (fun s -> s.value_returns) summaries;
+    empty_returns = List.concat_map (fun s -> s.empty_returns) summaries;
+    guaranteed_terminal;
+  }
+
+let rec summarize_statement_returns = function
+  | Return { value_type; loc; _ } ->
+      { value_returns = [ (value_type, loc) ]; empty_returns = []; guaranteed_terminal = true }
+  | ExitCircuit loc ->
+      { value_returns = []; empty_returns = [ loc ]; guaranteed_terminal = true }
+  | If { then_body; else_body; _ } ->
+      let then_summary = summarize_body_returns then_body in
+      let else_summary = summarize_body_returns else_body in
+      merge_return_summaries [ then_summary; else_summary ]
+        (then_summary.guaranteed_terminal && else_summary.guaranteed_terminal)
+  | Reject _ -> { empty_return_summary with guaranteed_terminal = true }
+  | Assign _ | HostCall _ | Display _ ->
+      empty_return_summary
+
+and summarize_body_returns body =
+  let summaries = List.map summarize_statement_returns body in
+  let guaranteed_terminal =
+    List.exists (fun summary -> summary.guaranteed_terminal) summaries
+  in
+  merge_return_summaries summaries guaranteed_terminal
+
+let return_type_for_body loc body =
+  let summary = summarize_body_returns body in
+  match summary.value_returns with
+  | [] -> ("[]", [])
+  | (expected, _first_loc) :: rest ->
+      let type_diags =
+        rest
+        |> List.filter_map (fun (actual, actual_loc) ->
+             if String.equal expected actual then None
+             else Some (goback_return_type_diagnostic actual_loc expected actual))
+      in
+      let empty_diags =
+        summary.empty_returns
+        |> List.map (fun empty_loc -> goback_empty_exit_diagnostic empty_loc expected)
+      in
+      let fallthrough_diags =
+        if summary.guaranteed_terminal then []
+        else [ goback_returning_diagnostic loc ]
+      in
+      (expected, type_diags @ empty_diags @ fallthrough_diags)
+
 let lookup_entry_argument declarations loc entry_name name =
   match find_decl declarations name with
   | Some d -> (d, [])
@@ -3567,6 +3683,7 @@ let lower_entry declarations conditions paragraphs occurs_bindings entry =
     lower_statements env declarations conditions paragraphs []
       (List.concat entry.node.entry_sentences)
   in
+  let return_type, return_diagnostics = return_type_for_body entry.loc body in
   let public_args, arg_diagnostics =
     entry.node.entry_using
     |> List.map (lookup_entry_argument declarations entry.loc entry.node.entry_name)
@@ -3576,10 +3693,11 @@ let lower_entry declarations conditions paragraphs occurs_bindings entry =
       source_name = entry.node.entry_name;
       compact_name = compact_name_of_identifier entry.node.entry_name;
       public_args;
+      return_type;
       body;
       loc = entry.loc;
     },
-    List.concat arg_diagnostics @ diagnostics )
+    List.concat arg_diagnostics @ diagnostics @ return_diagnostics )
 
 let type_of_expression declarations expr =
   match find_decl_by_compact declarations expr.compact with
@@ -3599,7 +3717,7 @@ let rec host_calls_of_statement = function
   | If { then_body; else_body; _ } ->
       List.concat_map host_calls_of_statement then_body
       @ List.concat_map host_calls_of_statement else_body
-  | Assign _ | Reject _ | Display _ | ExitCircuit _ -> []
+  | Assign _ | Reject _ | Display _ | Return _ | ExitCircuit _ -> []
 
 let validate_witness_signatures declarations circuits =
   let seen = Hashtbl.create 16 in
