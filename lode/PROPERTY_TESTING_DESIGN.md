@@ -74,8 +74,9 @@ category instead of "repairing" the source into a positive example.
 
 Fixed-width target-boundary failures have the same rule. An overwide
 entry-point argument or witness value under `MIDNIGHT-ZKIR-V1` is a
-local circuit-input/proof-setup diagnostic, not a contract rejection.
-The generator must keep the overwide value intact until the adapter
+local ZK circuit generation error, reported more specifically as a
+circuit-input or proof-setup diagnostic, not a contract rejection. The
+generator must keep the overwide value intact until the adapter
 classifies it, and the minimized failing case should shrink only to the
 shortest still-overwide value.
 
@@ -844,6 +845,9 @@ For generated properties:
 - `MOVE source TO fixed-width-target`, including `MOVE ... WITH
   DISCLOSURE`, is modeled as a checked assignment, not a truncating
   COBOL move.
+- a property that expects an overwide boundary value to fail must use
+  `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` or the relevant local
+  diagnostic, not `EXPECT REJECTS`.
 
 Properties must not express this as contract logic. A value rejected by
 the input adapter has not reached `PROCEDURE DIVISION`, so

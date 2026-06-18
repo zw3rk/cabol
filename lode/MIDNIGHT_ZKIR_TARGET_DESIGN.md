@@ -96,15 +96,25 @@ fix-it diagnostics should converge on the same spellings:
   `DISCLOSE source TO target` as the accepted alias. The reversed
   `DISCLOSE target FROM source` form is invalid.
 - Fixed-width failures are checked failures. A 100-byte argument for
-  `PIC X(64)` fails locally during input/proof setup with a size
-  diagnostic such as `MIDNIGHT-SIZE-001`; the compiler and harness must
-  not first truncate it to 64 bytes and must not report it as an
-  on-chain rejection.
+  `PIC X(64)` fails locally during ZK circuit-input/circuit-generation
+  setup with a size diagnostic such as `MIDNIGHT-SIZE-001`; the
+  compiler and harness must not first truncate it to 64 bytes and must
+  not report it as an on-chain rejection.
 
 These rules are intentionally stricter than classic COBOL where a
 silent move truncation might be expected. At a ZK boundary, truncation
 changes the statement being proven, so the failure phase is part of the
 source semantics.
+
+Failure-phase vocabulary is therefore normative:
+
+- parser, validation, and static size failures are compile diagnostics;
+- malformed scenario inputs and bad witness shapes are local ZK circuit
+  generation errors;
+- `REJECT-TRANSACTION` is contract logic reached during circuit
+  execution;
+- on-chain verifier rejection is reserved for public proof or public
+  input verification failure after artifact generation.
 
 Normative bulletin-board style:
 
