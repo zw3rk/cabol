@@ -288,6 +288,8 @@ Invalid generators should deliberately produce:
 - byte-vector and field-element sugar conflated in the same
   declaration, including fixtures that falsely expand
   `OCTET-VECTOR LENGTH N` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`;
+- misspelled sugar such as `OCTET-ECTOR LENGTH N`, which may receive a
+  parser suggestion but must not be accepted as another alias;
 - `STRING` width mismatches, non-byte sources, direct ledger targets,
   unknown-width delimiter scans, runtime delimiter combinations that
   cannot exactly fill the target when no `STRING POINTER` is present,
@@ -361,6 +363,35 @@ Design rules:
   circuit-input generation diagnostics before contract execution;
 - `FUNCTION` calls in `EXPECT` clauses must be deterministic and
   side-effect free.
+
+Illustrative Midnight property shape:
+
+```cobol
+       PROPERTY POST-DISCLOSES-AUTHOR-COMMITMENT.
+           GENERATE SK AS OCTET-VECTOR LENGTH 32.
+           GENERATE MSG AS PIC X(64).
+           INITIAL LEDGER BOARD-STATUS FROM VALUE 0.
+           WITNESS SECRET-KEY FROM SK.
+           RUN ENTRY-POINT POST-MESSAGE USING MSG.
+           EXPECT ACCEPTS.
+           EXPECT LEDGER AUTHOR-PUBLIC-KEY
+               EQUAL TO FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK).
+       END-PROPERTY.
+
+       PROPERTY POST-FAILS-OVERWIDE-MESSAGE-INPUT.
+           GENERATE SK AS OCTET-VECTOR LENGTH 32.
+           GENERATE MSG AS PIC X(65).
+           INITIAL LEDGER BOARD-STATUS FROM VALUE 0.
+           WITNESS SECRET-KEY FROM SK.
+           RUN ENTRY-POINT POST-MESSAGE USING MSG.
+           EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001".
+       END-PROPERTY.
+```
+
+The second property intentionally does not use `EXPECT REJECTS`. A
+message wider than `PASSING-MESSAGE PIC X(64)` is rejected by the local
+entry-point input adapter before the CABOL procedure runs, so no
+`REJECT-TRANSACTION` branch is involved.
 
 ## Intrinsics and Calls
 
@@ -609,7 +640,8 @@ For generated properties:
 - an invalid-profile generated runtime input may deliberately be wider
   than its declared entry-point field, but it must be preserved as an
   overwide value and classified as a local input/circuit-generation
-  diagnostic, never silently truncated by the generator;
+  diagnostic, never silently truncated by the generator and never
+  reclassified as a contract rejection;
 - for `MIDNIGHT-ZKIR-V1`, an external entry-point argument or witness
   wider than the declared field is a local circuit-input generation
   error before proof construction;

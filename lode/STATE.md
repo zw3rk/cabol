@@ -248,7 +248,12 @@ Fixed-width handling treats overwide inputs as local
 compile/input/proof-setup errors, not classic COBOL truncation and not
 on-chain verifier rejections; an overwide `PIC X(64)` entry-point
 argument must fail before proof construction, not enter contract logic
-as a truncated value. Midnight storage declarations are read as `PIC`
+as a truncated value or a contract-level `REJECT-TRANSACTION`.
+`FUNCTION PERSISTENT-HASH(...)` is an ordinary COBOL-85-style
+intrinsic expression in contracts and property expectations; the
+string-named `CALL "PERSISTENT-HASH"` sketch form remains a negative
+test input with a fix-it diagnostic.
+Midnight storage declarations are read as `PIC`
 shape plus `USAGE` interpretation. `OCTET-VECTOR LENGTH N` is exact
 byte-vector sugar for `PIC X(N) USAGE IS OCTET-VECTOR` and does not
 desugar to `PIC 9(78)`. `ZK-FIELD-ELEMENT` and

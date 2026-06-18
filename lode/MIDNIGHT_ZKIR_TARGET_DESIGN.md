@@ -23,7 +23,11 @@ inconsistencies:
   `PLUTUS-UPLC-V3`: UPLC already names Untyped Plutus Core, while
   `CARDANO` names the host ledger and V3 script-context semantics.
 - Deterministic circuit operations such as `PERSISTENT-HASH` are
-  COBOL-85 style intrinsic `FUNCTION`s, not string-named `CALL`s.
+  COBOL-85 style intrinsic `FUNCTION`s, not string-named `CALL`s. This
+  is a grammar decision, not just a style preference: a deterministic
+  circuit computation is an expression and may appear anywhere an
+  expression is valid, including `MOVE`, `COMPUTE`, `IF`, and property
+  `EXPECT` clauses.
 - PIC/USAGE remains the canonical type layer. Convenience forms such as
   `OCTET-VECTOR LENGTH 32` and `ZK-FIELD-ELEMENT` are syntax sugar that
   expands before type checking.
@@ -36,6 +40,8 @@ inconsistencies:
   scalars or scalars as bytes.
 - `OCTET-VECTOR LENGTH 32` is a fixed byte vector. It must not desugar
   to `PIC 9(78)` or otherwise become a field element by accident.
+  Misspellings such as `OCTET-ECTOR` should be parser errors with a
+  fuzzy suggestion, not additional compatibility spellings.
 - `ZK-FIELD-ELEMENT` is scalar-field sugar for
   `PIC 9(78) USAGE IS COMPUTATIONAL-X`. As a `USAGE` spelling after an
   explicit numeric `PIC`, it is an alias for `COMPUTATIONAL-X`; it is
@@ -50,7 +56,8 @@ inconsistencies:
   Oversized literals, entry-point arguments, and witness values fail
   with diagnostics before proof construction. For a Midnight entry
   point, this is a local ZK circuit-input/proof-generation error, not
-  an on-chain rejection.
+  an on-chain rejection and not a contract-level
+  `REJECT-TRANSACTION`.
 
 Normative bulletin-board style:
 
@@ -110,10 +117,11 @@ The design review resolved the draft inconsistencies as follows:
 | `CALL "PERSISTENT-HASH" ... RETURNING DERIVED-KEY` vs `FUNCTION PERSISTENT-HASH(...)` | Use `FUNCTION PERSISTENT-HASH(...)` everywhere. It is a deterministic intrinsic in the COBOL-85 sense. `CALL` remains for witness callbacks and host/context operations. |
 | `PIC X(32)` vs `PIC 9(78) USAGE IS COMPUTATIONAL-X` for a secret key | Pick the type from the value semantics. The bulletin-board secret key is a hash preimage, so it is bytes: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Use `PIC 9(78) USAGE IS COMPUTATIONAL-X` only for scalar-field arithmetic values. This is not cosmetic: it changes accepted inputs, generated values, shrinking, and exact-size checks. |
 | `OCTET-VECTOR LENGTH 32` as shorthand for `PIC 9(78)` | Reject this shorthand. `OCTET-VECTOR LENGTH 32` expands to `PIC X(32) USAGE IS OCTET-VECTOR`. Only `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
+| `OCTET-ECTOR LENGTH 32` | Treat as a spelling error. The parser may suggest `OCTET-VECTOR`, but must not silently accept another sugar name. |
 | `USAGE IS ZK-FIELD-ELEMENT` | Allow it only as scalar-field sugar equivalent to `USAGE IS COMPUTATIONAL-X` on a numeric field. Standalone `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
 | `OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` | Reserve/reject in v1. It attempts to declare both byte transport and scalar arithmetic without an explicit conversion. |
 | `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | Reject. Use `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` or alias `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE`. |
-| 100-byte input passed to `PIC X(64)` | Local circuit-input/proof-generation error, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, and no on-chain rejection. |
+| 100-byte input passed to `PIC X(64)` | Local circuit-input/proof-generation error, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, no contract-level `REJECT-TRANSACTION`, and no on-chain rejection. |
 
 These rows are normative for examples in this document: if an old form
 appears later, it must be in a rejected-example block or an invalid-test
@@ -518,6 +526,12 @@ EXPECT LEDGER AUTHOR-PUBLIC-KEY
     EQUAL TO FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK).
 ```
 
+Because `FUNCTION PERSISTENT-HASH(...)` is an expression, it can also
+be used directly in comparisons and conditions without an intermediate
+temporary when the surrounding statement allows an expression. A
+temporary is still often clearer when the value is later disclosed or
+referenced more than once.
+
 This form is therefore invalid under `MIDNIGHT-ZKIR-V1`:
 
 ```cobol
@@ -753,6 +767,15 @@ execution starts, contract code cannot handle this case with
 `REJECT-TRANSACTION`; properties should assert
 `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` rather than
 `EXPECT REJECTS`.
+
+The distinction is intentional:
+
+- `REJECT-TRANSACTION` describes a contract decision reached during
+  circuit execution, such as "board already occupied" or "not the
+  author".
+- `MIDNIGHT-SIZE-001` describes an invalid scenario or proof input. The
+  circuit is not run, so no branch in the CABOL procedure can catch or
+  convert it into a structured transaction rejection.
 
 ## Backend Architecture
 
