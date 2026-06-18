@@ -2803,6 +2803,156 @@ END CONTRACT STRING-RUNTIME-DELIMITER-MULTI-SOURCE-IMPOSSIBLE.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
 
+let test_midnight_string_runtime_delimiter_static_pointer_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-RUNTIME-DELIMITER-STATIC-POINTER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(5) VALUE "WXYZQ".
+01 PTR PIC 9 VALUE 3.
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM.
+    STRING SOURCE-VALUE DELIMITED BY DELIM
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-RUNTIME-DELIMITER-STATIC-POINTER.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"string_runtime_delimiter_static_pointer.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime delimiter with static STRING POINTER should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static pointer delimiter required position is checked"
+    "slice<1>(source_value, 2) == delim"
+    compact;
+  assert_contains "static pointer runtime delimiter preserves target edges"
+    "Bytes[...slice<2>(joined, 0), ...slice<2>(source_value, 0), ...slice<1>(joined, 4)]"
+    compact;
+  assert_contains "static pointer runtime delimiter can advance by selected width"
+    "? 5"
+    compact
+
+let test_midnight_string_runtime_delimiter_runtime_pointer_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-RUNTIME-DELIMITER-RUNTIME-POINTER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(5) VALUE "WXYZQ".
+01 PTR PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 DELIM PIC X(1).
+    05 INPUT-PTR PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM INPUT-PTR.
+    MOVE INPUT-PTR TO PTR.
+    STRING SOURCE-VALUE DELIMITED BY DELIM
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-RUNTIME-DELIMITER-RUNTIME-POINTER.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"string_runtime_delimiter_runtime_pointer.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "runtime delimiter with runtime STRING POINTER should not diagnose"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "runtime pointer assignment lowers"
+    "const ptr__1: Uint<64> = input_ptr;" compact;
+  assert_contains "runtime pointer delimiter case checks source"
+    "slice<1>(source_value, 2) == delim"
+    compact;
+  assert_contains "runtime pointer delimiter case checks pointer"
+    "ptr__1 == 3"
+    compact;
+  assert_contains "runtime pointer delimiter preserves target edges"
+    "Bytes[...slice<2>(joined, 0), ...slice<2>(source_value, 0), ...slice<1>(joined, 4)]"
+    compact;
+  assert_contains "runtime pointer range guard rejects"
+    "assert(false, \"STRING-POINTER-RANGE: STRING POINTER PTR must fit the selected runtime delimiter width\");"
+    compact;
+  assert_contains "runtime pointer advances by selected width"
+    "(ptr__1 + 2)"
+    compact
+
+let test_midnight_string_runtime_delimiter_pointer_uninitialized_target_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-RUNTIME-DELIMITER-POINTER-UNINIT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(5).
+01 PTR PIC 9 VALUE 3.
+
+LINKAGE SECTION.
+01 INPUTS.
+    05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM.
+    STRING SOURCE-VALUE DELIMITED BY DELIM
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    EXIT-CIRCUIT.
+
+END CONTRACT STRING-RUNTIME-DELIMITER-POINTER-UNINIT.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"string_runtime_delimiter_pointer_uninit.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
+
 let test_midnight_string_runtime_delimiter_impossible_width_is_diagnostic _ =
   let source =
     {|
@@ -5574,6 +5724,12 @@ let suite =
          >:: test_midnight_string_runtime_delimiter_multi_source_lowers;
          "string runtime delimiter multi-source impossible width is diagnostic"
          >:: test_midnight_string_runtime_delimiter_multi_source_impossible_width_is_diagnostic;
+         "string runtime delimiter static pointer lowers"
+         >:: test_midnight_string_runtime_delimiter_static_pointer_lowers;
+         "string runtime delimiter runtime pointer lowers"
+         >:: test_midnight_string_runtime_delimiter_runtime_pointer_lowers;
+         "string runtime delimiter pointer uninitialized target is diagnostic"
+         >:: test_midnight_string_runtime_delimiter_pointer_uninitialized_target_is_diagnostic;
          "string runtime delimiter impossible width is diagnostic"
          >:: test_midnight_string_runtime_delimiter_impossible_width_is_diagnostic;
          "string pointer clause lowers"

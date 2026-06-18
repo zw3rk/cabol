@@ -1147,9 +1147,13 @@ Backend tests:
   position or delimiter absence before writing a fixed-width prefix
   slice, multi-source fixed-width runtime delimiter scans lower by
   enumerating finite prefix-length combinations that exactly fill the
-  target and asserting the selected delimiter positions, and delimiter
-  scans combined with `STRING POINTER`, unknown-width delimiter scans,
-  no-exact-width combinations, uninitialized-target partial runtime
+  target and asserting the selected delimiter positions, runtime
+  delimiter scans combined with `STRING POINTER` lower when every
+  candidate transfer width is fixed and pointer-safe, static pointers
+  use the known one-based start, runtime pointers emit a local range
+  assertion, and partial pointer writes preserve bytes from the current
+  local target value. Unknown-width delimiter scans, no-exact-width or
+  pointer-overflow combinations, uninitialized-target partial runtime
   pointer writes, width mismatches, non-byte sources, and direct ledger
   targets are rejected without disclosure semantics;
 - exact-width `UNSTRING` lowers exact static byte source / one static

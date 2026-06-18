@@ -2881,6 +2881,20 @@ type runtime_string_piece_option = {
   runtime_piece_full_source : bool;
 }
 
+type runtime_string_pointer_context = {
+  runtime_pointer_name : identifier;
+  runtime_pointer_decl : declaration;
+  runtime_pointer_expr : expression;
+  runtime_pointer_static_start : int option;
+}
+
+type runtime_string_pointer_case = {
+  runtime_case_condition : string;
+  runtime_case_target_expr : expression;
+  runtime_case_width : int;
+  runtime_case_needs_target : bool;
+}
+
 type string_pointer_plan = {
   pointer_name : identifier;
   pointer_next : expression;
@@ -4195,16 +4209,292 @@ let runtime_string_guard loc sources target target_width combos =
         };
     ]
 
+let runtime_string_pointer_delimiter_guard loc pointer target combos =
+  let valid =
+    combos |> List.map runtime_string_combo_condition |> or_compact
+  in
+  if String.equal valid "true" then []
+  else
+    [
+      If
+        {
+          condition =
+            expression
+              (Printf.sprintf
+                 "STRING runtime delimiter pointer-safe check for %s"
+                 target)
+              (not_compact valid);
+          then_body =
+            [
+              Reject
+                {
+                  code = "STRING-DELIMITER-RANGE";
+                  reason =
+                    Some
+                      (Printf.sprintf
+                         "STRING runtime delimiters must fit %s at POINTER %s"
+                         target pointer.runtime_pointer_name);
+                  loc;
+                };
+            ];
+          else_body = [];
+          loc;
+        };
+    ]
+
 let runtime_string_has_private_piece combos =
   List.exists
     (List.exists (fun option -> option.runtime_piece_private))
     combos
 
+let target_has_current_runtime_value env = function
+  | Some decl when decl.storage = Working ->
+      Hashtbl.mem env.assigned_values decl.compact_name
+  | _ -> false
+
+let validate_runtime_string_pointer_context env declarations loc = function
+  | None -> (None, [])
+  | Some pointer_name -> (
+      match find_decl declarations pointer_name with
+      | None ->
+          ( None,
+            [
+              string_pointer_diagnostic loc pointer_name
+                "the pointer data item is not declared";
+            ] )
+      | Some pointer_decl ->
+          let pointer_kind =
+            kind_of_compact_type pointer_decl.value_type.compact_type
+          in
+          let kind_diags =
+            match pointer_kind with
+            | KindUint -> []
+            | _ ->
+                [
+                  string_pointer_diagnostic loc pointer_name
+                    (Printf.sprintf
+                       "the pointer must be numeric, but %s has Compact type %s"
+                       pointer_decl.source_name
+                       pointer_decl.value_type.compact_type);
+                ]
+          in
+          let storage_diags =
+            match pointer_decl.storage with
+            | Working -> []
+            | _ ->
+                [
+                  string_pointer_diagnostic loc pointer_name
+                    (Printf.sprintf
+                       "the pointer must be a WORKING-STORAGE item, but %s is %s storage"
+                       pointer_decl.source_name
+                       (storage_to_string pointer_decl.storage));
+                ]
+          in
+          let static_start = static_integer_value_of_decl env pointer_decl in
+          let static_diags =
+            match static_start with
+            | Some value when value < 1 ->
+                [
+                  string_pointer_diagnostic loc pointer_name
+                    (Printf.sprintf
+                       "the pointer value must be at least 1, but is %d"
+                       value);
+                ]
+            | _ -> []
+          in
+          let diags = kind_diags @ storage_diags @ static_diags in
+          if diags <> [] then (None, diags)
+          else
+            ( Some
+                {
+                  runtime_pointer_name = pointer_name;
+                  runtime_pointer_decl = pointer_decl;
+                  runtime_pointer_expr =
+                    expression_of_operand declarations
+                      (OpIdentifier pointer_name);
+                  runtime_pointer_static_start = static_start;
+                },
+              [] ))
+
+let runtime_string_combo_width combo =
+  combo
+  |> List.fold_left
+       (fun total option -> total + option.runtime_piece_width)
+       0
+
+let runtime_string_combinations_up_to max_width options_by_source =
+  let rec loop remaining = function
+    | [] -> [ [] ]
+    | options :: rest ->
+        options
+        |> List.concat_map (fun option ->
+             if option.runtime_piece_width > remaining then []
+             else
+               loop (remaining - option.runtime_piece_width) rest
+               |> List.map (fun combo -> option :: combo))
+  in
+  loop max_width options_by_source
+
+let runtime_string_pointer_rewrite_expression target_expr target_width
+    replacement_expr replacement_width start =
+  if replacement_width = target_width && start = 1 then replacement_expr
+  else if replacement_width = 0 then target_expr
+  else
+    let offset = start - 1 in
+    let slice_piece offset width =
+      if width <= 0 then None
+      else Some (runtime_slice_expression target_expr offset width, width)
+    in
+    runtime_concat_expression
+      (Printf.sprintf "STRING POINTER %s runtime delimiter at %d"
+         target_expr.source start)
+      (List.filter_map
+         (fun x -> x)
+         [
+           slice_piece 0 offset;
+           Some (replacement_expr, replacement_width);
+           slice_piece (offset + replacement_width)
+             (target_width - offset - replacement_width);
+         ])
+
+let runtime_string_pointer_cases pointer target_expr target_width combos =
+  let case_for_start combo combo_width start =
+    let condition =
+      match pointer.runtime_pointer_static_start with
+      | Some _ -> runtime_string_combo_condition combo
+      | None ->
+          and_compact
+            [
+              runtime_string_combo_condition combo;
+              Printf.sprintf "%s == %d" pointer.runtime_pointer_expr.compact
+                start;
+            ]
+    in
+    let replacement =
+      runtime_string_combo_expression
+        (Printf.sprintf "STRING POINTER replacement for %s"
+           target_expr.source)
+        combo
+    in
+    {
+      runtime_case_condition = condition;
+      runtime_case_target_expr =
+        runtime_string_pointer_rewrite_expression target_expr target_width
+          replacement combo_width start;
+      runtime_case_width = combo_width;
+      runtime_case_needs_target =
+        not (combo_width = target_width && start = 1);
+    }
+  in
+  combos
+  |> List.concat_map (fun combo ->
+       let combo_width = runtime_string_combo_width combo in
+       let max_start = target_width - combo_width + 1 in
+       if max_start < 1 then []
+       else
+         match pointer.runtime_pointer_static_start with
+         | Some start ->
+             if start <= max_start then [ case_for_start combo combo_width start ]
+             else []
+         | None ->
+             int_range 1 max_start
+             |> List.map (case_for_start combo combo_width))
+
+let runtime_string_pointer_valid_combos pointer target_width combos =
+  combos
+  |> List.filter (fun combo ->
+       let combo_width = runtime_string_combo_width combo in
+       let max_start = target_width - combo_width + 1 in
+       max_start >= 1
+       &&
+       match pointer.runtime_pointer_static_start with
+       | Some start -> start <= max_start
+       | None -> true)
+
+let runtime_string_pointer_guard loc pointer cases =
+  match pointer.runtime_pointer_static_start with
+  | Some _ -> []
+  | None ->
+      let valid =
+        cases
+        |> List.map (fun case -> case.runtime_case_condition)
+        |> or_compact
+      in
+      if String.equal valid "true" then []
+      else
+        [
+          If
+            {
+              condition =
+                expression
+                  (Printf.sprintf "STRING POINTER %s runtime delimiter range check"
+                     pointer.runtime_pointer_name)
+                  (not_compact valid);
+              then_body =
+                [
+                  Reject
+                    {
+                      code = "STRING-POINTER-RANGE";
+                      reason =
+                        Some
+                          (Printf.sprintf
+                             "STRING POINTER %s must fit the selected runtime delimiter width"
+                             pointer.runtime_pointer_name);
+                      loc;
+                    };
+                ];
+              else_body = [];
+              loc;
+            };
+        ]
+
+let runtime_string_select_pointer_target source cases =
+  match cases with
+  | [] -> expression source "Bytes[]"
+  | [ case ] -> case.runtime_case_target_expr
+  | _ ->
+      let rec choose = function
+        | [] -> expression source "Bytes[]"
+        | [ case ] -> case.runtime_case_target_expr
+        | case :: rest ->
+            let fallback = choose rest in
+            expression source
+              (Printf.sprintf "(%s ? %s : %s)"
+                 case.runtime_case_condition
+                 case.runtime_case_target_expr.compact fallback.compact)
+      in
+      choose cases
+
+let runtime_string_pointer_next_expression pointer combos =
+  let next_for_combo combo =
+    let width = runtime_string_combo_width combo in
+    let next =
+      match pointer.runtime_pointer_static_start with
+      | Some start -> string_of_int (start + width)
+      | None ->
+          if width = 0 then pointer.runtime_pointer_expr.compact
+          else
+            Printf.sprintf "(%s + %d)"
+              pointer.runtime_pointer_expr.compact width
+    in
+    (runtime_string_combo_condition combo, next)
+  in
+  let rec choose = function
+    | [] -> pointer.runtime_pointer_expr.compact
+    | [ (_condition, next) ] -> next
+    | (condition, next) :: rest ->
+        Printf.sprintf "(%s ? %s : %s)" condition next (choose rest)
+  in
+  let compact = combos |> List.map next_for_combo |> choose in
+  expression
+    (Printf.sprintf "STRING POINTER %s next"
+       pointer.runtime_pointer_name)
+    compact
+
 let lower_runtime_string_delimiter_statement env declarations loc sources target
     string_pointer target_decl target_width target_type_diags disclosure_diags =
   if
-    string_pointer <> None
-    || not (List.exists (runtime_string_is_dynamic_delimiter env declarations) sources)
+    not (List.exists (runtime_string_is_dynamic_delimiter env declarations) sources)
   then None
   else
     let option_results =
@@ -4213,14 +4503,18 @@ let lower_runtime_string_delimiter_statement env declarations loc sources target
     let option_lists =
       option_results |> List.map fst |> collect_options
     in
+    let pointer_context, pointer_diags =
+      validate_runtime_string_pointer_context env declarations loc string_pointer
+    in
     let diagnostics =
       target_type_diags
       @ List.concat_map snd option_results
+      @ pointer_diags
       @ disclosure_diags
     in
-    match (target_width, option_lists) with
-    | _, _ when diagnostics <> [] -> Some ([], diagnostics)
-    | Some target_width, Some option_lists ->
+    match (target_width, option_lists, pointer_context) with
+    | _, _, _ when diagnostics <> [] -> Some ([], diagnostics)
+    | Some target_width, Some option_lists, None ->
         let combos =
           runtime_string_width_combinations target_width option_lists
         in
@@ -4254,12 +4548,93 @@ let lower_runtime_string_delimiter_statement env declarations loc sources target
                     };
                 ],
               [] )
+    | Some target_width, Some option_lists, Some pointer ->
+        let combos =
+          runtime_string_combinations_up_to target_width option_lists
+        in
+        let valid_combos =
+          runtime_string_pointer_valid_combos pointer target_width combos
+        in
+        let cases =
+          runtime_string_pointer_cases pointer
+            (expression_of_operand declarations (OpIdentifier target))
+            target_width valid_combos
+        in
+        if cases = [] then
+          Some
+            ( [],
+              [
+                runtime_string_delimiter_size_diagnostic loc sources target
+                  target_width;
+              ] )
+        else
+          let needs_target =
+            List.exists (fun case -> case.runtime_case_needs_target) cases
+          in
+          let target_current_diags =
+            if (not needs_target) || target_has_current_runtime_value env target_decl
+            then []
+            else
+              [
+                string_pointer_diagnostic loc
+                  pointer.runtime_pointer_name
+                  "partial runtime delimiter pointer writes require the target to have a current local byte value";
+              ]
+          in
+          if target_current_diags <> [] then Some ([], target_current_diags)
+          else
+            let output =
+              runtime_string_select_pointer_target
+                (show_string_statement sources target)
+                cases
+            in
+            let pointer_next =
+              runtime_string_pointer_next_expression pointer valid_combos
+            in
+            let source_private =
+              runtime_string_has_private_piece valid_combos
+              ||
+              (pointer.runtime_pointer_static_start = None
+              && operand_is_private env declarations
+                   (OpIdentifier pointer.runtime_pointer_name))
+              ||
+              (needs_target
+              && operand_is_private env declarations
+                   (OpIdentifier target))
+            in
+            mark_assignment_privacy env source_private target_decl;
+            let pointer_private =
+              operand_is_private env declarations
+                (OpIdentifier pointer.runtime_pointer_name)
+            in
+            mark_assignment_privacy env pointer_private
+              (Some pointer.runtime_pointer_decl);
+            Some
+              ( runtime_string_pointer_delimiter_guard loc pointer target
+                  valid_combos
+                @ runtime_string_pointer_guard loc pointer cases
+                @ [
+                    Assign
+                      {
+                        target =
+                          expression_of_operand declarations
+                            (OpIdentifier target);
+                        source = output;
+                        disclosure = false;
+                        loc;
+                      };
+                    Assign
+                      {
+                        target =
+                          expression_of_operand declarations
+                            (OpIdentifier pointer.runtime_pointer_name);
+                        source = pointer_next;
+                        disclosure = false;
+                        loc;
+                      };
+                  ],
+                [] )
     | _ -> Some ([], diagnostics)
-
-let target_has_current_runtime_value env = function
-  | Some decl when decl.storage = Working ->
-      Hashtbl.mem env.assigned_values decl.compact_name
-  | _ -> false
 
 let string_pointer_range_guard loc pointer_name pointer_expr actual_width
     max_start =
