@@ -917,6 +917,7 @@ let validate_declaration_initializers declarations =
 
 type privacy_env = {
   private_values : (string, unit) Hashtbl.t;
+  static_values : (string, string) Hashtbl.t;
   occurs_bindings : occurs_binding list;
 }
 
@@ -928,15 +929,24 @@ type paragraph_body = {
 
 let create_privacy_env declarations occurs_bindings =
   let private_values = Hashtbl.create 32 in
+  let static_values = Hashtbl.create 32 in
   declarations
   |> List.iter (fun (decl : declaration) ->
-       if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ());
-  { private_values; occurs_bindings }
+       if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ();
+       match decl.value with
+       | Some (OpLiteral lit) -> Hashtbl.replace static_values decl.compact_name lit
+       | _ -> ());
+  { private_values; static_values; occurs_bindings }
 
 let mark_private env declarations name =
   match find_decl declarations name with
-  | Some d -> Hashtbl.replace env.private_values d.compact_name ()
-  | None -> Hashtbl.replace env.private_values (compact_name_of_identifier name) ()
+  | Some d ->
+      Hashtbl.remove env.static_values d.compact_name;
+      Hashtbl.replace env.private_values d.compact_name ()
+  | None ->
+      let compact_name = compact_name_of_identifier name in
+      Hashtbl.remove env.static_values compact_name;
+      Hashtbl.replace env.private_values compact_name ()
 
 let operand_decl_is_private env (decl : declaration) =
   decl.storage = Witness || Hashtbl.mem env.private_values decl.compact_name
@@ -1103,6 +1113,12 @@ let search_occurs_diagnostic loc table_name =
     (Printf.sprintf
        "SEARCH %s under MIDNIGHT-ZKIR-V1 requires a statically known OCCURS count."
        table_name)
+
+let inspect_static_diagnostic loc message =
+  diagnostic Error loc "MIDNIGHT-INSPECT-001"
+    (Printf.sprintf
+       "INSPECT under MIDNIGHT-ZKIR-V1 currently lowers only statically known fixed-width byte values: %s."
+       message)
 
 let collect_paragraph_bodies paragraphs =
   List.map
@@ -1675,6 +1691,9 @@ let evaluate_value_is_private env declarations conditions subject value =
   | Condition cond -> condition_is_private env declarations conditions cond
 
 let mark_assignment_privacy env source_is_private target_decl =
+  Option.iter
+    (fun (d : declaration) -> Hashtbl.remove env.static_values d.compact_name)
+    target_decl;
   if source_is_private then
     match target_decl with
     | Some d when d.storage = Ledger -> ()
@@ -1808,6 +1827,113 @@ let collect_options options =
     | Some value :: rest -> loop (value :: acc) rest
   in
   loop [] options
+
+let static_literal_of_operand env declarations = function
+  | OpLiteral lit -> Some lit
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ as op -> (
+      match decl_of_operand declarations op with
+      | Some decl -> Hashtbl.find_opt env.static_values decl.compact_name
+      | None -> None)
+  | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
+
+let static_exact_bytes_of_identifier env declarations loc name =
+  match find_decl declarations name with
+  | None ->
+      ( None,
+        [
+          inspect_static_diagnostic loc
+            (Printf.sprintf "%s is not declared as a fixed-width byte field" name);
+        ] )
+  | Some decl -> (
+      match bytes_width decl.value_type.compact_type with
+      | None ->
+          ( None,
+            [
+              inspect_static_diagnostic loc
+                (Printf.sprintf "%s has Compact type %s, not Bytes<N>"
+                   decl.source_name decl.value_type.compact_type);
+            ] )
+      | Some width -> (
+          match Hashtbl.find_opt env.static_values decl.compact_name with
+          | Some lit when String.length lit = width -> (Some (decl, lit), [])
+          | Some lit ->
+              ( None,
+                [
+                  inspect_static_diagnostic loc
+                    (Printf.sprintf
+                       "%s has %d static bytes, but its declared width is %d"
+                       decl.source_name (String.length lit) width);
+                ] )
+          | None ->
+              ( None,
+                [
+                  inspect_static_diagnostic loc
+                    (Printf.sprintf "%s does not have a static byte value"
+                       decl.source_name);
+                ] )))
+
+let static_nonempty_bytes_of_operand env declarations loc op role =
+  match static_literal_of_operand env declarations op with
+  | Some lit when lit <> "" -> (Some lit, [])
+  | Some _ ->
+      ( None,
+        [
+          inspect_static_diagnostic loc
+            (role ^ " must not be an empty byte string");
+        ] )
+  | None ->
+      ( None,
+        [
+          inspect_static_diagnostic loc
+            (Printf.sprintf "%s %s is not statically known bytes" role
+               (Cabol_common.Ast_pp.show_operand op));
+        ] )
+
+let count_non_overlapping haystack needle =
+  let hay_len = String.length haystack in
+  let needle_len = String.length needle in
+  let rec loop idx count =
+    if idx + needle_len > hay_len then count
+    else if String.sub haystack idx needle_len = needle then
+      loop (idx + needle_len) (count + 1)
+    else loop (idx + 1) count
+  in
+  if needle_len = 0 then 0 else loop 0 0
+
+let replace_non_overlapping ?(first_only = false) haystack search replacement =
+  let hay_len = String.length haystack in
+  let search_len = String.length search in
+  let buf = Buffer.create hay_len in
+  let rec loop idx replaced =
+    if idx >= hay_len then ()
+    else if
+      (not (first_only && replaced))
+      && idx + search_len <= hay_len
+      && String.sub haystack idx search_len = search
+    then (
+      Buffer.add_string buf replacement;
+      loop (idx + search_len) true)
+    else (
+      Buffer.add_char buf haystack.[idx];
+      loop (idx + 1) replaced)
+  in
+  loop 0 false;
+  Buffer.contents buf
+
+let replace_leading haystack search replacement =
+  let hay_len = String.length haystack in
+  let search_len = String.length search in
+  let buf = Buffer.create hay_len in
+  let rec loop idx =
+    if idx + search_len <= hay_len && String.sub haystack idx search_len = search
+    then (
+      Buffer.add_string buf replacement;
+      loop (idx + search_len))
+    else Buffer.add_string buf (String.sub haystack idx (hay_len - idx))
+  in
+  loop 0;
+  Buffer.contents buf
 
 let show_string_source (op, delimiter) =
   let source = Cabol_common.Ast_pp.show_operand op in
@@ -2035,6 +2161,104 @@ let lower_unstring_statement env declarations loc
         List.iter (mark_assignment_privacy env false) target_decls;
         (List.rev (collect_options stmts |> Option.value ~default:[]), []))
       else ([], diagnostics)
+
+let lower_inspect_tallying env declarations loc target tallying for_what =
+  let target_static, target_diags =
+    static_exact_bytes_of_identifier env declarations loc target
+  in
+  let needle_operand, unsupported_diags =
+    match for_what with
+    | InspectIdentifier id | InspectAll id -> (Some (OpIdentifier id), [])
+    | InspectAnyAsset id ->
+        ( None,
+          [
+            inspect_static_diagnostic loc
+              (Printf.sprintf
+                 "FOR ANY ASSET OF %s requires runtime map traversal, which is not lowered yet"
+                 id);
+          ] )
+  in
+  let needle, needle_diags =
+    match needle_operand with
+    | Some op -> static_nonempty_bytes_of_operand env declarations loc op "needle"
+    | None -> (None, [])
+  in
+  let diagnostics = target_diags @ unsupported_diags @ needle_diags in
+  match (target_static, needle, diagnostics) with
+  | Some (_target_decl, haystack), Some needle, [] ->
+      let count = count_non_overlapping haystack needle in
+      let stmts, diags =
+        lower_assignment env declarations loc (OpInteger count)
+          (OpIdentifier tallying) false
+      in
+      let source_private =
+        operand_is_private env declarations (OpIdentifier target)
+        ||
+        match needle_operand with
+        | Some op -> operand_is_private env declarations op
+        | None -> false
+      in
+      if source_private then
+        mark_assignment_privacy env true
+          (decl_of_operand declarations (OpIdentifier tallying));
+      (stmts, diags)
+  | _ -> ([], diagnostics)
+
+let lower_inspect_replacing env declarations loc target replacing search replacement =
+  let target_static, target_diags =
+    static_exact_bytes_of_identifier env declarations loc target
+  in
+  let search_lit, search_diags =
+    static_nonempty_bytes_of_operand env declarations loc search "search"
+  in
+  let replacement_lit, replacement_diags =
+    static_nonempty_bytes_of_operand env declarations loc replacement
+      "replacement"
+  in
+  let width_diags =
+    match (search_lit, replacement_lit) with
+    | Some search_lit, Some replacement_lit
+      when String.length search_lit = String.length replacement_lit ->
+        []
+    | Some search_lit, Some replacement_lit ->
+        [
+          inspect_static_diagnostic loc
+            (Printf.sprintf
+               "search has %d bytes but replacement has %d bytes; MIDNIGHT-ZKIR-V1 does not silently resize fixed-width INSPECT targets"
+               (String.length search_lit)
+               (String.length replacement_lit));
+        ]
+    | _ -> []
+  in
+  let diagnostics =
+    target_diags @ search_diags @ replacement_diags @ width_diags
+  in
+  match (target_static, search_lit, replacement_lit, diagnostics) with
+  | Some (_target_decl, haystack), Some search_lit, Some replacement_lit, [] ->
+      let replaced =
+        match replacing with
+        | ReplacingAll ->
+            replace_non_overlapping haystack search_lit replacement_lit
+        | ReplacingFirst ->
+            replace_non_overlapping ~first_only:true haystack search_lit
+              replacement_lit
+        | ReplacingLeading ->
+            replace_leading haystack search_lit replacement_lit
+      in
+      let stmts, diags =
+        lower_assignment env declarations loc (OpLiteral replaced)
+          (OpIdentifier target) false
+      in
+      let source_private =
+        operand_is_private env declarations (OpIdentifier target)
+        || operand_is_private env declarations search
+        || operand_is_private env declarations replacement
+      in
+      if source_private then
+        mark_assignment_privacy env true
+          (decl_of_operand declarations (OpIdentifier target));
+      (stmts, diags)
+  | _ -> ([], diagnostics)
 
 let handler_diagnostics loc construct on_size_error not_on_size_error =
   match (on_size_error, not_on_size_error) with
@@ -2283,8 +2507,11 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         stmt.loc scrutinee arms when_other
   | MoveCorresponding (src, dest) ->
       lower_move_corresponding env declarations stmt.loc src dest
-  | InspectStmt _ -> ([], [ unsupported stmt.loc "INSPECT" ])
-  | InspectReplacingStmt _ -> ([], [ unsupported stmt.loc "INSPECT REPLACING" ])
+  | InspectStmt { target; tallying; for_what } ->
+      lower_inspect_tallying env declarations stmt.loc target tallying for_what
+  | InspectReplacingStmt { target; replacing; search; replacement } ->
+      lower_inspect_replacing env declarations stmt.loc target replacing search
+        replacement
   | ValidateStmt _ -> ([], [ unsupported stmt.loc "VALIDATE" ])
   | AssertStmt _ -> ([], [ unsupported stmt.loc "ASSERT" ])
   | GobackStmt None -> ([ ExitCircuit stmt.loc ], [])

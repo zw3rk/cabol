@@ -1581,6 +1581,135 @@ END CONTRACT HASH-CALL-IDENTIFIER.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
 
+let test_midnight_static_inspect_tallying_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STATIC-INSPECT-TALLYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TEXT-DATA PIC X(5) VALUE "ABABA".
+01 NEEDLE    PIC X    VALUE "A".
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    INSPECT TEXT-DATA TALLYING CHAR-COUNT FOR ALL NEEDLE.
+    MOVE CHAR-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT STATIC-INSPECT-TALLYING.
+|}
+  in
+  let program = parse_source ~filename:"static_inspect_tallying.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static INSPECT TALLYING should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static tally count"
+    "const char_count__1: Uint<64> = 3;" compact;
+  assert_contains "tally disclosure"
+    "out_count = disclose(char_count__1);" compact
+
+let test_midnight_static_inspect_replacing_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STATIC-INSPECT-REPLACING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TEXT-DATA PIC X(5) VALUE "ABABA".
+
+LEDGER-STORAGE SECTION.
+01 OUT-TEXT PIC X(5) VALUE SPACES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    INSPECT TEXT-DATA REPLACING ALL "A" BY "X".
+    MOVE TEXT-DATA TO OUT-TEXT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT STATIC-INSPECT-REPLACING.
+|}
+  in
+  let program = parse_source ~filename:"static_inspect_replacing.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "static INSPECT REPLACING should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "static replacing result"
+    "const text_data__1: Bytes<5> = pad(5, \"XBXBX\");" compact;
+  assert_contains "replacing disclosure"
+    "out_text = disclose(text_data__1);" compact
+
+let test_midnight_inspect_after_mutation_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-AFTER-MUTATION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TEXT-DATA PIC X(5) VALUE "ABABA".
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE "BBBBB" TO TEXT-DATA.
+    INSPECT TEXT-DATA REPLACING ALL "B" BY "C".
+    EXIT-CIRCUIT.
+
+END CONTRACT INSPECT-AFTER-MUTATION.
+|}
+  in
+  let program = parse_source ~filename:"inspect_after_mutation.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-INSPECT-001" ir.diagnostics
+
+let test_midnight_inspect_replacing_width_change_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-REPLACING-WIDTH-CHANGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TEXT-DATA PIC X(5) VALUE "ABABA".
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    INSPECT TEXT-DATA REPLACING ALL "A" BY "XX".
+    EXIT-CIRCUIT.
+
+END CONTRACT INSPECT-REPLACING-WIDTH-CHANGE.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_replacing_width_change.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-INSPECT-001" ir.diagnostics
+
 let test_midnight_string_exact_width_lowers _ =
   let source =
     {|
@@ -2712,6 +2841,14 @@ let suite =
          >:: test_midnight_persistent_hash_call_literal_is_diagnostic;
          "persistent hash call identifier is diagnostic"
          >:: test_midnight_persistent_hash_call_identifier_is_diagnostic;
+         "static inspect tallying lowers"
+         >:: test_midnight_static_inspect_tallying_lowers;
+         "static inspect replacing lowers"
+         >:: test_midnight_static_inspect_replacing_lowers;
+         "inspect after mutation is diagnostic"
+         >:: test_midnight_inspect_after_mutation_is_diagnostic;
+         "inspect replacing width change is diagnostic"
+         >:: test_midnight_inspect_replacing_width_change_is_diagnostic;
          "string exact width lowers" >:: test_midnight_string_exact_width_lowers;
          "string literal delimiter lowers"
          >:: test_midnight_string_literal_delimiter_lowers;

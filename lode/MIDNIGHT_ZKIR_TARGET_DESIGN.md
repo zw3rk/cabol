@@ -607,6 +607,9 @@ Required IR concepts:
   the resulting prefix width is known at compile time;
 - exact-width `UNSTRING` literal source / one literal delimiter forms
   where all split pieces and target widths are known at compile time;
+- static fixed-byte `INSPECT TALLYING` and `INSPECT REPLACING` forms
+  where target, needle/search, and replacement values are known at
+  compile time and replacement preserves width;
 - statically counted `SEARCH` / `SEARCH ALL` control-flow unrolling
   for `OCCURS` tables;
 - `EVALUATE MATCHING` constructor-tag dispatch plus arm field binding
@@ -852,6 +855,10 @@ Backend tests:
   forms into local byte assignments, and rejects runtime scans, target
   count mismatches, width mismatches, non-byte targets, and direct
   ledger targets without disclosure semantics;
+- static fixed-byte `INSPECT TALLYING` lowers to a checked counter
+  assignment, static fixed-byte `INSPECT REPLACING` lowers to a checked
+  byte assignment, and runtime/list/asset INSPECT forms remain
+  diagnostics;
 - statically counted `SEARCH` and `SEARCH ALL` lower to nested `if`
   chains, bind the explicit `VARYING` index or the table's `INDEXED BY`
   name at each one-based position, run `AT END` only after all positions

@@ -99,6 +99,13 @@ result width statically; runtime delimiter scans remain diagnostics.
 `UNSTRING` lowers the same conservative static subset: literal source,
 one non-empty literal delimiter, exact target count, and exact
 fixed-byte target widths.
+`INSPECT` now lowers a conservative static fixed-byte subset:
+`INSPECT target TALLYING counter FOR [ALL] needle` counts
+non-overlapping occurrences when both target and needle are statically
+known exact-width bytes, and `INSPECT target REPLACING
+ALL/FIRST/LEADING search BY replacement` rewrites the target when all
+byte values are statically known and the search/replacement widths
+match.
 `SEARCH` and `SEARCH ALL` lower to nested Compact `if` chains when the
 searched table has a statically known `OCCURS` count; the generated
 control flow binds the explicit `VARYING` index or the table's
@@ -132,10 +139,11 @@ reserved until explicit bytes-to-field conversion semantics exist.
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: dynamic/non-static `PERFORM VARYING`,
 dynamic/non-static `PERFORM UNTIL`, map `PERFORM VARYING ... IN`,
-`INSPECT`, Cardano `VALIDATE` / `ASSERT`, `GOBACK RETURNING`, runtime
-`STRING` delimiter operands and pointer forms, runtime or non-exact
-`UNSTRING`, full table-value array modeling for `SEARCH`, and nested or
-dynamic-loop `EXIT PERFORM` with non-static exit control.
+runtime/list/asset `INSPECT`, Cardano `VALIDATE` / `ASSERT`,
+`GOBACK RETURNING`, runtime `STRING` delimiter operands and pointer
+forms, runtime or non-exact `UNSTRING`, full table-value array modeling
+for `SEARCH`, and nested or dynamic-loop `EXIT PERFORM` with non-static
+exit control.
 `STRING` pointer clauses are accepted by the frontend and reported by
 the Midnight lowerer as `MIDNIGHT-STRING-003` until pointer semantics
 are implemented.
