@@ -7197,6 +7197,106 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-UNINITIALIZED-COUNTER.
     "INSPECT TALLYING counter CHAR-COUNT needs a current local value"
     messages
 
+let test_midnight_perform_varying_dynamic_inspect_replacing_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-INSPECT-REPLACING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TEXT-DATA PIC X(5) VALUE "ABABA".
+01 SEARCH-BYTE PIC X VALUE "B".
+01 REPLACEMENT-BYTE PIC X VALUE "C".
+
+LEDGER-STORAGE SECTION.
+01 OUT-TEXT PIC X(5) VALUE SPACES.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        INSPECT TEXT-DATA REPLACING ALL SEARCH-BYTE BY REPLACEMENT-BYTE
+    END-PERFORM.
+    MOVE TEXT-DATA TO OUT-TEXT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-REPLACING.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_inspect_replacing.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING INSPECT REPLACING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic INSPECT REPLACING is active-guarded"
+    "const text_data__1: Bytes<5> = (__perform_active_1 ?" compact;
+  assert_contains "dynamic INSPECT REPLACING checks bounded slice"
+    "slice<1>(text_data, 0) == search_byte" compact;
+  assert_contains "dynamic INSPECT REPLACING disclosure uses final binding"
+    "out_text = disclose(text_data__512);" compact
+
+let test_midnight_perform_varying_dynamic_inspect_replacing_uninitialized_target_is_diagnostic
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-INSPECT-REPLACING-UNINITIALIZED.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 TEXT-DATA PIC X(5).
+01 SEARCH-BYTE PIC X VALUE "B".
+01 REPLACEMENT-BYTE PIC X VALUE "C".
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        INSPECT TEXT-DATA REPLACING ALL SEARCH-BYTE BY REPLACEMENT-BYTE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-REPLACING-UNINITIALIZED.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:
+        "perform_varying_dynamic_inspect_replacing_uninitialized.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
+  let messages =
+    ir.diagnostics
+    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
+    |> String.concat "\n"
+  in
+  assert_contains "uninitialized replacing target diagnostic explains fallback"
+    "INSPECT REPLACING target TEXT-DATA needs a current local value"
+    messages
+
 let test_midnight_perform_varying_dynamic_move_corresponding_lowers _ =
   let source =
     {|
@@ -8911,6 +9011,56 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-INSPECT-TALLYING.
   assert_contains "dynamic UNTIL INSPECT TALLYING disclosure uses final binding"
     "out_count = disclose(char_count__512);" compact
 
+let test_midnight_perform_until_dynamic_inspect_replacing_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-INSPECT-REPLACING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 TEXT-DATA PIC X(5) VALUE "AAABB".
+01 SEARCH-BYTE PIC X VALUE "A".
+01 REPLACEMENT-BYTE PIC X VALUE "Z".
+
+LEDGER-STORAGE SECTION.
+01 OUT-TEXT PIC X(5) VALUE SPACES.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM UNTIL I > LIMIT
+        INSPECT TEXT-DATA REPLACING LEADING SEARCH-BYTE BY REPLACEMENT-BYTE
+        ADD 1 TO I
+    END-PERFORM.
+    MOVE TEXT-DATA TO OUT-TEXT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-INSPECT-REPLACING.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_inspect_replacing.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL INSPECT REPLACING should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic UNTIL INSPECT REPLACING is active-guarded"
+    "const text_data__1: Bytes<5> = (__perform_active_1 ?" compact;
+  assert_contains "dynamic UNTIL INSPECT REPLACING checks bounded slice"
+    "slice<1>(text_data, 0) == search_byte" compact;
+  assert_contains "dynamic UNTIL INSPECT REPLACING disclosure uses final binding"
+    "out_text = disclose(text_data__512);" compact
+
 let test_midnight_perform_until_unsupported_body_is_diagnostic _ =
   let source =
     {|
@@ -9677,6 +9827,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_inspect_any_asset_is_diagnostic;
          "perform varying dynamic inspect uninitialized counter is diagnostic"
          >:: test_midnight_perform_varying_dynamic_inspect_uninitialized_counter_is_diagnostic;
+         "perform varying dynamic inspect replacing lowers"
+         >:: test_midnight_perform_varying_dynamic_inspect_replacing_lowers;
+         "perform varying dynamic inspect replacing uninitialized target is diagnostic"
+         >:: test_midnight_perform_varying_dynamic_inspect_replacing_uninitialized_target_is_diagnostic;
          "perform varying dynamic move corresponding lowers"
          >:: test_midnight_perform_varying_dynamic_move_corresponding_lowers;
          "perform varying dynamic if body lowers"
@@ -9743,6 +9897,8 @@ let suite =
          >:: test_midnight_perform_until_dynamic_string_lowers;
          "perform until dynamic inspect tallying lowers"
          >:: test_midnight_perform_until_dynamic_inspect_tallying_lowers;
+         "perform until dynamic inspect replacing lowers"
+         >:: test_midnight_perform_until_dynamic_inspect_replacing_lowers;
          "perform until unsupported body is diagnostic"
          >:: test_midnight_perform_until_unsupported_body_is_diagnostic;
          "perform until unroll limit is diagnostic"

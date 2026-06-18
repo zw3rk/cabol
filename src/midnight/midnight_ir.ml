@@ -2960,6 +2960,116 @@ let dynamic_loop_inspect_count_expression target_expr target_width needle_expr
        target_expr.source)
     (count_from 0)
 
+let dynamic_loop_slice_expression source_expr offset width =
+  expression
+    (Printf.sprintf "slice %d:%d of %s" offset width source_expr.source)
+    (Printf.sprintf "slice<%d>(%s, %d)" width source_expr.compact offset)
+
+let dynamic_loop_bytes_concat_expression source pieces =
+  let pieces = pieces |> List.filter (fun (_expr, width) -> width > 0) in
+  match pieces with
+  | [] -> expression source "Bytes[]"
+  | [ (expr, _width) ] -> expr
+  | _ ->
+      let compact =
+        pieces
+        |> List.map (fun (expr, _width) -> "..." ^ expr.compact)
+        |> String.concat ", "
+      in
+      expression source (Printf.sprintf "Bytes[%s]" compact)
+
+let dynamic_loop_inspect_replacement_expression replacing target_expr
+    target_width search_expr search_width replacement_expr replacement_width =
+  let slice_piece offset width =
+    if width <= 0 then None
+    else Some (dynamic_loop_slice_expression target_expr offset width, width)
+  in
+  let replacement_piece = (replacement_expr, replacement_width) in
+  let concat_opt source pieces =
+    dynamic_loop_bytes_concat_expression source
+      (List.filter_map (fun x -> x) pieces)
+  in
+  let test_at idx =
+    Printf.sprintf "(slice<%d>(%s, %d) == %s)" search_width
+      target_expr.compact idx search_expr.compact
+  in
+  let ternary source test then_expr else_expr =
+    expression source
+      (Printf.sprintf "(%s ? %s : %s)" test then_expr.compact
+         else_expr.compact)
+  in
+  let original_from idx = slice_piece idx (target_width - idx) in
+  let rec replace_all idx =
+    if idx >= target_width then None
+    else if idx + search_width > target_width then original_from idx
+    else
+      let source =
+        Printf.sprintf "INSPECT REPLACING ALL from %d in %s" idx
+          target_expr.source
+      in
+      let on_hit =
+        concat_opt source
+          [ Some replacement_piece; replace_all (idx + search_width) ]
+      in
+      let on_miss =
+        concat_opt source [ slice_piece idx 1; replace_all (idx + 1) ]
+      in
+      Some
+        ( ternary source (test_at idx) on_hit on_miss,
+          target_width - idx )
+  in
+  let rec replace_first idx =
+    if idx >= target_width then None
+    else if idx + search_width > target_width then original_from idx
+    else
+      let source =
+        Printf.sprintf "INSPECT REPLACING FIRST from %d in %s" idx
+          target_expr.source
+      in
+      let on_hit =
+        concat_opt source
+          [ Some replacement_piece; original_from (idx + search_width) ]
+      in
+      let on_miss =
+        concat_opt source [ slice_piece idx 1; replace_first (idx + 1) ]
+      in
+      Some
+        ( ternary source (test_at idx) on_hit on_miss,
+          target_width - idx )
+  in
+  let rec replace_leading idx =
+    if idx >= target_width then None
+    else if idx + search_width > target_width then original_from idx
+    else
+      let source =
+        Printf.sprintf "INSPECT REPLACING LEADING from %d in %s" idx
+          target_expr.source
+      in
+      let on_hit =
+        concat_opt source
+          [ Some replacement_piece; replace_leading (idx + search_width) ]
+      in
+      let on_miss =
+        match original_from idx with
+        | Some (expr, _width) -> expr
+        | None -> expression ("empty suffix of " ^ target_expr.source) "Bytes[]"
+      in
+      Some
+        ( ternary source (test_at idx) on_hit on_miss,
+          target_width - idx )
+  in
+  match
+    match replacing with
+    | ReplacingAll -> replace_all 0
+    | ReplacingFirst -> replace_first 0
+    | ReplacingLeading -> replace_leading 0
+  with
+  | Some (expr, _width) -> expr
+  | None ->
+      expression
+        (Printf.sprintf "empty replacement result for %s" target_expr.source)
+        "Bytes[]"
+
 let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
     active target tallying for_what =
   let target_operand = OpIdentifier target in
@@ -3070,6 +3180,124 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
       if source_private then mark_private env declarations tallying;
       dynamic_loop_conditional_assign loop_diagnostic env declarations loc
         active tallying_operand count_expr
+  | _ -> ([], diagnostics)
+
+let lower_dynamic_loop_inspect_replacing loop_diagnostic env declarations loc
+    active target replacing search replacement =
+  let target_operand = OpIdentifier target in
+  let target_decl = decl_of_operand declarations target_operand in
+  let target_fixed, target_diags =
+    match target_decl with
+    | Some decl -> (
+        match bytes_width decl.value_type.compact_type with
+        | Some width ->
+            ( Some
+                ( width,
+                  expression_of_operand_with_type declarations
+                    (Printf.sprintf "Bytes<%d>" width)
+                    target_operand ),
+              [] )
+        | None ->
+            ( None,
+              [
+                inspect_static_diagnostic loc
+                  (Printf.sprintf
+                     "INSPECT REPLACING target %s has Compact type %s, not Bytes<N>"
+                     decl.source_name decl.value_type.compact_type);
+              ] ))
+    | None ->
+        ( None,
+          [
+            inspect_static_diagnostic loc
+              (Printf.sprintf
+                 "INSPECT REPLACING target %s is not declared as a fixed-width byte field"
+                 target);
+          ] )
+  in
+  let current_target_diags =
+    match target_decl with
+    | Some decl
+      when decl.storage = Working
+           && Hashtbl.mem env.assigned_values decl.compact_name ->
+        []
+    | Some decl when decl.storage = Working ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "INSPECT REPLACING target %s needs a current local value before it can be conditionally updated in a bounded dynamic loop"
+               decl.source_name);
+        ]
+    | Some decl ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "INSPECT REPLACING target %s is %s storage, not WORKING-STORAGE"
+               decl.source_name (storage_to_string decl.storage));
+        ]
+    | None ->
+        [
+          loop_diagnostic loc
+            "INSPECT REPLACING target is not a declared WORKING-STORAGE item";
+        ]
+  in
+  let search_fixed, search_diags =
+    dynamic_loop_fixed_nonempty_bytes_operand declarations loc search "search"
+  in
+  let replacement_fixed, replacement_diags =
+    dynamic_loop_fixed_nonempty_bytes_operand declarations loc replacement
+      "replacement"
+  in
+  let intrinsic_diags =
+    validate_operand_intrinsics loc search
+    @ validate_operand_maps declarations loc search
+    @ validate_operand_intrinsics loc replacement
+    @ validate_operand_maps declarations loc replacement
+  in
+  let width_diags =
+    match (search_fixed, replacement_fixed) with
+    | Some (search_width, _), Some (replacement_width, _)
+      when search_width = replacement_width ->
+        []
+    | Some (search_width, _), Some (replacement_width, _) ->
+        [
+          inspect_static_diagnostic loc
+            (Printf.sprintf
+               "search has %d bytes but replacement has %d bytes; MIDNIGHT-ZKIR-V1 does not silently resize fixed-width INSPECT targets"
+               search_width replacement_width);
+        ]
+    | _ -> []
+  in
+  let assignment_diags =
+    match target_fixed with
+    | Some (target_width, _) ->
+        validate_assignment_kind loc target_decl (KindBytes (Some target_width))
+    | None -> []
+  in
+  let diagnostics =
+    target_diags @ current_target_diags @ search_diags @ replacement_diags
+    @ intrinsic_diags @ width_diags @ assignment_diags
+    @ disclosure_diagnostics loc target_decl false
+  in
+  match (target_fixed, search_fixed, replacement_fixed, diagnostics) with
+  | ( Some (target_width, target_expr),
+      Some (search_width, search_expr),
+      Some (replacement_width, replacement_expr),
+      [] ) ->
+      let source =
+        if search_width > target_width then target_expr
+        else
+          dynamic_loop_inspect_replacement_expression replacing target_expr
+            target_width search_expr search_width replacement_expr
+            replacement_width
+      in
+      let source_private =
+        operand_is_private env declarations target_operand
+        || operand_is_private env declarations search
+        || operand_is_private env declarations replacement
+      in
+      if source_private then mark_private env declarations target;
+      dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+        active target_operand source
   | _ -> ([], diagnostics)
 
 let dynamic_loop_overflow_check loop_name code loc active until_expr =
@@ -3523,6 +3751,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       let stmts, diags =
         lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations
           stmt.loc active target tallying for_what
+      in
+      dynamic_loop_body_result stmts diags active
+  | InspectReplacingStmt { target; replacing; search; replacement } ->
+      let stmts, diags =
+        lower_dynamic_loop_inspect_replacing loop_diagnostic env declarations
+          stmt.loc active target replacing search replacement
       in
       dynamic_loop_body_result stmts diags active
   | CallStmt c ->

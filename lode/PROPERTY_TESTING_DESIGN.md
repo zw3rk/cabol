@@ -183,7 +183,9 @@ The first generated subset should be deliberately small:
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
   a current local fallback value, fixed-byte `INSPECT TALLYING` local
   counter assignments whose counter has a current local fallback value,
-  or `REJECT-TRANSACTION` statements lowered behind active guards, plus
+  fixed-byte `INSPECT REPLACING` local byte assignments whose target has
+  a current local fallback value and whose search/replacement widths
+  match, or `REJECT-TRANSACTION` statements lowered behind active guards, plus
   public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
@@ -203,7 +205,9 @@ The first generated subset should be deliberately small:
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
   a current local fallback value, fixed-byte `INSPECT TALLYING` local
   counter assignments whose counter has a current local fallback value,
-  or
+  fixed-byte `INSPECT REPLACING` local byte assignments whose target has
+  a current local fallback value and whose search/replacement widths
+  match, or
   `REJECT-TRANSACTION` statements lowered behind active guards, plus
   public non-OCCURS `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
@@ -428,8 +432,6 @@ Invalid generators should deliberately produce:
   `INSPECT REPLACING` forms that would change target width under
   `MIDNIGHT-ZKIR-V1`, including cases that try to treat ledger
   initializers or linkage inputs as compile-time constants;
-- `INSPECT REPLACING` inside bounded dynamic loop bodies under
-  `MIDNIGHT-ZKIR-V1`;
 - `PERFORM VARYING` forms with private or non-integer runtime `FROM` /
   `BY`, private runtime `UNTIL`, unsupported dynamic-loop body effects
   beyond public runtime `IF`, ordinary `EVALUATE`, or
@@ -442,7 +444,9 @@ Invalid generators should deliberately produce:
   literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
   local fallback values, fixed-byte `INSPECT TALLYING` local counter
-  assignments with current local fallback values, active-guarded
+  assignments with current local fallback values, fixed-byte
+  `INSPECT REPLACING` local byte assignments with current local fallback
+  values and matching search/replacement widths, active-guarded
   `REJECT-TRANSACTION`, or `EXIT PERFORM`,
   private/unsupported runtime-controlled exit branches,
   or static non-termination under `MIDNIGHT-ZKIR-V1`;
@@ -457,7 +461,9 @@ Invalid generators should deliberately produce:
   literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
   local fallback values, fixed-byte `INSPECT TALLYING` local counter
-  assignments with current local fallback values, active-guarded
+  assignments with current local fallback values, fixed-byte
+  `INSPECT REPLACING` local byte assignments with current local fallback
+  values and matching search/replacement widths, active-guarded
   `REJECT-TRANSACTION`, or `EXIT PERFORM`,
   private/unsupported runtime-controlled exit branches,
   or static non-termination under `MIDNIGHT-ZKIR-V1`;
