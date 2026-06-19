@@ -1725,12 +1725,13 @@ plan/draft/wire-program for each eligible circuit to the managed Compact
 reference artifacts produced by the current Compact-backed pipeline. The
 artifact records
 `format: cabol-direct-zkir-comparison`, `rawZkirEmitted: false`, the
-plan/draft filenames, the Compact-managed backend mode, the Compact
-toolchain state, eligible and skipped circuits, per-circuit draft
-readiness, direct plan operation/expression counts, and expected
-managed reference paths with `present`, `byteLength`, `nonEmpty`,
-`contentDigest`, and `digestAlgorithm` fields. Proof-requiring circuits
-use `referenceKind: proof-zkir` and
+plan/draft/wire-program filenames, the Compact-managed backend mode, the
+Compact toolchain state, eligible and skipped circuits, per-circuit
+draft readiness, per-circuit wire-program readiness, direct plan
+operation/expression counts, direct wire-program validation, and
+expected managed reference paths with `present`, `byteLength`,
+`nonEmpty`, `contentDigest`, and `digestAlgorithm` fields.
+Proof-requiring circuits use `referenceKind: proof-zkir` and
 track `zkir/<circuit>.zkir`, `zkir/<circuit>.bzkir`, and the associated
 prover/verifier keys. Pure direct-eligible circuits use
 `referenceKind: pure-runtime` and track the generated runtime artifacts
@@ -1744,14 +1745,16 @@ current `rawZkirEmitted: false` artifact an official ZKIR emitter.
 Its top-level status is `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
-`ready-for-runtime-comparison`, or `ready-for-byte-comparison`.
+`blocked-by-wire-validation`, `ready-for-runtime-comparison`, or
+`ready-for-byte-comparison`.
 Missing managed references for pure direct-eligible circuits are not
 compile failures: before the Compact toolchain is invoked, CABOL has the
-direct plan/draft but no generated runtime reference to compare against.
-After a successful pure Compact compile, the comparison moves to
-`ready-for-runtime-comparison`; proof-byte comparison remains reserved
-for circuits that actually produce managed `.zkir` / `.bzkir` proof
-artifacts.
+direct plan/draft/wire program but no generated runtime reference to
+compare against. After a successful pure Compact compile, and only if
+the wire program reports `readyForEncoder: true`, the comparison moves
+to `ready-for-runtime-comparison`; proof-byte comparison remains
+reserved for circuits that actually produce managed `.zkir` / `.bzkir`
+proof artifacts.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public

@@ -474,6 +474,9 @@ let test_midnight_artifacts_are_written _ =
     {|"format": "cabol-direct-zkir-comparison"|} direct_comparison;
   assert_contains "direct comparison does not emit raw ZKIR"
     {|"rawZkirEmitted": false|} direct_comparison;
+  assert_contains "direct comparison links wire program artifact"
+    {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|}
+    direct_comparison;
   assert_contains "direct comparison records no eligible bulletin circuits"
     {|"status": "no-direct-eligible-circuits"|} direct_comparison;
   assert_contains "direct comparison skips ineligible bulletin circuits"
@@ -828,6 +831,15 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"status": "waiting-for-managed-runtime-reference"|} direct_comparison;
   assert_contains "direct comparison records draft readiness"
     {|"draftReady": true|} direct_comparison;
+  assert_contains "direct comparison records wire program readiness"
+    {|"wireProgramReady": true|} direct_comparison;
+  assert_contains "direct comparison links wire program artifact"
+    {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|}
+    direct_comparison;
+  assert_contains "direct comparison carries direct wire program"
+    {|"directWireProgram": {|} direct_comparison;
+  assert_contains "direct comparison carries wire validation"
+    {|"readyForEncoder": true|} direct_comparison;
   assert_contains "direct comparison records missing runtime state"
     {|"comparisonState": "waiting-for-managed-runtime-reference"|}
     direct_comparison;

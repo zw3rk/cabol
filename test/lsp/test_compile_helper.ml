@@ -323,6 +323,15 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"format": "cabol-direct-zkir-comparison"|});
     assert_bool "direct comparison records eligible circuit"
       (contains direct_zkir_comparison {|"eligibleCircuits": [ "commit" ]|});
+    assert_bool "direct comparison links wire program artifact"
+      (contains direct_zkir_comparison
+         {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|});
+    assert_bool "direct comparison records wire program readiness"
+      (contains direct_zkir_comparison {|"wireProgramReady": true|});
+    assert_bool "direct comparison carries direct wire program"
+      (contains direct_zkir_comparison {|"directWireProgram": {|});
+    assert_bool "direct comparison carries encoder readiness"
+      (contains direct_zkir_comparison {|"readyForEncoder": true|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});
     assert_bool "direct comparison waits for managed runtime reference"
