@@ -613,6 +613,80 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
           (TLet (zero_v, mk_value (VInt 0),
             scan inputs_l limit (TVar zero_v))))))
 
+let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d = fresh_var "cti_exact_ins_d" in
+  let inputs_l = fresh_var "cti_exact_ins_l" in
+  let hash_var = fresh_var "cti_exact_hash_b" in
+  let one_int = fresh_var "cti_exact_scrone" in
+
+  let rec scan current_list remaining =
+    if remaining <= 0 then mk_value (VBool true)
+    else
+      let head_in = fresh_var "cti_exact_head" in
+      let in_flds = fresh_var "cti_exact_iflds" in
+      let txout_d = fresh_var "cti_exact_txout" in
+      let to_flds = fresh_var "cti_exact_toflds" in
+      let addr_d = fresh_var "cti_exact_addr" in
+      let addr_flds = fresh_var "cti_exact_aflds" in
+      let cred_d = fresh_var "cti_exact_cred" in
+      let cred_pair = fresh_var "cti_exact_cpair" in
+      let cred_tag = fresh_var "cti_exact_ctag" in
+      let cred_flds = fresh_var "cti_exact_cflds" in
+      let actual_hash = fresh_var "cti_exact_hash" in
+      let tail_lst = fresh_var "cti_exact_tail" in
+      let matched = fresh_var "cti_exact_match" in
+      let is_empty = fresh_var "cti_exact_empty" in
+      let is_script = fresh_var "cti_exact_isscr" in
+      let hash_eq = fresh_var "cti_exact_hashe" in
+
+      let k_empty = fresh_cont "cti_exact_empk" in
+      let k_isscr = fresh_cont "cti_exact_iscr" in
+      let k_match = fresh_cont "cti_exact_mtk" in
+
+      let continue_tail =
+        bind_primop PTailList [TVar current_list] tail_lst
+          (scan tail_lst (remaining - 1))
+      in
+      let check_hash_match =
+        bind_primop PSndPair [TVar cred_pair] cred_flds
+          (bind_primop PHeadList [TVar cred_flds] actual_hash
+            (TLetCont (k_match, [hash_eq],
+              TVar hash_eq,
+              TPrimApp (PEqualsData,
+                [TVar actual_hash; TVar hash_var], k_match))))
+      in
+      let inspect_head_match =
+        bind_primop PHeadList [TVar current_list] head_in
+          (unpack_constr_fields head_in in_flds
+            (access_field_at in_flds 1 txout_d
+              (unpack_constr_fields txout_d to_flds
+                (access_field_at to_flds 0 addr_d
+                  (unpack_constr_fields addr_d addr_flds
+                    (access_field_at addr_flds 0 cred_d
+                      (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                        (bind_primop PFstPair [TVar cred_pair] cred_tag
+                          (TLetCont (k_isscr, [is_script],
+                            TIf (TVar is_script, check_hash_match,
+                                 mk_value (VBool false)),
+                            TPrimApp (PEq,
+                              [TVar cred_tag; TVar one_int],
+                              k_isscr)))))))))))
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty,
+          mk_value (VBool false),
+          TLet (matched, inspect_head_match,
+            TIf (TVar matched, continue_tail, mk_value (VBool false)))),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  TLet (hash_var, hash_data_term,
+    TLet (one_int, mk_value (VInt 1),
+      extract_txinfo_field txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        (bind_primop PUnListData [TVar inputs_d] inputs_l
+          (scan inputs_l limit))))
+
 (** {2 count-tx-inputs-at-script lookup}
 
     Folds over [txInfo.inputs] counting entries whose
@@ -1717,6 +1791,77 @@ let count_outputs_at_script_lookup ctx ~hash_data_term =
             TLet (zero_v, mk_value (VInt 0),
               TApp (TVar walker_fn, [TVar outs_l; TVar zero_v])))))))
 
+let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d = fresh_var "cto_exact_outs_d" in
+  let outs_l = fresh_var "cto_exact_outs_l" in
+  let hash_var = fresh_var "cto_exact_hash_b" in
+  let one_int = fresh_var "cto_exact_scrone" in
+
+  let rec scan current_list remaining =
+    if remaining <= 0 then mk_value (VBool true)
+    else
+      let head_out = fresh_var "cto_exact_head" in
+      let to_flds = fresh_var "cto_exact_toflds" in
+      let addr_d = fresh_var "cto_exact_addr" in
+      let addr_flds = fresh_var "cto_exact_aflds" in
+      let cred_d = fresh_var "cto_exact_cred" in
+      let cred_pair = fresh_var "cto_exact_cpair" in
+      let cred_tag = fresh_var "cto_exact_ctag" in
+      let cred_flds = fresh_var "cto_exact_cflds" in
+      let actual_hash = fresh_var "cto_exact_hash" in
+      let tail_lst = fresh_var "cto_exact_tail" in
+      let matched = fresh_var "cto_exact_match" in
+      let is_empty = fresh_var "cto_exact_empty" in
+      let is_script = fresh_var "cto_exact_isscr" in
+      let hash_eq = fresh_var "cto_exact_hashe" in
+
+      let k_empty = fresh_cont "cto_exact_empk" in
+      let k_isscr = fresh_cont "cto_exact_iscr" in
+      let k_match = fresh_cont "cto_exact_mtk" in
+
+      let continue_tail =
+        bind_primop PTailList [TVar current_list] tail_lst
+          (scan tail_lst (remaining - 1))
+      in
+      let check_hash_match =
+        bind_primop PSndPair [TVar cred_pair] cred_flds
+          (bind_primop PHeadList [TVar cred_flds] actual_hash
+            (TLetCont (k_match, [hash_eq],
+              TVar hash_eq,
+              TPrimApp (PEqualsData,
+                [TVar actual_hash; TVar hash_var], k_match))))
+      in
+      let inspect_head_match =
+        bind_primop PHeadList [TVar current_list] head_out
+          (unpack_constr_fields head_out to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+              (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                  (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                    (bind_primop PFstPair [TVar cred_pair] cred_tag
+                      (TLetCont (k_isscr, [is_script],
+                        TIf (TVar is_script, check_hash_match,
+                             mk_value (VBool false)),
+                        TPrimApp (PEq,
+                          [TVar cred_tag; TVar one_int],
+                          k_isscr)))))))))
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty,
+          mk_value (VBool false),
+          TLet (matched, inspect_head_match,
+            TIf (TVar matched, continue_tail, mk_value (VBool false)))),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  TLet (hash_var, hash_data_term,
+    TLet (one_int, mk_value (VInt 1),
+      extract_txinfo_field txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+        (bind_primop PUnListData [TVar outs_d] outs_l
+          (scan outs_l limit))))
+
 (** count-tx-outputs-at-address-with-lovelace-at-least: int count of
     outputs whose full Address Data equals [address_data_term] and whose
     lovelace quantity is at least [minimum_term]. This intentionally
@@ -1905,6 +2050,79 @@ let count_outputs_at_address_lovelace_at_least_lookup ctx
                   TLet (zero_v, mk_value (VInt 0),
                     TApp (TVar walker_fn,
                       [TVar outs_l; TVar zero_v]))))))))))
+
+let bounded_outputs_at_address_lovelace_at_least_exists_lookup ctx
+    ~address_data_term ~minimum_term limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d = fresh_var "coal_exists_outs_d" in
+  let outs_l = fresh_var "coal_exists_outs_l" in
+
+  let address_var = fresh_var "coal_exists_addr_expected" in
+  let minimum_var = fresh_var "coal_exists_min" in
+  let empty_bs = fresh_var "coal_exists_empty_bs" in
+  let ada_data = fresh_var "coal_exists_ada_data" in
+
+  let rec scan current_list remaining =
+    if remaining <= 0 then mk_value (VBool false)
+    else
+      let head_out = fresh_var "coal_exists_head" in
+      let to_flds = fresh_var "coal_exists_toflds" in
+      let addr_d = fresh_var "coal_exists_addr" in
+      let value_d = fresh_var "coal_exists_value" in
+      let outer_pairs = fresh_var "coal_exists_outer" in
+      let lovelace = fresh_var "coal_exists_lovelace" in
+      let tail_lst = fresh_var "coal_exists_tail" in
+      let matched = fresh_var "coal_exists_match" in
+      let is_empty = fresh_var "coal_exists_empty" in
+      let address_eq = fresh_var "coal_exists_addreq" in
+      let enough = fresh_var "coal_exists_enough" in
+
+      let k_empty = fresh_cont "coal_exists_empk" in
+      let k_addr = fresh_cont "coal_exists_addrk" in
+      let k_enough = fresh_cont "coal_exists_enoughk" in
+
+      let continue_tail =
+        bind_primop PTailList [TVar current_list] tail_lst
+          (scan tail_lst (remaining - 1))
+      in
+      let check_lovelace_match =
+        access_field_at to_flds
+          Cabol_common.Plutus_v3.TxOut.value value_d
+          (bind_primop PUnMapData [TVar value_d] outer_pairs
+            (TLet (lovelace,
+              lovelace_of_value_pairs_lookup
+                ~ada_data_term:(TVar ada_data) (TVar outer_pairs),
+              TLetCont (k_enough, [enough],
+                TVar enough,
+                TPrimApp (PLte,
+                  [TVar minimum_var; TVar lovelace], k_enough)))))
+      in
+      let inspect_head_match =
+        bind_primop PHeadList [TVar current_list] head_out
+          (unpack_constr_fields head_out to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+              (TLetCont (k_addr, [address_eq],
+                TIf (TVar address_eq, check_lovelace_match,
+                     mk_value (VBool false)),
+                TPrimApp (PEqualsData,
+                  [TVar addr_d; TVar address_var], k_addr)))))
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty,
+          mk_value (VBool false),
+          TLet (matched, inspect_head_match,
+            TIf (TVar matched, mk_value (VBool true), continue_tail))),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  TLet (address_var, address_data_term,
+    TLet (minimum_var, minimum_term,
+      TLet (empty_bs, mk_value (VByteString Bytes.empty),
+        bind_primop PBData [TVar empty_bs] ada_data
+          (extract_txinfo_field txinfo_var
+             Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+             (bind_primop PUnListData [TVar outs_d] outs_l
+               (scan outs_l limit))))))
 
 (** count-tx-inputs-at-address-with-lovelace-at-least: int count of
     resolved spending inputs whose full Address Data equals

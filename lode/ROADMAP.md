@@ -2804,6 +2804,21 @@ dependencies.
   `ASSET-COUNT AT LEAST ...`; the full CTF-08 `CabolBlaster.Theorems`
   target still timed out after 180 seconds, so this narrows the source
   premise but does not close the remaining CTF-08 proof-search blocker.
+  Follow-up 2026-06-19 after master landed theorem grouping and the
+  warm Lake/Nix dependency caches: the runtime lowering now recognizes
+  bounded `CALL count... RETURNING n` followed immediately by a
+  rejecting `IF n ...` guard and emits boolean bounded scans instead of
+  materializing integer counts when the count result is not reused.
+  CTF-08's O3 UPLC profile dropped from 33,042 bytes / 422 lines /
+  70 builtins to 30,424 bytes / 394 lines / 64 builtins. Focused Nix
+  gates now build `CabolBlaster.Spec,CabolBlaster.Obligations`, and
+  `CabolBlaster.Prepared` completes in 145 seconds with the same cached
+  dependency closure. The remaining focused
+  `CabolBlaster.Theorems` target no longer times out; it fails quickly
+  at the generated final `blaster (timeout: 3)` line with
+  `normMVar: assignment expected for meta variable ?m.524`. Treat the
+  next CTF-08 step as a concrete generated-theorem/proof-tactic issue,
+  not as a prepared-validator scale issue.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded

@@ -27,6 +27,356 @@ let bind_primop op args result_var body =
   let k = fresh_cont "v3" in
   TLetCont (k, [result_var], body, TPrimApp (op, args, k))
 
+let same_ident a b =
+  String.uppercase_ascii a = String.uppercase_ascii b
+
+let int_of_literal_opt s =
+  try Some (int_of_string s) with Failure _ -> None
+
+let rec operand_mentions id = function
+  | OpIdentifier name -> same_ident id name
+  | OpQualified (field, record) ->
+      same_ident id field || same_ident id record
+  | OpQualifiedMulti (field, records) ->
+      same_ident id field || List.exists (same_ident id) records
+  | OpLiteral _ | OpInteger _ | OpBool _ -> false
+  | OpArrayAccess (arr, indices) ->
+      same_ident id arr || List.exists (operand_mentions id) indices
+  | OpQualifiedArray (field, record, indices) ->
+      same_ident id field || same_ident id record
+      || List.exists (operand_mentions id) indices
+  | OpFunctionCall (name, args) ->
+      same_ident id name || List.exists (operand_mentions id) args
+
+let rec arith_mentions id expr =
+  match expr.node with
+  | AEOperand op -> operand_mentions id op
+  | AEBinary (left, _, right) ->
+      arith_mentions id left || arith_mentions id right
+  | AELengthOf name -> same_ident id name
+
+let rec condition_mentions id cond =
+  match cond.node with
+  | CondCompare (left, _, right) ->
+      arith_mentions id left || arith_mentions id right
+  | CondIdentifier (cond_name, var_name) ->
+      same_ident id cond_name || same_ident id var_name
+  | CondQualified (cond_name, field, record) ->
+      same_ident id cond_name || same_ident id field || same_ident id record
+  | CondContains (list_id, item_id) ->
+      same_ident id list_id || same_ident id item_id
+  | CondContainsOp (list_id, op) ->
+      same_ident id list_id || operand_mentions id op
+  | CondIn (op, list_id) ->
+      operand_mentions id op || same_ident id list_id
+  | CondNot inner -> condition_mentions id inner
+  | CondAnd (left, right) | CondOr (left, right) ->
+      condition_mentions id left || condition_mentions id right
+  | CondTrue | CondFalse -> false
+
+let value_or_condition_mentions id voc =
+  match voc.node with
+  | ValueCond op -> operand_mentions id op
+  | Condition cond -> condition_mentions id cond
+  | RangeCond (low, high) ->
+      operand_mentions id low || operand_mentions id high
+
+let string_delimiter_mentions id = function
+  | DelimitedSize -> false
+  | DelimitedBy op -> operand_mentions id op
+
+let inspect_for_mentions id = function
+  | InspectIdentifier name | InspectAnyAsset name | InspectAll name ->
+      same_ident id name
+
+let validate_mentions id = function
+  | ValidateSignature name
+  | ValidateTimeAfter name
+  | ValidateTimeBefore name
+  | ValidateRangeEndAfter name ->
+      same_ident id name
+  | ValidateSignatureThreshold threshold ->
+      List.exists (same_ident id) threshold.threshold_signers
+      || Option.fold
+           ~none:false
+           ~some:(List.exists (same_ident id))
+           threshold.threshold_present_flags
+      || operand_mentions id threshold.threshold_at_least
+
+let datum_replacement_mentions id repl =
+  same_ident id repl.replace_field || operand_mentions id repl.replace_value
+
+let continuing_clause_mentions id = function
+  | ContinuingCount op -> operand_mentions id op
+  | ContinuingDatumConstr (_, ops) -> List.exists (operand_mentions id) ops
+  | ContinuingDatumFrom (datum_id, replacements) ->
+      same_ident id datum_id
+      || List.exists (datum_replacement_mentions id) replacements
+  | ContinuingValue (policy, name, amount) ->
+      operand_mentions id policy
+      || operand_mentions id name
+      || operand_mentions id amount
+
+let rec assert_mentions id = function
+  | AssertWithReason (inner, _) -> assert_mentions id inner
+  | AssertOutputHasValue (_, name)
+  | AssertOutputAtScriptHash (_, name)
+  | AssertOutputHasDatum (_, name)
+  | AssertOutputMatches (_, name)
+  | AssertMintedValue name
+  | AssertTxInputAtScriptHash name ->
+      same_ident id name
+  | AssertOutputDatumConstr (_, _, ops) ->
+      List.exists (operand_mentions id) ops
+  | AssertOutputDatumFrom (_, datum_id, replacements) ->
+      same_ident id datum_id
+      || List.exists (datum_replacement_mentions id) replacements
+  | AssertContinuingOutput (_, script_hash, clauses) ->
+      same_ident id script_hash
+      || List.exists (continuing_clause_mentions id) clauses
+
+let rec perform_mentions id = function
+  | PerformParagraph _ | PerformThru _ -> false
+  | PerformVarying { varying; from; by; until; body } ->
+      same_ident id varying
+      || operand_mentions id from.node
+      || operand_mentions id by.node
+      || condition_mentions id until
+      || stmts_mention id body
+  | PerformUntil { until; body } ->
+      condition_mentions id until || stmts_mention id body
+  | PerformVaryingMap { key_var; value_var; map_name; body } ->
+      same_ident id key_var || same_ident id value_var
+      || same_ident id map_name || stmts_mention id body
+
+and stmt_mentions id stmt =
+  match stmt.node with
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      condition_mentions id condition
+      || stmts_mention id then_stmts
+      || Option.fold ~none:false ~some:(stmts_mention id) else_stmts
+  | EvaluateStmt { expr; when_clauses; when_other } ->
+      same_ident id expr
+      || List.exists
+           (fun (voc, stmts) ->
+             value_or_condition_mentions id voc || stmts_mention id stmts)
+           when_clauses
+      || Option.fold ~none:false ~some:(stmts_mention id) when_other
+  | EvaluateMatchingStmt { scrutinee; arms; when_other } ->
+      same_ident id scrutinee
+      || List.exists
+           (fun arm ->
+             List.exists (same_ident id) arm.arm_binds
+             || stmts_mention id arm.arm_stmts)
+           arms
+      || Option.fold ~none:false ~some:(stmts_mention id) when_other
+  | PerformStmt perform -> perform_mentions id perform
+  | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
+      operand_mentions id src.node || operand_mentions id dest
+  | MoveCorresponding (src, dest, _) ->
+      same_ident id src || same_ident id dest
+  | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
+      operand_mentions id source.node || operand_mentions id dest
+      || Option.fold ~none:false ~some:(stmts_mention id) on_size_error
+      || Option.fold ~none:false ~some:(stmts_mention id) not_on_size_error
+  | ComputeStmt { dest; extra_dests; expr; on_size_error;
+                  not_on_size_error } ->
+      same_ident id dest || List.exists (same_ident id) extra_dests
+      || arith_mentions id expr
+      || Option.fold ~none:false ~some:(stmts_mention id) on_size_error
+      || Option.fold ~none:false ~some:(stmts_mention id) not_on_size_error
+  | InspectStmt { target; tallying; for_what } ->
+      same_ident id target || same_ident id tallying
+      || inspect_for_mentions id for_what
+  | InspectReplacingStmt { target; search; replacement; _ } ->
+      same_ident id target || operand_mentions id search
+      || operand_mentions id replacement
+  | ValidateStmt v -> validate_mentions id v
+  | AssertStmt a -> assert_mentions id a
+  | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
+  | ExitPerformStmt | ContinueStmt ->
+      false
+  | GobackStmt op -> Option.fold ~none:false ~some:(operand_mentions id) op
+  | DisplayStmt op -> operand_mentions id op
+  | StringStmt s ->
+      List.exists
+        (fun (op, delim) ->
+          operand_mentions id op
+          || Option.fold ~none:false ~some:(string_delimiter_mentions id) delim)
+        s.sources
+      || same_ident id s.target
+      || Option.fold ~none:false ~some:(same_ident id) s.string_pointer
+  | UnstringStmt u ->
+      operand_mentions id u.source
+      || List.exists (operand_mentions id) u.delimiters
+      || List.exists (same_ident id) u.targets
+      || Option.fold ~none:false ~some:(same_ident id) u.unstring_pointer
+      || Option.fold ~none:false ~some:(same_ident id) u.tallying
+  | SetStmt (SetIndex (name, op)) ->
+      same_ident id name || operand_mentions id op
+  | SetStmt (SetCondition (name, _)) ->
+      same_ident id name
+  | SearchStmt (SearchBasic { table_name; varying; at_end; when_clauses }) ->
+      same_ident id table_name
+      || Option.fold ~none:false ~some:(same_ident id) varying
+      || stmts_mention id at_end
+      || List.exists
+           (fun (cond, stmts) ->
+             condition_mentions id cond || stmts_mention id stmts)
+           when_clauses
+  | SearchStmt (SearchAll { table_name; at_end; when_clause }) ->
+      let cond, stmts = when_clause in
+      same_ident id table_name || stmts_mention id at_end
+      || condition_mentions id cond || stmts_mention id stmts
+  | CallStmt call ->
+      (match call.call_target with
+       | CallLiteral _ -> false
+       | CallIdentifier name -> same_ident id name)
+      || List.exists (operand_mentions id) call.using_params
+      || Option.fold ~none:false ~some:(same_ident id) call.returning
+
+and stmts_mention id stmts =
+  List.exists (stmt_mentions id) stmts
+
+let arith_is_identifier id expr =
+  match expr.node with
+  | AEOperand (OpIdentifier name) -> same_ident id name
+  | _ -> false
+
+let arith_int_literal expr =
+  match expr.node with
+  | AEOperand (OpInteger n) -> Some n
+  | AEOperand (OpLiteral lit) -> int_of_literal_opt lit
+  | _ -> None
+
+let exact_count_reject_value result cond =
+  match cond.node with
+  | CondCompare (left, NotEqual, right) ->
+      if arith_is_identifier result left then arith_int_literal right
+      else if arith_is_identifier result right then arith_int_literal left
+      else None
+  | _ -> None
+
+let rejects_when_count_below_one result cond =
+  match cond.node with
+  | CondCompare (left, LessThan, right) ->
+      arith_is_identifier result left
+      && Option.equal Int.equal (arith_int_literal right) (Some 1)
+  | CondCompare (left, GreaterThan, right) ->
+      Option.equal Int.equal (arith_int_literal left) (Some 1)
+      && arith_is_identifier result right
+  | _ -> false
+
+let reject_message = function
+  | Some msg -> msg
+  | None -> "Transaction rejected"
+
+let minimum_operand_term ctx minimum_op =
+  let minimum_raw = Transform_expr.transform_operand ctx minimum_op in
+  let minimum_expr =
+    Cabol_common.Ast.{ loc = dummy_loc; node = AEOperand minimum_op }
+  in
+  let minimum_needs_unwrap =
+    Transform_expr.is_linkage_field_expr ctx minimum_expr
+  in
+  let minimum_raw_var = fresh_var "coal_min_raw" in
+  TLet (minimum_raw_var, minimum_raw,
+    Transform_expr.maybe_unwrap_int minimum_needs_unwrap
+      minimum_raw_var
+      (fun minimum_ref -> TVar minimum_ref))
+
+let try_count_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
+  match call_stmt.node, if_stmt.node with
+  | CallStmt call,
+    IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
+      (match call.returning, reject_stmt.node with
+       | Some result, RejectStmt reason
+            when not (stmts_mention result rest_after) ->
+           let mk_guard check_term =
+             let rest_term = rest_thunk () in
+             Some (TIf (check_term, rest_term, TError (reject_message reason)))
+           in
+           let bounded_exact txinfo_idx expected build =
+             match
+               Transform_v3_helpers.txinfo_occurs_bound
+                 ctx.linkage_records txinfo_idx
+             with
+             | Some limit when limit = expected ->
+                 Some (build limit)
+             | _ -> None
+           in
+           let call_name =
+             match call.call_target with
+             | CallLiteral name -> Some (String.lowercase_ascii name)
+             | CallIdentifier _ -> None
+           in
+           (match call_name, call.using_params with
+            | Some "count-tx-inputs-at-script", [hash_op] ->
+                (match exact_count_reject_value result condition with
+                 | Some expected ->
+                     bounded_exact
+                       Cabol_common.Plutus_v3.TxInfo.inputs
+                       expected
+                       (fun limit ->
+                         let check =
+                           Utils.with_stmt_loc call_stmt.loc (fun () ->
+                             let hash_data_term =
+                               Transform_expr.lift_operand_to_data ctx hash_op
+                             in
+                             Transform_v3_helpers
+                               .bounded_inputs_at_script_count_is_limit_lookup
+                               ctx ~hash_data_term limit)
+                         in
+                         mk_guard check)
+                     |> Option.join
+                 | None -> None)
+            | Some "count-tx-outputs-at-script", [hash_op] ->
+                (match exact_count_reject_value result condition with
+                 | Some expected ->
+                     bounded_exact
+                       Cabol_common.Plutus_v3.TxInfo.outputs
+                       expected
+                       (fun limit ->
+                         let check =
+                           Utils.with_stmt_loc call_stmt.loc (fun () ->
+                             let hash_data_term =
+                               Transform_expr.lift_operand_to_data ctx hash_op
+                             in
+                             Transform_v3_helpers
+                               .bounded_outputs_at_script_count_is_limit_lookup
+                               ctx ~hash_data_term limit)
+                         in
+                         mk_guard check)
+                     |> Option.join
+                 | None -> None)
+            | Some "count-tx-outputs-at-address-with-lovelace-at-least",
+              [address_op; minimum_op]
+                when rejects_when_count_below_one result condition ->
+                (match
+                   Transform_v3_helpers.txinfo_occurs_bound
+                     ctx.linkage_records
+                     Cabol_common.Plutus_v3.TxInfo.outputs
+                 with
+                 | Some limit ->
+                     let check =
+                       Utils.with_stmt_loc call_stmt.loc (fun () ->
+                         let address_data_term =
+                           Transform_expr.lift_operand_to_data ctx address_op
+                         in
+                         let minimum_term =
+                           minimum_operand_term ctx minimum_op
+                         in
+                         Transform_v3_helpers
+                           .bounded_outputs_at_address_lovelace_at_least_exists_lookup
+                           ctx ~address_data_term ~minimum_term limit)
+                     in
+                     mk_guard check
+                 | None -> None)
+            | _ -> None)
+       | _ -> None)
+  | _ -> None
+
 (* {1 Loop accumulator helpers and PERFORM transforms}
 
    Moved to {!Transform_perform}. The functions there take a
@@ -1538,18 +1888,24 @@ and transform_stmts ctx stmts =
   let rec go = function
     | [] -> mk_value VUnit
     | [ s ] -> transform_stmt ctx s
-    | s :: rest ->
-        (match s.node with
-         | PerformStmt p ->
-             Transform_perform.transform_perform_stmt_with_rest
-               transform_stmts ctx ~rest_stmts:rest p
-         | _ ->
-             let s_term = transform_stmt ctx s in
-             let rest_term = go rest in
-             if Utils.has_terminal_unit s_term then
-               Utils.replace_terminal_unit s_term rest_term
-             else
-               TLet (Utils.fresh_var "ignore", s_term, rest_term))
+    | s :: ((next :: rest_after) as rest) -> (
+        match
+          try_count_reject_guard ctx s next rest_after
+            (fun () -> go rest_after)
+        with
+        | Some term -> term
+        | None -> (
+            match s.node with
+            | PerformStmt p ->
+                Transform_perform.transform_perform_stmt_with_rest
+                  transform_stmts ctx ~rest_stmts:rest p
+            | _ ->
+                let s_term = transform_stmt ctx s in
+                let rest_term = go rest in
+                if Utils.has_terminal_unit s_term then
+                  Utils.replace_terminal_unit s_term rest_term
+                else
+                  TLet (Utils.fresh_var "ignore", s_term, rest_term)))
   in
   go stmts
 

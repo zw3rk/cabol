@@ -1216,6 +1216,179 @@ END CONTRACT test-bounded-script-count-calls.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_bounded_script_count_reject_guards_use_boolean_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-script-count-guards.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-INPUTS.
+        IF WS-INPUTS IS NOT EQUAL TO 2
+           REJECT BECAUSE "bad script input count"
+        END-IF.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-OUTPUTS.
+        IF WS-OUTPUTS IS NOT EQUAL TO 3
+           REJECT BECAUSE "bad script output count"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-script-count-guards.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_script_count_guards.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded count reject guards should not materialize integer counts"
+        0
+        (count_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded count reject guards should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded count reject guards should still compare script hashes"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded count reject guards should null-check declared slots"
+        (count_primop Cps_ast.PNullList cps.body >= 5)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_script_count_guard_keeps_count_when_result_reused _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-script-count-guard-reuse.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-INPUTS.
+        IF WS-INPUTS IS NOT EQUAL TO 2
+           REJECT BECAUSE "bad script input count"
+        END-IF.
+        IF WS-INPUTS < 99
+           ACCEPT
+        ELSE
+           ACCEPT
+        END-IF.
+
+END CONTRACT test-bounded-script-count-guard-reuse.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_script_count_guard_reuse.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "count guard should keep integer count when the result is reused later"
+        (count_primop Cps_ast.PAdd cps.body > 0);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded reused count should still avoid recursive walkers"
+        0
+        (count_builtin "fix" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_unbounded_script_count_reject_guard_keeps_recursive_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-script-count-guard.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-INPUTS.
+        IF WS-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad script input count"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-unbounded-script-count-guard.
+|} in
+  match Parse.parse_string ~filename:"test_unbounded_script_count_guard.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded count reject guards should keep recursive walkers"
+        1
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "unbounded count reject guards should still materialize integer counts"
+        (count_primop Cps_ast.PAdd cps.body > 0)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_script_count_calls_without_bounds_keep_recursive_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -1320,6 +1493,65 @@ END CONTRACT test-bounded-output-address-lovelace-call.
         (contains_primop Cps_ast.PLte cps.body);
       assert_bool
         "bounded output-address lovelace helper should decode output values"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_output_address_lovelace_reject_guard_uses_exists_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-output-address-lovelace-guard.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-PAYMENTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 PRICE-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+             USING SELLER-ADDRESS PRICE-LOVELACE
+             RETURNING WS-PAYMENTS.
+        IF WS-PAYMENTS < 1
+           REJECT BECAUSE "missing seller payment"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-output-address-lovelace-guard.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_output_address_lovelace_guard.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded lovelace reject guard should not materialize an integer count"
+        0
+        (count_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded lovelace reject guard should not emit a fix walker"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded lovelace reject guard should compare full addresses"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded lovelace reject guard should compare lovelace threshold"
+        (contains_primop Cps_ast.PLte cps.body);
+      assert_bool
+        "bounded lovelace reject guard should decode output values"
         (contains_primop Cps_ast.PUnMapData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -1848,10 +2080,18 @@ let suite =
       test_validate_signature_falls_back_to_list_contains_cps;
     "test_script_count_calls_use_bounded_txinfo_fields_cps" >::
       test_script_count_calls_use_bounded_txinfo_fields_cps;
+    "test_bounded_script_count_reject_guards_use_boolean_cps" >::
+      test_bounded_script_count_reject_guards_use_boolean_cps;
+    "test_bounded_script_count_guard_keeps_count_when_result_reused" >::
+      test_bounded_script_count_guard_keeps_count_when_result_reused;
+    "test_unbounded_script_count_reject_guard_keeps_recursive_cps" >::
+      test_unbounded_script_count_reject_guard_keeps_recursive_cps;
     "test_script_count_calls_without_bounds_keep_recursive_cps" >::
       test_script_count_calls_without_bounds_keep_recursive_cps;
     "test_output_address_lovelace_call_uses_bounded_outputs_cps" >::
       test_output_address_lovelace_call_uses_bounded_outputs_cps;
+    "test_bounded_output_address_lovelace_reject_guard_uses_exists_cps" >::
+      test_bounded_output_address_lovelace_reject_guard_uses_exists_cps;
     "test_output_address_lovelace_call_without_bounds_keeps_recursive_cps" >::
       test_output_address_lovelace_call_without_bounds_keeps_recursive_cps;
     "test_read_output_datum_field_uses_bounded_outputs_cps" >::
