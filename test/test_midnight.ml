@@ -3889,6 +3889,81 @@ let test_midnight_direct_plan_structures_known_crypto_function_call _ =
   assert_contains "function-call raw artifact preserves encoder opcode"
     "encode.expr.function-call" direct_raw_artifact
 
+let test_midnight_direct_plan_blocks_bad_known_function_call_arity _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let source_value =
+    decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 32)
+  in
+  let digest = decl M.Working "DIGEST" "digest" (bytes 32) in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-FUNCTION-ARITY-HANDOFF";
+      compact_name = "direct_bad_function_arity_handoff";
+      declarations = [ source_value; digest ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "HASH-ONCE";
+            compact_name = "hash_once";
+            public_args = [ source_value ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                assign "digest" "sha_256(source_value, source_value)";
+                M.Return { value = expr "digest"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad-arity function-call plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "hash_once" ]|} direct_plan;
+  assert_contains "bad-arity function-call plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad-arity function-call plan records emitter-blocked circuit"
+    {|"emitterBlockedCircuits": [ "hash_once" ]|} direct_plan;
+  assert_contains "bad-arity function-call plan structures generic call"
+    {|"kind": "function-call"|} direct_plan;
+  assert_contains "bad-arity function-call plan preserves function name"
+    {|"functionName": "sha_256"|} direct_plan;
+  assert_contains "bad-arity function-call plan preserves both arguments"
+    {|"argumentTypes": [ "Bytes<32>", "Bytes<32>" ]|} direct_plan;
+  assert_contains "bad-arity function-call plan reports arity blocker"
+    {|"unsupported-function-call-arity"|} direct_plan;
+  assert_contains "bad-arity function-call plan is not expression-ready"
+    {|"allExpressionsSupported": false|} direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad-arity function-call encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad-arity function-call encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains "bad-arity function-call encoder input keeps arity reason"
+    {|"unsupported-function-call-arity"|} direct_encoder_input
+
 let test_midnight_direct_plan_blocks_unknown_function_call _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -18268,6 +18343,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_map_lookup_expression;
          "direct zkir plan structures known crypto function call"
          >:: test_midnight_direct_plan_structures_known_crypto_function_call;
+         "direct zkir plan blocks bad known function call arity"
+         >:: test_midnight_direct_plan_blocks_bad_known_function_call_arity;
          "direct zkir plan blocks unknown function call"
          >:: test_midnight_direct_plan_blocks_unknown_function_call;
          "direct zkir raw artifact covers non-hash expression opcodes"

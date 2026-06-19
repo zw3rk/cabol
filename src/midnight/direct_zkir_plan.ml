@@ -494,19 +494,26 @@ let parse_function_call compact =
   | Some (name, args) when not (String.contains name '.') -> Some (name, args)
   | _ -> None
 
-let function_call_result_type = function
+let function_call_signature = function
   | "sha256" | "sha_256" | "sha2_256" | "sha3_256" | "blake2b_256"
   | "keccak_256" ->
-      Some "Bytes<32>"
-  | "blake2b_224" -> Some "Bytes<28>"
+      Some ("Bytes<32>", [ 1 ])
+  | "blake2b_224" -> Some ("Bytes<28>", [ 1 ])
   | "verify_ed25519" | "verify_ed25519_signature"
   | "verify_ecdsa_secp256k1" | "verify_ecdsa_secp256k1_signature"
   | "verify_schnorr_secp256k1" | "verify_schnorr_secp256k1_signature" ->
-      Some "Boolean"
+      Some ("Boolean", [ 3 ])
   | _ -> None
 
-let function_call_supported_by_direct_handoff name =
-  Option.is_some (function_call_result_type name)
+let function_call_result_type name =
+  function_call_signature name |> Option.map fst
+
+let function_call_unsupported_reasons name args =
+  match function_call_signature name with
+  | None -> [ "unsupported-function-call" ]
+  | Some (_result_type, arities) ->
+      if List.mem (List.length args) arities then []
+      else [ "unsupported-function-call-arity" ]
 
 let parse_index_access compact =
   let compact = strip_balanced_outer_parens compact in
@@ -947,9 +954,8 @@ let expression_emitter_kind ctx expr =
   else if Option.is_some (parse_index_access compact) then ("index-access", [])
   else
     match parse_function_call compact with
-    | Some (name, _args) ->
-        if function_call_supported_by_direct_handoff name then ("function-call", [])
-        else ("function-call", [ "unsupported-function-call" ])
+    | Some (name, args) ->
+        ("function-call", function_call_unsupported_reasons name args)
     | None -> (
         match compact with
         | "true" | "false" -> ("boolean-literal", [])
