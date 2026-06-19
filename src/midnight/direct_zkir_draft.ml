@@ -292,6 +292,7 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         opt_string_field "functionName" (node_string "functionName")
         @ opt_json_field "argumentExpressionIds"
             (node_json "argumentExpressionIds")
+        @ opt_json_field "argumentTypes" (node_json "argumentTypes")
         @ [
             ( "argumentExpressionInputWireIds",
               string_list_json child_expression_input_wires );

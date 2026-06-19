@@ -2794,6 +2794,10 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
     {|"resultType": "Bytes<32>"|} direct_plan;
   assert_contains "direct plan records helper argument ids"
     {|"argumentExpressionIds": [|} direct_plan;
+  assert_contains "direct plan records tag helper argument types"
+    {|"argumentTypes": [ "Field" ]|} direct_plan;
+  assert_contains "direct plan records field helper argument types"
+    {|"argumentTypes": [ "Field", "Uint<64>" ]|} direct_plan;
   assert_contains "direct plan records helper arguments" {|"arguments": [|}
     direct_plan;
   assert_contains "direct plan reports data-constr expressions supported"
@@ -2807,8 +2811,19 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
     {|"functionName": "data_constr_field_bytes"|} direct_draft;
   assert_contains "direct draft records data-constr argument ids"
     {|"argumentExpressionIds": [|} direct_draft;
+  assert_contains "direct draft records data-constr argument types"
+    {|"argumentTypes": [ "Field", "Uint<64>" ]|} direct_draft;
   assert_contains "direct draft records data-constr argument wires"
-    {|"argumentExpressionInputWireIds": [|} direct_draft
+    {|"argumentExpressionInputWireIds": [|} direct_draft;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "direct encoder input records data-constr opcode"
+    {|"wireOpcode": "wire.expr.data-constr-call"|} direct_encoder_input;
+  assert_contains "direct encoder input records data-constr argument types"
+    {|"argumentTypes": [ "Field", "Uint<64>" ]|} direct_encoder_input;
+  assert_contains "direct encoder input validates data-constr payloads"
+    {|"payloadsComplete": true|} direct_encoder_input
 
 let test_midnight_direct_plan_structures_map_lookup_expression _ =
   let module M = Cabol_midnight.Midnight_ir in

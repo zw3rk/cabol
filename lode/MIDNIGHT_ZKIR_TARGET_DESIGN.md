@@ -2001,8 +2001,8 @@ expression and input wires, reference source wires, assignment targets
 and target types, return expression/type metadata, literal values,
 operators, slice bounds, branch operation IDs, map-lookup inputs,
 property receivers, method-call receiver/needle inputs, indexed
-receiver/index inputs, data-constr call inputs, map-insert key/value
-expression IDs and disclosure flags,
+receiver/index inputs, data-constr call argument types and input wires,
+map-insert key/value expression IDs and disclosure flags,
 host-call targets, arguments, argument types, returning metadata, and
 common dependency/input/output wire IDs.
 It also records top-level and per-circuit `encoderInputValidation`

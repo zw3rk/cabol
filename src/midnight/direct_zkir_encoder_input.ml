@@ -105,7 +105,12 @@ let required_payload_fields = function
         "argumentExpressionInputWireIds";
       ]
   | "wire.expr.data-constr-call" ->
-      [ "functionName"; "argumentExpressionIds"; "argumentExpressionInputWireIds" ]
+      [
+        "functionName";
+        "argumentExpressionIds";
+        "argumentTypes";
+        "argumentExpressionInputWireIds";
+      ]
   | "wire.expr.unary-op" ->
       [ "operator"; "operatorKind"; "operandExpressionId"; "operandInputWireId" ]
   | "wire.expr.conditional" ->

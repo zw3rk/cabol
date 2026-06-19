@@ -1040,6 +1040,9 @@ let rec expression_node_json ctx expr =
                           | Some (name, result_type, args) ->
                               let arg_exprs = List.map compact_expr args in
                               let arg_ids = List.map (expression_id ctx) arg_exprs in
+                              let arg_types =
+                                List.map (expression_type ctx.ir) arg_exprs
+                              in
                               `Assoc
                                 [
                                   ("kind", `String "data-constr-call");
@@ -1047,6 +1050,8 @@ let rec expression_node_json ctx expr =
                                   ("resultType", `String result_type);
                                   ( "argumentExpressionIds",
                                     string_list_json arg_ids );
+                                  ( "argumentTypes",
+                                    string_list_json arg_types );
                                   ( "arguments",
                                     `List
                                       (List.map (expression_json ctx) arg_exprs)
