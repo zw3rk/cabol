@@ -1854,7 +1854,12 @@ generated JavaScript.
 The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the
 `pure-deterministic-circuit` subset: it records
-`directEmitterAvailable: false`, `planAvailable`, `planArtifact`,
+`directEmitterAvailable: false`,
+`directHandoffStage: experimental-raw-artifact`,
+`directHandoffArtifact`, `directHandoffStageAvailable`,
+`stageAvailability`, per-stage availability booleans from
+`planAvailable` through `rawArtifactAvailable` and
+`comparisonAvailable`, `planArtifact`,
 `boundaryArtifact`, `draftArtifact`, `wireProgramArtifact`,
 `encoderInputArtifact`, `rawPreviewArtifact`, `rawEncoderArtifact`,
 `rawTextCandidateArtifact`, `rawArtifactArtifact`,
@@ -1875,7 +1880,8 @@ circuit with no ledger, witness, disclosure, map, display, or rejection
 behavior.
 The manifest also records `directZkirArtifactStatus` entries for the
 CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
-raw-preview, raw-encoder, raw-text candidate, and comparison JSON files.
+raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison
+JSON files.
 Each entry includes `present`,
 `byteLength`, `nonEmpty`,
 `contentDigest`, and `digestAlgorithm`, so property replay and

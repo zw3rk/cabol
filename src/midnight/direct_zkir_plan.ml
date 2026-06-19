@@ -104,19 +104,52 @@ let eligibility_json ?plan_artifact ?boundary_artifact ?draft_artifact
     ?raw_encoder_artifact ?raw_text_candidate_artifact ?raw_artifact_artifact
     ?comparison_artifact ir =
   let rows = eligibility_rows ir in
+  let eligible_names = eligible_circuit_names rows in
+  let ineligible_names = ineligible_circuit_names rows in
+  let candidate_available = eligible_names <> [] in
   let opt_string name = function
     | None -> []
     | Some value -> [ (name, `String value) ]
+  in
+  let artifact_or_null = function
+    | None -> `Null
+    | Some value -> `String value
+  in
+  let stage_availability =
+    `Assoc
+      [
+        ("plan", `Bool candidate_available);
+        ("boundary", `Bool candidate_available);
+        ("draft", `Bool candidate_available);
+        ("wireProgram", `Bool candidate_available);
+        ("encoderInput", `Bool candidate_available);
+        ("rawPreview", `Bool candidate_available);
+        ("rawEncoder", `Bool candidate_available);
+        ("rawTextCandidate", `Bool candidate_available);
+        ("rawArtifact", `Bool candidate_available);
+        ("comparison", `Bool candidate_available);
+      ]
   in
   `Assoc
     ([
        ("version", `Int 1);
        ("analysisScope", `String "pure-deterministic-circuit");
        ("directEmitterAvailable", `Bool false);
-       ("planAvailable", `Bool (eligible_circuit_names rows <> []));
-       ("rawPreviewAvailable", `Bool (eligible_circuit_names rows <> []));
-       ("eligibleCircuits", string_list_json (eligible_circuit_names rows));
-       ("ineligibleCircuits", string_list_json (ineligible_circuit_names rows));
+       ("directHandoffStage", `String "experimental-raw-artifact");
+       ("directHandoffArtifact", artifact_or_null raw_artifact_artifact);
+       ("directHandoffStageAvailable", `Bool candidate_available);
+       ("stageAvailability", stage_availability);
+       ("planAvailable", `Bool candidate_available);
+       ("draftAvailable", `Bool candidate_available);
+       ("wireProgramAvailable", `Bool candidate_available);
+       ("encoderInputAvailable", `Bool candidate_available);
+       ("rawPreviewAvailable", `Bool candidate_available);
+       ("rawEncoderAvailable", `Bool candidate_available);
+       ("rawTextCandidateAvailable", `Bool candidate_available);
+       ("rawArtifactAvailable", `Bool candidate_available);
+       ("comparisonAvailable", `Bool candidate_available);
+       ("eligibleCircuits", string_list_json eligible_names);
+       ("ineligibleCircuits", string_list_json ineligible_names);
      ]
     @ opt_string "planArtifact" plan_artifact
     @ opt_string "boundaryArtifact" boundary_artifact

@@ -590,6 +590,11 @@ raw-encoder sidecars under
 raw-text candidate sidecars under
 `direct-zkir/raw-text/<circuit>.zkir.candidate` plus line-map sidecars
 under `direct-zkir/raw-text/<circuit>.zkir.candidate.map.json`,
+`contract.direct-zkir-raw-artifact.json`,
+raw-artifact sidecars under
+`direct-zkir/raw-artifact/<circuit>.zkir.experimental` plus line-map
+sidecars under
+`direct-zkir/raw-artifact/<circuit>.zkir.experimental.map.json`,
 `contract.direct-zkir-comparison.json`, and
 `contract.proof-artifacts.json`, and
 `diagnostics.json`; the proof artifact index records the compact
@@ -604,10 +609,13 @@ types, `proofSurface`, `proofArtifactPolicy`, and summary lists for
 `provable-zkir`, `impure-witness-runtime`, and `pure-runtime` circuits,
 a CABOL-owned `directZkirEligibility` analysis for the
 `pure-deterministic-circuit` subset with `directEmitterAvailable: false`,
-`planAvailable`, `planArtifact`, `draftArtifact`,
+`directHandoffStage: experimental-raw-artifact`,
+`directHandoffStageAvailable`, `stageAvailability`, per-stage booleans
+from `planAvailable` through `rawArtifactAvailable` and
+`comparisonAvailable`, `planArtifact`, `boundaryArtifact`, `draftArtifact`,
 `wireProgramArtifact`, `encoderInputArtifact`, `rawPreviewArtifact`,
-`rawEncoderArtifact`, `comparisonArtifact`, eligible/ineligible circuit
-lists, and reasons
+`rawEncoderArtifact`, `rawTextCandidateArtifact`, `rawArtifactArtifact`,
+`comparisonArtifact`, eligible/ineligible circuit lists, and reasons
 such as `ledger-state`, `witness-callback`, `disclosure-boundary`,
 and `witness-storage`, a versioned `abi` object
 for exported
@@ -637,9 +645,10 @@ from ledger-touching provable circuits: witness-only circuits are
 `impure-witness-runtime` and do not require `.zkir` / key outputs,
 whereas ledger-touching circuits are `provable-zkir`.
 The manifest now also records `directZkirArtifactStatus` entries for
-the CABOL-owned direct plan, draft, wire-program, encoder-input,
-raw-preview, raw-encoder, and comparison JSON artifacts with the same
-presence, size, non-empty, digest, and digest algorithm fields. That lets property
+the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
+raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison
+JSON artifacts with the same presence, size, non-empty, digest, and
+digest algorithm fields. That lets property
 replay and direct-emitter experiments verify the exact intermediate
 lowering artifacts they are comparing against, while still keeping
 `rawZkirEmitted: false`.
@@ -659,7 +668,11 @@ The same ready pure circuits also list
 `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` handoff sidecars,
 and `directZkirRawEncoderFileStatus` records each sidecar's presence,
 size, non-empty state, content digest, and digest algorithm.
-Circuits blocked before raw-preview readiness do not produce sidecars.
+Ready pure circuits continue through raw-text candidate and final
+experimental raw-artifact sidecars; `directZkirRawTextCandidateFileStatus`
+and `directZkirRawArtifactFileStatus` record text/map sidecar presence,
+size, non-empty state, content digest, and digest algorithm. Circuits
+blocked before the relevant stage do not produce sidecars.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.

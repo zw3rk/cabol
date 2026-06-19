@@ -396,6 +396,17 @@ let test_midnight_artifacts_are_written _ =
     {|"ineligibleCircuits": [ "post_message", "clear_message" ]|} manifest;
   assert_contains "manifest records direct emitter unavailable"
     {|"directEmitterAvailable": false|} manifest;
+  assert_contains "manifest records experimental direct handoff stage"
+    {|"directHandoffStage": "experimental-raw-artifact"|} manifest;
+  assert_contains "manifest records experimental direct handoff artifact"
+    {|"directHandoffArtifact": "contract.direct-zkir-raw-artifact.json"|}
+    manifest;
+  assert_contains "manifest marks direct handoff unavailable for bulletin"
+    {|"directHandoffStageAvailable": false|} manifest;
+  assert_contains "manifest records direct handoff stage availability"
+    {|"stageAvailability": {|} manifest;
+  assert_contains "manifest records raw artifact stage unavailable for bulletin"
+    {|"rawArtifactAvailable": false|} manifest;
   assert_contains "manifest records direct ineligible circuit"
     {|"eligible": false|} manifest;
   assert_contains "manifest records ledger-state ineligibility"
@@ -1279,6 +1290,21 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"analysisScope": "pure-deterministic-circuit"|} manifest;
   assert_contains "manifest records direct emitter unavailable"
     {|"directEmitterAvailable": false|} manifest;
+  assert_contains "manifest records experimental direct handoff stage"
+    {|"directHandoffStage": "experimental-raw-artifact"|} manifest;
+  assert_contains "manifest records experimental direct handoff artifact"
+    {|"directHandoffArtifact": "contract.direct-zkir-raw-artifact.json"|}
+    manifest;
+  assert_contains "manifest marks direct handoff available for pure circuit"
+    {|"directHandoffStageAvailable": true|} manifest;
+  assert_contains "manifest records direct handoff stage availability"
+    {|"stageAvailability": {|} manifest;
+  assert_contains "manifest records raw artifact stage available"
+    {|"rawArtifactAvailable": true|} manifest;
+  assert_contains "manifest records raw text candidate stage available"
+    {|"rawTextCandidateAvailable": true|} manifest;
+  assert_contains "manifest records direct comparison stage available"
+    {|"comparisonAvailable": true|} manifest;
   assert_contains "manifest records eligible pure circuit"
     {|"eligibleCircuits": [ "commit" ]|} manifest;
   assert_contains "manifest records no ineligible pure circuits"
