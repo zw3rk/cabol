@@ -4,7 +4,8 @@
 > deterministic data-constr CALL, fixed-width STRING including
 > active-aware runtime delimiter scans and STRING WITH POINTER, fixed-byte
 > UNSTRING including top-level bounded runtime POINTER starts plus
-> active-aware bounded dynamic UNSTRING WITH POINTER, and fixed-byte
+> active-aware bounded dynamic UNSTRING WITH POINTER, dynamic IF/EVALUATE
+> branch-condition reads from materialized local OCCURS tables, and fixed-byte
 > INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -184,8 +185,11 @@ array access. The ledger target is not fed back into static loop
 analysis. Public runtime `IF`, ordinary `EVALUATE`, and
 `EVALUATE MATCHING` branches may guard those same supported body
 effects and may contain `EXIT PERFORM`; branch conditions are
-snapshotted before branch assignments so following statements and later
-iterations see the merged active/SSA values. The loop then emits a
+snapshotted before branch assignments and public `IF` / ordinary
+`EVALUATE` conditions may read materialized local `OCCURS` tables
+through active-aware finite selection, so following statements and later
+iterations see the merged active/SSA values without raw Compact array
+access. The loop then emits a
 final `PERFORM-UNROLL-LIMIT` rejection if the public runtime condition
 still has not been reached within the configured unroll limit. Private
 or non-integer runtime `FROM` / `BY`, private runtime `UNTIL`,

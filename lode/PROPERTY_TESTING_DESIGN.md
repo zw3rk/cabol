@@ -254,6 +254,9 @@ The first generated subset should be deliberately small:
   materialized local `OCCURS` reads,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
+  generated public `IF` and ordinary `EVALUATE` branch conditions may
+  themselves read materialized local `OCCURS` tables through
+  active-aware finite selection;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
   seeded by prior local static integer assignments or integer
   condition-name predicates over statically bound owning fields, plus
@@ -295,6 +298,9 @@ The first generated subset should be deliberately small:
   materialized local `OCCURS` reads,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
+  generated public `IF` and ordinary `EVALUATE` branch conditions may
+  themselves read materialized local `OCCURS` tables through
+  active-aware finite selection;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
 - top-level `EXIT PERFORM` in bounded dynamic loop bodies;
 - simple integer `MOVE ... WITH DISCLOSURE` statements inside

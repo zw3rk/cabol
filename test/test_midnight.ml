@@ -7167,6 +7167,135 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-ADD-DISCLOSURE-OCCURS-READ.
   assert_not_contains "dynamic ADD disclosure OCCURS avoids raw array access"
     "nums[" compact
 
+let test_midnight_perform_varying_dynamic_if_occurs_condition_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-IF-OCCURS-CONDITION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 FLAG PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    MOVE 2 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        IF NUMS(POS) > 5
+            MOVE 1 TO FLAG
+        ELSE
+            MOVE 2 TO FLAG
+        END-IF
+    END-PERFORM.
+    MOVE FLAG TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-IF-OCCURS-CONDITION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_if_occurs_condition.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING IF OCCURS condition should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic IF OCCURS condition range guard is active-aware"
+    "__perform_active_1 && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic IF OCCURS condition uses finite conditional"
+    "pos == 2 ? 8" compact;
+  assert_contains "dynamic IF OCCURS condition is snapshotted"
+    "const __dynamic_if_condition_2 = (__perform_active_1 ?" compact;
+  assert_contains "dynamic IF OCCURS branch assignment is active-guarded"
+    "const flag__1: Uint<64> = ((__perform_active_1 && (__dynamic_if_condition_2)) ? 1 : flag);"
+    compact;
+  assert_not_contains "dynamic IF OCCURS condition avoids raw array access"
+    "nums[" compact
+
+let test_midnight_perform_varying_dynamic_evaluate_occurs_condition_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-EVALUATE-OCCURS-CONDITION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 FLAG PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    MOVE 2 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        EVALUATE TRUE
+            WHEN NUMS(POS) > 5
+                MOVE 1 TO FLAG
+            WHEN OTHER
+                MOVE 2 TO FLAG
+        END-EVALUATE
+    END-PERFORM.
+    MOVE FLAG TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-EVALUATE-OCCURS-CONDITION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_evaluate_occurs_condition.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM VARYING EVALUATE OCCURS condition should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic EVALUATE OCCURS condition range guard is active-aware"
+    "__perform_active_1 && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic EVALUATE OCCURS condition uses finite conditional"
+    "pos == 2 ? 8" compact;
+  assert_contains "dynamic EVALUATE OCCURS condition is snapshotted"
+    "const __dynamic_evaluate_condition_2 = (__perform_active_1 ?" compact;
+  assert_contains "dynamic EVALUATE OCCURS branch assignment is active-guarded"
+    "const flag__1: Uint<64> = ((__perform_active_1 && (__dynamic_evaluate_condition_2)) ? 1 : flag);"
+    compact;
+  assert_not_contains
+    "dynamic EVALUATE OCCURS condition avoids raw array access" "nums["
+    compact
+
 let test_midnight_perform_varying_dynamic_display_witness_is_diagnostic _ =
   let source =
     {|
@@ -10812,6 +10941,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_disclosure_occurs_read_lowers;
          "perform varying dynamic add disclosure occurs read lowers"
          >:: test_midnight_perform_varying_dynamic_add_disclosure_occurs_read_lowers;
+         "perform varying dynamic if occurs condition lowers"
+         >:: test_midnight_perform_varying_dynamic_if_occurs_condition_lowers;
+         "perform varying dynamic evaluate occurs condition lowers"
+         >:: test_midnight_perform_varying_dynamic_evaluate_occurs_condition_lowers;
          "perform varying dynamic display witness is diagnostic"
          >:: test_midnight_perform_varying_dynamic_display_witness_is_diagnostic;
          "perform varying dynamic data constr call lowers"

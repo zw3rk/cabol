@@ -1045,8 +1045,11 @@ Required IR concepts:
   `OCCURS` reads with active-guarded finite index selection, supporting
   public runtime `IF`, ordinary `EVALUATE`, and
   `EVALUATE MATCHING` branches over those same effects with snapshotted
-  branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if the
-  configured unroll limit is exhausted;
+  branch conditions, where public `IF` and ordinary `EVALUATE`
+  conditions may themselves read materialized local `OCCURS` tables
+  through active-aware finite selection, plus a final
+  `PERFORM-UNROLL-LIMIT` rejection if the configured unroll limit is
+  exhausted;
 - statically bounded integer `PERFORM UNTIL` unrolling when the
   condition and body have compile-time-simulatable integer state,
   including integer condition-name predicates and valid local
@@ -1077,7 +1080,9 @@ Required IR concepts:
   `DISPLAY`, including materialized local `OCCURS` reads with
   active-guarded finite index selection, and public runtime `IF`,
   ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
-  effects, using active guards plus a final
+  effects, where public `IF` and ordinary `EVALUATE` conditions may
+  themselves read materialized local `OCCURS` tables through
+  active-aware finite selection, using active guards plus a final
   `PERFORM-UNTIL-UNROLL-LIMIT` rejection if the configured unroll limit
   is exhausted;
 - top-level `EXIT PERFORM` in statically unrolled and bounded dynamic
@@ -1497,7 +1502,9 @@ Backend tests:
   active-guarded `REJECT-TRANSACTION` statements, lower public runtime
   `IF`, ordinary `EVALUATE`, and `EVALUATE MATCHING` branches by
   snapshotting conditions and guarding each branch's supported body
-  effects, reject private or non-integer runtime bounds, and emit a final
+  effects, including `IF` / ordinary `EVALUATE` conditions that read
+  materialized local `OCCURS` tables through active-aware finite
+  selection, reject private or non-integer runtime bounds, and emit a final
   `PERFORM-UNROLL-LIMIT` rejection when the public runtime condition is
   still false after the configured unroll limit;
 - statically bounded integer `PERFORM UNTIL` loops unroll to repeated

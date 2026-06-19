@@ -2769,6 +2769,118 @@ let rec dynamic_loop_guarded_arithmetic_expression env declarations loc active
         dynamic_operand_diags = [];
       }
 
+let dynamic_loop_guarded_condition_expression env declarations conditions active
+    (condition_node : condition node) =
+  let rec lower (condition_node : condition node) =
+    let condition = condition_node.node in
+    let condition_source = Cabol_common.Ast_pp.show_condition condition in
+    match condition with
+    | CondCompare (left, op, right) ->
+        let left_read =
+          dynamic_loop_guarded_arithmetic_expression env declarations
+            condition_node.loc active left
+        in
+        let right_read =
+          dynamic_loop_guarded_arithmetic_expression env declarations
+            condition_node.loc active right
+        in
+        combine_dynamic_loop_guarded_operands condition_source
+          (Printf.sprintf "%s %s %s" left_read.dynamic_operand_expr.compact
+             (comparison_to_compact op)
+             right_read.dynamic_operand_expr.compact)
+          [ left_read; right_read ]
+    | CondContainsOp (list, op) ->
+        let op_read =
+          dynamic_loop_guarded_operand_expression env declarations
+            condition_node.loc active op
+        in
+        combine_dynamic_loop_guarded_operands condition_source
+          (Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier list)
+             op_read.dynamic_operand_expr.compact)
+          [ op_read ]
+    | CondIn (op, arr) ->
+        let op_read =
+          dynamic_loop_guarded_operand_expression env declarations
+            condition_node.loc active op
+        in
+        combine_dynamic_loop_guarded_operands condition_source
+          (Printf.sprintf "%s.includes(%s)" (compact_name_of_identifier arr)
+             op_read.dynamic_operand_expr.compact)
+          [ op_read ]
+    | CondNot c ->
+        let inner = lower c in
+        combine_dynamic_loop_guarded_operands condition_source
+          (Printf.sprintf "!(%s)" inner.dynamic_operand_expr.compact)
+          [ inner ]
+    | CondAnd (a, b) ->
+        let left_read = lower a in
+        let right_read = lower b in
+        combine_dynamic_loop_guarded_operands condition_source
+          (Printf.sprintf "(%s && %s)" left_read.dynamic_operand_expr.compact
+             right_read.dynamic_operand_expr.compact)
+          [ left_read; right_read ]
+    | CondOr (a, b) ->
+        let left_read = lower a in
+        let right_read = lower b in
+        combine_dynamic_loop_guarded_operands condition_source
+          (Printf.sprintf "(%s || %s)" left_read.dynamic_operand_expr.compact
+             right_read.dynamic_operand_expr.compact)
+          [ left_read; right_read ]
+    | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse
+      ->
+        {
+          dynamic_operand_expr =
+            expression condition_source
+              (compact_of_condition declarations conditions condition);
+          dynamic_operand_guards = [];
+          dynamic_operand_private =
+            condition_is_private env declarations conditions condition_node;
+          dynamic_operand_diags = [];
+        }
+  in
+  lower condition_node
+
+let dynamic_loop_guarded_evaluate_value_expression env declarations conditions loc
+    active (subject : identifier) (value : value_or_condition node) =
+  let subject_read =
+    dynamic_loop_guarded_operand_expression env declarations loc active
+      (evaluate_subject_operand subject)
+  in
+  match value.node with
+  | ValueCond op ->
+      let value_read =
+        dynamic_loop_guarded_operand_expression env declarations value.loc active
+          op
+      in
+      combine_dynamic_loop_guarded_operands
+        (Printf.sprintf "%s IS EQUAL TO %s"
+           subject_read.dynamic_operand_expr.source
+           value_read.dynamic_operand_expr.source)
+        (Printf.sprintf "%s == %s" subject_read.dynamic_operand_expr.compact
+           value_read.dynamic_operand_expr.compact)
+        [ subject_read; value_read ]
+  | RangeCond (low, high) ->
+      let low_read =
+        dynamic_loop_guarded_operand_expression env declarations value.loc active
+          low
+      in
+      let high_read =
+        dynamic_loop_guarded_operand_expression env declarations value.loc active
+          high
+      in
+      combine_dynamic_loop_guarded_operands
+        (Printf.sprintf "%s THRU %s" low_read.dynamic_operand_expr.source
+           high_read.dynamic_operand_expr.source)
+        (Printf.sprintf "(%s >= %s && %s <= %s)"
+           subject_read.dynamic_operand_expr.compact
+           low_read.dynamic_operand_expr.compact
+           subject_read.dynamic_operand_expr.compact
+           high_read.dynamic_operand_expr.compact)
+        [ subject_read; low_read; high_read ]
+  | Condition cond ->
+      dynamic_loop_guarded_condition_expression env declarations conditions active
+        cond
+
 let mark_dynamic_loop_private_assignment env target_decl =
   Option.iter
     (fun (decl : declaration) ->
@@ -5322,14 +5434,17 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
   | ExitPerformStmt ->
       dynamic_loop_body_result ~hard_exit:true [] [] dynamic_loop_inactive
   | IfStmt { condition; then_stmts; else_stmts } ->
-      let condition_expr = expression_of_condition declarations conditions condition.node in
+      let condition_read =
+        dynamic_loop_guarded_condition_expression env declarations conditions
+          active condition
+      in
+      let condition_expr = condition_read.dynamic_operand_expr in
       let condition_diags =
         validate_condition_intrinsics condition
         @ validate_condition_maps declarations condition
+        @ condition_read.dynamic_operand_diags
       in
-      let condition_private =
-        condition_is_private env declarations conditions condition
-      in
+      let condition_private = condition_read.dynamic_operand_private in
       if condition_private && statement_has_loop_scoped_exit_perform stmt then
         dynamic_loop_body_result [] (condition_diags @ [ nested_exit_perform_diagnostic stmt.loc ]) active
       else
@@ -5360,7 +5475,8 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
             then_result.active_after else_result.active_after
         in
         let lowered =
-          condition_setup @ then_result.body_stmts @ else_result.body_stmts
+          condition_read.dynamic_operand_guards @ condition_setup
+          @ then_result.body_stmts @ else_result.body_stmts
           @ active_merge_stmts
         in
         dynamic_loop_body_result lowered
@@ -5387,19 +5503,29 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
           (condition_diags @ [ nested_exit_perform_diagnostic stmt.loc ])
           active
       else
-        let rec lower_clauses pending = function
+        let rec lower_clauses pending
+            (clauses :
+              (value_or_condition node * Cabol_common.Ast.statement node list)
+              list) =
+          match clauses with
           | [] -> (
               match when_other with
               | None -> dynamic_loop_body_result [] [] pending
               | Some stmts ->
                   lower_dynamic_loop_body loop_diagnostic loop_name env
                     declarations conditions pending stmts)
-          | (value, body) :: rest ->
-              let condition_private =
-                evaluate_value_is_private env declarations conditions expr value
+          | (when_value, body) :: rest ->
+              let condition_read =
+                dynamic_loop_guarded_evaluate_value_expression env declarations
+                  conditions when_value.loc pending expr when_value
               in
-              let condition_expr =
-                expression_of_evaluate_value declarations conditions expr value
+              let condition_private =
+                condition_read.dynamic_operand_private
+              in
+              let condition_expr = condition_read.dynamic_operand_expr in
+              let condition_diags =
+                evaluate_value_diagnostics declarations when_value
+                @ condition_read.dynamic_operand_diags
               in
               let active_guarded_condition =
                 expression condition_expr.source
@@ -5422,12 +5548,12 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
                   then_result.active_after rest_result.active_after
               in
               let lowered =
-                condition_setup @ then_result.body_stmts
+                condition_read.dynamic_operand_guards
+                @ condition_setup @ then_result.body_stmts
                 @ rest_result.body_stmts @ active_merge_stmts
               in
               dynamic_loop_body_result lowered
-                ( evaluate_value_diagnostics declarations value
-                @ then_result.body_diags @ rest_result.body_diags
+                ( condition_diags @ then_result.body_diags @ rest_result.body_diags
                 @ private_control_diagnostics declarations stmt.loc
                     condition_private
                     (then_result.body_stmts @ rest_result.body_stmts) )
