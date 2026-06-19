@@ -657,8 +657,16 @@ Toolchain invocation can now use explicit backend parameters for tests/embedding
 `CABOL_MIDNIGHT_COMPACT` for a `compact compile` style command,
 `CABOL_MIDNIGHT_COMPACTC` for a `compactc` style command, or automatic
 `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT` still skips invocation
-before command discovery. A zero exit code from Compact is not enough
-for success: CABOL always verifies that managed compiler metadata and
+before command discovery. After a successful artifact-verified run,
+the toolchain manifest records best-effort `versionProbes` for the
+Compact ledger/runtime version contract: `compact` commands are queried
+with `compact compile --ledger-version` and
+`compact compile --runtime-version`, while `compactc` commands are
+queried with `compactc --ledger-version` and
+`compactc --runtime-version`. Probe failures are recorded as
+`unavailable` metadata instead of turning an otherwise valid artifact
+generation into a CABOL failure. A zero exit code from Compact is not
+enough for success: CABOL always verifies that managed compiler metadata and
 contract/API artifacts exist at the documented paths:
 `compiler/contract-info.json`, `contract/index.js`,
 `contract/index.d.ts`, and `contract/index.js.map`, and each required
@@ -1312,4 +1320,4 @@ diagnostics plus blocked final direct raw-artifact diagnostics, while remaining
 | Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |
 | LSP tests | 22 | 12 build-only smoke + 10 OUnit2 assertion-based regression suites |
-| Unit tests | 54 | OUnit2 test cases across modules |
+| Unit tests | 55 | OUnit2 test cases across modules |

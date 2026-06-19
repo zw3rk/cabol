@@ -4693,6 +4693,14 @@ let test_midnight_configured_compact_toolchain_success_manifest _ =
   write_executable tool
     {|
 #!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
 if [ "$1" != "compile" ]; then
   exit 17
 fi
@@ -4765,6 +4773,16 @@ exit 0
   assert_contains_content_digest "manifest records key content digest" "fake-key\n"
     manifest;
   assert_contains "manifest records compact tool" {|"tool": "compact"|} manifest;
+  assert_contains "manifest records version probes"
+    {|"versionProbes": {|} manifest;
+  assert_contains "manifest records ledger version probe"
+    {|"ledgerVersion": {|} manifest;
+  assert_contains "manifest records ledger version value"
+    {|"value": "ledger-8.0.0"|} manifest;
+  assert_contains "manifest records runtime version probe"
+    {|"runtimeVersion": {|} manifest;
+  assert_contains "manifest records runtime version value"
+    {|"value": "0.15.0"|} manifest;
   assert_contains "manifest records zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;
   assert_contains "manifest records zero exit code" {|"exitCode": 0|} manifest;
@@ -4788,6 +4806,10 @@ exit 0
   in
   assert_contains "proof index records configured success"
     {|"status": "success"|} proof_index;
+  assert_contains "proof index records ledger version"
+    {|"value": "ledger-8.0.0"|} proof_index;
+  assert_contains "proof index records runtime version"
+    {|"value": "0.15.0"|} proof_index;
   assert_contains "proof index records proof status"
     {|"proofArtifactStatus": [|} proof_index;
   assert_contains "proof index records text zkir path"
@@ -4816,6 +4838,14 @@ let test_midnight_pure_compact_toolchain_success_without_proof_artifacts _ =
   write_executable tool
     {|
 #!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
 if [ "$1" != "compile" ]; then
   exit 17
 fi
@@ -4845,6 +4875,10 @@ exit 0
   in
   assert_contains "manifest records pure toolchain success"
     {|"status": "success"|} manifest;
+  assert_contains "manifest records pure ledger version"
+    {|"value": "ledger-8.0.0"|} manifest;
+  assert_contains "manifest records pure runtime version"
+    {|"value": "0.15.0"|} manifest;
   assert_contains "manifest records proof artifacts are not required"
     {|"proofArtifactsRequired": false|} manifest;
   assert_contains "manifest records no proof circuits"
@@ -4901,6 +4935,63 @@ exit 0
   assert_contains_content_digest "pure direct comparison records source map digest"
     "{}\n" direct_comparison
 
+let test_midnight_compactc_toolchain_records_version_probes _ =
+  let program = parse_pure_hash_commitment () in
+  let root = make_temp_dir "cabol_midnight_toolchain_compactc_versions" in
+  let tool = Filename.concat root "fake-compactc" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
+if [ "$#" -ne 2 ]; then
+  exit 17
+fi
+out="$2"
+mkdir -p "$out/compiler" "$out/contract"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["commit"],
+  "witnesses": [],
+  "ledger": []
+}
+JSON
+printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compactc_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "compactc-style toolchain success should pass"
+    (not (Cabol_midnight.Backend.has_errors result));
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-COMPACTC" result.diagnostics;
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records compactc tool"
+    {|"tool": "compactc"|} manifest;
+  assert_contains "manifest records compactc ledger probe command"
+    "--ledger-version" manifest;
+  assert_contains "manifest records compactc runtime probe command"
+    "--runtime-version" manifest;
+  assert_contains "manifest records compactc ledger version"
+    {|"value": "ledger-8.0.0"|} manifest;
+  assert_contains "manifest records compactc runtime version"
+    {|"value": "0.15.0"|} manifest
+
 let test_midnight_pure_compact_toolchain_records_runtime_reference _ =
   let program = parse_pure_hash_commitment () in
   let root =
@@ -4914,6 +5005,14 @@ let test_midnight_pure_compact_toolchain_records_runtime_reference _ =
   write_executable tool
     {|
 #!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
 if [ "$1" != "compile" ]; then
   exit 17
 fi
@@ -4950,6 +5049,10 @@ exit 0
     {|"status": "ready-for-runtime-comparison"|} manifest;
   assert_contains "manifest direct comparison records runtime-ready result"
     {|"comparisonResult": "runtime-reference-ready"|} manifest;
+  assert_contains "manifest direct comparison preserves ledger version"
+    {|"value": "ledger-8.0.0"|} manifest;
+  assert_contains "manifest direct comparison preserves runtime version"
+    {|"value": "0.15.0"|} manifest;
   assert_contains "manifest direct comparison summarizes runtime availability"
     {|"runtimeComparisonAvailableCount": 1|} manifest;
   assert_contains "manifest direct comparison summarizes runtime ready result"
@@ -4979,6 +5082,10 @@ exit 0
     {|"byteComparisonAvailable": false|} direct_comparison;
   assert_contains "direct comparison records runtime-ready result"
     {|"comparisonResult": "runtime-reference-ready"|} direct_comparison;
+  assert_contains "direct comparison carries ledger version probe"
+    {|"value": "ledger-8.0.0"|} direct_comparison;
+  assert_contains "direct comparison carries runtime version probe"
+    {|"value": "0.15.0"|} direct_comparison;
   assert_contains "direct comparison records complete payload digests"
     {|"directPayloadDigestsComplete": true|} direct_comparison;
   assert_contains "direct comparison records matching payload digests"
@@ -16926,6 +17033,8 @@ let suite =
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"
          >:: test_midnight_pure_compact_toolchain_success_without_proof_artifacts;
+         "compactc toolchain records version probes"
+         >:: test_midnight_compactc_toolchain_records_version_probes;
          "pure compact toolchain records runtime reference"
          >:: test_midnight_pure_compact_toolchain_records_runtime_reference;
          "input adapter rejects overwide entry argument"

@@ -892,7 +892,8 @@ let abi_manifest_json (ir : Midnight_ir.t) =
         `List (List.map declaration_abi_json ir.declarations) );
     ]
 
-let toolchain_manifest ?tool ?command ?exit_code ?generated ~status message =
+let toolchain_manifest ?tool ?command ?exit_code ?generated ?version_probes
+    ~status message =
   let opt_string name value =
     match value with None -> [] | Some value -> [ (name, `String value) ]
   in
@@ -910,14 +911,16 @@ let toolchain_manifest ?tool ?command ?exit_code ?generated ~status message =
     @ opt_string "tool" tool
     @ opt_string "command" command
     @ opt_int "exitCode" exit_code
+    @ opt_json "versionProbes" version_probes
     @ opt_json "generatedArtifacts" generated)
 
-let toolchain_report ?tool ?command ?exit_code ?generated ?diagnostic ~status
-    message =
+let toolchain_report ?tool ?command ?exit_code ?generated ?version_probes
+    ?diagnostic ~status message =
   {
     diagnostic;
     manifest =
-      toolchain_manifest ?tool ?command ?exit_code ?generated ~status message;
+      toolchain_manifest ?tool ?command ?exit_code ?generated ?version_probes
+        ~status message;
   }
 
 let compact_success_diagnostic message =
@@ -932,8 +935,60 @@ let toolchain_failure_diagnostic message =
   Midnight_ir.diagnostic Midnight_ir.Error dummy_loc "MIDNIGHT-TOOLCHAIN-FAILED"
     message
 
-let successful_toolchain_report ~tool ~command ~output_dir ~exit_code
-    ~proof_circuits ~contract_info_names ~success_message ~success_diagnostic =
+let process_exit_code = function
+  | Unix.WEXITED code -> Some code
+  | Unix.WSIGNALED _ | Unix.WSTOPPED _ -> None
+
+let process_status_name output = function
+  | Unix.WEXITED 0 when String.trim output <> "" -> "success"
+  | Unix.WEXITED _ | Unix.WSIGNALED _ | Unix.WSTOPPED _ -> "unavailable"
+
+let read_channel ic =
+  let buffer = Buffer.create 128 in
+  let chunk = Bytes.create 4096 in
+  let rec loop () =
+    match input ic chunk 0 (Bytes.length chunk) with
+    | 0 -> ()
+    | n ->
+        Buffer.add_subbytes buffer chunk 0 n;
+        loop ()
+  in
+  loop ();
+  Buffer.contents buffer
+
+let version_probe_json command =
+  let ic = Unix.open_process_in command in
+  let output = read_channel ic in
+  let status = Unix.close_process_in ic in
+  let value = String.trim output in
+  `Assoc
+    [
+      ("command", `String command);
+      ("status", `String (process_status_name output status));
+      ( "exitCode",
+        match process_exit_code status with Some code -> `Int code | None -> `Null
+      );
+      ("value", if value = "" then `Null else `String value);
+    ]
+
+let toolchain_version_probes_json ~tool exe =
+  let probe_command flag =
+    match tool with
+    | "compact" ->
+        Printf.sprintf "%s compile --%s 2>/dev/null" (Filename.quote exe) flag
+    | "compactc" ->
+        Printf.sprintf "%s --%s 2>/dev/null" (Filename.quote exe) flag
+    | _ -> Printf.sprintf "%s --%s 2>/dev/null" (Filename.quote exe) flag
+  in
+  `Assoc
+    [
+      ("ledgerVersion", version_probe_json (probe_command "ledger-version"));
+      ("runtimeVersion", version_probe_json (probe_command "runtime-version"));
+    ]
+
+let successful_toolchain_report ~tool ~tool_exe ~command ~output_dir ~exit_code
+    ~proof_circuits ~contract_info_names ~success_message
+    ~success_diagnostic =
   let artifacts = generated_artifacts output_dir in
   let generated = generated_artifacts_to_yojson artifacts in
   let missing =
@@ -943,8 +998,10 @@ let successful_toolchain_report ~tool ~command ~output_dir ~exit_code
   in
   match missing with
   | [] ->
+      let version_probes = toolchain_version_probes_json ~tool tool_exe in
       toolchain_report ~status:"success" ~tool ~command ~exit_code ~generated
-        success_message ~diagnostic:(success_diagnostic success_message)
+        ~version_probes success_message
+        ~diagnostic:(success_diagnostic success_message)
   | missing ->
       let message =
         Printf.sprintf
@@ -977,8 +1034,8 @@ let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits
       compact_success_message ~tool_name:"compact compile"
         ~requires_proof_artifacts
     in
-    successful_toolchain_report ~tool:"compact" ~command:cmd ~output_dir
-      ~exit_code:rc ~proof_circuits ~contract_info_names
+    successful_toolchain_report ~tool:"compact" ~tool_exe:exe ~command:cmd
+      ~output_dir ~exit_code:rc ~proof_circuits ~contract_info_names
       ~success_message:message
       ~success_diagnostic:compact_success_diagnostic
   else
@@ -1002,8 +1059,8 @@ let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits
     let message =
       compact_success_message ~tool_name:"compactc" ~requires_proof_artifacts
     in
-    successful_toolchain_report ~tool:"compactc" ~command:cmd ~output_dir
-      ~exit_code:rc ~proof_circuits ~contract_info_names
+    successful_toolchain_report ~tool:"compactc" ~tool_exe:exe ~command:cmd
+      ~output_dir ~exit_code:rc ~proof_circuits ~contract_info_names
       ~success_message:message
       ~success_diagnostic:compactc_success_diagnostic
   else

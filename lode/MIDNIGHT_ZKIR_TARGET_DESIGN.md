@@ -1747,7 +1747,15 @@ The toolchain state must distinguish
 `not-requested`, `skipped-env`, `skipped-ir-errors`, `missing`,
 `success`, and `failed` so downstream tools can tell the difference
 between a source/lowering problem, an optional-tooling skip, and a real
-Compact compiler failure.
+Compact compiler failure. For artifact-verified successful runs, the
+toolchain state also records best-effort `versionProbes` for the
+Compact ledger and runtime versions. CABOL queries `compact` style
+commands with `compact compile --ledger-version` and
+`compact compile --runtime-version`; it queries `compactc` style
+commands with `compactc --ledger-version` and
+`compactc --runtime-version`. These probes are reproducibility metadata
+for the Compact-managed handoff. A probe result of `unavailable` does
+not by itself fail compilation.
 
 `success` is stronger than "the process returned exit code 0". CABOL
 must verify that the toolchain produced the managed compiler metadata
@@ -2522,6 +2530,9 @@ CABOL locates the Compact toolchain in this order:
 configured command is considered. Default tests may use explicit fake
 tool paths to exercise the success manifest without requiring the real
 Midnight toolchain on the developer machine.
+After a successful run passes CABOL's artifact verification, the same
+configured command is probed for ledger/runtime version metadata and the
+results are written under `toolchain.versionProbes`.
 
 ## First Golden Contract
 
