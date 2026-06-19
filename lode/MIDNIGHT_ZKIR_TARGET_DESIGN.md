@@ -1482,6 +1482,12 @@ operand type metadata needed by later raw lowering: map/key types for
 `map.lookup`, receiver/needle types for `.length`, `.includes`, and
 indexed reads, source type for bounded `slice<N>(expr, offset)` calls,
 and component types for `Bytes[...]` concatenation.
+Bounded `slice<N>(expr, offset)` expressions are direct-handoff ready
+only when `expr` is a fixed `Bytes<M>` value, `N` and `offset` are
+non-negative literals, and `offset + N <= M`. Malformed slices remain
+structured `slice` nodes but block direct emission with
+`unsupported-slice-source-type`, `unsupported-slice-width`,
+`unsupported-slice-offset`, or `unsupported-slice-bounds`.
 `map.lookup(key)` expressions are direct-handoff ready only when the
 receiver is a declared `MAP-OF` value and the key expression type matches
 the map's declared key type. Malformed lookups remain structured

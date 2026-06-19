@@ -976,6 +976,11 @@ malformed known calls such as `sha_256(a, b)` stay structured but block
 with `unsupported-function-call-arity`; known calls with non-byte
 arguments block with `unsupported-function-call-argument-type`, while
 arbitrary function calls remain blocked with `unsupported-function-call`.
+Bounded slices are direct-ready only for fixed byte sources and
+non-negative literal ranges inside the source width; malformed slices
+stay structured but block with `unsupported-slice-source-type`,
+`unsupported-slice-width`, `unsupported-slice-offset`, or
+`unsupported-slice-bounds`.
 Map lookups are direct-ready only when the receiver is a declared
 `MAP-OF` value and the key type matches the declared map key type;
 otherwise they stay structured but block with

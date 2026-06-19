@@ -3244,6 +3244,90 @@ let test_midnight_direct_plan_structures_slice _ =
   assert_contains "direct encoder input validates slice payloads"
     {|"payloadsComplete": true|} direct_encoder_input
 
+let test_midnight_direct_plan_blocks_malformed_slice _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let bytes width =
+    { M.picture = Some (Printf.sprintf "X(%d)" width);
+      usage = None;
+      compact_type = Printf.sprintf "Bytes<%d>" width }
+  in
+  let uint =
+    { M.picture = Some "9(18)"; usage = None; compact_type = "Uint<64>" }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let source_decl = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5) in
+  let count_decl = decl M.Linkage "COUNT" "count" uint in
+  let target_decl = decl M.Working "LEFT-PART" "left_part" (bytes 2) in
+  let expr compact = { M.source = compact; compact } in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-SLICE-PLAN";
+      compact_name = "direct_bad_slice_plan";
+      declarations = [ source_decl; count_decl; target_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "SLICE-BYTES";
+            compact_name = "slice_bytes";
+            public_args = [ source_decl; count_decl ];
+            return_type = "Bytes<2>";
+            body =
+              [
+                assign "left_part" "slice<2>(count, 0)";
+                assign "left_part" "slice<3>(source_value, 4)";
+                M.Return { value = expr "left_part"; value_type = "Bytes<2>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad slice plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "slice_bytes" ]|} direct_plan;
+  assert_contains "bad slice plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad slice plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "slice_bytes" ]|} direct_plan;
+  assert_contains "bad slice plan keeps slice nodes structured"
+    {|"kind": "slice"|} direct_plan;
+  assert_contains "bad slice plan records non-byte source type"
+    {|"sourceType": "Uint<64>"|} direct_plan;
+  assert_contains "bad slice plan records byte source type"
+    {|"sourceType": "Bytes<5>"|} direct_plan;
+  assert_contains "bad slice plan records out-of-bounds width" {|"width": 3|}
+    direct_plan;
+  assert_contains "bad slice plan records out-of-bounds offset" {|"offset": 4|}
+    direct_plan;
+  assert_contains "bad slice plan reports source type blocker"
+    {|"unsupported-slice-source-type"|} direct_plan;
+  assert_contains "bad slice plan reports bounds blocker"
+    {|"unsupported-slice-bounds"|} direct_plan;
+  assert_contains "bad slice plan marks expressions unsupported"
+    {|"allExpressionsSupported": false|} direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad slice encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad slice encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains "bad slice encoder input keeps source type reason"
+    {|"unsupported-slice-source-type"|} direct_encoder_input;
+  assert_contains "bad slice encoder input keeps bounds reason"
+    {|"unsupported-slice-bounds"|} direct_encoder_input
+
 let test_midnight_direct_plan_structures_conditional_expression _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -18589,6 +18673,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_empty_bytes_concat;
          "direct zkir plan structures slice"
          >:: test_midnight_direct_plan_structures_slice;
+         "direct zkir plan blocks malformed slice"
+         >:: test_midnight_direct_plan_blocks_malformed_slice;
          "direct zkir plan structures conditional expression"
          >:: test_midnight_direct_plan_structures_conditional_expression;
          "direct zkir plan structures unary not expression"
