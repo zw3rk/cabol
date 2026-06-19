@@ -1658,12 +1658,17 @@ Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`
 document, then returns rendered Compact, Midnight IR JSON, the
 CABOL-owned direct-ZKIR plan JSON, the CABOL-owned direct-ZKIR draft
-instruction JSON, and diagnostics without invoking Compact and without
-writing `zkir/` or `keys/` artifacts. The direct plan and draft returned
-by the LSP are the same JSON shapes as `contract.direct-zkir-plan.json`
-and `contract.direct-zkir-draft.json`; they still record
+instruction JSON, the CABOL-owned direct-ZKIR comparison JSON, and
+diagnostics without invoking Compact and without writing `zkir/` or
+`keys/` artifacts. The direct plan, draft, and comparison returned by
+the LSP are the same JSON shapes as `contract.direct-zkir-plan.json`,
+`contract.direct-zkir-draft.json`, and
+`contract.direct-zkir-comparison.json`; they still record
 `rawZkirEmitted: false` and must not be treated as official `.zkir`
-artifacts. The existing `cabol.compileToUplc` command remains
+artifacts. The comparison payload uses the same
+`waiting-for-managed-reference` state for pure direct-eligible circuits
+that a filesystem compile reports before Compact reference artifacts
+exist. The existing `cabol.compileToUplc` command remains
 Cardano-only and returns a target error for Midnight documents, so editor
 previews cannot accidentally run the CABOL source through the Cardano
 UPLC pipeline.

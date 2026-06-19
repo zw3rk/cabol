@@ -97,6 +97,7 @@ let midnight_preview_compiles _ =
         midnight_ir;
         direct_zkir_plan;
         direct_zkir_draft;
+        direct_zkir_comparison;
         diagnostics;
         diagnostics_json;
       } ->
@@ -107,6 +108,8 @@ let midnight_preview_compiles _ =
       (String.length direct_zkir_plan > 0);
     assert_bool "direct ZKIR draft non-empty"
       (String.length direct_zkir_draft > 0);
+    assert_bool "direct ZKIR comparison non-empty"
+      (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
     assert_bool "compact contains disclosed ledger write"
       (contains compact "counter = disclose(1);");
@@ -125,7 +128,16 @@ let midnight_preview_compiles _ =
     assert_bool "direct draft does not emit raw ZKIR"
       (contains direct_zkir_draft {|"rawZkirEmitted": false|});
     assert_bool "ledger preview is skipped from direct draft"
-      (contains direct_zkir_draft {|"skippedCircuits": [|})
+      (contains direct_zkir_draft {|"skippedCircuits": [|});
+    assert_bool "direct comparison has expected format"
+      (contains direct_zkir_comparison
+         {|"format": "cabol-direct-zkir-comparison"|});
+    assert_bool "direct comparison records no eligible circuits"
+      (contains direct_zkir_comparison
+         {|"status": "no-direct-eligible-circuits"|});
+    assert_bool "direct comparison skips ledger circuit"
+      (contains direct_zkir_comparison
+         {|"comparisonState": "skipped-ineligible"|})
   | Error _ -> assert_failure "expected Midnight preview Ok"
 
 let pure_hash_midnight_source =
@@ -163,7 +175,14 @@ let midnight_preview_includes_direct_zkir_plan _ =
     compile_midnight_source ~filename:"lsp_pure_hash_preview.cabol"
       pure_hash_midnight_source
   with
-  | Ok { direct_zkir_plan; direct_zkir_draft; diagnostics; _ } ->
+  | Ok
+      {
+        direct_zkir_plan;
+        direct_zkir_draft;
+        direct_zkir_comparison;
+        diagnostics;
+        _;
+      } ->
     assert_equal [] diagnostics;
     assert_bool "direct plan has expected format"
       (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
@@ -257,7 +276,21 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct draft exposes aggregate assign output wire"
       (contains direct_zkir_draft {|"outputWireIds": [ "wire-0003" ]|});
     assert_bool "direct draft resolves all wire refs"
-      (not (contains direct_zkir_draft "wire-unknown:"))
+      (not (contains direct_zkir_draft "wire-unknown:"));
+    assert_bool "direct comparison has expected format"
+      (contains direct_zkir_comparison
+         {|"format": "cabol-direct-zkir-comparison"|});
+    assert_bool "direct comparison records eligible circuit"
+      (contains direct_zkir_comparison {|"eligibleCircuits": [ "commit" ]|});
+    assert_bool "direct comparison records preview toolchain"
+      (contains direct_zkir_comparison {|"status": "not-requested"|});
+    assert_bool "direct comparison waits for managed reference"
+      (contains direct_zkir_comparison
+         {|"comparisonState": "waiting-for-managed-reference"|});
+    assert_bool "direct comparison records expected reference path"
+      (contains direct_zkir_comparison {|"path": "zkir/commit.zkir"|});
+    assert_bool "direct comparison keeps raw emitter disabled"
+      (contains direct_zkir_comparison {|"rawZkirEmitted": false|})
   | Error _ -> assert_failure "expected pure Midnight preview Ok"
 
 let cardano_rejected_by_midnight_preview _ =

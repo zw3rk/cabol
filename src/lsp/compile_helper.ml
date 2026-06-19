@@ -28,6 +28,7 @@ type midnight_ok = {
   midnight_ir : string;
   direct_zkir_plan : string;
   direct_zkir_draft : string;
+  direct_zkir_comparison : string;
   diagnostics : Cabol_midnight.Midnight_ir.diagnostic list;
   diagnostics_json : string;
 }
@@ -43,6 +44,19 @@ let cardano_required_error =
 
 let midnight_required_error =
   "cabol.compileToMidnight requires COMPILER-TARGET. MIDNIGHT-ZKIR-V1; use cabol.compileToUplc for CARDANO-UPLC-V3 documents."
+
+let midnight_preview_toolchain_manifest =
+  `Assoc
+    [
+      ("status", `String "not-requested");
+      ( "message",
+        `String
+          "Compact toolchain invocation is disabled for in-memory LSP Midnight preview." );
+    ]
+
+let midnight_preview_output_dir =
+  Filename.concat (Filename.get_temp_dir_name ())
+    "__cabol_lsp_midnight_preview_no_artifacts__"
 
 let compile_to_uplc ~filename content : (ok, error) result =
   match Cabol_parser.Parse.parse_string ~filename content with
@@ -143,6 +157,13 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
         in
         let direct_zkir_plan = Cabol_midnight.Direct_zkir_plan.render ir in
         let direct_zkir_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+        let direct_zkir_comparison =
+          Cabol_midnight.Direct_zkir_comparison.render
+            ~output_dir:midnight_preview_output_dir
+            ~toolchain_manifest:midnight_preview_toolchain_manifest
+            ~proof_circuits:(Cabol_midnight.Backend.proof_circuits ir)
+            ir
+        in
         let diagnostics_json =
           Cabol_midnight.Backend.diagnostics_json ir.diagnostics
         in
@@ -152,6 +173,7 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             midnight_ir;
             direct_zkir_plan;
             direct_zkir_draft;
+            direct_zkir_comparison;
             diagnostics = ir.diagnostics;
             diagnostics_json;
           }

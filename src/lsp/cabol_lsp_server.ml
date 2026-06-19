@@ -1072,6 +1072,7 @@ class cabol_lsp_server =
                   midnight_ir;
                   direct_zkir_plan;
                   direct_zkir_draft;
+                  direct_zkir_comparison;
                   diagnostics;
                   diagnostics_json;
                 } ->
@@ -1080,6 +1081,7 @@ class cabol_lsp_server =
                 "midnightIr", `String midnight_ir;
                 "directZkirPlan", `String direct_zkir_plan;
                 "directZkirDraft", `String direct_zkir_draft;
+                "directZkirComparison", `String direct_zkir_comparison;
                 "diagnostics",
                 `List
                   (List.map
@@ -1094,6 +1096,7 @@ class cabol_lsp_server =
                 "midnightIr", `String "";
                 "directZkirPlan", `String "";
                 "directZkirDraft", `String "";
+                "directZkirComparison", `String "";
                 "diagnostics", `List [];
                 "diagnosticsJson", `String {|{"diagnostics":[]}|};
                 "errors", `List [compile_error_json err];

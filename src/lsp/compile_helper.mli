@@ -11,6 +11,7 @@ type midnight_ok = {
   midnight_ir : string;
   direct_zkir_plan : string;
   direct_zkir_draft : string;
+  direct_zkir_comparison : string;
   diagnostics : Cabol_midnight.Midnight_ir.diagnostic list;
   diagnostics_json : string;
 }
@@ -32,8 +33,9 @@ val compile_to_uplc :
 (** Compile a MIDNIGHT-ZKIR-V1 source document to the in-memory
     frontend artifacts useful to editors: rendered Compact, Midnight IR
     JSON, the CABOL-owned direct-ZKIR plan JSON, the CABOL-owned
-    direct-ZKIR draft instruction JSON, and diagnostics. This does not
-    invoke Compact or write ZKIR/key artifacts; [cabol compile] owns
-    filesystem/toolchain generation. *)
+    direct-ZKIR draft instruction JSON, the CABOL-owned direct-ZKIR
+    comparison JSON, and diagnostics. This does not invoke Compact or
+    write ZKIR/key artifacts; [cabol compile] owns filesystem/toolchain
+    generation. *)
 val compile_to_midnight :
   filename:string -> string -> (midnight_ok, error) result
