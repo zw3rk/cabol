@@ -215,6 +215,7 @@ let required_instruction_mapping_fields =
     "encoderOpcode";
     "inputWireIds";
     "outputWireIds";
+    "sourceInstructionRef";
     "payloadSummary";
     "encoderPayloadDigest";
     "encoderPayloadDigestAlgorithm";

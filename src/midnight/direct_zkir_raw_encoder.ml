@@ -120,6 +120,7 @@ let raw_encoder_program_row index row =
     @ opt_string_field "draftOpcode" (assoc_string "draftOpcode" row)
     @ opt_string_field "expressionId" (assoc_string "expressionId" row)
     @ opt_string_field "operationId" (assoc_string "operationId" row)
+    @ opt_json_field "sourceInstructionRef" (assoc "sourceInstructionRef" row)
     @ opt_string_field "payloadSummary" (assoc_string "payloadSummary" row)
     @ [
         ("encoderPayloadDigest", payload_digest);
@@ -137,6 +138,7 @@ let required_encoder_fields =
     "encoderOpcode";
     "inputWireIds";
     "outputWireIds";
+    "sourceInstructionRef";
     "payloadSummary";
     "encoderPayloadDigest";
     "encoderPayloadDigestAlgorithm";

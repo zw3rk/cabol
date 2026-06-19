@@ -130,6 +130,8 @@ let raw_text_candidate_instruction_map_row line row =
       ("encoderOpcode", Option.value (assoc "encoderOpcode" row) ~default:`Null);
       ("inputWireIds", Option.value (assoc "inputWireIds" row) ~default:(`List []));
       ("outputWireIds", Option.value (assoc "outputWireIds" row) ~default:(`List []));
+      ( "sourceInstructionRef",
+        Option.value (assoc "sourceInstructionRef" row) ~default:`Null );
       ("payloadSummary", Option.value (assoc "payloadSummary" row) ~default:`Null);
       ( "encoderPayloadDigest",
         Option.value (assoc "encoderPayloadDigest" row) ~default:`Null );
@@ -199,6 +201,7 @@ let required_text_fields =
     "encoderOpcode";
     "inputWireIds";
     "outputWireIds";
+    "sourceInstructionRef";
     "payloadSummary";
     "encoderPayloadDigest";
     "encoderPayloadDigestAlgorithm";

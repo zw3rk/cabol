@@ -1800,6 +1800,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"targetType": "Bytes<32>"|} direct_encoder_input;
   assert_contains "direct encoder input records return type"
     {|"returnType": "Bytes<32>"|} direct_encoder_input;
+  assert_contains "direct encoder input records source instruction refs"
+    {|"sourceInstructionRef": {|} direct_encoder_input;
+  assert_contains "direct encoder input refs source wire program"
+    {|"sourceArtifact": "contract.direct-zkir-wire-program.json"|}
+    direct_encoder_input;
   assert_not_contains "direct encoder input strips source instruction bodies"
     {|"sourceInstruction":|} direct_encoder_input;
   let direct_raw_preview =
@@ -1957,6 +1962,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"kind": "wire"|} raw_preview_map_text;
   assert_contains "direct raw preview map records instruction mappings"
     {|"kind": "instruction"|} raw_preview_map_text;
+  assert_contains "direct raw preview map carries source instruction ref"
+    {|"sourceInstructionRef": {|} raw_preview_map_text;
   assert_contains "direct raw preview map records payload summaries"
     {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|}
     raw_preview_map_text;
@@ -1985,6 +1992,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"previewOpcode": "expr.persistent-hash"|} raw_preview_program_text;
   assert_contains "direct raw preview program carries encoder payload"
     {|"encoderPayload": {|} raw_preview_program_text;
+  assert_contains "direct raw preview program carries source instruction ref"
+    {|"sourceInstructionRef": {|} raw_preview_program_text;
   assert_contains "direct raw preview program carries payload digest"
     {|"encoderPayloadDigest": "|} raw_preview_program_text;
   assert_contains "direct raw preview program sidecar validates rows"
@@ -2084,6 +2093,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw encoder sidecar records hash encoder opcode"
     {|"encoderOpcode": "encode.expr.persistent-hash"|}
     raw_encoder_sidecar_text;
+  assert_contains "direct raw encoder sidecar carries source instruction ref"
+    {|"sourceInstructionRef": {|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar validates rows"
     {|"rawEncoderRowsComplete": true|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar validates payloads"
@@ -2229,6 +2240,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"returnWires": [|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map records mappings"
     {|"lineMappings": [|} raw_text_map_sidecar_text;
+  assert_contains "direct raw text candidate map carries source instruction ref"
+    {|"sourceInstructionRef": {|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map records instruction mappings"
     {|"kind": "instruction"|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map records source preview lines"
@@ -2442,6 +2455,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records instruction mappings"
     {|"kind": "instruction"|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries source instruction ref"
+    {|"sourceInstructionRef": {|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records source preview lines"
     {|"sourcePreviewLine": |} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records payload summaries"
@@ -4894,6 +4909,15 @@ let test_midnight_direct_raw_artifact_requires_boundary_metadata _ =
         ("encoderOpcode", `String "encode.return");
         ("inputWireIds", `List [ `String "wire-0001" ]);
         ("outputWireIds", `List [ `String "wire-0002" ]);
+        ( "sourceInstructionRef",
+          `Assoc
+            [
+              ( "sourceArtifact",
+                `String "contract.direct-zkir-wire-program.json" );
+              ("sourceInstructionId", `String "instr-0001");
+              ("draftOpcode", `String "draft.return-expression");
+              ("wireOpcode", `String "wire.return");
+            ] );
         ("payloadSummary", `String "return wire-0002");
         ("encoderPayloadDigest", `String "payload-digest");
         ("encoderPayloadDigestAlgorithm", `String "md5");

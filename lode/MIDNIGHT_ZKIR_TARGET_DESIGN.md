@@ -2124,16 +2124,19 @@ be submitted or used in place of Compact-generated
 `contract.direct-zkir-encoder-input.json` is the fifth
 direct-ZKIR-owned artifact. It is derived from the validated internal
 wire program and strips the debug-heavy source draft instruction bodies
-down to an encoder-facing handoff: ordered wires, public-input /
-constant / working wire IDs, return wire IDs, normalized wire opcodes,
-input/output wire IDs, and expression/operation identity metadata. Its
+down to an encoder-facing handoff while preserving compact
+`sourceInstructionRef` pointers back to the wire-program artifact:
+ordered wires, public-input / constant / working wire IDs, return wire
+IDs, normalized wire opcodes, input/output wire IDs, and
+expression/operation identity metadata. Its
 skipped-circuit rows also carry `blockedEncoderInput` when a
 `blockedWireProgram` is available. Those blocked encoder inputs are
 marked `blockedForRawEncoder: true`, normalize the same instruction
 payloads for comparison/replay, and remain outside `encoderInputCircuits`
 so the raw-preview/raw-text path does not emit sidecars for proof-boundary
 circuits. Its normalized instructions carry compact `encoderPayload`
-objects instead of full `sourceInstruction` bodies; those payloads
+objects and `sourceInstructionRef` objects instead of full
+`sourceInstruction` bodies; those payloads
 preserve opcode-specific fields such as `typeArguments`, hash argument
 expression and input wires, reference source wires, assignment targets
 and target types, return expression/type metadata, literal values,
@@ -2178,7 +2181,8 @@ wire/instruction counts, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
 structured `rawPreviewProgram` is the machine-readable companion to the
 text preview: each row records the preview line number, source
 instruction ID, wire opcode, normalized `previewOpcode`, input/output
-wire IDs, payload summary, compact `encoderPayload`, and an
+wire IDs, `sourceInstructionRef`, payload summary, compact
+`encoderPayload`, and an
 `encoderPayloadDigest` / `encoderPayloadDigestAlgorithm` pair computed
 from that payload. The digest is a local drift detector for the
 experimental handoff; it is not an official Midnight ZKIR hash.
@@ -2238,8 +2242,9 @@ comparison/replay, and remains outside `rawEncoderCircuits` and
 
 Each raw-encoder row preserves the source preview line, instruction ID,
 wire opcode, preview opcode, canonical `encoderOpcode`, input/output
-wire IDs, payload summary, compact `encoderPayload`, and the payload
-digest pair from the preview row. The first
+wire IDs, `sourceInstructionRef`, payload summary, compact
+`encoderPayload`, and the payload digest pair from the preview row. The
+first
 canonical opcode family uses names such as `encode.expr.reference`,
 `encode.expr.persistent-hash`, `encode.expr.index-access`,
 `encode.expr.function-call`, `encode.assign`, and `encode.return`.
@@ -2364,7 +2369,8 @@ line count, the source line-mapping count, and
 (`header`, `source-raw-encoder`, `contract`, `circuit`, `instruction`,
 `circuit-close`), and that instruction rows carry the required
 sequence, source-preview line, instruction ID, opcodes, input/output
-wire IDs, payload summary, payload digest, and payload digest algorithm.
+wire IDs, `sourceInstructionRef`, payload summary, payload digest, and
+payload digest algorithm.
 Those checks are reported as
 `sourceRawTextCandidateLineMappingFieldsComplete`,
 `sourceRawTextCandidateLineMappingKindsComplete`,

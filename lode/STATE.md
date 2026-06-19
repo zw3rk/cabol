@@ -961,9 +961,12 @@ Compact-generated `.zkir` / `.bzkir` artifacts. CABOL
 also writes
 `contract.direct-zkir-encoder-input.json`, a normalized encoder-facing
 handoff derived from the validated internal wire program. It strips
-source draft instruction bodies and keeps ordered wires, public-input /
-constant / working wire IDs, return wire IDs, normalized wire opcodes,
-input/output wire IDs, and expression/operation identity metadata.
+source draft instruction bodies while keeping compact
+`sourceInstructionRef` pointers back to
+`contract.direct-zkir-wire-program.json`, plus ordered wires,
+public-input / constant / working wire IDs, return wire IDs, normalized
+wire opcodes, input/output wire IDs, and expression/operation identity
+metadata.
 Skipped circuits with blocked wire programs now also carry
 `blockedEncoderInput` rows marked `blockedForRawEncoder: true`; these
 rows normalize the same instructions and payloads for comparison/replay,
@@ -980,8 +983,8 @@ child types, indexed receiver/index types and payloads, bytes-concat
 component types, generic function-call names and argument types/wires,
 host-call targets/arguments/returns, map-insert key/value/disclosure
 metadata, and common expression/value dependency wire IDs.
-The handoff still does not re-embed the original `sourceInstruction`
-debug body.
+The full `sourceInstruction` debug body remains in the wire-program
+artifact; later handoff layers carry only the compact reference.
 It also records top-level and per-circuit `encoderInputValidation`
 objects with `readyForRawEncoder`, known-wire and supported-opcode
 booleans, `payloadsComplete`, instruction/wire counts, and explicit

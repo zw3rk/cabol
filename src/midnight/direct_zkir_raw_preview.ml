@@ -387,6 +387,7 @@ let raw_preview_program_row line instr =
     @ opt_string_map_field "draftOpcode" (assoc_string "draftOpcode" instr)
     @ opt_string_map_field "expressionId" (assoc_string "expressionId" instr)
     @ opt_string_map_field "operationId" (assoc_string "operationId" instr)
+    @ opt_json_field "sourceInstructionRef" (assoc "sourceInstructionRef" instr)
     @ opt_string_map_field "payloadSummary"
         (instruction_payload_summary instr opcode)
     @ [
@@ -413,6 +414,7 @@ let missing_program_fields row =
     "previewOpcode";
     "inputWireIds";
     "outputWireIds";
+    "sourceInstructionRef";
     "payloadSummary";
     "encoderPayloadDigest";
     "encoderPayloadDigestAlgorithm";
@@ -499,6 +501,7 @@ let instruction_map_row line instr =
     @ opt_string_map_field "draftOpcode" (assoc_string "draftOpcode" instr)
     @ opt_string_map_field "expressionId" (assoc_string "expressionId" instr)
     @ opt_string_map_field "operationId" (assoc_string "operationId" instr)
+    @ opt_json_field "sourceInstructionRef" (assoc "sourceInstructionRef" instr)
     @ opt_string_map_field "payloadSummary"
         (Option.bind opcode (instruction_payload_summary instr))
     @ [
