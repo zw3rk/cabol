@@ -683,8 +683,15 @@ size, non-empty state, content digest, and digest algorithm.
 Ready pure circuits continue through raw-text candidate and final
 experimental raw-artifact sidecars; `directZkirRawTextCandidateFileStatus`
 and `directZkirRawArtifactFileStatus` record text/map sidecar presence,
-size, non-empty state, content digest, and digest algorithm. Circuits
-blocked before the relevant stage do not produce sidecars.
+size, non-empty state, content digest, and digest algorithm. The final
+raw-artifact file-status rows also include the generated-content digest,
+a disk-vs-generated digest match boolean, `sourceBoundary`,
+`rawArtifactBoundaryMetadataPresent`,
+`rawArtifactPublicInputBoundaryCount`, and
+`rawArtifactReturnBoundaryPresent`, so manifest-only consumers can check
+the final handoff sidecars and ABI-boundary gate before reopening the
+full raw-artifact or comparison JSON. Circuits blocked before the
+relevant stage do not produce sidecars.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.

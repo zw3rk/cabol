@@ -1400,6 +1400,19 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "manifest records raw artifact map sidecar status path"
     {|"path": "direct-zkir/raw-artifact/commit.zkir.experimental.map.json"|}
     manifest;
+  assert_contains "manifest raw artifact status records expected digest"
+    {|"expectedContentDigest": "|} manifest;
+  assert_contains "manifest raw artifact status records digest match"
+    {|"matchesExpectedContentDigest": true|} manifest;
+  assert_contains "manifest raw artifact status links boundary source"
+    {|"sourceBoundary": "contract.direct-zkir-boundary.json"|}
+    manifest;
+  assert_contains "manifest raw artifact status records boundary metadata"
+    {|"rawArtifactBoundaryMetadataPresent": true|} manifest;
+  assert_contains "manifest raw artifact status records public boundary count"
+    {|"rawArtifactPublicInputBoundaryCount": 1|} manifest;
+  assert_contains "manifest raw artifact status records return boundary"
+    {|"rawArtifactReturnBoundaryPresent": true|} manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
   assert_contains "manifest records direct handoff manifest summary"

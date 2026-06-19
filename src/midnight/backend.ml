@@ -228,6 +228,28 @@ let artifact_status_json ~output_dir path =
         | None -> `Null );
     ]
 
+let artifact_status_with_expected_json ~output_dir ~content path =
+  let expected_digest = Digest.string content |> Digest.to_hex in
+  match artifact_status_json ~output_dir path with
+  | `Assoc fields ->
+      let actual_digest =
+        match List.assoc_opt "contentDigest" fields with
+        | Some (`String digest) -> Some digest
+        | _ -> None
+      in
+      `Assoc
+        (fields
+        @ [
+            ("expectedContentDigest", `String expected_digest);
+            ("expectedDigestAlgorithm", `String "md5");
+            ( "matchesExpectedContentDigest",
+              `Bool
+                (match actual_digest with
+                | Some actual -> String.equal actual expected_digest
+                | None -> false) );
+          ])
+  | status -> status
+
 let direct_zkir_artifact_paths =
   [
     "contract.direct-zkir-plan.json";
@@ -506,24 +528,61 @@ let direct_zkir_raw_text_candidate_file_statuses_json ~output_dir ir =
              ]))
 
 let direct_zkir_raw_artifact_file_statuses_json ~output_dir ir =
+  let raw_artifact_json = Direct_zkir_raw_artifact.to_yojson ir in
+  let rows = assoc_list "circuits" raw_artifact_json in
   let artifact_maps = Direct_zkir_raw_artifact.artifact_map_files ir in
+  let find_row circuit =
+    List.find_opt
+      (fun row ->
+        match assoc_string "compactName" row with
+        | Some compact_name -> String.equal compact_name circuit
+        | None -> false)
+      rows
+  in
+  let validation_boundary_metadata_present row =
+    match assoc "directRawArtifactValidation" row with
+    | Some validation ->
+        assoc_bool "directRawArtifactBoundaryMetadataPresent" validation
+    | None -> false
+  in
   `List
     (Direct_zkir_raw_artifact.artifact_files ir
-    |> List.map (fun (circuit, path, _content) ->
+    |> List.map (fun (circuit, path, content) ->
+           let row = find_row circuit in
            let map_status =
              artifact_maps
              |> List.find_opt (fun (map_circuit, _path, _content) ->
                     String.equal circuit map_circuit)
-             |> Option.map (fun (_circuit, map_path, _content) ->
-                    artifact_status_json ~output_dir map_path)
+             |> Option.map (fun (_circuit, map_path, map_content) ->
+                    artifact_status_with_expected_json ~output_dir
+                      ~content:map_content map_path)
              |> Option.value ~default:`Null
            in
            `Assoc
-             [
-               ("circuit", `String circuit);
-               ("artifact", artifact_status_json ~output_dir path);
-               ("map", map_status);
-             ]))
+             ([
+                ("circuit", `String circuit);
+                ( "artifact",
+                  artifact_status_with_expected_json ~output_dir
+                    ~content path );
+                ("map", map_status);
+              ]
+             @
+             match row with
+             | Some row ->
+                 [
+                   ("sourceBoundary", field_or_null "sourceBoundary" row);
+                   ( "rawArtifactBoundaryMetadataPresent",
+                     `Bool (validation_boundary_metadata_present row) );
+                   ( "rawArtifactPublicInputBoundaryCount",
+                     `Int (List.length (assoc_list "publicInputBoundaries" row))
+                   );
+                   ( "rawArtifactReturnBoundaryPresent",
+                     `Bool
+                       (match assoc "returnBoundary" row with
+                       | Some (`Assoc _) -> true
+                       | _ -> false) );
+                 ]
+             | None -> [])))
 
 let proof_artifact_status_json ~output_dir circuit_name =
   let path suffix =

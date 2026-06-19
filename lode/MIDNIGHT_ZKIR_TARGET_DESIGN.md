@@ -2450,7 +2450,14 @@ available byte comparisons, byte matches, byte mismatches, and runtime
 reference readiness. Backend output should report true direct-sidecar
 matches after the preview, preview map, preview program, raw-encoder,
 candidate, candidate map, raw-artifact, and raw-artifact map sidecars
-are written.
+are written. The primary manifest's `directZkirRawArtifactFileStatus`
+rows are the manifest-only check for the final experimental handoff:
+they record artifact/map disk status, generated-content digest,
+disk-vs-generated digest match, `sourceBoundary`,
+`rawArtifactBoundaryMetadataPresent`,
+`rawArtifactPublicInputBoundaryCount`, and
+`rawArtifactReturnBoundaryPresent` before a consumer needs to reopen
+the full raw-artifact or comparison JSON.
 LSP-style in-memory previews may report `present: false` and false
 matches because they do not write sidecars to disk; those rows stop at
 `blocked-by-direct-sidecar-integrity` rather than advancing to managed
