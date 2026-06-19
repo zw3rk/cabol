@@ -122,6 +122,15 @@ expected failure phase:
 | disclosure write | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | `DISCLOSE target FROM source` expects a syntax or target diagnostic, not operand swapping |
 | overwide `PIC X(64)` boundary value | do not generate in a positive profile | `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` or the exact local input/proof setup diagnostic; never `EXPECT REJECTS` |
 
+The oversized-message case is a scenario-input property, not a source
+assignment property. A generator may bind a 100-byte value to the
+`RUN ENTRY-POINT POST-MESSAGE USING ...` argument when it is testing
+the local adapter, but it must not print a successful contract body that
+does `MOVE TOO-LONG-MESSAGE TO PASSING-MESSAGE` and relies on classic
+COBOL truncation. The replayed counterexample must still show the
+overwide input that reached the adapter, because that is the value that
+must produce the local ZK circuit generation diagnostic.
+
 The generator must not "helpfully" repair invalid-profile cases during
 shrinking. If the failure is about the invalid hash spelling, the shrunk
 case must still contain `CALL "PERSISTENT-HASH"`. If the failure is

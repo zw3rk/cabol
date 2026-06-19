@@ -205,6 +205,16 @@ The design review resolved the draft inconsistencies as follows:
 | `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | Reject. Use `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` or alias `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE`. |
 | 100-byte input passed to `PIC X(64)` | Local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, no contract-level `REJECT-TRANSACTION`, and no on-chain rejection. |
 
+Canonical rewrite of the original bulletin-board sketch:
+
+| Sketch form | Canonical v1 form | Reason |
+| --- | --- | --- |
+| `CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY RETURNING DERIVED-KEY` | `MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY) TO DERIVED-KEY` | COBOL-85 intrinsic functions give pure circuit computations expression syntax; `CALL` is reserved for host/context operations and witness callbacks. |
+| `05 SECRET-KEY PIC X(32)` | `05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR` or `05 SECRET-KEY OCTET-VECTOR LENGTH 32` | A hash preimage is byte-vector data with exact-width generation and shrinking rules, not generic display text and not a field scalar. |
+| `05 SECRET-KEY PIC 9(78) USAGE IS COMPUTATIONAL-X` | Use only for scalar-field values, or spell it as `05 SECRET-SCALAR ZK-FIELD-ELEMENT` | `COMPUTATIONAL-X`/`ZK-FIELD-ELEMENT` means backend scalar arithmetic. It is not the right storage class for the bulletin-board secret key unless the program explicitly converts bytes to a field element. |
+| `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` | CABOL keeps source-before-target movement order. The `DISCLOSE source TO target` alias is valid, but the reversed `FROM` form is not. |
+| Runtime 100-byte value for `PASSING-MESSAGE PIC X(64)` | `MIDNIGHT-SIZE-001` during local circuit-input/proof setup | The supplied value is invalid before the circuit executes. Truncating it would prove a different statement. |
+
 The practical rule for authors and generators is simple: positive
 Midnight examples get one canonical spelling per concept. Use
 `FUNCTION PERSISTENT-HASH(...)` for pure hash computation, `MOVE source

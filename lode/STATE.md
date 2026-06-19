@@ -482,6 +482,8 @@ ordinary `FUNCTION PERSISTENT-HASH(...)` expressions in contracts and
 expectations, disclosure aliases lower to the same checked assignment,
 and shrinkers must preserve failure phase, for example shrinking a
 100-byte `PIC X(64)` argument only to the shortest still-overwide input.
+Such overwide values are scenario inputs to the local adapter, not
+successful source-level `MOVE`s that rely on COBOL truncation.
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, and `diagnostics.json`; the manifest records fixed
