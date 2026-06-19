@@ -613,6 +613,32 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"targetValue": {|} direct_draft;
   assert_contains "direct draft records typed read"
     {|"compactName": "domain_separator"|} direct_draft;
+  assert_contains "direct draft records expression evaluation order"
+    {|"expressionEvaluationOrder": [|} direct_draft;
+  assert_contains "direct draft topologically orders expression ids"
+    {|"expr-0002", "expr-0003", "expr-0001", "expr-0004"|}
+    direct_draft;
+  assert_contains "direct draft records expression instruction order"
+    {|"expressionInstructionOrder": [|} direct_draft;
+  assert_contains "direct draft records expression instructions"
+    {|"expressionInstructions": [|} direct_draft;
+  assert_contains "direct draft records reference expression opcode"
+    {|"opcode": "draft.expr.reference"|} direct_draft;
+  assert_contains "direct draft records persistent hash expression opcode"
+    {|"opcode": "draft.expr.persistent-hash"|} direct_draft;
+  assert_contains "direct draft records reference value wire"
+    {|"sourceValueWireId": "wire-0002"|} direct_draft;
+  assert_contains "direct draft records hash child expression wires"
+    {|"childExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|}
+    direct_draft;
+  assert_contains "direct draft records hash value dependency wires"
+    {|"valueDependencyWireIds": [ "wire-0002", "wire-0001" ]|}
+    direct_draft;
+  assert_contains "direct draft records hash argument input wires"
+    {|"argumentExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|}
+    direct_draft;
+  assert_contains "direct draft records hash expression output wire"
+    {|"outputExpressionWireId": "wire-0004"|} direct_draft;
   assert_contains "direct draft records wire table" {|"wireTable": [|}
     direct_draft;
   assert_contains "direct draft records first value wire"
@@ -720,7 +746,16 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
   assert_contains "direct plan exposes binary left expression"
     {|"left": {|} direct_plan;
   assert_contains "direct plan exposes binary right expression"
-    {|"right": {|} direct_plan
+    {|"right": {|} direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "direct draft records binary expression opcode"
+    {|"opcode": "draft.expr.binary-op"|} direct_draft;
+  assert_contains "direct draft records binary operator field"
+    {|"operatorKind": "greater-than"|} direct_draft;
+  assert_contains "direct draft records binary left input wire"
+    {|"leftInputWireId":|} direct_draft;
+  assert_contains "direct draft records binary right input wire"
+    {|"rightInputWireId":|} direct_draft
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in

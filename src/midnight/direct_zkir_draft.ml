@@ -50,6 +50,8 @@ let opt_json_field name = function
 
 let instruction_id idx = Printf.sprintf "instr-%04d" idx
 
+let expression_instruction_id idx = Printf.sprintf "expr-instr-%04d" idx
+
 let wire_id idx = Printf.sprintf "wire-%04d" idx
 
 let opcode_for_operation = function
@@ -77,6 +79,40 @@ let ordered_operations circuit =
   in
   if ordered = [] then table else ordered
 
+let expression_lookup expressions =
+  let lookup = Hashtbl.create 32 in
+  expressions
+  |> List.iter (fun expr ->
+         match assoc_string "id" expr with
+         | Some id -> Hashtbl.replace lookup id expr
+         | None -> ());
+  lookup
+
+let ordered_expressions expressions expression_order =
+  let lookup = expression_lookup expressions in
+  let seen = Hashtbl.create 32 in
+  let rows = ref [] in
+  let rec visit_expr expr =
+    match assoc_string "id" expr with
+    | None -> ()
+    | Some id ->
+        if not (Hashtbl.mem seen id) then (
+          Hashtbl.add seen id ();
+          assoc_string_list "childExpressionIds" expr
+          |> List.iter (fun child_id ->
+                 match Hashtbl.find_opt lookup child_id with
+                 | Some child -> visit_expr child
+                 | None -> ());
+          rows := expr :: !rows)
+  in
+  expression_order
+  |> List.iter (fun id ->
+         match Hashtbl.find_opt lookup id with
+         | Some expr -> visit_expr expr
+         | None -> ());
+  expressions |> List.iter visit_expr;
+  List.rev !rows
+
 type wire_lookup = {
   value_wires : (string, string) Hashtbl.t;
   expression_wires : (string, string) Hashtbl.t;
@@ -86,6 +122,25 @@ let emitter_kind_of_expression expr =
   match assoc "emitterSupport" expr with
   | Some support -> assoc_string "emitterKind" support
   | None -> None
+
+let node_of_expression expr = assoc "node" expr
+
+let expression_kind expr =
+  match node_of_expression expr with
+  | Some node -> (
+      match assoc_string "kind" node with
+      | Some kind -> kind
+      | None -> Option.value (emitter_kind_of_expression expr) ~default:"<missing>")
+  | None -> Option.value (emitter_kind_of_expression expr) ~default:"<missing>"
+
+let opcode_for_expression_kind = function
+  | "reference" -> "draft.expr.reference"
+  | "persistent-hash" -> "draft.expr.persistent-hash"
+  | "binary-op" -> "draft.expr.binary-op"
+  | "boolean-literal" -> "draft.expr.boolean-literal"
+  | "bytes-literal" -> "draft.expr.bytes-literal"
+  | "uint-literal" -> "draft.expr.uint-literal"
+  | kind -> "draft.expr.unsupported." ^ kind
 
 let value_wire_json idx value =
   let id = wire_id idx in
@@ -145,6 +200,86 @@ let wire_id_or_unknown lookup name =
 
 let wire_ids lookup names =
   List.map (wire_id_or_unknown lookup) names
+
+let expression_instruction_json value_lookup wire_lookup idx expr =
+  let expr_id = Option.value (assoc_string "id" expr) ~default:"<unknown>" in
+  let kind = expression_kind expr in
+  let child_expression_ids = assoc_string_list "childExpressionIds" expr in
+  let value_dependencies = assoc_string_list "dependencies" expr in
+  let child_expression_input_wires =
+    wire_ids wire_lookup.expression_wires child_expression_ids
+  in
+  let value_dependency_wires =
+    wire_ids wire_lookup.value_wires value_dependencies
+  in
+  let direct_input_wires =
+    match child_expression_input_wires with
+    | [] -> value_dependency_wires
+    | wires -> wires
+  in
+  let output_wire =
+    wire_id_or_unknown wire_lookup.expression_wires expr_id
+  in
+  let node = node_of_expression expr in
+  let first_value_dependency = first_string value_dependencies in
+  let first_child_wire = first_string child_expression_input_wires in
+  let second_child_wire =
+    match child_expression_input_wires with
+    | _first :: second :: _ -> Some second
+    | _ -> None
+  in
+  let node_string name =
+    match node with Some node -> assoc_string name node | None -> None
+  in
+  let node_json name =
+    match node with Some node -> assoc name node | None -> None
+  in
+  let base =
+    [
+      ("instructionId", `String (expression_instruction_id idx));
+      ("expressionId", `String expr_id);
+      ("opcode", `String (opcode_for_expression_kind kind));
+      ("expressionKind", `String kind);
+      ("expressionType", Option.value (assoc "type" expr) ~default:`Null);
+      ("childExpressionIds", string_list_json child_expression_ids);
+      ( "childExpressionInputWireIds",
+        string_list_json child_expression_input_wires );
+      ("valueReads", value_ref_list_json value_lookup value_dependencies);
+      ("valueDependencyWireIds", string_list_json value_dependency_wires);
+      ("inputWireIds", string_list_json direct_input_wires);
+      ("outputWireIds", string_list_json [ output_wire ]);
+      ("outputExpressionWireId", `String output_wire);
+    ]
+  in
+  let specific =
+    match kind with
+    | "reference" ->
+        opt_json_field "sourceValue"
+          (Option.map (value_ref_json value_lookup) first_value_dependency)
+        @ opt_string_field "sourceValueWireId"
+            (Option.map
+               (wire_id_or_unknown wire_lookup.value_wires)
+               first_value_dependency)
+    | "persistent-hash" ->
+        opt_json_field "typeArguments" (node_json "typeArguments")
+        @ opt_json_field "argumentExpressionIds"
+            (node_json "argumentExpressionIds")
+        @ [
+            ( "argumentExpressionInputWireIds",
+              string_list_json child_expression_input_wires );
+          ]
+    | "binary-op" ->
+        opt_string_field "operator" (node_string "operator")
+        @ opt_string_field "operatorKind" (node_string "operatorKind")
+        @ opt_string_field "leftExpressionId" (node_string "leftExpressionId")
+        @ opt_string_field "leftInputWireId" first_child_wire
+        @ opt_string_field "rightExpressionId" (node_string "rightExpressionId")
+        @ opt_string_field "rightInputWireId" second_child_wire
+    | "boolean-literal" | "bytes-literal" | "uint-literal" ->
+        opt_json_field "literalValue" (node_json "value")
+    | _ -> []
+  in
+  `Assoc (base @ specific)
 
 let instruction_json value_lookup wire_lookup idx op =
   let operation_id = Option.value (assoc_string "id" op) ~default:"<unknown>" in
@@ -219,6 +354,10 @@ let expression_draft_json expr =
 let circuit_draft_json circuit =
   let values = assoc_list "values" circuit in
   let expressions = assoc_list "expressions" circuit in
+  let expression_order = assoc_string_list "expressionOrder" circuit in
+  let ordered_expression_rows =
+    ordered_expressions expressions expression_order
+  in
   let value_lookup = build_value_lookup values in
   let wire_lookup, wire_table = build_wire_data values expressions in
   let operations = ordered_operations circuit in
@@ -238,8 +377,22 @@ let circuit_draft_json circuit =
       ("draftReady", `Bool draft_ready);
       ("values", `List values);
       ("expressionOrder", `List (assoc_list "expressionOrder" circuit));
+      ( "expressionEvaluationOrder",
+        ordered_expression_rows
+        |> List.filter_map (assoc_string "id")
+        |> string_list_json );
       ( "expressions",
         `List (List.map expression_draft_json expressions) );
+      ( "expressionInstructionOrder",
+        ordered_expression_rows
+        |> List.mapi (fun idx _expr -> expression_instruction_id (idx + 1))
+        |> string_list_json );
+      ( "expressionInstructions",
+        `List
+          (ordered_expression_rows
+          |> List.mapi (fun idx expr ->
+                 expression_instruction_json value_lookup wire_lookup (idx + 1)
+                   expr)) );
       ("operationOrder", `List (assoc_list "operationOrder" circuit));
       ("wireTable", `List wire_table);
       ( "instructionOrder",

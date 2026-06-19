@@ -1571,7 +1571,14 @@ same eligible pure circuits. It records
 `format: cabol-direct-zkir-draft`, `draftOnly: true`,
 `rawZkirEmitted: false`, the source plan artifact name,
 eligible/skipped circuit lists, and for each draft-ready circuit a
-stable `instructionOrder` plus normalized instructions such as
+topological `expressionEvaluationOrder`, `expressionInstructionOrder`,
+and normalized expression instructions for references, literals,
+binary operators, and `persistent-hash` expressions. Expression
+instructions record child expression input wires, transitive value
+dependency wires, and output expression wires so a later raw emitter
+does not need to infer expression data flow from Compact text. The same
+circuit also records a stable operation `instructionOrder` plus
+normalized operation instructions such as
 `draft.assign-expression`, `draft.return-expression`,
 `draft.return-unit`, and `draft.branch`. Each instruction keeps the
 source operation ID, expression-read IDs, typed value reads/writes, and

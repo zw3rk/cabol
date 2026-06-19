@@ -539,10 +539,13 @@ Every failing property should print enough information to reproduce it:
   expression table, structured expression nodes including
   arithmetic/comparison `binary-op` nodes, the
   `contract.direct-zkir-draft.json` draft-only instruction stream with
-  `instructionOrder`, normalized draft opcodes, typed value reads/writes,
-  deterministic `wireTable` entries, per-instruction expression/value
-  input wire IDs, value output wire IDs, aggregate input/output wire IDs,
-  and generated `zkir/` and `keys/` file lists.
+  topological `expressionEvaluationOrder`, expression instruction order,
+  normalized expression opcodes, operation `instructionOrder`,
+  normalized draft opcodes, typed value reads/writes, deterministic
+  `wireTable` entries, child expression input wires, value dependency
+  wires, per-instruction expression/value input wire IDs, value output
+  wire IDs, aggregate input/output wire IDs, and generated `zkir/` and
+  `keys/` file lists.
 
 Environment controls:
 

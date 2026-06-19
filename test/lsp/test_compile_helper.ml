@@ -220,6 +220,23 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_draft {|"opcode": "draft.assign-expression"|});
     assert_bool "direct draft exposes return opcode"
       (contains direct_zkir_draft {|"opcode": "draft.return-expression"|});
+    assert_bool "direct draft exposes expression evaluation order"
+      (contains direct_zkir_draft {|"expressionEvaluationOrder": [|});
+    assert_bool "direct draft topologically orders expression ids"
+      (contains direct_zkir_draft
+         {|"expr-0002", "expr-0003", "expr-0001", "expr-0004"|});
+    assert_bool "direct draft exposes expression instruction order"
+      (contains direct_zkir_draft {|"expressionInstructionOrder": [|});
+    assert_bool "direct draft exposes reference expression opcode"
+      (contains direct_zkir_draft {|"opcode": "draft.expr.reference"|});
+    assert_bool "direct draft exposes hash expression opcode"
+      (contains direct_zkir_draft {|"opcode": "draft.expr.persistent-hash"|});
+    assert_bool "direct draft exposes hash child wires"
+      (contains direct_zkir_draft
+         {|"childExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|});
+    assert_bool "direct draft exposes hash argument wires"
+      (contains direct_zkir_draft
+         {|"argumentExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|});
     assert_bool "direct draft exposes wire table"
       (contains direct_zkir_draft {|"wireTable": [|});
     assert_bool "direct draft exposes value wire"
