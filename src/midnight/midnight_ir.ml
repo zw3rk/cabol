@@ -11635,6 +11635,12 @@ let missing_entry_argument_diagnostic loc entry_name name =
        "ENTRY-POINT %s USING argument %s was not found in LINKAGE SECTION."
        entry_name name)
 
+let entry_argument_storage_diagnostic loc entry_name (decl : declaration) =
+  diagnostic Error loc "MIDNIGHT-ENTRY-ARG-002"
+    (Printf.sprintf
+       "ENTRY-POINT %s USING argument %s must be declared in LINKAGE SECTION; it is %s storage."
+       entry_name decl.source_name (storage_to_string decl.storage))
+
 type return_summary = {
   value_returns : (string * loc) list;
   empty_returns : loc list;
@@ -11696,7 +11702,8 @@ let return_type_for_body loc body =
 
 let lookup_entry_argument declarations loc entry_name name =
   match find_decl declarations name with
-  | Some d -> (d, [])
+  | Some d when d.storage = Linkage -> (d, [])
+  | Some d -> (d, [ entry_argument_storage_diagnostic loc entry_name d ])
   | None ->
       ( {
           source_name = name;

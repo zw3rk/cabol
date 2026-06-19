@@ -2093,6 +2093,33 @@ let test_midnight_lowering_reports_missing_entry_arg _ =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-ENTRY-ARG-001" ir.diagnostics
 
+let test_midnight_entry_arg_must_be_linkage _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ENTRY-ARG-WORKING-STORAGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LOCAL-ARG PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LOCAL-ARG.
+    EXIT-CIRCUIT.
+
+END CONTRACT ENTRY-ARG-WORKING-STORAGE.
+|}
+  in
+  let program =
+    parse_source ~filename:"entry_arg_working_storage.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-ENTRY-ARG-002" ir.diagnostics
+
 let test_midnight_backend_includes_frontend_validation_errors _ =
   let program =
     parse_source ~filename:"undeclared_entry_arg.cabol"
@@ -11139,6 +11166,8 @@ let suite =
          "IR errors skip toolchain" >:: test_midnight_ir_errors_skip_toolchain;
          "lowering reports missing entry arg"
          >:: test_midnight_lowering_reports_missing_entry_arg;
+         "entry arg must be linkage"
+         >:: test_midnight_entry_arg_must_be_linkage;
          "backend includes frontend validation errors"
          >:: test_midnight_backend_includes_frontend_validation_errors;
          "low-values initializer lowers"

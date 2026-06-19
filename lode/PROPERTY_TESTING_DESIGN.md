@@ -507,6 +507,10 @@ Invalid generators should deliberately produce:
   `CALL "PERSISTENT-HASH"` for deterministic hashing or
   `DISCLOSE target FROM source` for ledger disclosure. Those forms are
   invalid fixtures, not alternate styles;
+- `ENTRY-POINT ... USING` names that are undeclared or declared outside
+  `LINKAGE SECTION`; positive-profile generators must not promote
+  `WORKING-STORAGE`, `LEDGER-STORAGE`, or `WITNESS-STORAGE` items into
+  public entry arguments;
 - byte-vector and field-element sugar conflated in the same
   declaration, including fixtures that falsely expand
   `OCTET-VECTOR LENGTH N` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`;

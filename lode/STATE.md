@@ -403,6 +403,10 @@ checks cover missing ledger disclosure, witness-tainted `DISPLAY`, and
 witness-tainted `IF` / `EVALUATE` / `SEARCH` conditions that control
 public ledger writes or public circuit returns. Direct witness-tainted
 `GOBACK RETURNING` values report `MIDNIGHT-PRIVACY-003`.
+`ENTRY-POINT ... USING` identifiers must resolve to `LINKAGE SECTION`
+fields; using a `WORKING-STORAGE`, `LEDGER-STORAGE`, or
+`WITNESS-STORAGE` item as a public entry argument reports
+`MIDNIGHT-ENTRY-ARG-002`.
 The Midnight lowerer rejects the older sketch form
 `CALL "PERSISTENT-HASH"` for deterministic hashing, and the parser /
 target design reject `DISCLOSE target FROM source` for disclosure moves.

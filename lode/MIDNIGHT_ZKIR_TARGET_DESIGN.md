@@ -625,7 +625,9 @@ Cardano validator entry shape:
 Rules:
 
 - an entry point exports one circuit;
-- `USING` identifiers must be declared in `LINKAGE SECTION`;
+- `USING` identifiers must be declared in `LINKAGE SECTION`; a
+  `WORKING-STORAGE`, `LEDGER-STORAGE`, or `WITNESS-STORAGE` item in the
+  public entry argument list reports `MIDNIGHT-ENTRY-ARG-002`;
 - entry-point arguments are public unless a future syntax explicitly
   marks them private;
 - `EXIT-CIRCUIT` is successful completion;
@@ -1462,6 +1464,9 @@ Backend tests:
   input/proof-setup diagnostics such as `MIDNIGHT-SIZE-001`; tests must
   assert that no proof or transaction artifact is produced and that the
   error is not surfaced as contract-level `REJECT-TRANSACTION`;
+- `ENTRY-POINT ... USING` accepts only `LINKAGE SECTION` fields:
+  undeclared names report `MIDNIGHT-ENTRY-ARG-001`, and names declared
+  in another storage section report `MIDNIGHT-ENTRY-ARG-002`;
 - direct `CALL "data-constr-tag"` and `CALL "data-constr-field-*"`
   lower to deterministic Compact expressions rather than witness
   callbacks, and malformed calls report arity / index / `RETURNING`
