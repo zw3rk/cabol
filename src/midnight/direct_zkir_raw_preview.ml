@@ -82,6 +82,142 @@ let wire_line wire =
   Printf.sprintf "  wire %s kind=%s role=%s type=%s source=%s%s" wire_id
     source_kind role typ source_name constant
 
+let bracketed values = "[" ^ join_csv values ^ "]"
+
+let payload_json instr =
+  match assoc "encoderPayload" instr with
+  | Some (`Assoc _ as payload) -> Some payload
+  | _ -> None
+
+let payload_scalar payload name =
+  match assoc name payload with
+  | Some (`String value) -> value
+  | Some (`Int value) -> string_of_int value
+  | Some (`Bool value) -> string_of_bool value
+  | Some value -> Yojson.Safe.to_string value
+  | None -> "?"
+
+let payload_wire_list payload name = bracketed (assoc_string_list name payload)
+
+let payload_literal payload =
+  match assoc "literalValue" payload with
+  | Some value -> Yojson.Safe.to_string value
+  | None -> "?"
+
+let payload_source_value payload =
+  match assoc "sourceValue" payload with
+  | Some (`Assoc fields) -> (
+      match List.assoc_opt "compactName" fields with
+      | Some (`String value) -> value
+      | _ -> (
+          match List.assoc_opt "sourceName" fields with
+          | Some (`String value) -> value
+          | _ -> Yojson.Safe.to_string (`Assoc fields)))
+  | Some value -> Yojson.Safe.to_string value
+  | None -> "?"
+
+let first_output_wire instr =
+  match assoc_string_list "outputWireIds" instr with
+  | wire_id :: _ -> wire_id
+  | [] -> "?"
+
+let expression_output_wire instr payload =
+  Option.value (assoc_string "outputExpressionWireId" payload)
+    ~default:(first_output_wire instr)
+
+let type_args payload =
+  match assoc_string_list "typeArguments" payload with
+  | [] -> ""
+  | args -> "<" ^ join_csv args ^ ">"
+
+let instruction_payload_summary instr opcode =
+  match payload_json instr with
+  | None -> None
+  | Some payload -> (
+      let summary =
+        match opcode with
+        | "wire.expr.reference" ->
+            Printf.sprintf "reference %s from %s"
+              (payload_source_value payload)
+              (payload_scalar payload "sourceValueWireId")
+        | "wire.expr.persistent-hash" ->
+            Printf.sprintf "persistent-hash%s(%s) -> %s"
+              (type_args payload)
+              (join_csv (assoc_string_list "argumentExpressionInputWireIds" payload))
+              (expression_output_wire instr payload)
+        | "wire.expr.map-lookup" ->
+            Printf.sprintf "map-lookup map=%s key=%s"
+              (payload_scalar payload "mapInputWireId")
+              (payload_scalar payload "keyInputWireId")
+        | "wire.expr.data-constr-call" ->
+            Printf.sprintf "%s(%s) -> %s"
+              (payload_scalar payload "functionName")
+              (join_csv (assoc_string_list "argumentExpressionInputWireIds" payload))
+              (expression_output_wire instr payload)
+        | "wire.expr.unary-op" ->
+            Printf.sprintf "%s %s -> %s"
+              (payload_scalar payload "operator")
+              (payload_scalar payload "operandInputWireId")
+              (expression_output_wire instr payload)
+        | "wire.expr.conditional" ->
+            Printf.sprintf "if %s then %s else %s -> %s"
+              (payload_scalar payload "conditionInputWireId")
+              (payload_scalar payload "thenInputWireId")
+              (payload_scalar payload "elseInputWireId")
+              (expression_output_wire instr payload)
+        | "wire.expr.slice" ->
+            Printf.sprintf "slice width=%s offset=%s source=%s -> %s"
+              (payload_scalar payload "sliceWidth")
+              (payload_scalar payload "sliceOffset")
+              (payload_scalar payload "sourceExpressionInputWireId")
+              (expression_output_wire instr payload)
+        | "wire.expr.bytes-concat" ->
+            Printf.sprintf "bytes-concat(%s) -> %s"
+              (join_csv (assoc_string_list "componentExpressionInputWireIds" payload))
+              (expression_output_wire instr payload)
+        | "wire.expr.binary-op" ->
+            Printf.sprintf "%s %s %s -> %s"
+              (payload_scalar payload "leftInputWireId")
+              (payload_scalar payload "operator")
+              (payload_scalar payload "rightInputWireId")
+              (expression_output_wire instr payload)
+        | "wire.expr.boolean-literal"
+        | "wire.expr.bytes-literal"
+        | "wire.expr.uint-literal" ->
+            Printf.sprintf "literal %s -> %s" (payload_literal payload)
+              (expression_output_wire instr payload)
+        | "wire.expr.pad-bytes-literal" ->
+            Printf.sprintf "pad-bytes width=%s value=%s -> %s"
+              (payload_scalar payload "literalWidth")
+              (payload_literal payload)
+              (expression_output_wire instr payload)
+        | "wire.assign" ->
+            Printf.sprintf "assign %s:%s = %s expr-inputs=%s"
+              (payload_scalar payload "target")
+              (payload_scalar payload "targetType")
+              (payload_scalar payload "expressionId")
+              (payload_wire_list payload "expressionInputWireIds")
+        | "wire.branch" ->
+            Printf.sprintf "branch %s then=%s else=%s"
+              (payload_scalar payload "conditionExpressionId")
+              (payload_wire_list payload "thenOperationIds")
+              (payload_wire_list payload "elseOperationIds")
+        | "wire.return" ->
+            Printf.sprintf "return %s %s expr-inputs=%s"
+              (payload_scalar payload "returnType")
+              (payload_scalar payload "expressionId")
+              (payload_wire_list payload "expressionInputWireIds")
+        | "wire.return-unit" ->
+            Printf.sprintf "return-unit %s" (payload_scalar payload "returnType")
+        | _ -> ""
+      in
+      if summary = "" then None else Some summary)
+
+let instruction_payload_detail instr opcode =
+  match instruction_payload_summary instr opcode with
+  | Some summary -> " :: " ^ summary
+  | None -> ""
+
 let instruction_line instr =
   let instruction_id =
     Option.value (assoc_string "instructionId" instr) ~default:"<missing>"
@@ -99,8 +235,10 @@ let instruction_line instr =
         | Some operation_id -> " op=" ^ operation_id
         | None -> "")
   in
-  Printf.sprintf "  instr %s %s inputs=[%s] outputs=[%s]%s" instruction_id
-    opcode (join_csv inputs) (join_csv outputs) source
+  let payload_detail = instruction_payload_detail instr opcode in
+  Printf.sprintf "  instr %s %s inputs=[%s] outputs=[%s]%s%s"
+    instruction_id opcode (join_csv inputs) (join_csv outputs) source
+    payload_detail
 
 let circuit_preview_lines contract circuit =
   let compact_name =
@@ -150,6 +288,7 @@ let wire_map_row line wire =
     @ opt_string_map_field "expressionId" (assoc_string "expressionId" wire))
 
 let instruction_map_row line instr =
+  let opcode = assoc_string "wireOpcode" instr in
   map_row line "instruction"
     ([
        ("instructionId", Option.value (assoc "instructionId" instr) ~default:`Null);
@@ -157,7 +296,9 @@ let instruction_map_row line instr =
      ]
     @ opt_string_map_field "draftOpcode" (assoc_string "draftOpcode" instr)
     @ opt_string_map_field "expressionId" (assoc_string "expressionId" instr)
-    @ opt_string_map_field "operationId" (assoc_string "operationId" instr))
+    @ opt_string_map_field "operationId" (assoc_string "operationId" instr)
+    @ opt_string_map_field "payloadSummary"
+        (Option.bind opcode (instruction_payload_summary instr)))
 
 let circuit_preview_map_json ~source_plan ~source_draft ~source_wire_program
     ~source_encoder_input contract circuit =

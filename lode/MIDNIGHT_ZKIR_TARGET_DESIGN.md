@@ -1822,10 +1822,14 @@ wire/instruction counts, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
 `rawPreviewDigest`, `digestAlgorithm`, `rawPreviewPath`, and
 `rawPreviewText` for ready circuits. Its top-level `rawPreviewFiles`
 array lists the preview text sidecar paths written for ready circuits.
-Ready circuits also carry `rawPreviewMapPath`, and the top-level
-`rawPreviewMapFiles` array lists JSON line-map sidecars. Each line-map
-sidecar records the preview path, source direct-artifact names, line
-count, and line mappings for headers, wire rows, and instruction rows.
+Instruction lines in the preview text include summaries derived from the
+encoder-input `encoderPayload`, for example persistent-hash argument
+wires and output wire, assignment target/type, and return type/expression
+metadata. Ready circuits also carry `rawPreviewMapPath`, and the
+top-level `rawPreviewMapFiles` array lists JSON line-map sidecars. Each
+line-map sidecar records the preview path, source direct-artifact names,
+line count, and line mappings for headers, wire rows, instruction rows,
+and any payload summary rendered for that instruction.
 `rawPreviewValidation` records whether the preview output is ready for
 comparison, how many circuits were validated, how many emitted preview
 text, how many were blocked, and whether emitted preview text is

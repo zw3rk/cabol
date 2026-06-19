@@ -1051,6 +1051,15 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     direct_raw_preview;
   assert_contains "direct raw preview records hash opcode"
     {|wire.expr.persistent-hash|} direct_raw_preview;
+  assert_contains "direct raw preview records hash payload summary"
+    {|persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004|}
+    direct_raw_preview;
+  assert_contains "direct raw preview records assign payload summary"
+    {|assign derived_key:Bytes<32> = expr-0001 expr-inputs=[wire-0004]|}
+    direct_raw_preview;
+  assert_contains "direct raw preview records return payload summary"
+    {|return Bytes<32> expr-0004 expr-inputs=[wire-0007]|}
+    direct_raw_preview;
   assert_contains "direct raw preview records assign opcode"
     {|wire.assign|} direct_raw_preview;
   assert_contains "direct raw preview records return opcode"
@@ -1065,6 +1074,15 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     "; cabol-direct-zkir-raw-preview v1" raw_preview_sidecar_text;
   assert_contains "direct raw preview sidecar names circuit"
     "circuit commit returns Bytes<32> {" raw_preview_sidecar_text;
+  assert_contains "direct raw preview sidecar records hash payload summary"
+    "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"
+    raw_preview_sidecar_text;
+  assert_contains "direct raw preview sidecar records assign payload summary"
+    "assign derived_key:Bytes<32> = expr-0001 expr-inputs=[wire-0004]"
+    raw_preview_sidecar_text;
+  assert_contains "direct raw preview sidecar records return payload summary"
+    "return Bytes<32> expr-0004 expr-inputs=[wire-0007]"
+    raw_preview_sidecar_text;
   assert_contains_content_digest "manifest records raw preview sidecar digest"
     raw_preview_sidecar_text manifest;
   let raw_preview_map_sidecar =
@@ -1087,6 +1105,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"kind": "wire"|} raw_preview_map_text;
   assert_contains "direct raw preview map records instruction mappings"
     {|"kind": "instruction"|} raw_preview_map_text;
+  assert_contains "direct raw preview map records payload summaries"
+    {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|}
+    raw_preview_map_text;
   assert_contains_content_digest "manifest records raw preview map digest"
     raw_preview_map_text manifest;
   let direct_comparison =

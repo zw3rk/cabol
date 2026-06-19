@@ -457,6 +457,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains raw_preview_map_content {|"lineMappings": [|});
     assert_bool "raw-preview map content records instruction rows"
       (contains raw_preview_map_content {|"kind": "instruction"|});
+    assert_bool "raw-preview map content records payload summaries"
+      (contains raw_preview_map_content
+         {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview records non-empty text"
@@ -475,6 +478,15 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_raw_preview {|circuit commit returns Bytes<32> {|});
     assert_bool "raw preview records persistent hash opcode"
       (contains direct_zkir_raw_preview {|wire.expr.persistent-hash|});
+    assert_bool "raw preview records hash payload summary"
+      (contains direct_zkir_raw_preview
+         {|persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004|});
+    assert_bool "raw preview records assign payload summary"
+      (contains direct_zkir_raw_preview
+         {|assign derived_key:Bytes<32> = expr-0001 expr-inputs=[wire-0004]|});
+    assert_bool "raw preview records return payload summary"
+      (contains direct_zkir_raw_preview
+         {|return Bytes<32> expr-0004 expr-inputs=[wire-0007]|});
     assert_bool "raw preview keeps official ZKIR disabled"
       (contains direct_zkir_raw_preview {|"officialZkir": false|});
     assert_bool "raw preview keeps raw emitter disabled"
@@ -513,6 +525,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison carries raw preview text"
       (contains direct_zkir_comparison
          {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|});
+    assert_bool "direct comparison carries hash payload summary"
+      (contains direct_zkir_comparison
+         {|persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004|});
     assert_bool "direct comparison carries raw preview digest"
       (contains direct_zkir_comparison {|"rawPreviewDigest": "|});
     assert_bool "direct comparison carries raw preview digest algorithm"

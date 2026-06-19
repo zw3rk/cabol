@@ -786,11 +786,16 @@ The artifact records `rawPreviewEmitted`, `rawPreviewCircuits`,
 top-level `rawPreviewValidation`, per-circuit wire/instruction counts,
 `rawPreviewPath`, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
 `rawPreviewDigest`, `digestAlgorithm`, and the preview text for ready
-pure circuits; the top-level `rawPreviewFiles` list records the sidecar
-paths written under `direct-zkir/raw-preview/`. Ready rows also carry
-`rawPreviewMapPath`, and the top-level `rawPreviewMapFiles` list records
-the JSON line-map sidecars that map preview lines back to wire and
-instruction IDs. Ineligible or blocked circuits keep null
+pure circuits. Preview instruction lines now use the encoder-input
+`encoderPayload` to append deterministic operation summaries such as
+`persistent-hash<...>(...) -> wire`, `assign target:type = expr`, and
+`return type expr`, so the sidecar is closer to a raw-encoder stream than
+a generic wire dump while still remaining non-official. The top-level
+`rawPreviewFiles` list records the sidecar paths written under
+`direct-zkir/raw-preview/`. Ready rows also carry `rawPreviewMapPath`,
+and the top-level `rawPreviewMapFiles` list records the JSON line-map
+sidecars that map preview lines back to wire IDs, instruction IDs, and
+payload summaries. Ineligible or blocked circuits keep null
 `rawPreviewPath` and `rawPreviewMapPath` values, do not create sidecars,
 and still keep `officialZkir: false` and `rawZkirEmitted: false`. This is a
 direct-emitter boundary for the pure subset, not an official Midnight
