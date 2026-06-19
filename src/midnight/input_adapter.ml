@@ -5,6 +5,7 @@ type boundary_value =
   | Integer of int
   | Bool of bool
   | Field of string
+  | MapEntries of (boundary_value * boundary_value) list
   | Unit
 
 let normalized_name name =
@@ -51,6 +52,7 @@ let value_kind = function
   | Integer _ -> "integer"
   | Bool _ -> "boolean"
   | Field _ -> "field"
+  | MapEntries _ -> "map"
   | Unit -> "unit"
 
 let type_error loc name expected actual =
@@ -81,6 +83,15 @@ let validate_bytes_value loc name usage width actual =
     [ size_error loc name width actual exact ]
   else []
 
+let compact_type_of_map_type = function
+  | MapBytestring -> "Bytes<32>"
+  | MapInteger -> "Uint<64>"
+  | MapData -> "Field"
+
+let usage_of_map_type = function
+  | MapBytestring -> Some OctetVector
+  | MapInteger | MapData -> None
+
 let validate_compact_value loc name usage compact_type value =
   match (compact_kind compact_type, value) with
   | KindBytes width, Bytes bytes ->
@@ -99,9 +110,31 @@ let validate_compact_value loc name usage compact_type value =
   | KindUnknown, Unit -> [ type_error loc name compact_type value ]
   | KindUnknown, _ -> []
 
+let validate_map_entries loc name map_decl entries =
+  entries
+  |> List.mapi (fun index (key, value) ->
+         let key_name = Printf.sprintf "%s key %d" name (index + 1) in
+         let value_name = Printf.sprintf "%s value %d" name (index + 1) in
+         validate_compact_value loc key_name
+           (usage_of_map_type map_decl.key_type)
+           (compact_type_of_map_type map_decl.key_type)
+           key
+         @ validate_compact_value loc value_name
+             (usage_of_map_type map_decl.value_type)
+             (compact_type_of_map_type map_decl.value_type)
+             value)
+  |> List.concat
+
 let validate_decl_value (decl : Midnight_ir.declaration) value =
-  validate_compact_value decl.loc decl.source_name decl.value_type.usage
-    decl.value_type.compact_type value
+  match (decl.map_of, value) with
+  | Some map_decl, MapEntries entries ->
+      validate_map_entries decl.loc decl.source_name map_decl entries
+  | Some _, _ -> [ type_error decl.loc decl.source_name "map" value ]
+  | None, MapEntries _ ->
+      [ type_error decl.loc decl.source_name decl.value_type.compact_type value ]
+  | None, _ ->
+      validate_compact_value decl.loc decl.source_name decl.value_type.usage
+        decl.value_type.compact_type value
 
 let name_matches supplied source compact =
   let supplied = normalized_name supplied in
@@ -135,6 +168,18 @@ let unexpected_argument_error (entry : Midnight_ir.circuit) name =
        "Local Midnight input %s does not match any public argument of entry-point %s."
        name entry.source_name)
 
+let missing_ledger_state_error (decl : Midnight_ir.declaration) =
+  diagnostic decl.loc "MIDNIGHT-INPUT-001"
+    (Printf.sprintf
+       "Ledger state %s was not supplied to the local Midnight input adapter."
+       decl.source_name)
+
+let unexpected_ledger_state_error ir name =
+  diagnostic dummy_loc "MIDNIGHT-INPUT-001"
+    (Printf.sprintf
+       "Local Midnight ledger state %s does not match any LEDGER-STORAGE item of contract %s."
+       name ir.Midnight_ir.contract_name)
+
 let validate_entry_arguments ir ~entry_name supplied =
   match find_entry ir entry_name with
   | None -> [ missing_entry_error entry_name ]
@@ -160,6 +205,33 @@ let validate_entry_arguments ir ~entry_name supplied =
                else Some (unexpected_argument_error entry name))
       in
       missing_or_invalid @ unexpected
+
+let validate_ledger_state ir supplied =
+  let expected =
+    ir.Midnight_ir.declarations
+    |> List.filter (fun (decl : Midnight_ir.declaration) ->
+           decl.storage = Midnight_ir.Ledger)
+  in
+  let missing_or_invalid =
+    expected
+    |> List.concat_map (fun (decl : Midnight_ir.declaration) ->
+           match supplied_lookup supplied decl with
+           | None -> [ missing_ledger_state_error decl ]
+           | Some (_name, value) -> validate_decl_value decl value)
+  in
+  let unexpected =
+    supplied
+    |> List.filter_map (fun (name, _value) ->
+           if
+             List.exists
+               (fun (decl : Midnight_ir.declaration) ->
+                 name_matches name decl.Midnight_ir.source_name
+                   decl.compact_name)
+               expected
+           then None
+           else Some (unexpected_ledger_state_error ir name))
+  in
+  missing_or_invalid @ unexpected
 
 let find_decl_by_compact declarations compact =
   declarations

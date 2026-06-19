@@ -537,7 +537,10 @@ public arguments and witness callback returns are checked before proof
 construction, with ordinary `PIC X(N)` byte values rejecting overwide
 inputs, `OCTET-VECTOR LENGTH N` values requiring exactly `N` bytes,
 `Uint<N>` ABI slots accepting only non-negative integer values, and
-`Field` slots accepting only non-empty field/data payloads.
+`Field` slots accepting only non-empty field/data payloads. Complete
+ledger-state snapshots can also be validated against `LEDGER-STORAGE`,
+including `MAP-OF` entries whose keys and values are checked against
+their declared byte/integer/data domains before proof construction.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,

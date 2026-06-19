@@ -1041,6 +1041,10 @@ For generated properties:
 - `Field` boundary values, including lowered `ZK-FIELD-ELEMENT` and
   `USAGE DATA`, are generated as non-empty field/data payloads;
   wrong-kind or empty payloads are invalid-profile local input errors;
+- generated ledger snapshots are complete when they model local proof
+  setup; `MAP-OF` snapshots generate key/value entries from the declared
+  map domains, and invalid-profile snapshots preserve malformed keys or
+  values as local proof-input diagnostics;
 - `MOVE source TO fixed-width-target`, including `MOVE ... WITH
   DISCLOSURE`, is modeled as a checked assignment, not a truncating
   COBOL move.

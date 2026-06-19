@@ -1001,6 +1001,16 @@ field/data payloads only; integers, bytes, booleans, unit, and empty
 field payloads are local input errors. These are proof setup failures,
 not contract decisions and not on-chain verifier rejections.
 
+The adapter also validates complete public ledger snapshots used for
+local proof setup. Every supplied ledger item must match a
+`LEDGER-STORAGE` declaration, required ledger items must be present, and
+`MAP-OF` ledger values are checked entry-by-entry against their declared
+key/value domains. For example, `MAP-OF BYTESTRING TO INTEGER` requires
+each key to be an exact 32-byte value and each value to be a
+non-negative integer. Bad ledger snapshots are local proof-input
+diagnostics; they do not run the CABOL procedure and cannot be caught by
+`REJECT-TRANSACTION`.
+
 ## Backend Architecture
 
 The planned v1 path is:

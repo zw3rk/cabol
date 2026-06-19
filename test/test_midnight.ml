@@ -162,6 +162,29 @@ ENTRY-POINT RUN USING ACCOUNT-KEY.
 END CONTRACT MAP-ABI.
 |}
 
+let parse_ledger_adapter_program () =
+  parse_source ~filename:"ledger_adapter.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LEDGER-ADAPTER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BOARD-STATUS PIC 9 VALUE 0.
+01 AUTHOR-PUBLIC-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT LEDGER-ADAPTER.
+|}
+
 let write_executable path content =
   let oc = open_out path in
   Fun.protect
@@ -648,6 +671,69 @@ let test_midnight_input_adapter_checks_integer_and_field_types _ =
       ]
   in
   assert_has_diagnostic "MIDNIGHT-INPUT-003" empty_field
+
+let test_midnight_input_adapter_checks_ledger_state_and_maps _ =
+  let ir =
+    parse_ledger_adapter_program () |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let valid_state =
+    [
+      ("BOARD-STATUS", Cabol_midnight.Input_adapter.Integer 1);
+      ( "AUTHOR-PUBLIC-KEY",
+        Cabol_midnight.Input_adapter.Bytes (String.make 32 'a') );
+      ( "BALANCES",
+        Cabol_midnight.Input_adapter.MapEntries
+          [
+            ( Cabol_midnight.Input_adapter.Bytes (String.make 32 'k'),
+              Cabol_midnight.Input_adapter.Integer 10 );
+          ] );
+    ]
+  in
+  assert_equal []
+    (Cabol_midnight.Input_adapter.validate_ledger_state ir valid_state);
+  let missing_state =
+    Cabol_midnight.Input_adapter.validate_ledger_state ir
+      [
+        ("BOARD-STATUS", Cabol_midnight.Input_adapter.Integer 1);
+        ("BALANCES", Cabol_midnight.Input_adapter.MapEntries []);
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-001" missing_state;
+  let unexpected_state =
+    Cabol_midnight.Input_adapter.validate_ledger_state ir
+      (("EXTRA-FIELD", Cabol_midnight.Input_adapter.Integer 1) :: valid_state)
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-001" unexpected_state;
+  let short_map_key =
+    Cabol_midnight.Input_adapter.validate_ledger_state ir
+      [
+        ("BOARD-STATUS", Cabol_midnight.Input_adapter.Integer 1);
+        ( "AUTHOR-PUBLIC-KEY",
+          Cabol_midnight.Input_adapter.Bytes (String.make 32 'a') );
+        ( "BALANCES",
+          Cabol_midnight.Input_adapter.MapEntries
+            [
+              ( Cabol_midnight.Input_adapter.Bytes (String.make 31 'k'),
+                Cabol_midnight.Input_adapter.Integer 10 );
+            ] );
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" short_map_key;
+  let negative_map_value =
+    Cabol_midnight.Input_adapter.validate_ledger_state ir
+      [
+        ("BOARD-STATUS", Cabol_midnight.Input_adapter.Integer 1);
+        ( "AUTHOR-PUBLIC-KEY",
+          Cabol_midnight.Input_adapter.Bytes (String.make 32 'a') );
+        ( "BALANCES",
+          Cabol_midnight.Input_adapter.MapEntries
+            [
+              ( Cabol_midnight.Input_adapter.Bytes (String.make 32 'k'),
+                Cabol_midnight.Input_adapter.Integer (-1) );
+            ] );
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-003" negative_map_value
 
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
@@ -12295,6 +12381,8 @@ let suite =
          >:: test_midnight_input_adapter_rejects_overwide_witness_return;
          "input adapter checks integer and field types"
          >:: test_midnight_input_adapter_checks_integer_and_field_types;
+         "input adapter checks ledger state and maps"
+         >:: test_midnight_input_adapter_checks_ledger_state_and_maps;
          "pure compact toolchain requires managed artifacts"
          >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"
