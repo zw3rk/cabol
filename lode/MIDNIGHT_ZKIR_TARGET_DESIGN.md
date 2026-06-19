@@ -88,7 +88,7 @@ For the exact review questions that prompted this pass, v1 answers are:
 | Does `OCTET-VECTOR LENGTH 32` mean `PIC 9(78)`? | No. That would silently reinterpret bytes as a scalar. Any bytes-to-field operation must be an explicit future intrinsic with visible range-checking behavior. |
 | Disclosure verb order? | Canonical source is `MOVE source TO ledger-target WITH DISCLOSURE`; accepted alias is `DISCLOSE source TO ledger-target`. The reversed `DISCLOSE ledger-target FROM source` sketch is rejected. |
 | Overwide `PIC X(64)` boundary input? | Raise a local ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001`, with phase `input-adapter` for public entry arguments or `proof-setup` for witness/ledger snapshots. Do not truncate, do not run contract logic, and do not report it as an on-chain rejection. |
-| Current UPLC target name? | `CARDANO-UPLC-V3`, alongside `MIDNIGHT-ZKIR-V1`. `PLUTUS-UPLC-V3` is not an alias because UPLC already includes the Plutus artifact name; `CARDANO` names the host ledger semantics. |
+| Current UPLC target name? | `CARDANO-UPLC-V3`, alongside `MIDNIGHT-ZKIR-V1`. `PLUTUS-UPLC-V3` is not an alias because UPLC already means Untyped Plutus Core; `CARDANO` names the host ledger and script-context semantics. |
 
 ## Normative Syntax Contract
 
