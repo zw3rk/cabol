@@ -5,7 +5,8 @@
 > active-aware runtime delimiter scans and STRING WITH POINTER, fixed-byte
 > UNSTRING including top-level bounded runtime POINTER starts plus
 > active-aware bounded dynamic UNSTRING WITH POINTER, dynamic IF/EVALUATE
-> branch-condition reads from materialized local OCCURS tables, and fixed-byte
+> branch-condition reads and dynamic-loop termination-condition reads from
+> materialized local OCCURS tables, and fixed-byte
 > INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -182,7 +183,11 @@ lower through the same active guard, including map read-modify-write
 inserts for `MAP-OF ... TO INTEGER`; their source operands may also read
 from materialized local `OCCURS` tables without emitting raw Compact
 array access. The ledger target is not fed back into static loop
-analysis. Public runtime `IF`, ordinary `EVALUATE`, and
+analysis. Runtime `PERFORM VARYING` `UNTIL` conditions also use the
+same active-aware finite selection for materialized local `OCCURS`
+reads, including the final unroll-limit check, so loop termination does
+not emit raw Compact array access. Public runtime `IF`, ordinary
+`EVALUATE`, and
 `EVALUATE MATCHING` branches may guard those same supported body
 effects and may contain `EXIT PERFORM`; branch conditions are
 snapshotted before branch assignments and public `IF` / ordinary
@@ -201,7 +206,9 @@ the same two checked forms. Static loops are fully unrolled when the
 compiler can simulate the loop condition and integer state updates
 through the body, starting from declaration values or prior local
 static integer assignments. Public runtime `UNTIL` conditions lower as
-bounded dynamic unrolls when the body effects are local integer updates,
+bounded dynamic unrolls, including materialized local `OCCURS` reads
+through active-aware finite selection in the condition itself, when the
+body effects are local integer updates,
 valid `SET condition-name TO TRUE` assignments to local fields, guarded
 ledger disclosure moves, local or disclosed-ledger `MOVE CORRESPONDING`
 group leaf expansion, public `DISPLAY` including materialized local

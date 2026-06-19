@@ -5862,39 +5862,56 @@ let lower_runtime_perform_varying env declarations conditions loc varying
                 dynamic_loop_set_varying_expr env declarations loc previous_active
                   varying current_expr
               in
-              let until_expr =
-                expression_of_condition declarations conditions until.node
+              let until_read =
+                dynamic_loop_guarded_condition_expression env declarations
+                  conditions previous_active until
               in
-              ( acc_stmts @ set_stmts
+              if until_read.dynamic_operand_diags <> [] then
+                ( acc_stmts @ set_stmts
+                  @ until_read.dynamic_operand_guards,
+                  acc_diags @ set_diags @ until_read.dynamic_operand_diags )
+              else
+                ( acc_stmts @ set_stmts
+                  @ until_read.dynamic_operand_guards
                 @ dynamic_loop_overflow_check "PERFORM VARYING"
-                    "PERFORM-UNROLL-LIMIT" loc previous_active until_expr,
-                acc_diags @ set_diags )
+                    "PERFORM-UNROLL-LIMIT" loc previous_active
+                    until_read.dynamic_operand_expr,
+                  acc_diags @ set_diags )
             else
               let set_stmts, set_diags =
                 dynamic_loop_set_varying_expr env declarations loc previous_active
                   varying current_expr
               in
-              let until_expr =
-                expression_of_condition declarations conditions until.node
+              let until_read =
+                dynamic_loop_guarded_condition_expression env declarations
+                  conditions previous_active until
               in
-              let active_stmts, active_expr =
-                dynamic_loop_active_assign env loc previous_active until_expr
-              in
-              let body_result =
-                lower_dynamic_loop_body perform_static_varying_diagnostic
-                  "PERFORM VARYING" env declarations conditions active_expr body
-              in
-              if body_result.body_diags <> [] || body_result.hard_exit then
-                ( acc_stmts @ set_stmts @ active_stmts
-                  @ body_result.body_stmts,
-                  acc_diags @ set_diags @ body_result.body_diags )
+              if until_read.dynamic_operand_diags <> [] then
+                ( acc_stmts @ set_stmts
+                  @ until_read.dynamic_operand_guards,
+                  acc_diags @ set_diags @ until_read.dynamic_operand_diags )
               else
+                let active_stmts, active_expr =
+                  dynamic_loop_active_assign env loc previous_active
+                    until_read.dynamic_operand_expr
+                in
+                let body_result =
+                  lower_dynamic_loop_body perform_static_varying_diagnostic
+                    "PERFORM VARYING" env declarations conditions active_expr body
+                in
+                if body_result.body_diags <> [] || body_result.hard_exit then
+                  ( acc_stmts @ set_stmts
+                    @ until_read.dynamic_operand_guards @ active_stmts
+                    @ body_result.body_stmts,
+                    acc_diags @ set_diags @ body_result.body_diags )
+                else
                   let next_stmts, next_expr =
                     dynamic_loop_next_index env loc body_result.active_after
                       current_expr step_expr
                   in
                   build
-                    (acc_stmts @ set_stmts @ active_stmts
+                    (acc_stmts @ set_stmts
+                   @ until_read.dynamic_operand_guards @ active_stmts
                    @ body_result.body_stmts
                    @ next_stmts)
                     (acc_diags @ set_diags @ body_result.body_diags)
@@ -5943,58 +5960,80 @@ let lower_dynamic_perform_varying env declarations conditions loc varying from b
                   dynamic_loop_set_varying env declarations loc previous_active
                     varying current
                 in
-                let until_expr =
-                  expression_of_condition declarations conditions until.node
+                let until_read =
+                  dynamic_loop_guarded_condition_expression env declarations
+                    conditions previous_active until
                 in
-                ( acc_stmts @ set_stmts
+                if until_read.dynamic_operand_diags <> [] then
+                  ( acc_stmts @ set_stmts
+                    @ until_read.dynamic_operand_guards,
+                    acc_diags @ set_diags @ until_read.dynamic_operand_diags )
+                else
+                  ( acc_stmts @ set_stmts
+                    @ until_read.dynamic_operand_guards
                   @ dynamic_loop_overflow_check "PERFORM VARYING"
-                      "PERFORM-UNROLL-LIMIT" loc previous_active until_expr,
-                  acc_diags @ set_diags )
+                      "PERFORM-UNROLL-LIMIT" loc previous_active
+                      until_read.dynamic_operand_expr,
+                    acc_diags @ set_diags )
               else
                 let set_stmts, set_diags =
                   dynamic_loop_set_varying env declarations loc previous_active
                     varying current
                 in
-                let until_expr =
-                  expression_of_condition declarations conditions until.node
+                let until_read =
+                  dynamic_loop_guarded_condition_expression env declarations
+                    conditions previous_active until
                 in
-                let active_stmts, active_expr =
-                  dynamic_loop_active_assign env loc previous_active until_expr
-                in
-                let iteration_bindings =
-                  set_int_binding bindings varying current
-                in
-                match
-                  plan_dynamic_loop_body declarations conditions iteration_bindings body
-                with
-                | LoopBodyDiagnostics diags ->
-                    (acc_stmts @ set_stmts @ active_stmts, acc_diags @ set_diags @ diags)
-                | LoopExits (planned_body, _next_bindings) ->
-                    let body_result =
-                      lower_dynamic_loop_body perform_static_varying_diagnostic
-                        "PERFORM VARYING" env declarations conditions active_expr
-                        planned_body
-                    in
-                    ( acc_stmts @ set_stmts @ active_stmts
-                      @ body_result.body_stmts,
-                      acc_diags @ set_diags @ body_result.body_diags )
-                | LoopContinues (planned_body, next_bindings) ->
-                    let body_result =
-                      lower_dynamic_loop_body perform_static_varying_diagnostic
-                        "PERFORM VARYING" env declarations conditions active_expr
-                        planned_body
-                    in
-                    if body_result.body_diags <> [] || body_result.hard_exit then
-                      ( acc_stmts @ set_stmts @ active_stmts
+                if until_read.dynamic_operand_diags <> [] then
+                  ( acc_stmts @ set_stmts
+                    @ until_read.dynamic_operand_guards,
+                    acc_diags @ set_diags @ until_read.dynamic_operand_diags )
+                else
+                  let active_stmts, active_expr =
+                    dynamic_loop_active_assign env loc previous_active
+                      until_read.dynamic_operand_expr
+                  in
+                  let iteration_bindings =
+                    set_int_binding bindings varying current
+                  in
+                  match
+                    plan_dynamic_loop_body declarations conditions
+                      iteration_bindings body
+                  with
+                  | LoopBodyDiagnostics diags ->
+                      ( acc_stmts @ set_stmts
+                        @ until_read.dynamic_operand_guards @ active_stmts,
+                        acc_diags @ set_diags @ diags )
+                  | LoopExits (planned_body, _next_bindings) ->
+                      let body_result =
+                        lower_dynamic_loop_body perform_static_varying_diagnostic
+                          "PERFORM VARYING" env declarations conditions
+                          active_expr planned_body
+                      in
+                      ( acc_stmts @ set_stmts
+                        @ until_read.dynamic_operand_guards @ active_stmts
                         @ body_result.body_stmts,
                         acc_diags @ set_diags @ body_result.body_diags )
-                    else
-                      build
-                        (acc_stmts @ set_stmts @ active_stmts
-                       @ body_result.body_stmts)
-                        (acc_diags @ set_diags @ body_result.body_diags)
-                        next_bindings body_result.active_after (current + step)
-                        (remaining - 1)
+                  | LoopContinues (planned_body, next_bindings) ->
+                      let body_result =
+                        lower_dynamic_loop_body perform_static_varying_diagnostic
+                          "PERFORM VARYING" env declarations conditions
+                          active_expr planned_body
+                      in
+                      if body_result.body_diags <> [] || body_result.hard_exit
+                      then
+                        ( acc_stmts @ set_stmts
+                          @ until_read.dynamic_operand_guards @ active_stmts
+                          @ body_result.body_stmts,
+                          acc_diags @ set_diags @ body_result.body_diags )
+                      else
+                        build
+                          (acc_stmts @ set_stmts
+                         @ until_read.dynamic_operand_guards @ active_stmts
+                         @ body_result.body_stmts)
+                          (acc_diags @ set_diags @ body_result.body_diags)
+                          next_bindings body_result.active_after
+                          (current + step) (remaining - 1)
             in
             let initial_active = expression "PERFORM active" "true" in
             let stmts, diags =
@@ -6015,44 +6054,61 @@ let lower_dynamic_perform_until env declarations conditions loc until body
   else
     let rec build acc_stmts acc_diags bindings previous_active remaining =
       if remaining = 0 then
-        let until_expr =
-          expression_of_condition declarations conditions until.node
+        let until_read =
+          dynamic_loop_guarded_condition_expression env declarations conditions
+            previous_active until
         in
-        ( acc_stmts
+        if until_read.dynamic_operand_diags <> [] then
+          ( acc_stmts @ until_read.dynamic_operand_guards,
+            acc_diags @ until_read.dynamic_operand_diags )
+        else
+          ( acc_stmts @ until_read.dynamic_operand_guards
           @ dynamic_loop_overflow_check "PERFORM UNTIL"
-              "PERFORM-UNTIL-UNROLL-LIMIT" loc previous_active until_expr,
-          acc_diags )
+              "PERFORM-UNTIL-UNROLL-LIMIT" loc previous_active
+              until_read.dynamic_operand_expr,
+            acc_diags )
       else
-        let until_expr =
-          expression_of_condition declarations conditions until.node
+        let until_read =
+          dynamic_loop_guarded_condition_expression env declarations conditions
+            previous_active until
         in
-        let active_stmts, active_expr =
-          dynamic_loop_active_assign env loc previous_active until_expr
-        in
-        match
-          plan_dynamic_loop_body declarations conditions bindings body
-        with
-        | LoopBodyDiagnostics diags -> (acc_stmts @ active_stmts, acc_diags @ diags)
-        | LoopExits (planned_body, _next_bindings) ->
-            let body_result =
-              lower_dynamic_loop_body perform_static_until_diagnostic
-                "PERFORM UNTIL" env declarations conditions active_expr planned_body
-            in
-            ( acc_stmts @ active_stmts @ body_result.body_stmts,
-              acc_diags @ body_result.body_diags )
-        | LoopContinues (planned_body, next_bindings) ->
-            let body_result =
-              lower_dynamic_loop_body perform_static_until_diagnostic
-                "PERFORM UNTIL" env declarations conditions active_expr planned_body
-            in
-            if body_result.body_diags <> [] || body_result.hard_exit then
-              ( acc_stmts @ active_stmts @ body_result.body_stmts,
+        if until_read.dynamic_operand_diags <> [] then
+          ( acc_stmts @ until_read.dynamic_operand_guards,
+            acc_diags @ until_read.dynamic_operand_diags )
+        else
+          let active_stmts, active_expr =
+            dynamic_loop_active_assign env loc previous_active
+              until_read.dynamic_operand_expr
+          in
+          match plan_dynamic_loop_body declarations conditions bindings body with
+          | LoopBodyDiagnostics diags ->
+              ( acc_stmts @ until_read.dynamic_operand_guards @ active_stmts,
+                acc_diags @ diags )
+          | LoopExits (planned_body, _next_bindings) ->
+              let body_result =
+                lower_dynamic_loop_body perform_static_until_diagnostic
+                  "PERFORM UNTIL" env declarations conditions active_expr
+                  planned_body
+              in
+              ( acc_stmts @ until_read.dynamic_operand_guards @ active_stmts
+                @ body_result.body_stmts,
                 acc_diags @ body_result.body_diags )
-            else
-              build
-                (acc_stmts @ active_stmts @ body_result.body_stmts)
-                (acc_diags @ body_result.body_diags)
-                next_bindings body_result.active_after (remaining - 1)
+          | LoopContinues (planned_body, next_bindings) ->
+              let body_result =
+                lower_dynamic_loop_body perform_static_until_diagnostic
+                  "PERFORM UNTIL" env declarations conditions active_expr
+                  planned_body
+              in
+              if body_result.body_diags <> [] || body_result.hard_exit then
+                ( acc_stmts @ until_read.dynamic_operand_guards @ active_stmts
+                  @ body_result.body_stmts,
+                  acc_diags @ body_result.body_diags )
+              else
+                build
+                  (acc_stmts @ until_read.dynamic_operand_guards @ active_stmts
+                 @ body_result.body_stmts)
+                  (acc_diags @ body_result.body_diags)
+                  next_bindings body_result.active_after (remaining - 1)
     in
     let initial_active = expression "PERFORM active" "true" in
     build [] static_diags initial_bindings initial_active max_perform_unroll

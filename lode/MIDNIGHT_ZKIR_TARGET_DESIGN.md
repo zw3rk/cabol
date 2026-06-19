@@ -1042,8 +1042,10 @@ Required IR concepts:
   source reads from materialized local `OCCURS` tables, and
   active-guarded `REJECT-TRANSACTION` statements,
   plus active-guarded public `DISPLAY`, including materialized local
-  `OCCURS` reads with active-guarded finite index selection, supporting
-  public runtime `IF`, ordinary `EVALUATE`, and
+  `OCCURS` reads with active-guarded finite index selection, with
+  runtime `UNTIL` conditions and final unroll-limit checks also allowed
+  to read materialized local `OCCURS` tables through active-aware finite
+  selection, and supporting public runtime `IF`, ordinary `EVALUATE`, and
   `EVALUATE MATCHING` branches over those same effects with snapshotted
   branch conditions, where public `IF` and ordinary `EVALUATE`
   conditions may themselves read materialized local `OCCURS` tables
@@ -1056,9 +1058,10 @@ Required IR concepts:
   `SET condition-name TO TRUE` assignments, seeded by declaration values
   or prior local static integer assignments;
 - bounded dynamic integer `PERFORM UNTIL` lowering when the condition
-  is public runtime data and the body has local integer effects, valid
-  local `SET condition-name TO TRUE` assignments, or ledger
-  `MOVE ... WITH DISCLOSURE` writes, including `MAP-OF` entry writes
+  is public runtime data, may read materialized local `OCCURS` tables
+  through active-aware finite selection, and the body has local integer
+  effects, valid local `SET condition-name TO TRUE` assignments, or
+  ledger `MOVE ... WITH DISCLOSURE` writes, including `MAP-OF` entry writes
   lowered as active-guarded `map.insert(...)` statements, local or
   disclosed-ledger `MOVE CORRESPONDING` group leaf expansion,
   disclosed ledger `ADD` / `SUBTRACT` updates, including
@@ -1494,9 +1497,11 @@ Backend tests:
   lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE`, disclosed
   ledger source operands, and public `DISPLAY` reads from materialized
   local `OCCURS` tables through active-guarded finite index selection,
-  lower
-  fixed-byte `INSPECT TALLYING` local counter assignments through active
-  guards, lower fixed-byte `INSPECT REPLACING` local byte assignments
+  lower materialized local `OCCURS` reads in runtime `UNTIL` conditions
+  and final unroll-limit checks through the same active-aware finite
+  selection, lower fixed-byte `INSPECT TALLYING` local counter
+  assignments through active guards, lower fixed-byte `INSPECT
+  REPLACING` local byte assignments
   through active guards,
   lower
   active-guarded `REJECT-TRANSACTION` statements, lower public runtime
@@ -1512,7 +1517,8 @@ Backend tests:
   assignments, reject unsupported body effects, and stop at an explicit
   unroll limit;
 - bounded dynamic integer `PERFORM UNTIL` loops accept public runtime
-  conditions, lower local integer body effects and ledger
+  conditions, including materialized local `OCCURS` reads in the
+  condition itself, lower local integer body effects and ledger
   `MOVE ... WITH DISCLOSURE` writes plus disclosed ledger `ADD` /
   `SUBTRACT` updates through active guards, including materialized local
   `OCCURS` source reads, lower deterministic

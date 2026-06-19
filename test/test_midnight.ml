@@ -7296,6 +7296,68 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-EVALUATE-OCCURS-CONDITION.
     "dynamic EVALUATE OCCURS condition avoids raw array access" "nums["
     compact
 
+let test_midnight_perform_varying_dynamic_until_occurs_condition_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-UNTIL-OCCURS-CONDITION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    MOVE 2 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL NUMS(POS) > LIMIT
+        ADD I TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-UNTIL-OCCURS-CONDITION.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_until_occurs_condition.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM VARYING UNTIL OCCURS condition should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains
+    "dynamic VARYING UNTIL OCCURS condition range guard is active-aware"
+    "true && (pos < 1 || pos > 3)" compact;
+  assert_contains
+    "dynamic VARYING UNTIL OCCURS condition uses finite conditional"
+    "pos == 2 ? 8" compact;
+  assert_contains
+    "dynamic VARYING UNTIL OCCURS condition feeds active guard"
+    "const __perform_active_1 = (true && !((pos == 1 ? 2 : (pos == 2 ? 8 : 13)) > limit));"
+    compact;
+  assert_not_contains
+    "dynamic VARYING UNTIL OCCURS condition avoids raw array access" "nums["
+    compact
+
 let test_midnight_perform_varying_dynamic_display_witness_is_diagnostic _ =
   let source =
     {|
@@ -9134,6 +9196,61 @@ END CONTRACT PERFORM-UNTIL-DYNAMIC-CONDITION.
   assert_contains "dynamic until result disclosure uses guarded final total"
     "out_value = disclose(total__512);" compact
 
+let test_midnight_perform_until_dynamic_occurs_condition_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-UNTIL-DYNAMIC-OCCURS-CONDITION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 TOTAL PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    MOVE 2 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    PERFORM UNTIL NUMS(POS) > LIMIT
+        ADD 1 TO TOTAL
+    END-PERFORM.
+    MOVE TOTAL TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-UNTIL-DYNAMIC-OCCURS-CONDITION.
+|}
+  in
+  let program =
+    parse_source ~filename:"perform_until_dynamic_occurs_condition.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM UNTIL OCCURS condition should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains
+    "dynamic UNTIL OCCURS condition range guard is active-aware"
+    "true && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic UNTIL OCCURS condition uses finite conditional"
+    "pos == 2 ? 8" compact;
+  assert_contains "dynamic UNTIL OCCURS condition feeds active guard"
+    "const __perform_active_1 = (true && !((pos == 1 ? 2 : (pos == 2 ? 8 : 13)) > limit));"
+    compact;
+  assert_not_contains "dynamic UNTIL OCCURS condition avoids raw array access"
+    "nums[" compact
+
 let test_midnight_perform_until_dynamic_if_body_lowers _ =
   let source =
     {|
@@ -10945,6 +11062,8 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_if_occurs_condition_lowers;
          "perform varying dynamic evaluate occurs condition lowers"
          >:: test_midnight_perform_varying_dynamic_evaluate_occurs_condition_lowers;
+         "perform varying dynamic until occurs condition lowers"
+         >:: test_midnight_perform_varying_dynamic_until_occurs_condition_lowers;
          "perform varying dynamic display witness is diagnostic"
          >:: test_midnight_perform_varying_dynamic_display_witness_is_diagnostic;
          "perform varying dynamic data constr call lowers"
@@ -11017,6 +11136,8 @@ let suite =
          >:: test_midnight_perform_until_static_condition_name_lowers;
          "perform until dynamic condition lowers"
          >:: test_midnight_perform_until_dynamic_condition_lowers;
+         "perform until dynamic occurs condition lowers"
+         >:: test_midnight_perform_until_dynamic_occurs_condition_lowers;
          "perform until dynamic if body lowers"
          >:: test_midnight_perform_until_dynamic_if_body_lowers;
          "perform until dynamic disclosure lowers"
