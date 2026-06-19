@@ -181,6 +181,15 @@ let raw_encoder_ready raw_encoder =
   | Some json -> bool_field_or_false "readyForRawEncoder" json
   | None -> false
 
+let raw_encoder_payloads_complete raw_encoder =
+  match raw_encoder with
+  | Some json -> (
+      match assoc "rawEncoderValidation" json with
+      | Some validation ->
+          bool_field_or_false "rawEncoderPayloadsComplete" validation
+      | None -> false)
+  | None -> false
+
 let raw_text_candidate_ready raw_text_candidate =
   match raw_text_candidate with
   | Some json -> bool_field_or_false "readyForRawTextCandidate" json
@@ -262,6 +271,9 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let raw_preview_ready = raw_preview_ready raw_preview in
   let raw_encoder = find_lookup raw_encoder_lookup compact_name in
   let raw_encoder_ready = raw_encoder_ready raw_encoder in
+  let raw_encoder_payloads_complete =
+    raw_encoder_payloads_complete raw_encoder
+  in
   let raw_text_candidate =
     find_lookup raw_text_candidate_lookup compact_name
   in
@@ -303,6 +315,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
        ("wireProgramReady", `Bool wire_program_ready);
        ("rawPreviewReady", `Bool raw_preview_ready);
        ("rawEncoderReady", `Bool raw_encoder_ready);
+       ("rawEncoderPayloadsComplete", `Bool raw_encoder_payloads_complete);
        ("rawTextCandidateReady", `Bool raw_text_candidate_ready);
        ( "comparisonState",
          `String

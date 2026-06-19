@@ -231,15 +231,27 @@ let raw_encoder_rows_complete row =
       && validation_bool "supportedEncoderOpcodes" validation
   | None -> false
 
+let raw_encoder_payloads_complete row =
+  match assoc "rawEncoderValidation" row with
+  | Some validation -> validation_bool "rawEncoderPayloadsComplete" validation
+  | None -> false
+
+let raw_encoder_missing_payload_fields row =
+  match assoc "rawEncoderValidation" row with
+  | Some validation -> assoc_list "missingEncoderPayloadFields" validation
+  | None -> []
+
 let raw_text_candidate_validation_json ~raw_encoder_ready
-    ~raw_encoder_rows_complete ~text encoder_rows =
+    ~raw_encoder_rows_complete ~raw_encoder_payloads_complete
+    ~missing_encoder_payload_fields ~text encoder_rows =
   let missing_fields = missing_text_field_rows encoder_rows in
   let unsupported_opcodes = unsupported_text_opcode_rows encoder_rows in
   let supported_opcodes = unsupported_opcodes = [] in
   let rows_present = encoder_rows <> [] in
   let text_nonempty = text <> "" in
   let rows_complete =
-    raw_encoder_rows_complete && rows_present && missing_fields = []
+    raw_encoder_rows_complete && raw_encoder_payloads_complete && rows_present
+    && missing_fields = []
   in
   `Assoc
     [
@@ -249,6 +261,7 @@ let raw_text_candidate_validation_json ~raw_encoder_ready
          && text_nonempty) );
       ("inputRawEncoderReady", `Bool raw_encoder_ready);
       ("rawEncoderRowsComplete", `Bool raw_encoder_rows_complete);
+      ("rawEncoderPayloadsComplete", `Bool raw_encoder_payloads_complete);
       ("rawTextCandidateRowsPresent", `Bool rows_present);
       ("rawTextCandidateRowsComplete", `Bool rows_complete);
       ("supportedTextOpcodes", `Bool supported_opcodes);
@@ -256,6 +269,7 @@ let raw_text_candidate_validation_json ~raw_encoder_ready
       ("rawTextCandidateInstructionCount", `Int (List.length encoder_rows));
       ("rawTextCandidateLineCount", `Int (line_count text));
       ("rawTextCandidateByteLength", `Int (byte_length text));
+      ("missingEncoderPayloadFields", `List missing_encoder_payload_fields);
       ("missingTextCandidateFields", `List missing_fields);
       ("unsupportedTextOpcodes", `List unsupported_opcodes);
     ]
@@ -268,6 +282,8 @@ let raw_encoder_row_ready row =
 let circuit_raw_text_candidate_json ~source_raw_encoder contract row =
   let raw_encoder_ready = raw_encoder_row_ready row in
   let raw_encoder_rows_complete = raw_encoder_rows_complete row in
+  let raw_encoder_payloads_complete = raw_encoder_payloads_complete row in
+  let missing_encoder_payload_fields = raw_encoder_missing_payload_fields row in
   let encoder_rows = assoc_list "rawEncoderProgram" row in
   let compact_name = assoc_string "compactName" row in
   let return_type =
@@ -282,7 +298,8 @@ let circuit_raw_text_candidate_json ~source_raw_encoder contract row =
   in
   let validation =
     raw_text_candidate_validation_json ~raw_encoder_ready
-      ~raw_encoder_rows_complete ~text encoder_rows
+      ~raw_encoder_rows_complete ~raw_encoder_payloads_complete
+      ~missing_encoder_payload_fields ~text encoder_rows
   in
   let ready = validation_bool "readyForRawTextCandidate" validation in
   let digest, digest_algorithm = digest_json text in

@@ -2009,10 +2009,14 @@ cabol-experimental-raw-zkir-text-candidate`, `officialZkir: false`,
 candidate text, line/byte counts, md5 digest metadata, source
 raw-encoder validation, and source raw-encoder program rows. Its
 validation checks that the raw encoder was ready, encoder rows were
-complete, text rows are present and complete, text opcodes are supported,
-and the candidate text is non-empty. This is the closest current
-CABOL-owned text handoff before a real raw emitter, but it is still not
-official Midnight ZKIR and still does not set `rawZkirEmitted`.
+complete, raw-encoder payloads were complete, text rows are present and
+complete, text opcodes are supported, and the candidate text is
+non-empty. It also carries `missingEncoderPayloadFields` through from
+the source raw-encoder validation so downstream comparison tools can
+distinguish a malformed encoder payload from a text rendering failure.
+This is the closest current CABOL-owned text handoff before a real raw
+emitter, but it is still not official Midnight ZKIR and still does not
+set `rawZkirEmitted`.
 
 `contract.direct-zkir-comparison.json` is the ninth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
@@ -2025,7 +2029,7 @@ plan/boundary/draft/wire-program/encoder-input/raw-preview/raw-encoder/
 raw-text-candidate filenames, the Compact-managed backend mode, the Compact
 toolchain state, eligible and skipped circuits, per-circuit draft
 readiness, per-circuit wire-program readiness, per-circuit raw-preview,
-raw-encoder, and raw-text-candidate readiness, direct plan
+raw-encoder, raw-encoder payload, and raw-text-candidate readiness, direct plan
 operation/expression counts, direct boundary metadata, direct
 wire-program validation, direct
 raw-preview, raw-encoder, and raw-text-candidate payloads, top-level

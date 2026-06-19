@@ -656,6 +656,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "raw text candidate validates rows"
       (contains direct_zkir_raw_text_candidate
          {|"rawTextCandidateRowsComplete": true|});
+    assert_bool "raw text candidate validates encoder payloads"
+      (contains direct_zkir_raw_text_candidate
+         {|"rawEncoderPayloadsComplete": true|});
     assert_bool "raw text candidate supports text opcodes"
       (contains direct_zkir_raw_text_candidate
          {|"supportedTextOpcodes": true|});
@@ -826,6 +829,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"rawPreviewReady": true|});
     assert_bool "direct comparison records raw encoder readiness"
       (contains direct_zkir_comparison {|"rawEncoderReady": true|});
+    assert_bool "direct comparison records raw encoder payload readiness"
+      (contains direct_zkir_comparison
+         {|"rawEncoderPayloadsComplete": true|});
     assert_bool "direct comparison records raw text candidate readiness"
       (contains direct_zkir_comparison {|"rawTextCandidateReady": true|});
     assert_bool "direct comparison carries direct raw preview"

@@ -1443,10 +1443,14 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"inputRawEncoderReady": true|} direct_raw_text;
   assert_contains "direct raw text candidate validates encoder rows"
     {|"rawEncoderRowsComplete": true|} direct_raw_text;
+  assert_contains "direct raw text candidate validates encoder payloads"
+    {|"rawEncoderPayloadsComplete": true|} direct_raw_text;
   assert_contains "direct raw text candidate rows are complete"
     {|"rawTextCandidateRowsComplete": true|} direct_raw_text;
   assert_contains "direct raw text candidate supports text opcodes"
     {|"supportedTextOpcodes": true|} direct_raw_text;
+  assert_contains "direct raw text candidate records no missing encoder payload fields"
+    {|"missingEncoderPayloadFields": []|} direct_raw_text;
   assert_contains "direct raw text candidate records no missing fields"
     {|"missingTextCandidateFields": []|} direct_raw_text;
   assert_contains "direct raw text candidate records no unsupported opcodes"
@@ -1592,6 +1596,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawPreviewReady": true|} direct_comparison;
   assert_contains "direct comparison records raw encoder readiness"
     {|"rawEncoderReady": true|} direct_comparison;
+  assert_contains "direct comparison records raw encoder payload readiness"
+    {|"rawEncoderPayloadsComplete": true|} direct_comparison;
   assert_contains "direct comparison records raw text candidate readiness"
     {|"rawTextCandidateReady": true|} direct_comparison;
   assert_contains "direct comparison carries direct raw preview"

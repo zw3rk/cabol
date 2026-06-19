@@ -883,9 +883,12 @@ line, opcodes, wire IDs, and payload summary. The artifact records
 `rawTextCandidateValidation`, `rawTextCandidateFiles`,
 `rawTextCandidateMapFiles`, `rawTextCandidateCircuits`, per-circuit
 line/byte counts, md5 digest metadata, and the candidate text for ready
-circuits. This is a compiler-development text candidate only; it keeps
-`officialZkir: false` and `rawZkirEmitted: false` and is not submitted
-or treated as Compact/Midnight `.zkir`.
+circuits. Its validation requires the source raw-encoder payloads to be
+complete and carries `missingEncoderPayloadFields` forward so raw-text
+readiness failures can distinguish malformed encoder payloads from text
+rendering failures. This is a compiler-development text candidate only;
+it keeps `officialZkir: false` and `rawZkirEmitted: false` and is not
+submitted or treated as Compact/Midnight `.zkir`.
 CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /
@@ -902,7 +905,8 @@ non-empty, content-digest, and digest-algorithm status. It now carries
 `rawPreviewMapFiles`, `rawPreviewProgramFiles`, `rawEncoderFiles`, and
 `rawTextCandidateFiles`, `rawTextCandidateMapFiles`,
 `wireProgramReady`, `readyForEncoder`, `rawPreviewReady`,
-`rawEncoderReady`, and `rawTextCandidateReady`
+`rawEncoderReady`, `rawEncoderPayloadsComplete`, and
+`rawTextCandidateReady`
 validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or
