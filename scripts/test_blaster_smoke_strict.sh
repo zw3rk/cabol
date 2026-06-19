@@ -119,6 +119,12 @@ build_smoke \
   "$TMPDIR/blaster-range-accepts-smoke"
 
 build_smoke \
+  "range-end-after-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_range_end_after_accepts_theorem_test.cabol" \
+  "blaster_range_end_after_accepts_theorem_test" \
+  "$TMPDIR/blaster-range-end-after-accepts-smoke"
+
+build_smoke \
   "tx-valid-endpoint-function" \
   "$REPO_ROOT/test/contracts/blaster_tx_valid_endpoint_function_theorem_test.cabol" \
   "blaster_tx_valid_endpoint_function_theorem_test" \

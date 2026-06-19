@@ -2466,10 +2466,11 @@ dependencies.
   unsolved Blaster/Lean proof goals. Treat that as a proof-shape or
   tactic-strength blocker, not an environment, source-lowering, or
   dependency-cache blocker.
-  Follow-up focused runs narrowed the blocker: a temporary minimal
-  `VALIDATE VALIDITY-RANGE END IS AFTER ...` accepts theorem built
-  `CabolBlaster.Spec`, `Prepared`, `Obligations`, and `Theorems` under
-  the same pinned proof tools and reported `Valid`, while a temporary
+  Follow-up focused runs narrowed the blocker: the minimal
+  `range-end-after-accepts` strict smoke fixture for `VALIDATE
+  VALIDITY-RANGE END IS AFTER ...` built `CabolBlaster.Spec`,
+  `Prepared`, `Obligations`, and `Theorems` under the same pinned proof
+  tools and reported `Valid`, while a temporary
   minimal `VALIDATE SIGNATURE ...` accepts theorem timed out in
   `CabolBlaster.Prepared` after 240 seconds and a temporary
   signature-plus-end-after theorem reached `CabolBlaster.Theorems` but
