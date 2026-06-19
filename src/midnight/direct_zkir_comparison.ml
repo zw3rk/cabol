@@ -1050,18 +1050,21 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let raw_artifact =
     Direct_zkir_raw_artifact.to_yojson ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview
-      ~source_raw_encoder ~source_raw_text:source_raw_text_candidate ir
+      ~source_raw_encoder ~source_boundary
+      ~source_raw_text:source_raw_text_candidate ir
   in
   let raw_artifact_digest_lookup =
     Direct_zkir_raw_artifact.artifact_files ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview
-      ~source_raw_encoder ~source_raw_text:source_raw_text_candidate ir
+      ~source_raw_encoder ~source_boundary
+      ~source_raw_text:source_raw_text_candidate ir
     |> build_file_digest_lookup
   in
   let raw_artifact_map_digest_lookup =
     Direct_zkir_raw_artifact.artifact_map_files ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview
-      ~source_raw_encoder ~source_raw_text:source_raw_text_candidate ir
+      ~source_raw_encoder ~source_boundary
+      ~source_raw_text:source_raw_text_candidate ir
     |> build_file_digest_lookup
   in
   let draft_lookup = build_lookup (assoc_list "circuits" draft) in

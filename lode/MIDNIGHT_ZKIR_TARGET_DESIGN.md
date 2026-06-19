@@ -2311,17 +2311,25 @@ cabol-experimental-direct-zkir-raw-artifact`, `officialZkir: false`,
 per-circuit source-candidate paths, byte/line counts, digest metadata,
 the source raw-text-candidate map digest, source line mappings, public
 input wire IDs, public input wire rows, return wire IDs, return wire
-rows, and copied artifact text. The raw-preview, raw-encoder, and
+rows, source boundary artifact path, public input boundary declaration
+rows, return boundary metadata, and copied artifact text. The
+raw-preview, raw-encoder, and
 raw-text-candidate stages propagate `publicInputWireIds`,
 `publicInputWires`, `returnWireIds`, and `returnWires` from the
 normalized wire table; the final raw-artifact row plus map sidecar
-preserve them. The wire rows retain source/Compact names, storage role,
-type, and expression metadata when available. Per-row validation reports
-`directRawArtifactBoundaryMetadataPresent` and requires both the IDs and
-the wire rows before setting `readyForDirectRawArtifact`, so a future
-direct proof runner can consume the final handoff without reopening
-earlier intermediate artifacts only to discover boundary wires. The
-per-circuit rows and the final raw-artifact map
+preserve them. The final rows also copy `publicInputBoundaries` from
+`contract.direct-zkir-boundary.json` and synthesize `returnBoundary`
+from the same circuit boundary row, so consumers can recover both the
+wire-level handoff and the ABI declaration shape from the final
+experimental artifact. The wire rows retain source/Compact names,
+storage role, type, and expression metadata when available. Per-row
+validation reports `directRawArtifactBoundaryMetadataPresent` and
+requires wire IDs, wire rows, public input boundary declarations, and
+return boundary metadata before setting `readyForDirectRawArtifact`, so
+a future direct proof runner can consume the final handoff without
+reopening earlier intermediate artifacts only to discover boundary
+wires or ABI declarations. The per-circuit rows and the final
+raw-artifact map
 sidecars also carry `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,
 `directRawArtifactPayloadDigestsComplete`, and

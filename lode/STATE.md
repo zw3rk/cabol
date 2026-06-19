@@ -1070,12 +1070,15 @@ candidate, and final raw-artifact rows now carry the circuit's
 `publicInputWireIds`, `publicInputWires`, `returnWireIds`, and
 `returnWires`; the wire rows preserve source/Compact names, type,
 storage role, and expression metadata from the normalized wire table.
-The final raw-artifact validation records
-`directRawArtifactBoundaryMetadataPresent` and requires both IDs and
-wire rows, so a consumer of the final experimental handoff can recover
-public-input and return boundary wires without reopening the raw-preview
-or encoder-input artifacts. Per-circuit rows and the final
-map sidecar now also expose
+Final raw-artifact rows and their map sidecars also carry
+`sourceBoundary`, `publicInputBoundaries`, and `returnBoundary`, copied
+or derived from `contract.direct-zkir-boundary.json`, so a consumer of
+the final experimental handoff can recover both boundary wires and ABI
+declaration shape without reopening the boundary, raw-preview, or
+encoder-input artifacts. The final raw-artifact validation records
+`directRawArtifactBoundaryMetadataPresent` and requires wire IDs, wire
+rows, public-input boundary declarations, and return boundary metadata.
+Per-circuit rows and the final map sidecar now also expose
 `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,
 `directRawArtifactPayloadDigestsComplete`, and

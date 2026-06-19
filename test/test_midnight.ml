@@ -2236,6 +2236,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact validates boundary metadata"
     {|"directRawArtifactBoundaryMetadataPresent": true|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact links boundary source"
+    {|"sourceBoundary": "contract.direct-zkir-boundary.json"|}
+    direct_raw_artifact;
   assert_contains "direct raw artifact carries public input wires"
     {|"publicInputWireIds": [ "wire-0001" ]|} direct_raw_artifact;
   assert_contains "direct raw artifact carries public input wire rows"
@@ -2244,6 +2247,22 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"returnWireIds": [ "wire-0007" ]|} direct_raw_artifact;
   assert_contains "direct raw artifact carries return wire rows"
     {|"returnWires": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries public input boundaries"
+    {|"publicInputBoundaries": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact public boundary keeps role"
+    {|"role": "public-argument"|} direct_raw_artifact;
+  assert_contains "direct raw artifact public boundary keeps compact name"
+    {|"compactName": "passing_secret"|} direct_raw_artifact;
+  assert_contains "direct raw artifact public boundary keeps type"
+    {|"compactType": "Bytes<32>"|} direct_raw_artifact;
+  assert_contains "direct raw artifact public boundary keeps exact length"
+    {|"exactByteLength": 32|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries return boundary"
+    {|"returnBoundary": {|} direct_raw_artifact;
+  assert_contains "direct raw artifact return boundary keeps type"
+    {|"returnType": "Bytes<32>"|} direct_raw_artifact;
+  assert_contains "direct raw artifact return boundary keeps exact length"
+    {|"returnExactByteLength": 32|} direct_raw_artifact;
   assert_contains "direct raw artifact validates source line mappings"
     {|"sourceRawTextCandidateLineMappingsPresent": true|}
     direct_raw_artifact;
@@ -2321,6 +2340,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact map names source candidate path"
     {|"sourceRawTextCandidatePath": "direct-zkir/raw-text/commit.zkir.candidate"|}
     raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map links boundary source"
+    {|"sourceBoundary": "contract.direct-zkir-boundary.json"|}
+    raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries public input wires"
     {|"publicInputWireIds": [ "wire-0001" ]|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries public input wire rows"
@@ -2329,6 +2351,16 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"returnWireIds": [ "wire-0007" ]|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries return wire rows"
     {|"returnWires": [|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries public input boundaries"
+    {|"publicInputBoundaries": [|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map public boundary keeps role"
+    {|"role": "public-argument"|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map public boundary keeps compact name"
+    {|"compactName": "passing_secret"|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries return boundary"
+    {|"returnBoundary": {|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map return boundary keeps exact length"
+    {|"returnExactByteLength": 32|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records source candidate map digest"
     {|"sourceRawTextCandidateMapDigest": "|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries source candidate map digest"

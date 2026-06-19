@@ -17,6 +17,16 @@ let assoc_int name json =
 let assoc_list name json =
   match assoc name json with Some (`List values) -> values | _ -> []
 
+let build_lookup rows =
+  let table = Hashtbl.create (List.length rows) in
+  List.iter
+    (fun row ->
+      match assoc_string "compactName" row with
+      | Some name -> Hashtbl.replace table name row
+      | None -> ())
+    rows;
+  table
+
 let validation_bool name = function
   | `Assoc fields -> (
       match List.assoc_opt name fields with
@@ -113,6 +123,34 @@ let expected_line_kind ~line_count line =
 let has_field name = function
   | `Assoc fields -> List.mem_assoc name fields
   | _ -> false
+
+let find_boundary boundary_lookup compact_name =
+  Option.bind compact_name (fun name -> Hashtbl.find_opt boundary_lookup name)
+
+let public_input_boundaries boundary =
+  match boundary with Some row -> assoc_list "publicInputs" row | None -> []
+
+let boundary_has_public_inputs_field = function
+  | Some row -> has_field "publicInputs" row
+  | None -> false
+
+let return_boundary_json = function
+  | None -> `Null
+  | Some boundary ->
+      `Assoc
+        [
+          ("role", `String "return");
+          ("sourceName", Option.value (assoc "sourceName" boundary) ~default:`Null);
+          ("compactName", Option.value (assoc "compactName" boundary) ~default:`Null);
+          ("returnType", Option.value (assoc "returnType" boundary) ~default:`Null);
+          ( "returnExactByteLength",
+            Option.value (assoc "returnExactByteLength" boundary) ~default:`Null
+          );
+        ]
+
+let boundary_has_return_metadata = function
+  | Some row -> has_field "returnType" row && has_field "returnExactByteLength" row
+  | None -> false
 
 let mapping_row_label index row =
   `Assoc
@@ -316,9 +354,13 @@ let raw_artifact_validation_json ~boundary_metadata_present
 
 let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
     ~source_plan ~source_draft ~source_wire_program ~source_encoder_input
-    ~source_raw_preview ~source_raw_encoder ~contract ~candidate_map_lookup row =
+    ~source_raw_preview ~source_raw_encoder ~contract ~candidate_map_lookup
+    ~source_boundary ~boundary_lookup row =
   let raw_text_candidate_ready = raw_text_candidate_ready row in
   let compact_name = assoc_string "compactName" row in
+  let boundary = find_boundary boundary_lookup compact_name in
+  let public_input_boundaries = public_input_boundaries boundary in
+  let return_boundary = return_boundary_json boundary in
   let text =
     if raw_text_candidate_ready then
       Option.value (assoc_string "rawTextCandidateText" row) ~default:""
@@ -346,6 +388,8 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
   let boundary_metadata_present =
     has_field "publicInputWireIds" row && has_field "returnWireIds" row
     && has_field "publicInputWires" row && has_field "returnWires" row
+    && boundary_has_public_inputs_field boundary
+    && boundary_has_return_metadata boundary
   in
   let validation =
     raw_artifact_validation_json ~boundary_metadata_present
@@ -381,6 +425,9 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
+      ("sourceBoundary", `String source_boundary);
+      ("publicInputBoundaries", `List public_input_boundaries);
+      ("returnBoundary", return_boundary);
       ( "sourceRawTextCandidatePath",
         Option.value (assoc "rawTextCandidatePath" row) ~default:`Null );
       ( "sourceRawTextCandidateMapPath",
@@ -414,7 +461,8 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
 
 let skipped_circuit_summary ~source_plan ~source_draft ~source_wire_program
     ~source_encoder_input ~source_raw_preview ~source_raw_encoder
-    ~source_raw_text:_source_raw_text ~contract ~candidate_map_lookup skipped =
+    ~source_raw_text:_source_raw_text ~source_boundary ~contract
+    ~candidate_map_lookup ~boundary_lookup skipped =
   let blocked_raw_text_candidate =
     match assoc "blockedRawTextCandidate" skipped with
     | Some (`Assoc _ as candidate) -> Some candidate
@@ -455,7 +503,8 @@ let skipped_circuit_summary ~source_plan ~source_draft ~source_wire_program
              raw_artifact_row_json ~blocked_for_direct_raw_artifact:true
                ~source_plan ~source_draft ~source_wire_program
                ~source_encoder_input ~source_raw_preview ~source_raw_encoder
-               ~contract ~candidate_map_lookup raw_text_candidate)
+               ~contract ~candidate_map_lookup raw_text_candidate
+               ~source_boundary ~boundary_lookup)
            blocked_raw_text_candidate))
 
 let raw_artifact_row_ready row =
@@ -533,7 +582,7 @@ let raw_artifact_file_rows rows =
              Some (compact_name, path, content)
          | _ -> None)
 
-let raw_artifact_map_json ~source_raw_text contract row =
+let raw_artifact_map_json ~source_raw_text ~source_boundary contract row =
   let compact_name =
     Option.value (assoc_string "compactName" row) ~default:"<anonymous>"
   in
@@ -552,6 +601,7 @@ let raw_artifact_map_json ~source_raw_text contract row =
       ("circuit", `String compact_name);
       ("directRawArtifactPath", `String artifact_path);
       ("directRawArtifactMapPath", `String map_path);
+      ("sourceBoundary", `String source_boundary);
       ( "publicInputWireIds",
         Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
       ( "publicInputWires",
@@ -559,6 +609,10 @@ let raw_artifact_map_json ~source_raw_text contract row =
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
+      ( "publicInputBoundaries",
+        Option.value (assoc "publicInputBoundaries" row) ~default:(`List []) );
+      ( "returnBoundary",
+        Option.value (assoc "returnBoundary" row) ~default:`Null );
       ("sourceRawTextCandidate", `String source_raw_text);
       ( "sourceRawTextCandidatePath",
         Option.value (assoc "sourceRawTextCandidatePath" row) ~default:`Null );
@@ -602,7 +656,7 @@ let raw_artifact_map_json ~source_raw_text contract row =
         Option.value (assoc "directRawArtifactValidation" row) ~default:`Null );
     ]
 
-let raw_artifact_map_file_rows ~source_raw_text contract rows =
+let raw_artifact_map_file_rows ~source_raw_text ~source_boundary contract rows =
   rows
   |> List.filter_map (fun row ->
          match
@@ -612,7 +666,8 @@ let raw_artifact_map_file_rows ~source_raw_text contract rows =
          with
          | true, Some compact_name, Some path ->
              let content =
-               raw_artifact_map_json ~source_raw_text contract row
+               raw_artifact_map_json ~source_raw_text ~source_boundary contract
+                 row
                |> Midnight_ir.pp_json
              in
              Some (compact_name, path, content)
@@ -624,6 +679,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ?(source_raw_preview = "contract.direct-zkir-raw-preview.json")
     ?(source_raw_encoder = "contract.direct-zkir-raw-encoder.json")
+    ?(source_boundary = "contract.direct-zkir-boundary.json")
     ?(source_raw_text = "contract.direct-zkir-raw-text.json") ir =
   let raw_text =
     Direct_zkir_raw_text.to_yojson ~source_plan ~source_draft
@@ -639,17 +695,22 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let contract =
     Option.value (assoc_string "contract" raw_text) ~default:"<unknown>"
   in
+  let boundary_lookup =
+    Direct_zkir_boundary.to_yojson ~source_plan ir
+    |> assoc_list "circuits" |> build_lookup
+  in
   let rows =
     assoc_list "circuits" raw_text
     |> List.map
          (raw_artifact_row_json ~source_plan ~source_draft
             ~source_wire_program ~source_encoder_input ~source_raw_preview
-            ~source_raw_encoder ~contract ~candidate_map_lookup)
+            ~source_raw_encoder ~contract ~candidate_map_lookup
+            ~source_boundary ~boundary_lookup)
   in
   let ready_names = ready_circuit_names rows in
   let artifact_files = raw_artifact_file_rows rows in
   let artifact_map_files =
-    raw_artifact_map_file_rows ~source_raw_text contract rows
+    raw_artifact_map_file_rows ~source_raw_text ~source_boundary contract rows
   in
   `Assoc
     [
@@ -673,6 +734,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("sourceEncoderInput", `String source_encoder_input);
       ("sourceRawPreview", `String source_raw_preview);
       ("sourceRawEncoder", `String source_raw_encoder);
+      ("sourceBoundary", `String source_boundary);
       ("sourceRawTextCandidate", `String source_raw_text);
       ("contract", Option.value (assoc "contract" raw_text) ~default:`Null);
       ( "eligibleCircuits",
@@ -683,8 +745,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
           (List.map
              (skipped_circuit_summary ~source_plan ~source_draft
                 ~source_wire_program ~source_encoder_input ~source_raw_preview
-                ~source_raw_encoder ~source_raw_text ~contract
-                ~candidate_map_lookup)
+                ~source_raw_encoder ~source_raw_text ~source_boundary ~contract
+                ~candidate_map_lookup ~boundary_lookup)
              (assoc_list "skippedCircuits" raw_text)) );
       ("circuits", `List rows);
       ( "message",
@@ -705,11 +767,12 @@ let artifact_files ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ?(source_raw_preview = "contract.direct-zkir-raw-preview.json")
     ?(source_raw_encoder = "contract.direct-zkir-raw-encoder.json")
+    ?(source_boundary = "contract.direct-zkir-boundary.json")
     ?(source_raw_text = "contract.direct-zkir-raw-text.json") ir =
   let json =
     to_yojson ~source_plan ~source_draft ~source_wire_program
       ~source_encoder_input ~source_raw_preview ~source_raw_encoder
-      ~source_raw_text ir
+      ~source_boundary ~source_raw_text ir
   in
   raw_artifact_file_rows (assoc_list "circuits" json)
 
@@ -719,22 +782,23 @@ let artifact_map_files ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ?(source_raw_preview = "contract.direct-zkir-raw-preview.json")
     ?(source_raw_encoder = "contract.direct-zkir-raw-encoder.json")
+    ?(source_boundary = "contract.direct-zkir-boundary.json")
     ?(source_raw_text = "contract.direct-zkir-raw-text.json") ir =
   let json =
     to_yojson ~source_plan ~source_draft ~source_wire_program
       ~source_encoder_input ~source_raw_preview ~source_raw_encoder
-      ~source_raw_text ir
+      ~source_boundary ~source_raw_text ir
   in
   let contract =
     Option.value (assoc_string "contract" json) ~default:"<unknown>"
   in
-  raw_artifact_map_file_rows ~source_raw_text contract
+  raw_artifact_map_file_rows ~source_raw_text ~source_boundary contract
     (assoc_list "circuits" json)
 
 let render ?source_plan ?source_draft ?source_wire_program
     ?source_encoder_input ?source_raw_preview ?source_raw_encoder
-    ?source_raw_text ir =
+    ?source_boundary ?source_raw_text ir =
   to_yojson ?source_plan ?source_draft ?source_wire_program
     ?source_encoder_input ?source_raw_preview ?source_raw_encoder
-    ?source_raw_text ir
+    ?source_boundary ?source_raw_text ir
   |> Midnight_ir.pp_json
