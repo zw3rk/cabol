@@ -5045,6 +5045,63 @@ exit 0
   assert_contains "manifest still records generated contract artifact"
     {|"contract/index.js"|} manifest
 
+let test_midnight_compact_toolchain_failure_records_version_probes _ =
+  let program = parse_pure_hash_commitment () in
+  let root = make_temp_dir "cabol_midnight_toolchain_failed_compile" in
+  let tool = Filename.concat root "fake-compact" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--version" ]; then
+  printf '0.31.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--language-version" ]; then
+  printf '0.23.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ]; then
+  exit 23
+fi
+exit 17
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compact_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "failed compact compile should be reported as an error"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-FAILED" result.diagnostics;
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records compact compile failure"
+    {|"message": "compact compile failed with exit code 23."|} manifest;
+  assert_contains "manifest records failed compact exit code"
+    {|"exitCode": 23|} manifest;
+  assert_contains "failed manifest keeps version probes"
+    {|"versionProbes": {|} manifest;
+  assert_contains "failed manifest records compiler version"
+    {|"value": "0.31.0"|} manifest;
+  assert_contains "failed manifest records language version"
+    {|"value": "0.23.0"|} manifest;
+  assert_contains "failed manifest records ledger version"
+    {|"value": "ledger-8.0.0"|} manifest;
+  assert_contains "failed manifest records runtime version"
+    {|"value": "0.15.0"|} manifest
+
 let test_midnight_compactc_toolchain_records_version_probes _ =
   let program = parse_pure_hash_commitment () in
   let root = make_temp_dir "cabol_midnight_toolchain_compactc_versions" in
@@ -5116,6 +5173,63 @@ exit 0
   assert_contains "manifest records compactc ledger version"
     {|"value": "ledger-8.0.0"|} manifest;
   assert_contains "manifest records compactc runtime version"
+    {|"value": "0.15.0"|} manifest
+
+let test_midnight_compactc_toolchain_failure_records_version_probes _ =
+  let program = parse_pure_hash_commitment () in
+  let root = make_temp_dir "cabol_midnight_toolchain_failed_compactc" in
+  let tool = Filename.concat root "fake-compactc" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '0.31.0\n'
+  exit 0
+fi
+if [ "$1" = "--language-version" ]; then
+  printf '0.23.0\n'
+  exit 0
+fi
+if [ "$1" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
+if [ "$#" -eq 2 ]; then
+  exit 24
+fi
+exit 17
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compactc_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "failed compactc should be reported as an error"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-FAILED" result.diagnostics;
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records compactc failure"
+    {|"message": "compactc failed with exit code 24."|} manifest;
+  assert_contains "manifest records failed compactc exit code"
+    {|"exitCode": 24|} manifest;
+  assert_contains "failed compactc manifest keeps version probes"
+    {|"versionProbes": {|} manifest;
+  assert_contains "failed compactc manifest records compiler version"
+    {|"value": "0.31.0"|} manifest;
+  assert_contains "failed compactc manifest records language version"
+    {|"value": "0.23.0"|} manifest;
+  assert_contains "failed compactc manifest records ledger version"
+    {|"value": "ledger-8.0.0"|} manifest;
+  assert_contains "failed compactc manifest records runtime version"
     {|"value": "0.15.0"|} manifest
 
 let test_midnight_pure_compact_toolchain_records_runtime_reference _ =
@@ -17169,8 +17283,12 @@ let suite =
          >:: test_midnight_pure_compact_toolchain_success_without_proof_artifacts;
          "compact toolchain rejects stale language version"
          >:: test_midnight_compact_toolchain_rejects_stale_language_version;
+         "compact toolchain failure records version probes"
+         >:: test_midnight_compact_toolchain_failure_records_version_probes;
          "compactc toolchain records version probes"
          >:: test_midnight_compactc_toolchain_records_version_probes;
+         "compactc toolchain failure records version probes"
+         >:: test_midnight_compactc_toolchain_failure_records_version_probes;
          "pure compact toolchain records runtime reference"
          >:: test_midnight_pure_compact_toolchain_records_runtime_reference;
          "input adapter rejects overwide entry argument"

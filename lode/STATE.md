@@ -667,10 +667,14 @@ queried with `compactc --version`, `compactc --language-version`,
 `compactc --ledger-version`, and `compactc --runtime-version`. Probe
 failures are recorded as
 `unavailable` metadata instead of turning an otherwise valid artifact
-generation into a CABOL failure. A successful language-version probe
-below CABOL's generated Compact requirement, currently
-`pragma language_version >= 0.23`, is a managed-handoff failure because
-the toolchain cannot be trusted to compile the generated source surface.
+generation into a CABOL failure. Nonzero `compact compile` and
+`compactc` invocations also carry the same best-effort version probes in
+their failed toolchain manifests, so stale compiler or language support
+remains visible even when artifact generation itself failed. A
+successful language-version probe below CABOL's generated Compact
+requirement, currently `pragma language_version >= 0.23`, is a
+managed-handoff failure because the toolchain cannot be trusted to
+compile the generated source surface.
 The main artifact manifest and proof artifact index also expose this
 source contract as structured `compactSource` metadata, including the
 `contract.compact` path, rendered language pragma, pragma requirement

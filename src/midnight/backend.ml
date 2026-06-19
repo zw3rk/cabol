@@ -1135,8 +1135,9 @@ let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits
     let generated =
       generated_artifacts output_dir |> generated_artifacts_to_yojson
     in
+    let version_probes = toolchain_version_probes_json ~tool:"compact" exe in
     toolchain_report ~status:"failed" ~tool:"compact" ~command:cmd
-      ~exit_code:rc ~generated message
+      ~exit_code:rc ~generated ~version_probes message
       ~diagnostic:(toolchain_failure_diagnostic message)
 
 let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits
@@ -1160,8 +1161,9 @@ let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits
     let generated =
       generated_artifacts output_dir |> generated_artifacts_to_yojson
     in
+    let version_probes = toolchain_version_probes_json ~tool:"compactc" exe in
     toolchain_report ~status:"failed" ~tool:"compactc" ~command:cmd
-      ~exit_code:rc ~generated message
+      ~exit_code:rc ~generated ~version_probes message
       ~diagnostic:(toolchain_failure_diagnostic message)
 
 let selected_toolchain_command ~compact_tool ~compactc_tool =
