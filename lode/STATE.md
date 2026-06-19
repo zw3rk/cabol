@@ -532,7 +532,9 @@ truncated or misclassified as a contract rejection. The Midnight library
 now includes an input-adapter validator over the lowered IR: entry-point
 public arguments and witness callback returns are checked before proof
 construction, with ordinary `PIC X(N)` byte values rejecting overwide
-inputs and `OCTET-VECTOR LENGTH N` values requiring exactly `N` bytes.
+inputs, `OCTET-VECTOR LENGTH N` values requiring exactly `N` bytes,
+`Uint<N>` ABI slots accepting only non-negative integer values, and
+`Field` slots accepting only non-empty field/data payloads.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,

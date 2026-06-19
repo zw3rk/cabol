@@ -993,6 +993,14 @@ The distinction is intentional:
   circuit is not run, so no branch in the CABOL procedure can catch or
   convert it into a structured transaction rejection.
 
+The same adapter owns non-byte ABI validation. `Uint<N>` public inputs
+and witness returns accept integer values only and reject negative
+values with a local input diagnostic. `Field` ABI slots, including
+`ZK-FIELD-ELEMENT` and raw `USAGE DATA` values after lowering, accept
+field/data payloads only; integers, bytes, booleans, unit, and empty
+field payloads are local input errors. These are proof setup failures,
+not contract decisions and not on-chain verifier rejections.
+
 ## Backend Architecture
 
 The planned v1 path is:

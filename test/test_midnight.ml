@@ -112,6 +112,30 @@ let parse_midnight_golden name source_file =
 let parse_pure_hash_commitment () =
   parse_midnight_golden "pure_hash_commitment" "pure_hash_commitment.cabol"
 
+let parse_input_adapter_boundary_program () =
+  parse_source ~filename:"input_adapter_boundary.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INPUT-ADAPTER-BOUNDARY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 AMOUNT PIC 9.
+   05 SCALAR PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+   05 RAW-VALUE USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING AMOUNT SCALAR RAW-VALUE.
+    EXIT-CIRCUIT.
+
+END CONTRACT INPUT-ADAPTER-BOUNDARY.
+|}
+
 let write_executable path content =
   let oc = open_out path in
   Fun.protect
@@ -503,6 +527,57 @@ let test_midnight_input_adapter_rejects_overwide_witness_return _ =
       (Cabol_midnight.Input_adapter.Bytes (String.make 32 's'))
   in
   assert_equal [] ok
+
+let test_midnight_input_adapter_checks_integer_and_field_types _ =
+  let ir =
+    parse_input_adapter_boundary_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let valid_inputs =
+    [
+      ("AMOUNT", Cabol_midnight.Input_adapter.Integer 7);
+      ("SCALAR", Cabol_midnight.Input_adapter.Field "123");
+      ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
+    ]
+  in
+  assert_equal [] (Cabol_midnight.Input_adapter.validate_entry_arguments ir
+                     ~entry_name:"RUN" valid_inputs);
+  let negative_integer =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"RUN"
+      [
+        ("AMOUNT", Cabol_midnight.Input_adapter.Integer (-1));
+        ("SCALAR", Cabol_midnight.Input_adapter.Field "123");
+        ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-003" negative_integer;
+  let wrong_integer_kind =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"RUN"
+      [
+        ("AMOUNT", Cabol_midnight.Input_adapter.Field "7");
+        ("SCALAR", Cabol_midnight.Input_adapter.Field "123");
+        ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-002" wrong_integer_kind;
+  let wrong_scalar_kind =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"RUN"
+      [
+        ("AMOUNT", Cabol_midnight.Input_adapter.Integer 7);
+        ("SCALAR", Cabol_midnight.Input_adapter.Integer 123);
+        ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-002" wrong_scalar_kind;
+  let empty_field =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"RUN"
+      [
+        ("AMOUNT", Cabol_midnight.Input_adapter.Integer 7);
+        ("SCALAR", Cabol_midnight.Input_adapter.Field " ");
+        ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-003" empty_field
 
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
@@ -12146,6 +12221,8 @@ let suite =
          >:: test_midnight_input_adapter_checks_octet_vector_exact_width;
          "input adapter rejects overwide witness return"
          >:: test_midnight_input_adapter_rejects_overwide_witness_return;
+         "input adapter checks integer and field types"
+         >:: test_midnight_input_adapter_checks_integer_and_field_types;
          "pure compact toolchain requires managed artifacts"
          >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"

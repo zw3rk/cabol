@@ -27,6 +27,25 @@ let bytes_width compact_type =
     with _ -> None
   else None
 
+type compact_kind =
+  | KindBytes of int
+  | KindUint
+  | KindBool
+  | KindField
+  | KindUnknown
+
+let compact_kind compact_type =
+  match bytes_width compact_type with
+  | Some width -> KindBytes width
+  | None ->
+      if
+        String.length compact_type >= 5
+        && String.sub compact_type 0 5 = "Uint<"
+      then KindUint
+      else if String.equal compact_type "Boolean" then KindBool
+      else if String.equal compact_type "Field" then KindField
+      else KindUnknown
+
 let value_kind = function
   | Bytes _ -> "bytes"
   | Integer _ -> "integer"
@@ -50,20 +69,39 @@ let size_error loc name width actual exact =
        "%s %s, but the supplied local input has %d bytes. MIDNIGHT-ZKIR-V1 does not silently truncate or pad fixed-width values before proof construction."
        name shape actual)
 
+let range_error loc name expected actual =
+  diagnostic loc "MIDNIGHT-INPUT-003"
+    (Printf.sprintf
+       "Local Midnight input %s expects %s, but the supplied value %s is outside that range."
+       name expected actual)
+
 let validate_bytes_value loc name usage width actual =
   let exact = usage = Some OctetVector in
   if actual > width || (exact && actual <> width) then
     [ size_error loc name width actual exact ]
   else []
 
+let validate_compact_value loc name usage compact_type value =
+  match (compact_kind compact_type, value) with
+  | KindBytes width, Bytes bytes ->
+      validate_bytes_value loc name usage width (String.length bytes)
+  | KindBytes _, _ -> [ type_error loc name "bytes" value ]
+  | KindUint, Integer n ->
+      if n < 0 then [ range_error loc name compact_type (string_of_int n) ]
+      else []
+  | KindUint, _ -> [ type_error loc name "integer" value ]
+  | KindBool, Bool _ -> []
+  | KindBool, _ -> [ type_error loc name "boolean" value ]
+  | KindField, Field field ->
+      if String.trim field = "" then [ range_error loc name "Field" "<empty>" ]
+      else []
+  | KindField, _ -> [ type_error loc name "field" value ]
+  | KindUnknown, Unit -> [ type_error loc name compact_type value ]
+  | KindUnknown, _ -> []
+
 let validate_decl_value (decl : Midnight_ir.declaration) value =
-  match (bytes_width decl.value_type.compact_type, value) with
-  | Some width, Bytes bytes ->
-      validate_bytes_value decl.loc decl.source_name decl.value_type.usage width
-        (String.length bytes)
-  | Some _, _ -> [ type_error decl.loc decl.source_name "bytes" value ]
-  | None, Unit -> [ type_error decl.loc decl.source_name decl.value_type.compact_type value ]
-  | None, _ -> []
+  validate_compact_value decl.loc decl.source_name decl.value_type.usage
+    decl.value_type.compact_type value
 
 let name_matches supplied source compact =
   let supplied = normalized_name supplied in
@@ -165,13 +203,10 @@ let missing_witness_error callback_name =
 let validate_return_expression ir name expr value =
   match find_decl_by_compact ir.Midnight_ir.declarations expr.Midnight_ir.compact with
   | Some decl -> validate_decl_value decl value
-  | None -> (
-      match (bytes_width (expression_type ir.declarations expr), value) with
-      | Some width, Bytes bytes ->
-          validate_bytes_value dummy_loc name None width (String.length bytes)
-      | Some _, _ -> [ type_error dummy_loc name "bytes" value ]
-      | None, Unit -> [ type_error dummy_loc name (expression_type ir.declarations expr) value ]
-      | None, _ -> [])
+  | None ->
+      validate_compact_value dummy_loc name None
+        (expression_type ir.declarations expr)
+        value
 
 let validate_witness_return ir ~callback_name value =
   match find_witness_call ir callback_name with

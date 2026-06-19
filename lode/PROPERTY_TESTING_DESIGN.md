@@ -1036,6 +1036,11 @@ For generated properties:
   padding or truncation intrinsic is used;
 - `PIC X(N)` may define padding for shorter values, but never silent
   truncation for longer values;
+- `Uint<N>` boundary values are generated as non-negative integers;
+  negative integers are invalid-profile local input errors;
+- `Field` boundary values, including lowered `ZK-FIELD-ELEMENT` and
+  `USAGE DATA`, are generated as non-empty field/data payloads;
+  wrong-kind or empty payloads are invalid-profile local input errors;
 - `MOVE source TO fixed-width-target`, including `MOVE ... WITH
   DISCLOSURE`, is modeled as a checked assignment, not a truncating
   COBOL move.
