@@ -389,10 +389,50 @@ let payload_digest_sequences_match sequences =
   | [] -> false
   | first :: rest -> first <> [] && List.for_all (( = ) first) rest
 
+let source_instruction_ref_fingerprint row =
+  match assoc "sourceInstructionRef" row with
+  | Some (`Assoc _ as source_ref) -> (
+      match
+        ( assoc_string "sourceInstructionId" source_ref,
+          assoc_string "sourceInstructionDigest" source_ref,
+          assoc_string "sourceInstructionDigestAlgorithm" source_ref )
+      with
+      | Some instruction_id, Some digest, Some algorithm
+        when instruction_id <> "" && digest <> "" && String.equal algorithm "md5"
+        ->
+          Some (instruction_id, digest, algorithm)
+      | _ -> None)
+  | _ -> None
+
+let source_instruction_ref_sequence rows =
+  List.filter_map source_instruction_ref_fingerprint rows
+
+let source_instruction_ref_sequence_json fingerprints =
+  `List
+    (List.map
+       (fun (instruction_id, digest, algorithm) ->
+         `Assoc
+           [
+             ("sourceInstructionId", `String instruction_id);
+             ("sourceInstructionDigest", `String digest);
+             ("sourceInstructionDigestAlgorithm", `String algorithm);
+           ])
+       fingerprints)
+
+let source_instruction_refs_complete rows =
+  rows <> []
+  && List.length (source_instruction_ref_sequence rows) = List.length rows
+
+let source_instruction_ref_sequences_match sequences =
+  match sequences with
+  | [] -> false
+  | first :: rest -> first <> [] && List.for_all (( = ) first) rest
+
 let comparison_state ~eligible ~draft_ready ~wire_program_ready
     ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
     ~raw_artifact_ready ~direct_sidecars_match_digests
-    ~direct_payload_digest_integrity ~reference_available ~required_for_proof =
+    ~direct_payload_digest_integrity ~direct_source_instruction_ref_integrity
+    ~reference_available ~required_for_proof =
   if not eligible then "skipped-ineligible"
   else if not draft_ready then "blocked-by-draft-readiness"
   else if not wire_program_ready then "blocked-by-wire-validation"
@@ -405,6 +445,8 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
     "blocked-by-direct-sidecar-integrity"
   else if not direct_payload_digest_integrity then
     "blocked-by-direct-payload-digest-integrity"
+  else if not direct_source_instruction_ref_integrity then
+    "blocked-by-direct-source-instruction-ref-integrity"
   else if reference_available then
     if required_for_proof then "ready-for-byte-comparison"
     else "ready-for-runtime-comparison"
@@ -642,6 +684,49 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let direct_payload_digest_integrity =
     direct_payload_digests_complete && direct_payload_digests_match
   in
+  let raw_preview_source_instruction_ref_sequence =
+    source_instruction_ref_sequence raw_preview_payload_rows
+  in
+  let raw_encoder_source_instruction_ref_sequence =
+    source_instruction_ref_sequence raw_encoder_payload_rows
+  in
+  let raw_text_candidate_source_instruction_ref_sequence =
+    source_instruction_ref_sequence raw_text_candidate_payload_rows
+  in
+  let raw_artifact_source_instruction_ref_sequence =
+    source_instruction_ref_sequence raw_artifact_payload_rows
+  in
+  let raw_preview_source_instruction_refs_complete =
+    source_instruction_refs_complete raw_preview_payload_rows
+  in
+  let raw_encoder_source_instruction_refs_complete =
+    source_instruction_refs_complete raw_encoder_payload_rows
+  in
+  let raw_text_candidate_source_instruction_refs_complete =
+    source_instruction_refs_complete raw_text_candidate_payload_rows
+  in
+  let raw_artifact_source_instruction_refs_complete =
+    source_instruction_refs_complete raw_artifact_payload_rows
+  in
+  let direct_source_instruction_refs_complete =
+    raw_preview_source_instruction_refs_complete
+    && raw_encoder_source_instruction_refs_complete
+    && raw_text_candidate_source_instruction_refs_complete
+    && raw_artifact_source_instruction_refs_complete
+  in
+  let direct_source_instruction_refs_match =
+    source_instruction_ref_sequences_match
+      [
+        raw_preview_source_instruction_ref_sequence;
+        raw_encoder_source_instruction_ref_sequence;
+        raw_text_candidate_source_instruction_ref_sequence;
+        raw_artifact_source_instruction_ref_sequence;
+      ]
+  in
+  let direct_source_instruction_ref_integrity =
+    direct_source_instruction_refs_complete
+    && direct_source_instruction_refs_match
+  in
   let managed_reference =
     managed_reference_json ~output_dir ~proof_circuits
       ~runtime_reference_kind:(runtime_reference_kind_for_boundary boundary)
@@ -655,6 +740,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     raw_artifact_ready && raw_artifact_boundary_metadata_present
     && direct_sidecars_match_digests
     && direct_payload_digest_integrity
+    && direct_source_instruction_ref_integrity
   in
   let byte_comparison_available =
     required_for_proof && direct_artifact_ready_for_comparison
@@ -803,12 +889,56 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
          `Bool direct_payload_digests_complete );
        ("directPayloadDigestsMatch", `Bool direct_payload_digests_match);
        ("directPayloadDigestIntegrity", `Bool direct_payload_digest_integrity);
+       ( "rawPreviewSourceInstructionRefExpectedCount",
+         `Int (List.length raw_preview_payload_rows) );
+       ( "rawPreviewSourceInstructionRefCount",
+         `Int (List.length raw_preview_source_instruction_ref_sequence) );
+       ( "rawPreviewSourceInstructionRefsComplete",
+         `Bool raw_preview_source_instruction_refs_complete );
+       ( "rawPreviewSourceInstructionRefSequence",
+         source_instruction_ref_sequence_json
+           raw_preview_source_instruction_ref_sequence );
+       ( "rawEncoderSourceInstructionRefExpectedCount",
+         `Int (List.length raw_encoder_payload_rows) );
+       ( "rawEncoderSourceInstructionRefCount",
+         `Int (List.length raw_encoder_source_instruction_ref_sequence) );
+       ( "rawEncoderSourceInstructionRefsComplete",
+         `Bool raw_encoder_source_instruction_refs_complete );
+       ( "rawEncoderSourceInstructionRefSequence",
+         source_instruction_ref_sequence_json
+           raw_encoder_source_instruction_ref_sequence );
+       ( "rawTextCandidateSourceInstructionRefExpectedCount",
+         `Int (List.length raw_text_candidate_payload_rows) );
+       ( "rawTextCandidateSourceInstructionRefCount",
+         `Int
+           (List.length raw_text_candidate_source_instruction_ref_sequence) );
+       ( "rawTextCandidateSourceInstructionRefsComplete",
+         `Bool raw_text_candidate_source_instruction_refs_complete );
+       ( "rawTextCandidateSourceInstructionRefSequence",
+         source_instruction_ref_sequence_json
+           raw_text_candidate_source_instruction_ref_sequence );
+       ( "rawArtifactSourceInstructionRefExpectedCount",
+         `Int (List.length raw_artifact_payload_rows) );
+       ( "rawArtifactSourceInstructionRefCount",
+         `Int (List.length raw_artifact_source_instruction_ref_sequence) );
+       ( "rawArtifactSourceInstructionRefsComplete",
+         `Bool raw_artifact_source_instruction_refs_complete );
+       ( "rawArtifactSourceInstructionRefSequence",
+         source_instruction_ref_sequence_json
+           raw_artifact_source_instruction_ref_sequence );
+       ( "directSourceInstructionRefsComplete",
+         `Bool direct_source_instruction_refs_complete );
+       ( "directSourceInstructionRefsMatch",
+         `Bool direct_source_instruction_refs_match );
+       ( "directSourceInstructionRefIntegrity",
+         `Bool direct_source_instruction_ref_integrity );
        ( "comparisonState",
          `String
            (comparison_state ~eligible:true ~draft_ready ~wire_program_ready
               ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
               ~raw_artifact_ready ~direct_sidecars_match_digests
               ~direct_payload_digest_integrity
+              ~direct_source_instruction_ref_integrity
               ~reference_available ~required_for_proof)
        );
        ("directPlan", readiness_json circuit);
@@ -984,6 +1114,11 @@ let top_status circuit_rows eligible_names =
       states
   then "blocked-by-direct-payload-digest-integrity"
   else if
+    List.exists
+      (String.equal "blocked-by-direct-source-instruction-ref-integrity")
+      states
+  then "blocked-by-direct-source-instruction-ref-integrity"
+  else if
     List.exists (String.equal "waiting-for-managed-zkir-reference") states
   then "waiting-for-managed-zkir-reference"
   else "waiting-for-managed-runtime-reference"
@@ -1050,6 +1185,21 @@ let comparison_summary_json circuit_rows =
         `Int
           (count_rows
              (row_bool_field "directPayloadDigestIntegrity")
+             circuit_rows) );
+      ( "directSourceInstructionRefCompleteCount",
+        `Int
+          (count_rows
+             (row_bool_field "directSourceInstructionRefsComplete")
+             circuit_rows) );
+      ( "directSourceInstructionRefMatchCount",
+        `Int
+          (count_rows
+             (row_bool_field "directSourceInstructionRefsMatch")
+             circuit_rows) );
+      ( "directSourceInstructionRefIntegrityCount",
+        `Int
+          (count_rows
+             (row_bool_field "directSourceInstructionRefIntegrity")
              circuit_rows) );
     ]
 

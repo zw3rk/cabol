@@ -2609,6 +2609,20 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"directPayloadDigestIntegrity": true|} direct_comparison;
   assert_contains "direct comparison summarizes payload digest integrity"
     {|"directPayloadDigestIntegrityCount": 1|} direct_comparison;
+  assert_contains "direct comparison records raw preview source refs"
+    {|"rawPreviewSourceInstructionRefExpectedCount": 6|}
+    direct_comparison;
+  assert_contains "direct comparison records raw artifact source refs"
+    {|"rawArtifactSourceInstructionRefExpectedCount": 6|}
+    direct_comparison;
+  assert_contains "direct comparison records complete source refs"
+    {|"directSourceInstructionRefsComplete": true|} direct_comparison;
+  assert_contains "direct comparison records matching source refs"
+    {|"directSourceInstructionRefsMatch": true|} direct_comparison;
+  assert_contains "direct comparison records source ref integrity"
+    {|"directSourceInstructionRefIntegrity": true|} direct_comparison;
+  assert_contains "direct comparison summarizes source ref integrity"
+    {|"directSourceInstructionRefIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison carries direct raw preview"
     {|"directRawPreview": {|} direct_comparison;
   assert_contains "direct comparison carries direct raw encoder"
@@ -5813,6 +5827,12 @@ exit 0
     {|"directPayloadDigestIntegrityCount": 1|} manifest;
   assert_contains "manifest direct comparison records payload digest integrity"
     {|"directPayloadDigestIntegrity": true|} manifest;
+  assert_contains "manifest direct comparison summarizes source ref integrity"
+    {|"directSourceInstructionRefIntegrityCount": 1|} manifest;
+  assert_contains "manifest direct comparison records source ref integrity"
+    {|"directSourceInstructionRefIntegrity": true|} manifest;
+  assert_contains "manifest direct handoff records source ref integrity count"
+    {|"sourceInstructionRefIntegrityReadyCircuitCount": 1|} manifest;
   let direct_comparison =
     read_file (Filename.concat out_dir "contract.direct-zkir-comparison.json")
   in
@@ -5844,12 +5864,16 @@ exit 0
     {|"directPayloadDigestsMatch": true|} direct_comparison;
   assert_contains "direct comparison records payload digest integrity"
     {|"directPayloadDigestIntegrity": true|} direct_comparison;
+  assert_contains "direct comparison records source ref integrity"
+    {|"directSourceInstructionRefIntegrity": true|} direct_comparison;
   assert_contains "direct comparison summary counts runtime readiness"
     {|"runtimeComparisonAvailableCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts runtime ready result"
     {|"runtimeReferenceReadyCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts payload digest integrity"
     {|"directPayloadDigestIntegrityCount": 1|} direct_comparison;
+  assert_contains "direct comparison summary counts source ref integrity"
+    {|"directSourceInstructionRefIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison records compiler metadata path"
     {|"path": "compiler/contract-info.json"|} direct_comparison;
   assert_contains "direct comparison records contract runtime path"

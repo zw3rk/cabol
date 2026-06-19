@@ -1236,8 +1236,13 @@ raw-encoder program, raw-text candidate source rows, and final
 raw-artifact instruction mappings, reporting per-stage
 expected/count/complete/sequence fields plus
 `directPayloadDigestsComplete`, `directPayloadDigestsMatch`, and
-`directPayloadDigestIntegrity`; the top-level summary counts digest
-completeness, match, and integrity rows. It will report
+`directPayloadDigestIntegrity`. The comparison now performs the same
+cross-stage check for `sourceInstructionRef` fingerprints, reporting
+per-stage expected/count/complete/sequence fields plus
+`directSourceInstructionRefsComplete`,
+`directSourceInstructionRefsMatch`, and
+`directSourceInstructionRefIntegrity`; the top-level summary counts
+digest and source-ref completeness, match, and integrity rows. It will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or
 `blocked-by-raw-preview-readiness` if the validated encoder input cannot
@@ -1251,7 +1256,10 @@ be packaged as the final experimental direct raw artifact, or
 disk is missing or its digest differs from the generated content, or
 `blocked-by-direct-payload-digest-integrity` if those sidecars are
 present but the per-instruction payload digests do not remain complete
-and identical through the direct handoff chain.
+and identical through the direct handoff chain, or
+`blocked-by-direct-source-instruction-ref-integrity` if the original
+source instruction fingerprints are missing or drift across the direct
+handoff chain.
 Proof-requiring
 circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,
@@ -1289,6 +1297,7 @@ claiming byte equality against JavaScript runtime output. Its states are
 `blocked-by-direct-raw-artifact-readiness`,
 `blocked-by-direct-sidecar-integrity`,
 `blocked-by-direct-payload-digest-integrity`,
+`blocked-by-direct-source-instruction-ref-integrity`,
 `ready-for-runtime-comparison`, and `ready-for-byte-comparison`;
 missing runtime references for pure circuits block runtime comparison
 but do not make Compact-managed compilation fail. Skipped comparison

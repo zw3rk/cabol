@@ -320,6 +320,7 @@ let direct_handoff_ready row =
   && assoc_bool "rawArtifactBoundaryMetadataPresent" row
   && assoc_bool "directSidecarsMatchDigests" row
   && assoc_bool "directPayloadDigestIntegrity" row
+  && assoc_bool "directSourceInstructionRefIntegrity" row
 
 let direct_handoff_circuit_summary row =
   let ready = direct_handoff_ready row in
@@ -356,6 +357,8 @@ let direct_handoff_circuit_summary row =
             `Bool (assoc_bool "directSidecarsMatchDigests" row) );
           ( "directPayloadDigestIntegrity",
             `Bool (assoc_bool "directPayloadDigestIntegrity" row) );
+          ( "directSourceInstructionRefIntegrity",
+            `Bool (assoc_bool "directSourceInstructionRefIntegrity" row) );
         ]
   | _ ->
       `Assoc
@@ -440,6 +443,11 @@ let direct_zkir_handoff_manifest_summary_json comparison =
           (count_json_rows
              (assoc_bool "directPayloadDigestIntegrity")
              eligible_rows) );
+      ( "sourceInstructionRefIntegrityReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "directSourceInstructionRefIntegrity")
+             eligible_rows) );
       ("handoffReadyCircuits", string_list_json (circuit_compact_names ready_rows));
       ( "handoffBlockedCircuits",
         string_list_json (circuit_compact_names blocked_rows) );
@@ -467,6 +475,9 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "directPayloadDigestsComplete";
                   "directPayloadDigestsMatch";
                   "directPayloadDigestIntegrity";
+                  "directSourceInstructionRefsComplete";
+                  "directSourceInstructionRefsMatch";
+                  "directSourceInstructionRefIntegrity";
                   "rawArtifactBoundaryMetadataPresent";
                   "rawArtifactPublicInputBoundaryCount";
                   "rawArtifactReturnBoundaryPresent";

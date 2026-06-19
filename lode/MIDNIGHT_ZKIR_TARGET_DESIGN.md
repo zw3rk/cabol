@@ -2461,7 +2461,27 @@ mappings. Per circuit this appears as
 `rawArtifactPayloadDigestExpectedCount`, `rawArtifactPayloadDigestCount`,
 `rawArtifactPayloadDigestsComplete`, `rawArtifactPayloadDigestSequence`,
 `directPayloadDigestsComplete`, `directPayloadDigestsMatch`, and
-`directPayloadDigestIntegrity`. Per-circuit rows also identify the
+`directPayloadDigestIntegrity`. The same comparison row also checks the
+source-instruction reference fingerprints carried by those rows:
+`rawPreviewSourceInstructionRefExpectedCount`,
+`rawPreviewSourceInstructionRefCount`,
+`rawPreviewSourceInstructionRefsComplete`,
+`rawPreviewSourceInstructionRefSequence`,
+`rawEncoderSourceInstructionRefExpectedCount`,
+`rawEncoderSourceInstructionRefCount`,
+`rawEncoderSourceInstructionRefsComplete`,
+`rawEncoderSourceInstructionRefSequence`,
+`rawTextCandidateSourceInstructionRefExpectedCount`,
+`rawTextCandidateSourceInstructionRefCount`,
+`rawTextCandidateSourceInstructionRefsComplete`,
+`rawTextCandidateSourceInstructionRefSequence`,
+`rawArtifactSourceInstructionRefExpectedCount`,
+`rawArtifactSourceInstructionRefCount`,
+`rawArtifactSourceInstructionRefsComplete`,
+`rawArtifactSourceInstructionRefSequence`,
+`directSourceInstructionRefsComplete`,
+`directSourceInstructionRefsMatch`, and
+`directSourceInstructionRefIntegrity`. Per-circuit rows also identify the
 comparison surface (`comparisonKind`, `directArtifactKind`,
 `managedReferenceKind`, `requiredForProof`,
 `byteComparisonAvailable`, and `runtimeComparisonAvailable`). When a
@@ -2512,7 +2532,7 @@ stage readiness booleans, `rawArtifactBoundaryMetadataPresent`,
 `rawArtifactPublicInputBoundaryCount`,
 `rawArtifactReturnBoundaryPresent`, `rawArtifactRejectionPointCount`,
 `rawArtifactDisplayDiagnosticCount`, sidecar digest integrity, and
-payload digest integrity. This summary is intentionally separate from
+payload digest plus source-instruction reference integrity. This summary is intentionally separate from
 `directZkirComparisonStatus`: a pure circuit may be ready for the
 experimental raw-artifact handoff while comparison remains
 `waiting-for-managed-runtime-reference`, because runtime/reference
@@ -2562,6 +2582,7 @@ Its top-level status is `no-direct-eligible-circuits`,
 `blocked-by-direct-raw-artifact-readiness`,
 `blocked-by-direct-sidecar-integrity`,
 `blocked-by-direct-payload-digest-integrity`,
+`blocked-by-direct-source-instruction-ref-integrity`,
 `ready-for-runtime-comparison`, or
 `ready-for-byte-comparison`.
 Missing managed references for pure direct-eligible circuits are not
@@ -2574,7 +2595,8 @@ successful pure Compact compile, and only if the wire program reports
 `readyForRawEncoder: true`, and the raw-text row reports
 `readyForRawTextCandidate: true`, the raw-artifact row reports
 `readyForDirectRawArtifact: true`, and `directSidecarsMatchDigests` is
-true, and `directPayloadDigestIntegrity` is true, the comparison moves to
+true, `directPayloadDigestIntegrity` is true, and
+`directSourceInstructionRefIntegrity` is true, the comparison moves to
 `ready-for-runtime-comparison`; proof-byte comparison remains reserved for
 circuits that actually produce managed `.zkir` / `.bzkir` proof
 artifacts.
