@@ -12409,9 +12409,13 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "if equalsData head needle then true else cabolDataListContains needle tail";
   assert_contains spec
-    "match cabolTxInfoDataField 8 ctx with";
+    "@[simp] theorem cabolDataListContains_nil (needle : Data) :";
   assert_contains spec
-    "cabolBoolHolds (cabolDataListContains (Data.B signer) signatories)";
+    "@[simp] theorem cabolTxInfoSignatoriesToListData_cons";
+  assert_contains spec
+    "CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData";
+  assert_contains spec
+    "ctx.scriptContextTxInfo.txInfoSignatories";
   assert_contains spec
     "def cabolValidTxRange (ctx : ScriptContext) : Prop :=";
   assert_contains spec
@@ -12489,7 +12493,7 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "def cabolFiniteUpperBoundEndFromData : Data -> Option Integer";
   assert_contains spec
-    "match cabolTxInfoDataField 7 ctx with";
+    "match cabolFiniteLowerBoundStartFromData ctx.scriptContextTxInfo.txInfoValidRange with";
   assert_contains spec
     "| some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)";
   assert_contains lean "import CabolBlaster.Obligations";
@@ -13996,9 +14000,9 @@ let test_generator_lowers_tx_valid_endpoint_function_theorem_operands _ =
   assert_contains rendered
     "VALIDITY-RANGE END IS BEFORE FUNCTION TX-VALID-TO()";
   assert_contains spec
-    "def cabolInteger_function_tx_valid_from__ (ctx : ScriptContext) : Integer :=\n  (match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteLowerBoundStartFromData range with\n     | some start => start\n     | none => 0\n   | none => 0)";
+    "def cabolInteger_function_tx_valid_from__ (ctx : ScriptContext) : Integer :=\n  (match cabolFiniteLowerBoundStartFromData ctx.scriptContextTxInfo.txInfoValidRange with\n   | some start => start\n   | none => 0)";
   assert_contains spec
-    "def cabolInteger_function_tx_valid_to__ (ctx : ScriptContext) : Integer :=\n  (match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteUpperBoundEndFromData range with\n     | some finish => finish\n     | none => 0\n   | none => 0)";
+    "def cabolInteger_function_tx_valid_to__ (ctx : ScriptContext) : Integer :=\n  (match cabolFiniteUpperBoundEndFromData ctx.scriptContextTxInfo.txInfoValidRange with\n   | some finish => finish\n   | none => 0)";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_function_tx_valid_from__ ctx) ctx";
   assert_contains lean

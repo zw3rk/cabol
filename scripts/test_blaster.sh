@@ -713,9 +713,11 @@ for expected in \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolDataListContains (needle : Data) : List Data -> Bool' \
   'if equalsData head needle then true else cabolDataListContains needle tail' \
+  '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
+  '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
-  'match cabolTxInfoDataField 8 ctx with' \
-  'cabolBoolHolds (cabolDataListContains (Data.B signer) signatories)' \
+  'CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData' \
+  'ctx.scriptContextTxInfo.txInfoSignatories' \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolInteger_deadline_timestamp' \
   'match cabolDatumIntegerPathField [1] ctx with'
@@ -951,9 +953,11 @@ for expected in \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolDataListContains (needle : Data) : List Data -> Bool' \
   'if equalsData head needle then true else cabolDataListContains needle tail' \
+  '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
+  '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
-  'match cabolTxInfoDataField 8 ctx with' \
-  'cabolBoolHolds (cabolDataListContains (Data.B signer) signatories)'
+  'CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData' \
+  'ctx.scriptContextTxInfo.txInfoSignatories'
 do
   if ! grep -qF -- "$expected" "$signature_spec"; then
     echo -e "${RED}missing signature-accepts Spec.lean text:${NC} $expected" >&2
@@ -1047,9 +1051,11 @@ for expected in \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolDataListContains (needle : Data) : List Data -> Bool' \
   'if equalsData head needle then true else cabolDataListContains needle tail' \
+  '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
+  '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
-  'match cabolTxInfoDataField 8 ctx with' \
-  'cabolBoolHolds (cabolDataListContains (Data.B signer) signatories)'
+  'CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData' \
+  'ctx.scriptContextTxInfo.txInfoSignatories'
 do
   if ! grep -qF -- "$expected" "$signature_predicate_spec"; then
     echo -e "${RED}missing signature-predicate-accepts Spec.lean text:${NC} $expected" >&2
@@ -7002,7 +7008,7 @@ for expected in \
   'def cabolInteger_deadline_timestamp' \
   'match cabolDatumIntegerPathField [0] ctx with' \
   'def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=' \
-  'match cabolTxInfoDataField 7 ctx with'
+  'match cabolFiniteLowerBoundStartFromData ctx.scriptContextTxInfo.txInfoValidRange with'
 do
   if ! grep -qF -- "$expected" "$deadline_spec"; then
     echo -e "${RED}missing deadline-accepts Spec.lean text:${NC} $expected" >&2
