@@ -527,8 +527,10 @@ Every failing property should print enough information to reproduce it:
   per-circuit value table with roles/storage/types/constant payloads,
   stable expression IDs, `expressionOrder`, child-expression IDs, the
   expression table, structured expression nodes including
-  arithmetic/comparison `binary-op` nodes, and generated `zkir/` and
-  `keys/` file lists.
+  arithmetic/comparison `binary-op` nodes, the
+  `contract.direct-zkir-draft.json` draft-only instruction stream with
+  `instructionOrder`, normalized draft opcodes, typed value reads/writes,
+  and generated `zkir/` and `keys/` file lists.
 
 Environment controls:
 

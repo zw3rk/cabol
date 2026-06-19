@@ -1380,6 +1380,7 @@ out/
   contract.midnight-ir.json
   contract.compact
   contract.direct-zkir-plan.json
+  contract.direct-zkir-draft.json
   diagnostics.json
   contract.midnight-artifacts.json
   compiler/
@@ -1399,8 +1400,8 @@ The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
 created by the Compact toolchain when available. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
 Midnight IR, generated Compact source, the direct-ZKIR lowering plan,
-diagnostics, and artifact manifest, then report that ZKIR/key generation
-was skipped.
+the direct-ZKIR draft instruction artifact, diagnostics, and artifact
+manifest, then report that ZKIR/key generation was skipped.
 
 `contract.midnight-artifacts.json` is the machine-readable handoff for
 build systems and property-test runners. It records the target, contract
@@ -1475,8 +1476,8 @@ The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the
 `pure-deterministic-circuit` subset: it records
 `directEmitterAvailable: false`, `planAvailable`, `planArtifact`,
-`eligibleCircuits`, and `ineligibleCircuits`, and gives per-circuit
-ineligibility reasons such as `ledger-state`, `witness-callback`,
+`draftArtifact`, `eligibleCircuits`, and `ineligibleCircuits`, and gives
+per-circuit ineligibility reasons such as `ledger-state`, `witness-callback`,
 `disclosure-boundary`, `map-operation`, `contract-rejection`,
 `display-diagnostic`, and `witness-storage`. A circuit with no reasons
 is a candidate for the later raw-ZKIR comparison spike; it is not yet
@@ -1539,6 +1540,24 @@ official Midnight ZKIR binary or as a replacement for Compact-generated
 `.zkir` / `.bzkir` artifacts. Its purpose is to make the later raw
 emitter's input contract explicit and testable before CABOL claims
 production raw-ZKIR emission.
+
+`contract.direct-zkir-draft.json` is the second direct-ZKIR-owned
+artifact. It is also deliberately not named `.zkir`: it is a draft-only
+instruction stream derived from `contract.direct-zkir-plan.json` for the
+same eligible pure circuits. It records
+`format: cabol-direct-zkir-draft`, `draftOnly: true`,
+`rawZkirEmitted: false`, the source plan artifact name,
+eligible/skipped circuit lists, and for each draft-ready circuit a
+stable `instructionOrder` plus normalized instructions such as
+`draft.assign-expression`, `draft.return-expression`,
+`draft.return-unit`, and `draft.branch`. Each instruction keeps the
+source operation ID, expression-read IDs, typed value reads/writes, and
+operation-specific fields such as assignment target values, return type,
+or branch child operation IDs. This is the first direct-emitter-shaped
+artifact CABOL writes, but it remains a JSON draft for comparison,
+property replay, and raw-emitter development; downstream tools must not
+treat it as official Midnight ZKIR or submit it in place of
+Compact-generated `.zkir` / `.bzkir` files.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public

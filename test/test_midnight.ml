@@ -298,6 +298,8 @@ let test_midnight_artifacts_are_written _ =
     (Sys.file_exists (Filename.concat dir "contract.compact"));
   assert_bool "direct ZKIR plan artifact exists"
     (Sys.file_exists (Filename.concat dir "contract.direct-zkir-plan.json"));
+  assert_bool "direct ZKIR draft artifact exists"
+    (Sys.file_exists (Filename.concat dir "contract.direct-zkir-draft.json"));
   assert_bool "diagnostics artifact exists"
     (Sys.file_exists (Filename.concat dir "diagnostics.json"));
   let manifest_path = Filename.concat dir "contract.midnight-artifacts.json" in
@@ -372,6 +374,8 @@ let test_midnight_artifacts_are_written _ =
     {|"compact": "contract.compact"|} manifest;
   assert_contains "manifest direct ZKIR plan artifact"
     {|"directZkirPlan": "contract.direct-zkir-plan.json"|} manifest;
+  assert_contains "manifest direct ZKIR draft artifact"
+    {|"directZkirDraft": "contract.direct-zkir-draft.json"|} manifest;
   assert_contains "manifest zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;
   assert_contains "manifest not-requested toolchain status"
@@ -387,7 +391,16 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "direct plan skips post circuit"
     {|"compactName": "post_message"|} direct_plan;
   assert_contains "direct plan records skipped witness reason"
-    {|"witness-callback"|} direct_plan
+    {|"witness-callback"|} direct_plan;
+  let direct_draft =
+    read_file (Filename.concat dir "contract.direct-zkir-draft.json")
+  in
+  assert_contains "direct draft is draft-only"
+    {|"status": "draft-only"|} direct_draft;
+  assert_contains "direct draft does not emit raw ZKIR"
+    {|"rawZkirEmitted": false|} direct_draft;
+  assert_contains "direct draft skips ineligible bulletin circuits"
+    {|"skippedCircuits": [|} direct_draft
 
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
@@ -460,6 +473,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"planAvailable": true|} manifest;
   assert_contains "manifest records direct plan artifact name"
     {|"planArtifact": "contract.direct-zkir-plan.json"|} manifest;
+  assert_contains "manifest records direct draft artifact name"
+    {|"draftArtifact": "contract.direct-zkir-draft.json"|} manifest;
   let direct_plan =
     read_file (Filename.concat dir "contract.direct-zkir-plan.json")
   in
@@ -570,7 +585,34 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct plan records stable return expression id"
     {|"id": "expr-0004"|} direct_plan;
   assert_contains "direct plan records return value"
-    {|"compact": "derived_key"|} direct_plan
+    {|"compact": "derived_key"|} direct_plan;
+  let direct_draft =
+    read_file (Filename.concat dir "contract.direct-zkir-draft.json")
+  in
+  assert_contains "direct draft format"
+    {|"format": "cabol-direct-zkir-draft"|} direct_draft;
+  assert_contains "direct draft is draft-only"
+    {|"draftOnly": true|} direct_draft;
+  assert_contains "direct draft links source plan"
+    {|"sourcePlan": "contract.direct-zkir-plan.json"|} direct_draft;
+  assert_contains "direct draft records eligible circuit"
+    {|"eligibleCircuits": [ "commit" ]|} direct_draft;
+  assert_contains "direct draft records ready circuit"
+    {|"draftReady": true|} direct_draft;
+  assert_contains "direct draft records instruction order"
+    {|"instructionOrder": [ "instr-0001", "instr-0002" ]|} direct_draft;
+  assert_contains "direct draft records assign opcode"
+    {|"opcode": "draft.assign-expression"|} direct_draft;
+  assert_contains "direct draft records return opcode"
+    {|"opcode": "draft.return-expression"|} direct_draft;
+  assert_contains "direct draft records source operation id"
+    {|"operationId": "op-0001"|} direct_draft;
+  assert_contains "direct draft records expression id"
+    {|"expressionId": "expr-0001"|} direct_draft;
+  assert_contains "direct draft records typed target value"
+    {|"targetValue": {|} direct_draft;
+  assert_contains "direct draft records typed read"
+    {|"compactName": "domain_separator"|} direct_draft
 
 let test_midnight_direct_plan_structures_binary_nodes _ =
   let source =

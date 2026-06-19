@@ -101,7 +101,7 @@ let circuit_eligibility_json (circuit, reasons) =
       ("returnType", `String circuit.return_type);
     ]
 
-let eligibility_json ?plan_artifact ir =
+let eligibility_json ?plan_artifact ?draft_artifact ir =
   let rows = eligibility_rows ir in
   let opt_string name = function
     | None -> []
@@ -117,6 +117,7 @@ let eligibility_json ?plan_artifact ir =
        ("ineligibleCircuits", string_list_json (ineligible_circuit_names rows));
      ]
     @ opt_string "planArtifact" plan_artifact
+    @ opt_string "draftArtifact" draft_artifact
     @ [ ("circuits", `List (List.map circuit_eligibility_json rows)) ])
 
 let compact_type_starts_with compact_type prefix =

@@ -871,7 +871,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ("proofPlan", proof_plan_json ir);
       ( "directZkirEligibility",
         Direct_zkir_plan.eligibility_json
-          ~plan_artifact:"contract.direct-zkir-plan.json" ir );
+          ~plan_artifact:"contract.direct-zkir-plan.json"
+          ~draft_artifact:"contract.direct-zkir-draft.json" ir );
       ("abi", abi_manifest_json ir);
       ("outputDir", `String output_dir);
       ( "artifacts",
@@ -880,6 +881,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
             ("midnightIr", artifact "contract.midnight-ir.json");
             ("compact", artifact "contract.compact");
             ("directZkirPlan", artifact "contract.direct-zkir-plan.json");
+            ("directZkirDraft", artifact "contract.direct-zkir-draft.json");
             ("diagnostics", artifact "diagnostics.json");
             ("manifest", artifact "contract.midnight-artifacts.json");
             ("compilerDirectory", artifact "compiler/");
@@ -918,6 +920,9 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   let direct_zkir_plan_file =
     Filename.concat output_dir "contract.direct-zkir-plan.json"
   in
+  let direct_zkir_draft_file =
+    Filename.concat output_dir "contract.direct-zkir-draft.json"
+  in
   let diagnostics_file = Filename.concat output_dir "diagnostics.json" in
   let manifest_file =
     Filename.concat output_dir "contract.midnight-artifacts.json"
@@ -925,6 +930,7 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson ir));
   write_file compact_file compact_source;
   write_file direct_zkir_plan_file (Direct_zkir_plan.render ir);
+  write_file direct_zkir_draft_file (Direct_zkir_draft.render ir);
   let proof_circuits = proof_circuits ir in
   let contract_info_names = contract_info_expected_names ir in
   let toolchain =

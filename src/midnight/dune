@@ -2,4 +2,10 @@
  (name cabol_midnight)
  (public_name cabol.midnight)
  (libraries cabol.common cabol.validation yojson unix)
- (modules midnight_ir compact_gen direct_zkir_plan backend input_adapter))
+ (modules
+  midnight_ir
+  compact_gen
+  direct_zkir_plan
+  direct_zkir_draft
+  backend
+  input_adapter))

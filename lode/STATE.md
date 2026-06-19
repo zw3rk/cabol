@@ -502,7 +502,8 @@ those distinctions instead of inferring byte/scalar intent from names or
 backend-sized representations.
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
-`contract.compact`, `contract.direct-zkir-plan.json`, and
+`contract.compact`, `contract.direct-zkir-plan.json`,
+`contract.direct-zkir-draft.json`, and
 `diagnostics.json`; the manifest records fixed
 artifact filenames, the current backend mode (`compact-managed-zkir`),
 whether proof artifacts are required, the exact proof-requiring Compact
@@ -510,8 +511,8 @@ circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
 for public arguments, witness callbacks, ledger reads/writes, and return
 types, a CABOL-owned `directZkirEligibility` analysis for the
 `pure-deterministic-circuit` subset with `directEmitterAvailable: false`,
-`planAvailable`, `planArtifact`, eligible/ineligible circuit lists, and
-reasons such as `ledger-state`, `witness-callback`,
+`planAvailable`, `planArtifact`, `draftArtifact`, eligible/ineligible
+circuit lists, and reasons such as `ledger-state`, `witness-callback`,
 `disclosure-boundary`, `map-operation`, `contract-rejection`,
 `display-diagnostic`, and `witness-storage`, a versioned `abi` object
 for exported
@@ -643,7 +644,13 @@ arithmetic, comparison, and boolean operators emitted by CABOL,
 node-specific argument / left / right expression IDs, and skipped
 ineligible circuits. The plan sets `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
-artifacts.
+artifacts. CABOL also writes `contract.direct-zkir-draft.json`, a
+draft-only instruction artifact derived from the direct plan for eligible
+pure circuits. It records `draftOnly: true`, `rawZkirEmitted: false`,
+the source plan name, `instructionOrder`, normalized draft opcodes such
+as `draft.assign-expression` and `draft.return-expression`, source
+operation IDs, expression-read IDs, and typed value reads/writes. This
+is an emitter-shaped comparison artifact, not official Midnight ZKIR.
 
 
 ## Feature Status Legend
