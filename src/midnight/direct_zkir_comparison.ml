@@ -217,6 +217,13 @@ let raw_text_candidate_sidecar_status ~output_dir raw_text_candidate =
         (assoc_string "rawTextCandidatePath" json)
   | None -> None
 
+let raw_text_candidate_map_sidecar_status ~output_dir raw_text_candidate =
+  match raw_text_candidate with
+  | Some json ->
+      Option.map (artifact_status_json ~output_dir)
+        (assoc_string "rawTextCandidateMapPath" json)
+  | None -> None
+
 let reference_available = function
   | `Assoc fields -> (
       match List.assoc_opt "available" fields with
@@ -275,6 +282,9 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let raw_text_candidate_sidecar =
     raw_text_candidate_sidecar_status ~output_dir raw_text_candidate
   in
+  let raw_text_candidate_map_sidecar =
+    raw_text_candidate_map_sidecar_status ~output_dir raw_text_candidate
+  in
   let managed_reference =
     managed_reference_json ~output_dir ~proof_circuits compact_name
   in
@@ -312,7 +322,9 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     @ opt_json_field "directRawPreviewProgramSidecar" raw_preview_program_sidecar
     @ opt_json_field "directRawEncoderSidecar" raw_encoder_sidecar
     @ opt_json_field "directRawTextCandidateSidecar"
-        raw_text_candidate_sidecar)
+        raw_text_candidate_sidecar
+    @ opt_json_field "directRawTextCandidateMapSidecar"
+        raw_text_candidate_map_sidecar)
 
 let skipped_circuit_json ~draft_skipped_lookup skipped =
   let compact_name =
@@ -458,6 +470,10 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ( "rawTextCandidateFiles",
         Option.value
           (assoc "rawTextCandidateFiles" raw_text_candidate)
+          ~default:(`List []) );
+      ( "rawTextCandidateMapFiles",
+        Option.value
+          (assoc "rawTextCandidateMapFiles" raw_text_candidate)
           ~default:(`List []) );
       ("managedBackend", `String "compact-managed-zkir");
       ("eligibleCircuits", string_list_json eligible_names);

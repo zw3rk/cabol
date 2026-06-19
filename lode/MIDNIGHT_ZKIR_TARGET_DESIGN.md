@@ -1941,27 +1941,31 @@ matched Midnight's private binary/text ZKIR schema.
 `contract.direct-zkir-raw-text.json` is the seventh direct-ZKIR-owned
 artifact. It is derived from `rawEncoderProgram` rows and emits a
 deterministic text candidate for ready pure circuits. Ready circuits get
-`direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars. The sidecar
-header records `experimental=true`, `official-zkir=false`,
-`raw-zkir-emitted=false`, and the source raw-encoder artifact name. The
-body records one normalized instruction line per encoder row, preserving
-the sequence number, canonical encoder opcode, instruction ID, preview
-opcode, wire opcode, source preview line, input/output wire IDs, and the
-payload summary.
+`direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars and
+`direct-zkir/raw-text/<circuit>.zkir.candidate.map.json` line-map
+sidecars. The candidate sidecar header records `experimental=true`,
+`official-zkir=false`, `raw-zkir-emitted=false`, and the source
+raw-encoder artifact name. The body records one normalized instruction
+line per encoder row, preserving the sequence number, canonical encoder
+opcode, instruction ID, preview opcode, wire opcode, source preview
+line, input/output wire IDs, and the payload summary. The map sidecar
+uses `format: cabol-direct-zkir-raw-text-candidate-map` and maps each
+candidate line back to the raw-encoder row, source preview line, opcodes,
+wire IDs, and payload summary.
 
 The top-level raw-text artifact records `format:
 cabol-direct-zkir-raw-text-candidate`, `artifactKind:
 cabol-experimental-raw-zkir-text-candidate`, `officialZkir: false`,
 `rawZkirEmitted: false`, `rawTextCandidateEmitted`,
 `rawTextCandidateValidation`, `rawTextCandidateFiles`,
-`rawTextCandidateCircuits`, and per-circuit candidate text, line/byte
-counts, md5 digest metadata, source raw-encoder validation, and source
-raw-encoder program rows. Its validation checks that the raw encoder was
-ready, encoder rows were complete, text rows are present and complete,
-text opcodes are supported, and the candidate text is non-empty. This is
-the closest current CABOL-owned text handoff before a real raw emitter,
-but it is still not official Midnight ZKIR and still does not set
-`rawZkirEmitted`.
+`rawTextCandidateMapFiles`, `rawTextCandidateCircuits`, and per-circuit
+candidate text, line/byte counts, md5 digest metadata, source
+raw-encoder validation, and source raw-encoder program rows. Its
+validation checks that the raw encoder was ready, encoder rows were
+complete, text rows are present and complete, text opcodes are supported,
+and the candidate text is non-empty. This is the closest current
+CABOL-owned text handoff before a real raw emitter, but it is still not
+official Midnight ZKIR and still does not set `rawZkirEmitted`.
 
 `contract.direct-zkir-comparison.json` is the eighth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
@@ -1978,10 +1982,12 @@ raw-encoder, and raw-text-candidate readiness, direct plan
 operation/expression counts, direct wire-program validation, direct
 raw-preview, raw-encoder, and raw-text-candidate payloads, top-level
 `rawPreviewFiles`, `rawPreviewMapFiles`, `rawPreviewProgramFiles`,
-`rawEncoderFiles`, and `rawTextCandidateFiles`, per-circuit
+`rawEncoderFiles`, `rawTextCandidateFiles`, and
+`rawTextCandidateMapFiles`, per-circuit
 `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
 `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`, and
-`directRawTextCandidateSidecar` status for ready direct sidecars, and
+`directRawTextCandidateSidecar` plus
+`directRawTextCandidateMapSidecar` status for ready direct sidecars, and
 expected managed reference paths with
 `present`, `byteLength`, `nonEmpty`, `contentDigest`, and
 `digestAlgorithm` fields.
@@ -2048,16 +2054,22 @@ instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON, the
 CABOL-owned direct-ZKIR encoder-input JSON, the CABOL-owned direct-ZKIR
 raw-preview JSON, in-memory raw-preview map sidecars as path/content
 pairs plus in-memory raw-preview program sidecars as path/content pairs,
+the CABOL-owned direct-ZKIR raw-encoder JSON and sidecars, the
+CABOL-owned direct-ZKIR raw-text-candidate JSON and text/map sidecars,
 the CABOL-owned direct-ZKIR comparison JSON, and diagnostics without
 invoking Compact and without writing `zkir/` or `keys/` artifacts. The
 direct plan, draft, wire program, encoder input, raw preview, raw-preview
-maps, and comparison returned by the LSP are the same JSON shapes as
+maps/programs, raw encoder, raw-text candidate maps, and comparison
+returned by the LSP are the same JSON shapes as
 `contract.direct-zkir-plan.json`, `contract.direct-zkir-draft.json`,
 `contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-encoder-input.json`, and
 `contract.direct-zkir-raw-preview.json`, the
 `direct-zkir/raw-preview/*.zkir.preview.map.json` and
-`direct-zkir/raw-preview/*.zkir.preview.program.json` sidecars, and
+`direct-zkir/raw-preview/*.zkir.preview.program.json` sidecars,
+`contract.direct-zkir-raw-encoder.json`,
+`contract.direct-zkir-raw-text.json`,
+`direct-zkir/raw-text/*.zkir.candidate.map.json` sidecars, and
 `contract.direct-zkir-comparison.json`; they still record
 `rawZkirEmitted: false` and must not be treated as official `.zkir`
 artifacts. The raw-preview payload emits deterministic preview text only

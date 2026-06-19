@@ -39,6 +39,9 @@ let validation_bool name = function
 let raw_text_candidate_path compact_name =
   Printf.sprintf "direct-zkir/raw-text/%s.zkir.candidate" compact_name
 
+let raw_text_candidate_map_path compact_name =
+  raw_text_candidate_path compact_name ^ ".map.json"
+
 let line_count text =
   if text = "" then 0
   else
@@ -109,6 +112,44 @@ let raw_text_candidate_text ~contract ~source_raw_encoder ~compact_name
     @ List.map text_candidate_row_line encoder_rows
     @ [ "}" ])
   ^ "\n"
+
+let map_row line kind fields =
+  `Assoc (("line", `Int line) :: ("kind", `String kind) :: fields)
+
+let raw_text_candidate_instruction_map_row line row =
+  map_row line "instruction"
+    [
+      ("sequence", Option.value (assoc "sequence" row) ~default:`Null);
+      ("sourcePreviewLine", Option.value (assoc "sourcePreviewLine" row) ~default:`Null);
+      ("instructionId", Option.value (assoc "instructionId" row) ~default:`Null);
+      ("wireOpcode", Option.value (assoc "wireOpcode" row) ~default:`Null);
+      ("previewOpcode", Option.value (assoc "previewOpcode" row) ~default:`Null);
+      ("encoderOpcode", Option.value (assoc "encoderOpcode" row) ~default:`Null);
+      ("inputWireIds", Option.value (assoc "inputWireIds" row) ~default:(`List []));
+      ("outputWireIds", Option.value (assoc "outputWireIds" row) ~default:(`List []));
+      ("payloadSummary", Option.value (assoc "payloadSummary" row) ~default:`Null);
+    ]
+
+let raw_text_candidate_line_mappings ~contract ~source_raw_encoder
+    ~compact_name ~return_type encoder_rows =
+  [
+    map_row 1 "header" [];
+    map_row 2 "header" [];
+    map_row 3 "header" [];
+    map_row 4 "header" [];
+    map_row 5 "source-raw-encoder"
+      [ ("sourceRawEncoder", `String source_raw_encoder) ];
+    map_row 6 "contract" [ ("contract", `String contract) ];
+    map_row 7 "circuit"
+      [
+        ("compactName", `String compact_name);
+        ("returnType", `String return_type);
+      ];
+  ]
+  @ List.mapi
+      (fun index row -> raw_text_candidate_instruction_map_row (8 + index) row)
+      encoder_rows
+  @ [ map_row (8 + List.length encoder_rows) "circuit-close" [] ]
 
 let supported_text_opcode = function
   | "encode.expr.reference"
@@ -255,6 +296,10 @@ let circuit_raw_text_candidate_json ~source_raw_encoder contract row =
          match (ready, compact_name) with
          | true, Some name -> `String (raw_text_candidate_path name)
          | _ -> `Null );
+       ( "rawTextCandidateMapPath",
+         match (ready, compact_name) with
+         | true, Some name -> `String (raw_text_candidate_map_path name)
+         | _ -> `Null );
        ("rawTextCandidateValidation", validation);
        ("rawTextCandidateLineCount", `Int (line_count text));
        ("rawTextCandidateByteLength", `Int (byte_length text));
@@ -302,6 +347,46 @@ let validation_json rows =
 
 let raw_text_candidate_file_json (_circuit, path, _content) = `String path
 
+let circuit_raw_text_candidate_map_json ~source_plan ~source_draft
+    ~source_wire_program ~source_encoder_input ~source_raw_preview
+    ~source_raw_encoder contract row =
+  let compact_name =
+    Option.value (assoc_string "compactName" row) ~default:"<anonymous>"
+  in
+  let return_type =
+    Option.value (assoc_string "returnType" row) ~default:"[]"
+  in
+  let candidate_path = raw_text_candidate_path compact_name in
+  let map_path = raw_text_candidate_map_path compact_name in
+  let encoder_rows = assoc_list "sourceRawEncoderProgram" row in
+  let line_mappings =
+    raw_text_candidate_line_mappings ~contract ~source_raw_encoder
+      ~compact_name ~return_type encoder_rows
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-direct-zkir-raw-text-candidate-map");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ( "artifactKind",
+        `String "cabol-experimental-raw-zkir-text-candidate-map" );
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("contract", `String contract);
+      ("circuit", `String compact_name);
+      ("rawTextCandidatePath", `String candidate_path);
+      ("rawTextCandidateMapPath", `String map_path);
+      ("sourcePlan", `String source_plan);
+      ("sourceDraft", `String source_draft);
+      ("sourceWireProgram", `String source_wire_program);
+      ("sourceEncoderInput", `String source_encoder_input);
+      ("sourceRawPreview", `String source_raw_preview);
+      ("sourceRawEncoder", `String source_raw_encoder);
+      ("instructionCount", `Int (List.length encoder_rows));
+      ("lineCount", `Int (8 + List.length encoder_rows));
+      ("lineMappings", `List line_mappings);
+    ]
+
 let raw_text_candidate_file_rows rows =
   rows
   |> List.filter_map (fun row ->
@@ -312,6 +397,26 @@ let raw_text_candidate_file_rows rows =
              assoc_string "rawTextCandidateText" row )
          with
          | true, Some compact_name, Some path, Some content ->
+             Some (compact_name, path, content)
+         | _ -> None)
+
+let raw_text_candidate_map_file_rows ~source_plan ~source_draft
+    ~source_wire_program ~source_encoder_input ~source_raw_preview
+    ~source_raw_encoder contract rows =
+  rows
+  |> List.filter_map (fun row ->
+         match
+           ( raw_text_candidate_row_ready row,
+             assoc_string "compactName" row,
+             assoc_string "rawTextCandidateMapPath" row )
+         with
+         | true, Some compact_name, Some path ->
+             let content =
+               circuit_raw_text_candidate_map_json ~source_plan ~source_draft
+                 ~source_wire_program ~source_encoder_input ~source_raw_preview
+                 ~source_raw_encoder contract row
+               |> Midnight_ir.pp_json
+             in
              Some (compact_name, path, content)
          | _ -> None)
 
@@ -334,6 +439,11 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   in
   let ready_names = ready_circuit_names rows in
   let candidate_files = raw_text_candidate_file_rows rows in
+  let candidate_map_files =
+    raw_text_candidate_map_file_rows ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ~source_raw_preview
+      ~source_raw_encoder contract rows
+  in
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-raw-text-candidate");
@@ -348,6 +458,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("rawTextCandidateValidation", validation_json rows);
       ( "rawTextCandidateFiles",
         `List (List.map raw_text_candidate_file_json candidate_files) );
+      ( "rawTextCandidateMapFiles",
+        `List (List.map raw_text_candidate_file_json candidate_map_files) );
       ("sourcePlan", `String source_plan);
       ("sourceDraft", `String source_draft);
       ("sourceWireProgram", `String source_wire_program);
@@ -385,6 +497,23 @@ let candidate_files ?(source_plan = "contract.direct-zkir-plan.json")
       ~source_encoder_input ~source_raw_preview ~source_raw_encoder ir
   in
   raw_text_candidate_file_rows (assoc_list "circuits" json)
+
+let candidate_map_files ?(source_plan = "contract.direct-zkir-plan.json")
+    ?(source_draft = "contract.direct-zkir-draft.json")
+    ?(source_wire_program = "contract.direct-zkir-wire-program.json")
+    ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
+    ?(source_raw_preview = "contract.direct-zkir-raw-preview.json")
+    ?(source_raw_encoder = "contract.direct-zkir-raw-encoder.json") ir =
+  let json =
+    to_yojson ~source_plan ~source_draft ~source_wire_program
+      ~source_encoder_input ~source_raw_preview ~source_raw_encoder ir
+  in
+  let contract =
+    Option.value (assoc_string "contract" json) ~default:"<unknown>"
+  in
+  raw_text_candidate_map_file_rows ~source_plan ~source_draft
+    ~source_wire_program ~source_encoder_input ~source_raw_preview
+    ~source_raw_encoder contract (assoc_list "circuits" json)
 
 let render ?source_plan ?source_draft ?source_wire_program
     ?source_encoder_input ?source_raw_preview ?source_raw_encoder ir =

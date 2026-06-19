@@ -1081,6 +1081,7 @@ class cabol_lsp_server =
                   direct_zkir_raw_encoder_programs;
                   direct_zkir_raw_text_candidate;
                   direct_zkir_raw_text_candidate_files;
+                  direct_zkir_raw_text_candidate_maps;
                   direct_zkir_comparison;
                   diagnostics;
                   diagnostics_json;
@@ -1132,6 +1133,15 @@ class cabol_lsp_server =
                          "content", `String content;
                        ])
                      direct_zkir_raw_text_candidate_files);
+                "directZkirRawTextCandidateMaps",
+                `List
+                  (List.map
+                     (fun (path, content) ->
+                       `Assoc [
+                         "path", `String path;
+                         "content", `String content;
+                       ])
+                     direct_zkir_raw_text_candidate_maps);
                 "directZkirComparison", `String direct_zkir_comparison;
                 "diagnostics",
                 `List

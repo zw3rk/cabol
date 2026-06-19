@@ -14,8 +14,8 @@
 > records generated artifact file lists in the manifest; target/property
 > docs now also pin explicit `RETURNING` witness fetches and local
 > input/proof-setup classification for overwide boundary values; direct
-> ZKIR now emits an experimental raw text candidate after the raw encoder
-> for encoder-ready pure circuits; the first
+> ZKIR now emits an experimental raw text candidate and line-map sidecar
+> after the raw encoder for encoder-ready pure circuits; the first
 > Midnight golden pins privacy-bulletin-board IR and Compact output; LSP
 > preview now dispatches `cabol.compileToUplc` only for
 > `CARDANO-UPLC-V3` and `cabol.compileToMidnight` for in-memory
@@ -69,6 +69,12 @@ LT/LE-INTEGER(...) IS TRUE. The FUNCTION spellings remain valid aliases;
 both lower to byte-identical Lean. Operator-less builtins
 (QUOTIENT/REMAINDER/MOD/LENGTH/…) keep the FUNCTION form; equality and a
 non-bare-identifier comparison LHS still use FUNCTION EQ/LT/LE-INTEGER.
+
+2026-06-19 — Blaster theorem count predicates gained lower-bound syntax:
+`COUNT AT LEAST ...` lowers to `cabolIntegerAtLeast`, while exact
+`COUNT ...` remains the cardinality form. CTF-08 now uses the lower-bound
+spelling for the first borrower payment assumption to mirror the runtime
+`WS-FIRST-PAYMENTS < 1` guard.
 
 High-level: as of the snapshot above the corpus compiles end-to-end, all
 six V3 script purposes are wired, Map/Constr/Data-destructuring language
@@ -847,9 +853,12 @@ circuits. Ready circuits get
 `direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars with a
 deterministic header (`experimental=true`, `official-zkir=false`,
 `raw-zkir-emitted=false`), the source raw-encoder artifact name, and
-one normalized instruction line per `rawEncoderProgram` row. The
-artifact records `rawTextCandidateValidation`,
-`rawTextCandidateFiles`, `rawTextCandidateCircuits`, per-circuit
+one normalized instruction line per `rawEncoderProgram` row. They also
+get `direct-zkir/raw-text/<circuit>.zkir.candidate.map.json` sidecars
+that map candidate lines back to the raw-encoder row, source preview
+line, opcodes, wire IDs, and payload summary. The artifact records
+`rawTextCandidateValidation`, `rawTextCandidateFiles`,
+`rawTextCandidateMapFiles`, `rawTextCandidateCircuits`, per-circuit
 line/byte counts, md5 digest metadata, and the candidate text for ready
 circuits. This is a compiler-development text candidate only; it keeps
 `officialZkir: false` and `rawZkirEmitted: false` and is not submitted
@@ -865,10 +874,12 @@ non-empty, content-digest, and digest-algorithm status. It now carries
 `directRawEncoder`, `directRawTextCandidate`,
 `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
 `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`,
-`directRawTextCandidateSidecar`, `rawPreviewFiles`,
+`directRawTextCandidateSidecar`, `directRawTextCandidateMapSidecar`,
+`rawPreviewFiles`,
 `rawPreviewMapFiles`, `rawPreviewProgramFiles`, `rawEncoderFiles`, and
-`rawTextCandidateFiles`, `wireProgramReady`, `readyForEncoder`,
-`rawPreviewReady`, `rawEncoderReady`, and `rawTextCandidateReady`
+`rawTextCandidateFiles`, `rawTextCandidateMapFiles`,
+`wireProgramReady`, `readyForEncoder`, `rawPreviewReady`,
+`rawEncoderReady`, and `rawTextCandidateReady`
 validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or

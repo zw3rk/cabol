@@ -285,13 +285,23 @@ let direct_zkir_raw_encoder_file_statuses_json ~output_dir ir =
              ]))
 
 let direct_zkir_raw_text_candidate_file_statuses_json ~output_dir ir =
+  let candidate_maps = Direct_zkir_raw_text.candidate_map_files ir in
   `List
     (Direct_zkir_raw_text.candidate_files ir
     |> List.map (fun (circuit, path, _content) ->
+           let map_status =
+             candidate_maps
+             |> List.find_opt (fun (map_circuit, _path, _content) ->
+                    String.equal circuit map_circuit)
+             |> Option.map (fun (_circuit, map_path, _content) ->
+                    artifact_status_json ~output_dir map_path)
+             |> Option.value ~default:`Null
+           in
            `Assoc
              [
                ("circuit", `String circuit);
                ("candidate", artifact_status_json ~output_dir path);
+               ("map", map_status);
              ]))
 
 let proof_artifact_status_json ~output_dir circuit_name =
@@ -1161,6 +1171,9 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
   Direct_zkir_raw_text.candidate_files ir
+  |> List.iter (fun (_circuit, path, content) ->
+         write_file (Filename.concat output_dir path) content);
+  Direct_zkir_raw_text.candidate_map_files ir
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
   let proof_circuits = proof_circuits ir in

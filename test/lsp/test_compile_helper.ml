@@ -106,6 +106,7 @@ let midnight_preview_compiles _ =
         direct_zkir_raw_encoder_programs;
         direct_zkir_raw_text_candidate;
         direct_zkir_raw_text_candidate_files;
+        direct_zkir_raw_text_candidate_maps;
         direct_zkir_comparison;
         diagnostics;
         diagnostics_json;
@@ -136,6 +137,9 @@ let midnight_preview_compiles _ =
     assert_equal
       ~msg:"ledger preview should not return raw text candidate sidecars"
       [] direct_zkir_raw_text_candidate_files;
+    assert_equal
+      ~msg:"ledger preview should not return raw text candidate map sidecars"
+      [] direct_zkir_raw_text_candidate_maps;
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
@@ -280,6 +284,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
         direct_zkir_raw_encoder_programs;
         direct_zkir_raw_text_candidate;
         direct_zkir_raw_text_candidate_files;
+        direct_zkir_raw_text_candidate_maps;
         direct_zkir_comparison;
         diagnostics;
         _;
@@ -586,6 +591,36 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "raw text candidate lists sidecar path"
       (contains direct_zkir_raw_text_candidate
          {|"rawTextCandidateFiles": [ "direct-zkir/raw-text/commit.zkir.candidate" ]|});
+    assert_bool "raw text candidate lists map sidecar path"
+      (contains direct_zkir_raw_text_candidate {|"rawTextCandidateMapFiles": [|}
+      && contains direct_zkir_raw_text_candidate
+           {|"direct-zkir/raw-text/commit.zkir.candidate.map.json"|});
+    let raw_text_candidate_map_path, raw_text_candidate_map_content =
+      match direct_zkir_raw_text_candidate_maps with
+      | [ row ] -> row
+      | rows ->
+          assert_failure
+            (Printf.sprintf
+               "expected one raw text candidate map sidecar, got %d"
+               (List.length rows))
+    in
+    assert_equal "direct-zkir/raw-text/commit.zkir.candidate.map.json"
+      raw_text_candidate_map_path;
+    assert_bool "raw text candidate map has expected format"
+      (contains raw_text_candidate_map_content
+         {|"format": "cabol-direct-zkir-raw-text-candidate-map"|});
+    assert_bool "raw text candidate map names candidate path"
+      (contains raw_text_candidate_map_content
+         {|"rawTextCandidatePath": "direct-zkir/raw-text/commit.zkir.candidate"|});
+    assert_bool "raw text candidate map records line mappings"
+      (contains raw_text_candidate_map_content {|"lineMappings": [|});
+    assert_bool "raw text candidate map records instruction rows"
+      (contains raw_text_candidate_map_content {|"kind": "instruction"|});
+    assert_bool "raw text candidate map records source preview lines"
+      (contains raw_text_candidate_map_content {|"sourcePreviewLine": |});
+    assert_bool "raw text candidate map records payload summaries"
+      (contains raw_text_candidate_map_content
+         {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|});
     assert_bool "raw text candidate validates input raw encoder"
       (contains direct_zkir_raw_text_candidate
          {|"inputRawEncoderReady": true|});
@@ -741,6 +776,10 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison lists raw text candidate sidecar path"
       (contains direct_zkir_comparison
          {|"rawTextCandidateFiles": [ "direct-zkir/raw-text/commit.zkir.candidate" ]|});
+    assert_bool "direct comparison lists raw text candidate map sidecar path"
+      (contains direct_zkir_comparison {|"rawTextCandidateMapFiles": [|}
+      && contains direct_zkir_comparison
+           {|"direct-zkir/raw-text/commit.zkir.candidate.map.json"|});
     assert_bool "direct comparison records wire program readiness"
       (contains direct_zkir_comparison {|"wireProgramReady": true|});
     assert_bool "direct comparison carries direct wire program"
@@ -788,6 +827,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison carries raw text candidate sidecar status"
       (contains direct_zkir_comparison
          {|"directRawTextCandidateSidecar": {|});
+    assert_bool "direct comparison carries raw text candidate map sidecar status"
+      (contains direct_zkir_comparison
+         {|"directRawTextCandidateMapSidecar": {|});
     assert_bool "LSP comparison does not claim sidecar file exists"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview"|}
@@ -808,6 +850,11 @@ let midnight_preview_includes_direct_zkir_plan _ =
       "LSP comparison does not claim raw text candidate sidecar file exists"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-text/commit.zkir.candidate"|}
+      && contains direct_zkir_comparison {|"present": false|});
+    assert_bool
+      "LSP comparison does not claim raw text candidate map sidecar file exists"
+      (contains direct_zkir_comparison
+         {|"path": "direct-zkir/raw-text/commit.zkir.candidate.map.json"|}
       && contains direct_zkir_comparison {|"present": false|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});

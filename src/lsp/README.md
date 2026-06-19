@@ -104,5 +104,6 @@ but candidates:
   to side-by-side views. UPLC previews can consume the returned source
   map for click-through navigation; Midnight previews can show Compact,
   Midnight IR diagnostics, and the CABOL-owned direct-ZKIR plan/draft/
-  encoder-input/raw-preview/raw-preview-map/raw-encoder/comparison artifacts
-  before filesystem artifact generation.
+  encoder-input/raw-preview/raw-preview-map/raw-encoder/raw-text-candidate/
+  raw-text-candidate-map/comparison artifacts before filesystem artifact
+  generation.
