@@ -1122,9 +1122,10 @@ circuits. Ready circuits get
 deterministic header (`experimental=true`, `official-zkir=false`,
 `raw-zkir-emitted=false`), the source raw-encoder artifact name, and
 one normalized instruction line per `rawEncoderProgram` row. They also
-get `direct-zkir/raw-text/<circuit>.zkir.candidate.map.json` sidecars
-that map candidate lines back to the raw-encoder row, source preview
-line, opcodes, wire IDs, and payload summary. The artifact records
+	get `direct-zkir/raw-text/<circuit>.zkir.candidate.map.json` sidecars
+	that map candidate lines back to the raw-encoder row, source preview
+	line, opcodes, wire IDs, payload summary, payload digest metadata, and
+	the structured `encoderPayload` body. The artifact records
 `rawTextCandidateValidation`, `rawTextCandidateFiles`,
 `rawTextCandidateMapFiles`, `rawTextCandidateCircuits`, per-circuit
 line/byte counts, md5 digest metadata, and the candidate text for ready
@@ -1175,10 +1176,14 @@ line-mapping rows. The top-level `directRawArtifactValidation` aggregates
 those same counts across circuits with
 `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,
-`directRawArtifactPayloadDigestCompleteCircuitCount`, and
-`directRawArtifactPayloadDigestsComplete`. It also aggregates whether
-the final candidate-map payload digest sequence still matches the source
-raw-encoder rows with
+	`directRawArtifactPayloadDigestCompleteCircuitCount`, and
+	`directRawArtifactPayloadDigestsComplete`. It also aggregates whether
+	the final candidate-map payload digests still match their carried
+	`encoderPayload` bodies with
+	`directRawArtifactPayloadDigestPayloadMatchCircuitCount` and
+	`directRawArtifactPayloadDigestsMatchPayloads`, and whether
+	the final candidate-map payload digest sequence still matches the source
+	raw-encoder rows with
 `directRawArtifactPayloadDigestRawEncoderMatchCircuitCount` and
 `directRawArtifactPayloadDigestsMatchRawEncoder`. The final map sidecar
 preserves the raw-text candidate map's `lineMappings`, including
@@ -1192,9 +1197,9 @@ line-mapping count, and
 block `readyForDirectRawArtifact`. Raw-artifact readiness also requires
 line-map rows to carry `line`/`kind`, row kinds to match the final text
 layout, and instruction rows to preserve sequence, source-preview line,
-instruction ID, opcodes, input/output wire IDs, complete
-`sourceInstructionRef` metadata, payload summary, payload digest, and
-payload digest algorithm.
+	instruction ID, opcodes, input/output wire IDs, complete
+	`sourceInstructionRef` metadata, payload summary, payload digest, and
+	payload digest algorithm, plus the structured `encoderPayload` object.
 Malformed map shape is reported through
 `sourceRawTextCandidateLineMappingFieldsComplete`,
 `sourceRawTextCandidateLineMappingKindsComplete`,
@@ -1215,9 +1220,11 @@ fingerprint sequences in `directRawArtifactValidation`. The same
 generated path requires the candidate-map payload digest sequence to
 match the source raw-encoder program's payload digest sequence, exposing
 `rawEncoderPayloadDigestsRequired`, `rawEncoderPayloadDigestsComplete`,
-`rawEncoderPayloadDigestCount`,
-`sourceRawTextCandidatePayloadDigestsMatchRawEncoder`, and
-`rawEncoderPayloadDigestSequence`.
+	`rawEncoderPayloadDigestCount`,
+	`sourceRawTextCandidatePayloadDigestsMatchRawEncoder`, and
+	`rawEncoderPayloadDigestSequence`. It also recomputes each instruction
+	row's md5 digest from the carried `encoderPayload` object and blocks
+	`readyForDirectRawArtifact` unless every digest matches the payload body.
 It keeps `officialZkir: false` and
 `rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather
@@ -1281,12 +1288,13 @@ per-instruction payload digest chain across the raw-preview program,
 raw-encoder program, raw-text candidate source rows, and final
 raw-artifact instruction mappings, reporting per-stage
 expected/count/complete/sequence fields plus
-`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
-`directPayloadDigestsMatchPayloads`, and
-`directPayloadDigestIntegrity`. The raw-preview and raw-encoder rows
-still carry the structured `encoderPayload`, so the comparison recomputes
-those payload digests before trusting the digest-only raw-text and
-raw-artifact maps. The comparison now performs the same
+	`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
+	`directPayloadDigestsMatchPayloads`, and
+	`directPayloadDigestIntegrity`. The raw-preview and raw-encoder rows
+	still carry the structured `encoderPayload`, and the raw-text and
+	raw-artifact line mappings now preserve it as well, so the comparison
+	recomputes those payload digests across the full direct handoff chain.
+	The comparison now performs the same
 cross-stage check for `sourceInstructionRef` fingerprints and recomputes
 the authoritative expected sequence from the wire-program artifact's full
 `sourceInstruction` bodies. It reports per-stage

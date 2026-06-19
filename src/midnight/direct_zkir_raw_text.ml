@@ -139,6 +139,7 @@ let raw_text_candidate_instruction_map_row line row =
         Option.value
           (assoc "encoderPayloadDigestAlgorithm" row)
           ~default:`Null );
+      ("encoderPayload", Option.value (assoc "encoderPayload" row) ~default:`Null);
     ]
 
 let raw_text_candidate_line_mappings ~contract ~source_raw_encoder

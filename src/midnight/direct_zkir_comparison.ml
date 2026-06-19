@@ -729,9 +729,17 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
   let raw_encoder_payload_digests_match_payloads =
     payload_digests_match_payloads raw_encoder_payload_rows
   in
+  let raw_text_candidate_payload_digests_match_payloads =
+    payload_digests_match_payloads raw_text_candidate_payload_rows
+  in
+  let raw_artifact_payload_digests_match_payloads =
+    payload_digests_match_payloads raw_artifact_payload_rows
+  in
   let direct_payload_digests_match_payloads =
     raw_preview_payload_digests_match_payloads
     && raw_encoder_payload_digests_match_payloads
+    && raw_text_candidate_payload_digests_match_payloads
+    && raw_artifact_payload_digests_match_payloads
   in
   let direct_payload_digest_integrity =
     direct_payload_digests_complete && direct_payload_digests_match
@@ -952,6 +960,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
          `Int (List.length raw_text_candidate_payload_digest_sequence) );
        ( "rawTextCandidatePayloadDigestsComplete",
          `Bool raw_text_candidate_payload_digests_complete );
+       ( "rawTextCandidatePayloadDigestsMatchPayloads",
+         `Bool raw_text_candidate_payload_digests_match_payloads );
        ( "rawTextCandidatePayloadDigestSequence",
          payload_digest_sequence_json
            raw_text_candidate_payload_digest_sequence );
@@ -961,6 +971,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
          `Int (List.length raw_artifact_payload_digest_sequence) );
        ( "rawArtifactPayloadDigestsComplete",
          `Bool raw_artifact_payload_digests_complete );
+       ( "rawArtifactPayloadDigestsMatchPayloads",
+         `Bool raw_artifact_payload_digests_match_payloads );
        ( "rawArtifactPayloadDigestSequence",
          payload_digest_sequence_json raw_artifact_payload_digest_sequence );
        ( "directPayloadDigestsComplete",

@@ -219,6 +219,7 @@ let required_instruction_mapping_fields =
     "payloadSummary";
     "encoderPayloadDigest";
     "encoderPayloadDigestAlgorithm";
+    "encoderPayload";
   ]
 
 let missing_instruction_mapping_field_rows line_mappings =
@@ -308,6 +309,25 @@ let payload_digest_sequence_json pairs =
 
 let payload_digests_complete rows =
   rows <> [] && List.length (payload_digest_sequence rows) = List.length rows
+
+let payload_digest_matches_payload row =
+  match
+    ( assoc "encoderPayload" row,
+      assoc_string "encoderPayloadDigest" row,
+      assoc_string "encoderPayloadDigestAlgorithm" row )
+  with
+  | Some (`Assoc _ as payload), Some digest, Some algorithm
+    when digest <> "" && String.equal algorithm "md5" ->
+      String.equal
+        (Digest.string (Yojson.Safe.to_string payload) |> Digest.to_hex)
+        digest
+  | _ -> false
+
+let payload_digest_payload_match_rows rows =
+  List.filter payload_digest_matches_payload rows
+
+let payload_digests_match_payloads rows =
+  rows <> [] && List.for_all payload_digest_matches_payload rows
 
 let source_instruction_ref_fingerprint row =
   match assoc "sourceInstructionRef" row with
@@ -400,6 +420,12 @@ let raw_artifact_validation_json_with_handoff_refs
   let payload_digests_complete =
     payload_digests_complete instruction_mapping_rows
   in
+  let payload_digest_payload_match_rows =
+    payload_digest_payload_match_rows instruction_mapping_rows
+  in
+  let payload_digests_match_payloads =
+    payload_digests_match_payloads instruction_mapping_rows
+  in
   let raw_encoder_payload_digests_complete =
     (not require_raw_encoder_payload_digests)
     || raw_encoder_payload_digests <> []
@@ -438,6 +464,7 @@ let raw_artifact_validation_json_with_handoff_refs
          && line_mappings_cover_artifact && line_mapping_fields_complete
          && line_mapping_kinds_complete && instruction_mappings_complete
          && source_instruction_refs_complete && payload_digests_complete
+         && payload_digests_match_payloads
          && raw_encoder_payload_digests_complete
          && payload_digests_match_raw_encoder
          && wire_program_source_instruction_refs_complete
@@ -488,6 +515,10 @@ let raw_artifact_validation_json_with_handoff_refs
         `Int (List.length payload_digest_sequence) );
       ( "directRawArtifactPayloadDigestsComplete",
         `Bool payload_digests_complete );
+      ( "directRawArtifactPayloadDigestPayloadMatchCount",
+        `Int (List.length payload_digest_payload_match_rows) );
+      ( "directRawArtifactPayloadDigestsMatchPayloads",
+        `Bool payload_digests_match_payloads );
       ( "directRawArtifactPayloadDigestSequence",
         payload_digest_sequence_json payload_digest_sequence );
       ( "rawEncoderPayloadDigestsRequired",
@@ -644,6 +675,10 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
         `Int (List.length candidate_payload_digest_sequence) );
       ( "directRawArtifactPayloadDigestsComplete",
         `Bool (payload_digests_complete payload_rows) );
+      ( "directRawArtifactPayloadDigestPayloadMatchCount",
+        `Int (List.length (payload_digest_payload_match_rows payload_rows)) );
+      ( "directRawArtifactPayloadDigestsMatchPayloads",
+        `Bool (payload_digests_match_payloads payload_rows) );
       ( "directRawArtifactPayloadDigestSequence",
         payload_digest_sequence_json candidate_payload_digest_sequence );
       ( "sourceRawTextCandidateValidation",
@@ -755,11 +790,17 @@ let validation_json rows =
                  validation
            | None -> false)
   in
+  let payload_body_match_rows =
+    rows |> List.filter (bool_field "directRawArtifactPayloadDigestsMatchPayloads")
+  in
   let payload_digests_complete =
     rows <> [] && List.length payload_complete_rows = List.length rows
   in
   let payload_digests_match_raw_encoder =
     rows <> [] && List.length payload_match_rows = List.length rows
+  in
+  let payload_digests_match_payloads =
+    rows <> [] && List.length payload_body_match_rows = List.length rows
   in
   `Assoc
     [
@@ -775,6 +816,10 @@ let validation_json rows =
         `Int (List.length payload_complete_rows) );
       ( "directRawArtifactPayloadDigestsComplete",
         `Bool payload_digests_complete );
+      ( "directRawArtifactPayloadDigestPayloadMatchCircuitCount",
+        `Int (List.length payload_body_match_rows) );
+      ( "directRawArtifactPayloadDigestsMatchPayloads",
+        `Bool payload_digests_match_payloads );
       ( "directRawArtifactPayloadDigestRawEncoderMatchCircuitCount",
         `Int (List.length payload_match_rows) );
       ( "directRawArtifactPayloadDigestsMatchRawEncoder",
@@ -861,6 +906,14 @@ let raw_artifact_map_json ~source_raw_text ~source_boundary contract row =
       ( "directRawArtifactPayloadDigestsComplete",
         Option.value
           (assoc "directRawArtifactPayloadDigestsComplete" row)
+          ~default:(`Bool false) );
+      ( "directRawArtifactPayloadDigestPayloadMatchCount",
+        Option.value
+          (assoc "directRawArtifactPayloadDigestPayloadMatchCount" row)
+          ~default:(`Int 0) );
+      ( "directRawArtifactPayloadDigestsMatchPayloads",
+        Option.value
+          (assoc "directRawArtifactPayloadDigestsMatchPayloads" row)
           ~default:(`Bool false) );
       ( "directRawArtifactPayloadDigestSequence",
         Option.value

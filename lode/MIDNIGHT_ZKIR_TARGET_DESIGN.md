@@ -1750,8 +1750,9 @@ line per encoder row, preserving the sequence number, canonical encoder
 opcode, instruction ID, preview opcode, wire opcode, source preview
 line, input/output wire IDs, and the payload summary. The map sidecar
 uses `format: cabol-direct-zkir-raw-text-candidate-map` and maps each
-candidate line back to the raw-encoder row, source preview line, opcodes,
-wire IDs, and payload summary.
+	candidate line back to the raw-encoder row, source preview line, opcodes,
+	wire IDs, payload summary, payload digest metadata, and the structured
+	`encoderPayload` body.
 
 The top-level raw-text artifact records `format:
 cabol-direct-zkir-raw-text-candidate`, `artifactKind:
@@ -1822,9 +1823,13 @@ sidecars also carry `directRawArtifactPayloadDigestExpectedCount`,
 mappings' `encoderPayloadDigest` fields. The top-level
 `directRawArtifactValidation` aggregates those same counts across
 circuits with `directRawArtifactPayloadDigestExpectedCount`,
-`directRawArtifactPayloadDigestCount`,
-`directRawArtifactPayloadDigestCompleteCircuitCount`, and
-`directRawArtifactPayloadDigestsComplete`. Per-row validation requires the
+	`directRawArtifactPayloadDigestCount`,
+	`directRawArtifactPayloadDigestCompleteCircuitCount`, and
+	`directRawArtifactPayloadDigestsComplete`. It also aggregates
+	`directRawArtifactPayloadDigestPayloadMatchCircuitCount` and
+	`directRawArtifactPayloadDigestsMatchPayloads`, proving whether each
+	carried `encoderPayloadDigest` still matches the carried
+	`encoderPayload` body. Per-row validation requires the
 source raw text candidate to be ready, the copied artifact text to be
 non-empty, the copied artifact digest to match the source candidate
 digest, the source candidate map sidecar to be present, and the source
@@ -1836,9 +1841,10 @@ line count, the source line-mapping count, and
 `line` and `kind`, that the row kinds match the candidate text layout
 (`header`, `source-raw-encoder`, `contract`, `circuit`, `instruction`,
 `circuit-close`), and that instruction rows carry the required
-sequence, source-preview line, instruction ID, opcodes, input/output
-wire IDs, complete `sourceInstructionRef` metadata, payload summary,
-payload digest, and payload digest algorithm. A complete
+	sequence, source-preview line, instruction ID, opcodes, input/output
+	wire IDs, complete `sourceInstructionRef` metadata, payload summary,
+	payload digest, payload digest algorithm, and the structured
+	`encoderPayload` object. A complete
 `sourceInstructionRef` includes `sourceArtifact`,
 `sourceInstructionId`, `sourceInstructionDigest`, and
 `sourceInstructionDigestAlgorithm`.
@@ -1847,10 +1853,12 @@ Those checks are reported as
 `sourceRawTextCandidateLineMappingKindsComplete`,
 `sourceRawTextCandidateInstructionMappingsComplete`,
 `sourceRawTextCandidateSourceInstructionRefsComplete`, and detailed
-missing/mismatched row arrays. Missing source-instruction refs or
-payload digest rows now also block `readyForDirectRawArtifact` through
-the corresponding validation booleans. Generated raw-artifact rows must
-also compare the candidate-map `sourceInstructionRef` fingerprint
+	missing/mismatched row arrays. Missing source-instruction refs, payload
+	digest rows, payload objects, or payload objects whose recomputed md5
+	digest does not match `encoderPayloadDigest`, now also block
+	`readyForDirectRawArtifact` through the corresponding validation
+	booleans. Generated raw-artifact rows must also compare the
+	candidate-map `sourceInstructionRef` fingerprint
 sequence with the current wire-program `sourceInstruction` fingerprint
 sequence; stale or mismatched refs keep `readyForDirectRawArtifact:
 false` and are reported through
@@ -1941,14 +1949,15 @@ mappings. Per circuit this appears as
 `rawTextCandidatePayloadDigestCount`,
 `rawTextCandidatePayloadDigestsComplete`,
 `rawTextCandidatePayloadDigestSequence`,
-`rawArtifactPayloadDigestExpectedCount`, `rawArtifactPayloadDigestCount`,
-`rawArtifactPayloadDigestsComplete`, `rawArtifactPayloadDigestSequence`,
-`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
-`directPayloadDigestsMatchPayloads`, and `directPayloadDigestIntegrity`.
-The raw-preview and raw-encoder rows still carry structured
-`encoderPayload` objects, so the comparison recomputes their md5 digests
-from the payload object and requires them to match
-`encoderPayloadDigest` before later digest-only rows can be trusted. The
+	`rawArtifactPayloadDigestExpectedCount`, `rawArtifactPayloadDigestCount`,
+	`rawArtifactPayloadDigestsComplete`, `rawArtifactPayloadDigestSequence`,
+	`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
+	`directPayloadDigestsMatchPayloads`, and `directPayloadDigestIntegrity`.
+	The raw-preview and raw-encoder rows carry structured `encoderPayload`
+	objects, and the raw-text and raw-artifact line mappings now preserve
+	those bodies as well, so comparison recomputes md5 digests from payload
+	objects across the full direct handoff chain and requires them to match
+	`encoderPayloadDigest`. The
 same comparison row also checks the
 source-instruction reference fingerprints carried by those rows and
 recomputes the authoritative expected fingerprints from the wire-program
