@@ -4338,6 +4338,89 @@ END-THEOREM.
 END CONTRACT BLASTER-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-THEOREM-TEST.
 |}
 
+let bounded_inputs_at_script_hash_datum_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT MULTISIG-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 TREASURY-DATUM.
+   05 FILLER PIC X(1).
+01 TREASURY-REDEEMER.
+   05 EXPECTED-SIGNED-USERS USAGE DATA.
+01 TREASURY-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-SPEND-SEES-MULTISIG-SIGNERS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+           WITH DATUM-FIELD 3 EQUAL TO EXPECTED-SIGNED-USERS
+                OF TREASURY-REDEEMER
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-THEOREM-TEST.
+|}
+
+let bounded_inputs_at_script_hash_datum_field_dynamic_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-DYNAMIC-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT MULTISIG-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 TREASURY-DATUM.
+   05 FILLER PIC X(1).
+01 TREASURY-REDEEMER.
+   05 EXPECTED-SIGNED-USERS USAGE DATA.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 TREASURY-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-SPEND-SEES-DYNAMIC-MULTISIG-SIGNERS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT
+           WITH DATUM-FIELD 3 EQUAL TO EXPECTED-SIGNED-USERS
+                OF TREASURY-REDEEMER
+           COUNT EXPECTED-COUNT OF TREASURY-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-DYNAMIC-COUNT-THEOREM-TEST.
+|}
+
 let inputs_at_script_hash_datum_field_tag_literal_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-INPUTS-AT-SCRIPT-HASH-DATUM-FIELD-TAG-THEOREM-TEST.
@@ -7691,6 +7774,46 @@ THEOREM SPEND-SUCCESS-PRESERVES-POOL-DATUM-OWNER.
 END-THEOREM.
 
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-DATUM-FIELD-THEOREM-TEST.
+|}
+
+let bounded_outputs_at_script_datum_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-DATUM-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-OWNER PIC X(56) USAGE PKH.
+01 POOL-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-SPEND-PRESERVES-POOL-DATUM-OWNER.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF POOL-REDEEMER
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-DATUM-FIELD-THEOREM-TEST.
 |}
 
 let outputs_at_script_datum_from_replacing_contract = {|
@@ -17113,6 +17236,62 @@ let test_generated_inputs_at_script_hash_datum_field _ =
   assert_not_contains spec
     "opaque cabolInteger_expected_count_of_treasury_redeemer"
 
+let test_generated_bounded_inputs_at_script_hash_datum_field _ =
+  let program = parse bounded_inputs_at_script_hash_datum_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_inputs_at_script_hash_datum_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-INPUTS FIELD-INDEX 0 OCCURS 2 TIMES";
+  assert_contains spec
+    "def cabolDataTxOutInlineDatumFieldEquals";
+  assert_contains spec
+    "def cabolDataTxInResolvedInlineDatumFieldEquals";
+  assert_contains lean
+    "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains lean
+    "cabolDataTxInResolvedScriptHashMatches cabolScriptHash_multisig_script inputData2 && cabolDataTxInResolvedInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2";
+  assert_contains lean
+    "cabolDataTxInResolvedScriptHashMatches cabolScriptHash_multisig_script inputData1 && cabolDataTxInResolvedInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData1";
+  assert_contains lean
+    "if cabolDataTxInResolvedScriptHashMatches cabolScriptHash_multisig_script inputData2 && cabolDataTxInResolvedInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2 then True else False";
+  assert_not_contains lean
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount";
+  assert_not_contains lean
+    "then 1 else 0";
+  assert_not_contains spec
+    "opaque cabolData_expected_signed_users_of_treasury_redeemer"
+
+let test_generated_bounded_inputs_at_script_hash_datum_field_dynamic_count
+    _ =
+  let program =
+    parse bounded_inputs_at_script_hash_datum_field_dynamic_count_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_inputs_at_script_hash_datum_field_dynamic_count.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-INPUTS FIELD-INDEX 0 OCCURS 2 TIMES";
+  assert_contains lean
+    "cabolIntegerEquals ((match CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains lean
+    "if cabolDataTxInResolvedScriptHashMatches cabolScriptHash_multisig_script inputData2 && cabolDataTxInResolvedInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2 then 1 else 0";
+  assert_contains lean
+    ") (cabolInteger_expected_count_of_treasury_redeemer ctx)";
+  assert_not_contains lean
+    "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount";
+  assert_not_contains lean
+    "then True else"
+
 let test_generated_inputs_at_script_hash_datum_field_constr_tag_literal _ =
   let program = parse inputs_at_script_hash_datum_field_tag_literal_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -18730,6 +18909,35 @@ let test_generated_outputs_at_script_hash_datum_field_redeemer_value _ =
     "opaque cabolData_expected_owner_of_pool_redeemer";
   assert_not_contains spec
     "opaque cabolInteger_expected_count_of_pool_redeemer"
+
+let test_generated_bounded_outputs_at_script_hash_datum_field _ =
+  let program = parse bounded_outputs_at_script_datum_field_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_outputs_at_script_datum_field.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-OUTPUTS FIELD-INDEX 2 OCCURS 2 TIMES";
+  assert_contains spec
+    "def cabolDataTxOutInlineDatumFieldEquals";
+  assert_contains lean
+    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData2 && cabolDataTxOutInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2";
+  assert_contains lean
+    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData1 && cabolDataTxOutInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData1";
+  assert_contains lean
+    "if cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData2 && cabolDataTxOutInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2 then True else False";
+  assert_not_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount";
+  assert_not_contains lean
+    "then 1 else 0";
+  assert_not_contains spec
+    "opaque cabolData_expected_owner_of_pool_redeemer"
 
 let test_generated_outputs_at_script_hash_datum_from_replacing _ =
   let program = parse outputs_at_script_datum_from_replacing_contract in
@@ -21220,6 +21428,11 @@ let suite =
       test_generated_bounded_script_hash_counts;
     "generated_inputs_at_script_hash_datum_field" >::
       test_generated_inputs_at_script_hash_datum_field;
+    "generated_bounded_inputs_at_script_hash_datum_field" >::
+      test_generated_bounded_inputs_at_script_hash_datum_field;
+    "generated_bounded_inputs_at_script_hash_datum_field_dynamic_count"
+    >::
+      test_generated_bounded_inputs_at_script_hash_datum_field_dynamic_count;
     "generated_inputs_at_script_hash_datum_field_constr_tag_literal" >::
       test_generated_inputs_at_script_hash_datum_field_constr_tag_literal;
     "generated_inputs_at_script_hash_datum_from_replacing" >::
@@ -21389,6 +21602,8 @@ let suite =
       test_generator_rejects_reference_inputs_at_address_asset_integer_name_field;
     "generated_outputs_at_script_hash_datum_field_redeemer_value" >::
       test_generated_outputs_at_script_hash_datum_field_redeemer_value;
+    "generated_bounded_outputs_at_script_hash_datum_field" >::
+      test_generated_bounded_outputs_at_script_hash_datum_field;
     "generated_outputs_at_script_hash_datum_from_replacing" >::
       test_generated_outputs_at_script_hash_datum_from_replacing;
     "generator_rejects_outputs_at_script_hash_datum_from_unknown_field" >::

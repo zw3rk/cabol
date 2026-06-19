@@ -8365,6 +8365,28 @@ def cabolDataTxInResolvedScriptHashMatches (scriptHash : ScriptHash) : Data -> B
       | none => false
   | _ => false
 
+def cabolDataTxOutInlineDatumFieldEquals (idx : Nat) (expected : Data) : Data -> Bool
+  | Data.Constr _ fields =>
+      match fields[2]? with
+      | some (Data.Constr tag datumFields) =>
+          if tag = 2 then
+            match datumFields[0]? with
+            | some (Data.Constr _ innerFields) =>
+                match innerFields[idx]? with
+                | some value => value == expected
+                | none => false
+            | _ => false
+          else false
+      | _ => false
+  | _ => false
+
+def cabolDataTxInResolvedInlineDatumFieldEquals (idx : Nat) (expected : Data) : Data -> Bool
+  | Data.Constr _ fields =>
+      match fields[1]? with
+      | some output => cabolDataTxOutInlineDatumFieldEquals idx expected output
+      | none => false
+  | _ => false
+
 def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
@@ -9761,22 +9783,50 @@ let predicate_expr ~program = function
              expected)
   | BlasterInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
-      lean_count_expectation
-        (Printf.sprintf
-           "cabolInputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoInputs"
-           (lean_script_hash_operand program script_hash)
-           idx
-           (lean_data_operand expected))
-        count
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_data_operand expected in
+      (match inputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_count_expectation
+             ~head_prefix:"inputData"
+             ~tail_prefix:"inputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs"
+             ~limit
+             ~expectation:count
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxInResolvedScriptHashMatches %s %s && cabolDataTxInResolvedInlineDatumFieldEquals %d (%s) %s"
+                 script_hash_expr head idx expected_expr head)
+       | None ->
+           lean_count_expectation
+             (Printf.sprintf
+                "cabolInputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoInputs"
+                script_hash_expr idx expected_expr)
+             count)
   | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
-      lean_count_expectation
-        (Printf.sprintf
-           "cabolInputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
-           (lean_script_hash_operand program script_hash)
-           idx
-           (lean_data_operand expected))
-        count
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_data_operand expected in
+      (match reference_inputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_count_expectation
+             ~head_prefix:"referenceInputData"
+             ~tail_prefix:"referenceInputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoReferenceInputs"
+             ~limit
+             ~expectation:count
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxInResolvedScriptHashMatches %s %s && cabolDataTxInResolvedInlineDatumFieldEquals %d (%s) %s"
+                 script_hash_expr head idx expected_expr head)
+       | None ->
+           lean_count_expectation
+             (Printf.sprintf
+                "cabolInputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+                script_hash_expr idx expected_expr)
+             count)
   | BlasterInputsAtScriptHashDatumFieldCompareCount
       (script_hash, idx, op, expected, count) ->
       lean_count_expectation
@@ -9937,13 +9987,27 @@ let predicate_expr ~program = function
         count
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
-      lean_count_expectation
-        (Printf.sprintf
-           "cabolOutputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoOutputs"
-           (lean_script_hash_operand program script_hash)
-           idx
-           (lean_data_operand expected))
-        count
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_data_operand expected in
+      (match outputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_count_expectation
+             ~head_prefix:"outputData"
+             ~tail_prefix:"outputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+             ~limit
+             ~expectation:count
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxOutScriptHashMatches %s %s && cabolDataTxOutInlineDatumFieldEquals %d (%s) %s"
+                 script_hash_expr head idx expected_expr head)
+       | None ->
+           lean_count_expectation
+             (Printf.sprintf
+                "cabolOutputsAtScriptHashDatumFieldEqualsCount %s %d (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+                script_hash_expr idx expected_expr)
+             count)
   | BlasterOutputsAtScriptHashDatumFieldCompareCount
       (script_hash, idx, op, expected, count) ->
       lean_count_expectation

@@ -2723,6 +2723,26 @@ dependencies.
   `ctf-01-sell-nft` builds `CabolBlaster.Prepared`,
   `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
   `CabolBlaster.Diagnostics`; the theorem build reports `Valid`.
+  A 2026-06-19 follow-up closed the CTF 03 multisig-treasury
+  forged-multisig proof path by extending bounded theorem predicates
+  for `INPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD ... EQUAL TO ...`
+  and `OUTPUTS AT SCRIPT-HASH ... WITH DATUM-FIELD ... EQUAL TO ...`
+  to use finite serialized-Data scans whenever the contract declares
+  matching `FIELD-INDEX INPUTS/OUTPUTS OCCURS n TIMES` linkage
+  metadata. The same lowering is available for bounded
+  `REFERENCE-INPUTS` datum-field equality. This keeps bounded theorem
+  premises aligned with prepared validator shape; do not move these
+  bounded datum-field predicates back to recursive typed TxInfo helpers
+  without new proof evidence. CTF 03 now declares one input and one
+  output in its context shape, so its runtime datum reads, output
+  payment check, and source theorem predicates all use bounded scans.
+  Regenerating `ctf-03-multisig-treasury` records
+  `proofPreparation: phase=nonrecursive, recursiveUplc=False,
+  recursiveListWalker=False` with 36,809 UPLC text bytes, 469 manifest
+  lines, and 87 manifest-counted builtins. The focused strict Nix gate
+  builds `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+  build reports `Valid`.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
