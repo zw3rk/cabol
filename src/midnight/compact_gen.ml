@@ -282,6 +282,43 @@ let identifiers_in_compact compact =
   in
   loop [] 0
 
+let names_for_storage storage (ir : t) =
+  let names = Hashtbl.create 16 in
+  ir.declarations
+  |> List.iter (fun (decl : declaration) ->
+         if decl.storage = storage then Hashtbl.replace names decl.compact_name ());
+  names
+
+let expression_references_names names expr =
+  identifiers_in_compact expr.compact
+  |> List.exists (fun name -> Hashtbl.mem names name)
+
+let expression_is_pure ledger_names witness_names expr =
+  not
+    (expression_references_names ledger_names expr
+    || expression_references_names witness_names expr)
+
+let rec statement_is_pure ledger_names witness_names = function
+  | Assign { target; source; _ } ->
+      expression_is_pure ledger_names witness_names target
+      && expression_is_pure ledger_names witness_names source
+  | MapInsert _ -> false
+  | If { condition; then_body; else_body; _ } ->
+      expression_is_pure ledger_names witness_names condition
+      && List.for_all (statement_is_pure ledger_names witness_names) then_body
+      && List.for_all (statement_is_pure ledger_names witness_names) else_body
+  | HostCall _ -> false
+  | Display { message; _ } ->
+      expression_is_pure ledger_names witness_names message
+  | Return { value; _ } ->
+      expression_is_pure ledger_names witness_names value
+  | Reject _ | ExitCircuit _ -> true
+
+let circuit_is_pure ir circuit =
+  let ledger_names = names_for_storage Ledger ir in
+  let witness_names = names_for_storage Witness ir in
+  List.for_all (statement_is_pure ledger_names witness_names) circuit.body
+
 let type_annotation ir target =
   match find_decl_by_compact ir target with
   | Some d -> ": " ^ d.value_type.compact_type
@@ -430,8 +467,12 @@ let render_circuit (ir : t) (circuit : circuit) =
       (function ExitCircuit _ | Return _ -> true | _ -> false)
       circuit.body
   in
+  let circuit_keyword =
+    if circuit_is_pure ir circuit then "export pure circuit"
+    else "export circuit"
+  in
   line 0
-    (Printf.sprintf "export circuit %s(%s): %s {" circuit.compact_name args
+    (Printf.sprintf "%s %s(%s): %s {" circuit_keyword circuit.compact_name args
        circuit.return_type)
   ^ render_local_constants ir
   ^ body

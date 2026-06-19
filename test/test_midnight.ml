@@ -110,6 +110,22 @@ let write_text_file path content =
     ~finally:(fun () -> close_out_noerr oc)
     (fun () -> output_string oc content)
 
+let make_temp_dir prefix =
+  let base = Filename.get_temp_dir_name () in
+  let rec loop attempts =
+    let path =
+      Filename.concat base
+        (Printf.sprintf "%s_%d_%d_%d" prefix (Unix.getpid ()) attempts
+           (Random.bits ()))
+    in
+    try
+      Unix.mkdir path 0o755;
+      path
+    with
+    | Unix.Unix_error (Unix.EEXIST, _, _) -> loop (attempts + 1)
+  in
+  loop 0
+
 let parse_midnight_golden name source_file =
   let dir = midnight_golden_dir name in
   let source_path = Filename.concat dir source_file in
@@ -291,14 +307,13 @@ let test_midnight_bulletin_board_lowers _ =
   assert_contains "witness function" "witness get_local_witness(): Bytes<32>;" compact;
   assert_contains "persistent hash" "persistentHash<[Bytes<10>, Bytes<32>]>" compact;
   assert_contains "message disclosure" "current_message = disclose(passing_message);" compact;
-  assert_contains "auth reject" "BB-AUTH-001" compact
+  assert_contains "auth reject" "BB-AUTH-001" compact;
+  assert_not_contains "ledger/witness circuit is not marked pure"
+    "export pure circuit post_message" compact
 
 let test_midnight_artifacts_are_written _ =
   let program = parse_bulletin_board () in
-  let dir =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_test_" ^ string_of_int (Random.bits ()))
-  in
+  let dir = make_temp_dir "cabol_midnight_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
       ~output_dir:dir program
@@ -772,10 +787,7 @@ let test_midnight_artifacts_are_written _ =
 
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
-  let dir =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_map_manifest_" ^ string_of_int (Random.bits ()))
-  in
+  let dir = make_temp_dir "cabol_midnight_map_manifest" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
       ~output_dir:dir program
@@ -810,16 +822,17 @@ let test_midnight_manifest_records_map_boundary_metadata _ =
 
 let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   let program = parse_pure_hash_commitment () in
-  let dir =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_pure_direct_" ^ string_of_int (Random.bits ()))
-  in
+  let dir = make_temp_dir "cabol_midnight_pure_direct" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
       ~output_dir:dir program
   in
   assert_bool "pure direct eligibility manifest compile should not have errors"
     (not (Cabol_midnight.Backend.has_errors result));
+  let compact = read_file (Filename.concat dir "contract.compact") in
+  assert_contains "pure direct Compact circuit is marked pure"
+    "export pure circuit commit(passing_secret: Bytes<32>): Bytes<32> {"
+    compact;
   let manifest =
     read_file (Filename.concat dir "contract.midnight-artifacts.json")
   in
@@ -3084,12 +3097,7 @@ let test_midnight_direct_raw_artifact_rejects_malformed_instruction_mappings _ =
     {|"field": "payloadSummary"|} rendered
 
 let test_midnight_direct_comparison_requires_proof_keys_for_reference _ =
-  let root =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_proof_reference_"
-      ^ string_of_int (Random.bits ()))
-  in
-  Unix.mkdir root 0o755;
+  let root = make_temp_dir "cabol_midnight_proof_reference" in
   Unix.mkdir (Filename.concat root "zkir") 0o755;
   Unix.mkdir (Filename.concat root "keys") 0o755;
   write_text_file (Filename.concat root "zkir/commit.zkir") "fake-zkir\n";
@@ -3151,10 +3159,7 @@ let test_midnight_pure_hash_commitment_matches_golden _ =
 
 let test_midnight_configured_compact_toolchain_success_manifest _ =
   let program = parse_bulletin_board () in
-  let root =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_toolchain_test_" ^ string_of_int (Random.bits ()))
-  in
+  let root = make_temp_dir "cabol_midnight_toolchain_test" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
@@ -3277,11 +3282,7 @@ exit 0
 
 let test_midnight_pure_compact_toolchain_success_without_proof_artifacts _ =
   let program = parse_pure_hash_commitment () in
-  let root =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_toolchain_pure_"
-      ^ string_of_int (Random.bits ()))
-  in
+  let root = make_temp_dir "cabol_midnight_toolchain_pure" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
@@ -3378,9 +3379,7 @@ exit 0
 let test_midnight_pure_compact_toolchain_records_runtime_reference _ =
   let program = parse_pure_hash_commitment () in
   let root =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_toolchain_pure_runtime_reference_"
-      ^ string_of_int (Random.bits ()))
+    make_temp_dir "cabol_midnight_toolchain_pure_runtime_reference"
   in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
@@ -3635,11 +3634,7 @@ let test_midnight_input_adapter_checks_ledger_state_and_maps _ =
 
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
-  let root =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_toolchain_pure_missing_"
-      ^ string_of_int (Random.bits ()))
-  in
+  let root = make_temp_dir "cabol_midnight_toolchain_pure_missing" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
@@ -3678,10 +3673,7 @@ exit 0
 
 let test_midnight_compact_toolchain_requires_zkir_circuit_artifact _ =
   let program = parse_bulletin_board () in
-  let root =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_toolchain_bad_zkir_" ^ string_of_int (Random.bits ()))
-  in
+  let root = make_temp_dir "cabol_midnight_toolchain_bad_zkir" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
@@ -3745,11 +3737,7 @@ exit 0
 
 let test_midnight_compact_toolchain_requires_contract_info_metadata _ =
   let program = parse_bulletin_board () in
-  let root =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_toolchain_bad_metadata_"
-      ^ string_of_int (Random.bits ()))
-  in
+  let root = make_temp_dir "cabol_midnight_toolchain_bad_metadata" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
@@ -3801,11 +3789,7 @@ exit 0
 
 let test_midnight_compact_toolchain_rejects_empty_required_artifacts _ =
   let program = parse_bulletin_board () in
-  let root =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_toolchain_empty_artifacts_"
-      ^ string_of_int (Random.bits ()))
-  in
+  let root = make_temp_dir "cabol_midnight_toolchain_empty_artifacts" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
@@ -3869,11 +3853,7 @@ exit 0
 
 let test_midnight_compact_toolchain_success_without_artifacts_is_error _ =
   let program = parse_bulletin_board () in
-  let root =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_toolchain_missing_artifacts_"
-      ^ string_of_int (Random.bits ()))
-  in
+  let root = make_temp_dir "cabol_midnight_toolchain_missing_artifacts" in
   let tool = Filename.concat root "fake-compact" in
   let out_dir = Filename.concat root "out" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
@@ -3991,7 +3971,7 @@ END CONTRACT GOBACK-RETURNING.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "returning circuit type"
-    "export circuit run(): Uint<64> {" compact;
+    "export pure circuit run(): Uint<64> {" compact;
   assert_contains "returning value" "return result_value;" compact
 
 let test_midnight_goback_returning_mixed_exit_is_diagnostic _ =
@@ -5887,10 +5867,7 @@ let test_midnight_ir_errors_skip_toolchain _ =
   let program =
     parse_source ~filename:"missing_disclosure.cabol" missing_disclosure_source
   in
-  let dir =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_invalid_test_" ^ string_of_int (Random.bits ()))
-  in
+  let dir = make_temp_dir "cabol_midnight_invalid_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
       ~output_dir:dir program
@@ -5951,10 +5928,7 @@ let test_midnight_backend_includes_frontend_validation_errors _ =
     parse_source ~filename:"undeclared_entry_arg.cabol"
       undeclared_entry_arg_source
   in
-  let dir =
-    Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_frontend_invalid_test_" ^ string_of_int (Random.bits ()))
-  in
+  let dir = make_temp_dir "cabol_midnight_frontend_invalid_test" in
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
       ~output_dir:dir program
@@ -9483,7 +9457,7 @@ END CONTRACT GOBACK-RETURNING-DYNAMIC-ARRAY-STATIC-VALUES.
     (ir.diagnostics = []);
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "dynamic OCCURS returning circuit type"
-    "export circuit run(input_idx: Uint<64>): Uint<64> {" compact;
+    "export pure circuit run(input_idx: Uint<64>): Uint<64> {" compact;
   assert_contains "dynamic OCCURS returning has range guard"
     "if ((input_idx < 1 || input_idx > 3)) {" compact;
   assert_contains "dynamic OCCURS returning uses conditional value"

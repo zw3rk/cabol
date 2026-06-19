@@ -598,6 +598,11 @@ successful, or failed. The current digest algorithm is `md5` from
 OCaml's standard `Digest` module; CABOL treats it as a reproducibility
 fingerprint for stale-output detection, not as cryptographic artifact
 attestation.
+Generated Compact now marks circuits with no ledger-state reference,
+ledger write, map insert, witness callback, or witness-storage reference
+as `export pure circuit`, matching the Compact purity surface used by
+managed TypeScript artifacts. Ledger/witness/disclosure circuits such as
+the bulletin board remain ordinary `export circuit` declarations.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, and comparison JSON artifacts with the same

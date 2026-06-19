@@ -2368,7 +2368,10 @@ constructor state. It covers:
 
 This fixture is the first direct comparison target for a later raw-ZKIR
 emitter because its circuit behavior is deterministic and does not
-depend on ledger state encoding or Compact-managed witness plumbing. Its
+depend on ledger state encoding or Compact-managed witness plumbing. The
+generated Compact source marks this circuit as `export pure circuit`,
+while ledger/witness/disclosure circuits remain plain `export circuit`.
+Its
 artifact manifest now marks the `commit` circuit as eligible under
 `directZkirEligibility`, while still reporting
 `directEmitterAvailable: false`. The companion direct-ZKIR artifacts
