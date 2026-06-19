@@ -233,6 +233,12 @@ build_smoke \
   "$TMPDIR/blaster-slice-bytestring-function-smoke"
 
 build_smoke \
+  "bitwise-bytestring-function" \
+  "$REPO_ROOT/test/contracts/blaster_bitwise_bytestring_function_theorem_test.cabol" \
+  "blaster_bitwise_bytestring_function_theorem_test" \
+  "$TMPDIR/blaster-bitwise-bytestring-function-smoke"
+
+build_smoke \
   "function-datum-hash" \
   "$REPO_ROOT/test/contracts/blaster_function_datum_hash_theorem_test.cabol" \
   "blaster_function_datum_hash_theorem_test" \

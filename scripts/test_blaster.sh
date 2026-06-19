@@ -17282,9 +17282,13 @@ run_lake_project_targets "$slice_bytestring_function_project" CabolBlaster.Spec 
 
 echo -e "${GREEN}✓ Blaster Lake slice-bytestring-function spec/obligations build${NC}"
 
-run_lake_project_targets "$bitwise_bytestring_function_project" CabolBlaster.Spec CabolBlaster.Obligations
+run_lake_project_targets "$bitwise_bytestring_function_project" \
+  CabolBlaster.Prepared \
+  CabolBlaster.Obligations \
+  CabolBlaster.Theorems \
+  CabolBlaster.Diagnostics
 
-echo -e "${GREEN}✓ Blaster Lake bitwise-bytestring-function spec/obligations build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bitwise-bytestring-function proof build${NC}"
 
 run_lake_project_targets "$bool_function_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 

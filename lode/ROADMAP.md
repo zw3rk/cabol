@@ -834,23 +834,15 @@ slice-bytestring fixture is also in the strict smoke list and reaches
 Blaster `Valid` for the same four generated modules, covering
 `FUNCTION SLICE-BYTESTRING(...)` as a byte-producing theorem operand in
 script-hash and signer predicate-implies-accepts obligations. The
-bitwise-bytestring fixture now uses the same predicate-implies-accepts
-source shape and keeps generated Lean, manifest, and Spec/Obligations
-coverage for `FUNCTION AND-BYTESTRING(...)`,
-`FUNCTION OR-BYTESTRING(...)`, `FUNCTION XOR-BYTESTRING(...)`,
-`FUNCTION COMPLEMENT-BYTESTRING(...)`, `FUNCTION SHIFT-BYTESTRING(...)`,
-`FUNCTION ROTATE-BYTESTRING(...)`, and
-`FUNCTION WRITE-BIT-BYTESTRING(...)`; a 2026-06-19 focused strict proof
-probe built `CabolBlaster.Spec`, `CabolBlaster.Prepared`, and
-`CabolBlaster.Obligations` but remained in `CabolBlaster.Theorems` for
-several minutes, so keep it out of strict smoke until that theorem
-shape is reduced or Blaster handles it faster. A narrower 2026-06-19
-probe using only `FUNCTION COMPLEMENT-BYTESTRING(...)` as a signer
-antecedent also built `CabolBlaster.Spec`, `CabolBlaster.Prepared`, and
-`CabolBlaster.Obligations` but remained in `CabolBlaster.Theorems`, so
-byte-producing bitwise theorem operands should stay at generated
-artifact / obligations coverage until the Blaster theorem path for
-that helper family is reduced. The
+bitwise-bytestring fixture is also in the strict smoke list and reaches
+Blaster `Valid` for the same four generated modules, covering
+`FUNCTION AND-BYTESTRING(...)`, `FUNCTION OR-BYTESTRING(...)`,
+`FUNCTION XOR-BYTESTRING(...)`, `FUNCTION COMPLEMENT-BYTESTRING(...)`,
+`FUNCTION SHIFT-BYTESTRING(...)`, `FUNCTION ROTATE-BYTESTRING(...)`,
+and `FUNCTION WRITE-BIT-BYTESTRING(...)`. Earlier 2026-06-19 probes
+stalled in `CabolBlaster.Theorems` while those complex predicate facts
+remained in the proof context; after the unconditional-accept
+projection-clearing cleanup, the strict proof closes quickly. The
 length-bytestring fixture is also in the strict smoke list and reaches
 Blaster `Valid` for the same four generated modules, covering
 `FUNCTION LENGTH-BYTESTRING(...)` as an integer-valued theorem operand
