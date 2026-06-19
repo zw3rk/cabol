@@ -5027,7 +5027,9 @@ let rec function_argument_script_hash_placeholders operands =
 
 let add_function_argument_placeholders
     (pkhs, bytes, token_names, ints, utxos, scripts, datas) =
-  let operands = pkhs @ bytes @ token_names @ ints @ scripts @ datas in
+  let operands =
+    pkhs @ bytes @ token_names @ ints @ utxos @ scripts @ datas
+  in
   let function_bytes, function_ints, function_datas =
     function_argument_placeholders operands
   in
@@ -7000,6 +7002,10 @@ let validate_utxo_operand program theorem operand =
   match selected_utxo_operand_name program operand with
   | Some _ -> ()
   | None ->
+      match operand with
+      | OpFunctionCall _ ->
+          validate_raw_data_operand program theorem operand
+      | _ ->
       (match validate_theorem_field_for_operand program theorem operand with
        | Some { theorem_field_kind = Some LeanTxOutRef; _ } -> ()
        | Some { theorem_field_kind; _ } ->
@@ -8008,6 +8014,13 @@ let spec_source ~program =
     |> List.filter (fun operand ->
          Option.is_none (selected_utxo_operand_name program operand))
     |> List.map (fun operand ->
+         match operand with
+         | OpFunctionCall (name, args) ->
+             Printf.sprintf
+               "def %s (ctx : ScriptContext) : TxOutRef :=\n  match cabolTxOutRefFromData (%s) with\n  | some value => value\n  | none => { txOutRefId := \"\", txOutRefIdx := 0 }"
+               (placeholder_utxo_operand_name operand)
+               (lean_data_function_expr program name args)
+         | _ ->
          match theorem_field_for_operand program operand with
          | Some {
              theorem_field_source;
@@ -8045,11 +8058,11 @@ let spec_source ~program =
       filter_integer_dependent_token_name_decls;
       filter_raw_data_function_decls; selected_reference_input_decls;
       data_decls; bytes_decls; pkh_decls; token_name_decls;
-      script_hash_decls; datum_hash_decls; selected_utxo_decls; utxo_decls;
+      script_hash_decls; datum_hash_decls; selected_utxo_decls;
       early_int_decls; integer_dependent_bytes_decls;
       integer_dependent_pkh_decls; integer_dependent_token_name_decls;
       integer_dependent_script_hash_decls; integer_dependent_datum_hash_decls;
-      late_int_decls; raw_data_function_decls ]
+      late_int_decls; raw_data_function_decls; utxo_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in

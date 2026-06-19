@@ -143,7 +143,9 @@ This document summarizes the extended CABOL syntax features that have been imple
   with UPLC artifacts, generated `Spec.lean`, and generated
   `Theorems.lean`; theorem predicates can use COBOL `OF`
   qualification to disambiguate datum/redeemer fields and can state
-  validity-window lower and upper bounds, selected UTxO membership,
+  validity-window lower and upper bounds, selected UTxO membership
+  and function-derived `TxOutRef` operands such as
+  `CURRENT-SPENDING-UTXO IS FUNCTION CONSTR-DATA(...)`,
   current-policy mint assertions such as `MINT CONTAINING ASSET
   CURRENT-POLICY-ID "POOL" TOTAL-QUANTITY 1` and
   `MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT AT LEAST 1`,

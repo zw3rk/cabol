@@ -326,7 +326,10 @@ WITH LOVELACE AT LEAST ... COUNT ...` and
 `REFERENCE-INPUTS AT SCRIPT-HASH ... WITH LOVELACE TOTAL-QUANTITY ...`,
 over resolved `txInfoReferenceInputs`.
 Spending predicates can also assert `CURRENT-SPENDING-UTXO IS ...`
-against the same selected or decoder-backed `TxOutRef` operands.
+against the same selected or decoder-backed `TxOutRef` operands, and
+against Data-producing theorem `FUNCTION` operands decoded through
+`cabolTxOutRefFromData` (for example, a `CONSTR-DATA` wrapping tx-id
+bytes and an output index).
 Input predicates can assert `INPUTS AT SCRIPT-HASH ... COUNT ...`
 against `txInfoInputs`, with selected `SCRIPT-HASH` constants or
 decoder-backed datum/redeemer bytes fields for the script hash. They
@@ -1313,9 +1316,12 @@ comparisons, unwrapping the preamble-bound `Data.B` value before
 validator-backed predicate proof target: the spending validator binds
 `CURRENT-SPENDING-UTXO` from the V3 `SpendingScript` preamble, accepts
 only when it equals selected UTxO `EXPECTED-UTXO`, states
-`CURRENT-SPENDING-UTXO IS EXPECTED-UTXO THEN SCRIPT ACCEPTS`, and
-reaches Blaster `Valid` under Lake. This adds strict proof coverage
-for current-spending-UTxO acceptance from selected-UTxO assumptions.
+`CURRENT-SPENDING-UTXO IS EXPECTED-UTXO THEN SCRIPT ACCEPTS`, and also
+states the equivalent function-derived form using
+`CURRENT-SPENDING-UTXO IS FUNCTION CONSTR-DATA(...) THEN SCRIPT
+ACCEPTS`. Both reach Blaster `Valid` under Lake. This adds strict
+proof coverage for current-spending-UTxO acceptance from selected-UTxO
+and Data-function-derived `TxOutRef` assumptions.
 `blaster_current_datum_accepts_theorem_test` is the forty-fifth strict
 validator-backed predicate proof target: the spending validator compares
 the whole raw datum and redeemer via `CALL "data-equals"`, states
@@ -2201,7 +2207,10 @@ Evidence recorded 2026-06-08: the same focused command with
 `BLASTER_SMOKE_CASES=spending-utxo-accepts` built all four generated
 Lean modules for `blaster_spending_utxo_accepts_theorem_test`; the
 theorem build reported `✅ Valid` for the current-spending-UTxO
-acceptance theorem.
+acceptance theorem. Evidence extended 2026-06-19: the same selector
+also proves the function-derived `TxOutRef` theorem that constructs the
+expected reference through `CONSTR-DATA` / `LIST-DATA` / `B-DATA` /
+`I-DATA`.
 Evidence recorded 2026-06-07: the same focused command with
 `BLASTER_SMOKE_CASES=cert-index-accepts` built all four generated Lean
 modules for `blaster_cert_index_accepts_theorem_test`; the theorem
@@ -2911,7 +2920,8 @@ dependencies.
   TOTAL-QUANTITY ...` over resolved reference inputs, reusing selected
   script-hash constants and decoder-backed datum/redeemer operands.
   Spending theorems can assert `CURRENT-SPENDING-UTXO IS ...` against
-  the same `TxOutRef` operand forms.
+  the same `TxOutRef` operand forms, including Data-producing
+  theorem `FUNCTION` operands decoded with `cabolTxOutRefFromData`.
   Output-count theorems can assert
   `OUTPUTS AT SCRIPT-HASH ... COUNT ...` with selected script-hash
   constants or decoder-backed

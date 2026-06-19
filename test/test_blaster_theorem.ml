@@ -6017,6 +6017,48 @@ END-THEOREM.
 END CONTRACT BLASTER-SPENDING-UTXO-SELECTED-THEOREM-TEST.
 |}
 
+let spending_current_utxo_function_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPENDING-UTXO-FUNCTION-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-TX-ID ASSIGN TO
+        POLICY-ID "111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-FUNCTION-UTXO.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-SPENDING-UTXO IS
+           FUNCTION CONSTR-DATA(
+              0,
+              FUNCTION LIST-DATA(
+                 FUNCTION B-DATA(EXPECTED-TX-ID),
+                 FUNCTION I-DATA(1))).
+END-THEOREM.
+
+END CONTRACT BLASTER-SPENDING-UTXO-FUNCTION-THEOREM-TEST.
+|}
+
 let spending_current_utxo_bad_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-SPENDING-UTXO-BAD-FIELD-THEOREM-TEST.
@@ -6048,6 +6090,39 @@ THEOREM SPEND-SUCCESS-USES-BAD-UTXO.
 END-THEOREM.
 
 END CONTRACT BLASTER-SPENDING-UTXO-BAD-FIELD-THEOREM-TEST.
+|}
+
+let spending_current_utxo_bad_function_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPENDING-UTXO-BAD-FUNCTION-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-BAD-FUNCTION-UTXO.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN CURRENT-SPENDING-UTXO IS FUNCTION NOT-A-BUILTIN(SPEND-REDEEMER).
+END-THEOREM.
+
+END CONTRACT BLASTER-SPENDING-UTXO-BAD-FUNCTION-THEOREM-TEST.
 |}
 
 let outputs_at_script_selected_contract = {|
@@ -17757,10 +17832,49 @@ let test_generated_current_spending_utxo_selected_binding _ =
     "cabolCurrentSpendingUtxoIs cabolUtxoRef_expected_utxo ctx";
   assert_not_contains spec "opaque cabolUtxoRef_expected_utxo"
 
+let test_generated_current_spending_utxo_function_operand _ =
+  let program = parse spending_current_utxo_function_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_spending_utxo_function.single-cbor.hex"
+  in
+  assert_contains rendered
+    "CURRENT-SPENDING-UTXO IS FUNCTION CONSTR-DATA(0, FUNCTION LIST-DATA(FUNCTION B-DATA(EXPECTED-TX-ID), FUNCTION I-DATA(1)))";
+  assert_contains spec
+    "def cabolUtxoRef_function_constr_data_0__function_list_data_function_b_data_expected_tx_id___function_i_data_1___ (ctx : ScriptContext) : TxOutRef :=";
+  assert_contains spec
+    "match cabolTxOutRefFromData (Data.Constr (0) (cabolDataListFields (cabolData_function_list_data_function_b_data_expected_tx_id___function_i_data_1__ ctx))) with";
+  assert_contains spec
+    "def cabolData_function_list_data_function_b_data_expected_tx_id___function_i_data_1__ (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "Data.List [cabolData_function_b_data_expected_tx_id_ ctx, cabolData_function_i_data_1_ ctx]";
+  assert_contains spec
+    "def cabolData_function_b_data_expected_tx_id_ (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "Data.B (cabolBytes_expected_tx_id ctx)";
+  assert_contains spec
+    "def cabolData_function_i_data_1_ (ctx : ScriptContext) : Data :=";
+  assert_contains spec "Data.I (1)";
+  assert_contains spec
+    "def cabolBytes_expected_tx_id (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains lean
+    "cabolCurrentSpendingUtxoIs (cabolUtxoRef_function_constr_data_0__function_list_data_function_b_data_expected_tx_id___function_i_data_1___ ctx) ctx";
+  assert_not_contains spec
+    "opaque cabolUtxoRef_function_constr_data_0__function_list_data_function_b_data_expected_tx_id___function_i_data_1___"
+
 let test_generator_rejects_current_spending_utxo_bytes_field _ =
   let program = parse spending_current_utxo_bad_field_contract in
   assert_failure_contains
     "Blaster theorem field EXPECTED-UTXO OF SPEND-REDEEMER is used as TxOutRef, but field is bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_current_spending_utxo_bad_function _ =
+  let program = parse spending_current_utxo_bad_function_contract in
+  assert_failure_contains
+    "Blaster theorem SPEND-SUCCESS-USES-BAD-FUNCTION-UTXO: operand FUNCTION NOT-A-BUILTIN(SPEND-REDEEMER) is used as Data, but FUNCTION NOT-A-BUILTIN is not yet supported by Blaster theorem lowering"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_outputs_at_script_hash_selected_binding _ =
@@ -21128,8 +21242,12 @@ let suite =
       test_generated_spec_lowers_current_spending_utxo_field;
     "generated_current_spending_utxo_selected_binding" >::
       test_generated_current_spending_utxo_selected_binding;
+    "generated_current_spending_utxo_function_operand" >::
+      test_generated_current_spending_utxo_function_operand;
     "generator_rejects_current_spending_utxo_bytes_field" >::
       test_generator_rejects_current_spending_utxo_bytes_field;
+    "generator_rejects_current_spending_utxo_bad_function" >::
+      test_generator_rejects_current_spending_utxo_bad_function;
     "generated_outputs_at_script_hash_selected_binding" >::
       test_generated_outputs_at_script_hash_selected_binding;
     "generated_outputs_at_script_hash_redeemer_field" >::
