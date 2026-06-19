@@ -376,11 +376,15 @@ let operation_id ctx =
   ctx.next_op_id <- ctx.next_op_id + 1;
   id
 
-let operation_graph_fields ?(reads = []) ?(writes = []) ctx =
+let operation_graph_fields ?(reads = []) ?(writes = []) ?(value_reads = [])
+    ctx =
   [
     ("id", `String (operation_id ctx));
     ("reads", string_list_json reads);
     ("writes", string_list_json writes);
+    ("expressionReads", string_list_json reads);
+    ("valueReads", string_list_json value_reads);
+    ("valueWrites", string_list_json writes);
   ]
 
 let declaration_ref_json (decl : declaration) =
@@ -400,8 +404,10 @@ let target_type_json ir target =
 let rec operation_json ctx = function
   | Assign { target; source; disclosure; _ } ->
       let source_id = expression_id ctx source in
+      let value_reads = dependencies_for_expr ctx.known_names source in
       `Assoc
-        (operation_graph_fields ~reads:[ source_id ] ~writes:[ target.compact ] ctx
+        (operation_graph_fields ~reads:[ source_id ]
+           ~writes:[ target.compact ] ~value_reads ctx
         @ [
             ("op", `String "assign");
             ("target", `String target.compact);
@@ -412,8 +418,9 @@ let rec operation_json ctx = function
           ])
   | If { condition; then_body; else_body; _ } ->
       let condition_id = expression_id ctx condition in
+      let value_reads = dependencies_for_expr ctx.known_names condition in
       `Assoc
-        (operation_graph_fields ~reads:[ condition_id ] ctx
+        (operation_graph_fields ~reads:[ condition_id ] ~value_reads ctx
         @ [
             ("op", `String "if");
             ("condition", expression_json ctx condition);
@@ -422,8 +429,9 @@ let rec operation_json ctx = function
           ])
   | Return { value; value_type; _ } ->
       let value_id = expression_id ctx value in
+      let value_reads = dependencies_for_expr ctx.known_names value in
       `Assoc
-        (operation_graph_fields ~reads:[ value_id ] ctx
+        (operation_graph_fields ~reads:[ value_id ] ~value_reads ctx
         @ [
             ("op", `String "return");
             ("value", expression_json ctx value);

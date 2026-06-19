@@ -160,6 +160,13 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_plan {|"reads": [ "expr-0001" ]|});
     assert_bool "assign operation exposes write edge"
       (contains direct_zkir_plan {|"writes": [ "derived_key" ]|});
+    assert_bool "assign operation exposes expression read edge"
+      (contains direct_zkir_plan {|"expressionReads": [ "expr-0001" ]|});
+    assert_bool "assign operation exposes value read edge"
+      (contains direct_zkir_plan
+         {|"valueReads": [ "domain_separator", "passing_secret" ]|});
+    assert_bool "assign operation exposes value write edge"
+      (contains direct_zkir_plan {|"valueWrites": [ "derived_key" ]|});
     assert_bool "hash operation has stable expression id"
       (contains direct_zkir_plan {|"id": "expr-0001"|});
     assert_bool "persistent hash node is exposed"
@@ -172,7 +179,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "return expression has stable id"
       (contains direct_zkir_plan {|"id": "expr-0004"|});
     assert_bool "return operation has stable id"
-      (contains direct_zkir_plan {|"id": "op-0002"|})
+      (contains direct_zkir_plan {|"id": "op-0002"|});
+    assert_bool "return operation exposes value read edge"
+      (contains direct_zkir_plan {|"valueReads": [ "derived_key" ]|})
   | Error _ -> assert_failure "expected pure Midnight preview Ok"
 
 let cardano_rejected_by_midnight_preview _ =

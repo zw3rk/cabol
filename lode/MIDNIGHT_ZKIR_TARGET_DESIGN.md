@@ -1437,7 +1437,11 @@ dependencies, a per-circuit `expressions` table with stable expression
 IDs, and a structured expression `node` beside each expression string.
 Operations retain inline expression JSON and also reuse the same stable
 IDs, so a later emitter can either walk operations directly or traverse
-the expression table first. The first structured expression node set covers
+the expression table first. To avoid forcing future raw-ZKIR code to
+infer data flow from Compact syntax, operations also carry explicit
+`expressionReads`, `valueReads`, and `valueWrites`: expression reads
+name expression IDs, while value reads/writes name Compact value
+bindings. The first structured expression node set covers
 references, boolean / unsigned integer / byte literals, and
 `persistent-hash` nodes with explicit result type, type arguments,
 argument expressions, and dependencies. It also records skipped

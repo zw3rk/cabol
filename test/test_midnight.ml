@@ -479,6 +479,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"reads": [ "expr-0001" ]|} direct_plan;
   assert_contains "direct plan records assign write edge"
     {|"writes": [ "derived_key" ]|} direct_plan;
+  assert_contains "direct plan records assign expression read edge"
+    {|"expressionReads": [ "expr-0001" ]|} direct_plan;
+  assert_contains "direct plan records assign value read edge"
+    {|"valueReads": [ "domain_separator", "passing_secret" ]|} direct_plan;
+  assert_contains "direct plan records assign value write edge"
+    {|"valueWrites": [ "derived_key" ]|} direct_plan;
   assert_contains "direct plan records expression table"
     {|"expressions": [|} direct_plan;
   assert_contains "direct plan records stable first expression id"
@@ -505,6 +511,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"id": "op-0002"|} direct_plan;
   assert_contains "direct plan records return read edge"
     {|"reads": [ "expr-0004" ]|} direct_plan;
+  assert_contains "direct plan records return value read edge"
+    {|"valueReads": [ "derived_key" ]|} direct_plan;
   assert_contains "direct plan records stable return expression id"
     {|"id": "expr-0004"|} direct_plan;
   assert_contains "direct plan records return value"
