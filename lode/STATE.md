@@ -96,6 +96,18 @@ linkage field codegen retains intermediate group positions for
 promote `cabolIntegerEquals` source hypotheses to equality facts before
 invoking Blaster.
 
+2026-06-20 — CTF-06 tipjar-v2 token-bloat transcription now generates a
+nonrecursive Blaster project profile for the bounded exploit shape:
+64,527 UPLC bytes, 801 UPLC lines, and 141 manifest-counted builtins.
+Runtime script-hash native-asset sums can use declared input/output
+`Value` map bounds, Blaster script-hash native-asset total predicates
+lower to bounded serialized `TxOut`/`Data.Map` scans, and continuing
+output `HAS-VALUE` checks read output `n` directly after `AT
+SCRIPT-HASH` instead of aggregating every output at that script again.
+The focused Nix CTF obligations gate builds `CabolBlaster.Spec` and
+`CabolBlaster.Obligations`; the full strict gate still stalls in
+`CabolBlaster.Prepared`, so CTF-06 is not yet marked strict `Valid`.
+
 High-level: as of the snapshot above the corpus compiles end-to-end, all
 six V3 script purposes are wired, Map/Constr/Data-destructuring language
 support has shipped, and the Blaster `VERIFICATION DIVISION` theorem

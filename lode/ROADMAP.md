@@ -2822,6 +2822,35 @@ dependencies.
   built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
   `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
   build reported `✅ Valid` with a nonrecursive profile.
+  A 2026-06-20 CTF-06 tipjar-v2 pass added bounded script-hash
+  native-asset support without reopening theorem syntax. Runtime
+  `sum-input-value-at-script` / `sum-output-value-at-script` now finite
+  scan declared `FIELD-INDEX INPUTS/OUTPUTS OCCURS n TIMES` lists and
+  use declared `SCR-INPUT-VALUE-*` / `SCR-OUTPUT-VALUE-*` map bounds for
+  non-ADA assets; missing value-map bounds retain the recursive map
+  walker fallback. Generated Blaster
+  `INPUTS/OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET ... TOTAL-QUANTITY
+  ...` predicates likewise use bounded serialized `TxInInfo`/`TxOut`
+  `Data.Map` scans when both the outer list and nested value map bounds
+  are present. `ASSERT CONTINUING OUTPUT n ... HAS-VALUE ...` now reads
+  output `n` directly after the `AT SCRIPT-HASH` check instead of
+  aggregating every output at the script again, matching the syntax and
+  avoiding duplicated output scans. The CTF-06 fixture declares the
+  exploit shape as one script input, one script output, one input policy
+  with one token, and two output policies with one token each; redundant
+  value/count clauses were removed from the final continuation assertion
+  because the procedure already checks those values before the datum
+  assertion. Regenerating `ctf-06-tipjar-v2` at `-O 3` now records
+  `proofPreparation: phase=nonrecursive, recursiveUplc=False,
+  recursiveListWalker=False` with 64,527 UPLC text bytes, 801 manifest
+  lines, and 141 manifest-counted builtins. Verified 2026-06-20:
+  direct Nix-backed
+  `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
+  builds both targets for CTF-06. A full strict Nix run still remained
+  in `CabolBlaster.Prepared` after about six minutes with the same
+  nonrecursive profile, so CTF-06's remaining blocker is Blaster proof
+  preparation for this validator size, not missing theorem syntax,
+  missing value-map lowering, or a recursive UPLC list walker.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its

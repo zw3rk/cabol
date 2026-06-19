@@ -507,24 +507,19 @@ let transform_assert ctx atype =
               next
         | ContinuingValue (policy, name, expected) ->
             let lookup =
-              match
-                ( is_empty_literal_operand policy,
-                  is_empty_literal_operand name,
-                  Transform_v3_helpers.txinfo_occurs_bound
-                    ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.outputs
-                )
-              with
-              | true, true, Some limit ->
-                  Transform_v3_helpers
-                    .bounded_sum_output_lovelace_at_script_lookup ctx
-                    ~hash_data_term:script_hash_term limit
-              | _ ->
-                  Transform_v3_helpers.sum_output_value_at_script_lookup ctx
-                    ~hash_data_term:script_hash_term
-                    ~policy_data_term:
-                      (Transform_expr.lift_operand_to_data ctx policy)
-                    ~name_data_term:
-                      (Transform_expr.lift_operand_to_data ctx name)
+              if
+                is_empty_literal_operand policy
+                && is_empty_literal_operand name
+              then
+                Transform_v3_helpers.output_lovelace_value_at_index_lookup
+                  ctx n
+              else
+                Transform_v3_helpers.output_asset_value_at_index_lookup
+                  ctx n
+                  ~policy_data_term:
+                    (Transform_expr.lift_operand_to_data ctx policy)
+                  ~name_data_term:
+                    (Transform_expr.lift_operand_to_data ctx name)
             in
             compare_int
               lookup

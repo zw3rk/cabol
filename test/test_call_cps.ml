@@ -1609,6 +1609,140 @@ END CONTRACT test-unbounded-script-lovelace-sums.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_script_asset_sums_use_bounded_value_maps_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-script-asset-sums.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-FUNCTION-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-FUNCTION-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        CALL "sum-output-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        MOVE FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(
+             POOL-SCRIPT,
+             EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+             EXPECTED-ASSET-NAME OF SPEND-REDEEMER)
+             TO WS-FUNCTION-INPUT-ASSET.
+        MOVE FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(
+             POOL-SCRIPT,
+             EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+             EXPECTED-ASSET-NAME OF SPEND-REDEEMER)
+             TO WS-FUNCTION-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-bounded-script-asset-sums.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_script_asset_sums.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded script asset sums should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded script asset sums should null-check declared slots"
+        (count_primop Cps_ast.PNullList cps.body >= 4);
+      assert_bool
+        "bounded script asset sums should compare script hashes and asset keys"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded script asset sums should decode nested value maps"
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_bool
+        "bounded script asset sums should add matching quantities"
+        (contains_primop Cps_ast.PAdd cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_script_asset_sums_without_value_bounds_keep_value_walkers_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-script-asset-sums-missing-value-bounds.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        CALL "sum-output-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-script-asset-sums-missing-value-bounds.
+|} in
+  match Parse.parse_string
+          ~filename:"test_script_asset_sums_missing_value_bounds.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "missing value-map bounds should retain recursive value walkers"
+        (count_builtin "fix" cps.body >= 2);
+      assert_bool
+        "outer input/output scans should still use declared bounded slots"
+        (count_primop Cps_ast.PNullList cps.body >= 2)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_continuing_output_lovelace_value_uses_bounded_outputs_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -1702,9 +1836,12 @@ END CONTRACT test-unbounded-continuing-output-lovelace-value.
   with
   | Ok prog ->
       let cps = Transform.transform_program prog in
-      assert_bool
-        "unbounded continuing lovelace value should keep recursive walkers"
-        (count_builtin "fix" cps.body >= 2)
+      assert_equal
+        ~printer:string_of_int
+        ~msg:
+          "unbounded continuing output should keep only the COUNT walker"
+        1
+        (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -2683,6 +2820,10 @@ let suite =
       test_script_lovelace_sums_use_bounded_txinfo_fields_cps;
     "test_script_lovelace_sums_without_bounds_keep_recursive_cps" >::
       test_script_lovelace_sums_without_bounds_keep_recursive_cps;
+    "test_script_asset_sums_use_bounded_value_maps_cps" >::
+      test_script_asset_sums_use_bounded_value_maps_cps;
+    "test_script_asset_sums_without_value_bounds_keep_value_walkers_cps" >::
+      test_script_asset_sums_without_value_bounds_keep_value_walkers_cps;
     "test_continuing_output_lovelace_value_uses_bounded_outputs_cps" >::
       test_continuing_output_lovelace_value_uses_bounded_outputs_cps;
     "test_continuing_output_lovelace_value_without_bounds_keeps_recursive_cps" >::

@@ -1300,6 +1300,17 @@ let output_value_map_bounds program =
       Some (policy_limit, token_limit)
   | _ -> None
 
+let input_value_map_bounds program =
+  match
+    ( linkage_occurs_bound_by_name program.data.node.linkage_records
+        [ "INPUT-VALUE-POLICIES"; "INPUT-ASSET-POLICIES" ],
+      linkage_occurs_bound_by_name program.data.node.linkage_records
+        [ "INPUT-VALUE-TOKENS"; "INPUT-ASSET-TOKENS" ] )
+  with
+  | Some policy_limit, Some token_limit ->
+      Some (policy_limit, token_limit)
+  | _ -> None
+
 type proof_preparation_profile = {
   recursive_uplc : bool;
   recursive_list_walker : bool;
@@ -9714,6 +9725,39 @@ let lean_bounded_data_txout_address_asset_quantity_expr
        ~token_expr
        ~value_expr:value_name)
 
+let lean_bounded_data_txout_script_hash_asset_quantity_expr
+    ~policy_limit ~token_limit ~script_hash_expr ~policy_expr ~token_expr
+    output_expr =
+  let value_name = "outputValue" in
+  Printf.sprintf
+    "(if cabolDataTxOutScriptHashMatches %s %s then (match %s with | Data.Constr _ fields => (match fields[1]? with | some (Data.Map %s) => %s | _ => 0) | _ => 0) else 0)"
+    script_hash_expr
+    output_expr
+    output_expr
+    value_name
+    (lean_bounded_data_value_asset_quantity_expr
+       ~policy_limit
+       ~token_limit
+       ~policy_expr
+       ~token_expr
+       ~value_expr:value_name)
+
+let lean_bounded_data_txin_script_hash_asset_quantity_expr
+    ~policy_limit ~token_limit ~script_hash_expr ~policy_expr ~token_expr
+    input_expr =
+  let resolved_name = "inputResolvedOutput" in
+  Printf.sprintf
+    "(match %s with | Data.Constr _ fields => (match fields[1]? with | some %s => %s | _ => 0) | _ => 0)"
+    input_expr
+    resolved_name
+    (lean_bounded_data_txout_script_hash_asset_quantity_expr
+       ~policy_limit
+       ~token_limit
+       ~script_hash_expr
+       ~policy_expr
+       ~token_expr
+       resolved_name)
+
 let lean_bool_prop bool_expr =
   Printf.sprintf "(if %s then True else False)" bool_expr
 
@@ -10086,6 +10130,8 @@ let predicate_expr ~program = function
   | BlasterInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       let script_hash_expr = lean_script_hash_operand program script_hash in
+      let policy_expr = lean_bytes_operand policy_id in
+      let token_expr = lean_token_name_operand asset_name in
       if
         is_empty_literal_operand policy_id
         && is_empty_literal_operand asset_name
@@ -10108,17 +10154,35 @@ let predicate_expr ~program = function
               (Printf.sprintf
                  "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
                  script_hash_expr
-                 (lean_bytes_operand policy_id)
-                 (lean_token_name_operand asset_name))
+                 policy_expr
+                 token_expr)
               (lean_integer_operand expected)
       else
-        lean_integer_equals
-          (Printf.sprintf
-             "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
-             script_hash_expr
-             (lean_bytes_operand policy_id)
-             (lean_token_name_operand asset_name))
-          (lean_integer_operand expected)
+        (match inputs_occurs_bound program, input_value_map_bounds program with
+         | Some input_limit, Some (policy_limit, token_limit) ->
+             lean_integer_equals
+               (lean_bounded_data_sum_expr
+                  ~head_prefix:"inputData"
+                  ~tail_prefix:"inputDataRest"
+                  ~list_expr:
+                    "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs"
+                  input_limit
+                  ~amount:
+                    (lean_bounded_data_txin_script_hash_asset_quantity_expr
+                       ~policy_limit
+                       ~token_limit
+                       ~script_hash_expr
+                       ~policy_expr
+                       ~token_expr))
+               (lean_integer_operand expected)
+         | _ ->
+             lean_integer_equals
+               (Printf.sprintf
+                  "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+                  script_hash_expr
+                  policy_expr
+                  token_expr)
+               (lean_integer_operand expected))
   | BlasterReferenceInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       let script_hash_expr = lean_script_hash_operand program script_hash in
@@ -10158,6 +10222,8 @@ let predicate_expr ~program = function
   | BlasterOutputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       let script_hash_expr = lean_script_hash_operand program script_hash in
+      let policy_expr = lean_bytes_operand policy_id in
+      let token_expr = lean_token_name_operand asset_name in
       if
         is_empty_literal_operand policy_id
         && is_empty_literal_operand asset_name
@@ -10180,17 +10246,35 @@ let predicate_expr ~program = function
               (Printf.sprintf
                  "cabolOutputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
                  script_hash_expr
-                 (lean_bytes_operand policy_id)
-                 (lean_token_name_operand asset_name))
+                 policy_expr
+                 token_expr)
               (lean_integer_operand expected)
       else
-        lean_integer_equals
-          (Printf.sprintf
-             "cabolOutputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
-             script_hash_expr
-             (lean_bytes_operand policy_id)
-             (lean_token_name_operand asset_name))
-          (lean_integer_operand expected)
+        (match outputs_occurs_bound program, output_value_map_bounds program with
+         | Some output_limit, Some (policy_limit, token_limit) ->
+             lean_integer_equals
+               (lean_bounded_data_sum_expr
+                  ~head_prefix:"outputData"
+                  ~tail_prefix:"outputDataRest"
+                  ~list_expr:
+                    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+                  output_limit
+                  ~amount:
+                    (lean_bounded_data_txout_script_hash_asset_quantity_expr
+                       ~policy_limit
+                       ~token_limit
+                       ~script_hash_expr
+                       ~policy_expr
+                       ~token_expr))
+               (lean_integer_operand expected)
+         | _ ->
+             lean_integer_equals
+               (Printf.sprintf
+                  "cabolOutputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+                  script_hash_expr
+                  policy_expr
+                  token_expr)
+               (lean_integer_operand expected))
   | BlasterInputsAtScriptHashLovelaceTotalQuantity
       (script_hash, expected) ->
       lean_integer_equals

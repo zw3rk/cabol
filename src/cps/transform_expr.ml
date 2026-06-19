@@ -15,6 +15,10 @@ let fresh_cont = Utils.fresh_cont
 let mk_var = Utils.mk_var
 let mk_value = Utils.mk_value
 
+let is_empty_literal_operand = function
+  | OpLiteral "" -> true
+  | _ -> false
+
 (** Bind a primop result to a variable via a fresh continuation *)
 let bind_primop op args result_var body =
   let k = fresh_cont "v3" in
@@ -1092,19 +1096,55 @@ and transform_operand ctx = function
            expect_args "SUM-INPUT-VALUE-AT-SCRIPT" 3 (fun () ->
              match args with
              | [hash_op; policy_op; name_op] ->
-                 Transform_v3_helpers.sum_input_value_at_script_lookup ctx
-                   ~hash_data_term:(lift_data_arg hash_op)
-                   ~policy_data_term:(lift_data_arg policy_op)
-                   ~name_data_term:(lift_data_arg name_op)
+                 let hash_data_term = lift_data_arg hash_op in
+                 let policy_data_term = lift_data_arg policy_op in
+                 let name_data_term = lift_data_arg name_op in
+                 (match
+                    ( is_empty_literal_operand policy_op,
+                      is_empty_literal_operand name_op,
+                      Transform_v3_helpers.txinfo_occurs_bound
+                        ctx.linkage_records
+                        Cabol_common.Plutus_v3.TxInfo.inputs )
+                  with
+                  | true, true, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_input_lovelace_at_script_lookup ctx
+                        ~hash_data_term limit
+                  | _, _, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_input_value_at_script_lookup ctx
+                        ~hash_data_term ~policy_data_term ~name_data_term
+                        limit
+                  | _ ->
+                      Transform_v3_helpers.sum_input_value_at_script_lookup ctx
+                        ~hash_data_term ~policy_data_term ~name_data_term)
              | _ -> assert false)
        | "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT" ->
            expect_args "SUM-OUTPUT-VALUE-AT-SCRIPT" 3 (fun () ->
              match args with
              | [hash_op; policy_op; name_op] ->
-                 Transform_v3_helpers.sum_output_value_at_script_lookup ctx
-                   ~hash_data_term:(lift_data_arg hash_op)
-                   ~policy_data_term:(lift_data_arg policy_op)
-                   ~name_data_term:(lift_data_arg name_op)
+                 let hash_data_term = lift_data_arg hash_op in
+                 let policy_data_term = lift_data_arg policy_op in
+                 let name_data_term = lift_data_arg name_op in
+                 (match
+                    ( is_empty_literal_operand policy_op,
+                      is_empty_literal_operand name_op,
+                      Transform_v3_helpers.txinfo_occurs_bound
+                        ctx.linkage_records
+                        Cabol_common.Plutus_v3.TxInfo.outputs )
+                  with
+                  | true, true, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_output_lovelace_at_script_lookup ctx
+                        ~hash_data_term limit
+                  | _, _, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_output_value_at_script_lookup ctx
+                        ~hash_data_term ~policy_data_term ~name_data_term
+                        limit
+                  | _ ->
+                      Transform_v3_helpers.sum_output_value_at_script_lookup ctx
+                        ~hash_data_term ~policy_data_term ~name_data_term)
              | _ -> assert false)
        | "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM_OUTPUT_VALUE_AT_ADDRESS" ->
            expect_args "SUM-OUTPUT-VALUE-AT-ADDRESS" 3 (fun () ->
@@ -1186,10 +1226,9 @@ and transform_operand ctx = function
            in
            (match args with
             | [Cabol_common.Ast.OpInteger n; policy_op; name_op] ->
-                Transform_v3_helpers.value_of_asset_lookup
+                Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
                   ~policy_data_term:(lift policy_op)
                   ~name_data_term:(lift name_op)
-                  (Transform_v3_helpers.outputs_value_pair_list ctx n)
             | _ ->
                 Error.raise (UnsupportedPattern
                   "FUNCTION VALUE-OF-OUTPUT-ASSET expects \

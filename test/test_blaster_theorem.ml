@@ -8845,6 +8845,107 @@ END-THEOREM.
 END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-LOVELACE-ASSET-TOTAL-THEOREM-TEST.
 |}
 
+let bounded_script_hash_native_asset_total_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-SCRIPT-HASH-NATIVE-ASSET-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT.
+01 POOL-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-SPEND-CONSUMES-POOL-NATIVE-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER.
+END-THEOREM.
+
+THEOREM BOUNDED-SPEND-PRESERVES-POOL-NATIVE-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-SCRIPT-HASH-NATIVE-ASSET-TOTAL-THEOREM-TEST.
+|}
+
+let bounded_outputs_at_script_asset_missing_value_bounds_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-ASSET-MISSING-VALUE-BOUNDS-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT.
+01 POOL-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-SPEND-PRESERVES-POOL-NATIVE-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-ASSET-MISSING-VALUE-BOUNDS-THEOREM-TEST.
+|}
+
 let outputs_at_script_asset_redeemer_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-ASSET-REDEEMER-THEOREM-TEST.
@@ -19645,6 +19746,74 @@ let test_generated_bounded_outputs_at_script_hash_lovelace_asset_total _ =
   assert_not_contains spec
     "opaque cabolInteger_expected_lovelace_of_pool_redeemer"
 
+let test_generated_bounded_script_hash_native_asset_total _ =
+  let program = parse bounded_script_hash_native_asset_total_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_script_hash_native_asset_total.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES";
+  assert_contains rendered
+    "SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES";
+  assert_contains rendered
+    "INPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER EXPECTED-ASSET-NAME OF POOL-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET EXPECTED-POLICY-ID OF POOL-REDEEMER EXPECTED-ASSET-NAME OF POOL-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER";
+  assert_contains spec
+    "def cabolDataTxOutScriptHashMatches";
+  assert_contains lean
+    "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains lean
+    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script inputResolvedOutput";
+  assert_contains lean
+    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData1";
+  assert_contains lean
+    "(Data.B policyKey2, Data.Map tokenMap2)";
+  assert_contains lean
+    "if (cabolBytes_expected_policy_id_of_pool_redeemer ctx) == policyKey2";
+  assert_contains lean
+    "if (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) == tokenKey2 then tokenAmount2 else";
+  assert_contains lean
+    "cabolIntegerEquals ((match CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains lean
+    "cabolIntegerEquals ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_not_contains lean
+    "cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script";
+  assert_not_contains lean
+    "cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script";
+  assert_not_contains spec
+    "opaque cabolTokenName_expected_asset_name_of_pool_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_quantity_of_pool_redeemer"
+
+let test_generated_bounded_outputs_at_script_hash_asset_missing_value_bounds_fallback
+    _ =
+  let program =
+    parse bounded_outputs_at_script_asset_missing_value_bounds_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_outputs_at_script_asset_missing_value_bounds.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-OUTPUTS FIELD-INDEX 2 OCCURS 1 TIMES";
+  assert_not_contains rendered
+    "SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_pool_redeemer ctx) (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_quantity_of_pool_redeemer ctx)";
+  assert_not_contains lean
+    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+
 let test_generated_outputs_at_script_hash_asset_total_redeemer_fields _ =
   let program = parse outputs_at_script_asset_redeemer_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -22037,6 +22206,10 @@ let suite =
       test_generated_outputs_at_script_hash_asset_total_selected_binding;
     "generated_bounded_outputs_at_script_hash_lovelace_asset_total" >::
       test_generated_bounded_outputs_at_script_hash_lovelace_asset_total;
+    "generated_bounded_script_hash_native_asset_total" >::
+      test_generated_bounded_script_hash_native_asset_total;
+    "generated_bounded_outputs_at_script_hash_asset_missing_value_bounds_fallback" >::
+      test_generated_bounded_outputs_at_script_hash_asset_missing_value_bounds_fallback;
     "generated_outputs_at_script_hash_asset_total_redeemer_fields" >::
       test_generated_outputs_at_script_hash_asset_total_redeemer_fields;
     "generated_utxo_asset_count_predicates" >::

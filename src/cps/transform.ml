@@ -1576,6 +1576,10 @@ and sum_output_value_at_script ctx call =
             Transform_v3_helpers
               .bounded_sum_output_lovelace_at_script_lookup ctx
               ~hash_data_term limit
+        | _, _, Some limit ->
+            Transform_v3_helpers
+              .bounded_sum_output_value_at_script_lookup ctx
+              ~hash_data_term ~policy_data_term ~name_data_term limit
         | _ ->
             Transform_v3_helpers.sum_output_value_at_script_lookup ctx
               ~hash_data_term ~policy_data_term ~name_data_term
@@ -1756,6 +1760,10 @@ and sum_input_value_at_script ctx call =
             Transform_v3_helpers
               .bounded_sum_input_lovelace_at_script_lookup ctx
               ~hash_data_term limit
+        | _, _, Some limit ->
+            Transform_v3_helpers
+              .bounded_sum_input_value_at_script_lookup ctx
+              ~hash_data_term ~policy_data_term ~name_data_term limit
         | _ ->
             Transform_v3_helpers.sum_input_value_at_script_lookup ctx
               ~hash_data_term ~policy_data_term ~name_data_term
