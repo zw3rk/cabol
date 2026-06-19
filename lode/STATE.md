@@ -589,8 +589,10 @@ the manifest records fixed
 artifact filenames, the current backend mode (`compact-managed-zkir`),
 whether proof artifacts are required, the exact proof-requiring Compact
 circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
-for public arguments, witness callbacks, ledger reads/writes, and return
-types, a CABOL-owned `directZkirEligibility` analysis for the
+for public arguments, witness callbacks, ledger reads/writes, return
+types, `proofSurface`, `proofArtifactPolicy`, and summary lists for
+`provable-zkir`, `impure-witness-runtime`, and `pure-runtime` circuits,
+a CABOL-owned `directZkirEligibility` analysis for the
 `pure-deterministic-circuit` subset with `directEmitterAvailable: false`,
 `planAvailable`, `planArtifact`, `draftArtifact`,
 `wireProgramArtifact`, `encoderInputArtifact`, `rawPreviewArtifact`,
@@ -619,7 +621,11 @@ Generated Compact now marks circuits with no ledger-state reference,
 ledger write, map insert, witness callback, or witness-storage reference
 as `export pure circuit`, matching the Compact purity surface used by
 managed TypeScript artifacts. Ledger/witness/disclosure circuits such as
-the bulletin board remain ordinary `export circuit` declarations.
+the bulletin board remain ordinary `export circuit` declarations, but
+the proof plan now distinguishes ordinary witness-only runtime circuits
+from ledger-touching provable circuits: witness-only circuits are
+`impure-witness-runtime` and do not require `.zkir` / key outputs,
+whereas ledger-touching circuits are `provable-zkir`.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, and comparison JSON artifacts with the same
@@ -669,10 +675,11 @@ observed paths are recorded in `generatedArtifacts`, the expected
 per-circuit proof files are recorded in `proofArtifactStatus`, and CABOL
 reports `MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits successfully
 without producing those required artifacts.
-Pure exported circuits that do not touch ledger state set
+Exported circuits that do not touch ledger state set
 `proofArtifactsRequired` to `false`, record `proofCircuits: []`, and may
-compile successfully without `zkir/` or `keys/` outputs, but still
-require the managed `compiler/` and `contract/` files above. The ABI metadata is
+compile successfully without `zkir/` or `keys/` outputs, even when they
+are ordinary witness-callback circuits rather than pure circuits. They
+still require the managed `compiler/` and `contract/` files above. The ABI metadata is
 the handoff point for local input/proof adapters and property replay:
 fixed-width public arguments and witness returns expose
 `exactByteLength`, so an overwide value can be rejected as
@@ -1100,8 +1107,10 @@ circuits use
 `zkir/<circuit>.bzkir`, and keys. Proof references are available only
 when the text ZKIR, binary ZKIR, prover key, and verifier key are all
 present and non-empty; this prevents byte-comparison readiness from
-ignoring missing proof keys. Pure direct-eligible circuits use
-`referenceKind: pure-runtime` and track `compiler/contract-info.json`,
+ignoring missing proof keys. Non-proof runtime references use
+`referenceKind: pure-runtime` for pure circuits and
+`referenceKind: impure-witness-runtime` for witness-only ordinary
+circuits, both tracking `compiler/contract-info.json`,
 `contract/index.js`, `contract/index.d.ts`, and
 `contract/index.js.map`. The content digest pins the exact
 Compact-managed reference bytes available for comparison/replay while
@@ -1303,4 +1312,4 @@ diagnostics plus blocked final direct raw-artifact diagnostics, while remaining
 | Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |
 | LSP tests | 22 | 12 build-only smoke + 10 OUnit2 assertion-based regression suites |
-| Unit tests | 53 | OUnit2 test cases across modules |
+| Unit tests | 54 | OUnit2 test cases across modules |

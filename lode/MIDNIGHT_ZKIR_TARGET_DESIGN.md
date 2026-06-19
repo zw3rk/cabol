@@ -1793,11 +1793,14 @@ If a configured or discovered tool exits 0 but those required outputs
 are absent, CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` and records
 toolchain status `failed` with the observed generated file lists. This
 prevents downstream proof runners from treating a wrapper-script no-op
-as a valid artifact generation step. Pure exported circuits that do not
-touch ledger state set `proofArtifactsRequired` to `false`; they may
-compile successfully without `zkir/` or `keys/` outputs, but still
-require the managed `compiler/` and `contract/` files above and record
-`proofCircuits: []`.
+as a valid artifact generation step. Exported circuits that do not touch
+ledger state set `proofArtifactsRequired` to `false`; they may compile
+successfully without `zkir/` or `keys/` outputs, but still require the
+managed `compiler/` and `contract/` files above and record
+`proofCircuits: []`. The manifest's `proofPlan` classifies these
+non-proof rows as either `pure-runtime` or
+`impure-witness-runtime`, so tools do not infer proof requirements from
+witness callbacks alone.
 
 `contract.proof-artifacts.json` is a smaller proof-runner index derived
 from the same data. It repeats the target, contract name,
@@ -1810,10 +1813,13 @@ this index over scraping the larger manifest.
 The manifest's `proofPlan` object is CABOL-owned and derived from
 Midnight IR rather than Compact output. It records every exported
 circuit's public argument names, whether a proof is required, observed
-witness callbacks, ledger reads, ledger writes, and return type. This is
-the stable pre-proof handoff for local proof runners and a later raw-ZKIR
-emitter: it answers "what public state and private callbacks does this
-circuit need?" without re-parsing Compact or inferring dependencies from
+witness callbacks, ledger reads, ledger writes, return type,
+`proofSurface`, and `proofArtifactPolicy`, plus a
+`proofSurfaceSummary` split into provable ZKIR circuits, witness-only
+impure runtime circuits, and pure runtime circuits. This is the stable
+pre-proof handoff for local proof runners and a later raw-ZKIR emitter:
+it answers "what public state and private callbacks does this circuit
+need?" without re-parsing Compact or inferring dependencies from
 generated JavaScript.
 
 The manifest's `directZkirEligibility` object is also CABOL-owned and
@@ -2387,16 +2393,19 @@ track `zkir/<circuit>.zkir`, `zkir/<circuit>.bzkir`, and the associated
 prover/verifier keys. A proof reference is `available: true` only when
 all four proof artifacts are present and non-empty; missing keys keep
 byte comparison in a waiting state even if the text and binary ZKIR
-files exist. Pure direct-eligible circuits use
-`referenceKind: pure-runtime` and track the generated runtime artifacts
+files exist. Non-proof runtime references use
+`referenceKind: pure-runtime` for pure circuits and
+`referenceKind: impure-witness-runtime` for witness-only ordinary
+circuits. Both track the generated runtime artifacts
 `compiler/contract-info.json`, `contract/index.js`,
 `contract/index.d.ts`, and `contract/index.js.map` instead of waiting
-for per-circuit proof artifacts that Compact does not need for pure
-runtime exposure. The digest fields let property replay, direct-emitter
-experiments, and CI compare the exact managed reference bytes that were
-available when the CABOL plan/draft was produced; they do not make the
-current `rawZkirEmitted: false` artifact an official ZKIR emitter.
-For pure runtime rows, `runtimeComparisonAvailable` means the direct
+for per-circuit proof artifacts that Compact does not need for
+non-ledger runtime exposure. The digest fields let property replay,
+direct-emitter experiments, and CI compare the exact managed reference
+bytes that were available when the CABOL plan/draft was produced; they
+do not make the current `rawZkirEmitted: false` artifact an official
+ZKIR emitter.
+For runtime rows, `runtimeComparisonAvailable` means the direct
 experimental artifact family and the Compact-managed runtime references
 are both present and internally digest-checked; it is not a byte equality
 claim because the managed artifact is JavaScript runtime output rather

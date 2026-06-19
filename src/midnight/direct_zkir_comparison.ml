@@ -109,10 +109,10 @@ let proof_reference_json ~output_dir circuit =
       ("verifierKey", artifact_status_json ~output_dir verifier_key);
     ]
 
-let runtime_reference_json ~output_dir =
+let runtime_reference_json ~output_dir ~reference_kind =
   `Assoc
     [
-      ("referenceKind", `String "pure-runtime");
+      ("referenceKind", `String reference_kind);
       ("requiredForProof", `Bool false);
       ("available", `Bool (runtime_references_available ~output_dir));
       ( "contractInfo",
@@ -123,12 +123,13 @@ let runtime_reference_json ~output_dir =
         artifact_status_json ~output_dir "contract/index.js.map" );
     ]
 
-let managed_reference_json ~output_dir ~proof_circuits circuit =
+let managed_reference_json ~output_dir ~proof_circuits ~runtime_reference_kind
+    circuit =
   let required_for_proof =
     List.exists (String.equal circuit) proof_circuits
   in
   if required_for_proof then proof_reference_json ~output_dir circuit
-  else runtime_reference_json ~output_dir
+  else runtime_reference_json ~output_dir ~reference_kind:runtime_reference_kind
 
 let build_lookup values =
   let lookup = Hashtbl.create 16 in
@@ -281,6 +282,14 @@ let assoc_obj name json =
 
 let reference_kind json =
   Option.value (assoc_string "referenceKind" json) ~default:"unknown"
+
+let boundary_has_witness_callbacks = function
+  | Some boundary -> assoc_list "witnessCallbacks" boundary <> []
+  | None -> false
+
+let runtime_reference_kind_for_boundary boundary =
+  if boundary_has_witness_callbacks boundary then "impure-witness-runtime"
+  else "pure-runtime"
 
 let nested_content_digest object_name json =
   match assoc_obj object_name json with
@@ -585,7 +594,9 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     direct_payload_digests_complete && direct_payload_digests_match
   in
   let managed_reference =
-    managed_reference_json ~output_dir ~proof_circuits compact_name
+    managed_reference_json ~output_dir ~proof_circuits
+      ~runtime_reference_kind:(runtime_reference_kind_for_boundary boundary)
+      compact_name
   in
   let required_for_proof =
     List.exists (String.equal compact_name) proof_circuits
@@ -774,6 +785,7 @@ let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
     List.exists (String.equal compact_name) proof_circuits
   in
   let boundary = find_lookup boundary_lookup compact_name in
+  let runtime_reference_kind = runtime_reference_kind_for_boundary boundary in
   let blocked_plan = assoc "blockedPlan" skipped in
   let skipped_draft = find_lookup draft_skipped_lookup compact_name in
   let skipped_wire = find_lookup wire_skipped_lookup compact_name in
@@ -835,7 +847,8 @@ let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
        ("directArtifactKind", `String "none");
        ( "managedReferenceKind",
          `String
-           (if required_for_proof then "proof-zkir" else "pure-runtime") );
+           (if required_for_proof then "proof-zkir" else runtime_reference_kind)
+       );
        ("requiredForProof", `Bool required_for_proof);
        ("byteComparisonAvailable", `Bool false);
        ("runtimeComparisonAvailable", `Bool false);

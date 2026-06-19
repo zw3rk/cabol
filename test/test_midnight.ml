@@ -406,6 +406,13 @@ let test_midnight_artifacts_are_written _ =
     {|"disclosure-boundary"|} manifest;
   assert_contains "manifest records proof-required circuit"
     {|"proofRequired": true|} manifest;
+  assert_contains "manifest classifies bulletin proof surface"
+    {|"proofSurface": "provable-zkir"|} manifest;
+  assert_contains "manifest records provable proof artifact policy"
+    {|"proofArtifactPolicy": "prover-verifier-required"|} manifest;
+  assert_contains "manifest summarizes provable circuits"
+    {|"provableZkirCircuits": [ "post_message", "clear_message" ]|}
+    manifest;
   assert_contains "manifest records public proof argument"
     {|"publicArgs": [ "passing_message" ]|} manifest;
   assert_contains "manifest records proof witness callback"
@@ -1168,6 +1175,88 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
   assert_contains "non-disclosure map-insert raw artifact records opcode"
     "encode.map-insert" direct_raw_artifact
 
+let test_midnight_manifest_classifies_witness_only_runtime _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WITNESS-ONLY-RUNTIME.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE "bboard:pk:".
+
+WITNESS-STORAGE SECTION.
+01 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "GET-LOCAL-WITNESS" USING DOMAIN-SEPARATOR
+        RETURNING SECRET-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT WITNESS-ONLY-RUNTIME.
+|}
+  in
+  let program = parse_source ~filename:"witness_only_runtime.cabol" source in
+  let dir = make_temp_dir "cabol_midnight_witness_only_runtime" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "witness-only runtime manifest compile should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let compact = read_file (Filename.concat dir "contract.compact") in
+  assert_contains "witness-only Compact circuit is exported"
+    "export circuit run(): [] {" compact;
+  assert_not_contains "witness-only circuit is not pure"
+    "export pure circuit run" compact;
+  let manifest =
+    read_file (Filename.concat dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records no proof artifacts for witness-only runtime"
+    {|"proofArtifactsRequired": false|} manifest;
+  assert_contains "manifest records no proof circuits for witness-only runtime"
+    {|"proofCircuits": []|} manifest;
+  assert_contains "manifest records witness-only callback"
+    {|"witnessCallbacks": [ "get_local_witness" ]|} manifest;
+  assert_contains "manifest classifies witness-only proof surface"
+    {|"proofSurface": "impure-witness-runtime"|} manifest;
+  assert_contains "manifest records witness-only artifact policy"
+    {|"proofArtifactPolicy": "runtime-only-witness-impure"|} manifest;
+  assert_contains "manifest summarizes witness-only runtime circuit"
+    {|"impureWitnessRuntimeCircuits": [ "run" ]|} manifest;
+  assert_contains "manifest comparison summary records witness-only reference"
+    {|"managedReferenceKind": "impure-witness-runtime"|} manifest;
+  assert_contains "manifest records no provable circuits"
+    {|"provableZkirCircuits": []|} manifest;
+  assert_contains "manifest records no pure runtime circuits"
+    {|"pureRuntimeCircuits": []|} manifest;
+  let direct_plan =
+    read_file (Filename.concat dir "contract.direct-zkir-plan.json")
+  in
+  assert_contains "direct plan records witness-only ineligibility"
+    {|"witness-callback"|} direct_plan;
+  let direct_boundary =
+    read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "direct boundary does not require proof"
+    {|"proofRequired": false|} direct_boundary;
+  assert_contains "direct boundary records witness callback"
+    {|"compactName": "get_local_witness"|} direct_boundary;
+  let direct_comparison =
+    read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
+  in
+  assert_contains "direct comparison keeps witness-only skipped"
+    {|"comparisonResult": "skipped-ineligible"|} direct_comparison;
+  assert_contains "direct comparison records witness-only runtime reference"
+    {|"managedReferenceKind": "impure-witness-runtime"|} direct_comparison;
+  assert_contains "direct comparison does not require proof"
+    {|"requiredForProof": false|} direct_comparison
+
 let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   let program = parse_pure_hash_commitment () in
   let dir = make_temp_dir "cabol_midnight_pure_direct" in
@@ -1194,6 +1283,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"eligibleCircuits": [ "commit" ]|} manifest;
   assert_contains "manifest records no ineligible pure circuits"
     {|"ineligibleCircuits": []|} manifest;
+  assert_contains "manifest classifies pure proof surface"
+    {|"proofSurface": "pure-runtime"|} manifest;
+  assert_contains "manifest records pure proof artifact policy"
+    {|"proofArtifactPolicy": "runtime-only-pure"|} manifest;
+  assert_contains "manifest summarizes pure runtime circuit"
+    {|"pureRuntimeCircuits": [ "commit" ]|} manifest;
   assert_contains "manifest records pure circuit eligibility"
     {|"eligible": true|} manifest;
   assert_contains "manifest records no pure ineligibility reasons"
@@ -16779,6 +16874,8 @@ let suite =
          >:: test_midnight_direct_wire_program_records_blocked_map_insert;
          "direct raw artifact promotes non-disclosure map insert"
          >:: test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert;
+         "manifest classifies witness-only runtime"
+         >:: test_midnight_manifest_classifies_witness_only_runtime;
          "manifest records pure direct zkir eligibility"
          >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
          "direct zkir plan structures binary nodes"

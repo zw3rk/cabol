@@ -250,6 +250,9 @@ let assoc name = function
   | `Assoc fields -> List.assoc_opt name fields
   | _ -> None
 
+let assoc_string name json =
+  match assoc name json with Some (`String value) -> Some value | _ -> None
+
 let field_or_null name json = Option.value (assoc name json) ~default:`Null
 
 let project_fields names = function
@@ -279,6 +282,7 @@ let direct_zkir_comparison_manifest_summary_json ~output_dir ~toolchain_manifest
                   "comparisonState";
                   "comparisonKind";
                   "comparisonResult";
+                  "managedReferenceKind";
                   "requiredForProof";
                   "byteComparisonAvailable";
                   "runtimeComparisonAvailable";
@@ -662,11 +666,24 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
   let proof_required =
     List.exists (String.equal circuit.compact_name) proof_circuit_names
   in
+  let proof_surface =
+    if proof_required then "provable-zkir"
+    else if io.witness_callbacks <> [] then "impure-witness-runtime"
+    else "pure-runtime"
+  in
+  let proof_artifact_policy =
+    match proof_surface with
+    | "provable-zkir" -> "prover-verifier-required"
+    | "impure-witness-runtime" -> "runtime-only-witness-impure"
+    | _ -> "runtime-only-pure"
+  in
   `Assoc
     [
       ("sourceName", `String circuit.source_name);
       ("compactName", `String circuit.compact_name);
       ("proofRequired", `Bool proof_required);
+      ("proofSurface", `String proof_surface);
+      ("proofArtifactPolicy", `String proof_artifact_policy);
       ( "publicArgs",
         string_list_json
           (List.map
@@ -681,15 +698,36 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
 let proof_plan_json (ir : Midnight_ir.t) =
   let ledger_names = names_for_storage Midnight_ir.Ledger ir in
   let proof_circuit_names = proof_circuits ir in
+  let circuit_rows =
+    List.map
+      (proof_plan_circuit_json ledger_names proof_circuit_names)
+      ir.circuits
+  in
+  let names_with_surface surface =
+    circuit_rows
+    |> List.filter_map (fun row ->
+           match
+             (assoc_string "compactName" row, assoc_string "proofSurface" row)
+           with
+           | Some name, Some actual when String.equal actual surface -> Some name
+           | _ -> None)
+  in
   `Assoc
     [
       ("version", `Int 1);
       ("proofCircuits", string_list_json proof_circuit_names);
-      ( "circuits",
-        `List
-          (List.map
-             (proof_plan_circuit_json ledger_names proof_circuit_names)
-             ir.circuits) );
+      ( "proofSurfaceSummary",
+        `Assoc
+          [
+            ( "provableZkirCircuits",
+              string_list_json (names_with_surface "provable-zkir") );
+            ( "impureWitnessRuntimeCircuits",
+              string_list_json
+                (names_with_surface "impure-witness-runtime") );
+            ( "pureRuntimeCircuits",
+              string_list_json (names_with_surface "pure-runtime") );
+          ] );
+      ("circuits", `List circuit_rows);
     ]
 
 let declaration_abi_json (decl : Midnight_ir.declaration) =
