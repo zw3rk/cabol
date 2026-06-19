@@ -1498,6 +1498,19 @@ receiver is a declared `MAP-OF` value and the key expression type matches
 the map's declared key type. Malformed lookups remain structured
 `map-lookup` nodes but block direct emission with
 `unsupported-map-lookup-receiver` or `unsupported-map-lookup-key-type`.
+Collection helper expressions are also type-gated before direct handoff.
+`.length` is direct-ready only for fixed `Bytes<N>` values or
+`Vector<T>` values. `.includes(value)` is direct-ready only for
+`Vector<T>` receivers when `value` has exactly type `T`. Indexed reads
+are direct-ready only for `Vector<T>[index]` or fixed
+`Bytes<N>[index]` receivers with a `Uint<64>` index; `Vector<T>` reads
+return `T`, while fixed byte reads are represented as `Bytes<1>`.
+Malformed collection expressions stay structured but block with
+`unsupported-length-receiver-type`,
+`unsupported-includes-receiver-type`,
+`unsupported-includes-needle-type`,
+`unsupported-index-access-receiver-type`, or
+`unsupported-index-access-index-type`.
 Deterministic `data_constr_*` helper calls are direct-handoff ready only
 for the validated CABOL lowering shapes: `data_constr_tag(value)` has
 one argument, and `data_constr_field_{int,bytes,data}(value, index)` has

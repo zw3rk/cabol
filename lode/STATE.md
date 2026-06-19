@@ -992,6 +992,16 @@ Map lookups are direct-ready only when the receiver is a declared
 `MAP-OF` value and the key type matches the declared map key type;
 otherwise they stay structured but block with
 `unsupported-map-lookup-receiver` or `unsupported-map-lookup-key-type`.
+Collection helper expressions are direct-ready only for their typed
+collection domains: `.length` accepts fixed `Bytes<N>` and `Vector<T>`,
+`.includes(value)` accepts `Vector<T>` with a matching `T` value, and
+indexed reads accept `Vector<T>[Uint<64>]` or fixed
+`Bytes<N>[Uint<64>]`. Malformed collection helpers stay structured but
+block with `unsupported-length-receiver-type`,
+`unsupported-includes-receiver-type`,
+`unsupported-includes-needle-type`,
+`unsupported-index-access-receiver-type`, or
+`unsupported-index-access-index-type`.
 Deterministic `data_constr_*` helper calls are direct-ready only for
 their validated source-lowering shapes; wrong arity blocks with
 `unsupported-data-constr-call-arity`, wrong subject/index types block

@@ -639,6 +639,19 @@ let vector_element_type compact_type =
       |> trim)
   else None
 
+let bytes_width_of_type compact_type =
+  let prefix = "Bytes<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact_type > prefix_len
+    && String.sub compact_type 0 prefix_len = prefix
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    String.sub compact_type prefix_len
+      (String.length compact_type - prefix_len - 1)
+    |> int_of_string_opt
+  else None
+
 let rec index_access_result_type ir receiver =
   let receiver_type =
     match find_decl_by_compact ir receiver with
@@ -651,7 +664,9 @@ let rec index_access_result_type ir receiver =
   in
   match vector_element_type receiver_type with
   | Some element_type -> element_type
-  | None -> "Field"
+  | None ->
+      if compact_type_is_bytes receiver_type then "Bytes<1>"
+      else "Field"
 
 let parse_slice compact =
   let compact = trim compact in
@@ -843,19 +858,6 @@ let parse_top_level_binary compact =
   in
   loop 0 0 0 0 false false
 
-let bytes_width_of_type compact_type =
-  let prefix = "Bytes<" in
-  let prefix_len = String.length prefix in
-  if
-    String.length compact_type > prefix_len
-    && String.sub compact_type 0 prefix_len = prefix
-    && compact_type.[String.length compact_type - 1] = '>'
-  then
-    String.sub compact_type prefix_len
-      (String.length compact_type - prefix_len - 1)
-    |> int_of_string_opt
-  else None
-
 let slice_unsupported_reasons ~width ~offset ~source_type =
   let range_reasons =
     (if width < 0 then [ "unsupported-slice-width" ] else [])
@@ -872,6 +874,34 @@ let bytes_concat_unsupported_reasons component_types =
   if List.for_all (fun typ -> Option.is_some (bytes_width_of_type typ)) component_types
   then []
   else [ "unsupported-bytes-concat-component-type" ]
+
+let length_property_unsupported_reasons receiver_type =
+  if
+    Option.is_some (bytes_width_of_type receiver_type)
+    || Option.is_some (vector_element_type receiver_type)
+  then []
+  else [ "unsupported-length-receiver-type" ]
+
+let includes_call_unsupported_reasons receiver_type needle_type =
+  match vector_element_type receiver_type with
+  | None -> [ "unsupported-includes-receiver-type" ]
+  | Some element_type ->
+      if String.equal element_type needle_type then []
+      else [ "unsupported-includes-needle-type" ]
+
+let index_access_unsupported_reasons receiver_type index_type =
+  let receiver_reasons =
+    if
+      Option.is_some (vector_element_type receiver_type)
+      || Option.is_some (bytes_width_of_type receiver_type)
+    then []
+    else [ "unsupported-index-access-receiver-type" ]
+  in
+  let index_reasons =
+    if String.equal index_type "Uint<64>" then []
+    else [ "unsupported-index-access-index-type" ]
+  in
+  receiver_reasons @ index_reasons
 
 let rec expression_type ir expr =
   match find_decl_by_compact ir expr.compact with
@@ -1010,29 +1040,45 @@ let expression_emitter_kind ctx expr =
   let compact_expr compact = { source = compact; compact } in
   let compact_type compact = expression_type ctx.ir (compact_expr compact) in
   let fallback_basic () =
-    if Option.is_some (parse_length_property compact) then
-      ("length-property", [])
-    else if Option.is_some (parse_includes_call compact) then
-      ("includes-call", [])
-    else if Option.is_some (parse_unary_not compact) then ("unary-op", [])
-    else if Option.is_some (parse_conditional compact) then ("conditional", [])
-    else if Option.is_some (parse_top_level_binary compact) then ("binary-op", [])
-    else if Option.is_some (parse_index_access compact) then ("index-access", [])
-    else
-      match parse_function_call compact with
-      | Some (name, args) ->
-          let arg_types = List.map compact_type args in
-          ("function-call", function_call_unsupported_reasons name args arg_types)
-      | None -> (
-        match compact with
-        | "true" | "false" -> ("boolean-literal", [])
-        | compact when String.length compact > 0 && compact.[0] = '"' ->
-            ("bytes-literal", [])
-        | compact -> (
-            match int_of_string_opt compact with
-            | Some _ -> ("uint-literal", [])
-            | None ->
-                ("compact-expression", [ "compact-expression-fallback" ])))
+    match parse_length_property compact with
+    | Some receiver ->
+        ("length-property", length_property_unsupported_reasons (compact_type receiver))
+    | None -> (
+        match parse_includes_call compact with
+        | Some (receiver, needle) ->
+            ( "includes-call",
+              includes_call_unsupported_reasons (compact_type receiver)
+                (compact_type needle) )
+        | None ->
+            if Option.is_some (parse_unary_not compact) then ("unary-op", [])
+            else if Option.is_some (parse_conditional compact) then
+              ("conditional", [])
+            else if Option.is_some (parse_top_level_binary compact) then
+              ("binary-op", [])
+            else
+              match parse_index_access compact with
+              | Some (receiver, index) ->
+                  ( "index-access",
+                    index_access_unsupported_reasons (compact_type receiver)
+                      (compact_type index) )
+              | None -> (
+                  match parse_function_call compact with
+                  | Some (name, args) ->
+                      let arg_types = List.map compact_type args in
+                      ( "function-call",
+                        function_call_unsupported_reasons name args arg_types )
+                  | None -> (
+                      match compact with
+                      | "true" | "false" -> ("boolean-literal", [])
+                      | compact
+                        when String.length compact > 0 && compact.[0] = '"' ->
+                          ("bytes-literal", [])
+                      | compact -> (
+                          match int_of_string_opt compact with
+                          | Some _ -> ("uint-literal", [])
+                          | None ->
+                              ( "compact-expression",
+                                [ "compact-expression-fallback" ] )))))
   in
   if Option.is_some (parse_persistent_hash compact) then ("persistent-hash", [])
   else if Option.is_some (parse_pad_bytes compact) then

@@ -4859,6 +4859,143 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
     ]
     artifact_map_content
 
+let test_midnight_direct_plan_blocks_malformed_collection_expressions _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let assert_contains_all label needles haystack =
+    List.iter
+      (fun needle -> assert_contains (label ^ ": " ^ needle) needle haystack)
+      needles
+  in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let uint = value_type ~picture:"9(18)" "Uint<64>" in
+  let bool_type = value_type "Boolean" in
+  let field_type = value_type "Field" in
+  let vector_keys = value_type "Vector<Bytes<32>>" in
+  let raw_datum = decl M.Linkage "RAW-DATUM" "raw_datum" field_type in
+  let account_key =
+    decl M.Linkage "ACCOUNT-KEY" "account_key" (bytes 32)
+  in
+  let count = decl M.Linkage "COUNT" "count" uint in
+  let allowed_keys =
+    decl M.Linkage "ALLOWED-KEYS" "allowed_keys" vector_keys
+  in
+  let raw_length = decl M.Working "RAW-LENGTH" "raw_length" uint in
+  let bad_receiver_includes =
+    decl M.Working "BAD-RECEIVER-INCLUDES" "bad_receiver_includes" bool_type
+  in
+  let bad_needle_includes =
+    decl M.Working "BAD-NEEDLE-INCLUDES" "bad_needle_includes" bool_type
+  in
+  let bad_receiver_index =
+    decl M.Working "BAD-RECEIVER-INDEX" "bad_receiver_index" field_type
+  in
+  let bad_index_type =
+    decl M.Working "BAD-INDEX-TYPE" "bad_index_type" (bytes 32)
+  in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-COLLECTION-PLAN";
+      compact_name = "direct_bad_collection_plan";
+      declarations =
+        [
+          raw_datum;
+          account_key;
+          count;
+          allowed_keys;
+          raw_length;
+          bad_receiver_includes;
+          bad_needle_includes;
+          bad_receiver_index;
+          bad_index_type;
+        ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "BAD-COLLECTION-OPS";
+            compact_name = "bad_collection_ops";
+            public_args = [ raw_datum; account_key; count; allowed_keys ];
+            return_type = "Uint<64>";
+            body =
+              [
+                assign "raw_length" "raw_datum.length";
+                assign "bad_receiver_includes"
+                  "raw_datum.includes(account_key)";
+                assign "bad_needle_includes"
+                  "allowed_keys.includes(count)";
+                assign "bad_receiver_index" "raw_datum[count]";
+                assign "bad_index_type" "allowed_keys[account_key]";
+                M.Return
+                  { value = expr "raw_length"; value_type = "Uint<64>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad collection plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "bad_collection_ops" ]|} direct_plan;
+  assert_contains "bad collection plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad collection plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "bad_collection_ops" ]|} direct_plan;
+  assert_contains_all "bad collection plan preserves structured nodes"
+    [
+      {|"kind": "length-property"|};
+      {|"kind": "includes-call"|};
+      {|"kind": "index-access"|};
+      {|"receiverType": "Field"|};
+      {|"receiverType": "Vector<Bytes<32>>"|};
+      {|"needleType": "Uint<64>"|};
+      {|"indexType": "Bytes<32>"|};
+    ]
+    direct_plan;
+  assert_contains_all "bad collection plan reports blockers"
+    [
+      {|"unsupported-length-receiver-type"|};
+      {|"unsupported-includes-receiver-type"|};
+      {|"unsupported-includes-needle-type"|};
+      {|"unsupported-index-access-receiver-type"|};
+      {|"unsupported-index-access-index-type"|};
+      {|"allExpressionsSupported": false|};
+    ]
+    direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad collection encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad collection encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains_all "bad collection encoder input keeps reasons"
+    [
+      {|"unsupported-length-receiver-type"|};
+      {|"unsupported-includes-receiver-type"|};
+      {|"unsupported-includes-needle-type"|};
+      {|"unsupported-index-access-receiver-type"|};
+      {|"unsupported-index-access-index-type"|};
+    ]
+    direct_encoder_input
+
 let test_midnight_direct_raw_artifact_covers_return_unit_circuit _ =
   let source =
     {|
@@ -18772,6 +18909,8 @@ let suite =
          >:: test_midnight_direct_plan_blocks_unknown_function_call;
          "direct zkir raw artifact covers non-hash expression opcodes"
          >:: test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes;
+         "direct zkir plan blocks malformed collection expressions"
+         >:: test_midnight_direct_plan_blocks_malformed_collection_expressions;
          "direct zkir raw artifact covers return-unit circuit"
          >:: test_midnight_direct_raw_artifact_covers_return_unit_circuit;
          "direct zkir raw artifact covers branch operation"
