@@ -923,6 +923,125 @@ let sum_input_value_at_script_lookup ctx
                 TApp (TVar walker_fn,
                   [TVar inputs_l; TVar zero_v]))))))))
 
+let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d = fresh_var "siv_lov_bound_ins_d" in
+  let inputs_l = fresh_var "siv_lov_bound_ins_l" in
+  let hash_var = fresh_var "siv_lov_bound_hash_b" in
+  let empty_bs = fresh_var "siv_lov_bound_empty_bs" in
+  let ada_data = fresh_var "siv_lov_bound_ada_data" in
+  let zero_v = fresh_var "siv_lov_bound_zero" in
+  let one_int = fresh_var "siv_lov_bound_one_t" in
+
+  let rec scan current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let head_in = fresh_var "siv_lov_bound_head" in
+      let in_flds = fresh_var "siv_lov_bound_iflds" in
+      let txout_d = fresh_var "siv_lov_bound_txout" in
+      let to_flds = fresh_var "siv_lov_bound_toflds" in
+      let addr_d = fresh_var "siv_lov_bound_addr" in
+      let addr_flds = fresh_var "siv_lov_bound_aflds" in
+      let cred_d = fresh_var "siv_lov_bound_cred" in
+      let cred_pair = fresh_var "siv_lov_bound_cpair" in
+      let cred_tag = fresh_var "siv_lov_bound_ctag" in
+      let cred_flds = fresh_var "siv_lov_bound_cflds" in
+      let actual_hash = fresh_var "siv_lov_bound_ahash" in
+      let value_d = fresh_var "siv_lov_bound_val" in
+      let outer_pairs = fresh_var "siv_lov_bound_outer" in
+      let amount = fresh_var "siv_lov_bound_amt" in
+      let delta = fresh_var "siv_lov_bound_delta" in
+      let new_acc = fresh_var "siv_lov_bound_acc1" in
+      let tail_lst = fresh_var "siv_lov_bound_tail" in
+      let is_empty = fresh_var "siv_lov_bound_empty" in
+      let is_script = fresh_var "siv_lov_bound_isscr" in
+      let hash_eq = fresh_var "siv_lov_bound_hashe" in
+
+      let k_empty = fresh_cont "siv_lov_bound_empk" in
+      let k_isscr = fresh_cont "siv_lov_bound_iscr" in
+      let k_match = fresh_cont "siv_lov_bound_mtk" in
+      let k_add = fresh_cont "siv_lov_bound_addk" in
+
+      let continue_after_delta =
+        TLetCont
+          ( k_add,
+            [ new_acc ],
+            bind_primop PTailList [ TVar current_list ] tail_lst
+              (scan tail_lst (remaining - 1) (TVar new_acc)),
+            TPrimApp (PAdd, [ acc_term; TVar delta ], k_add) )
+      in
+      let with_delta delta_term =
+        TLet (delta, delta_term, continue_after_delta)
+      in
+      let read_lovelace =
+        access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
+          (bind_primop PUnMapData [ TVar value_d ] outer_pairs
+             (TLet
+                ( amount,
+                  lovelace_of_value_pairs_lookup
+                    ~ada_data_term:(TVar ada_data) (TVar outer_pairs),
+                  TVar amount )))
+      in
+      let check_hash_delta =
+        bind_primop PSndPair [ TVar cred_pair ] cred_flds
+          (bind_primop PHeadList [ TVar cred_flds ] actual_hash
+             (TLetCont
+                ( k_match,
+                  [ hash_eq ],
+                  TIf (TVar hash_eq, read_lovelace, TVar zero_v),
+                  TPrimApp
+                    (PEqualsData, [ TVar actual_hash; TVar hash_var ], k_match)
+                )))
+      in
+      let inspect_resolved =
+        unpack_constr_fields txout_d to_flds
+          (access_field_at to_flds Cabol_common.Plutus_v3.TxOut.address
+             addr_d
+             (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                   (bind_primop PUnConstrData [ TVar cred_d ] cred_pair
+                      (bind_primop PFstPair [ TVar cred_pair ] cred_tag
+                         (TLet
+                            ( one_int,
+                              mk_value (VInt 1),
+                              TLetCont
+                                ( k_isscr,
+                                  [ is_script ],
+                                  TIf
+                                    ( TVar is_script,
+                                      check_hash_delta,
+                                      TVar zero_v ),
+                                  TPrimApp
+                                    ( PEq,
+                                      [ TVar cred_tag; TVar one_int ],
+                                      k_isscr ) ) )))))))
+      in
+      let inspect_head_delta =
+        bind_primop PHeadList [ TVar current_list ] head_in
+          (unpack_constr_fields head_in in_flds
+             (access_field_at in_flds 1 txout_d inspect_resolved))
+      in
+      TLetCont
+        ( k_empty,
+          [ is_empty ],
+          TIf (TVar is_empty, acc_term, with_delta inspect_head_delta),
+          TPrimApp (PNullList, [ TVar current_list ], k_empty) )
+  in
+  TLet
+    ( hash_var,
+      hash_data_term,
+      TLet
+        ( empty_bs,
+          mk_value (VByteString Bytes.empty),
+          bind_primop PBData [ TVar empty_bs ] ada_data
+            (extract_txinfo_field txinfo_var
+               Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+               (bind_primop PUnListData [ TVar inputs_d ] inputs_l
+                  (TLet
+                     ( zero_v,
+                       mk_value (VInt 0),
+                       scan inputs_l limit (TVar zero_v) )))) ))
+
 (** {2 tx-valid-from / tx-valid-to lookups}
 
     Expose the tx validity range's lower/upper Finite bound as
@@ -2514,6 +2633,119 @@ let sum_output_value_at_script_lookup ctx
               TLet (zero_v, mk_value (VInt 0),
                 TApp (TVar walker_fn,
                   [TVar outs_l; TVar zero_v]))))))))
+
+let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d = fresh_var "sov_lov_bound_outs_d" in
+  let outs_l = fresh_var "sov_lov_bound_outs_l" in
+  let hash_var = fresh_var "sov_lov_bound_hash_b" in
+  let empty_bs = fresh_var "sov_lov_bound_empty_bs" in
+  let ada_data = fresh_var "sov_lov_bound_ada_data" in
+  let zero_v = fresh_var "sov_lov_bound_zero" in
+  let one_int = fresh_var "sov_lov_bound_one_t" in
+
+  let rec scan current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let head_out = fresh_var "sov_lov_bound_head" in
+      let to_flds = fresh_var "sov_lov_bound_toflds" in
+      let addr_d = fresh_var "sov_lov_bound_addr" in
+      let addr_flds = fresh_var "sov_lov_bound_aflds" in
+      let cred_d = fresh_var "sov_lov_bound_cred" in
+      let cred_pair = fresh_var "sov_lov_bound_cpair" in
+      let cred_tag = fresh_var "sov_lov_bound_ctag" in
+      let cred_flds = fresh_var "sov_lov_bound_cflds" in
+      let actual_hash = fresh_var "sov_lov_bound_ahash" in
+      let value_d = fresh_var "sov_lov_bound_val" in
+      let outer_pairs = fresh_var "sov_lov_bound_outer" in
+      let amount = fresh_var "sov_lov_bound_amt" in
+      let delta = fresh_var "sov_lov_bound_delta" in
+      let new_acc = fresh_var "sov_lov_bound_acc1" in
+      let tail_lst = fresh_var "sov_lov_bound_tail" in
+      let is_empty = fresh_var "sov_lov_bound_empty" in
+      let is_script = fresh_var "sov_lov_bound_isscr" in
+      let hash_eq = fresh_var "sov_lov_bound_hashe" in
+
+      let k_empty = fresh_cont "sov_lov_bound_empk" in
+      let k_isscr = fresh_cont "sov_lov_bound_iscr" in
+      let k_match = fresh_cont "sov_lov_bound_mtk" in
+      let k_add = fresh_cont "sov_lov_bound_addk" in
+
+      let continue_after_delta =
+        TLetCont
+          ( k_add,
+            [ new_acc ],
+            bind_primop PTailList [ TVar current_list ] tail_lst
+              (scan tail_lst (remaining - 1) (TVar new_acc)),
+            TPrimApp (PAdd, [ acc_term; TVar delta ], k_add) )
+      in
+      let with_delta delta_term =
+        TLet (delta, delta_term, continue_after_delta)
+      in
+      let read_lovelace =
+        access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
+          (bind_primop PUnMapData [ TVar value_d ] outer_pairs
+             (TLet
+                ( amount,
+                  lovelace_of_value_pairs_lookup
+                    ~ada_data_term:(TVar ada_data) (TVar outer_pairs),
+                  TVar amount )))
+      in
+      let check_hash_delta =
+        bind_primop PSndPair [ TVar cred_pair ] cred_flds
+          (bind_primop PHeadList [ TVar cred_flds ] actual_hash
+             (TLetCont
+                ( k_match,
+                  [ hash_eq ],
+                  TIf (TVar hash_eq, read_lovelace, TVar zero_v),
+                  TPrimApp
+                    (PEqualsData, [ TVar actual_hash; TVar hash_var ], k_match)
+                )))
+      in
+      let inspect_head_delta =
+        bind_primop PHeadList [ TVar current_list ] head_out
+          (unpack_constr_fields head_out to_flds
+             (access_field_at to_flds Cabol_common.Plutus_v3.TxOut.address
+                addr_d
+                (unpack_constr_fields addr_d addr_flds
+                   (access_field_at addr_flds 0 cred_d
+                      (bind_primop PUnConstrData [ TVar cred_d ] cred_pair
+                         (bind_primop PFstPair [ TVar cred_pair ] cred_tag
+                            (TLet
+                               ( one_int,
+                                 mk_value (VInt 1),
+                                 TLetCont
+                                   ( k_isscr,
+                                     [ is_script ],
+                                     TIf
+                                       ( TVar is_script,
+                                         check_hash_delta,
+                                         TVar zero_v ),
+                                     TPrimApp
+                                       ( PEq,
+                                         [ TVar cred_tag; TVar one_int ],
+                                         k_isscr ) ) ))))))))
+      in
+      TLetCont
+        ( k_empty,
+          [ is_empty ],
+          TIf (TVar is_empty, acc_term, with_delta inspect_head_delta),
+          TPrimApp (PNullList, [ TVar current_list ], k_empty) )
+  in
+  TLet
+    ( hash_var,
+      hash_data_term,
+      TLet
+        ( empty_bs,
+          mk_value (VByteString Bytes.empty),
+          bind_primop PBData [ TVar empty_bs ] ada_data
+            (extract_txinfo_field txinfo_var
+               Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+               (bind_primop PUnListData [ TVar outs_d ] outs_l
+                  (TLet
+                     ( zero_v,
+                       mk_value (VInt 0),
+                       scan outs_l limit (TVar zero_v) )))) ))
 
 (** read-output-datum-field-{int,bytes,data}: find the FIRST output at
     [hash_data_term], assert its datum is an inline OutputDatum

@@ -65,8 +65,11 @@ output datum construction / matching, and filtered reference-input
 selectors. Syntax decision recorded 2026-06-05: keep
 `HAS-DATUM FROM ... REPLACING ... BY ...` and
 `CONTAINING ASSET ... WITH DATUM-FIELD ...`; prefer named
-`SCRIPT-HASH` bindings in reference-input selectors. Breaking syntax
-cleanup still requires explicit review.
+`SCRIPT-HASH` bindings in reference-input selectors. Decision recorded
+2026-06-20: keep the additional script-hash binding support for
+`SELECT`, `ASSERT`, and Blaster theorem predicates so contracts can use
+named script-hash constants instead of reopening literal-only syntax
+choices. Breaking syntax cleanup still requires explicit review.
 
 Blaster decision recorded 2026-06-05: CABOL contracts may carry
 source-level verification obligations in a `VERIFICATION DIVISION`
@@ -2491,6 +2494,12 @@ dependencies.
   bound, and generated theorem predicates use
   `cabolTxSignedByBounded n`. This keeps CTF-02 nonrecursive while
   retaining the recursive fallback for unbounded contexts.
+- **Source-map byte-literal preservation.** Shipped 2026-06-20: the
+  span-based source-map printer now emits byte strings as interleaved
+  lowercase hex, matching the normal UPLC printer. Compact
+  `--source-map` output no longer corrupts script-hash literals by
+  emitting all high nibbles before all low nibbles; `test_phase6`
+  covers the regression.
 
 ### Deferred todo list
 
@@ -2746,6 +2755,23 @@ dependencies.
   recursiveListWalker=False` with 36,809 UPLC text bytes, 469 manifest
   lines, and 87 manifest-counted builtins. The focused strict Nix gate
   builds `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+  build reports `Valid`.
+  A 2026-06-20 pass closed the CTF 04 tipjar unbounded-message proof
+  path. Runtime `sum-input-value-at-script` / `sum-output-value-at-script`
+  and `ASSERT CONTINUING ... HAS-VALUE "" ""` now use bounded finite
+  lovelace scans when the contract declares matching
+  `FIELD-INDEX INPUTS/OUTPUTS OCCURS n TIMES` metadata and the asset is
+  ADA (`"" ""`), while preserving the recursive generic asset fallback
+  for unbounded or non-ADA calls. The CTF-04 theorem uses
+  `INPUTS/OUTPUTS AT SCRIPT-HASH ... CONTAINING ASSET "" ""
+  TOTAL-QUANTITY ...` plus
+  `OUTPUTS AT SCRIPT-HASH ... WITH DATUM FROM TIP-DATUM REPLACING
+  MESSAGES BY UPDATED-MESSAGES COUNT 1`; generated source predicates
+  read typed `TxInfo` fields for script-count and lovelace totals and
+  serialized Data only for datum equality. The focused strict Nix gate
+  `BLASTER_CTF_CASES=ctf-04-tipjar make test-blaster-ctf-nix` builds
+  `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
   `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
   build reports `Valid`.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS

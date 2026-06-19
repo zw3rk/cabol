@@ -7860,6 +7860,49 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-DATUM-FROM-THEOREM-TEST.
 |}
 
+let bounded_outputs_at_script_datum_from_replacing_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-DATUM-FROM-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 RESERVE-A PIC S9(18) USAGE COMP-5.
+   05 OWNER-PKH PIC X(56) USAGE PKH.
+   05 RAW-PAYLOAD USAGE DATA.
+01 POOL-REDEEMER.
+   05 NEXT-RESERVE-A PIC S9(18) USAGE COMP-5.
+01 POOL-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-SPEND-PRESERVES-POOL-DATUM.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           WITH DATUM FROM POOL-DATUM
+              REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER
+           COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-DATUM-FROM-THEOREM-TEST.
+|}
+
 let outputs_at_script_datum_from_unknown_field_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-DATUM-FROM-BAD-FIELD-THEOREM-TEST.
@@ -8629,6 +8672,56 @@ THEOREM SPEND-SUCCESS-PRESERVES-POOL-MIN-LOVELACE.
 END-THEOREM.
 
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-ASSET-THEOREM-TEST.
+|}
+
+let bounded_outputs_at_script_lovelace_asset_total_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-LOVELACE-ASSET-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 POOL-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-SPEND-CONSUMES-POOL-LOVELACE-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN INPUTS AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET "" ""
+           TOTAL-QUANTITY EXPECTED-LOVELACE OF POOL-REDEEMER.
+END-THEOREM.
+
+THEOREM BOUNDED-SPEND-PRESERVES-POOL-LOVELACE-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET "" ""
+           TOTAL-QUANTITY EXPECTED-LOVELACE OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-LOVELACE-ASSET-TOTAL-THEOREM-TEST.
 |}
 
 let outputs_at_script_asset_redeemer_contract = {|
@@ -17176,21 +17269,25 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains spec
     "def cabolDataTxOutScriptHashMatches";
   assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains lean
+    "hasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved";
+  assert_contains lean
+    "if hasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved then True else False";
+  assert_contains lean
+    "hasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
+  assert_contains lean
+    "match ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "hasScriptAddress cabolScriptHash_pool_script outputData3";
+  assert_contains lean
+    "if hasScriptAddress cabolScriptHash_pool_script outputData3 then True else False";
+  assert_contains lean
+    "hasScriptAddress cabolScriptHash_pool_script outputData1";
+  assert_not_contains lean
     "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
-  assert_contains lean
-    "cabolDataTxInResolvedScriptHashMatches cabolScriptHash_pool_script inputData2";
-  assert_contains lean
-    "if cabolDataTxInResolvedScriptHashMatches cabolScriptHash_pool_script inputData2 then True else False";
-  assert_contains lean
-    "cabolDataTxInResolvedScriptHashMatches cabolScriptHash_pool_script inputData1";
-  assert_contains lean
+  assert_not_contains lean
     "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
-  assert_contains lean
-    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData3";
-  assert_contains lean
-    "if cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData3 then True else False";
-  assert_contains lean
-    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData1";
   assert_not_contains lean
     "cabolIntegerEquals ((match CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
   assert_not_contains lean
@@ -18979,6 +19076,39 @@ let test_generated_outputs_at_script_hash_datum_from_replacing _ =
     "ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_pool_redeemer ctx)";
   assert_not_contains spec "opaque cabolData_next_reserve_a_of_pool_redeemer"
 
+let test_generated_bounded_outputs_at_script_hash_datum_from_replacing _ =
+  let program =
+    parse bounded_outputs_at_script_datum_from_replacing_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_outputs_at_script_datum_from.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-OUTPUTS FIELD-INDEX 2 OCCURS 2 TIMES";
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM FROM POOL-DATUM REPLACING RESERVE-A BY NEXT-RESERVE-A OF POOL-REDEEMER COUNT 1";
+  assert_contains spec
+    "def cabolDataTxOutInlineDatumEquals";
+  assert_contains lean
+    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData2 && cabolDataTxOutInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
+  assert_contains lean
+    "outputData2";
+  assert_contains lean
+    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData1 && cabolDataTxOutInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
+  assert_contains lean
+    "if cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData2 && cabolDataTxOutInlineDatumEquals";
+  assert_not_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashDatumEqualsCount";
+  assert_not_contains spec
+    "opaque cabolData_next_reserve_a_of_pool_redeemer"
+
 let test_generator_rejects_outputs_at_script_hash_datum_from_unknown_field _ =
   let program = parse outputs_at_script_datum_from_unknown_field_contract in
   assert_failure_contains
@@ -19264,6 +19394,55 @@ let test_generated_outputs_at_script_hash_asset_total_selected_binding _ =
   assert_not_contains spec "opaque cabolScriptHash_pool_script";
   assert_not_contains spec "opaque cabolTokenName_";
   assert_not_contains spec "opaque cabolInteger_42"
+
+let test_generated_bounded_outputs_at_script_hash_lovelace_asset_total _ =
+  let program =
+    parse bounded_outputs_at_script_lovelace_asset_total_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_outputs_at_script_lovelace_asset_total.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-INPUTS FIELD-INDEX 0 OCCURS 2 TIMES";
+  assert_contains rendered
+    "SCR-OUTPUTS FIELD-INDEX 2 OCCURS 2 TIMES";
+  assert_contains rendered
+    "INPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET \"\" \"\" TOTAL-QUANTITY EXPECTED-LOVELACE OF POOL-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET \"\" \"\" TOTAL-QUANTITY EXPECTED-LOVELACE OF POOL-REDEEMER";
+  assert_contains spec
+    "def cabolDataTxInResolvedLovelace";
+  assert_contains spec
+    "def cabolDataTxOutLovelace";
+  assert_contains lean
+    "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains lean
+    "if hasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved then lovelaceOf inputData2.txInInfoResolved.txOutValue else 0";
+  assert_contains lean
+    "if hasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved then lovelaceOf inputData1.txInInfoResolved.txOutValue else 0";
+  assert_contains lean
+    "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "if hasScriptAddress cabolScriptHash_pool_script outputData2 then lovelaceOf outputData2.txOutValue else 0";
+  assert_contains lean
+    "if hasScriptAddress cabolScriptHash_pool_script outputData1 then lovelaceOf outputData1.txOutValue else 0";
+  assert_contains lean
+    ") (cabolInteger_expected_lovelace_of_pool_redeemer ctx)";
+  assert_not_contains lean
+    "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
+  assert_not_contains lean
+    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_not_contains lean
+    "cabolOutputsAtScriptHashAssetTotalQuantity";
+  assert_not_contains lean
+    "cabolInputsAtScriptHashAssetTotalQuantity";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_lovelace_of_pool_redeemer"
 
 let test_generated_outputs_at_script_hash_asset_total_redeemer_fields _ =
   let program = parse outputs_at_script_asset_redeemer_contract in
@@ -21606,6 +21785,8 @@ let suite =
       test_generated_bounded_outputs_at_script_hash_datum_field;
     "generated_outputs_at_script_hash_datum_from_replacing" >::
       test_generated_outputs_at_script_hash_datum_from_replacing;
+    "generated_bounded_outputs_at_script_hash_datum_from_replacing" >::
+      test_generated_bounded_outputs_at_script_hash_datum_from_replacing;
     "generator_rejects_outputs_at_script_hash_datum_from_unknown_field" >::
       test_generator_rejects_outputs_at_script_hash_datum_from_unknown_field;
     "generator_rejects_outputs_at_script_hash_datum_from_duplicate_field" >::
@@ -21646,6 +21827,8 @@ let suite =
       test_generator_rejects_reference_inputs_at_script_hash_datum_hash_bad_count;
     "generated_outputs_at_script_hash_asset_total_selected_binding" >::
       test_generated_outputs_at_script_hash_asset_total_selected_binding;
+    "generated_bounded_outputs_at_script_hash_lovelace_asset_total" >::
+      test_generated_bounded_outputs_at_script_hash_lovelace_asset_total;
     "generated_outputs_at_script_hash_asset_total_redeemer_fields" >::
       test_generated_outputs_at_script_hash_asset_total_redeemer_fields;
     "generated_utxo_asset_count_predicates" >::

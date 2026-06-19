@@ -32,6 +32,10 @@ let extract_txinfo_field = Transform_v3_helpers.extract_txinfo_field
 let find_field_index = Transform_v3_helpers.find_field_index
 let with_iter_list = Transform_v3_helpers.with_iter_list
 
+let is_empty_literal_operand = function
+  | OpLiteral "" -> true
+  | _ -> false
+
 let signatories_occurs_bound linkage_records =
   let target = Cabol_common.Plutus_v3.TxInfo.signatories in
   let rec search_entries entries =
@@ -502,11 +506,28 @@ let transform_assert ctx atype =
                 (AssertOutputDatumFrom (n, source, replacements)))
               next
         | ContinuingValue (policy, name, expected) ->
+            let lookup =
+              match
+                ( is_empty_literal_operand policy,
+                  is_empty_literal_operand name,
+                  Transform_v3_helpers.txinfo_occurs_bound
+                    ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.outputs
+                )
+              with
+              | true, true, Some limit ->
+                  Transform_v3_helpers
+                    .bounded_sum_output_lovelace_at_script_lookup ctx
+                    ~hash_data_term:script_hash_term limit
+              | _ ->
+                  Transform_v3_helpers.sum_output_value_at_script_lookup ctx
+                    ~hash_data_term:script_hash_term
+                    ~policy_data_term:
+                      (Transform_expr.lift_operand_to_data ctx policy)
+                    ~name_data_term:
+                      (Transform_expr.lift_operand_to_data ctx name)
+            in
             compare_int
-              (Transform_v3_helpers.sum_output_value_at_script_lookup ctx
-                ~hash_data_term:script_hash_term
-                ~policy_data_term:(Transform_expr.lift_operand_to_data ctx policy)
-                ~name_data_term:(Transform_expr.lift_operand_to_data ctx name))
+              lookup
               expected
               (Printf.sprintf
                 "ASSERT CONTINUING OUTPUT %d HAS-VALUE failed" n)
@@ -724,6 +745,17 @@ let transform_assert ctx atype =
               || List.mem id ctx.select_script_names
               || Field_resolver.find_field_hierarchical
                    ctx.linkage_records ctx.linkage_param_names id <> None
+          | Cabol_common.Ast.OpQualified (field, record) ->
+              Field_resolver.resolve_qualified_field
+                ctx.linkage_records ctx.linkage_param_names field [record]
+              <> None
+          | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+              Field_resolver.resolve_qualified_field
+                ctx.linkage_records ctx.linkage_param_names field records
+              <> None
+          | Cabol_common.Ast.OpArrayAccess (_, _)
+          | Cabol_common.Ast.OpQualifiedArray (_, _, _) ->
+              true
           | _ -> false
         in
         let lifted = fresh_var "adatum_f" in

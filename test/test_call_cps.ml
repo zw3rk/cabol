@@ -71,6 +71,56 @@ let rec count_builtin name = function
   | Cps_ast.THalt term -> count_builtin name term
   | _ -> 0
 
+let rec contains_pbdata_wrapping_select = function
+  | Cps_ast.TPrimApp (Cps_ast.PBData, [ Cps_ast.TSelect _ ], _) -> true
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.exists contains_pbdata_wrapping_select args
+  | Cps_ast.TLet (_, e1, e2) ->
+      contains_pbdata_wrapping_select e1
+      || contains_pbdata_wrapping_select e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      contains_pbdata_wrapping_select e1
+      || contains_pbdata_wrapping_select e2
+  | Cps_ast.TIf (c, t, f) ->
+      contains_pbdata_wrapping_select c
+      || contains_pbdata_wrapping_select t
+      || contains_pbdata_wrapping_select f
+  | Cps_ast.TApp (fn, args) ->
+      contains_pbdata_wrapping_select fn
+      || List.exists contains_pbdata_wrapping_select args
+  | Cps_ast.TContApp (_, args) ->
+      List.exists contains_pbdata_wrapping_select args
+  | Cps_ast.TSelect (term, _) -> contains_pbdata_wrapping_select term
+  | Cps_ast.THalt term -> contains_pbdata_wrapping_select term
+  | _ -> false
+
+let rec contains_pbdata_wrapping_literal = function
+  | Cps_ast.TPrimApp
+      ( Cps_ast.PBData,
+        [ Cps_ast.TValue (Cps_ast.VByteString _) ],
+        _ ) ->
+      true
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.exists contains_pbdata_wrapping_literal args
+  | Cps_ast.TLet (_, e1, e2) ->
+      contains_pbdata_wrapping_literal e1
+      || contains_pbdata_wrapping_literal e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      contains_pbdata_wrapping_literal e1
+      || contains_pbdata_wrapping_literal e2
+  | Cps_ast.TIf (c, t, f) ->
+      contains_pbdata_wrapping_literal c
+      || contains_pbdata_wrapping_literal t
+      || contains_pbdata_wrapping_literal f
+  | Cps_ast.TApp (fn, args) ->
+      contains_pbdata_wrapping_literal fn
+      || List.exists contains_pbdata_wrapping_literal args
+  | Cps_ast.TContApp (_, args) ->
+      List.exists contains_pbdata_wrapping_literal args
+  | Cps_ast.TSelect (term, _) -> contains_pbdata_wrapping_literal term
+  | Cps_ast.THalt term -> contains_pbdata_wrapping_literal term
+  | _ -> false
+
 let test_call_sha256_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -1443,6 +1493,300 @@ END CONTRACT test-unbounded-script-count-calls.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_script_lovelace_sums_use_bounded_txinfo_fields_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-script-lovelace-sums.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-OUTPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT "" ""
+             RETURNING WS-INPUT-LOVELACE.
+        CALL "sum-output-value-at-script"
+             USING POOL-SCRIPT "" ""
+             RETURNING WS-OUTPUT-LOVELACE.
+        ACCEPT.
+
+END CONTRACT test-bounded-script-lovelace-sums.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_script_lovelace_sums.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded script lovelace sums should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded script lovelace sums should null-check declared slots"
+        (count_primop Cps_ast.PNullList cps.body >= 2);
+      assert_bool
+        "bounded script lovelace sums should compare script hashes"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded script lovelace sums should add matching lovelace"
+        (contains_primop Cps_ast.PAdd cps.body);
+      assert_bool
+        "bounded script lovelace sums should decode value maps"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_script_lovelace_sums_without_bounds_keep_recursive_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-script-lovelace-sums.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-OUTPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT "" ""
+             RETURNING WS-INPUT-LOVELACE.
+        CALL "sum-output-value-at-script"
+             USING POOL-SCRIPT "" ""
+             RETURNING WS-OUTPUT-LOVELACE.
+        ACCEPT.
+
+END CONTRACT test-unbounded-script-lovelace-sums.
+|} in
+  match Parse.parse_string ~filename:"test_unbounded_script_lovelace_sums.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "unbounded script lovelace sums should keep recursive walkers"
+        (count_builtin "fix" cps.body >= 2)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_continuing_output_lovelace_value_uses_bounded_outputs_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-continuing-output-lovelace-value.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 EXPECTED-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+           COUNT 1
+           HAS-VALUE "" "" IS EXPECTED-LOVELACE.
+        ACCEPT.
+
+END CONTRACT test-bounded-continuing-output-lovelace-value.
+|} in
+  match Parse.parse_string
+          ~filename:"test_bounded_continuing_output_lovelace_value.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded continuing lovelace value should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded continuing lovelace value should null-check declared output"
+        (contains_primop Cps_ast.PNullList cps.body);
+      assert_bool
+        "bounded continuing lovelace value should decode value maps"
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_bool
+        "bounded continuing lovelace value should compare script hashes"
+        (contains_primop Cps_ast.PEqualsData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_continuing_output_lovelace_value_without_bounds_keeps_recursive_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-continuing-output-lovelace-value.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 EXPECTED-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+           COUNT 1
+           HAS-VALUE "" "" IS EXPECTED-LOVELACE.
+        ACCEPT.
+
+END CONTRACT test-unbounded-continuing-output-lovelace-value.
+|} in
+  match Parse.parse_string
+          ~filename:"test_unbounded_continuing_output_lovelace_value.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "unbounded continuing lovelace value should keep recursive walkers"
+        (count_builtin "fix" cps.body >= 2)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_datum_from_keeps_qualified_linkage_data_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-output-datum-from-qualified-linkage-data.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 OWNER-PKH PIC X(28) USAGE PKH.
+   05 PAYLOAD USAGE DATA.
+01 SPEND-REDEEMER.
+   05 NEXT-PAYLOAD USAGE DATA.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        ASSERT OUTPUT 0 HAS-DATUM FROM SPEND-DATUM
+           REPLACING PAYLOAD BY NEXT-PAYLOAD OF SPEND-REDEEMER.
+        ACCEPT.
+
+END CONTRACT test-output-datum-from-qualified-linkage-data.
+|} in
+  match Parse.parse_string
+          ~filename:"test_output_datum_from_qualified_linkage_data.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "datum-from should construct an expected datum"
+        (contains_primop Cps_ast.PConstrData cps.body);
+      assert_bool
+        "datum-from should cons expected datum fields"
+        (contains_primop Cps_ast.PMkCons cps.body);
+      assert_bool
+        "qualified linkage fields are already Data and must not be wrapped with BData"
+        (not (contains_pbdata_wrapping_select cps.body))
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_datum_constr_literal_bytes_still_wraps_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-output-datum-constr-literal-bytes-wrap.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 OWNER-PKH PIC X(28) USAGE PKH.
+   05 RAW-PAYLOAD USAGE DATA.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        ASSERT OUTPUT 0 HAS-DATUM FROM SPEND-DATUM
+           REPLACING OWNER-PKH BY "owner".
+        ACCEPT.
+
+END CONTRACT test-output-datum-constr-literal-bytes-wrap.
+|} in
+  match Parse.parse_string
+          ~filename:"test_output_datum_constr_literal_bytes_wrap.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "literal bytes in datum constructors should still be wrapped as Data.B"
+        (contains_pbdata_wrapping_literal cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_output_address_lovelace_call_uses_bounded_outputs_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -2088,6 +2432,18 @@ let suite =
       test_unbounded_script_count_reject_guard_keeps_recursive_cps;
     "test_script_count_calls_without_bounds_keep_recursive_cps" >::
       test_script_count_calls_without_bounds_keep_recursive_cps;
+    "test_script_lovelace_sums_use_bounded_txinfo_fields_cps" >::
+      test_script_lovelace_sums_use_bounded_txinfo_fields_cps;
+    "test_script_lovelace_sums_without_bounds_keep_recursive_cps" >::
+      test_script_lovelace_sums_without_bounds_keep_recursive_cps;
+    "test_continuing_output_lovelace_value_uses_bounded_outputs_cps" >::
+      test_continuing_output_lovelace_value_uses_bounded_outputs_cps;
+    "test_continuing_output_lovelace_value_without_bounds_keeps_recursive_cps" >::
+      test_continuing_output_lovelace_value_without_bounds_keeps_recursive_cps;
+    "test_output_datum_from_keeps_qualified_linkage_data_cps" >::
+      test_output_datum_from_keeps_qualified_linkage_data_cps;
+    "test_output_datum_constr_literal_bytes_still_wraps_cps" >::
+      test_output_datum_constr_literal_bytes_still_wraps_cps;
     "test_output_address_lovelace_call_uses_bounded_outputs_cps" >::
       test_output_address_lovelace_call_uses_bounded_outputs_cps;
     "test_bounded_output_address_lovelace_reject_guard_uses_exists_cps" >::

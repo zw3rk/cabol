@@ -2124,6 +2124,10 @@ let lean_token_name_operand operand =
            (show_operand operand))
   | _ -> placeholder_token_name_operand_name operand ^ " ctx"
 
+let is_empty_literal_operand = function
+  | OpLiteral "" -> true
+  | _ -> false
+
 let lean_data_operand operand =
   match operand with
   | OpLiteral s -> "Data.B " ^ lean_string s
@@ -8387,6 +8391,25 @@ def cabolDataTxInResolvedInlineDatumFieldEquals (idx : Nat) (expected : Data) : 
       | none => false
   | _ => false
 
+def cabolDataTxOutInlineDatumEquals (expected : Data) : Data -> Bool
+  | Data.Constr _ fields =>
+      match fields[2]? with
+      | some (Data.Constr tag datumFields) =>
+          if tag = 2 then
+            match datumFields[0]? with
+            | some actual => actual == expected
+            | none => false
+          else false
+      | _ => false
+  | _ => false
+
+def cabolDataTxInResolvedInlineDatumEquals (expected : Data) : Data -> Bool
+  | Data.Constr _ fields =>
+      match fields[1]? with
+      | some output => cabolDataTxOutInlineDatumEquals expected output
+      | none => false
+  | _ => false
+
 def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
@@ -8608,6 +8631,13 @@ def cabolDataTxOutLovelace : Data -> Integer
             if name = Data.B "" then amount else 0
           else 0
       | _ => 0
+  | _ => 0
+
+def cabolDataTxInResolvedLovelace : Data -> Integer
+  | Data.Constr _ fields =>
+      match fields[1]? with
+      | some output => cabolDataTxOutLovelace output
+      | none => 0
   | _ => 0
 
 def cabolOutputsAtAddressCount
@@ -9541,6 +9571,22 @@ let lean_bounded_data_count_expr ~head_prefix ~tail_prefix ~list_expr limit
   in
   loop limit list_expr
 
+let lean_bounded_data_sum_expr ~head_prefix ~tail_prefix ~list_expr limit
+    ~amount =
+  let rec loop n list_expr =
+    if n <= 0 then "0"
+    else
+      let head = Printf.sprintf "%s%d" head_prefix n in
+      let tail =
+        if n = 1 then "_" else Printf.sprintf "%s%d" tail_prefix n
+      in
+      let tail_expr = if n = 1 then "[]" else tail in
+      Printf.sprintf
+        "(match %s with | [] => 0 | %s :: %s => (%s) + %s)"
+        list_expr head tail (amount head) (loop (n - 1) tail_expr)
+  in
+  loop limit list_expr
+
 let lean_bool_prop bool_expr =
   Printf.sprintf "(if %s then True else False)" bool_expr
 
@@ -9746,13 +9792,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"inputData"
              ~tail_prefix:"inputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoInputs"
              ~limit
              ~expectation:expected
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxInResolvedScriptHashMatches %s %s"
+                 "hasScriptAddress %s %s.txInInfoResolved"
                  script_hash_expr head)
        | None ->
            lean_count_expectation
@@ -9767,13 +9812,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"referenceInputData"
              ~tail_prefix:"referenceInputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoReferenceInputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoReferenceInputs"
              ~limit
              ~expectation:expected
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxInResolvedScriptHashMatches %s %s"
+                 "hasScriptAddress %s %s.txInInfoResolved"
                  script_hash_expr head)
        | None ->
            lean_count_expectation
@@ -9872,13 +9916,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"outputData"
              ~tail_prefix:"outputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoOutputs"
              ~limit
              ~expectation:expected
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxOutScriptHashMatches %s %s"
+                 "hasScriptAddress %s %s"
                  script_hash_expr head)
        | None ->
            lean_count_expectation
@@ -9915,31 +9958,112 @@ let predicate_expr ~program = function
         expected
   | BlasterInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
-      lean_integer_equals
-        (Printf.sprintf
-           "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
-           (lean_script_hash_operand program script_hash)
-           (lean_bytes_operand policy_id)
-           (lean_token_name_operand asset_name))
-        (lean_integer_operand expected)
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      if
+        is_empty_literal_operand policy_id
+        && is_empty_literal_operand asset_name
+      then
+        match inputs_occurs_bound program with
+        | Some limit ->
+            lean_integer_equals
+              (lean_bounded_data_sum_expr
+                 ~head_prefix:"inputData"
+                 ~tail_prefix:"inputDataRest"
+                 ~list_expr:"ctx.scriptContextTxInfo.txInfoInputs"
+                 limit
+                 ~amount:(fun head ->
+                   Printf.sprintf
+                     "if hasScriptAddress %s %s.txInInfoResolved then lovelaceOf %s.txInInfoResolved.txOutValue else 0"
+                     script_hash_expr head head))
+              (lean_integer_operand expected)
+        | None ->
+            lean_integer_equals
+              (Printf.sprintf
+                 "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+                 script_hash_expr
+                 (lean_bytes_operand policy_id)
+                 (lean_token_name_operand asset_name))
+              (lean_integer_operand expected)
+      else
+        lean_integer_equals
+          (Printf.sprintf
+             "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+             script_hash_expr
+             (lean_bytes_operand policy_id)
+             (lean_token_name_operand asset_name))
+          (lean_integer_operand expected)
   | BlasterReferenceInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
-      lean_integer_equals
-        (Printf.sprintf
-           "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
-           (lean_script_hash_operand program script_hash)
-           (lean_bytes_operand policy_id)
-           (lean_token_name_operand asset_name))
-        (lean_integer_operand expected)
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      if
+        is_empty_literal_operand policy_id
+        && is_empty_literal_operand asset_name
+      then
+        match reference_inputs_occurs_bound program with
+        | Some limit ->
+            lean_integer_equals
+              (lean_bounded_data_sum_expr
+                 ~head_prefix:"referenceInputData"
+                 ~tail_prefix:"referenceInputDataRest"
+                 ~list_expr:"ctx.scriptContextTxInfo.txInfoReferenceInputs"
+                 limit
+                 ~amount:(fun head ->
+                   Printf.sprintf
+                     "if hasScriptAddress %s %s.txInInfoResolved then lovelaceOf %s.txInInfoResolved.txOutValue else 0"
+                     script_hash_expr head head))
+              (lean_integer_operand expected)
+        | None ->
+            lean_integer_equals
+              (Printf.sprintf
+                 "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+                 script_hash_expr
+                 (lean_bytes_operand policy_id)
+                 (lean_token_name_operand asset_name))
+              (lean_integer_operand expected)
+      else
+        lean_integer_equals
+          (Printf.sprintf
+             "cabolInputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+             script_hash_expr
+             (lean_bytes_operand policy_id)
+             (lean_token_name_operand asset_name))
+          (lean_integer_operand expected)
   | BlasterOutputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
-      lean_integer_equals
-        (Printf.sprintf
-           "cabolOutputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
-           (lean_script_hash_operand program script_hash)
-           (lean_bytes_operand policy_id)
-           (lean_token_name_operand asset_name))
-        (lean_integer_operand expected)
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      if
+        is_empty_literal_operand policy_id
+        && is_empty_literal_operand asset_name
+      then
+        match outputs_occurs_bound program with
+        | Some limit ->
+            lean_integer_equals
+              (lean_bounded_data_sum_expr
+                 ~head_prefix:"outputData"
+                 ~tail_prefix:"outputDataRest"
+                 ~list_expr:"ctx.scriptContextTxInfo.txInfoOutputs"
+                 limit
+                 ~amount:(fun head ->
+                   Printf.sprintf
+                     "if hasScriptAddress %s %s then lovelaceOf %s.txOutValue else 0"
+                     script_hash_expr head head))
+              (lean_integer_operand expected)
+        | None ->
+            lean_integer_equals
+              (Printf.sprintf
+                 "cabolOutputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+                 script_hash_expr
+                 (lean_bytes_operand policy_id)
+                 (lean_token_name_operand asset_name))
+              (lean_integer_operand expected)
+      else
+        lean_integer_equals
+          (Printf.sprintf
+             "cabolOutputsAtScriptHashAssetTotalQuantity %s (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+             script_hash_expr
+             (lean_bytes_operand policy_id)
+             (lean_token_name_operand asset_name))
+          (lean_integer_operand expected)
   | BlasterInputsAtScriptHashLovelaceTotalQuantity
       (script_hash, expected) ->
       lean_integer_equals
@@ -10029,28 +10153,73 @@ let predicate_expr ~program = function
         count
   | BlasterInputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
-      lean_count_expectation
-        (Printf.sprintf
-           "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs"
-           (lean_script_hash_operand program script_hash)
-           (lean_datum_from_expr program source replacements))
-        count
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_datum_from_expr program source replacements in
+      (match inputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_count_expectation
+             ~head_prefix:"inputData"
+             ~tail_prefix:"inputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs"
+             ~limit
+             ~expectation:count
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxInResolvedScriptHashMatches %s %s && cabolDataTxInResolvedInlineDatumEquals (%s) %s"
+                 script_hash_expr head expected_expr head)
+       | None ->
+           lean_count_expectation
+             (Printf.sprintf
+                "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoInputs"
+                script_hash_expr expected_expr)
+             count)
   | BlasterReferenceInputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
-      lean_count_expectation
-        (Printf.sprintf
-           "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
-           (lean_script_hash_operand program script_hash)
-           (lean_datum_from_expr program source replacements))
-        count
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_datum_from_expr program source replacements in
+      (match reference_inputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_count_expectation
+             ~head_prefix:"referenceInputData"
+             ~tail_prefix:"referenceInputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoReferenceInputs"
+             ~limit
+             ~expectation:count
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxInResolvedScriptHashMatches %s %s && cabolDataTxInResolvedInlineDatumEquals (%s) %s"
+                 script_hash_expr head expected_expr head)
+       | None ->
+           lean_count_expectation
+             (Printf.sprintf
+                "cabolInputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoReferenceInputs"
+                script_hash_expr expected_expr)
+             count)
   | BlasterOutputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
-      lean_count_expectation
-        (Printf.sprintf
-           "cabolOutputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs"
-           (lean_script_hash_operand program script_hash)
-           (lean_datum_from_expr program source replacements))
-        count
+      let script_hash_expr = lean_script_hash_operand program script_hash in
+      let expected_expr = lean_datum_from_expr program source replacements in
+      (match outputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_count_expectation
+             ~head_prefix:"outputData"
+             ~tail_prefix:"outputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+             ~limit
+             ~expectation:count
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxOutScriptHashMatches %s %s && cabolDataTxOutInlineDatumEquals (%s) %s"
+                 script_hash_expr head expected_expr head)
+       | None ->
+           lean_count_expectation
+             (Printf.sprintf
+                "cabolOutputsAtScriptHashDatumEqualsCount %s (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+                script_hash_expr expected_expr)
+             count)
   | BlasterInputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
       lean_count_expectation
