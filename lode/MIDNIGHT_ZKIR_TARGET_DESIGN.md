@@ -2125,9 +2125,13 @@ be submitted or used in place of Compact-generated
 direct-ZKIR-owned artifact. It is derived from the validated internal
 wire program and strips the debug-heavy source draft instruction bodies
 down to an encoder-facing handoff while preserving compact
-`sourceInstructionRef` pointers back to the wire-program artifact:
-ordered wires, public-input / constant / working wire IDs, return wire
-IDs, normalized wire opcodes, input/output wire IDs, and
+`sourceInstructionRef` pointers back to the wire-program artifact. Each
+ref records the source artifact path, source instruction ID, wire/draft
+opcodes, and an md5 digest of the original full `sourceInstruction`
+object, giving a stable fingerprint without copying debug-heavy source
+instruction bodies into every downstream handoff. The artifact also
+records ordered wires, public-input / constant / working wire IDs,
+return wire IDs, normalized wire opcodes, input/output wire IDs, and
 expression/operation identity metadata. Its
 skipped-circuit rows also carry `blockedEncoderInput` when a
 `blockedWireProgram` is available. Those blocked encoder inputs are
@@ -2135,8 +2139,8 @@ marked `blockedForRawEncoder: true`, normalize the same instruction
 payloads for comparison/replay, and remain outside `encoderInputCircuits`
 so the raw-preview/raw-text path does not emit sidecars for proof-boundary
 circuits. Its normalized instructions carry compact `encoderPayload`
-objects and `sourceInstructionRef` objects instead of full
-`sourceInstruction` bodies; those payloads
+objects and compact, fingerprinted `sourceInstructionRef` objects
+instead of full `sourceInstruction` bodies; those payloads
 preserve opcode-specific fields such as `typeArguments`, hash argument
 expression and input wires, reference source wires, assignment targets
 and target types, return expression/type metadata, literal values,
@@ -2369,15 +2373,19 @@ line count, the source line-mapping count, and
 (`header`, `source-raw-encoder`, `contract`, `circuit`, `instruction`,
 `circuit-close`), and that instruction rows carry the required
 sequence, source-preview line, instruction ID, opcodes, input/output
-wire IDs, `sourceInstructionRef`, payload summary, payload digest, and
-payload digest algorithm.
+wire IDs, complete `sourceInstructionRef` metadata, payload summary,
+payload digest, and payload digest algorithm. A complete
+`sourceInstructionRef` includes `sourceArtifact`,
+`sourceInstructionId`, `sourceInstructionDigest`, and
+`sourceInstructionDigestAlgorithm`.
 Those checks are reported as
 `sourceRawTextCandidateLineMappingFieldsComplete`,
 `sourceRawTextCandidateLineMappingKindsComplete`,
-`sourceRawTextCandidateInstructionMappingsComplete`, and detailed
-missing/mismatched row arrays. Missing payload digest rows now also block
-`readyForDirectRawArtifact` through
-`directRawArtifactPayloadDigestsComplete`. The final raw-artifact map
+`sourceRawTextCandidateInstructionMappingsComplete`,
+`sourceRawTextCandidateSourceInstructionRefsComplete`, and detailed
+missing/mismatched row arrays. Missing source-instruction refs or
+payload digest rows now also block `readyForDirectRawArtifact` through
+the corresponding validation booleans. The final raw-artifact map
 sidecar carries those line mappings forward under `lineMappings` with
 `lineMappingCount` plus the compact payload-digest sequence, so the final
 experimental handoff remains traceable to raw-encoder rows and source

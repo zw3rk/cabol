@@ -239,6 +239,45 @@ let missing_instruction_mapping_field_rows line_mappings =
          | _ -> [])
   |> List.concat
 
+let required_source_instruction_ref_fields =
+  [
+    "sourceArtifact";
+    "sourceInstructionId";
+    "sourceInstructionDigest";
+    "sourceInstructionDigestAlgorithm";
+  ]
+
+let missing_source_instruction_ref_field_rows line_mappings =
+  line_mappings
+  |> List.mapi (fun index row ->
+         match assoc_string "kind" row with
+         | Some "instruction" -> (
+             match assoc "sourceInstructionRef" row with
+             | Some (`Assoc fields) ->
+                 required_source_instruction_ref_fields
+                 |> List.filter (fun field -> not (List.mem_assoc field fields))
+                 |> List.map (fun field ->
+                        `Assoc
+                          [
+                            ("rowIndex", `Int index);
+                            ( "line",
+                              Option.value (assoc "line" row) ~default:`Null );
+                            ( "field",
+                              `String ("sourceInstructionRef." ^ field) );
+                          ])
+             | _ ->
+                 [
+                   `Assoc
+                     [
+                       ("rowIndex", `Int index);
+                       ( "line",
+                         Option.value (assoc "line" row) ~default:`Null );
+                       ("field", `String "sourceInstructionRef");
+                     ];
+                 ])
+         | _ -> [])
+  |> List.concat
+
 let line_mappings_cover_text ~text line_mappings =
   let count = line_count text in
   count > 0
@@ -295,6 +334,9 @@ let raw_artifact_validation_json ~boundary_metadata_present
   let missing_instruction_mapping_fields =
     missing_instruction_mapping_field_rows candidate_line_mappings
   in
+  let missing_source_instruction_ref_fields =
+    missing_source_instruction_ref_field_rows candidate_line_mappings
+  in
   let instruction_mapping_rows =
     instruction_mapping_rows candidate_line_mappings
   in
@@ -309,6 +351,9 @@ let raw_artifact_validation_json ~boundary_metadata_present
   let instruction_mappings_complete =
     missing_instruction_mapping_fields = []
   in
+  let source_instruction_refs_complete =
+    missing_source_instruction_ref_fields = []
+  in
   `Assoc
     [
       ( "readyForDirectRawArtifact",
@@ -317,7 +362,8 @@ let raw_artifact_validation_json ~boundary_metadata_present
          && candidate_map_present && line_mappings_present
          && line_mappings_cover_artifact && line_mapping_fields_complete
          && line_mapping_kinds_complete && instruction_mappings_complete
-         && payload_digests_complete && boundary_metadata_present) );
+         && source_instruction_refs_complete && payload_digests_complete
+         && boundary_metadata_present) );
       ("inputRawTextCandidateReady", `Bool raw_text_candidate_ready);
       ("directRawArtifactNonEmpty", `Bool text_nonempty);
       ( "directRawArtifactBoundaryMetadataPresent",
@@ -340,6 +386,8 @@ let raw_artifact_validation_json ~boundary_metadata_present
         `Bool line_mapping_kinds_complete );
       ( "sourceRawTextCandidateInstructionMappingsComplete",
         `Bool instruction_mappings_complete );
+      ( "sourceRawTextCandidateSourceInstructionRefsComplete",
+        `Bool source_instruction_refs_complete );
       ( "directRawArtifactPayloadDigestExpectedCount",
         `Int (List.length instruction_mapping_rows) );
       ( "directRawArtifactPayloadDigestCount",
@@ -354,6 +402,8 @@ let raw_artifact_validation_json ~boundary_metadata_present
         `List mismatched_line_mapping_kinds );
       ( "missingSourceRawTextCandidateInstructionMappingFields",
         `List missing_instruction_mapping_fields );
+      ( "missingSourceRawTextCandidateSourceInstructionRefFields",
+        `List missing_source_instruction_ref_fields );
     ]
 
 let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)

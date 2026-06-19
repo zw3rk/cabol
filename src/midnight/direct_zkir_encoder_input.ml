@@ -203,11 +203,20 @@ let payload_json instr =
   | _ -> None
 
 let source_instruction_ref ~source_wire_program instr =
+  let source_digest, source_digest_algorithm =
+    match source_instruction instr with
+    | Some source ->
+        ( `String (Digest.string (Yojson.Safe.to_string source) |> Digest.to_hex),
+          `String "md5" )
+    | None -> (`Null, `Null)
+  in
   `Assoc
     [
       ("sourceArtifact", `String source_wire_program);
       ( "sourceInstructionId",
         Option.value (assoc "sourceInstructionId" instr) ~default:`Null );
+      ("sourceInstructionDigest", source_digest);
+      ("sourceInstructionDigestAlgorithm", source_digest_algorithm);
       ("draftOpcode", Option.value (assoc "draftOpcode" instr) ~default:`Null);
       ("wireOpcode", Option.value (assoc "wireOpcode" instr) ~default:`Null);
     ]

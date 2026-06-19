@@ -978,10 +978,13 @@ also writes
 handoff derived from the validated internal wire program. It strips
 source draft instruction bodies while keeping compact
 `sourceInstructionRef` pointers back to
-`contract.direct-zkir-wire-program.json`, plus ordered wires,
-public-input / constant / working wire IDs, return wire IDs, normalized
-wire opcodes, input/output wire IDs, and expression/operation identity
-metadata.
+`contract.direct-zkir-wire-program.json`. Each pointer carries the
+source instruction ID plus an md5 digest of the original full
+`sourceInstruction` object, so downstream direct emitters can verify the
+handoff without embedding debug-heavy instruction bodies. The artifact
+also records ordered wires, public-input / constant / working wire IDs,
+return wire IDs, normalized wire opcodes, input/output wire IDs, and
+expression/operation identity metadata.
 Skipped circuits with blocked wire programs now also carry
 `blockedEncoderInput` rows marked `blockedForRawEncoder: true`; these
 rows normalize the same instructions and payloads for comparison/replay,
@@ -1149,15 +1152,18 @@ line-mapping count, and
 block `readyForDirectRawArtifact`. Raw-artifact readiness also requires
 line-map rows to carry `line`/`kind`, row kinds to match the final text
 layout, and instruction rows to preserve sequence, source-preview line,
-instruction ID, opcodes, input/output wire IDs, payload summary, payload
-digest, and payload digest algorithm.
+instruction ID, opcodes, input/output wire IDs, complete
+`sourceInstructionRef` metadata, payload summary, payload digest, and
+payload digest algorithm.
 Malformed map shape is reported through
 `sourceRawTextCandidateLineMappingFieldsComplete`,
 `sourceRawTextCandidateLineMappingKindsComplete`,
-`sourceRawTextCandidateInstructionMappingsComplete`, and detailed
-missing/mismatched row arrays; missing payload digest rows also block
-readiness through `directRawArtifactPayloadDigestsComplete`. It keeps
-`officialZkir: false` and `rawZkirEmitted: false`; the point is to give
+`sourceRawTextCandidateInstructionMappingsComplete`,
+`sourceRawTextCandidateSourceInstructionRefsComplete`, and detailed
+missing/mismatched row arrays; missing source-instruction refs or
+payload digest rows also block readiness through the corresponding
+validation booleans. It keeps `officialZkir: false` and
+`rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather
 than to claim Compact/Midnight `.zkir` compatibility.
 Skipped circuits with `blockedRawTextCandidate` rows now also carry

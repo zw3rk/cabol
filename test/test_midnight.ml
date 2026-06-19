@@ -1805,6 +1805,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct encoder input refs source wire program"
     {|"sourceArtifact": "contract.direct-zkir-wire-program.json"|}
     direct_encoder_input;
+  assert_contains "direct encoder input refs source instruction digest"
+    {|"sourceInstructionDigest": "|} direct_encoder_input;
+  assert_contains "direct encoder input refs source instruction digest algorithm"
+    {|"sourceInstructionDigestAlgorithm": "md5"|}
+    direct_encoder_input;
   assert_not_contains "direct encoder input strips source instruction bodies"
     {|"sourceInstruction":|} direct_encoder_input;
   let direct_raw_preview =
@@ -2345,6 +2350,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact validates instruction mappings"
     {|"sourceRawTextCandidateInstructionMappingsComplete": true|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact validates source instruction refs"
+    {|"sourceRawTextCandidateSourceInstructionRefsComplete": true|}
+    direct_raw_artifact;
   assert_contains "direct raw artifact records payload digest expected count"
     {|"directRawArtifactPayloadDigestExpectedCount": 6|}
     direct_raw_artifact;
@@ -2363,6 +2371,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     direct_raw_artifact;
   assert_contains "direct raw artifact records no missing instruction mappings"
     {|"missingSourceRawTextCandidateInstructionMappingFields": []|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records no missing source instruction refs"
+    {|"missingSourceRawTextCandidateSourceInstructionRefFields": []|}
     direct_raw_artifact;
   assert_contains "direct raw artifact records source line mapping count"
     {|"sourceRawTextCandidateLineMappingCount": 14|} direct_raw_artifact;
@@ -4915,6 +4926,8 @@ let test_midnight_direct_raw_artifact_requires_boundary_metadata _ =
               ( "sourceArtifact",
                 `String "contract.direct-zkir-wire-program.json" );
               ("sourceInstructionId", `String "instr-0001");
+              ("sourceInstructionDigest", `String "source-digest");
+              ("sourceInstructionDigestAlgorithm", `String "md5");
               ("draftOpcode", `String "draft.return-expression");
               ("wireOpcode", `String "wire.return");
             ] );
@@ -4948,6 +4961,8 @@ let test_midnight_direct_raw_artifact_requires_boundary_metadata _ =
     {|"readyForDirectRawArtifact": true|} ready;
   assert_contains "complete mappings record boundary metadata"
     {|"directRawArtifactBoundaryMetadataPresent": true|} ready;
+  assert_contains "complete mappings record complete source instruction refs"
+    {|"sourceRawTextCandidateSourceInstructionRefsComplete": true|} ready;
   let missing_boundary = validation false in
   assert_contains "missing boundary metadata blocks raw artifact readiness"
     {|"readyForDirectRawArtifact": false|} missing_boundary;
