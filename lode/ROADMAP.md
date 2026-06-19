@@ -2858,16 +2858,21 @@ dependencies.
   validator body more precisely by assuming the multisig input count
   and validation-token input total before the treasury-input,
   no-multisig-output, attacker-output-token, and attacker-signature
-  predicates. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
+  predicates. A 2026-06-20 follow-up keeps the existing compact
+  all-slots-match boolean path for exact counts equal to the declared
+  bound, adds a compact zero-match boolean path for exact `COUNT 0`
+  guards, and routes non-zero sub-bound literal counts through a fused
+  bounded count + compare instead of duplicating exact-cardinality
+  branches. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 53,099 UPLC text bytes, 666 manifest
-  lines, and 111 manifest-counted builtins. The focused Nix-backed
+  recursiveListWalker=False` with 51,522 UPLC text bytes, 650 manifest
+  lines, and 110 manifest-counted builtins. The focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  gate builds both targets for CTF-07. A full strict Nix run remained
-  in `CabolBlaster.Prepared` after more than six minutes and was
-  terminated, so CTF-07's remaining blocker is proof-preparation scale
-  for this validator shape, not a missing source predicate or recursive
-  runtime lowering.
+  gate builds both targets for CTF-07. A focused
+  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` run still times out after
+  300 seconds with that profile, so CTF-07's remaining blocker is
+  proof-preparation scale for this validator shape, not a missing
+  source predicate or recursive runtime lowering.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
@@ -2992,12 +2997,14 @@ dependencies.
   fixture now declares two outputs, one mint policy/token slot, and one
   output policy/token slot. Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 49,030 UPLC text
-  bytes, 611 manifest lines, and 91 manifest-counted builtins. The
+  recursiveUplc=False, recursiveListWalker=False` with 48,652 UPLC text
+  bytes, 607 manifest lines, and 91 manifest-counted builtins after the
+  fused sub-bound script-count guard path. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  gate builds both targets for CTF-09. A full strict Nix run with
-  `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out in
+  gate builds both targets for CTF-09. A focused
+  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` run with
+  `BLASTER_LAKE_TIMEOUT_SECONDS=300` still times out in
   `CabolBlaster.Prepared`, so CTF-09's remaining blocker is
   proof-preparation scale for this nonrecursive validator shape, not a
   missing mint/output source predicate or recursive runtime lowering.

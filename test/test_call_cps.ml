@@ -71,6 +71,33 @@ let rec count_builtin name = function
   | Cps_ast.THalt term -> count_builtin name term
   | _ -> 0
 
+let rec count_let_binding name = function
+  | Cps_ast.TLet (bound, e1, e2) ->
+      (if bound = name then 1 else 0)
+      + count_let_binding name e1
+      + count_let_binding name e2
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc arg -> acc + count_let_binding name arg)
+        0 args
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      count_let_binding name e1 + count_let_binding name e2
+  | Cps_ast.TIf (c, t, f) ->
+      count_let_binding name c + count_let_binding name t
+      + count_let_binding name f
+  | Cps_ast.TApp (fn, args) ->
+      count_let_binding name fn
+      + List.fold_left
+          (fun acc arg -> acc + count_let_binding name arg)
+          0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun acc arg -> acc + count_let_binding name arg)
+        0 args
+  | Cps_ast.TSelect (term, _) -> count_let_binding name term
+  | Cps_ast.THalt term -> count_let_binding name term
+  | _ -> 0
+
 let string_of_int_list xs =
   "[" ^ String.concat "; " (List.map string_of_int xs) ^ "]"
 
@@ -1337,6 +1364,129 @@ END CONTRACT test-bounded-script-count-guards.
       assert_bool
         "bounded count reject guards should null-check declared slots"
         (count_primop Cps_ast.PNullList cps.body >= 5)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_script_count_reject_guards_allow_zero_below_bound _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-script-count-zero-guards.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-INPUTS.
+        IF WS-INPUTS IS NOT EQUAL TO 0
+           REJECT BECAUSE "bad script input count"
+        END-IF.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-OUTPUTS.
+        IF WS-OUTPUTS IS NOT EQUAL TO 0
+           REJECT BECAUSE "bad script output count"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-script-count-zero-guards.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_script_count_zero_guards.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"zero count reject guards should not materialize integer counts"
+        0
+        (count_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"zero count reject guards should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "zero count reject guards should still compare script hashes"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "zero count reject guards should null-check declared slots"
+        (count_primop Cps_ast.PNullList cps.body >= 4)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_script_count_reject_guards_fuse_nonzero_below_bound _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-script-count-nonzero-guard.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-INPUTS.
+        IF WS-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad script input count"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-script-count-nonzero-guard.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_script_count_nonzero_guard.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"nonzero sub-bound count guard should still avoid fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "nonzero sub-bound count guard still uses a bounded integer count"
+        (count_primop Cps_ast.PAdd cps.body > 0);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused count guard should not rebind the discarded RETURNING variable"
+        1
+        (count_let_binding "WS-INPUTS" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -2909,6 +3059,10 @@ let suite =
       test_script_count_calls_use_bounded_txinfo_fields_cps;
     "test_bounded_script_count_reject_guards_use_boolean_cps" >::
       test_bounded_script_count_reject_guards_use_boolean_cps;
+    "test_bounded_script_count_reject_guards_allow_zero_below_bound" >::
+      test_bounded_script_count_reject_guards_allow_zero_below_bound;
+    "test_bounded_script_count_reject_guards_fuse_nonzero_below_bound" >::
+      test_bounded_script_count_reject_guards_fuse_nonzero_below_bound;
     "test_bounded_script_count_guard_keeps_count_when_result_reused" >::
       test_bounded_script_count_guard_keeps_count_when_result_reused;
     "test_unbounded_script_count_reject_guard_keeps_recursive_cps" >::

@@ -306,8 +306,8 @@ let try_count_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
                Transform_v3_helpers.txinfo_occurs_bound
                  ctx.linkage_records txinfo_idx
              with
-             | Some limit when limit = expected ->
-                 Some (build limit)
+             | Some limit when expected >= 0 && expected <= limit ->
+                 Some (build limit expected)
              | _ -> None
            in
            let call_name =
@@ -322,15 +322,15 @@ let try_count_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
                      bounded_exact
                        Cabol_common.Plutus_v3.TxInfo.inputs
                        expected
-                       (fun limit ->
+                       (fun limit expected ->
                          let check =
                            Utils.with_stmt_loc call_stmt.loc (fun () ->
                              let hash_data_term =
                                Transform_expr.lift_operand_to_data ctx hash_op
                              in
                              Transform_v3_helpers
-                               .bounded_inputs_at_script_count_is_limit_lookup
-                               ctx ~hash_data_term limit)
+                               .bounded_inputs_at_script_count_equals_lookup
+                               ctx ~hash_data_term ~expected limit)
                          in
                          mk_guard check)
                      |> Option.join
@@ -341,15 +341,15 @@ let try_count_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
                      bounded_exact
                        Cabol_common.Plutus_v3.TxInfo.outputs
                        expected
-                       (fun limit ->
+                       (fun limit expected ->
                          let check =
                            Utils.with_stmt_loc call_stmt.loc (fun () ->
                              let hash_data_term =
                                Transform_expr.lift_operand_to_data ctx hash_op
                              in
                              Transform_v3_helpers
-                               .bounded_outputs_at_script_count_is_limit_lookup
-                               ctx ~hash_data_term limit)
+                               .bounded_outputs_at_script_count_equals_lookup
+                               ctx ~hash_data_term ~expected limit)
                          in
                          mk_guard check)
                      |> Option.join

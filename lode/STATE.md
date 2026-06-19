@@ -115,13 +115,14 @@ policy/token slot. The theorem now states the runtime-required
 multisig input count and validation-token input total explicitly,
 alongside the treasury input, zero multisig continuations, attacker
 asset output, and attacker signature predicates. Regenerating
-`ctf-07-multisig-treasury-v2` at `-O 3` records
+`ctf-07-multisig-treasury-v2` at `-O 3` now recognizes the zero-output
+count guard and records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 53,099 UPLC bytes, 666 UPLC lines, and
-111 manifest-counted builtins. The focused Nix CTF obligations gate
-builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; a full
-strict run remained in `CabolBlaster.Prepared` after more than six
-minutes, so CTF-07 is not yet marked strict `Valid`.
+recursiveListWalker=False` with 51,522 UPLC bytes, 650 UPLC lines, and
+110 manifest-counted builtins. The focused Nix CTF obligations gate
+builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; a focused
+`CabolBlaster.Prepared` run still times out after 300 seconds, so
+CTF-07 is not yet marked strict `Valid`.
 
 2026-06-20 — CTF-09 multisig-treasury-v3 validation-token
 double-satisfaction now generates a nonrecursive Blaster project profile
@@ -132,7 +133,7 @@ input/output `Value` bounds. The fixture declares two outputs, one
 minted policy/token slot, and one output policy/token slot; regenerating
 `ctf-09-multisig-treasury-v3` at `-O 3` records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 49,030 UPLC bytes, 611 UPLC lines, and
+recursiveListWalker=False` with 48,652 UPLC bytes, 607 UPLC lines, and
 91 manifest-counted builtins. The focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; the full
 strict gate times out in `CabolBlaster.Prepared` after 300 seconds, so
