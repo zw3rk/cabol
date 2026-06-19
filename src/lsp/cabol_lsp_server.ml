@@ -1077,6 +1077,8 @@ class cabol_lsp_server =
                   direct_zkir_raw_preview;
                   direct_zkir_raw_preview_maps;
                   direct_zkir_raw_preview_programs;
+                  direct_zkir_raw_encoder;
+                  direct_zkir_raw_encoder_programs;
                   direct_zkir_comparison;
                   diagnostics;
                   diagnostics_json;
@@ -1107,6 +1109,16 @@ class cabol_lsp_server =
                          "content", `String content;
                        ])
                      direct_zkir_raw_preview_programs);
+                "directZkirRawEncoder", `String direct_zkir_raw_encoder;
+                "directZkirRawEncoderPrograms",
+                `List
+                  (List.map
+                     (fun (path, content) ->
+                       `Assoc [
+                         "path", `String path;
+                         "content", `String content;
+                       ])
+                     direct_zkir_raw_encoder_programs);
                 "directZkirComparison", `String direct_zkir_comparison;
                 "diagnostics",
                 `List
@@ -1127,6 +1139,8 @@ class cabol_lsp_server =
                 "directZkirRawPreview", `String "";
                 "directZkirRawPreviewMaps", `List [];
                 "directZkirRawPreviewPrograms", `List [];
+                "directZkirRawEncoder", `String "";
+                "directZkirRawEncoderPrograms", `List [];
                 "directZkirComparison", `String "";
                 "diagnostics", `List [];
                 "diagnosticsJson", `String {|{"diagnostics":[]}|};

@@ -24,7 +24,7 @@ Advertised by `initialize` and verified live:
 | Inlay hints | DONE | PIC clause over MOVE/ADD/SUBTRACT/COMPUTE operands, IF/EVALUATE conditions, PERFORM bounds, INSPECT targets, CALL params, GOBACK RETURNING. Qualified/array operands extracted by base identifier. **Encoding annotation** at each level-01 declaration (`[ChurchEncoded]` for WS, `[PlutusData]` for LINKAGE) |
 | Semantic tokens | DONE | AST-classified: paragraph→function, level-01→parameter, WS→variable, 88-level→enumMember (P5) |
 | `cabol.compileToUplc` executeCommand | DONE | Cardano-only; returns `{uplc, sourcemap, errors}` for an open URI (P2) |
-| `cabol.compileToMidnight` executeCommand | DONE | Midnight-only; returns `{compact, midnightIr, directZkirPlan, directZkirDraft, directZkirWireProgram, directZkirEncoderInput, directZkirRawPreview, directZkirRawPreviewMaps, directZkirRawPreviewPrograms, directZkirComparison, diagnostics, diagnosticsJson, errors}` without invoking Compact/ZKIR tooling |
+| `cabol.compileToMidnight` executeCommand | DONE | Midnight-only; returns `{compact, midnightIr, directZkirPlan, directZkirDraft, directZkirWireProgram, directZkirEncoderInput, directZkirRawPreview, directZkirRawPreviewMaps, directZkirRawPreviewPrograms, directZkirRawEncoder, directZkirRawEncoderPrograms, directZkirComparison, diagnostics, diagnosticsJson, errors}` without invoking Compact/ZKIR tooling |
 | Code lens "Show generated ..." | DONE | One lens per paragraph, using the target-appropriate preview command (P2) |
 
 ## Modules
@@ -104,5 +104,5 @@ but candidates:
   to side-by-side views. UPLC previews can consume the returned source
   map for click-through navigation; Midnight previews can show Compact,
   Midnight IR diagnostics, and the CABOL-owned direct-ZKIR plan/draft/
-  encoder-input/raw-preview/raw-preview-map/comparison artifacts before filesystem
-  artifact generation.
+  encoder-input/raw-preview/raw-preview-map/raw-encoder/comparison artifacts
+  before filesystem artifact generation.

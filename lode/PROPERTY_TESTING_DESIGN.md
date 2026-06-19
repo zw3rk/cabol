@@ -615,17 +615,29 @@ Every failing property should print enough information to reproduce it:
   `direct-zkir/raw-preview/<circuit>.zkir.preview.program.json`
   structured-program sidecar, and the manifest's
   `directZkirRawPreviewFileStatus` rows, the
+  `contract.direct-zkir-raw-encoder.json` experimental raw-encoder
+  handoff with `rawEncoderValidation`, `rawEncoderFiles`,
+  `rawEncoderCircuits`, and per-circuit `rawEncoderProgram` rows whose
+  canonical opcodes include `encode.expr.persistent-hash`,
+  `encode.assign`, and `encode.return`, plus matching
+  `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars and
+  manifest `directZkirRawEncoderFileStatus` rows, the
   `contract.direct-zkir-comparison.json` reference-comparison handoff
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, including
   the comparison-level `directWireProgram`, `directRawPreview`,
+  `directRawEncoder`,
   `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
-  `directRawPreviewProgramSidecar`, top-level `rawPreviewFiles`,
-  top-level `rawPreviewMapFiles`, top-level `rawPreviewProgramFiles`,
-  `rawPreviewReady`, `blocked-by-wire-validation` state when the internal
+  `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`,
+  top-level `rawPreviewFiles`, top-level `rawPreviewMapFiles`,
+  top-level `rawPreviewProgramFiles`, top-level `rawEncoderFiles`,
+  `rawPreviewReady`, `rawEncoderReady`,
+  `blocked-by-wire-validation` state when the internal
   wire program is not encoder-ready, and
   `blocked-by-raw-preview-readiness` state when the encoder input cannot
   produce deterministic preview text, and
+  `blocked-by-raw-encoder-readiness` state when preview rows cannot be
+  canonicalized for the raw encoder, and
   generated `compiler/`, `contract/`, `zkir/`, and `keys/` file lists
   plus `proofArtifactStatus` entries for each proof-requiring circuit.
   Artifact status rows include `present`, `byteLength`, `nonEmpty`,

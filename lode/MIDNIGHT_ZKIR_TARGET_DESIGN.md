@@ -1873,21 +1873,51 @@ Midnight ZKIR artifact. It keeps `officialZkir: false` and
 it byte-for-byte against Compact-managed `.zkir` output as if the schema
 were official.
 
-`contract.direct-zkir-comparison.json` is the sixth direct-ZKIR-owned
+`contract.direct-zkir-raw-encoder.json` is the sixth direct-ZKIR-owned
+artifact. It is derived from the validated structured preview program,
+not from the human preview text. Its purpose is to give the future raw
+encoder a machine-facing handoff that is stricter than the preview stream
+but still explicitly non-official. It records `format:
+cabol-direct-zkir-raw-encoder`, `artifactKind:
+cabol-experimental-raw-zkir-encoder`, `officialZkir: false`,
+`rawZkirEmitted: false`, `rawEncoderEmitted`,
+`rawEncoderValidation`, `rawEncoderFiles`, `rawEncoderCircuits`, and
+per-circuit `rawEncoderProgram` rows.
+
+Each raw-encoder row preserves the source preview line, instruction ID,
+wire opcode, preview opcode, canonical `encoderOpcode`, input/output
+wire IDs, payload summary, and compact `encoderPayload`. The first
+canonical opcode family uses names such as `encode.expr.reference`,
+`encode.expr.persistent-hash`, `encode.assign`, and `encode.return`.
+The validation object records whether the source preview was ready,
+whether the structured preview program was complete, expected and
+emitted instruction counts, row completeness, supported encoder opcodes,
+`missingEncoderFields`, and `unsupportedEncoderOpcodes`. Ready circuits
+also write `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json`
+sidecars containing the standalone `rawEncoderProgram`.
+
+This is still not an official `.zkir` artifact. It is the first
+machine-oriented encoder boundary after the preview program, so it can
+be compared, replayed, and extended without implying that CABOL has
+matched Midnight's private binary/text ZKIR schema.
+
+`contract.direct-zkir-comparison.json` is the seventh direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
-plan/draft/wire-program/encoder-input/raw-preview family for each
+plan/draft/wire-program/encoder-input/raw-preview/raw-encoder family for each
 eligible circuit to the managed Compact reference artifacts produced by
 the current Compact-backed pipeline. The
 artifact records
 `format: cabol-direct-zkir-comparison`, `rawZkirEmitted: false`, the
-plan/draft/wire-program/encoder-input/raw-preview filenames, the
+plan/draft/wire-program/encoder-input/raw-preview/raw-encoder filenames, the
 Compact-managed backend mode, the Compact toolchain state, eligible and
 skipped circuits, per-circuit draft readiness, per-circuit wire-program
-readiness, per-circuit raw-preview readiness, direct plan
-operation/expression counts, direct wire-program validation, direct
-raw-preview payloads, top-level `rawPreviewFiles`, per-circuit
-`rawPreviewMapFiles`, per-circuit `directRawPreviewSidecar` and
-`directRawPreviewMapSidecar` status for ready preview files, and expected
+readiness, per-circuit raw-preview and raw-encoder readiness, direct
+plan operation/expression counts, direct wire-program validation, direct
+raw-preview and raw-encoder payloads, top-level `rawPreviewFiles`,
+`rawPreviewMapFiles`, `rawPreviewProgramFiles`, and `rawEncoderFiles`,
+per-circuit `directRawPreviewSidecar`,
+`directRawPreviewMapSidecar`, `directRawPreviewProgramSidecar`, and
+`directRawEncoderSidecar` status for ready direct sidecars, and expected
 managed reference paths with
 `present`, `byteLength`, `nonEmpty`, `contentDigest`, and
 `digestAlgorithm` fields.
@@ -1906,13 +1936,15 @@ Its top-level status is `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
 `blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
-`ready-for-runtime-comparison`, or `ready-for-byte-comparison`.
+`blocked-by-raw-encoder-readiness`, `ready-for-runtime-comparison`, or
+`ready-for-byte-comparison`.
 Missing managed references for pure direct-eligible circuits are not
 compile failures: before the Compact toolchain is invoked, CABOL has the
-direct plan/draft/wire program/raw preview but no generated runtime
-reference to compare against. After a successful pure Compact compile,
-and only if the wire program reports `readyForEncoder: true` and the
-raw-preview row reports `readyForRawPreview: true`, the comparison moves
+direct plan/draft/wire program/raw preview/raw encoder but no generated
+runtime reference to compare against. After a successful pure Compact
+compile, and only if the wire program reports `readyForEncoder: true`,
+the raw-preview row reports `readyForRawPreview: true`, and the
+raw-encoder row reports `readyForRawEncoder: true`, the comparison moves
 to `ready-for-runtime-comparison`; proof-byte comparison remains
 reserved for circuits that actually produce managed `.zkir` / `.bzkir`
 proof artifacts.

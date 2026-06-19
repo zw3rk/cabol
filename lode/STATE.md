@@ -531,6 +531,9 @@ raw-preview sidecars under
 under `direct-zkir/raw-preview/<circuit>.zkir.preview.map.json` and
 structured program sidecars under
 `direct-zkir/raw-preview/<circuit>.zkir.preview.program.json`,
+`contract.direct-zkir-raw-encoder.json`,
+raw-encoder sidecars under
+`direct-zkir/raw-encoder/<circuit>.zkir.encoder.json`,
 `contract.direct-zkir-comparison.json`, and
 `contract.proof-artifacts.json`, and
 `diagnostics.json`; the proof artifact index records the compact
@@ -545,7 +548,8 @@ types, a CABOL-owned `directZkirEligibility` analysis for the
 `pure-deterministic-circuit` subset with `directEmitterAvailable: false`,
 `planAvailable`, `planArtifact`, `draftArtifact`,
 `wireProgramArtifact`, `encoderInputArtifact`, `rawPreviewArtifact`,
-`comparisonArtifact`, eligible/ineligible circuit lists, and reasons
+`rawEncoderArtifact`, `comparisonArtifact`, eligible/ineligible circuit
+lists, and reasons
 such as `ledger-state`, `witness-callback`, `disclosure-boundary`,
 `map-operation`, `contract-rejection`, `display-diagnostic`, and
 `witness-storage`, a versioned `abi` object
@@ -568,8 +572,8 @@ fingerprint for stale-output detection, not as cryptographic artifact
 attestation.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, draft, wire-program, encoder-input,
-raw-preview, and comparison JSON artifacts with the same presence, size,
-non-empty, digest, and digest algorithm fields. That lets property
+raw-preview, raw-encoder, and comparison JSON artifacts with the same
+presence, size, non-empty, digest, and digest algorithm fields. That lets property
 replay and direct-emitter experiments verify the exact intermediate
 lowering artifacts they are comparing against, while still keeping
 `rawZkirEmitted: false`.
@@ -578,6 +582,10 @@ lists `direct-zkir/raw-preview/<circuit>.zkir.preview` text, map, and
 program sidecars, and `directZkirRawPreviewFileStatus` records each
 sidecar's preview file, line-map file, and structured-program file
 presence, size, non-empty state, content digest, and digest algorithm.
+The same ready pure circuits also list
+`direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` handoff sidecars,
+and `directZkirRawEncoderFileStatus` records each sidecar's presence,
+size, non-empty state, content digest, and digest algorithm.
 Circuits blocked before raw-preview readiness do not produce sidecars.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
@@ -814,20 +822,38 @@ sidecars, and still keep `officialZkir: false` and
 `rawZkirEmitted: false`. This is a direct-emitter boundary for the pure
 subset, not an official Midnight `.zkir` replacement.
 CABOL also writes
+`contract.direct-zkir-raw-encoder.json`, an experimental machine-facing
+handoff derived from the validated structured raw-preview program. It
+emits canonical `rawEncoderProgram` rows only when a circuit's preview
+program is complete, line-aligned, carries encoder payloads and payload
+summaries, and uses supported preview opcodes. Each row preserves the
+instruction ID, source preview line, wire opcode, preview opcode,
+canonical `encoderOpcode` such as `encode.expr.persistent-hash`,
+input/output wire IDs, payload summary, and compact `encoderPayload`.
+Ready circuits also get
+`direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars. The
+artifact records `rawEncoderValidation`, per-circuit
+`rawEncoderValidation`, `rawEncoderFiles`, and
+`rawEncoderCircuits`; it remains experimental and keeps
+`officialZkir: false` and `rawZkirEmitted: false`.
+CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /
-encoder-input/raw-preview readiness to Compact-managed reference
+encoder-input/raw-preview/raw-encoder readiness to Compact-managed reference
 artifacts with presence, byte-length, non-empty, content-digest, and
 digest-algorithm status. It now carries `rawPreviewArtifact`, per-circuit
-`directWireProgram`, `directRawPreview`, `directRawPreviewSidecar`,
+`rawEncoderArtifact`, `directWireProgram`, `directRawPreview`,
+`directRawEncoder`, `directRawPreviewSidecar`,
 `directRawPreviewMapSidecar`, `directRawPreviewProgramSidecar`, top-level
-`rawPreviewFiles`, `rawPreviewMapFiles`, and `rawPreviewProgramFiles`,
-`wireProgramReady`, `readyForEncoder`, and
-`rawPreviewReady` validation fields and will report
+`directRawEncoderSidecar`, `rawPreviewFiles`, `rawPreviewMapFiles`,
+`rawPreviewProgramFiles`, and `rawEncoderFiles`,
+`wireProgramReady`, `readyForEncoder`, `rawPreviewReady`, and
+`rawEncoderReady` validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or
 `blocked-by-raw-preview-readiness` if the validated encoder input cannot
-produce preview text. Proof-requiring
+produce preview text, or `blocked-by-raw-encoder-readiness` if preview
+rows cannot be canonicalized for the raw encoder. Proof-requiring
 circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,
 `zkir/<circuit>.bzkir`, and keys. Pure direct-eligible circuits use
@@ -840,7 +866,8 @@ Compact-managed reference bytes available for comparison/replay while
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
 `blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
-`ready-for-runtime-comparison`, and `ready-for-byte-comparison`;
+`blocked-by-raw-encoder-readiness`, `ready-for-runtime-comparison`, and
+`ready-for-byte-comparison`;
 missing runtime references for pure circuits block runtime comparison
 but do not make Compact-managed compilation fail. Skipped comparison
 rows now also report whether a blocked direct plan is present and expose

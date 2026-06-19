@@ -316,6 +316,9 @@ let test_midnight_artifacts_are_written _ =
   assert_bool "direct ZKIR raw preview artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-raw-preview.json"));
+  assert_bool "direct ZKIR raw encoder artifact exists"
+    (Sys.file_exists
+       (Filename.concat dir "contract.direct-zkir-raw-encoder.json"));
   assert_bool "direct ZKIR comparison artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-comparison.json"));
@@ -406,6 +409,12 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest direct ZKIR raw preview artifact"
     {|"directZkirRawPreview": "contract.direct-zkir-raw-preview.json"|}
     manifest;
+  assert_contains "manifest direct ZKIR raw encoder artifact"
+    {|"directZkirRawEncoder": "contract.direct-zkir-raw-encoder.json"|}
+    manifest;
+  assert_contains "manifest direct ZKIR raw encoder directory"
+    {|"directZkirRawEncoderDirectory": "direct-zkir/raw-encoder/"|}
+    manifest;
   assert_contains "manifest direct ZKIR raw preview directory"
     {|"directZkirRawPreviewDirectory": "direct-zkir/raw-preview/"|}
     manifest;
@@ -424,8 +433,12 @@ let test_midnight_artifacts_are_written _ =
     {|"path": "contract.direct-zkir-encoder-input.json"|} manifest;
   assert_contains "manifest records direct raw-preview status path"
     {|"path": "contract.direct-zkir-raw-preview.json"|} manifest;
+  assert_contains "manifest records direct raw-encoder status path"
+    {|"path": "contract.direct-zkir-raw-encoder.json"|} manifest;
   assert_contains "manifest records raw-preview file status list"
     {|"directZkirRawPreviewFileStatus": []|} manifest;
+  assert_contains "manifest records raw-encoder file status list"
+    {|"directZkirRawEncoderFileStatus": []|} manifest;
   assert_contains "manifest records direct comparison status path"
     {|"path": "contract.direct-zkir-comparison.json"|} manifest;
   assert_contains "manifest records non-empty direct artifacts"
@@ -536,11 +549,35 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_raw_preview;
   assert_contains "direct raw preview skips bulletin circuits"
     {|"skippedCircuits": [|} direct_raw_preview;
+  let direct_raw_encoder =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-encoder.json")
+  in
+  assert_contains "direct raw encoder format"
+    {|"format": "cabol-direct-zkir-raw-encoder"|} direct_raw_encoder;
+  assert_contains "direct raw encoder records no eligible bulletin circuits"
+    {|"status": "no-raw-encoder-circuits"|} direct_raw_encoder;
+  assert_contains "direct raw encoder emits no program for bulletin"
+    {|"rawEncoderEmitted": false|} direct_raw_encoder;
+  assert_contains "direct raw encoder validation is present"
+    {|"rawEncoderValidation": {|} direct_raw_encoder;
+  assert_contains "direct raw encoder has no sidecar files"
+    {|"rawEncoderFiles": []|} direct_raw_encoder;
+  assert_contains "direct raw encoder does not claim official zkir"
+    {|"officialZkir": false|} direct_raw_encoder;
+  assert_contains "direct raw encoder does not emit raw zkir"
+    {|"rawZkirEmitted": false|} direct_raw_encoder;
+  assert_contains "direct raw encoder skips bulletin circuits"
+    {|"skippedCircuits": [|} direct_raw_encoder;
   assert_bool "ineligible bulletin circuits do not write preview sidecars"
     (not
        (Sys.file_exists
           (Filename.concat dir
              "direct-zkir/raw-preview/post_message.zkir.preview")));
+  assert_bool "ineligible bulletin circuits do not write raw encoder sidecars"
+    (not
+       (Sys.file_exists
+          (Filename.concat dir
+             "direct-zkir/raw-encoder/post_message.zkir.encoder.json")));
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -557,8 +594,13 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "direct comparison links raw preview artifact"
     {|"rawPreviewArtifact": "contract.direct-zkir-raw-preview.json"|}
     direct_comparison;
+  assert_contains "direct comparison links raw encoder artifact"
+    {|"rawEncoderArtifact": "contract.direct-zkir-raw-encoder.json"|}
+    direct_comparison;
   assert_contains "direct comparison records no raw preview files"
     {|"rawPreviewFiles": []|} direct_comparison;
+  assert_contains "direct comparison records no raw encoder files"
+    {|"rawEncoderFiles": []|} direct_comparison;
   assert_contains "direct comparison records no eligible bulletin circuits"
     {|"status": "no-direct-eligible-circuits"|} direct_comparison;
   assert_contains "direct comparison skips ineligible bulletin circuits"
@@ -583,6 +625,8 @@ let test_midnight_artifacts_are_written _ =
     direct_encoder_input manifest;
   assert_contains_content_digest "manifest records direct raw-preview digest"
     direct_raw_preview manifest;
+  assert_contains_content_digest "manifest records direct raw-encoder digest"
+    direct_raw_encoder manifest;
   assert_contains_content_digest "manifest records direct comparison digest"
     direct_comparison manifest;
   let proof_index =
@@ -1171,6 +1215,74 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"programLineNumbersAligned": true|} raw_preview_program_text;
   assert_contains_content_digest "manifest records raw preview program digest"
     raw_preview_program_text manifest;
+  let direct_raw_encoder =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-encoder.json")
+  in
+  assert_contains "direct raw encoder format"
+    {|"format": "cabol-direct-zkir-raw-encoder"|} direct_raw_encoder;
+  assert_contains "direct raw encoder is ready"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
+  assert_contains "direct raw encoder emits program"
+    {|"rawEncoderEmitted": true|} direct_raw_encoder;
+  assert_contains "direct raw encoder records emitted circuit"
+    {|"rawEncoderCircuits": [ "commit" ]|} direct_raw_encoder;
+  assert_contains "direct raw encoder records sidecar path"
+    {|"rawEncoderPath": "direct-zkir/raw-encoder/commit.zkir.encoder.json"|}
+    direct_raw_encoder;
+  assert_contains "direct raw encoder lists sidecar file"
+    {|"rawEncoderFiles": [ "direct-zkir/raw-encoder/commit.zkir.encoder.json" ]|}
+    direct_raw_encoder;
+  assert_contains "direct raw encoder validation is present"
+    {|"rawEncoderValidation": {|} direct_raw_encoder;
+  assert_contains "direct raw encoder is ready for raw encoding"
+    {|"readyForRawEncoding": true|} direct_raw_encoder;
+  assert_contains "direct raw encoder validates source preview"
+    {|"inputRawPreviewReady": true|} direct_raw_encoder;
+  assert_contains "direct raw encoder validates source program completeness"
+    {|"rawPreviewProgramComplete": true|} direct_raw_encoder;
+  assert_contains "direct raw encoder rows are complete"
+    {|"rawEncoderRowsComplete": true|} direct_raw_encoder;
+  assert_contains "direct raw encoder supports opcodes"
+    {|"supportedEncoderOpcodes": true|} direct_raw_encoder;
+  assert_contains "direct raw encoder records no missing fields"
+    {|"missingEncoderFields": []|} direct_raw_encoder;
+  assert_contains "direct raw encoder records no unsupported opcodes"
+    {|"unsupportedEncoderOpcodes": []|} direct_raw_encoder;
+  assert_contains "direct raw encoder records structured program"
+    {|"rawEncoderProgram": [|} direct_raw_encoder;
+  assert_contains "direct raw encoder records hash encoder opcode"
+    {|"encoderOpcode": "encode.expr.persistent-hash"|}
+    direct_raw_encoder;
+  assert_contains "direct raw encoder records assign encoder opcode"
+    {|"encoderOpcode": "encode.assign"|} direct_raw_encoder;
+  assert_contains "direct raw encoder records return encoder opcode"
+    {|"encoderOpcode": "encode.return"|} direct_raw_encoder;
+  assert_contains "direct raw encoder carries encoder payload"
+    {|"encoderPayload": {|} direct_raw_encoder;
+  assert_contains "direct raw encoder does not claim official zkir"
+    {|"officialZkir": false|} direct_raw_encoder;
+  assert_contains "direct raw encoder does not emit raw zkir"
+    {|"rawZkirEmitted": false|} direct_raw_encoder;
+  let raw_encoder_sidecar =
+    Filename.concat dir "direct-zkir/raw-encoder/commit.zkir.encoder.json"
+  in
+  assert_bool "direct raw encoder sidecar exists"
+    (Sys.file_exists raw_encoder_sidecar);
+  let raw_encoder_sidecar_text = read_file raw_encoder_sidecar in
+  assert_contains "direct raw encoder sidecar has format"
+    {|"format": "cabol-direct-zkir-raw-encoder-program"|}
+    raw_encoder_sidecar_text;
+  assert_contains "direct raw encoder sidecar records structured program"
+    {|"rawEncoderProgram": [|} raw_encoder_sidecar_text;
+  assert_contains "direct raw encoder sidecar records hash encoder opcode"
+    {|"encoderOpcode": "encode.expr.persistent-hash"|}
+    raw_encoder_sidecar_text;
+  assert_contains "direct raw encoder sidecar validates rows"
+    {|"rawEncoderRowsComplete": true|} raw_encoder_sidecar_text;
+  assert_contains_content_digest "manifest records raw encoder digest"
+    direct_raw_encoder manifest;
+  assert_contains_content_digest "manifest records raw encoder sidecar digest"
+    raw_encoder_sidecar_text manifest;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -1191,6 +1303,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct comparison links raw preview artifact"
     {|"rawPreviewArtifact": "contract.direct-zkir-raw-preview.json"|}
     direct_comparison;
+  assert_contains "direct comparison links raw encoder artifact"
+    {|"rawEncoderArtifact": "contract.direct-zkir-raw-encoder.json"|}
+    direct_comparison;
   assert_contains "direct comparison lists raw preview sidecar"
     {|"rawPreviewFiles": [ "direct-zkir/raw-preview/commit.zkir.preview" ]|}
     direct_comparison;
@@ -1204,14 +1319,21 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct comparison lists raw preview program sidecar path"
     {|"direct-zkir/raw-preview/commit.zkir.preview.program.json"|}
     direct_comparison;
+  assert_contains "direct comparison lists raw encoder sidecar"
+    {|"rawEncoderFiles": [ "direct-zkir/raw-encoder/commit.zkir.encoder.json" ]|}
+    direct_comparison;
   assert_contains "direct comparison carries direct wire program"
     {|"directWireProgram": {|} direct_comparison;
   assert_contains "direct comparison carries wire validation"
     {|"readyForEncoder": true|} direct_comparison;
   assert_contains "direct comparison records raw preview readiness"
     {|"rawPreviewReady": true|} direct_comparison;
+  assert_contains "direct comparison records raw encoder readiness"
+    {|"rawEncoderReady": true|} direct_comparison;
   assert_contains "direct comparison carries direct raw preview"
     {|"directRawPreview": {|} direct_comparison;
+  assert_contains "direct comparison carries direct raw encoder"
+    {|"directRawEncoder": {|} direct_comparison;
   assert_contains "direct comparison carries raw preview text"
     {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|}
     direct_comparison;
@@ -1247,6 +1369,14 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains_content_digest
     "direct comparison records raw preview program sidecar digest"
     raw_preview_program_text direct_comparison;
+  assert_contains "direct comparison carries raw encoder sidecar status"
+    {|"directRawEncoderSidecar": {|} direct_comparison;
+  assert_contains "direct comparison records raw encoder sidecar path"
+    {|"path": "direct-zkir/raw-encoder/commit.zkir.encoder.json"|}
+    direct_comparison;
+  assert_contains_content_digest
+    "direct comparison records raw encoder sidecar digest"
+    raw_encoder_sidecar_text direct_comparison;
   assert_contains "direct comparison records missing runtime state"
     {|"comparisonState": "waiting-for-managed-runtime-reference"|}
     direct_comparison;

@@ -102,6 +102,8 @@ let midnight_preview_compiles _ =
         direct_zkir_raw_preview;
         direct_zkir_raw_preview_maps;
         direct_zkir_raw_preview_programs;
+        direct_zkir_raw_encoder;
+        direct_zkir_raw_encoder_programs;
         direct_zkir_comparison;
         diagnostics;
         diagnostics_json;
@@ -123,6 +125,10 @@ let midnight_preview_compiles _ =
       direct_zkir_raw_preview_maps;
     assert_equal ~msg:"ledger preview should not return program sidecars" []
       direct_zkir_raw_preview_programs;
+    assert_bool "direct ZKIR raw encoder non-empty"
+      (String.length direct_zkir_raw_encoder > 0);
+    assert_equal ~msg:"ledger preview should not return encoder sidecars" []
+      direct_zkir_raw_encoder_programs;
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
@@ -180,6 +186,18 @@ let midnight_preview_compiles _ =
       (contains direct_zkir_raw_preview {|"officialZkir": false|});
     assert_bool "raw preview does not emit raw ZKIR"
       (contains direct_zkir_raw_preview {|"rawZkirEmitted": false|});
+    assert_bool "raw encoder has expected format"
+      (contains direct_zkir_raw_encoder
+         {|"format": "cabol-direct-zkir-raw-encoder"|});
+    assert_bool "ledger preview has no raw encoder circuit"
+      (contains direct_zkir_raw_encoder
+         {|"status": "no-raw-encoder-circuits"|});
+    assert_bool "ledger preview emits no raw encoder sidecars"
+      (contains direct_zkir_raw_encoder {|"rawEncoderFiles": []|});
+    assert_bool "raw encoder does not claim official ZKIR"
+      (contains direct_zkir_raw_encoder {|"officialZkir": false|});
+    assert_bool "raw encoder does not emit raw ZKIR"
+      (contains direct_zkir_raw_encoder {|"rawZkirEmitted": false|});
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});
@@ -235,6 +253,8 @@ let midnight_preview_includes_direct_zkir_plan _ =
         direct_zkir_raw_preview;
         direct_zkir_raw_preview_maps;
         direct_zkir_raw_preview_programs;
+        direct_zkir_raw_encoder;
+        direct_zkir_raw_encoder_programs;
         direct_zkir_comparison;
         diagnostics;
         _;
@@ -497,6 +517,28 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "raw-preview program content line aligned"
       (contains raw_preview_program_content
          {|"programLineNumbersAligned": true|});
+    let raw_encoder_path, raw_encoder_content =
+      match direct_zkir_raw_encoder_programs with
+      | [ row ] -> row
+      | rows ->
+          assert_failure
+            (Printf.sprintf "expected one raw-encoder sidecar, got %d"
+               (List.length rows))
+    in
+    assert_equal "direct-zkir/raw-encoder/commit.zkir.encoder.json"
+      raw_encoder_path;
+    assert_bool "raw-encoder content has expected format"
+      (contains raw_encoder_content
+         {|"format": "cabol-direct-zkir-raw-encoder-program"|});
+    assert_bool "raw-encoder content records structured program"
+      (contains raw_encoder_content {|"rawEncoderProgram": [|});
+    assert_bool "raw-encoder content records hash encoder opcode"
+      (contains raw_encoder_content
+         {|"encoderOpcode": "encode.expr.persistent-hash"|});
+    assert_bool "raw-encoder content carries encoder payload"
+      (contains raw_encoder_content {|"encoderPayload": {|});
+    assert_bool "raw-encoder content validates rows"
+      (contains raw_encoder_content {|"rawEncoderRowsComplete": true|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview validates program completeness"
@@ -556,6 +598,35 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_raw_preview {|"officialZkir": false|});
     assert_bool "raw preview keeps raw emitter disabled"
       (contains direct_zkir_raw_preview {|"rawZkirEmitted": false|});
+    assert_bool "raw encoder has expected format"
+      (contains direct_zkir_raw_encoder
+         {|"format": "cabol-direct-zkir-raw-encoder"|});
+    assert_bool "raw encoder records ready pure circuit"
+      (contains direct_zkir_raw_encoder {|"status": "raw-encoder-ready"|});
+    assert_bool "raw encoder emits program"
+      (contains direct_zkir_raw_encoder {|"rawEncoderEmitted": true|});
+    assert_bool "raw encoder lists sidecar path"
+      (contains direct_zkir_raw_encoder
+         {|"rawEncoderFiles": [ "direct-zkir/raw-encoder/commit.zkir.encoder.json" ]|});
+    assert_bool "raw encoder validates source preview"
+      (contains direct_zkir_raw_encoder {|"inputRawPreviewReady": true|});
+    assert_bool "raw encoder validates source program"
+      (contains direct_zkir_raw_encoder {|"rawPreviewProgramComplete": true|});
+    assert_bool "raw encoder rows are complete"
+      (contains direct_zkir_raw_encoder {|"rawEncoderRowsComplete": true|});
+    assert_bool "raw encoder supports opcodes"
+      (contains direct_zkir_raw_encoder {|"supportedEncoderOpcodes": true|});
+    assert_bool "raw encoder records hash encoder opcode"
+      (contains direct_zkir_raw_encoder
+         {|"encoderOpcode": "encode.expr.persistent-hash"|});
+    assert_bool "raw encoder records assign encoder opcode"
+      (contains direct_zkir_raw_encoder {|"encoderOpcode": "encode.assign"|});
+    assert_bool "raw encoder records return encoder opcode"
+      (contains direct_zkir_raw_encoder {|"encoderOpcode": "encode.return"|});
+    assert_bool "raw encoder keeps official ZKIR disabled"
+      (contains direct_zkir_raw_encoder {|"officialZkir": false|});
+    assert_bool "raw encoder keeps raw emitter disabled"
+      (contains direct_zkir_raw_encoder {|"rawZkirEmitted": false|});
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});
@@ -570,6 +641,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison links raw preview artifact"
       (contains direct_zkir_comparison
          {|"rawPreviewArtifact": "contract.direct-zkir-raw-preview.json"|});
+    assert_bool "direct comparison links raw encoder artifact"
+      (contains direct_zkir_comparison
+         {|"rawEncoderArtifact": "contract.direct-zkir-raw-encoder.json"|});
     assert_bool "direct comparison lists raw preview sidecar path"
       (contains direct_zkir_comparison
          {|"rawPreviewFiles": [ "direct-zkir/raw-preview/commit.zkir.preview" ]|});
@@ -581,6 +655,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"rawPreviewProgramFiles": [|}
       && contains direct_zkir_comparison
            {|"direct-zkir/raw-preview/commit.zkir.preview.program.json"|});
+    assert_bool "direct comparison lists raw encoder sidecar path"
+      (contains direct_zkir_comparison
+         {|"rawEncoderFiles": [ "direct-zkir/raw-encoder/commit.zkir.encoder.json" ]|});
     assert_bool "direct comparison records wire program readiness"
       (contains direct_zkir_comparison {|"wireProgramReady": true|});
     assert_bool "direct comparison carries direct wire program"
@@ -589,8 +666,12 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"readyForEncoder": true|});
     assert_bool "direct comparison records raw preview readiness"
       (contains direct_zkir_comparison {|"rawPreviewReady": true|});
+    assert_bool "direct comparison records raw encoder readiness"
+      (contains direct_zkir_comparison {|"rawEncoderReady": true|});
     assert_bool "direct comparison carries direct raw preview"
       (contains direct_zkir_comparison {|"directRawPreview": {|});
+    assert_bool "direct comparison carries direct raw encoder"
+      (contains direct_zkir_comparison {|"directRawEncoder": {|});
     assert_bool "direct comparison carries raw preview text"
       (contains direct_zkir_comparison
          {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|});
@@ -615,6 +696,8 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison carries raw preview program sidecar status"
       (contains direct_zkir_comparison
          {|"directRawPreviewProgramSidecar": {|});
+    assert_bool "direct comparison carries raw encoder sidecar status"
+      (contains direct_zkir_comparison {|"directRawEncoderSidecar": {|});
     assert_bool "LSP comparison does not claim sidecar file exists"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview"|}
@@ -626,6 +709,10 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "LSP comparison does not claim program sidecar file exists"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview.program.json"|}
+      && contains direct_zkir_comparison {|"present": false|});
+    assert_bool "LSP comparison does not claim raw encoder sidecar file exists"
+      (contains direct_zkir_comparison
+         {|"path": "direct-zkir/raw-encoder/commit.zkir.encoder.json"|}
       && contains direct_zkir_comparison {|"present": false|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});
