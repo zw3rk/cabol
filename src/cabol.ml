@@ -145,12 +145,12 @@ let chop_extension_or_identity path =
 let midnight_output_dir (opts : Cli_args.compile_options) =
   match opts.output with
   | Stdout ->
-      failwith
+      Error
         "MIDNIGHT-ZKIR-V1 compile writes multiple artifacts; use -o DIR or omit --stdout."
   | File f ->
       let input_base = chop_extension_or_identity opts.input_file in
       let default_uplc = input_base ^ ".uplc" in
-      if f = default_uplc then input_base ^ ".midnight" else f
+      Ok (if f = default_uplc then input_base ^ ".midnight" else f)
 
 let print_midnight_diagnostic (diag : Cabol_midnight.Midnight_ir.diagnostic) =
   let severity = Cabol_midnight.Midnight_ir.severity_to_string diag.severity in
@@ -168,13 +168,17 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
   if opts.source_map then
     Printf.eprintf
       "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map is Cardano UPLC-only; Midnight artifacts carry source spans in contract.midnight-ir.json.\n";
-  let output_dir = midnight_output_dir opts in
-  let result =
-    Cabol_midnight.Backend.compile_to_directory ~output_dir program
-  in
-  List.iter print_midnight_diagnostic result.diagnostics;
-  Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
-  if Cabol_midnight.Backend.has_errors result then exit 1 else exit 0
+  match midnight_output_dir opts with
+  | Error msg ->
+      Printf.eprintf "error: [MIDNIGHT-OUTPUT-001] %s\n" msg;
+      exit 1
+  | Ok output_dir ->
+      let result =
+        Cabol_midnight.Backend.compile_to_directory ~output_dir program
+      in
+      List.iter print_midnight_diagnostic result.diagnostics;
+      Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
+      if Cabol_midnight.Backend.has_errors result then exit 1 else exit 0
 
 (** Reset all global counters to ensure deterministic output.
     Without this, running multiple compilations in the same process

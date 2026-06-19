@@ -469,8 +469,10 @@ and shrinkers must preserve failure phase, for example shrinking a
 artifact filenames, expected Compact-managed `compiler/`, `contract/`,
 `keys/`, and `zkir/` directories, generated file lists under those
 directories, diagnostic counts, and whether the Compact toolchain was
-not requested, skipped, missing, successful, or failed. Toolchain
-invocation can now use explicit backend parameters for tests/embedding,
+not requested, skipped, missing, successful, or failed. Midnight compile
+output is directory-shaped: `--stdout` and `-o -` fail cleanly with
+`MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
+Toolchain invocation can now use explicit backend parameters for tests/embedding,
 `CABOL_MIDNIGHT_COMPACT` for a `compact compile` style command,
 `CABOL_MIDNIGHT_COMPACTC` for a `compactc` style command, or automatic
 `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT` still skips invocation

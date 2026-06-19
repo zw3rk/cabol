@@ -1253,6 +1253,13 @@ out/
   zkir/
 ```
 
+The target does not support `--stdout` or `-o -` for `cabol compile`.
+Midnight output is a coordinated artifact set, not a single textual
+program. The CLI should fail before lowering with a structured
+`MIDNIGHT-OUTPUT-001` diagnostic that tells the user to pass `-o DIR` or
+omit the output flag and accept the default `<input>.midnight`
+directory.
+
 The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
 created by the Compact toolchain when available. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
