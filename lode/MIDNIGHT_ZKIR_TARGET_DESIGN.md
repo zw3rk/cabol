@@ -52,6 +52,16 @@ the domain:
 | `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element |
 | `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element |
 
+PIC-first does not mean "collapse every ZK-oriented value to a field
+scalar." It means each shorthand has a single canonical PIC / USAGE
+expansion. `OCTET-VECTOR LENGTH 32` is a 32-byte vector, so it expands
+to `PIC X(32) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` is a scalar,
+so it expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. If a future
+backend represents byte vectors internally through field limbs, that is
+a lowering detail, not permission for source typing, diagnostics,
+properties, or replay to treat byte vectors and field scalars as the
+same declaration.
+
 The bulletin-board `SECRET-KEY` is a byte-vector hash preimage, so its
 positive declaration is:
 
@@ -117,6 +127,12 @@ canonical `PIC` / `USAGE`, semantic domain, expected width or range,
 supplied width or kind, failure phase, and redaction status. Private
 witness payloads stay redacted unless a future local-only debug mode opts
 in.
+
+For a source or scenario string literal, the checked width is the
+lowered ABI byte width after the configured source encoding. A 100-byte
+ASCII message passed to `PASSING-MESSAGE PIC X(64)` is therefore an
+`input-adapter` failure, not a successful 64-byte message and not a
+contract-level rejection.
 
 Do not describe this as classic COBOL `MOVE` behavior at runtime. For an
 entry-point argument, the failing value crosses the public ABI boundary

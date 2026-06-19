@@ -91,6 +91,14 @@ rejected `DISCLOSE target FROM source` fixture must not be repaired by
 swapping operands, and an overwide `PIC X(64)` scenario input must not be
 truncated to its accepted prefix.
 
+The generator should treat these as typed choices before it prints
+COBOL. `FUNCTION PERSISTENT-HASH(...)` is the ordinary expression node
+used by both contract code and `EXPECT` clauses. `OCTET-VECTOR LENGTH N`
+and `ZK-FIELD-ELEMENT` are different source domains with different
+canonical PIC expansions, not two names for a backend-sized scalar. A
+boundary-width failure records the original scenario value and phase; it
+is not modeled as a source-level `MOVE` that happens to truncate.
+
 Property setup clauses may still use their own
 `INITIAL ... FROM expression` and `WITNESS ... FROM expression` syntax.
 Those `FROM` clauses belong to the property-scenario DSL; executable
