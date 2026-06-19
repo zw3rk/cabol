@@ -756,9 +756,10 @@ typed `Bytes[...]` concatenations including empty `Bytes[]`, bounded
 unary boolean negation `!(expr)`, deterministic `data_constr_*` helper
 calls, `map.lookup(key)` expressions, `persistent-hash`, top-level
 `binary-op` nodes for arithmetic, comparison, and boolean operators
-emitted by CABOL, node-specific argument / component / source /
-condition / then / else / operand / map / key / left / right expression
-IDs, and skipped ineligible circuits. Skipped circuits now include a
+emitted by CABOL, including left/right operand types, node-specific
+argument / component / source / condition / then / else / operand / map
+/ key / left / right expression IDs, and skipped ineligible circuits.
+Skipped circuits now include a
 structured `blockedPlan` instead of only a reason list: the blocked plan
 keeps the same values, expression table, operation table, value-flow
 edges, and `emitterReadiness` summary, but marks the circuit ineligible
@@ -855,7 +856,7 @@ future raw encoder: hash type arguments and argument/input wires,
 reference source wires, assignment target/type metadata, return
 expression/type metadata, literal/operator payloads, slice bounds,
 branch operation IDs, data-constr call argument types/payloads,
-map-lookup payloads,
+map-lookup payloads, binary operand types,
 indexed receiver/index payloads, generic function-call names and
 argument types/wires,
 host-call targets/arguments/returns, map-insert key/value/disclosure

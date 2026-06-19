@@ -1165,6 +1165,14 @@ let rec expression_node_json ctx expr =
                                                   let right_id =
                                                     expression_id ctx right_expr
                                                   in
+                                                  let left_type =
+                                                    expression_type ctx.ir
+                                                      left_expr
+                                                  in
+                                                  let right_type =
+                                                    expression_type ctx.ir
+                                                      right_expr
+                                                  in
                                                   `Assoc
                                                     [
                                                       ( "kind",
@@ -1180,8 +1188,12 @@ let rec expression_node_json ctx expr =
                                                              expr) );
                                                       ( "leftExpressionId",
                                                         `String left_id );
+                                                      ( "leftType",
+                                                        `String left_type );
                                                       ( "rightExpressionId",
                                                         `String right_id );
+                                                      ( "rightType",
+                                                        `String right_type );
                                                       ( "left",
                                                         expression_json ctx
                                                           left_expr );

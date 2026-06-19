@@ -361,8 +361,10 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         opt_string_field "operator" (node_string "operator")
         @ opt_string_field "operatorKind" (node_string "operatorKind")
         @ opt_string_field "leftExpressionId" (node_string "leftExpressionId")
+        @ opt_string_field "leftType" (node_string "leftType")
         @ opt_string_field "leftInputWireId" first_child_wire
         @ opt_string_field "rightExpressionId" (node_string "rightExpressionId")
+        @ opt_string_field "rightType" (node_string "rightType")
         @ opt_string_field "rightInputWireId" second_child_wire
     | "boolean-literal" | "bytes-literal" | "uint-literal" ->
         opt_json_field "literalValue" (node_json "value")

@@ -136,8 +136,10 @@ let required_payload_fields = function
         "operator";
         "operatorKind";
         "leftExpressionId";
+        "leftType";
         "leftInputWireId";
         "rightExpressionId";
+        "rightType";
         "rightInputWireId";
       ]
   | "wire.expr.boolean-literal"

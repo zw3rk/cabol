@@ -1853,7 +1853,8 @@ expressions, and dependencies. The
 direct plan also structures top-level Compact infix expressions emitted
 by CABOL as `binary-op` nodes for arithmetic, comparison, and boolean
 operators, with raw operator text, normalized operator kind, result
-type, left/right expression IDs, and nested left/right expression nodes.
+type, left/right expression IDs, left/right operand types, and nested
+left/right expression nodes.
 Pure indexed Compact reads such as `receiver[index]` are also
 structured as `index-access` nodes with result type, receiver/index
 expression IDs, and nested receiver/index expression nodes.
@@ -1999,8 +2000,8 @@ objects instead of full `sourceInstruction` bodies; those payloads
 preserve opcode-specific fields such as `typeArguments`, hash argument
 expression and input wires, reference source wires, assignment targets
 and target types, return expression/type metadata, literal values,
-operators, slice bounds, branch operation IDs, map-lookup inputs,
-property receivers, method-call receiver/needle inputs, indexed
+operators, binary operand types, slice bounds, branch operation IDs,
+map-lookup inputs, property receivers, method-call receiver/needle inputs, indexed
 receiver/index inputs, data-constr call argument types and input wires,
 map-insert key/value expression IDs and disclosure flags,
 host-call targets, arguments, argument types, returning metadata, and

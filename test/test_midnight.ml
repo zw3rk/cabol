@@ -2190,8 +2190,12 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
     {|"childExpressionIds": [ "expr-0002", "expr-0004" ]|} direct_plan;
   assert_contains "direct plan exposes binary left id"
     {|"leftExpressionId": "expr-0002"|} direct_plan;
+  assert_contains "direct plan exposes binary left type"
+    {|"leftType": "Uint<64>"|} direct_plan;
   assert_contains "direct plan exposes binary right id"
     {|"rightExpressionId": "expr-0004"|} direct_plan;
+  assert_contains "direct plan exposes binary right type"
+    {|"rightType": "Uint<64>"|} direct_plan;
   assert_contains "direct plan exposes binary left expression"
     {|"left": {|} direct_plan;
   assert_contains "direct plan exposes binary right expression"
@@ -2201,10 +2205,25 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
     {|"opcode": "draft.expr.binary-op"|} direct_draft;
   assert_contains "direct draft records binary operator field"
     {|"operatorKind": "greater-than"|} direct_draft;
+  assert_contains "direct draft records binary left type"
+    {|"leftType": "Uint<64>"|} direct_draft;
   assert_contains "direct draft records binary left input wire"
     {|"leftInputWireId":|} direct_draft;
+  assert_contains "direct draft records binary right type"
+    {|"rightType": "Uint<64>"|} direct_draft;
   assert_contains "direct draft records binary right input wire"
-    {|"rightInputWireId":|} direct_draft
+    {|"rightInputWireId":|} direct_draft;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "direct encoder input records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} direct_encoder_input;
+  assert_contains "direct encoder input records binary left type"
+    {|"leftType": "Uint<64>"|} direct_encoder_input;
+  assert_contains "direct encoder input records binary right type"
+    {|"rightType": "Uint<64>"|} direct_encoder_input;
+  assert_contains "direct encoder input validates binary payloads"
+    {|"payloadsComplete": true|} direct_encoder_input
 
 let test_midnight_direct_plan_structures_pad_byte_literals _ =
   let source =
