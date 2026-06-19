@@ -1673,9 +1673,10 @@ The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the
 `pure-deterministic-circuit` subset: it records
 `directEmitterAvailable: false`, `planAvailable`, `planArtifact`,
-`draftArtifact`, `wireProgramArtifact`, `encoderInputArtifact`,
-`rawPreviewArtifact`, `comparisonArtifact`, `eligibleCircuits`, and
-`ineligibleCircuits`, and gives per-circuit
+`boundaryArtifact`, `draftArtifact`, `wireProgramArtifact`,
+`encoderInputArtifact`, `rawPreviewArtifact`, `rawEncoderArtifact`,
+`rawTextCandidateArtifact`, `comparisonArtifact`, `eligibleCircuits`,
+and `ineligibleCircuits`, and gives per-circuit
 ineligibility reasons such as
 `ledger-state`, `witness-callback`, `disclosure-boundary`,
 `map-operation`, `contract-rejection`, `display-diagnostic`, and
@@ -1688,32 +1689,15 @@ eligible because it is a deterministic public-input to public-output
 circuit with no ledger, witness, disclosure, map, display, or rejection
 behavior.
 The manifest also records `directZkirArtifactStatus` entries for the
-CABOL-owned direct plan, draft, wire-program, encoder-input,
-raw-preview, and comparison JSON files. Each entry includes `present`,
+CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
+raw-preview, raw-encoder, raw-text candidate, and comparison JSON files.
+Each entry includes `present`,
 `byteLength`, `nonEmpty`,
 `contentDigest`, and `digestAlgorithm`, so property replay and
 direct-emitter experiments can verify the exact intermediate artifacts
 they consumed instead of relying on filenames alone. These fingerprints
 are reproducibility metadata; they do not make the current
 `rawZkirEmitted: false` path an official raw-ZKIR emitter.
-
-`contract.direct-zkir-boundary.json` is the second direct-ZKIR-owned
-artifact. It records the public/private proof boundary for every
-exported Midnight circuit, including circuits that are ineligible for
-the current pure raw-text candidate path. Its top level records
-`format: cabol-direct-zkir-boundary`, `artifactKind:
-cabol-direct-zkir-proof-boundary`, `officialZkir: false`,
-`rawZkirEmitted: false`, `directEmitterAvailable: false`, the source
-plan artifact, all ledger-state and witness-storage declarations, proof
-circuit names, direct-eligible circuit names, and per-circuit boundary
-rows. Each circuit row records public argument boundaries, return
-boundary metadata, `proofRequired`, `directEligibleForRawTextCandidate`,
-`directIneligibilityReasons`, ledger reads/writes plus typed boundary
-entries, witness callbacks with argument/return boundary metadata,
-disclosure moves, rejection points, display diagnostics, and source
-locations. This artifact is the handoff a future raw ZKIR emitter needs
-before it can handle ledger-touching and witness-touching circuits; it
-does not make the current pipeline a raw ZKIR emitter.
 
 For circuits that emit raw-preview text, the manifest also records
 `generatedArtifacts.directZkir` entries under
@@ -1793,7 +1777,25 @@ official Midnight ZKIR binary or as a replacement for Compact-generated
 emitter's input contract explicit and testable before CABOL claims
 production raw-ZKIR emission.
 
-`contract.direct-zkir-draft.json` is the second direct-ZKIR-owned
+`contract.direct-zkir-boundary.json` is the second direct-ZKIR-owned
+artifact. It records the public/private proof boundary for every
+exported Midnight circuit, including circuits that are ineligible for
+the current pure raw-text candidate path. Its top level records
+`format: cabol-direct-zkir-boundary`, `artifactKind:
+cabol-direct-zkir-proof-boundary`, `officialZkir: false`,
+`rawZkirEmitted: false`, `directEmitterAvailable: false`, the source
+plan artifact, all ledger-state and witness-storage declarations, proof
+circuit names, direct-eligible circuit names, and per-circuit boundary
+rows. Each circuit row records public argument boundaries, return
+boundary metadata, `proofRequired`, `directEligibleForRawTextCandidate`,
+`directIneligibilityReasons`, ledger reads/writes plus typed boundary
+entries, witness callbacks with argument/return boundary metadata,
+disclosure moves, rejection points, display diagnostics, and source
+locations. This artifact is the handoff a future raw ZKIR emitter needs
+before it can handle ledger-touching and witness-touching circuits; it
+does not make the current pipeline a raw ZKIR emitter.
+
+`contract.direct-zkir-draft.json` is the third direct-ZKIR-owned
 artifact. It is also deliberately not named `.zkir`: it is a draft-only
 instruction stream derived from `contract.direct-zkir-plan.json` for the
 same eligible pure circuits and from skipped circuits' `blockedPlan`
@@ -1838,7 +1840,7 @@ assignments keep the assignment opcode but remain blocked through their
 `emitterReadiness` reasons. This lets the future raw emitter see the
 exact missing operation families without changing eligibility.
 
-`contract.direct-zkir-wire-program.json` is the third
+`contract.direct-zkir-wire-program.json` is the fourth
 direct-ZKIR-owned artifact. It is an internal wire-program view derived
 from `contract.direct-zkir-draft.json` for circuits whose draft is ready.
 It records `format: cabol-direct-zkir-wire-program`,
@@ -1862,7 +1864,7 @@ encoding work, but it is still not official Midnight ZKIR and must not
 be submitted or used in place of Compact-generated
 `.zkir` / `.bzkir` files.
 
-`contract.direct-zkir-encoder-input.json` is the fourth
+`contract.direct-zkir-encoder-input.json` is the fifth
 direct-ZKIR-owned artifact. It is derived from the validated internal
 wire program and strips the debug-heavy source draft instruction bodies
 down to an encoder-facing handoff: ordered wires, public-input /
@@ -1888,7 +1890,7 @@ readiness state. This artifact is the intended input contract for a
 future raw-ZKIR encoder, but it still records `officialZkir: false` and
 `rawZkirEmitted: false`.
 
-`contract.direct-zkir-raw-preview.json` is the fifth
+`contract.direct-zkir-raw-preview.json` is the sixth
 direct-ZKIR-owned artifact. It is derived from
 `contract.direct-zkir-encoder-input.json` and emits deterministic
 preview text for circuits whose encoder input reports
@@ -1939,7 +1941,7 @@ Midnight ZKIR artifact. It keeps `officialZkir: false` and
 it byte-for-byte against Compact-managed `.zkir` output as if the schema
 were official.
 
-`contract.direct-zkir-raw-encoder.json` is the sixth direct-ZKIR-owned
+`contract.direct-zkir-raw-encoder.json` is the seventh direct-ZKIR-owned
 artifact. It is derived from the validated structured preview program,
 not from the human preview text. Its purpose is to give the future raw
 encoder a machine-facing handoff that is stricter than the preview stream
@@ -1967,7 +1969,7 @@ machine-oriented encoder boundary after the preview program, so it can
 be compared, replayed, and extended without implying that CABOL has
 matched Midnight's private binary/text ZKIR schema.
 
-`contract.direct-zkir-raw-text.json` is the seventh direct-ZKIR-owned
+`contract.direct-zkir-raw-text.json` is the eighth direct-ZKIR-owned
 artifact. It is derived from `rawEncoderProgram` rows and emits a
 deterministic text candidate for ready pure circuits. Ready circuits get
 `direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars and
@@ -2089,8 +2091,8 @@ JSON, and diagnostics without invoking Compact and without writing
 program, encoder input, raw preview, raw-preview maps/programs, raw
 encoder, raw-text candidate maps, and comparison returned by the LSP are
 the same JSON shapes as
-`contract.direct-zkir-plan.json`, `contract.direct-zkir-draft.json`,
-`contract.direct-zkir-boundary.json`,
+`contract.direct-zkir-plan.json`, `contract.direct-zkir-boundary.json`,
+`contract.direct-zkir-draft.json`,
 `contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-encoder-input.json`, and
 `contract.direct-zkir-raw-preview.json`, the
