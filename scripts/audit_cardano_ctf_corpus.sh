@@ -21,6 +21,7 @@ BLASTER_MANIFEST_VALIDATOR="$REPO_ROOT/scripts/validate_blaster_manifest.py"
 CTF_MAPPINGS="$REPO_ROOT/scripts/cardano_ctf_mappings.sh"
 CARDANO_CTF_DIR=${CARDANO_CTF_DIR:-}
 CABOL=${CABOL:-}
+BLASTER_CTF_OPTIMIZATION_LEVEL=${BLASTER_CTF_OPTIMIZATION_LEVEL:-3}
 PYTHON3=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
 
 fail() {
@@ -31,6 +32,13 @@ fail() {
 if [ -z "$PYTHON3" ]; then
   fail "python3 not found; needed to validate generated Blaster manifests"
 fi
+
+case "$BLASTER_CTF_OPTIMIZATION_LEVEL" in
+  0 | 1 | 2 | 3) ;;
+  *)
+    fail "BLASTER_CTF_OPTIMIZATION_LEVEL must be 0, 1, 2, or 3"
+    ;;
+esac
 
 [ -r "$CTF_MAPPINGS" ] ||
   fail "Cardano CTF mapping file not readable: $CTF_MAPPINGS"
@@ -108,7 +116,9 @@ while IFS='|' read -r _label upstream file; do
   project="$tmpdir/$stem.blaster"
   compile_log="$tmpdir/$stem.compile.log"
   if ! (cd "$REPO_ROOT" &&
-      "$CABOL" compile "test/contracts/$file" -o "$uplc" --blaster "$project" >"$compile_log" 2>&1); then
+      "$CABOL" compile -O "$BLASTER_CTF_OPTIMIZATION_LEVEL" \
+        "test/contracts/$file" -o "$uplc" --blaster "$project" \
+        >"$compile_log" 2>&1); then
     sed 's/^/  /' "$compile_log" >&2
     fail "Blaster generation failed for test/contracts/$file"
   fi

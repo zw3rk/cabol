@@ -5,6 +5,9 @@
 # focused run, or to "list" to print labels.
 # Set BLASTER_CTF_TARGETS to a comma-separated Lake target list for
 # focused triage; by default this remains the full strict proof set.
+# Set BLASTER_CTF_OPTIMIZATION_LEVEL to override the CABOL compile
+# optimization level used for generated proof artifacts; default 3 keeps
+# large bounded-helper contracts small enough for proof preparation.
 # Set BLASTER_CTF_WORKDIR to keep generated projects in a stable
 # directory across runs; otherwise a temporary directory is removed on
 # success/failure unless BLASTER_CTF_KEEP_WORKDIR=1 is set.
@@ -24,6 +27,7 @@ CTF_MAPPINGS="$REPO_ROOT/scripts/cardano_ctf_mappings.sh"
 BLASTER_MANIFEST_RUNNER=${BLASTER_MANIFEST_RUNNER:-"$REPO_ROOT/scripts/run_blaster_manifest.sh"}
 
 BLASTER_CTF_CASES=${BLASTER_CTF_CASES:-all}
+BLASTER_CTF_OPTIMIZATION_LEVEL=${BLASTER_CTF_OPTIMIZATION_LEVEL:-3}
 BLASTER_CTF_PREP_FUEL=${BLASTER_CTF_PREP_FUEL:-10000}
 BLASTER_CTF_SOLVER_TIMEOUT=${BLASTER_CTF_SOLVER_TIMEOUT:-3}
 BLASTER_CTF_TARGETS=${BLASTER_CTF_TARGETS:-CabolBlaster.Prepared,CabolBlaster.Obligations,CabolBlaster.Theorems,CabolBlaster.Diagnostics}
@@ -178,6 +182,13 @@ case "$BLASTER_CTF_TARGETS" in
     ;;
 esac
 
+case "$BLASTER_CTF_OPTIMIZATION_LEVEL" in
+  0 | 1 | 2 | 3) ;;
+  *)
+    fail "BLASTER_CTF_OPTIMIZATION_LEVEL must be 0, 1, 2, or 3"
+    ;;
+esac
+
 IFS=',' read -r -a blaster_ctf_targets <<< "$BLASTER_CTF_TARGETS"
 if [ "${#blaster_ctf_targets[@]}" -eq 0 ]; then
   fail "BLASTER_CTF_TARGETS must select at least one Lake target"
@@ -229,7 +240,7 @@ while IFS='|' read -r label _upstream file; do
 
   ran_case=1
   echo "Proving CTF defect with Blaster: $label" >&2
-  "$CABOL" compile "$src" -o "$uplc" \
+  "$CABOL" compile -O "$BLASTER_CTF_OPTIMIZATION_LEVEL" "$src" -o "$uplc" \
     --blaster "$project" \
     --blaster-prep-fuel "$BLASTER_CTF_PREP_FUEL" \
     --blaster-solver-timeout "$BLASTER_CTF_SOLVER_TIMEOUT" >/dev/null

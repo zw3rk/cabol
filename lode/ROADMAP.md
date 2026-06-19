@@ -507,7 +507,12 @@ to that same manifest runner, supports
 `BLASTER_CTF_WORKDIR=/path/to/workdir` for stable generated projects
 that can preserve Lake build state across focused reruns, and supports
 `BLASTER_CTF_KEEP_WORKDIR=1` to retain its otherwise-temporary workdir
-after a timeout or failure. `make test-blaster-ctf-driver` exercises
+after a timeout or failure. Decision recorded 2026-06-19: the CTF
+strict proof driver and local CTF audit compile generated proof
+artifacts with `-O 3` by default, because CTF-08's bounded-helper UPLC
+profile drops from roughly 120 KB / 337 builtins at O1 to roughly
+60 KB / 116 builtins at O3; use `BLASTER_CTF_OPTIMIZATION_LEVEL=0|1|2|3`
+for focused comparisons. `make test-blaster-ctf-driver` exercises
 those controls with a fake CABOL compiler and manifest-runner dry-run,
 so the workflow stays covered without requiring Lake.
 A 2026-06-19 focused run of

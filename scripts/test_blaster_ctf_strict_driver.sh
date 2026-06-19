@@ -49,11 +49,16 @@ shift
 src=
 uplc=
 project=
+optimization=
 prep_fuel=
 solver_timeout=
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    -O)
+      optimization=$2
+      shift 2
+      ;;
     -o)
       uplc=$2
       shift 2
@@ -85,6 +90,10 @@ done
 [ -n "$src" ] || { echo "missing source" >&2; exit 2; }
 [ -n "$uplc" ] || { echo "missing -o" >&2; exit 2; }
 [ -n "$project" ] || { echo "missing --blaster" >&2; exit 2; }
+[ "$optimization" = "${EXPECTED_OPTIMIZATION:-3}" ] || {
+  echo "unexpected optimization: $optimization" >&2
+  exit 2
+}
 [ "$prep_fuel" = "77" ] || { echo "unexpected prep fuel: $prep_fuel" >&2; exit 2; }
 [ "$solver_timeout" = "5" ] || { echo "unexpected solver timeout: $solver_timeout" >&2; exit 2; }
 
@@ -161,9 +170,40 @@ assert_contains "$optimize_output" "DRY-RUN build CabolBlaster.Optimize: lake bu
 assert_contains "$optimize_output" "strict Cardano CTF Blaster Lake targets complete:"
 assert_contains "$optimize_output" "preserved Cardano CTF Blaster workdir: $optimize_workdir"
 
+override_workdir="$tmpdir/ctf-override-work"
+override_output=$(
+  CABOL="$fake_cabol" \
+  EXPECTED_OPTIMIZATION=2 \
+  BLASTER_RUN_DRY_RUN=1 \
+  BLASTER_CTF_CASES=ctf-01-sell-nft \
+  BLASTER_CTF_TARGETS=CabolBlaster.Spec \
+  BLASTER_CTF_OPTIMIZATION_LEVEL=2 \
+  BLASTER_CTF_PREP_FUEL=77 \
+  BLASTER_CTF_SOLVER_TIMEOUT=5 \
+  BLASTER_CTF_WORKDIR="$override_workdir" \
+  "$DRIVER" 2>&1
+)
+assert_contains "$override_output" "strict Cardano CTF Blaster Lake targets complete:"
+assert_contains "$override_output" "preserved Cardano CTF Blaster workdir: $override_workdir"
+
 list_output=$(BLASTER_CTF_CASES=list "$DRIVER")
 assert_contains "$list_output" "ctf-01-sell-nft"
 assert_contains "$list_output" "bank-13-almost-there"
+
+if invalid_output=$(
+  CABOL="$fake_cabol" \
+  BLASTER_RUN_DRY_RUN=1 \
+  BLASTER_CTF_CASES=ctf-01-sell-nft \
+  BLASTER_CTF_OPTIMIZATION_LEVEL=fast \
+  "$DRIVER" 2>&1
+); then
+  fail "CTF driver accepted an invalid optimization level"
+else
+  invalid_status=$?
+  [ "$invalid_status" -eq 1 ] ||
+    fail "expected invalid optimization status 1, got $invalid_status"
+fi
+assert_contains "$invalid_output" "BLASTER_CTF_OPTIMIZATION_LEVEL must be 0, 1, 2, or 3"
 
 fake_runner="$tmpdir/failing-runner"
 cat > "$fake_runner" <<'SH'
