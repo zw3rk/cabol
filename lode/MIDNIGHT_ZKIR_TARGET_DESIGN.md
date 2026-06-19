@@ -2115,7 +2115,10 @@ reference paths with
 `digestAlgorithm` fields.
 Proof-requiring circuits use `referenceKind: proof-zkir` and
 track `zkir/<circuit>.zkir`, `zkir/<circuit>.bzkir`, and the associated
-prover/verifier keys. Pure direct-eligible circuits use
+prover/verifier keys. A proof reference is `available: true` only when
+all four proof artifacts are present and non-empty; missing keys keep
+byte comparison in a waiting state even if the text and binary ZKIR
+files exist. Pure direct-eligible circuits use
 `referenceKind: pure-runtime` and track the generated runtime artifacts
 `compiler/contract-info.json`, `contract/index.js`,
 `contract/index.d.ts`, and `contract/index.js.map` instead of waiting

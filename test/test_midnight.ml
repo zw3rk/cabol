@@ -104,6 +104,12 @@ let read_file path =
     ~finally:(fun () -> close_in_noerr ic)
     (fun () -> really_input_string ic (in_channel_length ic))
 
+let write_text_file path content =
+  let oc = open_out path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc content)
+
 let parse_midnight_golden name source_file =
   let dir = midnight_golden_dir name in
   let source_path = Filename.concat dir source_file in
@@ -3076,6 +3082,46 @@ let test_midnight_direct_raw_artifact_rejects_malformed_instruction_mappings _ =
     {|"field": "sequence"|} rendered;
   assert_contains "malformed instruction mappings report missing payload"
     {|"field": "payloadSummary"|} rendered
+
+let test_midnight_direct_comparison_requires_proof_keys_for_reference _ =
+  let root =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_proof_reference_"
+      ^ string_of_int (Random.bits ()))
+  in
+  Unix.mkdir root 0o755;
+  Unix.mkdir (Filename.concat root "zkir") 0o755;
+  Unix.mkdir (Filename.concat root "keys") 0o755;
+  write_text_file (Filename.concat root "zkir/commit.zkir") "fake-zkir\n";
+  write_text_file (Filename.concat root "zkir/commit.bzkir") "fake-bzkir\n";
+  let missing_keys =
+    Cabol_midnight.Direct_zkir_comparison.proof_reference_json
+      ~output_dir:root "commit"
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "proof reference records proof kind"
+    {|"referenceKind": "proof-zkir"|} missing_keys;
+  assert_contains "proof reference requires proof artifacts"
+    {|"requiredForProof": true|} missing_keys;
+  assert_contains "proof reference with missing keys is unavailable"
+    {|"available": false|} missing_keys;
+  assert_contains "proof reference records missing prover key"
+    {|"path": "keys/commit.prover"|} missing_keys;
+  assert_contains "proof reference records missing verifier key"
+    {|"path": "keys/commit.verifier"|} missing_keys;
+  write_text_file (Filename.concat root "keys/commit.prover") "fake-key\n";
+  write_text_file (Filename.concat root "keys/commit.verifier") "fake-key\n";
+  let with_keys =
+    Cabol_midnight.Direct_zkir_comparison.proof_reference_json
+      ~output_dir:root "commit"
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "proof reference with zkir and keys is available"
+    {|"available": true|} with_keys;
+  assert_contains_content_digest "proof reference records zkir digest"
+    "fake-zkir\n" with_keys;
+  assert_contains_content_digest "proof reference records prover digest"
+    "fake-key\n" with_keys
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
@@ -15261,6 +15307,8 @@ let suite =
          >:: test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings;
          "direct zkir raw artifact rejects malformed instruction mappings"
          >:: test_midnight_direct_raw_artifact_rejects_malformed_instruction_mappings;
+         "direct zkir comparison requires proof keys for reference"
+         >:: test_midnight_direct_comparison_requires_proof_keys_for_reference;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

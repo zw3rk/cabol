@@ -977,7 +977,10 @@ disk is missing or its digest differs from the generated content.
 Proof-requiring
 circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,
-`zkir/<circuit>.bzkir`, and keys. Pure direct-eligible circuits use
+`zkir/<circuit>.bzkir`, and keys. Proof references are available only
+when the text ZKIR, binary ZKIR, prover key, and verifier key are all
+present and non-empty; this prevents byte-comparison readiness from
+ignoring missing proof keys. Pure direct-eligible circuits use
 `referenceKind: pure-runtime` and track `compiler/contract-info.json`,
 `contract/index.js`, `contract/index.d.ts`, and
 `contract/index.js.map`. The content digest pins the exact

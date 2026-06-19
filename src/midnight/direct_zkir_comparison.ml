@@ -93,11 +93,16 @@ let proof_reference_json ~output_dir circuit =
   let verifier_key = circuit_path circuit "verifier" in
   let text_available = artifact_nonempty ~output_dir text_zkir in
   let binary_available = artifact_nonempty ~output_dir binary_zkir in
+  let prover_available = artifact_nonempty ~output_dir prover_key in
+  let verifier_available = artifact_nonempty ~output_dir verifier_key in
   `Assoc
     [
       ("referenceKind", `String "proof-zkir");
       ("requiredForProof", `Bool true);
-      ("available", `Bool (text_available && binary_available));
+      ( "available",
+        `Bool
+          (text_available && binary_available && prover_available
+         && verifier_available) );
       ("zkir", artifact_status_json ~output_dir text_zkir);
       ("bzkir", artifact_status_json ~output_dir binary_zkir);
       ("proverKey", artifact_status_json ~output_dir prover_key);
