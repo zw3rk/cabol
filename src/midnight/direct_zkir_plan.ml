@@ -875,6 +875,36 @@ let bytes_concat_unsupported_reasons component_types =
   then []
   else [ "unsupported-bytes-concat-component-type" ]
 
+let pad_bytes_unsupported_reasons ~width ~payload =
+  (if width < 0 then [ "unsupported-pad-bytes-width" ] else [])
+  @
+  if String.length payload <= width then []
+  else [ "unsupported-pad-bytes-payload-width" ]
+
+let persistent_hash_unsupported_reasons type_args args arg_types =
+  let arity_reasons =
+    if type_args = [] || args = [] || List.length type_args <> List.length args
+    then [ "unsupported-persistent-hash-arity" ]
+    else []
+  in
+  let type_arg_reasons =
+    if List.for_all (fun typ -> Option.is_some (bytes_width_of_type typ)) type_args
+    then []
+    else [ "unsupported-persistent-hash-type-argument" ]
+  in
+  let arg_type_reasons =
+    if
+      List.length type_args = List.length arg_types
+      && List.for_all2
+           (fun type_arg arg_type ->
+             Option.is_some (bytes_width_of_type arg_type)
+             && String.equal type_arg arg_type)
+           type_args arg_types
+    then []
+    else [ "unsupported-persistent-hash-argument-type" ]
+  in
+  arity_reasons @ type_arg_reasons @ arg_type_reasons
+
 let length_property_unsupported_reasons receiver_type =
   if
     Option.is_some (bytes_width_of_type receiver_type)
@@ -1128,10 +1158,17 @@ let expression_emitter_kind ctx expr =
                                         ( "compact-expression",
                                           [ "compact-expression-fallback" ] )))))))))
   in
-  if Option.is_some (parse_persistent_hash compact) then ("persistent-hash", [])
-  else if Option.is_some (parse_pad_bytes compact) then
-    ("pad-bytes-literal", [])
-  else if Option.is_some (find_decl_by_compact ctx.ir compact) then
+  match parse_persistent_hash compact with
+  | Some (type_args, args) ->
+      let arg_types = List.map compact_type args in
+      ( "persistent-hash",
+        persistent_hash_unsupported_reasons type_args args arg_types )
+  | None ->
+  match parse_pad_bytes compact with
+  | Some (width, payload) ->
+      ("pad-bytes-literal", pad_bytes_unsupported_reasons ~width ~payload)
+  | None ->
+  if Option.is_some (find_decl_by_compact ctx.ir compact) then
     ("reference", [])
   else match parse_map_lookup compact with
   | Some (receiver, key) ->

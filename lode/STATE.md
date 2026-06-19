@@ -979,6 +979,17 @@ malformed known calls such as `sha_256(a, b)` stay structured but block
 with `unsupported-function-call-arity`; known calls with non-byte
 arguments block with `unsupported-function-call-argument-type`, while
 arbitrary function calls remain blocked with `unsupported-function-call`.
+`persistentHash<T>(value)` expressions are direct-ready only when the
+type-argument count matches the argument count, at least one argument is
+present, every type argument is fixed `Bytes<N>`, and every argument has
+exactly the matching fixed byte type; malformed hashes block with
+`unsupported-persistent-hash-arity`,
+`unsupported-persistent-hash-type-argument`, or
+`unsupported-persistent-hash-argument-type`. Fixed-width
+`pad(N, "...")` byte literals are direct-ready only when `N >= 0` and
+the payload length is at most `N`; malformed padded literals block with
+`unsupported-pad-bytes-width` or
+`unsupported-pad-bytes-payload-width`.
 `Bytes[...]` concatenations are direct-ready only when every spread
 component has a fixed `Bytes<N>` type; empty `Bytes[]` remains ready,
 while malformed concatenations block with

@@ -2984,6 +2984,120 @@ END CONTRACT PURE-PAD-DIRECT-PLAN.
   assert_contains "direct draft records pad literal width"
     {|"literalWidth": 2|} direct_draft
 
+let test_midnight_direct_plan_blocks_malformed_core_intrinsics _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let assert_contains_all label needles haystack =
+    List.iter
+      (fun needle -> assert_contains (label ^ ": " ^ needle) needle haystack)
+      needles
+  in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let uint = value_type ~picture:"9(18)" "Uint<64>" in
+  let source_value =
+    decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 32)
+  in
+  let count = decl M.Linkage "COUNT" "count" uint in
+  let digest = decl M.Working "DIGEST" "digest" (bytes 32) in
+  let bad_pad = decl M.Working "BAD-PAD" "bad_pad" (bytes 2) in
+  let bad_neg =
+    decl M.Working "BAD-NEGATIVE-PAD" "bad_negative_pad"
+      (value_type ~picture:"X(-1)" "Bytes<-1>")
+  in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-CORE-INTRINSICS-PLAN";
+      compact_name = "direct_bad_core_intrinsics_plan";
+      declarations = [ source_value; count; digest; bad_pad; bad_neg ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "BAD-CORE-INTRINSICS";
+            compact_name = "bad_core_intrinsics";
+            public_args = [ source_value; count ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                assign "digest"
+                  "persistentHash<[Bytes<32>, Uint<64>]>([source_value, count])";
+                assign "digest"
+                  "persistentHash<[Bytes<32>, Bytes<32>]>([source_value])";
+                assign "digest" "persistentHash<[Bytes<32>]>([count])";
+                assign "bad_pad" "pad(2, \"ABC\")";
+                assign "bad_negative_pad" "pad(-1, \"\")";
+                M.Return { value = expr "digest"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad core intrinsics plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "bad_core_intrinsics" ]|} direct_plan;
+  assert_contains "bad core intrinsics plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad core intrinsics plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "bad_core_intrinsics" ]|} direct_plan;
+  assert_contains "bad core intrinsics plan keeps operations supported"
+    {|"allOperationsSupported": true|} direct_plan;
+  assert_contains "bad core intrinsics plan blocks expressions"
+    {|"allExpressionsSupported": false|} direct_plan;
+  assert_contains_all "bad core intrinsics plan preserves structured nodes"
+    [
+      {|"kind": "persistent-hash"|};
+      {|"kind": "pad-bytes-literal"|};
+      {|"typeArguments": [ "Bytes<32>", "Uint<64>" ]|};
+      {|"argumentExpressionIds": [|};
+      {|"width": 2|};
+      {|"value": "ABC"|};
+      {|"width": -1|};
+    ]
+    direct_plan;
+  assert_contains_all "bad core intrinsics plan reports blockers"
+    [
+      {|"unsupported-persistent-hash-arity"|};
+      {|"unsupported-persistent-hash-type-argument"|};
+      {|"unsupported-persistent-hash-argument-type"|};
+      {|"unsupported-pad-bytes-width"|};
+      {|"unsupported-pad-bytes-payload-width"|};
+    ]
+    direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad core intrinsics encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad core intrinsics encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains_all "bad core intrinsics encoder input keeps reasons"
+    [
+      {|"unsupported-persistent-hash-arity"|};
+      {|"unsupported-persistent-hash-type-argument"|};
+      {|"unsupported-persistent-hash-argument-type"|};
+      {|"unsupported-pad-bytes-width"|};
+      {|"unsupported-pad-bytes-payload-width"|};
+    ]
+    direct_encoder_input
+
 let test_midnight_direct_plan_structures_bytes_concat _ =
   let source =
     {|
@@ -19132,6 +19246,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_binary_nodes;
          "direct zkir plan structures pad byte literals"
          >:: test_midnight_direct_plan_structures_pad_byte_literals;
+         "direct zkir plan blocks malformed core intrinsics"
+         >:: test_midnight_direct_plan_blocks_malformed_core_intrinsics;
          "direct zkir plan structures bytes concat"
          >:: test_midnight_direct_plan_structures_bytes_concat;
          "direct zkir plan blocks malformed bytes concat"
