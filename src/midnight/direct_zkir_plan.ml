@@ -903,6 +903,39 @@ let index_access_unsupported_reasons receiver_type index_type =
   in
   receiver_reasons @ index_reasons
 
+let unary_not_unsupported_reasons operand_type =
+  if String.equal operand_type "Boolean" then []
+  else [ "unsupported-unary-operand-type" ]
+
+let conditional_unsupported_reasons condition_type then_type else_type =
+  (if String.equal condition_type "Boolean" then []
+   else [ "unsupported-conditional-condition-type" ])
+  @
+  if String.equal then_type else_type then []
+  else [ "unsupported-conditional-branch-type" ]
+
+let binary_equality_type_supported typ =
+  String.equal typ "Boolean"
+  || String.equal typ "Uint<64>"
+  || String.equal typ "Field"
+  || Option.is_some (bytes_width_of_type typ)
+
+let binary_op_unsupported_reasons op left_type right_type =
+  match op with
+  | "&&" | "||" ->
+      if String.equal left_type "Boolean" && String.equal right_type "Boolean"
+      then []
+      else [ "unsupported-binary-boolean-operand-type" ]
+  | "+" | "-" | "*" | "/" | "<" | "<=" | ">" | ">=" ->
+      if String.equal left_type "Uint<64>" && String.equal right_type "Uint<64>"
+      then []
+      else [ "unsupported-binary-numeric-operand-type" ]
+  | "==" | "!=" ->
+      if String.equal left_type right_type && binary_equality_type_supported left_type
+      then []
+      else [ "unsupported-binary-equality-operand-type" ]
+  | _ -> [ "unsupported-binary-operator" ]
+
 let rec expression_type ir expr =
   match find_decl_by_compact ir expr.compact with
   | Some decl -> decl.value_type.compact_type
@@ -1050,36 +1083,50 @@ let expression_emitter_kind ctx expr =
             ( "includes-call",
               includes_call_unsupported_reasons (compact_type receiver)
                 (compact_type needle) )
-        | None ->
-            if Option.is_some (parse_unary_not compact) then ("unary-op", [])
-            else if Option.is_some (parse_conditional compact) then
-              ("conditional", [])
-            else if Option.is_some (parse_top_level_binary compact) then
-              ("binary-op", [])
-            else
-              match parse_index_access compact with
-              | Some (receiver, index) ->
-                  ( "index-access",
-                    index_access_unsupported_reasons (compact_type receiver)
-                      (compact_type index) )
-              | None -> (
-                  match parse_function_call compact with
-                  | Some (name, args) ->
-                      let arg_types = List.map compact_type args in
-                      ( "function-call",
-                        function_call_unsupported_reasons name args arg_types )
-                  | None -> (
-                      match compact with
-                      | "true" | "false" -> ("boolean-literal", [])
-                      | compact
-                        when String.length compact > 0 && compact.[0] = '"' ->
-                          ("bytes-literal", [])
-                      | compact -> (
-                          match int_of_string_opt compact with
-                          | Some _ -> ("uint-literal", [])
-                          | None ->
-                              ( "compact-expression",
-                                [ "compact-expression-fallback" ] )))))
+        | None -> (
+            match parse_unary_not compact with
+            | Some operand ->
+                ( "unary-op",
+                  unary_not_unsupported_reasons (compact_type operand) )
+            | None -> (
+                match parse_conditional compact with
+                | Some (condition, then_branch, else_branch) ->
+                    ( "conditional",
+                      conditional_unsupported_reasons (compact_type condition)
+                        (compact_type then_branch) (compact_type else_branch) )
+                | None -> (
+                    match parse_top_level_binary compact with
+                    | Some (left, op, right) ->
+                        ( "binary-op",
+                          binary_op_unsupported_reasons op (compact_type left)
+                            (compact_type right) )
+                    | None -> (
+                        match parse_index_access compact with
+                        | Some (receiver, index) ->
+                            ( "index-access",
+                              index_access_unsupported_reasons
+                                (compact_type receiver) (compact_type index) )
+                        | None -> (
+                            match parse_function_call compact with
+                            | Some (name, args) ->
+                                let arg_types = List.map compact_type args in
+                                ( "function-call",
+                                  function_call_unsupported_reasons name args
+                                    arg_types )
+                            | None -> (
+                                match compact with
+                                | "true" | "false" ->
+                                    ("boolean-literal", [])
+                                | compact
+                                  when String.length compact > 0
+                                       && compact.[0] = '"' ->
+                                    ("bytes-literal", [])
+                                | compact -> (
+                                    match int_of_string_opt compact with
+                                    | Some _ -> ("uint-literal", [])
+                                    | None ->
+                                        ( "compact-expression",
+                                          [ "compact-expression-fallback" ] )))))))))
   in
   if Option.is_some (parse_persistent_hash compact) then ("persistent-hash", [])
   else if Option.is_some (parse_pad_bytes compact) then

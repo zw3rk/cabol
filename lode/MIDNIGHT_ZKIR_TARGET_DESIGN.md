@@ -1511,6 +1511,21 @@ Malformed collection expressions stay structured but block with
 `unsupported-includes-needle-type`,
 `unsupported-index-access-receiver-type`, or
 `unsupported-index-access-index-type`.
+Operator expressions are direct-handoff ready only for conservative
+operand domains. Unary `!` requires a `Boolean` operand. Finite
+conditionals require a `Boolean` condition and exactly matching then/else
+branch types. Binary `&&` / `||` require two `Boolean` operands.
+Arithmetic and ordering operators (`+`, `-`, `*`, `/`, `<`, `<=`, `>`,
+`>=`) require two `Uint<64>` operands. Equality operators require equal
+operand types in the directly supported scalar/byte set: `Boolean`,
+`Uint<64>`, `Field`, or fixed `Bytes<N>`. Malformed operator expressions
+stay structured but block with `unsupported-unary-operand-type`,
+`unsupported-conditional-condition-type`,
+`unsupported-conditional-branch-type`,
+`unsupported-binary-boolean-operand-type`,
+`unsupported-binary-numeric-operand-type`,
+`unsupported-binary-equality-operand-type`, or
+`unsupported-binary-operator`.
 Deterministic `data_constr_*` helper calls are direct-handoff ready only
 for the validated CABOL lowering shapes: `data_constr_tag(value)` has
 one argument, and `data_constr_field_{int,bytes,data}(value, index)` has

@@ -5122,6 +5122,135 @@ let test_midnight_direct_plan_blocks_malformed_operations _ =
     ]
     direct_encoder_input
 
+let test_midnight_direct_plan_blocks_malformed_operator_expressions _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let assert_contains_all label needles haystack =
+    List.iter
+      (fun needle -> assert_contains (label ^ ": " ^ needle) needle haystack)
+      needles
+  in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let uint = value_type ~picture:"9(18)" "Uint<64>" in
+  let bool_type = value_type "Boolean" in
+  let field_type = value_type "Field" in
+  let count = decl M.Linkage "COUNT" "count" uint in
+  let flag = decl M.Linkage "FLAG" "flag" bool_type in
+  let source_value =
+    decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 2)
+  in
+  let bad_not = decl M.Working "BAD-NOT" "bad_not" bool_type in
+  let bad_bool = decl M.Working "BAD-BOOL" "bad_bool" bool_type in
+  let bad_total = decl M.Working "BAD-TOTAL" "bad_total" uint in
+  let bad_equal = decl M.Working "BAD-EQUAL" "bad_equal" bool_type in
+  let bad_choice = decl M.Working "BAD-CHOICE" "bad_choice" field_type in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-OPERATORS-PLAN";
+      compact_name = "direct_bad_operators_plan";
+      declarations =
+        [
+          count;
+          flag;
+          source_value;
+          bad_not;
+          bad_bool;
+          bad_total;
+          bad_equal;
+          bad_choice;
+        ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "BAD-OPERATOR-OPS";
+            compact_name = "bad_operator_ops";
+            public_args = [ count; flag; source_value ];
+            return_type = "Boolean";
+            body =
+              [
+                assign "bad_not" "!(count)";
+                assign "bad_bool" "count && flag";
+                assign "bad_total" "count + flag";
+                assign "bad_equal" "count == source_value";
+                assign "bad_choice" "(count ? source_value : count)";
+                M.Return { value = expr "bad_bool"; value_type = "Boolean"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad operators plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "bad_operator_ops" ]|} direct_plan;
+  assert_contains "bad operators plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad operators plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "bad_operator_ops" ]|} direct_plan;
+  assert_contains "bad operators plan keeps operations supported"
+    {|"allOperationsSupported": true|} direct_plan;
+  assert_contains "bad operators plan blocks expressions"
+    {|"allExpressionsSupported": false|} direct_plan;
+  assert_contains_all "bad operators plan preserves structured nodes"
+    [
+      {|"kind": "unary-op"|};
+      {|"kind": "binary-op"|};
+      {|"kind": "conditional"|};
+      {|"operandType": "Uint<64>"|};
+      {|"leftType": "Uint<64>"|};
+      {|"rightType": "Boolean"|};
+      {|"rightType": "Bytes<2>"|};
+      {|"conditionType": "Uint<64>"|};
+      {|"thenType": "Bytes<2>"|};
+      {|"elseType": "Uint<64>"|};
+    ]
+    direct_plan;
+  assert_contains_all "bad operators plan reports blockers"
+    [
+      {|"unsupported-unary-operand-type"|};
+      {|"unsupported-binary-boolean-operand-type"|};
+      {|"unsupported-binary-numeric-operand-type"|};
+      {|"unsupported-binary-equality-operand-type"|};
+      {|"unsupported-conditional-condition-type"|};
+      {|"unsupported-conditional-branch-type"|};
+    ]
+    direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad operators encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad operators encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains_all "bad operators encoder input keeps reasons"
+    [
+      {|"unsupported-unary-operand-type"|};
+      {|"unsupported-binary-boolean-operand-type"|};
+      {|"unsupported-binary-numeric-operand-type"|};
+      {|"unsupported-binary-equality-operand-type"|};
+      {|"unsupported-conditional-condition-type"|};
+      {|"unsupported-conditional-branch-type"|};
+    ]
+    direct_encoder_input
+
 let test_midnight_direct_raw_artifact_covers_return_unit_circuit _ =
   let source =
     {|
@@ -19039,6 +19168,8 @@ let suite =
          >:: test_midnight_direct_plan_blocks_malformed_collection_expressions;
          "direct zkir plan blocks malformed operations"
          >:: test_midnight_direct_plan_blocks_malformed_operations;
+         "direct zkir plan blocks malformed operator expressions"
+         >:: test_midnight_direct_plan_blocks_malformed_operator_expressions;
          "direct zkir raw artifact covers return-unit circuit"
          >:: test_midnight_direct_raw_artifact_covers_return_unit_circuit;
          "direct zkir raw artifact covers branch operation"

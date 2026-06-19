@@ -1002,6 +1002,20 @@ block with `unsupported-length-receiver-type`,
 `unsupported-includes-needle-type`,
 `unsupported-index-access-receiver-type`, or
 `unsupported-index-access-index-type`.
+Operator expressions are direct-ready only for their typed operand
+domains: unary `!` requires `Boolean`, conditionals require a `Boolean`
+condition and matching branch types, boolean binary operators require
+two `Boolean` operands, arithmetic and ordering operators require two
+`Uint<64>` operands, and equality operators require equal `Boolean`,
+`Uint<64>`, `Field`, or fixed `Bytes<N>` operands. Malformed operator
+expressions stay structured but block with
+`unsupported-unary-operand-type`,
+`unsupported-conditional-condition-type`,
+`unsupported-conditional-branch-type`,
+`unsupported-binary-boolean-operand-type`,
+`unsupported-binary-numeric-operand-type`,
+`unsupported-binary-equality-operand-type`, or
+`unsupported-binary-operator`.
 Deterministic `data_constr_*` helper calls are direct-ready only for
 their validated source-lowering shapes; wrong arity blocks with
 `unsupported-data-constr-call-arity`, wrong subject/index types block
