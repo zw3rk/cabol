@@ -23,7 +23,7 @@ this section wins.
 | required target | Every source must declare `COMPILER-TARGET`. The canonical spellings are `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`; there is no default target and no `PLUTUS-UPLC-V3` alias. |
 | deterministic Midnight hash | Use COBOL-85 intrinsic syntax: `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. It is a pure expression valid in `MOVE`, `IF`, `COMPUTE`, and property `EXPECT` clauses. Do not use `CALL "PERSISTENT-HASH" ... RETURNING ...` outside negative tests. |
 | byte-vector secret key | A hash preimage is byte transport data: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Bare `PIC X(32)` is ordinary fixed-width byte/text storage. `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage and is not the bulletin-board secret-key type unless an explicit bytes-to-field conversion exists in source. |
-| type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `USAGE IS ZK-FIELD-ELEMENT` is accepted only as a scalar-field usage alias on explicit `PIC 9(78)`. These forms are not interchangeable, and `OCTET-ECTOR` is a typo with a diagnostic suggestion, not a compatibility spelling. |
+| type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `USAGE IS ZK-FIELD-ELEMENT` is accepted only as a scalar-field usage alias on explicit `PIC 9(78)`. These forms are not interchangeable, and `OCTET-ECTOR` is a typo with a diagnostic suggestion, not a compatibility spelling. The canonical compiler type is the pair `(PIC shape, USAGE interpretation)`, not a backend-looking scalar bucket. |
 | disclosure write | Use `MOVE source TO ledger-target WITH DISCLOSURE` as the house style. `DISCLOSE source TO ledger-target` is an accepted alias for the same checked disclosure move. `DISCLOSE ledger-target FROM source` is rejected; the compiler must not guess or swap operands at a privacy boundary. |
 | overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. It is not silently truncated, not converted into `REJECT-TRANSACTION`, not catchable by contract code, and not submitted as an on-chain transaction. |
 
@@ -47,6 +47,29 @@ Implementation-facing corollaries:
   validated by the local Midnight adapter before procedure execution.
   A width failure there is not represented as a truncating COBOL move,
   a caught `REJECT-TRANSACTION`, or an on-chain verifier rejection.
+
+Review lock-in for implementers:
+
+- The `PERSISTENT-HASH` decision is a grammar decision: it is a
+  COBOL-85-style intrinsic `FUNCTION`, so properties and executable
+  statements share the same expression node. A parser fix-it may point
+  from `CALL "PERSISTENT-HASH"` to `FUNCTION PERSISTENT-HASH(...)`, but
+  accepting the `CALL` form would make a deterministic circuit operation
+  look like a host callback.
+- The PIC-first decision does not make every ZK-friendly type a
+  `PIC 9(78)` field scalar. `OCTET-VECTOR LENGTH 32` means exactly
+  32 bytes; `ZK-FIELD-ELEMENT` means a range-checked backend scalar.
+  Crossing those domains requires an explicit future conversion
+  intrinsic, not declaration sugar.
+- The disclosure decision preserves COBOL source-before-target order.
+  `MOVE source TO target WITH DISCLOSURE` is canonical, and
+  `DISCLOSE source TO target` is only an alias for that same checked
+  move. The reversed draft form is invalid even if the intended operands
+  look obvious from names.
+- The truncation decision is part of the proof statement. A 100-byte
+  scenario value for `PIC X(64)` is the value the user supplied, so the
+  local adapter must reject that value before proof construction instead
+  of proving a statement about its first 64 bytes.
 
 ## Design Decisions From Review
 

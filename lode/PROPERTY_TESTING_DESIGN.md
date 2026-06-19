@@ -143,6 +143,16 @@ Review conformance invariants:
   `PIC X(64)` input to 65 bytes, but never to the accepted 64-byte
   prefix.
 
+These invariants should become first-class property checks, not only
+documentation:
+
+| Invariant | Property failure to catch |
+| --- | --- |
+| deterministic hashes stay intrinsic expressions | a generator or shrinker rewrites `FUNCTION PERSISTENT-HASH(...)` into `CALL "PERSISTENT-HASH"` or requires witness callback plumbing for a pure hash |
+| byte vectors and field scalars stay separate | a generated `OCTET-VECTOR LENGTH N` value is replayed or shrunk as `PIC 9(78) USAGE IS COMPUTATIONAL-X` without an explicit bytes-to-field conversion |
+| disclosure preserves source-before-target order | a rejected `DISCLOSE target FROM source` fixture is repaired by swapping operands instead of preserving the expected syntax/target diagnostic |
+| overwide boundary values stay overwide | a 100-byte `PIC X(64)` scenario input is truncated to 64 bytes, turned into a successful `MOVE`, or reported as `EXPECT REJECTS` instead of `EXPECT INPUT-ERROR` |
+
 Property generators should classify the review cases before printing
 source. The classification controls both the generated syntax and the
 expected failure phase:
