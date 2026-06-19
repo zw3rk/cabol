@@ -1554,6 +1554,20 @@ blocked by `disclosure-boundary`. These rows are implementation work
 items for a future raw-ZKIR emitter, not permission to treat
 ledger/disclosure circuits as eligible under the current
 `pure-deterministic-circuit` gate.
+Operation rows are also type-gated before direct handoff. Local
+assignments require a known target declaration and exact source/target
+Compact type equality. `IF` operations require a `Boolean` condition.
+Value returns require the returned expression type, statement return
+type, and circuit return type to match; unit returns require circuit
+return type `[]`. Non-disclosure map inserts require a declared
+`MAP-OF` receiver plus exact key/value type matches. Malformed
+operations stay structured but block with
+`unsupported-assignment-target`, `unsupported-assignment-type`,
+`unsupported-if-condition-type`, `unsupported-return-value-type`,
+`unsupported-return-circuit-type`,
+`unsupported-return-unit-circuit-type`,
+`unsupported-map-insert-receiver`, `unsupported-map-insert-key-type`,
+or `unsupported-map-insert-value-type`.
 The plan sets
 `rawZkirEmitted: false`; downstream tools must not treat it as an
 official Midnight ZKIR binary or as a replacement for Compact-generated

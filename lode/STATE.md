@@ -1022,7 +1022,18 @@ callbacks, and typed `draft.map-insert` rows for map writes.
 Non-disclosure map inserts can now be draft-ready; map inserts that
 touch ledger state or disclose values keep the circuit blocked through
 `emitterReadiness` reasons such as `ledger-state` or
-`disclosure-boundary`. Host calls remain blocked through
+`disclosure-boundary`. Operation rows are now type-gated as well:
+local assignments require a known target and exact source/target type
+equality, `IF` conditions must be `Boolean`, value returns must match
+the expression, statement, and circuit return types, unit returns require
+`[]`, and non-disclosure map inserts require a declared `MAP-OF`
+receiver plus matching key/value types. Malformed operations stay
+structured but block with `unsupported-assignment-target`,
+`unsupported-assignment-type`, `unsupported-if-condition-type`,
+`unsupported-return-value-type`, `unsupported-return-circuit-type`,
+`unsupported-return-unit-circuit-type`,
+`unsupported-map-insert-receiver`, `unsupported-map-insert-key-type`, or
+`unsupported-map-insert-value-type`. Host calls remain blocked through
 `witness-callback`; typed blocked rows are for emitter handoff and
 comparison, not eligibility. This is an
 emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL

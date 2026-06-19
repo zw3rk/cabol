@@ -4996,6 +4996,132 @@ let test_midnight_direct_plan_blocks_malformed_collection_expressions _ =
     ]
     direct_encoder_input
 
+let test_midnight_direct_plan_blocks_malformed_operations _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let assert_contains_all label needles haystack =
+    List.iter
+      (fun needle -> assert_contains (label ^ ": " ^ needle) needle haystack)
+      needles
+  in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl ?map_of storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let uint = value_type ~picture:"9(18)" "Uint<64>" in
+  let map_decl : Cabol_common.Ast.map_decl =
+    { key_type = Cabol_common.Ast.MapBytestring;
+      value_type = Cabol_common.Ast.MapInteger }
+  in
+  let count = decl M.Linkage "COUNT" "count" uint in
+  let bad_bytes = decl M.Working "BAD-BYTES" "bad_bytes" (bytes 32) in
+  let balances =
+    decl ~map_of:map_decl M.Working "BALANCES" "balances"
+      (value_type "Map<Bytes<32>, Uint<64>>")
+  in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-OPERATIONS-PLAN";
+      compact_name = "direct_bad_operations_plan";
+      declarations = [ count; bad_bytes; balances ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "BAD-OPERATION-OPS";
+            compact_name = "bad_operation_ops";
+            public_args = [ count ];
+            return_type = "Boolean";
+            body =
+              [
+                assign "bad_bytes" "count";
+                assign "missing_target" "count";
+                M.If
+                  { condition = expr "count";
+                    then_body = [];
+                    else_body = [];
+                    loc };
+                M.MapInsert
+                  { map_name = "balances";
+                    key = expr "count";
+                    value = expr "bad_bytes";
+                    disclosure = false;
+                    loc };
+                M.Return
+                  { value = expr "count"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad operations plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "bad_operation_ops" ]|} direct_plan;
+  assert_contains "bad operations plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad operations plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "bad_operation_ops" ]|} direct_plan;
+  assert_contains "bad operations plan keeps expressions supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_contains "bad operations plan blocks operations"
+    {|"allOperationsSupported": false|} direct_plan;
+  assert_contains_all "bad operations plan carries operation types"
+    [
+      {|"targetType": "Bytes<32>"|};
+      {|"targetType": "unknown"|};
+      {|"sourceType": "Uint<64>"|};
+      {|"conditionType": "Uint<64>"|};
+      {|"keyType": "Uint<64>"|};
+      {|"valueType": "Bytes<32>"|};
+      {|"returnType": "Bytes<32>"|};
+      {|"inferredValueType": "Uint<64>"|};
+    ]
+    direct_plan;
+  assert_contains_all "bad operations plan reports blockers"
+    [
+      {|"unsupported-assignment-type"|};
+      {|"unsupported-assignment-target"|};
+      {|"unsupported-if-condition-type"|};
+      {|"unsupported-map-insert-key-type"|};
+      {|"unsupported-map-insert-value-type"|};
+      {|"unsupported-return-value-type"|};
+      {|"unsupported-return-circuit-type"|};
+    ]
+    direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad operations encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad operations encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains_all "bad operations encoder input keeps reasons"
+    [
+      {|"unsupported-assignment-type"|};
+      {|"unsupported-assignment-target"|};
+      {|"unsupported-if-condition-type"|};
+      {|"unsupported-map-insert-key-type"|};
+      {|"unsupported-map-insert-value-type"|};
+      {|"unsupported-return-value-type"|};
+      {|"unsupported-return-circuit-type"|};
+    ]
+    direct_encoder_input
+
 let test_midnight_direct_raw_artifact_covers_return_unit_circuit _ =
   let source =
     {|
@@ -18911,6 +19037,8 @@ let suite =
          >:: test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes;
          "direct zkir plan blocks malformed collection expressions"
          >:: test_midnight_direct_plan_blocks_malformed_collection_expressions;
+         "direct zkir plan blocks malformed operations"
+         >:: test_midnight_direct_plan_blocks_malformed_operations;
          "direct zkir raw artifact covers return-unit circuit"
          >:: test_midnight_direct_raw_artifact_covers_return_unit_circuit;
          "direct zkir raw artifact covers branch operation"

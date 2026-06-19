@@ -1025,6 +1025,7 @@ let dependencies_for_expr known_names expr =
 
 type expression_context = {
   ir : t;
+  circuit_return_type : string;
   known_names : (string, unit) Hashtbl.t;
   ids : (string, string) Hashtbl.t;
   mutable rows : (string * expression) list;
@@ -1117,9 +1118,10 @@ let expression_emitter_support_json ctx expr =
       ("unsupportedReasons", string_list_json unsupported_reasons);
     ]
 
-let expression_context ir known_names =
+let expression_context ir ~circuit_return_type known_names =
   {
     ir;
+    circuit_return_type;
     known_names;
     ids = Hashtbl.create 32;
     rows = [];
@@ -1759,9 +1761,14 @@ let declaration_ref_json (decl : declaration) =
       ("storage", `String (storage_to_string decl.storage));
     ]
 
-let target_type_json ir target =
+let target_type ir target =
   match find_decl_by_compact ir target.compact with
-  | Some decl -> `String decl.value_type.compact_type
+  | Some decl -> Some decl.value_type.compact_type
+  | None -> None
+
+let target_type_json ir target =
+  match target_type ir target with
+  | Some typ -> `String typ
   | None -> `String "unknown"
 
 let map_value_type_json ir map_name =
@@ -1778,12 +1785,54 @@ let operation_emitter_support_json op unsupported_reasons =
       ("unsupportedReasons", string_list_json unsupported_reasons);
     ]
 
+let assignment_unsupported_reasons ~disclosure ~target_type ~source_type =
+  (if disclosure then [ "disclosure-boundary" ] else [])
+  @
+  match target_type with
+  | None -> [ "unsupported-assignment-target" ]
+  | Some target_type ->
+      if String.equal target_type source_type then []
+      else [ "unsupported-assignment-type" ]
+
+let return_unsupported_reasons ~circuit_return_type ~statement_value_type
+    ~inferred_value_type =
+  (if String.equal statement_value_type inferred_value_type then []
+   else [ "unsupported-return-value-type" ])
+  @
+  if String.equal circuit_return_type statement_value_type then []
+  else [ "unsupported-return-circuit-type" ]
+
+let return_unit_unsupported_reasons ~circuit_return_type =
+  if String.equal circuit_return_type "[]" then []
+  else [ "unsupported-return-unit-circuit-type" ]
+
+let if_unsupported_reasons condition_type =
+  if String.equal condition_type "Boolean" then []
+  else [ "unsupported-if-condition-type" ]
+
+let map_insert_unsupported_reasons ir ~map_name ~key_type ~value_type
+    ~disclosure =
+  (if disclosure then [ "disclosure-boundary" ] else [])
+  @
+  match find_decl_by_compact ir map_name with
+  | Some { map_of = Some map_decl; _ } ->
+      let expected_key_type = compact_type_of_map_type map_decl.key_type in
+      let expected_value_type = compact_type_of_map_type map_decl.value_type in
+      (if String.equal expected_key_type key_type then []
+       else [ "unsupported-map-insert-key-type" ])
+      @
+      if String.equal expected_value_type value_type then []
+      else [ "unsupported-map-insert-value-type" ]
+  | _ -> [ "unsupported-map-insert-receiver" ]
+
 let rec operation_json ctx = function
   | Assign { target; source; disclosure; _ } ->
       let source_id = expression_id ctx source in
       let value_reads = dependencies_for_expr ctx.known_names source in
+      let source_type = expression_type ctx.ir source in
+      let target_type = target_type ctx.ir target in
       let unsupported_reasons =
-        if disclosure then [ "disclosure-boundary" ] else []
+        assignment_unsupported_reasons ~disclosure ~target_type ~source_type
       in
       `Assoc
         (operation_graph_fields ~reads:[ source_id ]
@@ -1793,6 +1842,7 @@ let rec operation_json ctx = function
             ("target", `String target.compact);
             ("targetSource", `String target.source);
             ("targetType", target_type_json ctx.ir target);
+            ("sourceType", `String source_type);
             ("disclosure", `Bool disclosure);
             ( "emitterSupport",
               operation_emitter_support_json "assign" unsupported_reasons );
@@ -1802,6 +1852,7 @@ let rec operation_json ctx = function
       let id = operation_id ctx in
       let condition_id = expression_id ctx condition in
       let value_reads = dependencies_for_expr ctx.known_names condition in
+      let condition_type = expression_type ctx.ir condition in
       let then_operations = List.map (operation_json ctx) then_body in
       let else_operations = List.map (operation_json ctx) else_body in
       `Assoc
@@ -1812,20 +1863,32 @@ let rec operation_json ctx = function
             ("condition", expression_json ctx condition);
             ("thenOperationIds", operation_id_list_json then_operations);
             ("elseOperationIds", operation_id_list_json else_operations);
-            ("emitterSupport", operation_emitter_support_json "if" []);
+            ( "conditionType",
+              `String condition_type );
+            ( "emitterSupport",
+              operation_emitter_support_json "if"
+                (if_unsupported_reasons condition_type) );
             ("then", `List then_operations);
             ("else", `List else_operations);
           ])
   | Return { value; value_type; _ } ->
       let value_id = expression_id ctx value in
       let value_reads = dependencies_for_expr ctx.known_names value in
+      let inferred_value_type = expression_type ctx.ir value in
+      let unsupported_reasons =
+        return_unsupported_reasons
+          ~circuit_return_type:ctx.circuit_return_type
+          ~statement_value_type:value_type ~inferred_value_type
+      in
       `Assoc
         (operation_graph_fields ~reads:[ value_id ] ~value_reads ctx
         @ [
             ("op", `String "return");
             ("value", expression_json ctx value);
             ("returnType", `String value_type);
-            ("emitterSupport", operation_emitter_support_json "return" []);
+            ("inferredValueType", `String inferred_value_type);
+            ( "emitterSupport",
+              operation_emitter_support_json "return" unsupported_reasons );
           ])
   | ExitCircuit _ ->
       `Assoc
@@ -1833,18 +1896,24 @@ let rec operation_json ctx = function
         @ [
             ("op", `String "return-unit");
             ("returnType", `String "[]");
-            ("emitterSupport", operation_emitter_support_json "return-unit" []);
+            ( "emitterSupport",
+              operation_emitter_support_json "return-unit"
+                (return_unit_unsupported_reasons
+                   ~circuit_return_type:ctx.circuit_return_type) );
           ])
   | MapInsert { map_name; key; value; disclosure; _ } ->
       let key_id = expression_id ctx key in
       let value_id = expression_id ctx value in
+      let key_type = expression_type ctx.ir key in
+      let value_type = expression_type ctx.ir value in
       let value_reads =
         (dependencies_for_expr ctx.known_names key
         @ dependencies_for_expr ctx.known_names value)
         |> unique_strings
       in
       let unsupported_reasons =
-        if disclosure then [ "disclosure-boundary" ] else []
+        map_insert_unsupported_reasons ctx.ir ~map_name ~key_type ~value_type
+          ~disclosure
       in
       `Assoc
         (operation_graph_fields ~reads:[ key_id; value_id ] ~writes:[ map_name ]
@@ -1855,8 +1924,10 @@ let rec operation_json ctx = function
             ("mapValueType", map_value_type_json ctx.ir map_name);
             ("keyExpression", expression_json ctx key);
             ("keyExpressionId", `String key_id);
+            ("keyType", `String key_type);
             ("valueExpression", expression_json ctx value);
             ("valueExpressionId", `String value_id);
+            ("valueType", `String value_type);
             ("disclosure", `Bool disclosure);
             ( "emitterSupport",
               operation_emitter_support_json "map-insert" unsupported_reasons );
@@ -2102,7 +2173,9 @@ let emitter_readiness_json ctx expression_rows operation_table =
 
 let circuit_plan_json ir (circuit : circuit) =
   let known_names = known_value_names ir circuit in
-  let ctx = expression_context ir known_names in
+  let ctx =
+    expression_context ir ~circuit_return_type:circuit.return_type known_names
+  in
   let operations = List.map (operation_json ctx) circuit.body in
   let expression_rows = expression_rows ctx in
   let expressions = expression_table_json expression_rows ctx in
