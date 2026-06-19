@@ -844,6 +844,24 @@ exit 0
     {|"proofArtifactsRequired": true|} manifest;
   assert_contains "manifest records proof circuits"
     {|"proofCircuits": [ "post_message", "clear_message" ]|} manifest;
+  assert_contains "manifest records proof artifact status"
+    {|"proofArtifactStatus": [|} manifest;
+  assert_contains "manifest records post message proof status"
+    {|"circuit": "post_message"|} manifest;
+  assert_contains "manifest records text zkir status path"
+    {|"path": "zkir/post_message.zkir"|} manifest;
+  assert_contains "manifest records binary zkir status path"
+    {|"path": "zkir/post_message.bzkir"|} manifest;
+  assert_contains "manifest records prover key status path"
+    {|"path": "keys/post_message.prover"|} manifest;
+  assert_contains "manifest records verifier key status path"
+    {|"path": "keys/post_message.verifier"|} manifest;
+  assert_contains "manifest records zkir byte length"
+    {|"byteLength": 10|} manifest;
+  assert_contains "manifest records key byte length" {|"byteLength": 9|}
+    manifest;
+  assert_contains "manifest records non-empty proof artifacts"
+    {|"nonEmpty": true|} manifest;
   assert_contains "manifest records compact tool" {|"tool": "compact"|} manifest;
   assert_contains "manifest records zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;
@@ -912,6 +930,8 @@ exit 0
     {|"proofArtifactsRequired": false|} manifest;
   assert_contains "manifest records no proof circuits"
     {|"proofCircuits": []|} manifest;
+  assert_contains "manifest records no proof artifact statuses"
+    {|"proofArtifactStatus": []|} manifest;
   assert_contains "manifest records pure entry ABI"
     {|"sourceName": "COMMIT"|} manifest;
   assert_contains "manifest records pure return type"
@@ -1211,6 +1231,10 @@ exit 0
     "zkir/post_message.bzkir" manifest;
   assert_contains "manifest explains missing post text circuit artifact"
     "zkir/post_message.zkir" manifest;
+  assert_contains "manifest status records missing post text zkir"
+    {|"path": "zkir/post_message.zkir"|} manifest;
+  assert_contains "manifest status marks missing artifacts absent"
+    {|"present": false|} manifest;
   assert_contains "manifest explains missing clear circuit artifact"
     "zkir/clear_message.bzkir" manifest;
   assert_contains "manifest explains missing clear text circuit artifact"
@@ -1328,7 +1352,13 @@ exit 0
   assert_contains "manifest explains empty text zkir"
     "zkir/post_message.zkir(non-empty)" manifest;
   assert_contains "manifest explains empty prover key"
-    "keys/post_message.prover(non-empty)" manifest
+    "keys/post_message.prover(non-empty)" manifest;
+  assert_contains "manifest status records empty text zkir"
+    {|"path": "zkir/post_message.zkir"|} manifest;
+  assert_contains "manifest status records zero byte length"
+    {|"byteLength": 0|} manifest;
+  assert_contains "manifest status records empty artifact"
+    {|"nonEmpty": false|} manifest
 
 let test_midnight_compact_toolchain_success_without_artifacts_is_error _ =
   let program = parse_bulletin_board () in

@@ -1433,8 +1433,9 @@ filenames, whether proof artifacts are required, the exact
 proof-requiring circuit names, per-circuit proof-plan metadata, ABI
 metadata, direct-ZKIR eligibility metadata, expected
 Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
-directories, generated artifact file lists, diagnostic counts, and the
-Compact toolchain state. The current backend mode is
+directories, generated artifact file lists, per-proof-circuit artifact
+status entries, diagnostic counts, and the Compact toolchain state. The
+current backend mode is
 `compact-managed-zkir`: CABOL emits Midnight IR and Compact source, and
 the Compact toolchain owns `.bzkir` plus key generation for
 ledger-touching circuits when invoked.
@@ -1475,7 +1476,12 @@ example `compiler/contract-info.json`, `contract/index.js`,
 `contract/index.d.ts`, `contract/index.js.map`,
 `zkir/post_message.zkir`, `zkir/post_message.bzkir`,
 `keys/post_message.prover`, and `keys/post_message.verifier`, in
-`generatedArtifacts`.
+`generatedArtifacts`. It also records `proofArtifactStatus` entries for
+each proof circuit. Each entry contains the expected text ZKIR, binary
+ZKIR, prover-key, and verifier-key paths with `present`, `byteLength`,
+and `nonEmpty` flags, so local proof runners can distinguish missing
+artifacts from zero-byte placeholders without re-scanning the output
+tree.
 If a configured or discovered tool exits 0 but those required outputs
 are absent, CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` and records
 toolchain status `failed` with the observed generated file lists. This

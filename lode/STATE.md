@@ -522,9 +522,11 @@ byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
 `OCTET-VECTOR`), boundary kind, unsigned integer minimums, and required
 field/data payload flags, plus `MAP-OF` key/value boundary metadata,
 expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
-directories, generated file lists under those directories, diagnostic
-counts, and whether the Compact toolchain was not requested, skipped,
-missing, successful, or failed.
+directories, generated file lists under those directories,
+per-proof-circuit artifact status entries with `present`, `byteLength`,
+and `nonEmpty` flags for `.zkir`, `.bzkir`, `.prover`, and `.verifier`
+files, diagnostic counts, and whether the Compact toolchain was not
+requested, skipped, missing, successful, or failed.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
@@ -546,9 +548,10 @@ When proof artifacts are required, CABOL also verifies that every circuit in
 `proofCircuits` has both generated circuit IR files (`.zkir` and
 `.bzkir`) under `zkir/` and generated `.prover` / `.verifier` key files
 under `keys/`, and every required proof artifact must be non-empty. All
-observed paths are recorded in `generatedArtifacts`, and CABOL reports
-`MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits successfully without
-producing those required artifacts.
+observed paths are recorded in `generatedArtifacts`, the expected
+per-circuit proof files are recorded in `proofArtifactStatus`, and CABOL
+reports `MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits successfully
+without producing those required artifacts.
 Pure exported circuits that do not touch ledger state set
 `proofArtifactsRequired` to `false`, record `proofCircuits: []`, and may
 compile successfully without `zkir/` or `keys/` outputs, but still

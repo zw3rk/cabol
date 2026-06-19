@@ -545,7 +545,8 @@ Every failing property should print enough information to reproduce it:
   `wireTable` entries, child expression input wires, value dependency
   wires, per-instruction expression/value input wire IDs, value output
   wire IDs, aggregate input/output wire IDs, and generated `zkir/` and
-  `keys/` file lists.
+  `keys/` file lists plus `proofArtifactStatus` entries for each
+  proof-requiring circuit.
 
 Environment controls:
 

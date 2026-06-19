@@ -187,6 +187,47 @@ let artifact_is_nonempty ~output_dir path =
   let full_path = Filename.concat output_dir path in
   try (Unix.stat full_path).Unix.st_size > 0 with _ -> false
 
+let artifact_size ~output_dir path =
+  let full_path = Filename.concat output_dir path in
+  try
+    let stat = Unix.stat full_path in
+    if stat.Unix.st_kind = Unix.S_REG then Some stat.Unix.st_size else None
+  with _ -> None
+
+let artifact_status_json ~output_dir path =
+  let byte_length = artifact_size ~output_dir path in
+  `Assoc
+    [
+      ("path", `String path);
+      ("present", `Bool (byte_length <> None));
+      ( "byteLength",
+        match byte_length with Some size -> `Int size | None -> `Null );
+      ( "nonEmpty",
+        `Bool
+          (match byte_length with Some size -> size > 0 | None -> false) );
+    ]
+
+let proof_artifact_status_json ~output_dir circuit_name =
+  let path suffix =
+    Printf.sprintf "%s/%s.%s"
+      (if suffix = "prover" || suffix = "verifier" then "keys" else "zkir")
+      circuit_name suffix
+  in
+  `Assoc
+    [
+      ("circuit", `String circuit_name);
+      ("zkir", artifact_status_json ~output_dir (path "zkir"));
+      ("bzkir", artifact_status_json ~output_dir (path "bzkir"));
+      ("proverKey", artifact_status_json ~output_dir (path "prover"));
+      ("verifierKey", artifact_status_json ~output_dir (path "verifier"));
+    ]
+
+let proof_artifact_statuses_json ~output_dir proof_circuits =
+  `List
+    (List.map
+       (proof_artifact_status_json ~output_dir)
+       proof_circuits)
+
 let required_artifact_problem ~output_dir paths expected =
   if not (has_artifact paths expected) then Some expected
   else if not (artifact_is_nonempty ~output_dir expected) then
@@ -861,14 +902,17 @@ let backend_mode_to_yojson = function
 let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
   let artifact name = `String name in
   let backend_mode = Compact_managed_zkir in
+  let proof_circuit_names = proof_circuits ir in
   `Assoc
     [
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("contract", `String ir.Midnight_ir.contract_name);
       ("backend", backend_mode_to_yojson backend_mode);
-      ("proofArtifactsRequired", `Bool (requires_proof_artifacts ir));
-      ("proofCircuits", string_list_json (proof_circuits ir));
+      ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
+      ("proofCircuits", string_list_json proof_circuit_names);
       ("proofPlan", proof_plan_json ir);
+      ( "proofArtifactStatus",
+        proof_artifact_statuses_json ~output_dir proof_circuit_names );
       ( "directZkirEligibility",
         Direct_zkir_plan.eligibility_json
           ~plan_artifact:"contract.direct-zkir-plan.json"
