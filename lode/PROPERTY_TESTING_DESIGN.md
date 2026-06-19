@@ -99,6 +99,30 @@ canonical PIC expansions, not two names for a backend-sized scalar. A
 boundary-width failure records the original scenario value and phase; it
 is not modeled as a source-level `MOVE` that happens to truncate.
 
+The generator must preserve the review decisions as semantic categories,
+not as comments around otherwise interchangeable syntax:
+
+- generate `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)` for pure
+  deterministic hashes. Do not generate or shrink to
+  `CALL "PERSISTENT-HASH" ... RETURNING ...` except in an explicit
+  invalid-profile case that expects the hash-call diagnostic;
+- generate byte-vector secrets, public keys, digests, and hash preimages
+  as `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR`.
+  `OCTET-VECTOR LENGTH N` canonicalizes to byte PIC storage; it never
+  canonicalizes to `PIC 9(78)`;
+- generate field scalars as `ZK-FIELD-ELEMENT`,
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or
+  `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT`. Do not repair a byte-vector
+  shrink by turning it into scalar-field storage;
+- generate ledger writes as `MOVE source TO target WITH DISCLOSURE`, or
+  as the accepted alias `DISCLOSE source TO target`. The reversed
+  `DISCLOSE target FROM source` form belongs only in invalid-profile
+  fixtures and must not be repaired by operand swapping;
+- classify overwide ABI and witness values as local ZK circuit
+  generation errors in `input-adapter` or `proof-setup`. They are not
+  contract-level rejections, and they must not be truncated before the
+  property oracle sees them.
+
 Property setup clauses may still use their own
 `INITIAL ... FROM expression` and `WITNESS ... FROM expression` syntax.
 Those `FROM` clauses belong to the property-scenario DSL; executable

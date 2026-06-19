@@ -109,6 +109,29 @@ Those invalid forms are useful for parser, target, and fix-it tests. The
 compiler must not silently rewrite them and continue as if the source had
 used the positive v1 spelling.
 
+The decisions above intentionally prefer one COBOL-shaped spelling for
+each semantic category:
+
+- deterministic cryptographic computations are intrinsic `FUNCTION`
+  expressions, following the COBOL-85 intrinsic function model. They are
+  not string-named host calls because they have no callback side effect
+  and should be usable anywhere an expression is valid, including
+  property `EXPECT` clauses;
+- `OCTET-VECTOR LENGTH N` is byte-vector declaration sugar. It expands
+  to `PIC X(N) USAGE IS OCTET-VECTOR`, not to `PIC 9(78)`. A misspelled
+  `OCTET-ECTOR` source form may receive a spelling suggestion, but it is
+  still invalid source;
+- `ZK-FIELD-ELEMENT` is scalar-field declaration sugar. It expands to
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`. It is not a replacement spelling
+  for fixed byte vectors, and it must not be combined with
+  `OCTET-VECTOR LENGTH N` until CABOL defines an explicit bytes-to-field
+  conversion intrinsic;
+- public ledger writes use checked movement syntax:
+  `MOVE source TO ledger-target WITH DISCLOSURE`. The
+  `DISCLOSE source TO ledger-target` alias is accepted for authoring
+  convenience, but the reversed `DISCLOSE ledger-target FROM source`
+  draft form is invalid rather than repaired.
+
 Failure-phase vocabulary is also normative:
 
 | Phase | Meaning | Example |
