@@ -613,10 +613,11 @@ circuits remain ineligible with explicit ledger/witness/disclosure
 reasons. CABOL also emits `contract.direct-zkir-plan.json`, a
 plan-only JSON operation graph for eligible pure circuits that records
 public inputs, working constants, assignment/return operations,
-expression dependencies, structured expression nodes for references,
-literals, and `persistent-hash`, and skipped ineligible circuits. The
-plan sets `rawZkirEmitted: false`; direct raw-ZKIR emission remains
-deferred behind Compact-generated reference artifacts.
+expression dependencies, a per-circuit expression table with stable
+expression IDs, structured expression nodes for references, literals,
+and `persistent-hash`, and skipped ineligible circuits. The plan sets
+`rawZkirEmitted: false`; direct raw-ZKIR emission remains deferred
+behind Compact-generated reference artifacts.
 
 
 ## Feature Status Legend

@@ -473,8 +473,14 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"compactName": "domain_separator"|} direct_plan;
   assert_contains "direct plan records hash assignment"
     {|"target": "derived_key"|} direct_plan;
+  assert_contains "direct plan records expression table"
+    {|"expressions": [|} direct_plan;
+  assert_contains "direct plan records stable first expression id"
+    {|"id": "expr-0001"|} direct_plan;
   assert_contains "direct plan records hash expression"
     {|persistentHash<[Bytes<10>, Bytes<32>]|} direct_plan;
+  assert_contains "direct plan operation records expression object"
+    {|"expression": {|} direct_plan;
   assert_contains "direct plan records structured hash node"
     {|"kind": "persistent-hash"|} direct_plan;
   assert_contains "direct plan records hash type arguments"
@@ -485,8 +491,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"kind": "reference"|} direct_plan;
   assert_contains "direct plan records public input reference"
     {|"name": "passing_secret"|} direct_plan;
+  assert_contains "direct plan records public input expression id"
+    {|"id": "expr-0003"|} direct_plan;
   assert_contains "direct plan records return operation"
     {|"op": "return"|} direct_plan;
+  assert_contains "direct plan records stable return expression id"
+    {|"id": "expr-0004"|} direct_plan;
   assert_contains "direct plan records return value"
     {|"compact": "derived_key"|} direct_plan
 

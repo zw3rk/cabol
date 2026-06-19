@@ -152,13 +152,19 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
     assert_bool "pure circuit is eligible"
       (contains direct_zkir_plan {|"eligibleCircuits": [ "commit" ]|});
+    assert_bool "expression table is exposed"
+      (contains direct_zkir_plan {|"expressions": [|});
+    assert_bool "hash operation has stable expression id"
+      (contains direct_zkir_plan {|"id": "expr-0001"|});
     assert_bool "persistent hash node is exposed"
       (contains direct_zkir_plan {|"kind": "persistent-hash"|});
     assert_bool "persistent hash type arguments are exposed"
       (contains direct_zkir_plan
          {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|});
     assert_bool "public argument reference node is exposed"
-      (contains direct_zkir_plan {|"name": "passing_secret"|})
+      (contains direct_zkir_plan {|"name": "passing_secret"|});
+    assert_bool "return expression has stable id"
+      (contains direct_zkir_plan {|"id": "expr-0004"|})
   | Error _ -> assert_failure "expected pure Midnight preview Ok"
 
 let cardano_rejected_by_midnight_preview _ =

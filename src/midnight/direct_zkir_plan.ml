@@ -261,7 +261,32 @@ let dependencies_for_expr known_names expr =
   |> List.filter (fun name -> Hashtbl.mem known_names name)
   |> unique_strings
 
-let rec expression_node_json ir known_names expr =
+type expression_context = {
+  ir : t;
+  known_names : (string, unit) Hashtbl.t;
+  ids : (string, string) Hashtbl.t;
+  mutable rows : (string * expression) list;
+  mutable next_id : int;
+}
+
+let expression_key ctx expr =
+  expression_type ctx.ir expr ^ "\031" ^ expr.compact
+
+let expression_context ir known_names =
+  { ir; known_names; ids = Hashtbl.create 32; rows = []; next_id = 1 }
+
+let expression_id ctx expr =
+  let key = expression_key ctx expr in
+  match Hashtbl.find_opt ctx.ids key with
+  | Some id -> id
+  | None ->
+      let id = Printf.sprintf "expr-%04d" ctx.next_id in
+      ctx.next_id <- ctx.next_id + 1;
+      Hashtbl.add ctx.ids key id;
+      ctx.rows <- (id, expr) :: ctx.rows;
+      id
+
+let rec expression_node_json ctx expr =
   let compact = expr.compact in
   match parse_persistent_hash compact with
   | Some (type_args, args) ->
@@ -275,19 +300,11 @@ let rec expression_node_json ir known_names expr =
               (List.map
                  (fun arg ->
                    let arg_expr = { source = arg; compact = arg } in
-                   `Assoc
-                     [
-                       ("compact", `String arg);
-                       ("type", `String (expression_type ir arg_expr));
-                       ( "dependencies",
-                         string_list_json
-                           (dependencies_for_expr known_names arg_expr) );
-                       ("node", expression_node_json ir known_names arg_expr);
-                     ])
+                   expression_json ctx arg_expr)
                  args) );
         ]
   | None -> (
-      match find_decl_by_compact ir compact with
+      match find_decl_by_compact ctx.ir compact with
       | Some decl ->
           `Assoc
             [
@@ -310,7 +327,7 @@ let rec expression_node_json ir known_names expr =
                 [
                   ("kind", `String "bytes-literal");
                   ("value", `String compact);
-                  ("type", `String (expression_type ir expr));
+                  ("type", `String (expression_type ctx.ir expr));
                 ]
           | compact -> (
               match int_of_string_opt compact with
@@ -326,18 +343,25 @@ let rec expression_node_json ir known_names expr =
                     [
                       ("kind", `String "compact-expression");
                       ("compact", `String compact);
-                      ("type", `String (expression_type ir expr));
+                      ("type", `String (expression_type ctx.ir expr));
                     ])))
 
-let expression_json ir known_names expr =
+and expression_json ctx expr =
+  let id = expression_id ctx expr in
   `Assoc
     [
+      ("id", `String id);
       ("source", `String expr.source);
       ("compact", `String expr.compact);
-      ("type", `String (expression_type ir expr));
-      ("dependencies", string_list_json (dependencies_for_expr known_names expr));
-      ("node", expression_node_json ir known_names expr);
+      ("type", `String (expression_type ctx.ir expr));
+      ( "dependencies",
+        string_list_json (dependencies_for_expr ctx.known_names expr) );
+      ("node", expression_node_json ctx expr);
     ]
+
+let expression_table_json ctx =
+  ctx.rows |> List.rev
+  |> List.map (fun (_id, expr) -> expression_json ctx expr)
 
 let declaration_ref_json (decl : declaration) =
   `Assoc
@@ -353,30 +377,30 @@ let target_type_json ir target =
   | Some decl -> `String decl.value_type.compact_type
   | None -> `String "unknown"
 
-let rec operation_json ir known_names = function
+let rec operation_json ctx = function
   | Assign { target; source; disclosure; _ } ->
       `Assoc
         [
           ("op", `String "assign");
           ("target", `String target.compact);
           ("targetSource", `String target.source);
-          ("targetType", target_type_json ir target);
+          ("targetType", target_type_json ctx.ir target);
           ("disclosure", `Bool disclosure);
-          ("expression", expression_json ir known_names source);
+          ("expression", expression_json ctx source);
         ]
   | If { condition; then_body; else_body; _ } ->
       `Assoc
         [
           ("op", `String "if");
-          ("condition", expression_json ir known_names condition);
-          ("then", `List (List.map (operation_json ir known_names) then_body));
-          ("else", `List (List.map (operation_json ir known_names) else_body));
+          ("condition", expression_json ctx condition);
+          ("then", `List (List.map (operation_json ctx) then_body));
+          ("else", `List (List.map (operation_json ctx) else_body));
         ]
   | Return { value; value_type; _ } ->
       `Assoc
         [
           ("op", `String "return");
-          ("value", expression_json ir known_names value);
+          ("value", expression_json ctx value);
           ("returnType", `String value_type);
         ]
   | ExitCircuit _ ->
@@ -405,6 +429,8 @@ let working_constants_json ir =
 
 let eligible_circuit_plan_json ir (circuit : circuit) =
   let known_names = known_value_names ir circuit in
+  let ctx = expression_context ir known_names in
+  let operations = List.map (operation_json ctx) circuit.body in
   `Assoc
     [
       ("sourceName", `String circuit.source_name);
@@ -412,7 +438,8 @@ let eligible_circuit_plan_json ir (circuit : circuit) =
       ("returnType", `String circuit.return_type);
       ("publicInputs", `List (List.map declaration_ref_json circuit.public_args));
       ("constants", `List (working_constants_json ir));
-      ("operations", `List (List.map (operation_json ir known_names) circuit.body));
+      ("expressions", `List (expression_table_json ctx));
+      ("operations", `List operations);
     ]
 
 let skipped_circuit_json (circuit, reasons) =

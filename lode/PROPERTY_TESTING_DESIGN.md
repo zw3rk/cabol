@@ -474,8 +474,9 @@ Every failing property should print enough information to reproduce it:
 - for `MIDNIGHT-ZKIR-V1`, the kept
   `contract.midnight-artifacts.json` manifest, including the Compact
   toolchain status, `proofPlan`, `directZkirEligibility`, the
-  `contract.direct-zkir-plan.json` operation graph with structured
-  expression nodes, and generated `zkir/` and `keys/` file lists.
+  `contract.direct-zkir-plan.json` operation graph with stable
+  expression IDs, the expression table, structured expression nodes, and
+  generated `zkir/` and `keys/` file lists.
 
 Environment controls:
 
