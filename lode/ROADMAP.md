@@ -2728,6 +2728,23 @@ dependencies.
   300 seconds, so the remaining CTF-08 blocker is now Blaster
   proof-search/proof-preparation scale for the aligned serialized
   premise shape, not a missing source lowering or Lean type error.
+  Follow-up 2026-06-19 after the per-machine Lake cache and
+  Nix-built dependency closure landed on `master`: focused experiments
+  should not re-open the typed-vs-serialized predicate question without
+  new evidence. A temporary typed-bounded predicate variant using
+  `cabolInputsAtScriptHashCountBounded`,
+  `cabolOutputsAtScriptHashCountBounded`, and
+  `cabolOutputsAtAddressLovelaceAtLeastCountBounded` still built
+  `CabolBlaster.Spec` and `CabolBlaster.Obligations`, but
+  `CabolBlaster.Theorems` and `CabolBlaster.Optimize` both timed out
+  after 120 seconds. Temporary variants that removed
+  `ASSUME VALID LEDGER CONTEXT`, and then reduced the theorem to only
+  the three runtime-checked source predicates, also built
+  `Spec`/`Obligations` and still timed out in `Theorems` after 120
+  seconds. Treat the next CTF-08 step as reducing the prepared
+  validator/count-helper proof obligation or improving Blaster's
+  optimization of that obligation, not as another source-predicate
+  syntax or validity-bundle adjustment.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded
