@@ -24,7 +24,7 @@
        01 SALE-REDEEMER.
           05 FILLER          PIC X(1).
        01 SALE-CONTEXT.
-          05 FILLER          PIC X(1).
+          05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
       *
        VERIFICATION DIVISION.
        BLASTER SECTION.

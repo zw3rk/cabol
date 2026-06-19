@@ -1270,6 +1270,105 @@ END CONTRACT test-unbounded-script-count-calls.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_output_address_lovelace_call_uses_bounded_outputs_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-output-address-lovelace-call.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-PAYMENTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 PRICE-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+             USING SELLER-ADDRESS PRICE-LOVELACE
+             RETURNING WS-PAYMENTS.
+        ACCEPT.
+
+END CONTRACT test-bounded-output-address-lovelace-call.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_output_address_lovelace_call.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output-address lovelace helper should not emit a fix walker"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded output-address lovelace helper should null-check declared slots"
+        (count_primop Cps_ast.PNullList cps.body >= 2);
+      assert_bool
+        "bounded output-address lovelace helper should compare full addresses"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded output-address lovelace helper should compare lovelace threshold"
+        (contains_primop Cps_ast.PLte cps.body);
+      assert_bool
+        "bounded output-address lovelace helper should decode output values"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_address_lovelace_call_without_bounds_keeps_recursive_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-output-address-lovelace-call.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-PAYMENTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 PRICE-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-address-with-lovelace-at-least"
+             USING SELLER-ADDRESS PRICE-LOVELACE
+             RETURNING WS-PAYMENTS.
+        ACCEPT.
+
+END CONTRACT test-unbounded-output-address-lovelace-call.
+|} in
+  match Parse.parse_string ~filename:"test_unbounded_output_address_lovelace_call.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded output-address lovelace helper should keep recursive walker"
+        1
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "unbounded output-address lovelace helper should null-check the walker and ADA maps"
+        (count_primop Cps_ast.PNullList cps.body >= 3)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -1308,6 +1407,10 @@ let suite =
       test_script_count_calls_use_bounded_txinfo_fields_cps;
     "test_script_count_calls_without_bounds_keep_recursive_cps" >::
       test_script_count_calls_without_bounds_keep_recursive_cps;
+    "test_output_address_lovelace_call_uses_bounded_outputs_cps" >::
+      test_output_address_lovelace_call_uses_bounded_outputs_cps;
+    "test_output_address_lovelace_call_without_bounds_keeps_recursive_cps" >::
+      test_output_address_lovelace_call_without_bounds_keeps_recursive_cps;
   ]
 
 let () =

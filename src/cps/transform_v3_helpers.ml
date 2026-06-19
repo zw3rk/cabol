@@ -301,6 +301,65 @@ let value_of_asset_lookup ~policy_data_term ~name_data_term outer_pairs_term =
   in
   TLet (outer_pairs, outer_pairs_term, outer_walker)
 
+(** Specialized ADA lookup for ledger-normalized Value maps. In valid
+    ledger values, the empty currency-symbol entry (when present) is the
+    first outer map key, and the empty token-name entry is the first inner
+    key. Missing or non-ADA-first maps totalize to 0, matching the generic
+    asset lookup's absent-key behavior without emitting recursive map
+    walkers. *)
+let lovelace_of_value_pairs_lookup ~ada_data_term outer_pairs_term =
+  let outer_pairs = fresh_var "lov_outer_p" in
+  let outer_empty = fresh_var "lov_outer_empty" in
+  let outer_head = fresh_var "lov_outer_head" in
+  let policy_key = fresh_var "lov_policy_key" in
+  let policy_eq = fresh_var "lov_policy_eq" in
+  let inner_map_d = fresh_var "lov_inner_m" in
+  let inner_pairs = fresh_var "lov_inner_p" in
+  let inner_empty = fresh_var "lov_inner_empty" in
+  let inner_head = fresh_var "lov_inner_head" in
+  let name_key = fresh_var "lov_name_key" in
+  let name_eq = fresh_var "lov_name_eq" in
+  let amount_data = fresh_var "lov_amount_d" in
+  let amount = fresh_var "lov_amount" in
+
+  let k_outer_empty = fresh_cont "lov_outer_emptyk" in
+  let k_policy = fresh_cont "lov_policyk" in
+  let k_inner_empty = fresh_cont "lov_inner_emptyk" in
+  let k_name = fresh_cont "lov_namek" in
+  let zero_term = TValue (Cps_ast.VInt 0) in
+
+  let read_amount =
+    bind_primop PSndPair [TVar inner_head] amount_data
+      (bind_primop PUnIData [TVar amount_data] amount (TVar amount))
+  in
+  let inspect_inner =
+    bind_primop PHeadList [TVar inner_pairs] inner_head
+      (bind_primop PFstPair [TVar inner_head] name_key
+        (TLetCont (k_name, [name_eq],
+          TIf (TVar name_eq, read_amount, zero_term),
+          TPrimApp (PEqualsData,
+            [TVar name_key; ada_data_term], k_name))))
+  in
+  let read_inner =
+    bind_primop PSndPair [TVar outer_head] inner_map_d
+      (bind_primop PUnMapData [TVar inner_map_d] inner_pairs
+        (TLetCont (k_inner_empty, [inner_empty],
+          TIf (TVar inner_empty, zero_term, inspect_inner),
+          TPrimApp (PNullList, [TVar inner_pairs], k_inner_empty))))
+  in
+  let inspect_outer =
+    bind_primop PHeadList [TVar outer_pairs] outer_head
+      (bind_primop PFstPair [TVar outer_head] policy_key
+        (TLetCont (k_policy, [policy_eq],
+          TIf (TVar policy_eq, read_inner, zero_term),
+          TPrimApp (PEqualsData,
+            [TVar policy_key; ada_data_term], k_policy))))
+  in
+  TLet (outer_pairs, outer_pairs_term,
+    TLetCont (k_outer_empty, [outer_empty],
+      TIf (TVar outer_empty, zero_term, inspect_outer),
+      TPrimApp (PNullList, [TVar outer_pairs], k_outer_empty)))
+
 (** Open-code the [outputs[N].value]-as-pair-list extraction so a
     value-lookup helper can be parameterised over the value
     source. [body_fn] receives a term that evaluates to the
@@ -1402,8 +1461,94 @@ let count_outputs_at_script_lookup ctx ~hash_data_term =
     compares complete addresses rather than only payment credentials so
     marketplace contracts can reason about datum-carried seller/buyer
     addresses without losing staking credentials. *)
+let bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
+    ~address_data_term ~minimum_term limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d = fresh_var "coal_bound_outs_d" in
+  let outs_l = fresh_var "coal_bound_outs_l" in
+  let zero_v = fresh_var "coal_bound_zero" in
+  let one_v = fresh_var "coal_bound_one" in
+
+  let address_var = fresh_var "coal_bound_addr_expected" in
+  let minimum_var = fresh_var "coal_bound_min" in
+  let empty_bs = fresh_var "coal_bound_empty_bs" in
+  let ada_data = fresh_var "coal_bound_ada_data" in
+
+  let rec scan current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let head_out = fresh_var "coal_bound_head" in
+      let to_flds = fresh_var "coal_bound_toflds" in
+      let addr_d = fresh_var "coal_bound_addr" in
+      let value_d = fresh_var "coal_bound_value" in
+      let outer_pairs = fresh_var "coal_bound_outer" in
+      let lovelace = fresh_var "coal_bound_lovelace" in
+      let new_acc = fresh_var "coal_bound_acc1" in
+      let tail_lst = fresh_var "coal_bound_tail" in
+      let is_empty = fresh_var "coal_bound_empty" in
+      let address_eq = fresh_var "coal_bound_addreq" in
+      let enough = fresh_var "coal_bound_enough" in
+
+      let k_empty = fresh_cont "coal_bound_empk" in
+      let k_addr = fresh_cont "coal_bound_addrk" in
+      let k_enough = fresh_cont "coal_bound_enoughk" in
+      let k_add = fresh_cont "coal_bound_addk" in
+
+      let continue_with next_acc =
+        bind_primop PTailList [TVar current_list] tail_lst
+          (scan tail_lst (remaining - 1) next_acc)
+      in
+      let on_enough =
+        TLetCont (k_add, [new_acc],
+          continue_with (TVar new_acc),
+          TPrimApp (PAdd, [acc_term; TVar one_v], k_add))
+      in
+      let check_lovelace =
+        access_field_at to_flds
+          Cabol_common.Plutus_v3.TxOut.value value_d
+          (bind_primop PUnMapData [TVar value_d] outer_pairs
+            (TLet (lovelace,
+              lovelace_of_value_pairs_lookup
+                ~ada_data_term:(TVar ada_data) (TVar outer_pairs),
+              TLetCont (k_enough, [enough],
+                TIf (TVar enough, on_enough, continue_with acc_term),
+                TPrimApp (PLte,
+                  [TVar minimum_var; TVar lovelace], k_enough)))))
+      in
+      let inspect_head =
+        bind_primop PHeadList [TVar current_list] head_out
+          (unpack_constr_fields head_out to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+              (TLetCont (k_addr, [address_eq],
+                TIf (TVar address_eq, check_lovelace,
+                     continue_with acc_term),
+                TPrimApp (PEqualsData,
+                  [TVar addr_d; TVar address_var], k_addr)))))
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty, acc_term, inspect_head),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  TLet (address_var, address_data_term,
+    TLet (minimum_var, minimum_term,
+      TLet (empty_bs, mk_value (VByteString Bytes.empty),
+        bind_primop PBData [TVar empty_bs] ada_data
+          (TLet (one_v, mk_value (VInt 1),
+            extract_txinfo_field txinfo_var
+              Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+              (bind_primop PUnListData [TVar outs_d] outs_l
+                (TLet (zero_v, mk_value (VInt 0),
+                  scan outs_l limit (TVar zero_v)))))))))
+
 let count_outputs_at_address_lovelace_at_least_lookup ctx
     ~address_data_term ~minimum_term =
+  match txinfo_occurs_bound ctx.linkage_records
+          Cabol_common.Plutus_v3.TxInfo.outputs with
+  | Some limit ->
+      bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
+        ~address_data_term ~minimum_term limit
+  | None ->
   let txinfo_var = find_txinfo_var ctx.linkage_param_names in
   let outs_d     = fresh_var "coal_outs_d" in
   let outs_l     = fresh_var "coal_outs_l" in
@@ -1450,10 +1595,8 @@ let count_outputs_at_address_lovelace_at_least_lookup ctx
       Cabol_common.Plutus_v3.TxOut.value value_d
       (bind_primop PUnMapData [TVar value_d] outer_pairs
         (TLet (lovelace,
-          value_of_asset_lookup
-            ~policy_data_term:(TVar ada_data)
-            ~name_data_term:(TVar ada_data)
-            (TVar outer_pairs),
+          lovelace_of_value_pairs_lookup
+            ~ada_data_term:(TVar ada_data) (TVar outer_pairs),
           TLetCont (k_enough, [enough],
             TIf (TVar enough, on_enough, recurse_with (TVar acc_var)),
             TPrimApp (PLte, [TVar minimum_var; TVar lovelace], k_enough)))))
@@ -1551,10 +1694,8 @@ let count_inputs_at_address_lovelace_at_least_lookup ctx
       Cabol_common.Plutus_v3.TxOut.value value_d
       (bind_primop PUnMapData [TVar value_d] outer_pairs
         (TLet (lovelace,
-          value_of_asset_lookup
-            ~policy_data_term:(TVar ada_data)
-            ~name_data_term:(TVar ada_data)
-            (TVar outer_pairs),
+          lovelace_of_value_pairs_lookup
+            ~ada_data_term:(TVar ada_data) (TVar outer_pairs),
           TLetCont (k_enough, [enough],
             TIf (TVar enough, on_enough, recurse_with (TVar acc_var)),
             TPrimApp (PLte, [TVar minimum_var; TVar lovelace], k_enough)))))

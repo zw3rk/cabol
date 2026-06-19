@@ -8475,6 +8475,15 @@ def cabolOutputsAtAddressLovelaceAtLeastCount
           && lovelaceOf output.txOutValue >= minimum then 1 else 0)
       + cabolOutputsAtAddressLovelaceAtLeastCount expected minimum rest
 
+def cabolOutputsAtAddressLovelaceAtLeastCountBounded
+    : Nat -> Data -> Integer -> List TxOut -> Integer
+  | 0, _, _, _ => 0
+  | Nat.succ _, _, _, [] => 0
+  | Nat.succ remaining, expected, minimum, output :: rest =>
+      (if cabolOutputAddressMatches expected output
+          && lovelaceOf output.txOutValue >= minimum then 1 else 0)
+      + cabolOutputsAtAddressLovelaceAtLeastCountBounded remaining expected minimum rest
+
 def cabolInputsAtAddressLovelaceAtLeastCount
     (expected : Data)
     (minimum : Integer) : List TxInInfo -> Integer
@@ -9703,11 +9712,18 @@ let predicate_expr ~program = function
         (lean_integer_operand count)
   | BlasterOutputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
+      let address_expr = lean_data_operand address in
+      let minimum_expr = lean_integer_operand minimum in
       lean_integer_equals
-        (Printf.sprintf
-           "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
-           (lean_data_operand address)
-           (lean_integer_operand minimum))
+        (match outputs_occurs_bound program with
+         | Some limit ->
+             Printf.sprintf
+               "cabolOutputsAtAddressLovelaceAtLeastCountBounded %d (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+               limit address_expr minimum_expr
+         | None ->
+             Printf.sprintf
+               "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+               address_expr minimum_expr)
         (lean_integer_operand count)
   | BlasterInputsAtAddressCount (address, expected) ->
       lean_integer_equals

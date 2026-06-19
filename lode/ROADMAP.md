@@ -2662,16 +2662,19 @@ dependencies.
   `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
   build reports `Valid`. Bank 06 is therefore no longer on the
   recursive-list preparation blocker track.
-  A 2026-06-15 focused run of `ctf-01-sell-nft` with the default
-  strict target list reached `CabolBlaster.Spec` and then timed out
-  while preparing/proving the UPLC path at a 240-second Lake timeout.
-  A cold `ctf-01-sell-nft` source-obligation run with
-  `BLASTER_CTF_WORKDIR=/tmp/cabol-ctf-ctf01-obligations` and
-  `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  needed multiple 300-second Lake windows to build shared Blaster
-  dependencies, then successfully built both `CabolBlaster.Spec` and
-  `CabolBlaster.Obligations`. Treat that as a preparation/proof-
-  performance blocker, not a CTF source-lowering failure.
+  A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
+  preparation timeout by adding bounded
+  `FIELD-INDEX OUTPUTS OCCURS 1 TIMES` context metadata and a
+  proof-friendly lovelace lookup for
+  `count-tx-outputs-at-address-with-lovelace-at-least`: the runtime
+  helper now avoids the recursive output walker when `OUTPUTS` is
+  bounded and uses a finite canonical ADA map lookup instead of the
+  generic recursive asset lookup. Generated Blaster predicates use
+  `cabolOutputsAtAddressLovelaceAtLeastCountBounded n` for bounded
+  `OUTPUTS` contexts. The focused strict Nix gate for
+  `ctf-01-sell-nft` builds `CabolBlaster.Prepared`,
+  `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+  `CabolBlaster.Diagnostics`; the theorem build reports `Valid`.
   With `CARDANO_CTF_DIR=/path/to/cardano-ctf`, it also compares local
   mappings against an upstream checkout. `make audit-cardano-ctf-upstream`
   clones the public upstream repository into a temporary directory and
