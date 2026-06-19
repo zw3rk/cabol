@@ -152,6 +152,14 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
     assert_bool "pure circuit is eligible"
       (contains direct_zkir_plan {|"eligibleCircuits": [ "commit" ]|});
+    assert_bool "value table is exposed"
+      (contains direct_zkir_plan {|"values": [|});
+    assert_bool "public input role is exposed"
+      (contains direct_zkir_plan {|"role": "public-input"|});
+    assert_bool "constant role is exposed"
+      (contains direct_zkir_plan {|"role": "constant"|});
+    assert_bool "working role is exposed"
+      (contains direct_zkir_plan {|"role": "working"|});
     assert_bool "expression table is exposed"
       (contains direct_zkir_plan {|"expressions": [|});
     assert_bool "assign operation has stable id"

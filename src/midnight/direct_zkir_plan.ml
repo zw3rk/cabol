@@ -465,6 +465,51 @@ let working_constants_json ir =
          decl.storage = Working && decl.value <> None)
   |> List.filter_map (working_constant_json ir)
 
+let unique_declarations_by_compact declarations =
+  let seen = Hashtbl.create 32 in
+  declarations
+  |> List.filter (fun (decl : declaration) ->
+         if Hashtbl.mem seen decl.compact_name then false
+         else (
+           Hashtbl.add seen decl.compact_name ();
+           true))
+
+let public_arg_names (circuit : circuit) =
+  let names = Hashtbl.create 16 in
+  circuit.public_args
+  |> List.iter (fun (decl : declaration) ->
+         Hashtbl.replace names decl.compact_name ());
+  names
+
+let role_for_value public_names constant_value (decl : declaration) =
+  if Hashtbl.mem public_names decl.compact_name then "public-input"
+  else
+    match constant_value with
+    | Some _ -> "constant"
+    | None -> (
+        match decl.storage with
+        | Working -> "working"
+        | Ledger | Witness | Linkage -> storage_to_string decl.storage)
+
+let value_json ir public_names (decl : declaration) =
+  let constant_value = Compact_gen.compact_value_for_decl ir decl in
+  `Assoc
+    [
+      ("sourceName", `String decl.source_name);
+      ("compactName", `String decl.compact_name);
+      ("type", `String decl.value_type.compact_type);
+      ("storage", `String (storage_to_string decl.storage));
+      ("role", `String (role_for_value public_names constant_value decl));
+      ( "constantValue",
+        match constant_value with None -> `Null | Some value -> `String value
+      );
+    ]
+
+let value_table_json ir (circuit : circuit) =
+  let public_names = public_arg_names circuit in
+  unique_declarations_by_compact (circuit.public_args @ ir.declarations)
+  |> List.map (value_json ir public_names)
+
 let eligible_circuit_plan_json ir (circuit : circuit) =
   let known_names = known_value_names ir circuit in
   let ctx = expression_context ir known_names in
@@ -474,6 +519,7 @@ let eligible_circuit_plan_json ir (circuit : circuit) =
       ("sourceName", `String circuit.source_name);
       ("compactName", `String circuit.compact_name);
       ("returnType", `String circuit.return_type);
+      ("values", `List (value_table_json ir circuit));
       ("publicInputs", `List (List.map declaration_ref_json circuit.public_args));
       ("constants", `List (working_constants_json ir));
       ("expressions", `List (expression_table_json ctx));

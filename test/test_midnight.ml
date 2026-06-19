@@ -471,6 +471,16 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"compactName": "passing_secret"|} direct_plan;
   assert_contains "direct plan records working constant"
     {|"compactName": "domain_separator"|} direct_plan;
+  assert_contains "direct plan records value table"
+    {|"values": [|} direct_plan;
+  assert_contains "direct plan classifies public input values"
+    {|"role": "public-input"|} direct_plan;
+  assert_contains "direct plan classifies constant values"
+    {|"role": "constant"|} direct_plan;
+  assert_contains "direct plan records constant payload"
+    {|"constantValue": "pad(10, \"cabol:zk:v\")"|} direct_plan;
+  assert_contains "direct plan classifies working values"
+    {|"role": "working"|} direct_plan;
   assert_contains "direct plan records hash assignment"
     {|"target": "derived_key"|} direct_plan;
   assert_contains "direct plan records stable assign operation id"

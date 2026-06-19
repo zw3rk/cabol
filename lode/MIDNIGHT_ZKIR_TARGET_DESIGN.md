@@ -1455,7 +1455,9 @@ or rejection behavior.
 artifact. It is deliberately named a plan, not `.zkir`: it is a
 versioned JSON operation graph derived from Midnight IR for circuits
 that are eligible under the `pure-deterministic-circuit` analysis. It
-records public inputs, working constants, assignment operations,
+records public inputs, working constants, a per-circuit `values` table
+that classifies public inputs, constants, and working values by role,
+storage, Compact type, and constant payload, assignment operations,
 conditions, returns, stable operation IDs, explicit operation read/write
 edges, expression Compact text, inferred Compact types, value
 dependencies, a per-circuit `expressions` table with stable expression

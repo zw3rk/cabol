@@ -622,13 +622,15 @@ circuit as direct-ZKIR eligible while the privacy bulletin-board
 circuits remain ineligible with explicit ledger/witness/disclosure
 reasons. CABOL also emits `contract.direct-zkir-plan.json`, a
 plan-only JSON operation graph for eligible pure circuits that records
-public inputs, working constants, assignment/return operations with
-stable operation IDs, expression-ID reads, explicit value read/write
-edges, expression dependencies, a per-circuit expression table with
-stable expression IDs, structured expression nodes for references,
-literals, and `persistent-hash`, and skipped ineligible circuits. The
-plan sets `rawZkirEmitted: false`; direct raw-ZKIR emission remains
-deferred behind Compact-generated reference artifacts.
+public inputs, working constants, a per-circuit value table with
+public-input / constant / working roles, storage, Compact types, and
+constant payloads, assignment/return operations with stable operation
+IDs, expression-ID reads, explicit value read/write edges, expression
+dependencies, a per-circuit expression table with stable expression IDs,
+structured expression nodes for references, literals, and
+`persistent-hash`, and skipped ineligible circuits. The plan sets
+`rawZkirEmitted: false`; direct raw-ZKIR emission remains deferred
+behind Compact-generated reference artifacts.
 
 
 ## Feature Status Legend
