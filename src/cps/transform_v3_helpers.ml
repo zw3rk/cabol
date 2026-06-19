@@ -175,6 +175,54 @@ let txinfo_occurs_bound linkage_records idx =
   in
   scan_records linkage_records
 
+let linkage_occurs_bound_by_name linkage_records names =
+  let normalized =
+    List.map String.uppercase_ascii names
+  in
+  let same name =
+    let upper = String.uppercase_ascii name in
+    List.exists
+      (fun expected ->
+         upper = expected || String.ends_with ~suffix:("-" ^ expected) upper)
+      normalized
+  in
+  let rec scan_entries entries =
+    match entries with
+    | [] -> None
+    | entry :: rest ->
+        (match entry.node with
+         | DataDescription desc ->
+             let here =
+               if same desc.name then
+                 match desc.occurs with
+                 | Some (count, _) -> Some count
+                 | None -> None
+               else
+                 scan_entries desc.subordinates
+             in
+             (match here with Some _ -> here | None -> scan_entries rest)
+         | ConditionName _ -> scan_entries rest)
+  in
+  let rec scan_records = function
+    | [] -> None
+    | (_, _, entries) :: rest ->
+        (match scan_entries entries with
+         | Some _ as found -> found
+         | None -> scan_records rest)
+  in
+  scan_records linkage_records
+
+let output_value_map_bounds linkage_records =
+  match
+    ( linkage_occurs_bound_by_name linkage_records
+        [ "OUTPUT-VALUE-POLICIES"; "OUTPUT-ASSET-POLICIES" ],
+      linkage_occurs_bound_by_name linkage_records
+        [ "OUTPUT-VALUE-TOKENS"; "OUTPUT-ASSET-TOKENS" ] )
+  with
+  | Some policy_limit, Some token_limit ->
+      Some (policy_limit, token_limit)
+  | _ -> None
+
 (** Bind a term that evaluates to the actual UPLC list iterated by
     an INSPECT / LENGTH-OF on [target]. When [target] is a
     FIELD-INDEX subordinate (e.g. SCR-INPUTS over txInfo.inputs),
@@ -300,6 +348,94 @@ let value_of_asset_lookup ~policy_data_term ~name_data_term outer_pairs_term =
       zero_term
   in
   TLet (outer_pairs, outer_pairs_term, outer_walker)
+
+let bounded_value_of_asset_lookup
+    ~policy_data_term ~name_data_term ~policy_limit ~token_limit
+    outer_pairs_term =
+  let outer_pairs = fresh_var "voab_outer_p" in
+  let zero_term = TValue (Cps_ast.VInt 0) in
+
+  let rec scan_tokens current_list remaining =
+    if remaining <= 0 then zero_term
+    else
+      let is_empty = fresh_var "voab_tok_empty" in
+      let head_p = fresh_var "voab_tok_head" in
+      let token_key = fresh_var "voab_tok_key" in
+      let matched = fresh_var "voab_tok_match" in
+      let amount_data = fresh_var "voab_tok_amount_d" in
+      let amount = fresh_var "voab_tok_amount" in
+      let tail_p = fresh_var "voab_tok_tail" in
+      let k_null = fresh_cont "voab_tok_null" in
+      let k_head = fresh_cont "voab_tok_head" in
+      let k_fst = fresh_cont "voab_tok_fst" in
+      let k_eq = fresh_cont "voab_tok_eq" in
+      let k_tail = fresh_cont "voab_tok_tail" in
+      let read_amount =
+        bind_primop PSndPair [TVar head_p] amount_data
+          (bind_primop PUnIData [TVar amount_data] amount (TVar amount))
+      in
+      let continue_tail =
+        TLetCont (k_tail, [tail_p],
+          scan_tokens tail_p (remaining - 1),
+          TPrimApp (PTailList, [TVar current_list], k_tail))
+      in
+      let inspect_head =
+        TLetCont (k_head, [head_p],
+          TLetCont (k_fst, [token_key],
+            TLetCont (k_eq, [matched],
+              TIf (TVar matched, read_amount, continue_tail),
+              TPrimApp (PEqualsData,
+                [TVar token_key; name_data_term], k_eq)),
+            TPrimApp (PFstPair, [TVar head_p], k_fst)),
+          TPrimApp (PHeadList, [TVar current_list], k_head))
+      in
+      TLetCont (k_null, [is_empty],
+        TIf (TVar is_empty, zero_term, inspect_head),
+        TPrimApp (PNullList, [TVar current_list], k_null))
+  in
+
+  let rec scan_policies current_list remaining =
+    if remaining <= 0 then zero_term
+    else
+      let is_empty = fresh_var "voab_pol_empty" in
+      let head_p = fresh_var "voab_pol_head" in
+      let policy_key = fresh_var "voab_pol_key" in
+      let matched = fresh_var "voab_pol_match" in
+      let inner_map_d = fresh_var "voab_inner_m" in
+      let inner_pairs = fresh_var "voab_inner_p" in
+      let tail_p = fresh_var "voab_pol_tail" in
+      let k_null = fresh_cont "voab_pol_null" in
+      let k_head = fresh_cont "voab_pol_head" in
+      let k_fst = fresh_cont "voab_pol_fst" in
+      let k_eq = fresh_cont "voab_pol_eq" in
+      let k_tail = fresh_cont "voab_pol_tail" in
+      let read_tokens =
+        bind_primop PSndPair [TVar head_p] inner_map_d
+          (bind_primop PUnMapData [TVar inner_map_d] inner_pairs
+            (scan_tokens inner_pairs token_limit))
+      in
+      let continue_tail =
+        TLetCont (k_tail, [tail_p],
+          scan_policies tail_p (remaining - 1),
+          TPrimApp (PTailList, [TVar current_list], k_tail))
+      in
+      let inspect_head =
+        TLetCont (k_head, [head_p],
+          TLetCont (k_fst, [policy_key],
+            TLetCont (k_eq, [matched],
+              TIf (TVar matched, read_tokens, continue_tail),
+              TPrimApp (PEqualsData,
+                [TVar policy_key; policy_data_term], k_eq)),
+            TPrimApp (PFstPair, [TVar head_p], k_fst)),
+          TPrimApp (PHeadList, [TVar current_list], k_head))
+      in
+      TLetCont (k_null, [is_empty],
+        TIf (TVar is_empty, zero_term, inspect_head),
+        TPrimApp (PNullList, [TVar current_list], k_null))
+  in
+
+  TLet (outer_pairs, outer_pairs_term,
+    scan_policies outer_pairs policy_limit)
 
 (** Specialized ADA lookup for ledger-normalized Value maps. In valid
     ledger values, the empty currency-symbol entry (when present) is the
@@ -2435,6 +2571,7 @@ let sum_output_value_at_address_lookup ctx
 let bounded_sum_output_value_at_address_lookup ctx
     ~address_data_term ~policy_data_term ~name_data_term limit =
   let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let value_bounds = output_value_map_bounds ctx.linkage_records in
   let outs_d = fresh_var "soad_bound_outs_d" in
   let outs_l = fresh_var "soad_bound_outs_l" in
   let zero_v = fresh_var "soad_bound_zero" in
@@ -2476,10 +2613,18 @@ let bounded_sum_output_value_at_address_lookup ctx
           Cabol_common.Plutus_v3.TxOut.value value_d
           (bind_primop PUnMapData [TVar value_d] outer_pairs
             (TLet (amount,
-              value_of_asset_lookup
-                ~policy_data_term:(TVar policy_var)
-                ~name_data_term:(TVar name_var)
-                (TVar outer_pairs),
+              (match value_bounds with
+               | Some (policy_limit, token_limit) ->
+                   bounded_value_of_asset_lookup
+                     ~policy_data_term:(TVar policy_var)
+                     ~name_data_term:(TVar name_var)
+                     ~policy_limit ~token_limit
+                     (TVar outer_pairs)
+               | None ->
+                   value_of_asset_lookup
+                     ~policy_data_term:(TVar policy_var)
+                     ~name_data_term:(TVar name_var)
+                     (TVar outer_pairs)),
               TVar amount)))
       in
       let inspect_head_delta =

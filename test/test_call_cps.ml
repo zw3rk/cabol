@@ -71,6 +71,13 @@ let rec count_builtin name = function
   | Cps_ast.THalt term -> count_builtin name term
   | _ -> 0
 
+let string_of_int_list xs =
+  "[" ^ String.concat "; " (List.map string_of_int xs) ^ "]"
+
+let string_of_int_list_option = function
+  | None -> "None"
+  | Some xs -> "Some " ^ string_of_int_list xs
+
 let rec contains_pbdata_wrapping_select = function
   | Cps_ast.TPrimApp (Cps_ast.PBData, [ Cps_ast.TSelect _ ], _) -> true
   | Cps_ast.TPrimApp (_, args, _) ->
@@ -1966,6 +1973,8 @@ LINKAGE SECTION.
    05 EXPECTED-ASSET  PIC X(64) USAGE ASSET-NAME.
 01 SPEND-CONTEXT.
    05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
 
 PROCEDURE DIVISION.
     MAIN.
@@ -1984,8 +1993,8 @@ END CONTRACT test-bounded-output-address-asset-sum-call.
       let cps = Transform.transform_program prog in
       assert_equal
         ~printer:string_of_int
-        ~msg:"bounded output-address asset sum should remove only the output walker"
-        2
+        ~msg:"bounded output-address asset sum should remove output and value walkers"
+        0
         (count_builtin "fix" cps.body);
       assert_bool
         "bounded output-address asset sum should null-check declared outputs and value maps"
@@ -1999,6 +2008,139 @@ END CONTRACT test-bounded-output-address-asset-sum-call.
       assert_bool
         "bounded output-address asset sum should add matching quantities"
         (contains_primop Cps_ast.PAdd cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let nested_output_address_asset_sum_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-nested-output-address-asset-sum-call.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SPEND-REDEEMER.
+   05 SOLD-ASSET.
+      10 EXPECTED-POLICY PIC X(56) USAGE POLICY-ID.
+      10 EXPECTED-ASSET  PIC X(64) USAGE ASSET-NAME.
+   05 UNUSED-GROUP.
+      10 UNUSED-FIELD PIC X(8).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-at-address"
+             USING SELLER-ADDRESS
+                   EXPECTED-POLICY OF SOLD-ASSET OF SPEND-REDEEMER
+                   EXPECTED-ASSET OF SOLD-ASSET OF SPEND-REDEEMER
+             RETURNING WS-QUANTITY.
+        ACCEPT.
+
+END CONTRACT test-nested-output-address-asset-sum-call.
+|}
+
+let test_nested_linkage_call_operands_keep_field_position_chain _ =
+  match
+    Parse.parse_string
+      ~filename:"test_nested_output_address_asset_sum_call.cabol"
+      nested_output_address_asset_sum_contract
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      let field_info = Field_analysis.analyze_program prog cps in
+      assert_equal
+        ~printer:string_of_int_list_option
+        ~msg:"nested policy field should retain group and leaf positions"
+        (Some [0; 0])
+        (Field_analysis.get_field_position_chain field_info "SPEND-REDEEMER"
+           ["SOLD-ASSET"; "EXPECTED-POLICY"]);
+      assert_equal
+        ~printer:string_of_int_list_option
+        ~msg:"nested token field should retain group and leaf positions"
+        (Some [0; 1])
+        (Field_analysis.get_field_position_chain field_info "SPEND-REDEEMER"
+           ["SOLD-ASSET"; "EXPECTED-ASSET"]);
+      assert_equal
+        ~printer:string_of_int_list_option
+        ~msg:"unused nested groups should still be filtered out"
+        None
+        (Field_analysis.get_field_position_chain field_info "SPEND-REDEEMER"
+           ["UNUSED-GROUP"; "UNUSED-FIELD"])
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_multi_qualified_call_operands_remain_linkage_data_cps _ =
+  match
+    Parse.parse_string
+      ~filename:"test_nested_output_address_asset_sum_call.cabol"
+      nested_output_address_asset_sum_contract
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "explicit multi-qualified linkage operands are already Data"
+        (not (contains_pbdata_wrapping_select cps.body));
+      assert_bool
+        "asset lookup should still compare Data keys"
+        (contains_primop Cps_ast.PEqualsData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_address_asset_sum_without_value_bounds_keeps_value_walkers_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-output-address-asset-sum-no-value-bounds.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET  PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-at-address"
+             USING SELLER-ADDRESS EXPECTED-POLICY EXPECTED-ASSET
+             RETURNING WS-QUANTITY.
+        ACCEPT.
+
+END CONTRACT test-bounded-output-address-asset-sum-no-value-bounds.
+|} in
+  match Parse.parse_string
+          ~filename:"test_bounded_output_address_asset_sum_no_value_bounds.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded outputs without value bounds should keep exact value-map walkers"
+        2
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded outputs without value bounds should still decode output values"
+        (contains_primop Cps_ast.PUnMapData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -2557,6 +2699,12 @@ let suite =
       test_output_address_lovelace_call_without_bounds_keeps_recursive_cps;
     "test_output_address_asset_sum_uses_bounded_outputs_cps" >::
       test_output_address_asset_sum_uses_bounded_outputs_cps;
+    "test_nested_linkage_call_operands_keep_field_position_chain" >::
+      test_nested_linkage_call_operands_keep_field_position_chain;
+    "test_multi_qualified_call_operands_remain_linkage_data_cps" >::
+      test_multi_qualified_call_operands_remain_linkage_data_cps;
+    "test_output_address_asset_sum_without_value_bounds_keeps_value_walkers_cps" >::
+      test_output_address_asset_sum_without_value_bounds_keeps_value_walkers_cps;
     "test_output_address_asset_sum_without_bounds_keeps_recursive_cps" >::
       test_output_address_asset_sum_without_bounds_keeps_recursive_cps;
     "test_read_output_datum_field_uses_bounded_outputs_cps" >::

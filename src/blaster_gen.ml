@@ -1253,6 +1253,53 @@ let reference_inputs_occurs_bound program =
 let outputs_occurs_bound program =
   txinfo_occurs_bound program Cabol_common.Plutus_v3.TxInfo.outputs
 
+let linkage_occurs_bound_by_name linkage_records names =
+  let normalized = List.map String.uppercase_ascii names in
+  let same name =
+    let upper = String.uppercase_ascii name in
+    List.exists
+      (fun expected ->
+         upper = expected
+         || string_has_suffix ~suffix:("-" ^ expected) upper)
+      normalized
+  in
+  let rec scan_entries entries =
+    match entries with
+    | [] -> None
+    | entry :: rest ->
+        (match entry.node with
+         | DataDescription desc ->
+             let here =
+               if same desc.name then
+                 match desc.occurs with
+                 | Some (count, _) -> Some count
+                 | None -> None
+               else
+                 scan_entries desc.subordinates
+             in
+             (match here with Some _ -> here | None -> scan_entries rest)
+         | ConditionName _ -> scan_entries rest)
+  in
+  let rec scan_records = function
+    | [] -> None
+    | (_, _, entries) :: rest ->
+        (match scan_entries entries with
+         | Some _ as found -> found
+         | None -> scan_records rest)
+  in
+  scan_records linkage_records
+
+let output_value_map_bounds program =
+  match
+    ( linkage_occurs_bound_by_name program.data.node.linkage_records
+        [ "OUTPUT-VALUE-POLICIES"; "OUTPUT-ASSET-POLICIES" ],
+      linkage_occurs_bound_by_name program.data.node.linkage_records
+        [ "OUTPUT-VALUE-TOKENS"; "OUTPUT-ASSET-TOKENS" ] )
+  with
+  | Some policy_limit, Some token_limit ->
+      Some (policy_limit, token_limit)
+  | _ -> None
+
 type proof_preparation_profile = {
   recursive_uplc : bool;
   recursive_list_walker : bool;
@@ -8080,6 +8127,7 @@ import PlutusCore.Crypto.Secp256k1
 import PlutusCore.Crypto.BLS12_381
 import PlutusCore.Cbor
 import PlutusCore.Integer
+import PlutusCore.Integer.Lemmas
 import PlutusCore.ByteString
 import PlutusCore.Bitwise
 
@@ -9307,6 +9355,20 @@ def cabolIntegerEquals (actual expected : Integer) : Prop :=
     (PlutusCore.Integer.lessThanEqualsInteger actual expected
       && PlutusCore.Integer.lessThanEqualsInteger expected actual)
 
+theorem cabolIntegerEquals_eq
+    (actual expected : Integer) :
+    cabolIntegerEquals actual expected ->
+    actual = expected := by
+  intro h
+  unfold cabolIntegerEquals cabolBoolHolds at h
+  cases hle :
+      PlutusCore.Integer.lessThanEqualsInteger actual expected <;>
+    cases hge :
+      PlutusCore.Integer.lessThanEqualsInteger expected actual <;>
+    simp [hle, hge] at h
+  rw [PlutusCore.Integer.lessThanEqualsInteger_rfl] at hle hge
+  exact Int.le_antisymm hle hge
+
 def cabolFiniteLowerBoundStartFromData : Data -> Option Integer
   | Data.Constr _ fields =>
       match fields[0]? with
@@ -9586,6 +9648,71 @@ let lean_bounded_data_sum_expr ~head_prefix ~tail_prefix ~list_expr limit
         list_expr head tail (amount head) (loop (n - 1) tail_expr)
   in
   loop limit list_expr
+
+let lean_bounded_data_value_asset_quantity_expr
+    ~policy_limit ~token_limit ~policy_expr ~token_expr ~value_expr =
+  let rec scan_tokens n tokens_expr =
+    if n <= 0 then "0"
+    else
+      let token_key = Printf.sprintf "tokenKey%d" n in
+      let amount = Printf.sprintf "tokenAmount%d" n in
+      let rest =
+        if n = 1 then "_" else Printf.sprintf "tokenRest%d" n
+      in
+      let rest_expr = if n = 1 then "[]" else rest in
+      Printf.sprintf
+        "(match %s with | [] => 0 | (Data.B %s, Data.I %s) :: %s => if (%s) == %s then %s else %s | _ :: %s => %s)"
+        tokens_expr
+        token_key
+        amount
+        rest
+        token_expr
+        token_key
+        amount
+        (scan_tokens (n - 1) rest_expr)
+        rest
+        (scan_tokens (n - 1) rest_expr)
+  in
+  let rec scan_policies n value_expr =
+    if n <= 0 then "0"
+    else
+      let policy_key = Printf.sprintf "policyKey%d" n in
+      let token_map = Printf.sprintf "tokenMap%d" n in
+      let rest =
+        if n = 1 then "_" else Printf.sprintf "policyRest%d" n
+      in
+      let rest_expr = if n = 1 then "[]" else rest in
+      Printf.sprintf
+        "(match %s with | [] => 0 | (Data.B %s, Data.Map %s) :: %s => if (%s) == %s then %s else %s | _ :: %s => %s)"
+        value_expr
+        policy_key
+        token_map
+        rest
+        policy_expr
+        policy_key
+        (scan_tokens token_limit token_map)
+        (scan_policies (n - 1) rest_expr)
+        rest
+        (scan_policies (n - 1) rest_expr)
+  in
+  scan_policies policy_limit value_expr
+
+let lean_bounded_data_txout_address_asset_quantity_expr
+    ~policy_limit ~token_limit ~address_expr ~policy_expr ~token_expr
+    output_expr =
+  let value_name = "outputValue" in
+  Printf.sprintf
+    "(if cabolDataTxOutAddressMatches (%s) %s then (match %s with | Data.Constr _ fields => (match fields[1]? with | some (Data.Map %s) => %s | _ => 0) | _ => 0) else 0)"
+    address_expr
+    output_expr
+    output_expr
+    value_name
+    (lean_bounded_data_value_asset_quantity_expr
+       ~policy_limit
+       ~token_limit
+       ~policy_expr
+       ~token_expr
+       ~value_expr:value_name)
 
 let lean_bool_prop bool_expr =
   Printf.sprintf "(if %s then True else False)" bool_expr
@@ -10351,13 +10478,34 @@ let predicate_expr ~program = function
         expected
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
-      lean_integer_equals
-        (Printf.sprintf
-           "cabolOutputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
-           (lean_data_operand address)
-           (lean_bytes_operand policy_id)
-           (lean_token_name_operand asset_name))
-        (lean_integer_operand expected)
+      let address_expr = lean_data_operand address in
+      let policy_expr = lean_bytes_operand policy_id in
+      let token_expr = lean_token_name_operand asset_name in
+      (match outputs_occurs_bound program, output_value_map_bounds program with
+       | Some output_limit, Some (policy_limit, token_limit) ->
+           lean_integer_equals
+             (lean_bounded_data_sum_expr
+                ~head_prefix:"outputData"
+                ~tail_prefix:"outputDataRest"
+                ~list_expr:
+                  "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+                output_limit
+                ~amount:
+                  (lean_bounded_data_txout_address_asset_quantity_expr
+                     ~policy_limit
+                     ~token_limit
+                     ~address_expr
+                     ~policy_expr
+                     ~token_expr))
+             (lean_integer_operand expected)
+       | _ ->
+           lean_integer_equals
+             (Printf.sprintf
+                "cabolOutputsAtAddressAssetTotalQuantity (%s) (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+                address_expr
+                policy_expr
+                token_expr)
+             (lean_integer_operand expected))
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       lean_integer_equals
@@ -11077,6 +11225,17 @@ let theorem_have_line name typ expr =
     "  have %s :\n      %s :=\n    %s\n"
     name typ expr
 
+let theorem_hypothesis_is_integer_equals hypothesis =
+  string_has_prefix
+    ~prefix:"cabolIntegerEquals "
+    (String.trim hypothesis)
+
+let theorem_source_fact_name index hypothesis =
+  if theorem_hypothesis_is_integer_equals hypothesis then
+    Printf.sprintf "hSource%dEq" (index + 1)
+  else
+    Printf.sprintf "hSource%d" (index + 1)
+
 let theorem_can_clear_projection_facts ~program theorem =
   match theorem.conclusion with
   | BlasterPredicatesImplyAccepts _ ->
@@ -11126,13 +11285,25 @@ let theorem_projection_fact_lines ~program ~applied_name theorem =
   let source_facts =
     source_hypotheses
     |> List.mapi (fun index hypothesis ->
-         theorem_have_line
-           (Printf.sprintf "hSource%d" (index + 1))
-           hypothesis
-           (Printf.sprintf "%s %s hSourceHypotheses"
-              (diagnostic_theorem_name theorem.theorem_name
-                 (Printf.sprintf "source_hypothesis_%d" (index + 1)))
-              args))
+         let source_name = Printf.sprintf "hSource%d" (index + 1) in
+         let base =
+           theorem_have_line
+             source_name
+             hypothesis
+             (Printf.sprintf "%s %s hSourceHypotheses"
+                (diagnostic_theorem_name theorem.theorem_name
+                   (Printf.sprintf "source_hypothesis_%d" (index + 1)))
+                args)
+         in
+         if theorem_hypothesis_is_integer_equals hypothesis then
+           base
+           ^ Printf.sprintf
+               "  have %s :=\n    cabolIntegerEquals_eq _ _ %s\n  clear %s\n"
+               (theorem_source_fact_name index hypothesis)
+               source_name
+               source_name
+         else
+           base)
   in
   let clear_projection_facts =
     if theorem_can_clear_projection_facts ~program theorem then
@@ -11141,8 +11312,9 @@ let theorem_projection_fact_lines ~program ~applied_name theorem =
           (fun index -> Printf.sprintf "hValidContext%d" (index + 1))
       in
       let source_names =
-        List.init (List.length source_hypotheses)
-          (fun index -> Printf.sprintf "hSource%d" (index + 1))
+        source_hypotheses
+        |> List.mapi (fun index hypothesis ->
+             theorem_source_fact_name index hypothesis)
       in
       match valid_names @ source_names with
       | [] -> ""

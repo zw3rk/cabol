@@ -148,11 +148,17 @@ let rec analyze_field_access (term : term) : (string * field_path) list =
 
 (** Check if a field is actually used in the program *)
 let is_field_used _field_info accesses record_name field_entry =
-  (* Check if any access matches this field's path *)
-  List.exists (fun (r, path) -> 
-    r = record_name && 
-    (* Check if the accessed path matches this field's path *)
-    path = field_entry.path
+  let rec is_prefix prefix path =
+    match prefix, path with
+    | [], _ -> true
+    | p :: ps, x :: xs when p = x -> is_prefix ps xs
+    | _ -> false
+  in
+  (* Nested PlutusData extraction needs the intermediate group positions too.
+     If the CPS uses A.B.C, retain A and A.B as well as A.B.C so codegen can
+     build the full UnConstrData/field-index chain. *)
+  List.exists (fun (r, path) ->
+    r = record_name && is_prefix field_entry.path path
   ) accesses
 
 (** Filter field info to only include fields actually accessed *)

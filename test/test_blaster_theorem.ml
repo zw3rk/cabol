@@ -6780,6 +6780,127 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-ASSET-THEOREM-TEST.
 |}
 
+let bounded_outputs_at_address_asset_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-ASSET-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 OFFER-DATUM.
+   05 OWNER-ADDRESS USAGE DATA.
+01 OFFER-REDEEMER.
+   05 SOLD-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 SOLD-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+01 OFFER-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM OFFER-SUCCESS-SELLS-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM
+           CONTAINING ASSET SOLD-POLICY-ID OF OFFER-REDEEMER
+                            SOLD-ASSET-NAME OF OFFER-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF OFFER-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-ASSET-THEOREM-TEST.
+|}
+
+let bounded_outputs_at_address_asset_missing_value_bounds_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-ASSET-FALLBACK-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 OFFER-DATUM.
+   05 OWNER-ADDRESS USAGE DATA.
+01 OFFER-REDEEMER.
+   05 SOLD-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 SOLD-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+01 OFFER-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM OFFER-SUCCESS-SELLS-ASSET.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM
+           CONTAINING ASSET SOLD-POLICY-ID OF OFFER-REDEEMER
+                            SOLD-ASSET-NAME OF OFFER-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF OFFER-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-ASSET-FALLBACK-THEOREM-TEST.
+|}
+
+let bounded_outputs_at_address_asset_implies_accepts_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-ASSET-ACCEPTS-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 OFFER-DATUM.
+   05 OWNER-ADDRESS USAGE DATA.
+01 OFFER-REDEEMER.
+   05 SOLD-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 SOLD-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+01 OFFER-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM OFFER-OUTPUT-WITNESSES-ACCEPTS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF OUTPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM
+        CONTAINING ASSET SOLD-POLICY-ID OF OFFER-REDEEMER
+                         SOLD-ASSET-NAME OF OFFER-REDEEMER
+        TOTAL-QUANTITY EXPECTED-QUANTITY OF OFFER-REDEEMER
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-ASSET-ACCEPTS-TEST.
+|}
+
 let outputs_at_address_asset_bad_name_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-ASSET-BAD-NAME-THEOREM-TEST.
@@ -18541,6 +18662,86 @@ let test_generated_outputs_at_address_asset_redeemer_fields _ =
   assert_not_contains spec "opaque cabolTokenName_sold_asset_name_of_offer_redeemer";
   assert_not_contains spec "opaque cabolInteger_expected_quantity_of_offer_redeemer"
 
+let test_generated_bounded_outputs_at_address_asset_redeemer_fields _ =
+  let program = parse bounded_outputs_at_address_asset_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_outputs_at_address_asset.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-OUTPUTS FIELD-INDEX 2 OCCURS 1 TIMES";
+  assert_contains rendered
+    "SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES";
+  assert_contains rendered
+    "SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES";
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS OWNER-ADDRESS OF OFFER-DATUM CONTAINING ASSET SOLD-POLICY-ID OF OFFER-REDEEMER SOLD-ASSET-NAME OF OFFER-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF OFFER-REDEEMER";
+  assert_contains spec
+    "def cabolData_owner_address_of_offer_datum (ctx : ScriptContext) : Data :=";
+  assert_contains spec
+    "import PlutusCore.Integer.Lemmas";
+  assert_contains spec
+    "theorem cabolIntegerEquals_eq";
+  assert_contains lean
+    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "cabolDataTxOutAddressMatches (cabolData_owner_address_of_offer_datum ctx) outputData1";
+  assert_contains lean
+    "(Data.B policyKey1, Data.Map tokenMap1)";
+  assert_contains lean
+    "if (cabolBytes_sold_policy_id_of_offer_redeemer ctx) == policyKey1";
+  assert_contains lean
+    "if (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) == tokenKey1 then tokenAmount1 else 0";
+  assert_contains lean
+    "cabolIntegerEquals ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_not_contains lean
+    "cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx)";
+  assert_not_contains spec "opaque cabolData_owner_address_of_offer_datum";
+  assert_not_contains spec "opaque cabolTokenName_sold_asset_name_of_offer_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_quantity_of_offer_redeemer"
+
+let test_generated_bounded_outputs_at_address_asset_missing_value_bounds_fallback _ =
+  let program =
+    parse bounded_outputs_at_address_asset_missing_value_bounds_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_outputs_at_address_asset_fallback.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-OUTPUTS FIELD-INDEX 2 OCCURS 1 TIMES";
+  assert_not_contains rendered
+    "SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_quantity_of_offer_redeemer ctx)";
+  assert_not_contains lean
+    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+
+let test_generated_integer_source_hypothesis_promotes_equality _ =
+  let program =
+    parse bounded_outputs_at_address_asset_implies_accepts_contract
+  in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_outputs_at_address_asset_accepts.single-cbor.hex"
+  in
+  assert_contains lean
+    "have hSource1 :\n      cabolIntegerEquals";
+  assert_contains lean
+    "have hSource1Eq :=\n    cabolIntegerEquals_eq _ _ hSource1\n  clear hSource1";
+  assert_contains lean
+    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+
 let test_generator_rejects_outputs_at_address_asset_integer_name_field _ =
   let program = parse outputs_at_address_asset_bad_name_contract in
   assert_failure_contains
@@ -21731,6 +21932,13 @@ let suite =
       test_generator_rejects_outputs_at_address_count_bad_count;
     "generated_outputs_at_address_asset_redeemer_fields" >::
       test_generated_outputs_at_address_asset_redeemer_fields;
+    "generated_bounded_outputs_at_address_asset_redeemer_fields" >::
+      test_generated_bounded_outputs_at_address_asset_redeemer_fields;
+    "generated_bounded_outputs_at_address_asset_missing_value_bounds_fallback"
+    >::
+      test_generated_bounded_outputs_at_address_asset_missing_value_bounds_fallback;
+    "generated_integer_source_hypothesis_promotes_equality" >::
+      test_generated_integer_source_hypothesis_promotes_equality;
     "generator_rejects_outputs_at_address_asset_integer_name_field" >::
       test_generator_rejects_outputs_at_address_asset_integer_name_field;
     "generated_outputs_at_address_datum_field_redeemer_fields" >::

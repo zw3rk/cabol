@@ -86,6 +86,16 @@ strict Blaster smoke selectors also include output-address
 selected-policy `ASSET-COUNT AT LEAST` predicate theorems, so these
 paths have proof-level coverage outside the heavier CTF corpus.
 
+2026-06-20 — CTF-05 purchase-offer shared-sale defect now reaches strict
+Blaster `Valid` under the Nix-backed CTF driver. The fixture declares
+bounded output `Value` map metadata, runtime output-address asset sums
+lower without recursive output or value-map walkers, generated Blaster
+predicates use bounded serialized `TxOut`/`Data.Map` scans, nested
+linkage field codegen retains intermediate group positions for
+`FIELD OF GROUP OF RECORD` extraction, and generated theorem proofs
+promote `cabolIntegerEquals` source hypotheses to equality facts before
+invoking Blaster.
+
 High-level: as of the snapshot above the corpus compiles end-to-end, all
 six V3 script purposes are wired, Map/Constr/Data-destructuring language
 support has shipped, and the Blaster `VERIFICATION DIVISION` theorem

@@ -2798,6 +2798,30 @@ dependencies.
   still in `CabolBlaster.Prepared` after several minutes, so the next
   CTF-05 proof step is native-asset `Value` map proof preparation,
   not output-list bounding or theorem syntax.
+  A 2026-06-20 follow-up closed that step: CTF-05 now declares bounded
+  output `Value` map metadata
+  (`SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES` and
+  `SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES`), runtime
+  `sum-output-value-at-address` lowers both the output scan and nested
+  value-map lookup without recursive walkers when those bounds are
+  present, and generated Blaster output-address asset predicates use a
+  serialized bounded `TxOut`/`Data.Map` scan instead of the recursive
+  typed helper. The same pass fixed nested linkage field codegen by
+  retaining intermediate group field positions during field-analysis,
+  so operands such as
+  `SOLD-POLICY-ID OF SOLD-ASSET OF OFFER-REDEEMER` extract through the
+  nested `Data.Constr` chain instead of collapsing to the top-level
+  field position. Generated theorem proofs also promote
+  `cabolIntegerEquals actual expected` source hypotheses to `actual =
+  expected` facts before invoking Blaster, avoiding the previous
+  `normMVar` failure on the bounded serialized predicate. Verified
+  2026-06-20:
+  `BLASTER_CTF_CASES=ctf-05-purchase-offer
+  BLASTER_CTF_WORKDIR=/tmp/cabol-ctf05-eq-strict
+  BLASTER_CTF_KEEP_WORKDIR=1 make test-blaster-ctf-nix`
+  built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+  build reported `✅ Valid` with a nonrecursive profile.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its

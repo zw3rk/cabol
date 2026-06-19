@@ -183,6 +183,14 @@ and transform_operand ctx = function
                 || List.mem id ctx.linkage_param_names
                 || Field_resolver.find_field_hierarchical
                      ctx.linkage_records ctx.linkage_param_names id <> None
+            | Cabol_common.Ast.OpQualified (field, record) ->
+                Field_resolver.resolve_qualified_field
+                  ctx.linkage_records ctx.linkage_param_names field [record]
+                <> None
+            | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+                Field_resolver.resolve_qualified_field
+                  ctx.linkage_records ctx.linkage_param_names field records
+                <> None
             | Cabol_common.Ast.OpArrayAccess _ -> true
             | _ -> false
           in
@@ -586,6 +594,10 @@ and transform_operand ctx = function
                     Field_resolver.resolve_qualified_field
                       ctx.linkage_records ctx.linkage_param_names
                       field [record] <> None
+                | OpQualifiedMulti (field, records) ->
+                    Field_resolver.resolve_qualified_field
+                      ctx.linkage_records ctx.linkage_param_names
+                      field records <> None
                 | _ -> false
               in
               if not is_linkage then
@@ -601,6 +613,10 @@ and transform_operand ctx = function
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
                   | OpQualified (field, _) ->
+                      (match find_pic ctx field with
+                       | Some pic -> pic_is_alphanumeric pic
+                       | None -> false)
+                  | OpQualifiedMulti (field, _) ->
                       (match find_pic ctx field with
                        | Some pic -> pic_is_alphanumeric pic
                        | None -> false)
@@ -648,6 +664,9 @@ and transform_operand ctx = function
           | Cabol_common.Ast.OpQualified (field, record) ->
               Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field [record] <> None
+          | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+              Field_resolver.resolve_qualified_field
+                ctx.linkage_records ctx.linkage_param_names field records <> None
           | Cabol_common.Ast.OpArrayAccess (_, _)
           | Cabol_common.Ast.OpQualifiedArray (_, _, _) -> true
           | _ -> false
@@ -663,6 +682,11 @@ and transform_operand ctx = function
                             || String.contains pic 'A'
                  | None -> false)
             | Cabol_common.Ast.OpQualified (field, _) ->
+                (match find_pic ctx field with
+                 | Some pic -> String.contains pic 'X'
+                            || String.contains pic 'A'
+                 | None -> false)
+            | Cabol_common.Ast.OpQualifiedMulti (field, _) ->
                 (match find_pic ctx field with
                  | Some pic -> String.contains pic 'X'
                             || String.contains pic 'A'
@@ -726,6 +750,10 @@ and transform_operand ctx = function
           | Cabol_common.Ast.OpQualified (field, record) ->
               Field_resolver.resolve_qualified_field
                 ctx.linkage_records ctx.linkage_param_names field [record]
+              <> None
+          | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+              Field_resolver.resolve_qualified_field
+                ctx.linkage_records ctx.linkage_param_names field records
               <> None
           | _ -> false
         in
@@ -1233,6 +1261,9 @@ let is_linkage_field_expr ctx expr =
   | AEOperand (OpQualified (field, record)) ->
       Field_resolver.resolve_qualified_field
         ctx.linkage_records ctx.linkage_param_names field [record] <> None
+  | AEOperand (OpQualifiedMulti (field, records)) ->
+      Field_resolver.resolve_qualified_field
+        ctx.linkage_records ctx.linkage_param_names field records <> None
   | AEOperand (OpArrayAccess (_, _)) -> true
   | _ -> false
 
@@ -1251,6 +1282,10 @@ let is_bytestring_expr ctx expr =
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
   | AEOperand (OpQualified (field, _)) ->
+      (match find_pic ctx field with
+       | Some pic -> pic_is_alphanumeric pic
+       | None -> false)
+  | AEOperand (OpQualifiedMulti (field, _)) ->
       (match find_pic ctx field with
        | Some pic -> pic_is_alphanumeric pic
        | None -> false)
@@ -1340,6 +1375,9 @@ let lift_operand_to_data ctx op =
     | Cabol_common.Ast.OpQualified (field, record) ->
         Field_resolver.resolve_qualified_field
           ctx.linkage_records ctx.linkage_param_names field [record] <> None
+    | Cabol_common.Ast.OpQualifiedMulti (field, records) ->
+        Field_resolver.resolve_qualified_field
+          ctx.linkage_records ctx.linkage_param_names field records <> None
     | Cabol_common.Ast.OpArrayAccess (_, _) ->
         (* Array element reads via OpArrayAccess yield Data values
            regardless of LINKAGE / WS origin — LINKAGE OCCURS lists
