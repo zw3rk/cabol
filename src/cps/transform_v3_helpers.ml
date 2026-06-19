@@ -1307,7 +1307,6 @@ let bounded_read_reference_input_datum_field_lookup ctx
       let inline_pair = fresh_var "rrid_bound_inl_p" in
       let inline_flds = fresh_var "rrid_bound_inl_f" in
       let target_d    = fresh_var "rrid_bound_tgt_d" in
-      let result_var  = fresh_var "rrid_bound_result" in
       let tail_lst    = fresh_var "rrid_bound_tail" in
       let is_empty    = fresh_var "rrid_bound_empty" in
       let is_script   = fresh_var "rrid_bound_isscr" in
@@ -1324,6 +1323,14 @@ let bounded_read_reference_input_datum_field_lookup ctx
           (scan tail_lst (remaining - 1))
       in
       let on_match =
+        let return_target =
+          match unwrap_op with
+          | Some op ->
+              let result_var = fresh_var "rrid_bound_result" in
+              bind_primop op [TVar target_d] result_var (TVar result_var)
+          | None ->
+              TVar target_d
+        in
         access_field_at to_flds Cabol_common.Plutus_v3.TxOut.datum datum_d
           (bind_primop PUnConstrData [TVar datum_d] datum_pair
             (bind_primop PFstPair [TVar datum_pair] datum_tag
@@ -1334,8 +1341,7 @@ let bounded_read_reference_input_datum_field_lookup ctx
                       (bind_primop PUnConstrData [TVar inline_d] inline_pair
                         (bind_primop PSndPair [TVar inline_pair] inline_flds
                           (access_field_at inline_flds field_idx target_d
-                            (bind_primop unwrap_op [TVar target_d] result_var
-                              (TVar result_var)))))),
+                            return_target)))),
                   mk_error "matched reference input lacks inline datum"),
                 TPrimApp (PEq,
                   [TVar datum_tag; TVar two_int], k_isinl)))))
@@ -1421,7 +1427,6 @@ let read_reference_input_datum_field_lookup ctx
   let inline_pair = fresh_var "rrid_inl_p"  in
   let inline_flds = fresh_var "rrid_inl_f"  in
   let target_d   = fresh_var "rrid_tgt_d"   in
-  let result_var = fresh_var "rrid_result"  in
   let tail_lst   = fresh_var "rrid_tail"    in
   let is_empty   = fresh_var "rrid_empty"   in
   let is_script  = fresh_var "rrid_isscr"   in
@@ -1440,6 +1445,14 @@ let read_reference_input_datum_field_lookup ctx
       (TApp (TVar self_var, [TVar tail_lst]))
   in
   let on_match =
+    let return_target =
+      match unwrap_op with
+      | Some op ->
+          let result_var = fresh_var "rrid_result" in
+          bind_primop op [TVar target_d] result_var (TVar result_var)
+      | None ->
+          TVar target_d
+    in
     access_field_at to_flds Cabol_common.Plutus_v3.TxOut.datum datum_d
       (bind_primop PUnConstrData [TVar datum_d] datum_pair
         (bind_primop PFstPair [TVar datum_pair] datum_tag
@@ -1451,8 +1464,7 @@ let read_reference_input_datum_field_lookup ctx
                     (bind_primop PUnConstrData [TVar inline_d] inline_pair
                       (bind_primop PSndPair [TVar inline_pair] inline_flds
                         (access_field_at inline_flds field_idx target_d
-                          (bind_primop unwrap_op [TVar target_d] result_var
-                            (TVar result_var)))))),
+                          return_target)))),
                 mk_error "matched reference input lacks inline datum"),
               TPrimApp (PEq, [TVar datum_tag; TVar two_int], k_isinl))))))
   in

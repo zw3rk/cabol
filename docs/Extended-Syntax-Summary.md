@@ -204,7 +204,9 @@ This document summarizes the extended CABOL syntax features that have been imple
   WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE`. Runtime validation can aggregate
   matching address-held assets with
   `CALL "sum-output-value-at-address"`, read raw partner-script
-  datum fields with `CALL "read-input-datum-field-data"`, and compare
+  datum fields with `CALL "read-input-datum-field-data"` or
+  reference-input oracle datum fields with
+  `CALL "read-reference-input-datum-field-data"`, and compare
   raw `Data` values with `CALL "data-equals"`. `make test-blaster`
   proves the smoke theorem when `lake` is available.
 

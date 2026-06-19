@@ -1252,7 +1252,7 @@ and read_reference_input_datum_field_int ctx call =
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
       TLet (result,
         Transform_v3_helpers.read_reference_input_datum_field_lookup ctx
-          ~hash_data_term ~field_idx ~unwrap_op:PUnIData,
+          ~hash_data_term ~field_idx ~unwrap_op:(Some PUnIData),
         mk_value VUnit)
   | _ ->
       Error.raise (InvalidCallUsage
@@ -1274,11 +1274,36 @@ and read_reference_input_datum_field_bytes ctx call =
       let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
       TLet (result,
         Transform_v3_helpers.read_reference_input_datum_field_lookup ctx
-          ~hash_data_term ~field_idx ~unwrap_op:PUnBData,
+          ~hash_data_term ~field_idx ~unwrap_op:(Some PUnBData),
         mk_value VUnit)
   | _ ->
       Error.raise (InvalidCallUsage
         "read-reference-input-datum-field-bytes requires \
+         (script-hash, field-index) and a RETURNING variable")
+
+(** [read-reference-input-datum-field-data script-hash field-index]
+    — same shape as the int/bytes variants but returns the raw Data
+    field. The RETURNING variable is registered as Data-bound so
+    downstream Data-consuming CALLs do not re-wrap it. *)
+and read_reference_input_datum_field_data ctx call =
+  match call.using_params, call.returning with
+  | [hash_op; idx_op], Some result ->
+      let field_idx = match idx_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "read-reference-input-datum-field-data field-index \
+               must be an integer literal")
+      in
+      Utils.mark_data_bound result;
+      let hash_data_term = Transform_expr.lift_operand_to_data ctx hash_op in
+      TLet (result,
+        Transform_v3_helpers.read_reference_input_datum_field_lookup ctx
+          ~hash_data_term ~field_idx ~unwrap_op:None,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "read-reference-input-datum-field-data requires \
          (script-hash, field-index) and a RETURNING variable")
 
 (** [read-output-datum-field-bytes script-hash field-index] —
@@ -1453,6 +1478,7 @@ and transform_call_stmt ctx call =
     ("read-output-datum-field-data",  read_output_datum_field_data);
     ("read-reference-input-datum-field-int",   read_reference_input_datum_field_int);
     ("read-reference-input-datum-field-bytes", read_reference_input_datum_field_bytes);
+    ("read-reference-input-datum-field-data",  read_reference_input_datum_field_data);
     ("read-input-datum-field-int",   read_input_datum_field_int);
     ("read-input-datum-field-bytes", read_input_datum_field_bytes);
     ("read-input-datum-field-data",  read_input_datum_field_data);

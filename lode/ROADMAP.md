@@ -2694,8 +2694,12 @@ dependencies.
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded
   `FIELD-INDEX REFERENCE-INPUTS OCCURS n TIMES` linkage metadata,
-  matching the existing bounded input/output datum readers. Bounded
-  reference-input oracle reads now lower through a finite
+  matching the existing bounded input/output datum readers. A
+  follow-up added the raw
+  `CALL "read-reference-input-datum-field-data"` variant, which
+  returns the matched inline datum field as `Data` for downstream
+  `data-*` calls. Bounded reference-input oracle reads now lower
+  through a finite
   `PNullList` / `PHeadList` / `PEqualsData` / `PTailList` scan, while
   unbounded contexts keep the original recursive walker.
   With `CARDANO_CTF_DIR=/path/to/cardano-ctf`, it also compares local

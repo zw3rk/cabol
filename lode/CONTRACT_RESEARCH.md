@@ -113,7 +113,7 @@ primitive needed. Verified end-to-end.
 These primitives would unblock multiple Tier 2/3 contracts at
 once. Highest leverage first:
 
-  1. **`read-reference-input-datum-field-{int,bytes}`** — symmetric
+  1. **`read-reference-input-datum-field-{int,bytes,data}`** — symmetric
      counterpart of `read-input-datum-field-*` but iterating
      `txInfo.referenceInputs` (V3 field 1) instead of inputs.
      ~50 LoC in `transform_v3_helpers.ml`. Unblocks Morpho,

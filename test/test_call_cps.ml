@@ -1688,6 +1688,130 @@ END CONTRACT test-unbounded-read-reference-input-datum-field.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_read_reference_input_datum_field_data_uses_bounded_reference_inputs_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-read-reference-input-datum-field-data.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-ORACLE-DATA USAGE DATA.
+77 WS-MATCH PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-REFERENCE-INPUTS FIELD-INDEX REFERENCE-INPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "read-reference-input-datum-field-data"
+             USING ORACLE-SCRIPT 0
+             RETURNING WS-ORACLE-DATA.
+        CALL "data-equals"
+             USING WS-ORACLE-DATA WS-ORACLE-DATA
+             RETURNING WS-MATCH.
+        ACCEPT.
+
+END CONTRACT test-bounded-read-reference-input-datum-field-data.
+|} in
+  match Parse.parse_string
+          ~filename:"test_bounded_read_reference_input_datum_field_data.cabol"
+          code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded reference input datum data reader should not emit a fix walker"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded reference input datum data reader should null-check declared reference inputs"
+        (count_primop Cps_ast.PNullList cps.body >= 2);
+      assert_bool
+        "bounded reference input datum data reader should compare script hashes and raw data"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"raw reference input datum reader should not unwrap integer data"
+        0
+        (count_primop Cps_ast.PUnIData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"raw reference input datum reader should not unwrap bytes data"
+        0
+        (count_primop Cps_ast.PUnBData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_read_reference_input_datum_field_data_without_bounds_keeps_recursive_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-read-reference-input-datum-field-data.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT ORACLE-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-ORACLE-DATA USAGE DATA.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "read-reference-input-datum-field-data"
+             USING ORACLE-SCRIPT 0
+             RETURNING WS-ORACLE-DATA.
+        ACCEPT.
+
+END CONTRACT test-unbounded-read-reference-input-datum-field-data.
+|} in
+  match Parse.parse_string
+          ~filename:"test_unbounded_read_reference_input_datum_field_data.cabol"
+          code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded reference input datum data reader should keep recursive walker"
+        1
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"raw unbounded reference input datum reader should not unwrap integer data"
+        0
+        (count_primop Cps_ast.PUnIData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"raw unbounded reference input datum reader should not unwrap bytes data"
+        0
+        (count_primop Cps_ast.PUnBData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -1742,6 +1866,10 @@ let suite =
       test_read_reference_input_datum_field_uses_bounded_reference_inputs_cps;
     "test_read_reference_input_datum_field_without_bounds_keeps_recursive_cps" >::
       test_read_reference_input_datum_field_without_bounds_keeps_recursive_cps;
+    "test_read_reference_input_datum_field_data_uses_bounded_reference_inputs_cps" >::
+      test_read_reference_input_datum_field_data_uses_bounded_reference_inputs_cps;
+    "test_read_reference_input_datum_field_data_without_bounds_keeps_recursive_cps" >::
+      test_read_reference_input_datum_field_data_without_bounds_keeps_recursive_cps;
   ]
 
 let () =
