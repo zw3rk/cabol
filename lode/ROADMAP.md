@@ -510,9 +510,11 @@ that can preserve Lake build state across focused reruns, and supports
 after a timeout or failure. Decision recorded 2026-06-19: the CTF
 strict proof driver and local CTF audit compile generated proof
 artifacts with `-O 3` by default, because CTF-08's bounded-helper UPLC
-profile drops from roughly 120 KB / 337 builtins at O1 to roughly
-60 KB / 116 builtins at O3; use `BLASTER_CTF_OPTIMIZATION_LEVEL=0|1|2|3`
-for focused comparisons. `make test-blaster-ctf-driver` exercises
+profile initially dropped from roughly 120 KB / 337 builtins at O1 to
+roughly 60 KB / 116 builtins at O3, and later bounded-scan sharing cut
+that O3 profile again to roughly 33 KB / 70 builtins; use
+`BLASTER_CTF_OPTIMIZATION_LEVEL=0|1|2|3` for focused comparisons.
+`make test-blaster-ctf-driver` exercises
 those controls with a fake CABOL compiler and manifest-runner dry-run,
 so the workflow stays covered without requiring Lake.
 A 2026-06-19 focused run of
@@ -2703,10 +2705,15 @@ dependencies.
   bytes, line count, and builtin count while triaging this as a proof
   preparation scale issue rather than a recursive-list lowering issue.
   Follow-up 2026-06-19: the CTF strict proof and audit paths now
-  generate CTF Blaster artifacts with `-O 3` by default, reducing
-  CTF-08's proof-preparation profile to 60,502 bytes, 752 lines, and
-  116 builtins, but a focused Nix-backed
-  `CabolBlaster.Prepared` build still times out after 300 seconds.
+  generate CTF Blaster artifacts with `-O 3` by default. Preserving
+  strict field-selection bindings and sharing the continuation after
+  each bounded scan step reduced CTF-08's proof-preparation profile to
+  33,042 bytes, 423 manifest lines, and 70 builtins. A focused
+  Nix-backed `CabolBlaster.Prepared` build now succeeds in 184 seconds;
+  a full strict CTF-08 run builds `Prepared` and `Obligations`, then
+  fails in `CabolBlaster.Theorems` with unsolved goals. Treat the
+  remaining CTF-08 issue as a theorem/proof-bridge gap rather than a
+  proof-preparation scale issue.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded

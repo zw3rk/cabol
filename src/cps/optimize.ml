@@ -30,7 +30,9 @@ let reset_stats () =
 let is_simple_value = function
   | TValue _ -> true
   | TVar _ -> true
-  | TSelect _ -> true (* Field selection is also a simple value *)
+  (* [TSelect] may lower to Plutus Data destructuring
+     (unConstrData/headList/tailList), so substituting it can duplicate
+     expensive decoders and move a failing decode under a branch. *)
   | _ -> false
 
 module SSet = Set.Make (String)

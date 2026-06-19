@@ -548,6 +548,7 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
       let actual_hash = fresh_var "cti_bound_hash" in
       let new_acc = fresh_var "cti_bound_acc1" in
       let tail_lst = fresh_var "cti_bound_tail" in
+      let delta = fresh_var "cti_bound_delta" in
       let is_empty = fresh_var "cti_bound_empty" in
       let is_script = fresh_var "cti_bound_isscr" in
       let hash_eq = fresh_var "cti_bound_hashe" in
@@ -558,24 +559,24 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
       let k_match = fresh_cont "cti_bound_mtk" in
       let k_add = fresh_cont "cti_bound_addk" in
 
-      let continue_with next_acc =
-        bind_primop PTailList [TVar current_list] tail_lst
-          (scan tail_lst (remaining - 1) next_acc)
-      in
-      let on_hash_match =
+      let continue_after_delta =
         TLetCont (k_add, [new_acc],
-          continue_with (TVar new_acc),
-          TPrimApp (PAdd, [acc_term; TVar one_v], k_add))
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc)),
+          TPrimApp (PAdd, [acc_term; TVar delta], k_add))
       in
-      let check_hash =
+      let with_delta delta_term =
+        TLet (delta, delta_term, continue_after_delta)
+      in
+      let check_hash_delta =
         bind_primop PSndPair [TVar cred_pair] cred_flds
           (bind_primop PHeadList [TVar cred_flds] actual_hash
             (TLetCont (k_match, [hash_eq],
-              TIf (TVar hash_eq, on_hash_match, continue_with acc_term),
+              TIf (TVar hash_eq, TVar one_v, TVar zero_v),
               TPrimApp (PEqualsData,
                 [TVar actual_hash; TVar hash_var], k_match))))
       in
-      let inspect_head =
+      let inspect_head_delta =
         bind_primop PHeadList [TVar current_list] head_in
           (unpack_constr_fields head_in in_flds
             (access_field_at in_flds 1 txout_d
@@ -587,12 +588,19 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
                         (bind_primop PFstPair [TVar cred_pair] cred_tag
                           (TLet (one_int, mk_value (VInt 1),
                             TLetCont (k_isscr, [is_script],
-                              TIf (TVar is_script, check_hash,
-                                   continue_with acc_term),
+                              TIf (TVar is_script, check_hash_delta,
+                                   TVar zero_v),
                               TPrimApp (PEq,
                                 [TVar cred_tag; TVar one_int],
                                 k_isscr))))))))))))
       in
+      let inspect_head =
+        with_delta inspect_head_delta
+      in
+      (* Compute this element's 0/1 delta first, then continue the tail
+         scan once. The older shape put the recursive tail scan in both
+         match and no-match branches, duplicating bounded-scan code at
+         every decision point. *)
       TLetCont (k_empty, [is_empty],
         TIf (TVar is_empty, acc_term, inspect_head),
         TPrimApp (PNullList, [TVar current_list], k_empty))
@@ -1555,6 +1563,7 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
       let actual_hash = fresh_var "cto_bound_hash" in
       let new_acc = fresh_var "cto_bound_acc1" in
       let tail_lst = fresh_var "cto_bound_tail" in
+      let delta = fresh_var "cto_bound_delta" in
       let is_empty = fresh_var "cto_bound_empty" in
       let is_script = fresh_var "cto_bound_isscr" in
       let hash_eq = fresh_var "cto_bound_hashe" in
@@ -1565,24 +1574,24 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
       let k_match = fresh_cont "cto_bound_mtk" in
       let k_add = fresh_cont "cto_bound_addk" in
 
-      let continue_with next_acc =
-        bind_primop PTailList [TVar current_list] tail_lst
-          (scan tail_lst (remaining - 1) next_acc)
-      in
-      let on_hash_match =
+      let continue_after_delta =
         TLetCont (k_add, [new_acc],
-          continue_with (TVar new_acc),
-          TPrimApp (PAdd, [acc_term; TVar one_v], k_add))
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc)),
+          TPrimApp (PAdd, [acc_term; TVar delta], k_add))
       in
-      let check_hash =
+      let with_delta delta_term =
+        TLet (delta, delta_term, continue_after_delta)
+      in
+      let check_hash_delta =
         bind_primop PSndPair [TVar cred_pair] cred_flds
           (bind_primop PHeadList [TVar cred_flds] actual_hash
             (TLetCont (k_match, [hash_eq],
-              TIf (TVar hash_eq, on_hash_match, continue_with acc_term),
+              TIf (TVar hash_eq, TVar one_v, TVar zero_v),
               TPrimApp (PEqualsData,
                 [TVar actual_hash; TVar hash_var], k_match))))
       in
-      let inspect_head =
+      let inspect_head_delta =
         bind_primop PHeadList [TVar current_list] head_out
           (unpack_constr_fields head_out to_flds
             (access_field_at to_flds
@@ -1593,11 +1602,14 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
                     (bind_primop PFstPair [TVar cred_pair] cred_tag
                       (TLet (one_int, mk_value (VInt 1),
                         TLetCont (k_isscr, [is_script],
-                          TIf (TVar is_script, check_hash,
-                               continue_with acc_term),
+                          TIf (TVar is_script, check_hash_delta,
+                               TVar zero_v),
                           TPrimApp (PEq,
                             [TVar cred_tag; TVar one_int],
                             k_isscr))))))))))
+      in
+      let inspect_head =
+        with_delta inspect_head_delta
       in
       TLetCont (k_empty, [is_empty],
         TIf (TVar is_empty, acc_term, inspect_head),
@@ -1735,6 +1747,7 @@ let bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
       let lovelace = fresh_var "coal_bound_lovelace" in
       let new_acc = fresh_var "coal_bound_acc1" in
       let tail_lst = fresh_var "coal_bound_tail" in
+      let delta = fresh_var "coal_bound_delta" in
       let is_empty = fresh_var "coal_bound_empty" in
       let address_eq = fresh_var "coal_bound_addreq" in
       let enough = fresh_var "coal_bound_enough" in
@@ -1744,16 +1757,16 @@ let bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
       let k_enough = fresh_cont "coal_bound_enoughk" in
       let k_add = fresh_cont "coal_bound_addk" in
 
-      let continue_with next_acc =
-        bind_primop PTailList [TVar current_list] tail_lst
-          (scan tail_lst (remaining - 1) next_acc)
-      in
-      let on_enough =
+      let continue_after_delta =
         TLetCont (k_add, [new_acc],
-          continue_with (TVar new_acc),
-          TPrimApp (PAdd, [acc_term; TVar one_v], k_add))
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc)),
+          TPrimApp (PAdd, [acc_term; TVar delta], k_add))
       in
-      let check_lovelace =
+      let with_delta delta_term =
+        TLet (delta, delta_term, continue_after_delta)
+      in
+      let check_lovelace_delta =
         access_field_at to_flds
           Cabol_common.Plutus_v3.TxOut.value value_d
           (bind_primop PUnMapData [TVar value_d] outer_pairs
@@ -1761,20 +1774,23 @@ let bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
               lovelace_of_value_pairs_lookup
                 ~ada_data_term:(TVar ada_data) (TVar outer_pairs),
               TLetCont (k_enough, [enough],
-                TIf (TVar enough, on_enough, continue_with acc_term),
+                TIf (TVar enough, TVar one_v, TVar zero_v),
                 TPrimApp (PLte,
                   [TVar minimum_var; TVar lovelace], k_enough)))))
       in
-      let inspect_head =
+      let inspect_head_delta =
         bind_primop PHeadList [TVar current_list] head_out
           (unpack_constr_fields head_out to_flds
             (access_field_at to_flds
                Cabol_common.Plutus_v3.TxOut.address addr_d
               (TLetCont (k_addr, [address_eq],
-                TIf (TVar address_eq, check_lovelace,
-                     continue_with acc_term),
+                TIf (TVar address_eq, check_lovelace_delta,
+                     TVar zero_v),
                 TPrimApp (PEqualsData,
                   [TVar addr_d; TVar address_var], k_addr)))))
+      in
+      let inspect_head =
+        with_delta inspect_head_delta
       in
       TLetCont (k_empty, [is_empty],
         TIf (TVar is_empty, acc_term, inspect_head),

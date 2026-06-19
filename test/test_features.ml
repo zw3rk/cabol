@@ -482,6 +482,30 @@ END CONTRACT SPENDING-UTXO-DATA-COMPARE.
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)
 
+let test_cps_optimizer_preserves_select_binding _ =
+  let body =
+    TLet ("selected",
+      TSelect (TVar "record", "FIELD"),
+      TIf (TValue (VBool false), TVar "selected", TValue VUnit))
+  in
+  let program =
+    {
+      Cabol_cps.Cps_ast.name = "select-binding";
+      params = [];
+      body;
+      var_encodings = [];
+    }
+  in
+  let optimized =
+    Cabol_cps.Optimize.optimize_at_level
+      Cabol_common.Optimization_level.O1 program
+  in
+  match optimized.body with
+  | TLet ("selected", TSelect (TVar "record", "FIELD"), _) -> ()
+  | _ ->
+      assert_failure
+        "CPS optimizer must not substitute TSelect across branches"
+
 let suite =
   "CABOL Tests" >::: [
     "basic parse" >:: test_basic_parse;
@@ -503,6 +527,8 @@ let suite =
     >:: test_current_policy_id_byte_compare_unwraps_both_operands;
     "current spending utxo compare uses equalsData"
     >:: test_current_spending_utxo_compare_uses_equals_data;
+    "CPS optimizer preserves select binding"
+    >:: test_cps_optimizer_preserves_select_binding;
   ]
 
 let () = run_test_tt_main suite
