@@ -1030,7 +1030,12 @@ It then runs a bounded Lake build on
 elaboration / optimization path. The strict smoke gate now also proves
 predicate-bearing minting fixtures for current-policy and selected-policy
 asset predicates through `CabolBlaster.Theorems`; richer predicate-bearing
-vesting proofs remain follow-up work. The current predicate-proof spike
+vesting proofs remain follow-up work. A 2026-06-19 probe of a combined
+beneficiary-signature plus deadline vesting predicate reached
+`CabolBlaster.Spec` but remained in `CabolBlaster.Prepared` long enough
+to be unsuitable as a strict smoke selector; do not add that shape to CI
+until the prepared-validator/signatory proof path is cheaper. The current
+predicate-proof spike
 removed direct generated `... = true` assumptions for transaction
 signatures and Boolean validity-range endpoint helpers by routing them
 through `cabolBoolHolds` / `cabolTxSignedBy`. It also removed direct
