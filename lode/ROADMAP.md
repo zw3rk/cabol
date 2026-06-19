@@ -421,7 +421,11 @@ inline datum fields on inputs, reference inputs, and outputs with
 reusing the same address decoder plus inline datum field helpers. The
 matching runtime helpers are
 `CALL "count-tx-outputs-at-address-with-lovelace-at-least"` and
-`CALL "sum-output-value-at-address"`.
+`CALL "sum-output-value-at-address"`. The latter now finite-scans
+declared `FIELD-INDEX OUTPUTS OCCURS n TIMES` output slots before
+falling back to the existing recursive output walker when no output
+bound is declared; per-output native-asset lookup still uses the exact
+generic Plutus `Value` map lookup.
 Source-level `FUNCTION SERIALISE-DATA(...)` lowers to UPLC
 `serialiseData`, lifting native CABOL integer/bytes operands into
 Plutus `Data` first and passing already-`Data` linkage/helper values
@@ -2782,6 +2786,18 @@ dependencies.
   `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
   `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
   build reports `Valid`.
+  A 2026-06-20 follow-up added bounded `FIELD-INDEX OUTPUTS OCCURS
+  1 TIMES` context metadata to
+  `ctf_05_purchase_offer_shared_sale_defect.cabol` and made runtime
+  `sum-output-value-at-address` finite-scan declared bounded outputs
+  before using the exact generic value-map lookup on matching outputs.
+  Regenerating `ctf-05-purchase-offer` at `-O 3` reduced the profile
+  from 10,435 bytes / 150 lines / 26 builtins to 9,487 bytes /
+  138 lines / 26 builtins. The generated project still records a
+  `recursive-list-walker` profile and a focused strict Nix probe was
+  still in `CabolBlaster.Prepared` after several minutes, so the next
+  CTF-05 proof step is native-asset `Value` map proof preparation,
+  not output-list bounding or theorem syntax.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its

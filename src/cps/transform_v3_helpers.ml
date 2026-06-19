@@ -2432,6 +2432,79 @@ let sum_output_value_at_address_lookup ctx
                 TApp (TVar walker_fn,
                   [TVar outs_l; TVar zero_v]))))))))
 
+let bounded_sum_output_value_at_address_lookup ctx
+    ~address_data_term ~policy_data_term ~name_data_term limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d = fresh_var "soad_bound_outs_d" in
+  let outs_l = fresh_var "soad_bound_outs_l" in
+  let zero_v = fresh_var "soad_bound_zero" in
+
+  let address_var = fresh_var "soad_bound_addr_expected" in
+  let policy_var = fresh_var "soad_bound_policy_b" in
+  let name_var = fresh_var "soad_bound_name_b" in
+
+  let rec scan current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let head_out = fresh_var "soad_bound_head" in
+      let to_flds = fresh_var "soad_bound_toflds" in
+      let addr_d = fresh_var "soad_bound_addr" in
+      let value_d = fresh_var "soad_bound_value" in
+      let outer_pairs = fresh_var "soad_bound_outer" in
+      let amount = fresh_var "soad_bound_amount" in
+      let delta = fresh_var "soad_bound_delta" in
+      let new_acc = fresh_var "soad_bound_acc1" in
+      let tail_lst = fresh_var "soad_bound_tail" in
+      let is_empty = fresh_var "soad_bound_empty" in
+      let address_eq = fresh_var "soad_bound_addreq" in
+
+      let k_empty = fresh_cont "soad_bound_empk" in
+      let k_addr = fresh_cont "soad_bound_addrk" in
+      let k_add = fresh_cont "soad_bound_addk" in
+
+      let continue_after_delta =
+        TLetCont (k_add, [new_acc],
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc)),
+          TPrimApp (PAdd, [acc_term; TVar delta], k_add))
+      in
+      let with_delta delta_term =
+        TLet (delta, delta_term, continue_after_delta)
+      in
+      let read_asset_amount =
+        access_field_at to_flds
+          Cabol_common.Plutus_v3.TxOut.value value_d
+          (bind_primop PUnMapData [TVar value_d] outer_pairs
+            (TLet (amount,
+              value_of_asset_lookup
+                ~policy_data_term:(TVar policy_var)
+                ~name_data_term:(TVar name_var)
+                (TVar outer_pairs),
+              TVar amount)))
+      in
+      let inspect_head_delta =
+        bind_primop PHeadList [TVar current_list] head_out
+          (unpack_constr_fields head_out to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+              (TLetCont (k_addr, [address_eq],
+                TIf (TVar address_eq, read_asset_amount, TVar zero_v),
+                TPrimApp (PEqualsData,
+                  [TVar addr_d; TVar address_var], k_addr)))))
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty, acc_term, with_delta inspect_head_delta),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  TLet (address_var, address_data_term,
+    TLet (policy_var, policy_data_term,
+      TLet (name_var, name_data_term,
+        extract_txinfo_field txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+          (bind_primop PUnListData [TVar outs_d] outs_l
+            (TLet (zero_v, mk_value (VInt 0),
+              scan outs_l limit (TVar zero_v)))))))
+
 (** sum-input-value-at-address: aggregate [(policy, name)] amount across
     every resolved spending input whose full Address Data equals
     [address_data_term]. *)

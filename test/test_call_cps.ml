@@ -1945,6 +1945,111 @@ END CONTRACT test-unbounded-output-address-lovelace-call.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_output_address_asset_sum_uses_bounded_outputs_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-output-address-asset-sum-call.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET  PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-at-address"
+             USING SELLER-ADDRESS EXPECTED-POLICY EXPECTED-ASSET
+             RETURNING WS-QUANTITY.
+        ACCEPT.
+
+END CONTRACT test-bounded-output-address-asset-sum-call.
+|} in
+  match Parse.parse_string
+          ~filename:"test_bounded_output_address_asset_sum_call.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output-address asset sum should remove only the output walker"
+        2
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded output-address asset sum should null-check declared outputs and value maps"
+        (count_primop Cps_ast.PNullList cps.body >= 3);
+      assert_bool
+        "bounded output-address asset sum should compare full addresses and asset keys"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded output-address asset sum should decode output values"
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_bool
+        "bounded output-address asset sum should add matching quantities"
+        (contains_primop Cps_ast.PAdd cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_address_asset_sum_without_bounds_keeps_recursive_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-output-address-asset-sum-call.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET  PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-at-address"
+             USING SELLER-ADDRESS EXPECTED-POLICY EXPECTED-ASSET
+             RETURNING WS-QUANTITY.
+        ACCEPT.
+
+END CONTRACT test-unbounded-output-address-asset-sum-call.
+|} in
+  match Parse.parse_string
+          ~filename:"test_unbounded_output_address_asset_sum_call.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded output-address asset sum should keep the output walker plus value lookups"
+        3
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "unbounded output-address asset sum should still decode output values"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_read_output_datum_field_uses_bounded_outputs_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -2450,6 +2555,10 @@ let suite =
       test_bounded_output_address_lovelace_reject_guard_uses_exists_cps;
     "test_output_address_lovelace_call_without_bounds_keeps_recursive_cps" >::
       test_output_address_lovelace_call_without_bounds_keeps_recursive_cps;
+    "test_output_address_asset_sum_uses_bounded_outputs_cps" >::
+      test_output_address_asset_sum_uses_bounded_outputs_cps;
+    "test_output_address_asset_sum_without_bounds_keeps_recursive_cps" >::
+      test_output_address_asset_sum_without_bounds_keeps_recursive_cps;
     "test_read_output_datum_field_uses_bounded_outputs_cps" >::
       test_read_output_datum_field_uses_bounded_outputs_cps;
     "test_read_output_datum_field_without_bounds_keeps_recursive_cps" >::

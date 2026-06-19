@@ -1512,9 +1512,20 @@ and sum_output_value_at_address ctx call =
       in
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+      let lookup =
+        match
+          Transform_v3_helpers.txinfo_occurs_bound ctx.linkage_records
+            Cabol_common.Plutus_v3.TxInfo.outputs
+        with
+        | Some limit ->
+            Transform_v3_helpers.bounded_sum_output_value_at_address_lookup
+              ctx ~address_data_term ~policy_data_term ~name_data_term limit
+        | None ->
+            Transform_v3_helpers.sum_output_value_at_address_lookup ctx
+              ~address_data_term ~policy_data_term ~name_data_term
+      in
       TLet (result,
-        Transform_v3_helpers.sum_output_value_at_address_lookup ctx
-          ~address_data_term ~policy_data_term ~name_data_term,
+        lookup,
         mk_value VUnit)
   | _ ->
       Error.raise (InvalidCallUsage
