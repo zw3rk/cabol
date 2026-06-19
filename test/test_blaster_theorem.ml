@@ -12577,6 +12577,13 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (isSuccessful (applied_blaster_theorem_test.prop ctx)) ctx := by";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation";
+  assert_contains lean "intro hHypotheses";
+  assert_contains lean
+    "have hValidContext :\n      cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_valid_context ctx :=";
+  assert_contains lean
+    "have hSource1 :\n      (isSuccessful (applied_blaster_theorem_test.prop ctx)) :=";
+  assert_contains lean
+    "clear hHypotheses hValidContext hSourceHypotheses";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses";
   assert_contains lean
@@ -12950,6 +12957,13 @@ let test_generated_accepts_from_predicates_theorem _ =
     "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation (isSuccessful (applied_blaster_theorem_test.prop ctx)) ctx := by";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation";
+  assert_contains lean "intro hHypotheses";
+  assert_contains lean
+    "have hValidContext :\n      cabolBlasterDiagnostic_unlock_context_implies_accepts_valid_context ctx :=";
+  assert_contains lean
+    "have hSource1 :\n      cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx :=";
+  assert_contains lean
+    "clear hHypotheses hValidContext hSourceHypotheses";
   assert_contains lean
     "unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses";
   assert_contains lean
@@ -14401,6 +14415,24 @@ let test_generator_lowers_value_function_nested_theorem_operands _ =
     "def cabolTokenName_function_integer_to_bytestring_false__4__deadline_timestamp_ (ctx : ScriptContext) : TokenName :=\n  (match integerToByteString false (4) (cabolInteger_deadline_timestamp ctx) with";
   assert_contains spec
     "cabolOutputsAtScriptHashAssetTotalQuantity (cabolScriptHash_function_keccak_256_beneficiary_pkh_ ctx) (cabolBytes_function_sha_256_function_append_bytestring__bb___beneficiary_pkh__ ctx) (cabolTokenName_function_integer_to_bytestring_false__4__deadline_timestamp_ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_occurs_before spec
+    "def cabolInteger_deadline_timestamp"
+    "def cabolTokenName_function_integer_to_bytestring_true__4__deadline_timestamp_";
+  assert_occurs_before spec
+    "def cabolTokenName_function_integer_to_bytestring_true__4__deadline_timestamp_"
+    "def cabolInteger_function_value_of_mint_asset_function_sha_256_beneficiary_pkh___function_integer_to_bytestring_true__4__deadline_timestamp__";
+  assert_occurs_before spec
+    "def cabolTokenName_function_slice_bytestring_0__2__beneficiary_pkh_"
+    "def cabolInteger_function_value_of_output_asset_0__function_append_bytestring__aa___beneficiary_pkh___function_slice_bytestring_0__2__beneficiary_pkh__";
+  assert_occurs_before spec
+    "def cabolTokenName_function_cons_bytestring_1__beneficiary_pkh_"
+    "def cabolInteger_function_value_spent_of_asset_function_blake2b_224_beneficiary_pkh___function_cons_bytestring_1__beneficiary_pkh__";
+  assert_occurs_before spec
+    "def cabolTokenName_function_replicate_byte_2__7_"
+    "def cabolInteger_function_value_paid_to_pubkey_function_append_bytestring__pk___beneficiary_pkh___function_sha3_256_beneficiary_pkh___function_replicate_byte_2__7__";
+  assert_occurs_before spec
+    "def cabolTokenName_function_integer_to_bytestring_false__4__deadline_timestamp_"
+    "def cabolInteger_function_sum_output_value_at_script_function_keccak_256_beneficiary_pkh___function_sha_256_function_append_bytestring__bb___beneficiary_pkh____function_integer_to_bytestring_false__4__deadline_timestamp__";
   assert_contains lean
     "cabolTransactionFeeIntegerCompare CabolIntegerComparison.lessThan";
   assert_contains lean

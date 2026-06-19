@@ -2988,6 +2988,25 @@ let is_integer_theorem_operand_function_name name =
   || Option.is_some (lean_binary_integer_function_name name)
   || is_un_i_data_function_name name
 
+let is_contextual_integer_function_name name =
+  is_value_of_output_asset_function_name name
+  || is_value_of_mint_asset_function_name name
+  || is_value_spent_of_asset_function_name name
+  || is_value_paid_to_pubkey_function_name name
+  || is_count_signatures_in_function_name name
+  || is_count_tx_at_script_function_name name
+  || is_sum_value_at_script_function_name name
+  || is_sum_output_value_at_address_function_name name
+  || is_sum_input_value_at_address_function_name name
+  || is_count_tx_outputs_at_address_lovelace_at_least_function_name name
+  || is_count_tx_inputs_at_address_lovelace_at_least_function_name name
+
+let rec is_late_integer_operand = function
+  | OpFunctionCall (name, args) ->
+      is_contextual_integer_function_name name
+      || List.exists is_late_integer_operand args
+  | _ -> false
+
 let rec is_integer_dependent_byte_operand = function
   | OpFunctionCall (name, args) ->
       is_integer_to_bytestring_function_name name
@@ -7722,7 +7741,12 @@ let spec_source ~program =
     |> String.concat "\n"
   in
   let filter_int_decls = int_decls_for filter_ints in
-  let int_decls = int_decls_for (dependency_order_operands ints) in
+  let ordered_ints = dependency_order_operands ints in
+  let late_ints, early_ints =
+    List.partition is_late_integer_operand ordered_ints
+  in
+  let early_int_decls = int_decls_for early_ints in
+  let late_int_decls = int_decls_for late_ints in
   let data_decls_for datas =
     let data_decl_for_field operand theorem_field_source theorem_field_path =
       Printf.sprintf
@@ -7889,10 +7913,10 @@ let spec_source ~program =
       filter_raw_data_function_decls; selected_reference_input_decls;
       data_decls; bytes_decls; pkh_decls; token_name_decls;
       script_hash_decls; datum_hash_decls; selected_utxo_decls; utxo_decls;
-      int_decls; integer_dependent_bytes_decls;
+      early_int_decls; integer_dependent_bytes_decls;
       integer_dependent_pkh_decls; integer_dependent_token_name_decls;
       integer_dependent_script_hash_decls; integer_dependent_datum_hash_decls;
-      raw_data_function_decls ]
+      late_int_decls; raw_data_function_decls ]
     |> List.filter ((<>) "")
     |> String.concat "\n\n"
   in
@@ -10251,14 +10275,18 @@ let projection_theorem_params theorem =
   | BlasterAcceptsImplies _ -> "(scriptAccepts : Prop) (ctx : ScriptContext)"
   | BlasterPredicatesImplyAccepts _ -> "(ctx : ScriptContext)"
 
-let source_hypotheses_call theorem =
+let source_hypotheses_call_for theorem ~script_accepts =
   match theorem.conclusion with
   | BlasterAcceptsImplies _ ->
-      Printf.sprintf "%s scriptAccepts ctx"
+      Printf.sprintf "%s %s ctx"
         (diagnostic_theorem_name theorem.theorem_name "source_hypotheses")
+        script_accepts
   | BlasterPredicatesImplyAccepts _ ->
       Printf.sprintf "%s ctx"
         (diagnostic_theorem_name theorem.theorem_name "source_hypotheses")
+
+let source_hypotheses_call theorem =
+  source_hypotheses_call_for theorem ~script_accepts:"scriptAccepts"
 
 let hypotheses_call theorem =
   match theorem.conclusion with
@@ -10272,6 +10300,12 @@ let hypotheses_call theorem =
 let source_hypotheses_exprs ~program theorem =
   match theorem.conclusion with
   | BlasterAcceptsImplies _ -> ["scriptAccepts"]
+  | BlasterPredicatesImplyAccepts predicates ->
+      List.map (predicate_expr ~program) predicates
+
+let source_hypotheses_exprs_for ~program theorem ~script_accepts =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies _ -> [script_accepts]
   | BlasterPredicatesImplyAccepts predicates ->
       List.map (predicate_expr ~program) predicates
 
@@ -10353,6 +10387,72 @@ let diagnostic_hypothesis_projection_defs ~program theorem valid_context =
   in
   bundle_lemmas @ valid_context_lemmas @ source_lemmas
   |> String.concat "\n\n"
+
+let theorem_projection_args theorem ~script_accepts =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies _ -> Printf.sprintf "%s ctx" script_accepts
+  | BlasterPredicatesImplyAccepts _ -> "ctx"
+
+let theorem_have_line name typ expr =
+  Printf.sprintf
+    "  have %s :\n      %s :=\n    %s\n"
+    name typ expr
+
+let theorem_projection_fact_lines ~program ~applied_name theorem =
+  let valid_context = valid_context_guards ~program theorem in
+  let script_accepts =
+    Printf.sprintf "(isSuccessful (%s.prop ctx))" applied_name
+  in
+  let args = theorem_projection_args theorem ~script_accepts in
+  let valid_context_name =
+    diagnostic_theorem_name theorem.theorem_name "valid_context"
+  in
+  let source_call =
+    source_hypotheses_call_for theorem ~script_accepts
+  in
+  let source_hypotheses =
+    source_hypotheses_exprs_for ~program theorem ~script_accepts
+  in
+  let base_facts =
+    [ theorem_have_line "hValidContext"
+        (Printf.sprintf "%s ctx" valid_context_name)
+        (Printf.sprintf "%s %s hHypotheses"
+           (diagnostic_theorem_name theorem.theorem_name
+              "hypotheses_valid_context")
+           args);
+      theorem_have_line "hSourceHypotheses"
+        source_call
+        (Printf.sprintf "%s %s hHypotheses"
+           (diagnostic_theorem_name theorem.theorem_name
+              "hypotheses_source_hypotheses")
+           args) ]
+  in
+  let valid_facts =
+    valid_context
+    |> List.mapi (fun index guard ->
+         theorem_have_line
+           (Printf.sprintf "hValidContext%d" (index + 1))
+           guard
+           (Printf.sprintf "%s ctx hValidContext"
+              (diagnostic_theorem_name theorem.theorem_name
+                 (Printf.sprintf "valid_context_hypothesis_%d"
+                    (index + 1)))))
+  in
+  let source_facts =
+    source_hypotheses
+    |> List.mapi (fun index hypothesis ->
+         theorem_have_line
+           (Printf.sprintf "hSource%d" (index + 1))
+           hypothesis
+           (Printf.sprintf "%s %s hSourceHypotheses"
+              (diagnostic_theorem_name theorem.theorem_name
+                 (Printf.sprintf "source_hypothesis_%d" (index + 1)))
+              args))
+  in
+  base_facts @ valid_facts @ source_facts
+  |> String.concat ""
+  |> fun facts ->
+  facts ^ "  clear hHypotheses hValidContext hSourceHypotheses\n"
 
 let diagnostic_theorem_defs ~program theorem =
   let valid_context = valid_context_guards ~program theorem in
@@ -10460,6 +10560,9 @@ let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   let obligation_name =
     diagnostic_theorem_name theorem.theorem_name "obligation"
   in
+  let projection_facts =
+    theorem_projection_fact_lines ~program ~applied_name theorem
+  in
   match theorem.conclusion with
   | BlasterAcceptsImplies _ ->
       Printf.sprintf
@@ -10479,9 +10582,11 @@ theorem %s :
     %s (isSuccessful (%s.prop ctx)) ctx := by
   intro ctx
   unfold %s
-  unfold %s
-  unfold %s
-  unfold %s
+  intro hHypotheses
+%s  -- Projection lemmas replace the older fully-expanded proof shape:
+  -- unfold %s
+  -- unfold %s
+  -- unfold %s
   unfold %s
   blaster (timeout: %d)
 |}
@@ -10494,6 +10599,7 @@ theorem %s :
     obligation_name
     applied_name
     obligation_name
+    projection_facts
     hypotheses_name
     valid_context_name
     source_hypotheses_name
@@ -10516,9 +10622,11 @@ theorem %s :
     %s (isSuccessful (%s.prop ctx)) ctx := by
   intro ctx
   unfold %s
-  unfold %s
-  unfold %s
-  unfold %s
+  intro hHypotheses
+%s  -- Projection lemmas replace the older fully-expanded proof shape:
+  -- unfold %s
+  -- unfold %s
+  -- unfold %s
   unfold %s
   blaster (timeout: %d)
 |}
@@ -10531,6 +10639,7 @@ theorem %s :
         obligation_name
         applied_name
         obligation_name
+        projection_facts
         hypotheses_name
         valid_context_name
         source_hypotheses_name
