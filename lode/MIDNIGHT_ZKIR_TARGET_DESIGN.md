@@ -2460,8 +2460,13 @@ mappings. Per circuit this appears as
 `rawTextCandidatePayloadDigestSequence`,
 `rawArtifactPayloadDigestExpectedCount`, `rawArtifactPayloadDigestCount`,
 `rawArtifactPayloadDigestsComplete`, `rawArtifactPayloadDigestSequence`,
-`directPayloadDigestsComplete`, `directPayloadDigestsMatch`, and
-`directPayloadDigestIntegrity`. The same comparison row also checks the
+`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
+`directPayloadDigestsMatchPayloads`, and `directPayloadDigestIntegrity`.
+The raw-preview and raw-encoder rows still carry structured
+`encoderPayload` objects, so the comparison recomputes their md5 digests
+from the payload object and requires them to match
+`encoderPayloadDigest` before later digest-only rows can be trusted. The
+same comparison row also checks the
 source-instruction reference fingerprints carried by those rows and
 recomputes the authoritative expected fingerprints from the wire-program
 artifact's full `sourceInstruction` objects:

@@ -2605,8 +2605,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"directPayloadDigestsComplete": true|} direct_comparison;
   assert_contains "direct comparison records matching payload digests"
     {|"directPayloadDigestsMatch": true|} direct_comparison;
+  assert_contains "direct comparison records raw preview payload self-check"
+    {|"rawPreviewPayloadDigestsMatchPayloads": true|}
+    direct_comparison;
+  assert_contains "direct comparison records raw encoder payload self-check"
+    {|"rawEncoderPayloadDigestsMatchPayloads": true|}
+    direct_comparison;
+  assert_contains "direct comparison records payload object digest matches"
+    {|"directPayloadDigestsMatchPayloads": true|} direct_comparison;
   assert_contains "direct comparison records payload digest integrity"
     {|"directPayloadDigestIntegrity": true|} direct_comparison;
+  assert_contains "direct comparison summarizes payload object digest matches"
+    {|"directPayloadDigestPayloadMatchCount": 1|} direct_comparison;
   assert_contains "direct comparison summarizes payload digest integrity"
     {|"directPayloadDigestIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison records raw preview source refs"
@@ -5842,6 +5852,10 @@ exit 0
     {|"directPayloadDigestIntegrityCount": 1|} manifest;
   assert_contains "manifest direct comparison records payload digest integrity"
     {|"directPayloadDigestIntegrity": true|} manifest;
+  assert_contains "manifest direct comparison records payload object digest match"
+    {|"directPayloadDigestsMatchPayloads": true|} manifest;
+  assert_contains "manifest direct handoff records payload object match count"
+    {|"payloadDigestPayloadMatchReadyCircuitCount": 1|} manifest;
   assert_contains "manifest direct comparison summarizes source ref integrity"
     {|"directSourceInstructionRefIntegrityCount": 1|} manifest;
   assert_contains "manifest direct comparison records source ref integrity"
@@ -5883,6 +5897,8 @@ exit 0
     {|"directPayloadDigestsComplete": true|} direct_comparison;
   assert_contains "direct comparison records matching payload digests"
     {|"directPayloadDigestsMatch": true|} direct_comparison;
+  assert_contains "direct comparison records payload object digest matches"
+    {|"directPayloadDigestsMatchPayloads": true|} direct_comparison;
   assert_contains "direct comparison records payload digest integrity"
     {|"directPayloadDigestIntegrity": true|} direct_comparison;
   assert_contains "direct comparison records source ref integrity"
@@ -5896,6 +5912,8 @@ exit 0
     {|"runtimeReferenceReadyCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts payload digest integrity"
     {|"directPayloadDigestIntegrityCount": 1|} direct_comparison;
+  assert_contains "direct comparison summary counts payload object matches"
+    {|"directPayloadDigestPayloadMatchCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts source ref integrity"
     {|"directSourceInstructionRefIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts wire source ref match"

@@ -384,6 +384,22 @@ let payload_digest_sequence_json pairs =
 let payload_digests_complete rows =
   rows <> [] && List.length (payload_digest_sequence rows) = List.length rows
 
+let payload_digest_matches_payload row =
+  match
+    ( assoc "encoderPayload" row,
+      assoc_string "encoderPayloadDigest" row,
+      assoc_string "encoderPayloadDigestAlgorithm" row )
+  with
+  | Some (`Assoc _ as payload), Some digest, Some algorithm
+    when digest <> "" && String.equal algorithm "md5" ->
+      String.equal
+        (Digest.string (Yojson.Safe.to_string payload) |> Digest.to_hex)
+        digest
+  | _ -> false
+
+let payload_digests_match_payloads rows =
+  rows <> [] && List.for_all payload_digest_matches_payload rows
+
 let payload_digest_sequences_match sequences =
   match sequences with
   | [] -> false
@@ -707,8 +723,19 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
         raw_artifact_payload_digest_sequence;
       ]
   in
+  let raw_preview_payload_digests_match_payloads =
+    payload_digests_match_payloads raw_preview_payload_rows
+  in
+  let raw_encoder_payload_digests_match_payloads =
+    payload_digests_match_payloads raw_encoder_payload_rows
+  in
+  let direct_payload_digests_match_payloads =
+    raw_preview_payload_digests_match_payloads
+    && raw_encoder_payload_digests_match_payloads
+  in
   let direct_payload_digest_integrity =
     direct_payload_digests_complete && direct_payload_digests_match
+    && direct_payload_digests_match_payloads
   in
   let raw_preview_source_instruction_ref_sequence =
     source_instruction_ref_sequence raw_preview_payload_rows
@@ -905,6 +932,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
          `Int (List.length raw_preview_payload_digest_sequence) );
        ( "rawPreviewPayloadDigestsComplete",
          `Bool raw_preview_payload_digests_complete );
+       ( "rawPreviewPayloadDigestsMatchPayloads",
+         `Bool raw_preview_payload_digests_match_payloads );
        ( "rawPreviewPayloadDigestSequence",
          payload_digest_sequence_json raw_preview_payload_digest_sequence );
        ( "rawEncoderPayloadDigestExpectedCount",
@@ -913,6 +942,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
          `Int (List.length raw_encoder_payload_digest_sequence) );
        ( "rawEncoderPayloadDigestsComplete",
          `Bool raw_encoder_payload_digests_complete );
+       ( "rawEncoderPayloadDigestsMatchPayloads",
+         `Bool raw_encoder_payload_digests_match_payloads );
        ( "rawEncoderPayloadDigestSequence",
          payload_digest_sequence_json raw_encoder_payload_digest_sequence );
        ( "rawTextCandidatePayloadDigestExpectedCount",
@@ -935,6 +966,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
        ( "directPayloadDigestsComplete",
          `Bool direct_payload_digests_complete );
        ("directPayloadDigestsMatch", `Bool direct_payload_digests_match);
+       ( "directPayloadDigestsMatchPayloads",
+         `Bool direct_payload_digests_match_payloads );
        ("directPayloadDigestIntegrity", `Bool direct_payload_digest_integrity);
        ( "rawPreviewSourceInstructionRefExpectedCount",
          `Int (List.length raw_preview_payload_rows) );
@@ -1238,6 +1271,11 @@ let comparison_summary_json circuit_rows =
         `Int
           (count_rows
              (row_bool_field "directPayloadDigestsMatch")
+             circuit_rows) );
+      ( "directPayloadDigestPayloadMatchCount",
+        `Int
+          (count_rows
+             (row_bool_field "directPayloadDigestsMatchPayloads")
              circuit_rows) );
       ( "directPayloadDigestIntegrityCount",
         `Int

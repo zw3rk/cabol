@@ -357,6 +357,8 @@ let direct_handoff_circuit_summary row =
             `Bool (assoc_bool "directSidecarsMatchDigests" row) );
           ( "directPayloadDigestIntegrity",
             `Bool (assoc_bool "directPayloadDigestIntegrity" row) );
+          ( "directPayloadDigestsMatchPayloads",
+            `Bool (assoc_bool "directPayloadDigestsMatchPayloads" row) );
           ( "wireProgramSourceInstructionRefsComplete",
             `Bool (assoc_bool "wireProgramSourceInstructionRefsComplete" row)
           );
@@ -450,6 +452,11 @@ let direct_zkir_handoff_manifest_summary_json comparison =
           (count_json_rows
              (assoc_bool "directPayloadDigestIntegrity")
              eligible_rows) );
+      ( "payloadDigestPayloadMatchReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "directPayloadDigestsMatchPayloads")
+             eligible_rows) );
       ( "wireProgramSourceInstructionRefReadyCircuitCount",
         `Int
           (count_json_rows
@@ -491,6 +498,7 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "runtimeComparisonAvailable";
                   "directPayloadDigestsComplete";
                   "directPayloadDigestsMatch";
+                  "directPayloadDigestsMatchPayloads";
                   "directPayloadDigestIntegrity";
                   "directSourceInstructionRefsComplete";
                   "directSourceInstructionRefsMatch";

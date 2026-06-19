@@ -1235,8 +1235,12 @@ per-instruction payload digest chain across the raw-preview program,
 raw-encoder program, raw-text candidate source rows, and final
 raw-artifact instruction mappings, reporting per-stage
 expected/count/complete/sequence fields plus
-`directPayloadDigestsComplete`, `directPayloadDigestsMatch`, and
-`directPayloadDigestIntegrity`. The comparison now performs the same
+`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
+`directPayloadDigestsMatchPayloads`, and
+`directPayloadDigestIntegrity`. The raw-preview and raw-encoder rows
+still carry the structured `encoderPayload`, so the comparison recomputes
+those payload digests before trusting the digest-only raw-text and
+raw-artifact maps. The comparison now performs the same
 cross-stage check for `sourceInstructionRef` fingerprints and recomputes
 the authoritative expected sequence from the wire-program artifact's full
 `sourceInstruction` bodies. It reports per-stage
@@ -1259,8 +1263,9 @@ be packaged as the final experimental direct raw artifact, or
 `blocked-by-direct-sidecar-integrity` if any ready direct sidecar on
 disk is missing or its digest differs from the generated content, or
 `blocked-by-direct-payload-digest-integrity` if those sidecars are
-present but the per-instruction payload digests do not remain complete
-and identical through the direct handoff chain, or
+present but the per-instruction payload digests do not match their
+carried payload objects or do not remain complete and identical through
+the direct handoff chain, or
 `blocked-by-direct-source-instruction-ref-integrity` if the original
 source instruction fingerprints are missing or drift across the direct
 handoff chain or no longer match the wire-program `sourceInstruction`
