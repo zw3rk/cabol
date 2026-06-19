@@ -1606,6 +1606,9 @@ Backend tests:
 - top-level `EXIT PERFORM` inside static or bounded dynamic loop bodies
   stops unrolling after the current iteration and drops following
   statements in the same loop body;
+- standalone `EXIT PERFORM` outside a loop body is rejected with
+  `MIDNIGHT-PERFORM-009` rather than falling through to a generic
+  lowerer unsupported diagnostic;
 - simple integer `MOVE ... WITH DISCLOSURE` statements may appear inside
   static loop bodies when they are statically interpretable; ledger
   disclosure moves may also appear inside bounded dynamic loop bodies,

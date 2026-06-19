@@ -592,8 +592,9 @@ Invalid generators should deliberately produce:
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1`, which
   should report `MIDNIGHT-MAP-004` until map-entry materialization is
   specified;
-- standalone `EXIT PERFORM` outside loop bodies and nested
-  `EXIT PERFORM` forms whose controlling branch is neither statically
+- standalone `EXIT PERFORM` outside loop bodies, which should report
+  `MIDNIGHT-PERFORM-009`, and nested `EXIT PERFORM` forms whose
+  controlling branch is neither statically
   decidable nor a public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` in a bounded dynamic loop under
   `MIDNIGHT-ZKIR-V1`;

@@ -11346,7 +11346,7 @@ END CONTRACT EXIT-PERFORM-OUTSIDE.
   in
   let program = parse_source ~filename:"exit_perform_outside.cabol" source in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-LOWER-UNSUPPORTED" ir.diagnostics
+  assert_has_diagnostic "MIDNIGHT-PERFORM-009" ir.diagnostics
 
 let suite =
   "Midnight backend"

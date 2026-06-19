@@ -1533,6 +1533,10 @@ let nested_exit_perform_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-PERFORM-008"
     "Nested EXIT PERFORM under MIDNIGHT-ZKIR-V1 must be controlled by a statically decidable branch or a public runtime IF/EVALUATE/EVALUATE MATCHING branch inside a bounded dynamic loop."
 
+let exit_perform_outside_loop_diagnostic loc =
+  diagnostic Error loc "MIDNIGHT-PERFORM-009"
+    "EXIT PERFORM under MIDNIGHT-ZKIR-V1 is only valid inside a statically unrolled or bounded dynamic PERFORM loop body."
+
 let move_corresponding_group_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
     (Printf.sprintf
@@ -10798,7 +10802,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | SearchStmt search_stmt ->
       lower_search_statement env declarations conditions paragraphs active stmt.loc
         search_stmt
-  | ExitPerformStmt -> ([], [ unsupported stmt.loc "EXIT PERFORM" ])
+  | ExitPerformStmt -> ([], [ exit_perform_outside_loop_diagnostic stmt.loc ])
 
 and lower_perform env declarations conditions paragraphs active loc = function
   | PerformParagraph name -> lower_perform_paragraph env declarations conditions paragraphs active loc name
