@@ -23,8 +23,9 @@ Advertised by `initialize` and verified live:
 | Code actions | DONE | Two classes: END-CONTRACT-name alignment + scope-terminator (END-IF/END-EVALUATE/END-PERFORM) insertion when the parser reports "Missing END-..." |
 | Inlay hints | DONE | PIC clause over MOVE/ADD/SUBTRACT/COMPUTE operands, IF/EVALUATE conditions, PERFORM bounds, INSPECT targets, CALL params, GOBACK RETURNING. Qualified/array operands extracted by base identifier. **Encoding annotation** at each level-01 declaration (`[ChurchEncoded]` for WS, `[PlutusData]` for LINKAGE) |
 | Semantic tokens | DONE | AST-classified: paragraph→function, level-01→parameter, WS→variable, 88-level→enumMember (P5) |
-| `cabol.compileToUplc` executeCommand | DONE | Returns `{uplc, sourcemap, errors}` for an open URI (P2) |
-| Code lens "Show generated UPLC" | DONE | One lens per paragraph (P2) |
+| `cabol.compileToUplc` executeCommand | DONE | Cardano-only; returns `{uplc, sourcemap, errors}` for an open URI (P2) |
+| `cabol.compileToMidnight` executeCommand | DONE | Midnight-only; returns `{compact, midnightIr, diagnostics, diagnosticsJson, errors}` without invoking Compact/ZKIR tooling |
+| Code lens "Show generated ..." | DONE | One lens per paragraph, using the target-appropriate preview command (P2) |
 
 ## Modules
 
@@ -99,6 +100,7 @@ but candidates:
   missing END-IF / END-PERFORM tied to specific parse errors.
 - Workspace symbols / workspace-wide rename.
 - Incremental document sync (currently full-content).
-- VSCode-side wiring of `cabol.compileToUplc` to a side-by-side
-  view that consumes the returned source map for click-through
-  navigation.
+- VSCode-side wiring of `cabol.compileToUplc` / `cabol.compileToMidnight`
+  to side-by-side views. UPLC previews can consume the returned source
+  map for click-through navigation; Midnight previews can show Compact
+  plus IR diagnostics before filesystem artifact generation.

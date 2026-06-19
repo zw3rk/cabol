@@ -376,7 +376,7 @@ class cabol_lsp_server =
         ~foldingRangeProvider:(`Bool true)
         ~codeLensProvider:(CodeLensOptions.create ~resolveProvider:false ())
         ~executeCommandProvider:(ExecuteCommandOptions.create
-          ~commands:["cabol.compileToUplc"] ())
+          ~commands:["cabol.compileToUplc"; "cabol.compileToMidnight"] ())
         ~inlayHintProvider:(`Bool true)
         ~renameProvider:(`Bool true)
         ~semanticTokensProvider:(`SemanticTokensOptions
@@ -960,10 +960,10 @@ class cabol_lsp_server =
           (Printexc.to_string e));
         Linol_lwt.return None
 
-    (* Code lens: one lens at the top of each paragraph that, when
-       invoked, runs the [cabol.compileToUplc] command. Lets editors
-       expose a "view generated UPLC" affordance without requiring
-       custom UI in every extension. *)
+    (* Code lens: one lens at the top of each paragraph that invokes the
+       target-appropriate compile preview command. Lets editors expose a
+       generated-output affordance without requiring custom UI in every
+       extension. *)
     method! on_req_code_lens ~notify_back:_ ~id:_ ~uri ~workDoneToken:_
         ~partialResultToken:_ _doc_state =
       try
@@ -979,12 +979,19 @@ class cabol_lsp_server =
             match doc.ast with
             | None -> []
             | Some ast ->
+              let lens_title, lens_command =
+                match ast.Ast.environment.Ast.node.compiler_target with
+                | Ast.CardanoUplcV3 ->
+                    ("$(zap) Show generated UPLC", "cabol.compileToUplc")
+                | Ast.MidnightZkirV1 ->
+                    ("$(zap) Show generated Midnight", "cabol.compileToMidnight")
+              in
               List.map (fun (para : Ast.paragraph Ast.node) ->
                 let range = Lsp_protocol.ast_loc_to_range para.Ast.loc in
                 let cmd =
                   Command.create
-                    ~title:"$(zap) Show generated UPLC"
-                    ~command:"cabol.compileToUplc"
+                    ~title:lens_title
+                    ~command:lens_command
                     ~arguments:[`String (DocumentUri.to_string uri)]
                     ()
                 in
@@ -997,15 +1004,28 @@ class cabol_lsp_server =
           (Printexc.to_string e));
         Linol_lwt.return []
 
-    (* Execute command handler for cabol.compileToUplc. Takes a URI,
-       compiles the current document in-memory, and returns
-       [{ "uplc": ..., "sourcemap": ..., "errors": [...] }] as JSON.
-       Editor extensions consume this to open a side-by-side UPLC
-       view. *)
+    (* Execute command handler for compile preview commands. They take a
+       URI, compile the current document in-memory, and return JSON for
+       editor side-by-side views. *)
     method! on_req_execute_command ~notify_back:_ ~id:_ ~workDoneToken:_
         command args =
       try
         Lsp_logger.log (Printf.sprintf "on_req_execute_command: %s" command);
+        let compile_error_json err =
+          let kind, msg = match err with
+            | Compile_helper.Parse_error pe ->
+              "parse",
+              Printf.sprintf "%s:%d:%d %s" pe.filename pe.line pe.column
+                pe.message
+            | Compile_helper.Target_error m -> "target", m
+            | Compile_helper.Cps_error m -> "cps", m
+            | Compile_helper.Codegen_error m -> "codegen", m
+          in
+          `Assoc [
+            "stage", `String kind;
+            "message", `String msg;
+          ]
+        in
         match command, args with
         | "cabol.compileToUplc", Some (`String uri :: _) ->
           let doc_uri = DocumentUri.t_of_yojson (`String uri) in
@@ -1027,21 +1047,44 @@ class cabol_lsp_server =
                 "errors", `List [];
               ]
             | Error err ->
-              let kind, msg = match err with
-                | Compile_helper.Parse_error pe ->
-                  "parse",
-                  Printf.sprintf "%s:%d:%d %s" pe.filename pe.line pe.column
-                    pe.message
-                | Compile_helper.Cps_error m -> "cps", m
-                | Compile_helper.Codegen_error m -> "codegen", m
-              in
               `Assoc [
                 "uplc", `String "";
                 "sourcemap", `String "";
-                "errors", `List [`Assoc [
-                  "stage", `String kind;
-                  "message", `String msg;
-                ]];
+                "errors", `List [compile_error_json err];
+              ]
+          in
+          Linol_lwt.return json
+        | "cabol.compileToMidnight", Some (`String uri :: _) ->
+          let doc_uri = DocumentUri.t_of_yojson (`String uri) in
+          let filename = DocumentUri.to_path doc_uri in
+          let content =
+            match Lsp_state.get_document state doc_uri with
+            | Some doc -> doc.content
+            | None ->
+              try In_channel.with_open_text filename In_channel.input_all
+              with _ -> ""
+          in
+          let json : Yojson.Safe.t =
+            match Compile_helper.compile_to_midnight ~filename content with
+            | Ok { compact; midnight_ir; diagnostics; diagnostics_json } ->
+              `Assoc [
+                "compact", `String compact;
+                "midnightIr", `String midnight_ir;
+                "diagnostics",
+                `List
+                  (List.map
+                     Cabol_midnight.Midnight_ir.diagnostic_to_yojson
+                     diagnostics);
+                "diagnosticsJson", `String diagnostics_json;
+                "errors", `List [];
+              ]
+            | Error err ->
+              `Assoc [
+                "compact", `String "";
+                "midnightIr", `String "";
+                "diagnostics", `List [];
+                "diagnosticsJson", `String {|{"diagnostics":[]}|};
+                "errors", `List [compile_error_json err];
               ]
           in
           Linol_lwt.return json

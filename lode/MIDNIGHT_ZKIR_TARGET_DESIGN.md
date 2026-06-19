@@ -1270,6 +1270,15 @@ toolchain status `failed` with the observed generated file lists. This
 prevents downstream proof runners from treating a wrapper-script no-op
 as a valid ZKIR/key generation step.
 
+Editor tooling uses a lighter in-memory path. The LSP command
+`cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`
+document, then returns rendered Compact, Midnight IR JSON, and
+diagnostics without invoking Compact and without writing `zkir/` or
+`keys/` artifacts. The existing `cabol.compileToUplc` command remains
+Cardano-only and returns a target error for Midnight documents, so editor
+previews cannot accidentally run the CABOL source through the Cardano
+UPLC pipeline.
+
 CABOL locates the Compact toolchain in this order:
 
 1. explicit backend parameters, used by tests and embedding callers;

@@ -11,7 +11,9 @@
 > INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
-> records generated artifact file lists in the manifest;
+> records generated artifact file lists in the manifest; LSP preview now
+> dispatches `cabol.compileToUplc` only for `CARDANO-UPLC-V3` and
+> `cabol.compileToMidnight` for in-memory Midnight Compact/IR output;
 > Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
@@ -471,6 +473,12 @@ for success: CABOL verifies that generated files exist under both
 `zkir/` and `keys/`, records those paths in `generatedArtifacts`, and
 reports `MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits successfully
 without producing those required artifacts.
+The LSP compile preview path is now target-aware: `cabol.compileToUplc`
+rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
+`cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,
+and Midnight diagnostics in memory without invoking Compact or writing
+ZKIR/key artifacts. Code lenses choose the preview command from
+`COMPILER-TARGET`.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer

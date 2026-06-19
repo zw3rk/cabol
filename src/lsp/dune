@@ -10,6 +10,7 @@
    cabol.cps
    cabol.uplc
    cabol.validation
+   cabol.midnight
    linol
    linol-lwt
    jsonrpc

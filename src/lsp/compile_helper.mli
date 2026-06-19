@@ -6,8 +6,16 @@ type ok = {
   sourcemap : string;
 }
 
+type midnight_ok = {
+  compact : string;
+  midnight_ir : string;
+  diagnostics : Cabol_midnight.Midnight_ir.diagnostic list;
+  diagnostics_json : string;
+}
+
 type error =
   | Parse_error of Cabol_parser.Parse.parse_error
+  | Target_error of string
   | Cps_error of string
   | Codegen_error of string
 
@@ -18,3 +26,10 @@ type error =
     document changes). *)
 val compile_to_uplc :
   filename:string -> string -> (ok, error) result
+
+(** Compile a MIDNIGHT-ZKIR-V1 source document to the in-memory
+    frontend artifacts useful to editors: rendered Compact, Midnight IR
+    JSON, and diagnostics. This does not invoke Compact or write ZKIR/key
+    artifacts; [cabol compile] owns filesystem/toolchain generation. *)
+val compile_to_midnight :
+  filename:string -> string -> (midnight_ok, error) result
