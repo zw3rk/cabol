@@ -685,6 +685,14 @@ message wider than `PASSING-MESSAGE PIC X(64)` is rejected by the local
 entry-point input adapter before the CABOL procedure runs, so no
 `REJECT-TRANSACTION` branch is involved.
 
+The `INITIAL LEDGER ... FROM ...` and `WITNESS ... FROM ...` clauses are
+property-scenario setup syntax. Their `FROM` operand is an ordinary
+CABOL expression, so `INITIAL LEDGER AUTHOR-PUBLIC-KEY FROM FUNCTION
+PERSISTENT-HASH(...)` is valid property setup. This does not relax the
+executable disclosure rule: contract code still uses `MOVE source TO
+target WITH DISCLOSURE` or `DISCLOSE source TO target`, and
+`DISCLOSE target FROM source` remains an invalid-profile fixture.
+
 This distinction is part of the property contract: generators must model
 hashing, disclosure, and fixed-width failures exactly as the source
 language does. `FUNCTION PERSISTENT-HASH(...)` is an ordinary

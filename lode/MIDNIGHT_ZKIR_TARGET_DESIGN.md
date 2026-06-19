@@ -95,6 +95,11 @@ fix-it diagnostics should converge on the same spellings:
   `MOVE source TO target WITH DISCLOSURE` as the house style, or
   `DISCLOSE source TO target` as the accepted alias. The reversed
   `DISCLOSE target FROM source` form is invalid.
+- Property setup clauses may still use their own
+  `INITIAL ... FROM expression` syntax. That `FROM` belongs to the
+  property-testing DSL and accepts ordinary CABOL expressions such as
+  `FUNCTION PERSISTENT-HASH(...)`; it is not a disclosure statement and
+  does not make `DISCLOSE target FROM source` a valid executable form.
 - Fixed-width failures are checked failures. A 100-byte argument for
   `PIC X(64)` fails locally during ZK circuit-input/circuit-generation
   setup with a size diagnostic such as `MIDNIGHT-SIZE-001`; the
