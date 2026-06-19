@@ -976,6 +976,10 @@ malformed known calls such as `sha_256(a, b)` stay structured but block
 with `unsupported-function-call-arity`; known calls with non-byte
 arguments block with `unsupported-function-call-argument-type`, while
 arbitrary function calls remain blocked with `unsupported-function-call`.
+Map lookups are direct-ready only when the receiver is a declared
+`MAP-OF` value and the key type matches the declared map key type;
+otherwise they stay structured but block with
+`unsupported-map-lookup-receiver` or `unsupported-map-lookup-key-type`.
 Deterministic `data_constr_*` helper calls are direct-ready only for
 their validated source-lowering shapes; wrong arity blocks with
 `unsupported-data-constr-call-arity`, wrong subject/index types block

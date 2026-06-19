@@ -3836,6 +3836,95 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
   assert_contains "direct encoder input validates map lookup payloads"
     {|"payloadsComplete": true|} direct_encoder_input
 
+let test_midnight_direct_plan_blocks_malformed_map_lookup_expression _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let map_decl : Cabol_common.Ast.map_decl =
+    { key_type = Cabol_common.Ast.MapBytestring;
+      value_type = Cabol_common.Ast.MapInteger }
+  in
+  let decl ?map_of storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of;
+      value = None;
+      loc }
+  in
+  let balances_decl =
+    decl ~map_of:map_decl M.Linkage "BALANCES" "balances"
+      "Map<Bytes<32>, Uint<64>>"
+  in
+  let account_key_decl =
+    decl M.Linkage "ACCOUNT-KEY" "account_key" "Bytes<32>"
+  in
+  let count_decl = decl M.Linkage "COUNT" "count" "Uint<64>" in
+  let balance_decl = decl M.Working "BALANCE" "balance" "Uint<64>" in
+  let expr compact = { M.source = compact; compact } in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-MAP-LOOKUP-PLAN";
+      compact_name = "direct_bad_map_lookup_plan";
+      declarations = [ balances_decl; account_key_decl; count_decl; balance_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "LOOKUP-BALANCE";
+            compact_name = "lookup_balance";
+            public_args = [ balances_decl; account_key_decl; count_decl ];
+            return_type = "Uint<64>";
+            body =
+              [
+                assign "balance" "balances.lookup(count)";
+                assign "balance" "count.lookup(account_key)";
+                M.Return { value = expr "balance"; value_type = "Uint<64>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad map lookup plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "lookup_balance" ]|} direct_plan;
+  assert_contains "bad map lookup plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad map lookup plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "lookup_balance" ]|} direct_plan;
+  assert_contains "bad map lookup plan keeps lookup nodes structured"
+    {|"kind": "map-lookup"|} direct_plan;
+  assert_contains "bad map lookup plan records expected map type"
+    {|"mapType": "Map<Bytes<32>, Uint<64>>"|} direct_plan;
+  assert_contains "bad map lookup plan records non-map receiver type"
+    {|"mapType": "Uint<64>"|} direct_plan;
+  assert_contains "bad map lookup plan records wrong key type"
+    {|"keyType": "Uint<64>"|} direct_plan;
+  assert_contains "bad map lookup plan records valid key type"
+    {|"keyType": "Bytes<32>"|} direct_plan;
+  assert_contains "bad map lookup plan reports key-type blocker"
+    {|"unsupported-map-lookup-key-type"|} direct_plan;
+  assert_contains "bad map lookup plan reports receiver blocker"
+    {|"unsupported-map-lookup-receiver"|} direct_plan;
+  assert_contains "bad map lookup plan marks expressions unsupported"
+    {|"allExpressionsSupported": false|} direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad map lookup encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad map lookup encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains "bad map lookup encoder input keeps key-type reason"
+    {|"unsupported-map-lookup-key-type"|} direct_encoder_input;
+  assert_contains "bad map lookup encoder input keeps receiver reason"
+    {|"unsupported-map-lookup-receiver"|} direct_encoder_input
+
 let test_midnight_direct_plan_structures_known_crypto_function_call _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -18510,6 +18599,8 @@ let suite =
          >:: test_midnight_direct_plan_blocks_malformed_data_constr_calls;
          "direct zkir plan structures map lookup expression"
          >:: test_midnight_direct_plan_structures_map_lookup_expression;
+         "direct zkir plan blocks malformed map lookup expression"
+         >:: test_midnight_direct_plan_blocks_malformed_map_lookup_expression;
          "direct zkir plan structures known crypto function call"
          >:: test_midnight_direct_plan_structures_known_crypto_function_call;
          "direct zkir plan blocks bad known function call arity"

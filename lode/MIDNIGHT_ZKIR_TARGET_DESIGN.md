@@ -1482,6 +1482,11 @@ operand type metadata needed by later raw lowering: map/key types for
 `map.lookup`, receiver/needle types for `.length`, `.includes`, and
 indexed reads, source type for bounded `slice<N>(expr, offset)` calls,
 and component types for `Bytes[...]` concatenation.
+`map.lookup(key)` expressions are direct-handoff ready only when the
+receiver is a declared `MAP-OF` value and the key expression type matches
+the map's declared key type. Malformed lookups remain structured
+`map-lookup` nodes but block direct emission with
+`unsupported-map-lookup-receiver` or `unsupported-map-lookup-key-type`.
 Deterministic `data_constr_*` helper calls are direct-handoff ready only
 for the validated CABOL lowering shapes: `data_constr_tag(value)` has
 one argument, and `data_constr_field_{int,bytes,data}(value, index)` has
