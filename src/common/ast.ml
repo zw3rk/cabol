@@ -537,6 +537,10 @@ and blaster_conclusion =
   | BlasterAcceptsImplies of blaster_predicate list
   | BlasterPredicatesImplyAccepts of blaster_predicate list
 
+and blaster_count_expectation =
+  | BlasterCountExactly of operand
+  | BlasterCountAtLeast of operand
+
 and blaster_predicate =
   | BlasterFunctionBoolIs of operand * bool
   | BlasterTransactionSignedBy of operand
@@ -547,33 +551,34 @@ and blaster_predicate =
   | BlasterValidityRangeStartBefore of operand
   | BlasterValidityRangeEndAfter of operand
   | BlasterValidityRangeEndBefore of operand
-  | BlasterInputsContainCount of operand * operand
-  | BlasterReferenceInputsContainCount of operand * operand
-  | BlasterInputsAtScriptHashCount of operand * operand
-  | BlasterReferenceInputsAtScriptHashCount of operand * operand
+  | BlasterInputsContainCount of operand * blaster_count_expectation
+  | BlasterReferenceInputsContainCount of operand * blaster_count_expectation
+  | BlasterInputsAtScriptHashCount of operand * blaster_count_expectation
+  | BlasterReferenceInputsAtScriptHashCount of
+      operand * blaster_count_expectation
   | BlasterInputsAtScriptHashDatumFieldEqualsCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterInputsAtScriptHashDatumFieldCompareCount of
-      operand * int * comparison_op * operand * operand
+      operand * int * comparison_op * operand * blaster_count_expectation
   | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount of
-      operand * int * comparison_op * operand * operand
+      operand * int * comparison_op * operand * blaster_count_expectation
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterInputsAtScriptHashDatumFromCount of
-      operand * identifier * datum_replacement list * operand
+      operand * identifier * datum_replacement list * blaster_count_expectation
   | BlasterReferenceInputsAtScriptHashDatumFromCount of
-      operand * identifier * datum_replacement list * operand
-  | BlasterOutputsAtScriptHashCount of operand * operand
+      operand * identifier * datum_replacement list * blaster_count_expectation
+  | BlasterOutputsAtScriptHashCount of operand * blaster_count_expectation
   | BlasterInputsAtScriptHashAssetCount of
-      operand * operand * operand * operand
+      operand * operand * operand * blaster_count_expectation
   | BlasterReferenceInputsAtScriptHashAssetCount of
-      operand * operand * operand * operand
+      operand * operand * operand * blaster_count_expectation
   | BlasterOutputsAtScriptHashAssetCount of
-      operand * operand * operand * operand
+      operand * operand * operand * blaster_count_expectation
   | BlasterInputsAtScriptHashAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterReferenceInputsAtScriptHashAssetTotalQuantity of
@@ -585,76 +590,81 @@ and blaster_predicate =
       operand * operand
   | BlasterOutputsAtScriptHashLovelaceTotalQuantity of operand * operand
   | BlasterInputsAtScriptHashLovelaceAtLeastCount of
-      operand * operand * operand
+      operand * operand * blaster_count_expectation
   | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount of
-      operand * operand * operand
+      operand * operand * blaster_count_expectation
   | BlasterOutputsAtScriptHashLovelaceAtLeastCount of
-      operand * operand * operand
+      operand * operand * blaster_count_expectation
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterOutputsAtScriptHashDatumFieldCompareCount of
-      operand * int * comparison_op * operand * operand
+      operand * int * comparison_op * operand * blaster_count_expectation
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterOutputsAtScriptHashDatumFromCount of
-      operand * identifier * datum_replacement list * operand
-  | BlasterInputsAtScriptHashDatumHashCount of operand * operand * operand
+      operand * identifier * datum_replacement list * blaster_count_expectation
+  | BlasterInputsAtScriptHashDatumHashCount of
+      operand * operand * blaster_count_expectation
   | BlasterReferenceInputsAtScriptHashDatumHashCount of
-      operand * operand * operand
-  | BlasterOutputsAtScriptHashDatumHashCount of operand * operand * operand
+      operand * operand * blaster_count_expectation
+  | BlasterOutputsAtScriptHashDatumHashCount of
+      operand * operand * blaster_count_expectation
   | BlasterInputsAtAddressLovelaceAtLeastCount of
-      operand * operand * operand
+      operand * operand * blaster_count_expectation
   | BlasterReferenceInputsAtAddressLovelaceAtLeastCount of
-      operand * operand * operand
-  | BlasterInputsAtAddressCount of operand * operand
-  | BlasterReferenceInputsAtAddressCount of operand * operand
+      operand * operand * blaster_count_expectation
+  | BlasterInputsAtAddressCount of operand * blaster_count_expectation
+  | BlasterReferenceInputsAtAddressCount of
+      operand * blaster_count_expectation
   | BlasterInputsAtAddressLovelaceTotalQuantity of operand * operand
   | BlasterReferenceInputsAtAddressLovelaceTotalQuantity of
       operand * operand
   | BlasterInputsAtAddressAssetCount of
-      operand * operand * operand * operand
+      operand * operand * operand * blaster_count_expectation
   | BlasterReferenceInputsAtAddressAssetCount of
-      operand * operand * operand * operand
+      operand * operand * operand * blaster_count_expectation
   | BlasterInputsAtAddressAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterReferenceInputsAtAddressAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterInputsAtAddressDatumFieldEqualsCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterReferenceInputsAtAddressDatumFieldEqualsCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterInputsAtAddressDatumFieldCompareCount of
-      operand * int * comparison_op * operand * operand
+      operand * int * comparison_op * operand * blaster_count_expectation
   | BlasterReferenceInputsAtAddressDatumFieldCompareCount of
-      operand * int * comparison_op * operand * operand
+      operand * int * comparison_op * operand * blaster_count_expectation
   | BlasterInputsAtAddressDatumFieldConstrTagCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterInputsAtAddressDatumFromCount of
-      operand * identifier * datum_replacement list * operand
+      operand * identifier * datum_replacement list * blaster_count_expectation
   | BlasterReferenceInputsAtAddressDatumFromCount of
-      operand * identifier * datum_replacement list * operand
-  | BlasterInputsAtAddressDatumHashCount of operand * operand * operand
+      operand * identifier * datum_replacement list * blaster_count_expectation
+  | BlasterInputsAtAddressDatumHashCount of
+      operand * operand * blaster_count_expectation
   | BlasterReferenceInputsAtAddressDatumHashCount of
-      operand * operand * operand
-  | BlasterOutputsAtAddressCount of operand * operand
+      operand * operand * blaster_count_expectation
+  | BlasterOutputsAtAddressCount of operand * blaster_count_expectation
   | BlasterOutputsAtAddressLovelaceAtLeastCount of
-      operand * operand * operand
+      operand * operand * blaster_count_expectation
   | BlasterOutputsAtAddressLovelaceTotalQuantity of operand * operand
   | BlasterOutputsAtAddressAssetCount of
-      operand * operand * operand * operand
+      operand * operand * operand * blaster_count_expectation
   | BlasterOutputsAtAddressAssetTotalQuantity of
       operand * operand * operand * operand
   | BlasterOutputsAtAddressDatumFieldEqualsCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterOutputsAtAddressDatumFieldCompareCount of
-      operand * int * comparison_op * operand * operand
+      operand * int * comparison_op * operand * blaster_count_expectation
   | BlasterOutputsAtAddressDatumFieldConstrTagCount of
-      operand * int * operand * operand
+      operand * int * operand * blaster_count_expectation
   | BlasterOutputsAtAddressDatumFromCount of
-      operand * identifier * datum_replacement list * operand
-  | BlasterOutputsAtAddressDatumHashCount of operand * operand * operand
+      operand * identifier * datum_replacement list * blaster_count_expectation
+  | BlasterOutputsAtAddressDatumHashCount of
+      operand * operand * blaster_count_expectation
   | BlasterCurrentDatumIs of operand
   | BlasterCurrentDatumConstrTagIs of operand
   | BlasterCurrentDatumDataFieldEquals of int * operand

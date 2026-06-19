@@ -708,7 +708,7 @@ blaster_predicate:
           BlasterMintCurrentPolicyTotalQuantity expected
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
-    COUNT expected = blaster_int_expr
+    expected = blaster_count_expr
     {
       match String.uppercase_ascii io with
       | "INPUTS" -> BlasterInputsAtScriptHashCount (script_hash, expected)
@@ -723,7 +723,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
-    COUNT count = operand
+    count = blaster_count_operand
     {
       match String.uppercase_ascii io with
       | "INPUTS" ->
@@ -743,7 +743,7 @@ blaster_predicate:
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL
     op = blaster_integer_comparison expected = blaster_int_expr
-    COUNT count = operand
+    count = blaster_count_operand
     {
       match String.uppercase_ascii io with
       | "INPUTS" ->
@@ -762,7 +762,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
-    COUNT count = operand
+    count = blaster_count_operand
     {
       match String.uppercase_ascii io with
       | "INPUTS" ->
@@ -782,7 +782,7 @@ blaster_predicate:
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW datum_kw = IDENTIFIER FROM source = IDENTIFIER
     replacements = option(datum_replacement_clause)
-    COUNT count = operand
+    count = blaster_count_operand
     {
       expect_keyword "DATUM" datum_kw;
       match String.uppercase_ascii io with
@@ -802,7 +802,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW datum_hash_kw = IDENTIFIER expected = operand
-    COUNT count = operand
+    count = blaster_count_operand
     {
       expect_keyword "DATUM-HASH" datum_hash_kw;
       match String.uppercase_ascii io with
@@ -822,7 +822,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     contain_kw ASSET policy_id = operand asset_name = operand
-    COUNT expected = blaster_int_expr
+    expected = blaster_count_expr
     {
       match String.uppercase_ascii io with
       | "INPUTS" ->
@@ -860,7 +860,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT SCRIPT_HASH script_hash = operand
     WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
-    COUNT count = operand
+    count = blaster_count_operand
     {
       expect_keyword "LOVELACE" lovelace_kw;
       match String.uppercase_ascii io with
@@ -898,7 +898,7 @@ blaster_predicate:
             io)
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
-    COUNT expected = blaster_int_expr
+    expected = blaster_count_expr
     {
       expect_keyword "ADDRESS" address_kw;
       match String.uppercase_ascii io with
@@ -913,7 +913,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW lovelace_kw = IDENTIFIER AT LEAST minimum = operand
-    COUNT count = operand
+    count = blaster_count_operand
     {
       expect_keyword "ADDRESS" address_kw;
       expect_keyword "LOVELACE" lovelace_kw;
@@ -934,7 +934,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW datum_hash_kw = IDENTIFIER expected = operand
-    COUNT count = operand
+    count = blaster_count_operand
     {
       expect_keyword "ADDRESS" address_kw;
       expect_keyword "DATUM-HASH" datum_hash_kw;
@@ -956,7 +956,7 @@ blaster_predicate:
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW datum_kw = IDENTIFIER FROM source = IDENTIFIER
     replacements = option(datum_replacement_clause)
-    COUNT count = operand
+    count = blaster_count_operand
     {
       expect_keyword "ADDRESS" address_kw;
       expect_keyword "DATUM" datum_kw;
@@ -997,7 +997,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     contain_kw ASSET policy_id = operand asset_name = operand
-    COUNT expected = blaster_int_expr
+    expected = blaster_count_expr
     {
       expect_keyword "ADDRESS" address_kw;
       match String.uppercase_ascii io with
@@ -1037,7 +1037,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL EQUAL TO expected = operand
-    COUNT count = operand
+    count = blaster_count_operand
     {
       expect_keyword "ADDRESS" address_kw;
       match String.uppercase_ascii io with
@@ -1058,7 +1058,7 @@ blaster_predicate:
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL
     op = blaster_integer_comparison expected = blaster_int_expr
-    COUNT count = operand
+    count = blaster_count_operand
     {
       expect_keyword "ADDRESS" address_kw;
       match String.uppercase_ascii io with
@@ -1078,7 +1078,7 @@ blaster_predicate:
     }
   | io = IDENTIFIER AT address_kw = IDENTIFIER address = operand
     WITH_KW DATUM_FIELD idx = INTEGER_LITERAL CONSTR_TAG IS expected = operand
-    COUNT count = operand
+    count = blaster_count_operand
     {
       expect_keyword "ADDRESS" address_kw;
       match String.uppercase_ascii io with
@@ -1337,8 +1337,20 @@ blaster_integer_comparison:
   | IS NOT GREATER THAN { NotGreaterThan }
   | LESS_EQUAL { NotGreaterThan }
 
-blaster_contains_tail:
+blaster_count_expr:
   | COUNT expected = blaster_int_expr
+    { BlasterCountExactly expected }
+  | COUNT AT LEAST expected = blaster_int_expr
+    { BlasterCountAtLeast expected }
+
+blaster_count_operand:
+  | COUNT expected = operand
+    { BlasterCountExactly expected }
+  | COUNT AT LEAST expected = operand
+    { BlasterCountAtLeast expected }
+
+blaster_contains_tail:
+  | expected = blaster_count_expr
     { `Inputs expected }
   | ASSET_COUNT expected = blaster_int_expr
     { `MintAssetCount expected }

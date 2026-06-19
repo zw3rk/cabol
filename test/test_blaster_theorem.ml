@@ -6039,6 +6039,43 @@ END-THEOREM.
 END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-LOVELACE-THEOREM-TEST.
 |}
 
+let bounded_outputs_at_address_lovelace_count_at_least_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-LOVELACE-COUNT-AT-LEAST-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 PRICE-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SALE-REDEEMER.
+   05 FILLER PIC X(1).
+01 SALE-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-PAYS-SELLER-LOWER-BOUND.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM
+           COUNT AT LEAST 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-LOVELACE-COUNT-AT-LEAST-THEOREM-TEST.
+|}
+
 let outputs_at_address_lovelace_bad_minimum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-BAD-MIN-THEOREM-TEST.
@@ -6107,6 +6144,42 @@ THEOREM SALE-SUCCESS-PAYS-SELLER-TOTAL.
 END-THEOREM.
 
 END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-BAD-TOTAL-THEOREM-TEST.
+|}
+
+let outputs_at_address_lovelace_count_at_least_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-BAD-COUNT-AT-LEAST-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 PRICE-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SALE-REDEEMER.
+   05 EXPECTED-COUNT PIC X(8).
+01 SALE-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-PAYS-SELLER-BAD-LOWER-BOUND.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM
+           COUNT AT LEAST EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-BAD-COUNT-AT-LEAST-THEOREM-TEST.
 |}
 
 let inputs_reference_outputs_at_address_count_contract = {|
@@ -17572,6 +17645,31 @@ let test_generated_bounded_outputs_at_address_lovelace _ =
   assert_not_contains lean
     "cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_seller_address_of_sale_datum ctx) (cabolInteger_price_lovelace_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_count_of_sale_redeemer ctx)"
 
+let test_generated_bounded_outputs_at_address_lovelace_count_at_least _ =
+  let program =
+    parse bounded_outputs_at_address_lovelace_count_at_least_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_outputs_at_address_lovelace_count_at_least.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM COUNT AT LEAST 1";
+  assert_contains lean
+    "cabolIntegerAtLeast ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then 1 else 0";
+  assert_contains lean
+    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && cabolDataTxOutLovelace outputData1 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then 1 else 0";
+  assert_contains lean ") (1)";
+  assert_not_contains lean
+    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then True else False";
+  assert_not_contains lean
+    "cabolIntegerEquals ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+
 let test_generator_rejects_outputs_at_address_lovelace_bytes_minimum _ =
   let program = parse outputs_at_address_lovelace_bad_minimum_contract in
   assert_failure_contains
@@ -17582,6 +17680,15 @@ let test_generator_rejects_outputs_at_address_lovelace_bytes_total _ =
   let program = parse outputs_at_address_lovelace_bad_total_contract in
   assert_failure_contains
     "Blaster theorem field EXPECTED-LOVELACE OF SALE-REDEEMER is used as Integer, but field is bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generator_rejects_outputs_at_address_lovelace_count_at_least_bytes_count
+    _ =
+  let program =
+    parse outputs_at_address_lovelace_count_at_least_bad_count_contract
+  in
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF SALE-REDEEMER is used as Integer, but field is bytes"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_inputs_reference_outputs_at_address_count _ =
@@ -20727,10 +20834,15 @@ let suite =
       test_generated_outputs_at_address_lovelace_redeemer_fields;
     "generated_bounded_outputs_at_address_lovelace" >::
       test_generated_bounded_outputs_at_address_lovelace;
+    "generated_bounded_outputs_at_address_lovelace_count_at_least" >::
+      test_generated_bounded_outputs_at_address_lovelace_count_at_least;
     "generator_rejects_outputs_at_address_lovelace_bytes_minimum" >::
       test_generator_rejects_outputs_at_address_lovelace_bytes_minimum;
     "generator_rejects_outputs_at_address_lovelace_bytes_total" >::
       test_generator_rejects_outputs_at_address_lovelace_bytes_total;
+    "generator_rejects_outputs_at_address_lovelace_count_at_least_bytes_count"
+    >::
+      test_generator_rejects_outputs_at_address_lovelace_count_at_least_bytes_count;
     "generated_inputs_reference_outputs_at_address_count" >::
       test_generated_inputs_reference_outputs_at_address_count;
     "generated_inputs_reference_outputs_at_selected_address_count" >::

@@ -187,6 +187,11 @@ let show_validate_type = function
 let show_datum_replacement r =
   Printf.sprintf "%s BY %s" r.replace_field (show_operand r.replace_value)
 
+let show_count_expectation = function
+  | BlasterCountExactly expected -> show_operand expected
+  | BlasterCountAtLeast expected ->
+      Printf.sprintf "AT LEAST %s" (show_operand expected)
+
 (** Show continuing output assertion clause *)
 let show_continuing_assert_clause = function
   | ContinuingCount expected ->
@@ -731,16 +736,16 @@ let show_blaster_predicate = function
       Printf.sprintf "VALIDITY-RANGE END IS BEFORE %s" (show_operand operand)
   | BlasterInputsContainCount (target, expected) ->
       Printf.sprintf "INPUTS CONTAIN %s COUNT %s"
-        (show_operand target) (show_operand expected)
+        (show_operand target) (show_count_expectation expected)
   | BlasterReferenceInputsContainCount (target, expected) ->
       Printf.sprintf "REFERENCE-INPUTS CONTAIN %s COUNT %s"
-        (show_operand target) (show_operand expected)
+        (show_operand target) (show_count_expectation expected)
   | BlasterInputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "INPUTS AT SCRIPT-HASH %s COUNT %s"
-        (show_operand script_hash) (show_operand expected)
+        (show_operand script_hash) (show_count_expectation expected)
   | BlasterReferenceInputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "REFERENCE-INPUTS AT SCRIPT-HASH %s COUNT %s"
-        (show_operand script_hash) (show_operand expected)
+        (show_operand script_hash) (show_count_expectation expected)
   | BlasterInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -748,7 +753,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -756,7 +761,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtScriptHashDatumFieldCompareCount
       (script_hash, idx, op, expected, count) ->
       Printf.sprintf
@@ -765,7 +770,7 @@ let show_blaster_predicate = function
         idx
         (show_theorem_comparison_op op)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtScriptHashDatumFieldCompareCount
       (script_hash, idx, op, expected, count) ->
       Printf.sprintf
@@ -774,7 +779,7 @@ let show_blaster_predicate = function
         idx
         (show_theorem_comparison_op op)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -782,7 +787,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -790,7 +795,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
       let replacement_text =
@@ -806,7 +811,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         source
         replacement_text
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
       let replacement_text =
@@ -822,10 +827,10 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         source
         replacement_text
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       Printf.sprintf "OUTPUTS AT SCRIPT-HASH %s COUNT %s"
-        (show_operand script_hash) (show_operand expected)
+        (show_operand script_hash) (show_count_expectation expected)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -833,7 +838,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         (show_operand policy_id)
         (show_operand asset_name)
-        (show_operand expected)
+        (show_count_expectation expected)
   | BlasterReferenceInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -841,7 +846,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         (show_operand policy_id)
         (show_operand asset_name)
-        (show_operand expected)
+        (show_count_expectation expected)
   | BlasterOutputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -849,7 +854,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         (show_operand policy_id)
         (show_operand asset_name)
-        (show_operand expected)
+        (show_count_expectation expected)
   | BlasterInputsAtScriptHashAssetTotalQuantity
       (script_hash, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -898,21 +903,21 @@ let show_blaster_predicate = function
         "INPUTS AT SCRIPT-HASH %s WITH LOVELACE AT LEAST %s COUNT %s"
         (show_operand script_hash)
         (show_operand minimum)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount
       (script_hash, minimum, count) ->
       Printf.sprintf
         "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH LOVELACE AT LEAST %s COUNT %s"
         (show_operand script_hash)
         (show_operand minimum)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtScriptHashLovelaceAtLeastCount
       (script_hash, minimum, count) ->
       Printf.sprintf
         "OUTPUTS AT SCRIPT-HASH %s WITH LOVELACE AT LEAST %s COUNT %s"
         (show_operand script_hash)
         (show_operand minimum)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -920,7 +925,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtScriptHashDatumFieldCompareCount
       (script_hash, idx, op, expected, count) ->
       Printf.sprintf
@@ -929,7 +934,7 @@ let show_blaster_predicate = function
         idx
         (show_theorem_comparison_op op)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount
       (script_hash, idx, expected, count) ->
       Printf.sprintf
@@ -937,7 +942,7 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtScriptHashDatumFromCount
       (script_hash, source, replacements, count) ->
       let replacement_text =
@@ -953,42 +958,42 @@ let show_blaster_predicate = function
         (show_operand script_hash)
         source
         replacement_text
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
       Printf.sprintf
         "INPUTS AT SCRIPT-HASH %s WITH DATUM-HASH %s COUNT %s"
         (show_operand script_hash)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
       Printf.sprintf
         "REFERENCE-INPUTS AT SCRIPT-HASH %s WITH DATUM-HASH %s COUNT %s"
         (show_operand script_hash)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtScriptHashDatumHashCount
       (script_hash, expected, count) ->
       Printf.sprintf
         "OUTPUTS AT SCRIPT-HASH %s WITH DATUM-HASH %s COUNT %s"
         (show_operand script_hash)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
       Printf.sprintf
         "INPUTS AT ADDRESS %s WITH LOVELACE AT LEAST %s COUNT %s"
         (show_operand address)
         (show_operand minimum)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
       Printf.sprintf
         "REFERENCE-INPUTS AT ADDRESS %s WITH LOVELACE AT LEAST %s COUNT %s"
         (show_operand address)
         (show_operand minimum)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtAddressLovelaceTotalQuantity (address, expected) ->
       Printf.sprintf
         "INPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
@@ -1007,7 +1012,7 @@ let show_blaster_predicate = function
         (show_operand address)
         (show_operand policy_id)
         (show_operand asset_name)
-        (show_operand expected)
+        (show_count_expectation expected)
   | BlasterReferenceInputsAtAddressAssetCount
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -1015,7 +1020,7 @@ let show_blaster_predicate = function
         (show_operand address)
         (show_operand policy_id)
         (show_operand asset_name)
-        (show_operand expected)
+        (show_count_expectation expected)
   | BlasterInputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -1039,7 +1044,7 @@ let show_blaster_predicate = function
         (show_operand address)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtAddressDatumFieldEqualsCount
       (address, idx, expected, count) ->
       Printf.sprintf
@@ -1047,7 +1052,7 @@ let show_blaster_predicate = function
         (show_operand address)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtAddressDatumFieldCompareCount
       (address, idx, op, expected, count) ->
       Printf.sprintf
@@ -1056,7 +1061,7 @@ let show_blaster_predicate = function
         idx
         (show_theorem_comparison_op op)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtAddressDatumFieldCompareCount
       (address, idx, op, expected, count) ->
       Printf.sprintf
@@ -1065,7 +1070,7 @@ let show_blaster_predicate = function
         idx
         (show_theorem_comparison_op op)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtAddressDatumFieldConstrTagCount
       (address, idx, expected, count) ->
       Printf.sprintf
@@ -1073,7 +1078,7 @@ let show_blaster_predicate = function
         (show_operand address)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtAddressDatumFieldConstrTagCount
       (address, idx, expected, count) ->
       Printf.sprintf
@@ -1081,7 +1086,7 @@ let show_blaster_predicate = function
         (show_operand address)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtAddressDatumFromCount
       (address, source, replacements, count) ->
       let replacement_text =
@@ -1097,7 +1102,7 @@ let show_blaster_predicate = function
         (show_operand address)
         source
         replacement_text
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtAddressDatumFromCount
       (address, source, replacements, count) ->
       let replacement_text =
@@ -1113,27 +1118,27 @@ let show_blaster_predicate = function
         (show_operand address)
         source
         replacement_text
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtAddressDatumHashCount (address, expected, count) ->
       Printf.sprintf
         "INPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
         (show_operand address)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterReferenceInputsAtAddressDatumHashCount
       (address, expected, count) ->
       Printf.sprintf
         "REFERENCE-INPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
         (show_operand address)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtAddressLovelaceAtLeastCount
       (address, minimum, count) ->
       Printf.sprintf
         "OUTPUTS AT ADDRESS %s WITH LOVELACE AT LEAST %s COUNT %s"
         (show_operand address)
         (show_operand minimum)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtAddressLovelaceTotalQuantity (address, expected) ->
       Printf.sprintf
         "OUTPUTS AT ADDRESS %s WITH LOVELACE TOTAL-QUANTITY %s"
@@ -1146,7 +1151,7 @@ let show_blaster_predicate = function
         (show_operand address)
         (show_operand policy_id)
         (show_operand asset_name)
-        (show_operand expected)
+        (show_count_expectation expected)
   | BlasterOutputsAtAddressAssetTotalQuantity
       (address, policy_id, asset_name, expected) ->
       Printf.sprintf
@@ -1162,7 +1167,7 @@ let show_blaster_predicate = function
         (show_operand address)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtAddressDatumFieldCompareCount
       (address, idx, op, expected, count) ->
       Printf.sprintf
@@ -1171,7 +1176,7 @@ let show_blaster_predicate = function
         idx
         (show_theorem_comparison_op op)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtAddressDatumFieldConstrTagCount
       (address, idx, expected, count) ->
       Printf.sprintf
@@ -1179,7 +1184,7 @@ let show_blaster_predicate = function
         (show_operand address)
         idx
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtAddressDatumFromCount
       (address, source, replacements, count) ->
       let replacement_text =
@@ -1195,22 +1200,22 @@ let show_blaster_predicate = function
         (show_operand address)
         source
         replacement_text
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterOutputsAtAddressDatumHashCount (address, expected, count) ->
       Printf.sprintf
         "OUTPUTS AT ADDRESS %s WITH DATUM-HASH %s COUNT %s"
         (show_operand address)
         (show_operand expected)
-        (show_operand count)
+        (show_count_expectation count)
   | BlasterInputsAtAddressCount (address, expected) ->
       Printf.sprintf "INPUTS AT ADDRESS %s COUNT %s"
-        (show_operand address) (show_operand expected)
+        (show_operand address) (show_count_expectation expected)
   | BlasterReferenceInputsAtAddressCount (address, expected) ->
       Printf.sprintf "REFERENCE-INPUTS AT ADDRESS %s COUNT %s"
-        (show_operand address) (show_operand expected)
+        (show_operand address) (show_count_expectation expected)
   | BlasterOutputsAtAddressCount (address, expected) ->
       Printf.sprintf "OUTPUTS AT ADDRESS %s COUNT %s"
-        (show_operand address) (show_operand expected)
+        (show_operand address) (show_count_expectation expected)
   | BlasterCurrentDatumIs expected ->
       Printf.sprintf "CURRENT-DATUM IS %s"
         (show_operand expected)

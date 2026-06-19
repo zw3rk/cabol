@@ -2745,6 +2745,19 @@ dependencies.
   validator/count-helper proof obligation or improving Blaster's
   optimization of that obligation, not as another source-predicate
   syntax or validity-bundle adjustment.
+  Follow-up 2026-06-19: theorem count predicates now support the
+  settled lower-bound spelling `COUNT AT LEAST ...` alongside exact
+  `COUNT ...`. Exact `COUNT ...` remains the cardinality assertion and
+  still lowers bounded literal counts to exact boolean propositions;
+  lower-bound counts lower to `cabolIntegerAtLeast` over the generated
+  count expression. CTF-08 now uses `COUNT AT LEAST 1` for the first
+  borrower payment assumption, matching the validator's
+  `WS-FIRST-PAYMENTS < 1` guard and avoiding an exact-cardinality source
+  premise for that payment. The focused
+  `CabolBlaster.Spec,CabolBlaster.Obligations` gate typechecks with the
+  new premise shape; `CabolBlaster.Theorems` still timed out after 180
+  seconds, so this narrows the source premise but does not close the
+  remaining CTF-08 proof-search blocker.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded
@@ -2785,7 +2798,12 @@ dependencies.
   assertions. `INPUTS CONTAIN ... COUNT ...` can now target selected
   UTxO constants or decoder-backed datum/redeemer `TxOutRef` groups.
   `REFERENCE-INPUTS CONTAIN ... COUNT ...` supports the same selected
-  or decoder-backed `TxOutRef` operand forms. Script-hash-shaped
+  or decoder-backed `TxOutRef` operand forms.
+  Decision recorded 2026-06-19: for theorem count predicates, use
+  exact `COUNT ...` when proving exact cardinality and use
+  `COUNT AT LEAST ...` when mirroring validator lower-bound checks; do
+  not reopen this spelling without new evidence.
+  Script-hash-shaped
   current-object predicates such as
   `CURRENT-VOTER DREP SCRIPT-HASH IS ...` now use `ScriptHash`
   operands directly, so those facts can use string literals,
