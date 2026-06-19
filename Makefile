@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-ctf-strict test-blaster-ctf-obligations test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -242,9 +242,24 @@ test-blaster-ctf-strict: ## Prove Cardano CTF CABOL defect theorems; set BLASTER
 	@dune build src/cabol.exe
 	@./scripts/test_blaster_ctf_strict.sh
 
+test-blaster-ctf-nix: ## Prove CTF defect theorems reusing the nix-built Lean dep closure
+	@dune build src/cabol.exe
+	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
+	 TC=$$(nix build .#blaster-lean-toolchain --no-link --print-out-paths) ; \
+	 echo "nix Lean deps : $$DEPS" ; echo "nix Lean lake : $$TC/bin/lake" ; \
+	 BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TC/bin/lake" ./scripts/test_blaster_ctf_strict.sh
+
 test-blaster-ctf-obligations: ## Build CTF Blaster Spec/Obligations; set BLASTER_CTF_CASES/WORKDIR for focused runs
 	@dune build src/cabol.exe
 	@BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations ./scripts/test_blaster_ctf_strict.sh
+
+test-blaster-ctf-obligations-nix: ## Build CTF Spec/Obligations reusing the nix-built Lean dep closure
+	@dune build src/cabol.exe
+	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
+	 TC=$$(nix build .#blaster-lean-toolchain --no-link --print-out-paths) ; \
+	 echo "nix Lean deps : $$DEPS" ; echo "nix Lean lake : $$TC/bin/lake" ; \
+	 BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations \
+	 BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TC/bin/lake" ./scripts/test_blaster_ctf_strict.sh
 
 test-blaster-ctf-driver: ## Validate Cardano CTF strict driver controls without Lake
 	@./scripts/test_blaster_ctf_strict_driver.sh
