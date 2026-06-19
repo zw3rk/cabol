@@ -1286,7 +1286,7 @@ manifest, then report that ZKIR/key generation was skipped.
 build systems and property-test runners. It records the target, contract
 name, backend generation mode, output directory, fixed artifact
 filenames, whether proof artifacts are required, the exact
-proof-requiring circuit names, expected
+proof-requiring circuit names, ABI metadata, expected
 Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
 directories, generated artifact file lists, diagnostic counts, and the
 Compact toolchain state. The current backend mode is
@@ -1325,6 +1325,19 @@ touch ledger state set `proofArtifactsRequired` to `false`; they may
 compile successfully without `zkir/` or `keys/` outputs, but still
 require managed `compiler/` and `contract/` outputs and record
 `proofCircuits: []`.
+
+The manifest also includes a versioned `abi` object derived from the
+lowered Midnight IR. It lists exported entry circuits with public
+arguments and return types, observed witness callbacks with argument and
+return types, and declared storage items. Every ABI item records the
+source name, Compact name, storage class where applicable, Compact type,
+PIC/USAGE spelling when present, and `exactByteLength` for fixed
+`Bytes<N>` values. Non-byte values use `null` for `exactByteLength`.
+This metadata is intentionally redundant with the IR: downstream local
+input adapters, proof runners, property replay, and a later raw-ZKIR
+emitter can enforce boundary checks such as `MIDNIGHT-SIZE-001` without
+re-parsing Compact or guessing whether a value is a fixed byte vector,
+ordinary bytes, field scalar, map, witness return, or public argument.
 
 Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`

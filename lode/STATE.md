@@ -487,10 +487,13 @@ and shrinkers must preserve failure phase, for example shrinking a
 `contract.compact`, and `diagnostics.json`; the manifest records fixed
 artifact filenames, the current backend mode (`compact-managed-zkir`),
 whether proof artifacts are required, the exact proof-requiring Compact
-circuit names in `proofCircuits`, expected Compact-managed `compiler/`,
-`contract/`, `keys/`, and `zkir/` directories, generated file lists
-under those directories, diagnostic counts, and whether the Compact
-toolchain was not requested, skipped, missing, successful, or failed.
+circuit names in `proofCircuits`, a versioned `abi` object for exported
+entry arguments, return types, witness callbacks, storage declarations,
+PIC/USAGE spellings, Compact types, and exact `Bytes<N>` lengths,
+expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
+directories, generated file lists under those directories, diagnostic
+counts, and whether the Compact toolchain was not requested, skipped,
+missing, successful, or failed.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
@@ -510,7 +513,12 @@ wrapper exits successfully without producing those required artifacts.
 Pure exported circuits that do not touch ledger state set
 `proofArtifactsRequired` to `false`, record `proofCircuits: []`, and may
 compile successfully without `zkir/` or `keys/` outputs, but still
-require managed `compiler/` and `contract/` outputs.
+require managed `compiler/` and `contract/` outputs. The ABI metadata is
+the handoff point for local input/proof adapters and property replay:
+fixed-width public arguments and witness returns expose
+`exactByteLength`, so an overwide value can be rejected as
+`MIDNIGHT-SIZE-001` before proof construction rather than being silently
+truncated or misclassified as a contract rejection.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,

@@ -236,6 +236,21 @@ let test_midnight_artifacts_are_written _ =
     {|"mode": "compact-managed-zkir"|} manifest;
   assert_contains "manifest does not claim direct ZKIR"
     {|"directZkir": false|} manifest;
+  assert_contains "manifest records ABI version" {|"abi": {|} manifest;
+  assert_contains "manifest records ABI schema version" {|"version": 1|}
+    manifest;
+  assert_contains "manifest records public argument source"
+    {|"sourceName": "PASSING-MESSAGE"|} manifest;
+  assert_contains "manifest records public argument Compact name"
+    {|"compactName": "passing_message"|} manifest;
+  assert_contains "manifest records public argument exact byte length"
+    {|"exactByteLength": 64|} manifest;
+  assert_contains "manifest records witness callback source"
+    {|"sourceName": "GET-LOCAL-WITNESS"|} manifest;
+  assert_contains "manifest records witness callback Compact name"
+    {|"compactName": "get_local_witness"|} manifest;
+  assert_contains "manifest records witness callback return type"
+    {|"returnType": "Bytes<32>"|} manifest;
   assert_contains "manifest requires proof artifacts"
     {|"proofArtifactsRequired": true|} manifest;
   assert_contains "manifest compact artifact"
@@ -377,6 +392,14 @@ exit 0
     {|"proofArtifactsRequired": false|} manifest;
   assert_contains "manifest records no proof circuits"
     {|"proofCircuits": []|} manifest;
+  assert_contains "manifest records pure entry ABI"
+    {|"sourceName": "COMMIT"|} manifest;
+  assert_contains "manifest records pure return type"
+    {|"returnType": "Bytes<32>"|} manifest;
+  assert_contains "manifest records pure return byte length"
+    {|"returnExactByteLength": 32|} manifest;
+  assert_contains "manifest records no witness callbacks"
+    {|"witnessCallbacks": []|} manifest;
   assert_contains "manifest explains no proof artifacts required"
     "no ZKIR/key artifacts were required" manifest;
   assert_contains "manifest records generated compiler file"

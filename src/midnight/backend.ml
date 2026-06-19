@@ -90,6 +90,24 @@ let generated_artifacts output_dir =
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
 
+let bytes_length_of_compact_type compact_type =
+  if
+    String.length compact_type >= 8
+    && String.sub compact_type 0 6 = "Bytes<"
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    try
+      Some
+        (String.sub compact_type 6 (String.length compact_type - 7)
+        |> int_of_string)
+    with _ -> None
+  else None
+
+let exact_byte_length_json compact_type =
+  match bytes_length_of_compact_type compact_type with
+  | None -> `Null
+  | Some n -> `Int n
+
 let generated_artifacts_to_yojson artifacts =
   `Assoc
     [
@@ -207,6 +225,141 @@ let proof_circuits (ir : Midnight_ir.t) =
            else None)
 
 let requires_proof_artifacts ir = proof_circuits ir <> []
+
+let declaration_abi_json (decl : Midnight_ir.declaration) =
+  `Assoc
+    [
+      ("sourceName", `String decl.source_name);
+      ("compactName", `String decl.compact_name);
+      ("storage", `String (Midnight_ir.storage_to_string decl.storage));
+      ("groupPath", string_list_json decl.group_path);
+      ("compactType", `String decl.value_type.compact_type);
+      ( "picture",
+        match decl.value_type.picture with
+        | None -> `Null
+        | Some picture -> `String picture );
+      ( "usage",
+        match decl.value_type.usage with
+        | None -> `Null
+        | Some usage -> `String (string_of_usage usage) );
+      ("exactByteLength", exact_byte_length_json decl.value_type.compact_type);
+      ( "mapOf",
+        match decl.map_of with
+        | None -> `Null
+        | Some map_decl -> Midnight_ir.map_decl_to_yojson map_decl );
+    ]
+
+let rec host_calls_of_statement = function
+  | Midnight_ir.HostCall { target; compact_target; args; arg_types; returning; loc } ->
+      [ (target, compact_target, args, arg_types, returning, loc) ]
+  | Midnight_ir.If { then_body; else_body; _ } ->
+      List.concat_map host_calls_of_statement then_body
+      @ List.concat_map host_calls_of_statement else_body
+  | Midnight_ir.Assign _ | Midnight_ir.MapInsert _ | Midnight_ir.Reject _
+  | Midnight_ir.Display _ | Midnight_ir.Return _ | Midnight_ir.ExitCircuit _ ->
+      []
+
+let expression_type (ir : Midnight_ir.t) expr =
+  match
+    ir.declarations
+    |> List.find_opt (fun (decl : Midnight_ir.declaration) ->
+           String.equal decl.compact_name expr.Midnight_ir.compact)
+  with
+  | Some decl -> decl.value_type.compact_type
+  | None -> (
+      match expr.compact with
+      | "true" | "false" -> "Boolean"
+      | compact when String.length compact > 0 && compact.[0] = '"' -> "Bytes<32>"
+      | compact -> (
+          match int_of_string_opt compact with
+          | Some _ -> "Uint<64>"
+          | None -> "Field"))
+
+let expression_abi_json ?compact_type (ir : Midnight_ir.t) expr =
+  let compact_type =
+    match compact_type with
+    | Some compact_type -> compact_type
+    | None -> expression_type ir expr
+  in
+  `Assoc
+    [
+      ("source", `String expr.Midnight_ir.source);
+      ("compact", `String expr.compact);
+      ("compactType", `String compact_type);
+      ("exactByteLength", exact_byte_length_json compact_type);
+    ]
+
+let expression_abi_jsons ir args arg_types =
+  let rec loop acc args arg_types =
+    match (args, arg_types) with
+    | [], [] -> List.rev acc
+    | arg :: rest_args, compact_type :: rest_types ->
+        loop
+          (expression_abi_json ~compact_type ir arg :: acc)
+          rest_args rest_types
+    | arg :: rest_args, [] ->
+        loop (expression_abi_json ir arg :: acc) rest_args []
+    | [], _ :: rest_types -> loop acc [] rest_types
+  in
+  loop [] args arg_types
+
+let entry_abi_json (circuit : Midnight_ir.circuit) =
+  `Assoc
+    [
+      ("sourceName", `String circuit.source_name);
+      ("compactName", `String circuit.compact_name);
+      ("returnType", `String circuit.return_type);
+      ("returnExactByteLength", exact_byte_length_json circuit.return_type);
+      ( "publicArgs",
+        `List (List.map declaration_abi_json circuit.public_args) );
+    ]
+
+let witness_callback_abi_json ir
+    (target, compact_target, args, arg_types, returning, _loc) =
+  let return_type =
+    match returning with
+    | Some expr -> expression_type ir expr
+    | None -> "[]"
+  in
+  let arguments = expression_abi_jsons ir args arg_types in
+  `Assoc
+    [
+      ("sourceName", `String target);
+      ("compactName", `String compact_target);
+      ("arguments", `List arguments);
+      ("returnType", `String return_type);
+      ("returnExactByteLength", exact_byte_length_json return_type);
+      ( "returning",
+        match returning with
+        | None -> `Null
+        | Some expr -> expression_abi_json ~compact_type:return_type ir expr );
+    ]
+
+let unique_witness_calls calls =
+  let seen = Hashtbl.create 16 in
+  calls
+  |> List.filter (fun (_target, compact_target, _args, _arg_types, _returning, _loc) ->
+         if Hashtbl.mem seen compact_target then false
+         else (
+           Hashtbl.add seen compact_target ();
+           true))
+
+let abi_manifest_json (ir : Midnight_ir.t) =
+  let witness_calls =
+    ir.circuits
+    |> List.concat_map (fun (circuit : Midnight_ir.circuit) ->
+           List.concat_map host_calls_of_statement circuit.body)
+    |> unique_witness_calls
+  in
+  `Assoc
+    [
+      ("version", `Int 1);
+      ("entries", `List (List.map entry_abi_json ir.circuits));
+      ( "witnessCallbacks",
+        `List (List.map (witness_callback_abi_json ir) witness_calls) );
+      ( "storage",
+        `List (List.map declaration_abi_json ir.declarations) );
+    ]
 
 let toolchain_manifest ?tool ?command ?exit_code ?generated ~status message =
   let opt_string name value =
@@ -431,6 +584,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ("backend", backend_mode_to_yojson backend_mode);
       ("proofArtifactsRequired", `Bool (requires_proof_artifacts ir));
       ("proofCircuits", string_list_json (proof_circuits ir));
+      ("abi", abi_manifest_json ir);
       ("outputDir", `String output_dir);
       ( "artifacts",
         `Assoc
