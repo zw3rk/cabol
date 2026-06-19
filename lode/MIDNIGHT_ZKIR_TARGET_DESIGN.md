@@ -1462,8 +1462,10 @@ conditions, returns, stable operation IDs, a flattened `operationOrder`
 for deterministic emitter traversal, explicit branch child ID lists on
 `if` operations, explicit operation read/write edges, expression Compact
 text, inferred Compact types, value
-dependencies, a per-circuit `expressions` table with stable expression
-IDs, and a structured expression `node` beside each expression string.
+dependencies, a per-circuit `expressionOrder`, a complete
+`expressions` table with stable expression IDs and explicit
+`childExpressionIds`, and a structured expression `node` beside each
+expression string.
 Operations retain inline expression JSON and also reuse the same stable
 IDs, so a later emitter can either walk operations directly or traverse
 the expression table first. To avoid forcing future raw-ZKIR code to
@@ -1473,12 +1475,13 @@ name expression IDs, while value reads/writes name Compact value
 bindings. The first structured expression node set covers
 references, boolean / unsigned integer / byte literals, and
 `persistent-hash` nodes with explicit result type, type arguments,
-argument expressions, and dependencies. The direct plan also structures
-top-level Compact infix expressions emitted by CABOL as `binary-op`
-nodes for arithmetic, comparison, and boolean operators, with raw
-operator text, normalized operator kind, result type, and nested
-left/right expression nodes. It also records skipped ineligible circuits
-with their reason codes. The plan sets
+argument expression IDs, argument expressions, and dependencies. The
+direct plan also structures top-level Compact infix expressions emitted
+by CABOL as `binary-op` nodes for arithmetic, comparison, and boolean
+operators, with raw operator text, normalized operator kind, result
+type, left/right expression IDs, and nested left/right expression nodes.
+It also records skipped ineligible circuits with their reason codes. The
+plan sets
 `rawZkirEmitted: false`; downstream tools must not treat it as an
 official Midnight ZKIR binary or as a replacement for Compact-generated
 `.zkir` / `.bzkir` artifacts. Its purpose is to make the later raw

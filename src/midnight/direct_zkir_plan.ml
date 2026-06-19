@@ -421,18 +421,18 @@ let rec expression_node_json ctx expr =
   let compact = expr.compact in
   match parse_persistent_hash compact with
   | Some (type_args, args) ->
+      let arg_exprs =
+        List.map (fun arg -> { source = arg; compact = arg }) args
+      in
+      let arg_ids = List.map (expression_id ctx) arg_exprs in
       `Assoc
         [
           ("kind", `String "persistent-hash");
           ("resultType", `String "Bytes<32>");
           ("typeArguments", string_list_json type_args);
+          ("argumentExpressionIds", string_list_json arg_ids);
           ( "arguments",
-            `List
-              (List.map
-                 (fun arg ->
-                   let arg_expr = { source = arg; compact = arg } in
-                   expression_json ctx arg_expr)
-                 args) );
+            `List (List.map (expression_json ctx) arg_exprs) );
         ]
   | None -> (
       match find_decl_by_compact ctx.ir compact with
@@ -450,12 +450,16 @@ let rec expression_node_json ctx expr =
           | Some (left, op, right) ->
               let left_expr = { source = left; compact = left } in
               let right_expr = { source = right; compact = right } in
+              let left_id = expression_id ctx left_expr in
+              let right_id = expression_id ctx right_expr in
               `Assoc
                 [
                   ("kind", `String "binary-op");
                   ("operator", `String op);
                   ("operatorKind", `String (compact_operator_kind op));
                   ("resultType", `String (expression_type ctx.ir expr));
+                  ("leftExpressionId", `String left_id);
+                  ("rightExpressionId", `String right_id);
                   ("left", expression_json ctx left_expr);
                   ("right", expression_json ctx right_expr);
                 ]
@@ -493,19 +497,44 @@ let rec expression_node_json ctx expr =
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
+  let child_ids =
+    match parse_persistent_hash expr.compact with
+    | Some (_type_args, args) ->
+        args
+        |> List.map (fun arg -> { source = arg; compact = arg })
+        |> List.map (expression_id ctx)
+    | None -> (
+        match parse_top_level_binary expr.compact with
+        | Some (left, _op, right) ->
+            [
+              expression_id ctx { source = left; compact = left };
+              expression_id ctx { source = right; compact = right };
+            ]
+        | None -> [])
+  in
   `Assoc
     [
       ("id", `String id);
       ("source", `String expr.source);
       ("compact", `String expr.compact);
       ("type", `String (expression_type ctx.ir expr));
+      ("childExpressionIds", string_list_json child_ids);
       ( "dependencies",
         string_list_json (dependencies_for_expr ctx.known_names expr) );
       ("node", expression_node_json ctx expr);
     ]
 
-let expression_table_json ctx =
-  ctx.rows |> List.rev
+let rec expression_rows ctx =
+  let before = List.length ctx.rows in
+  let rows = List.rev ctx.rows in
+  rows |> List.iter (fun (_id, expr) -> ignore (expression_json ctx expr));
+  if List.length ctx.rows = before then rows else expression_rows ctx
+
+let expression_order_json rows =
+  rows |> List.map fst |> string_list_json
+
+let expression_table_json rows ctx =
+  rows
   |> List.map (fun (_id, expr) -> expression_json ctx expr)
 
 let operation_id ctx =
@@ -682,6 +711,8 @@ let eligible_circuit_plan_json ir (circuit : circuit) =
   let known_names = known_value_names ir circuit in
   let ctx = expression_context ir known_names in
   let operations = List.map (operation_json ctx) circuit.body in
+  let expression_rows = expression_rows ctx in
+  let expressions = expression_table_json expression_rows ctx in
   `Assoc
     [
       ("sourceName", `String circuit.source_name);
@@ -690,7 +721,8 @@ let eligible_circuit_plan_json ir (circuit : circuit) =
       ("values", `List (value_table_json ir circuit));
       ("publicInputs", `List (List.map declaration_ref_json circuit.public_args));
       ("constants", `List (working_constants_json ir));
-      ("expressions", `List (expression_table_json ctx));
+      ("expressionOrder", expression_order_json expression_rows);
+      ("expressions", `List expressions);
       ("operationOrder", operation_id_list_json operations);
       ("operations", `List operations);
     ]

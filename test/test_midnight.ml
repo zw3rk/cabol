@@ -499,6 +499,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"valueWrites": [ "derived_key" ]|} direct_plan;
   assert_contains "direct plan records expression table"
     {|"expressions": [|} direct_plan;
+  assert_contains "direct plan records expression order"
+    {|"expressionOrder": [|} direct_plan;
+  assert_contains "direct plan records expression id sequence"
+    {|"expr-0001", "expr-0002", "expr-0003", "expr-0004"|}
+    direct_plan;
   assert_contains "direct plan records stable first expression id"
     {|"id": "expr-0001"|} direct_plan;
   assert_contains "direct plan records hash expression"
@@ -509,6 +514,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"kind": "persistent-hash"|} direct_plan;
   assert_contains "direct plan records hash type arguments"
     {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|} direct_plan;
+  assert_contains "direct plan records hash argument expression ids"
+    {|"argumentExpressionIds": [ "expr-0002", "expr-0003" ]|} direct_plan;
+  assert_contains "direct plan records generic child expression ids"
+    {|"childExpressionIds": [ "expr-0002", "expr-0003" ]|} direct_plan;
   assert_contains "direct plan records hash dependencies"
     {|"dependencies": [ "domain_separator", "passing_secret" ]|} direct_plan;
   assert_contains "direct plan records reference node"
@@ -584,10 +593,21 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
   assert_contains "direct plan records flattened operation order"
     {|"operationOrder": [ "op-0001", "op-0002", "op-0003", "op-0004" ]|}
     direct_plan;
+  assert_contains "direct plan records arithmetic expression order"
+    {|"expressionOrder": [|} direct_plan;
+  assert_contains "direct plan records arithmetic expression id sequence"
+    {|"expr-0001", "expr-0002", "expr-0003", "expr-0004", "expr-0005"|}
+    direct_plan;
   assert_contains "direct plan exposes addition operator"
     {|"operator": "+"|} direct_plan;
   assert_contains "direct plan exposes addition operator kind"
     {|"operatorKind": "add"|} direct_plan;
+  assert_contains "direct plan exposes binary child ids"
+    {|"childExpressionIds": [ "expr-0002", "expr-0004" ]|} direct_plan;
+  assert_contains "direct plan exposes binary left id"
+    {|"leftExpressionId": "expr-0002"|} direct_plan;
+  assert_contains "direct plan exposes binary right id"
+    {|"rightExpressionId": "expr-0004"|} direct_plan;
   assert_contains "direct plan exposes binary left expression"
     {|"left": {|} direct_plan;
   assert_contains "direct plan exposes binary right expression"
