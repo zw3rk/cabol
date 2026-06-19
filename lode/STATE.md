@@ -11,7 +11,9 @@
 > materialized OCCURS INSPECT TALLYING; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
-> records generated artifact file lists in the manifest; the first
+> records generated artifact file lists in the manifest; target/property
+> docs now also pin explicit `RETURNING` witness fetches and local
+> input/proof-setup classification for overwide boundary values; the first
 > Midnight golden pins privacy-bulletin-board IR and Compact output; LSP
 > preview now dispatches `cabol.compileToUplc` only for
 > `CARDANO-UPLC-V3` and `cabol.compileToMidnight` for in-memory

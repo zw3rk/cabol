@@ -63,10 +63,34 @@ The property framework therefore inherits the Midnight syntax lock:
 | --- | --- | --- |
 | compiler target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target or non-canonical aliases such as `PLUTUS-UPLC-V3` expect a target diagnostic |
 | deterministic hash | `FUNCTION PERSISTENT-HASH(...)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` expects an intrinsic/target diagnostic |
+| witness fetch | `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` | `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` expects a witness-call ABI diagnostic until by-reference host-call outputs are specified |
 | byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | mapping the value to `PIC 9(78) USAGE IS COMPUTATIONAL-X` is a generator bug unless the test is explicitly invalid |
 | field scalar | `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X` | combining it with `OCTET-VECTOR LENGTH N` expects a type diagnostic until explicit bytes-to-field conversion exists |
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` expects a syntax/target diagnostic |
 | overwide boundary value | positive profiles generate values that satisfy the declared boundary width | preserve the original overwide adapter/witness value and expect `EXPECT INPUT-ERROR`, normally `MIDNIGHT-SIZE-001` |
+
+The generator should carry this as typed intent, not just as text to
+print at the end. A generated value first chooses its semantic domain
+and failure phase, then prints source:
+
+```text
+byte hash preimage  -> OCTET-VECTOR LENGTH 32
+field scalar        -> ZK-FIELD-ELEMENT
+pure hash result    -> FUNCTION PERSISTENT-HASH(...)
+ledger disclosure   -> MOVE source TO target WITH DISCLOSURE
+boundary size error -> EXPECT INPUT-ERROR, not EXPECT REJECTS
+```
+
+The following are not alternate pretty-printer choices. They are either
+invalid-profile fixtures or generator bugs:
+
+```text
+CALL "PERSISTENT-HASH" ... RETURNING ...
+CALL "GET-LOCAL-WITNESS" USING SECRET-KEY
+OCTET-VECTOR LENGTH 32 => PIC 9(78) USAGE IS COMPUTATIONAL-X
+DISCLOSE target FROM source
+truncate a 100-byte PIC X(64) scenario input to 64 bytes
+```
 
 The generator model should make those review decisions explicit before
 anything is pretty-printed. At minimum, each generated value needs:
@@ -79,6 +103,10 @@ anything is pretty-printed. At minimum, each generated value needs:
   vector, backend field scalar, integer, boolean, or Data;
 - a boundary phase, distinguishing source expressions and local
   variables from external entry-point inputs and witness returns.
+- an expected failure class for negative profiles, so a syntax
+  diagnostic, local input/proof-setup diagnostic, contract
+  `REJECT-TRANSACTION`, and on-chain verifier failure are not collapsed
+  into a generic "rejected" result.
 
 That model is what prevents the two main bugs from this review: rewriting
 a pure hash expression into a host `CALL`, and shrinking or replaying a
@@ -110,6 +138,11 @@ In particular, the 100-byte message for a `PIC X(64)` entry argument is
 a scenario input to the local adapter. It must not be printed as a
 successful contract `MOVE`, shortened to 64 bytes by the shrinker, or
 reclassified as `EXPECT REJECTS`.
+It also must not be routed through property setup as if
+`INITIAL ... FROM` or `WITNESS ... FROM` were disclosure syntax. Those
+`FROM` clauses belong to the property-scenario DSL; executable ledger
+writes still use `MOVE source TO target WITH DISCLOSURE` or
+`DISCLOSE source TO target`.
 
 Valid generated Midnight sources use these forms:
 

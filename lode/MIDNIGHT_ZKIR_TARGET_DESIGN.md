@@ -28,6 +28,7 @@ this section wins.
 | --- | --- |
 | required target | Every source must declare `COMPILER-TARGET`. The canonical spellings are `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`; there is no default target and no `PLUTUS-UPLC-V3` alias. |
 | deterministic Midnight hash | Use COBOL-85 intrinsic syntax: `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. It is a pure expression valid in `MOVE`, `IF`, `COMPUTE`, and property `EXPECT` clauses. Do not use `CALL "PERSISTENT-HASH" ... RETURNING ...` outside negative tests. |
+| witness fetch | Use explicit host-call result syntax: `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY`. Do not use `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` as an implicit by-reference output in positive Midnight examples. |
 | byte-vector secret key | A hash preimage is byte transport data: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Bare `PIC X(32)` is ordinary fixed-width byte/text storage. `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage and is not the bulletin-board secret-key type unless an explicit bytes-to-field conversion exists in source. |
 | type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `USAGE IS ZK-FIELD-ELEMENT` is accepted only as a scalar-field usage alias on explicit `PIC 9(78)`. These forms are not interchangeable, and `OCTET-ECTOR` is a typo with a diagnostic suggestion, not a compatibility spelling. The tempting shortcut `OCTET-VECTOR LENGTH 32 => PIC 9(78)` is explicitly rejected because it changes a byte-vector value into a field scalar. The canonical compiler type is the pair `(PIC shape, USAGE interpretation)`, not a backend-looking scalar bucket. |
 | disclosure write | Use `MOVE source TO ledger-target WITH DISCLOSURE` as the house style. `DISCLOSE source TO ledger-target` is an accepted alias for the same checked disclosure move. `DISCLOSE ledger-target FROM source` is rejected; the compiler must not guess or swap operands at a privacy boundary. |
@@ -36,6 +37,41 @@ this section wins.
 The point of the stricter rule is semantic, not aesthetic: truncating or
 coercing a boundary value would make the generated proof attest to a
 different statement than the caller supplied.
+
+The canonical bulletin-board fragment is therefore:
+
+```cobol
+05 SECRET-KEY OCTET-VECTOR LENGTH 32.
+05 DERIVED-KEY OCTET-VECTOR LENGTH 32.
+
+CALL "GET-LOCAL-WITNESS"
+    RETURNING SECRET-KEY.
+
+MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+    TO DERIVED-KEY.
+
+MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+```
+
+The matching invalid-profile fragment is:
+
+```cobol-invalid
+05 SECRET-KEY PIC 9(78) USAGE IS COMPUTATIONAL-X.
+
+CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
+    RETURNING DERIVED-KEY.
+
+CALL "GET-LOCAL-WITNESS" USING SECRET-KEY.
+
+DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
+```
+
+The first declaration above is invalid only as a bulletin-board secret
+key, not as a scalar-field declaration in general. The issue is semantic:
+hash preimages are byte vectors; backend field elements are scalars.
+Property generators, ABI manifests, and direct-ZKIR handoff artifacts
+must preserve that distinction instead of choosing the most
+backend-looking storage bucket.
 
 Critical review outcome: these are not interchangeable style choices.
 `FUNCTION PERSISTENT-HASH(...)` is chosen because COBOL-85 intrinsic
@@ -73,6 +109,7 @@ Phase-by-phase implementation contract:
 | Phase | Required behavior |
 | --- | --- |
 | parser | Accept `FUNCTION PERSISTENT-HASH(...)` as an intrinsic expression and reject `CALL "PERSISTENT-HASH"` under `MIDNIGHT-ZKIR-V1` with a fix-it diagnostic. |
+| witness-call validation | Accept explicit `RETURNING` witness results and reject implicit-output `USING` witness fetches until CABOL specifies by-reference host-call ABI semantics. |
 | declaration desugaring | Expand `OCTET-VECTOR LENGTH N` to `PIC X(N) USAGE IS OCTET-VECTOR`; expand `ZK-FIELD-ELEMENT` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`; never use one expansion to repair the other. |
 | privacy lowering | Normalize `MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target` to the same checked disclosure move; reject `DISCLOSE target FROM source` without swapping operands. |
 | ABI / adapter | Validate supplied linkage arguments, witness returns, and ledger snapshots against the original value and the canonical PIC/USAGE metadata before proof construction. |
