@@ -3059,6 +3059,79 @@ END CONTRACT PURE-CONCAT-DIRECT-PLAN.
   assert_contains "direct encoder input validates concat payloads"
     {|"payloadsComplete": true|} direct_encoder_input
 
+let test_midnight_direct_plan_blocks_malformed_bytes_concat _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let bytes width =
+    { M.picture = Some (Printf.sprintf "X(%d)" width);
+      usage = None;
+      compact_type = Printf.sprintf "Bytes<%d>" width }
+  in
+  let uint =
+    { M.picture = Some "9(18)"; usage = None; compact_type = "Uint<64>" }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let source_decl = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 2) in
+  let count_decl = decl M.Linkage "COUNT" "count" uint in
+  let joined_decl = decl M.Working "JOINED" "joined" (bytes 2) in
+  let expr compact = { M.source = compact; compact } in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-BYTES-CONCAT-PLAN";
+      compact_name = "direct_bad_bytes_concat_plan";
+      declarations = [ source_decl; count_decl; joined_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "JOIN-VALUES";
+            compact_name = "join_values";
+            public_args = [ source_decl; count_decl ];
+            return_type = "Bytes<2>";
+            body =
+              [
+                assign "joined" "Bytes[...source_value, ...count]";
+                M.Return { value = expr "joined"; value_type = "Bytes<2>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad bytes concat plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "join_values" ]|} direct_plan;
+  assert_contains "bad bytes concat plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad bytes concat plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "join_values" ]|} direct_plan;
+  assert_contains "bad bytes concat plan keeps concat node structured"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "bad bytes concat plan records component types"
+    {|"componentTypes": [ "Bytes<2>", "Uint<64>" ]|} direct_plan;
+  assert_contains "bad bytes concat plan reports component type blocker"
+    {|"unsupported-bytes-concat-component-type"|} direct_plan;
+  assert_contains "bad bytes concat plan marks expressions unsupported"
+    {|"allExpressionsSupported": false|} direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad bytes concat encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad bytes concat encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains "bad bytes concat encoder input keeps component type reason"
+    {|"unsupported-bytes-concat-component-type"|} direct_encoder_input
+
 let test_midnight_direct_plan_structures_empty_bytes_concat _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -18669,6 +18742,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_pad_byte_literals;
          "direct zkir plan structures bytes concat"
          >:: test_midnight_direct_plan_structures_bytes_concat;
+         "direct zkir plan blocks malformed bytes concat"
+         >:: test_midnight_direct_plan_blocks_malformed_bytes_concat;
          "direct zkir plan structures empty bytes concat"
          >:: test_midnight_direct_plan_structures_empty_bytes_concat;
          "direct zkir plan structures slice"

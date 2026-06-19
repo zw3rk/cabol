@@ -868,6 +868,11 @@ let slice_unsupported_reasons ~width ~offset ~source_type =
       else if offset + width <= source_width then []
       else [ "unsupported-slice-bounds" ]
 
+let bytes_concat_unsupported_reasons component_types =
+  if List.for_all (fun typ -> Option.is_some (bytes_width_of_type typ)) component_types
+  then []
+  else [ "unsupported-bytes-concat-component-type" ]
+
 let rec expression_type ir expr =
   match find_decl_by_compact ir expr.compact with
   | Some decl -> decl.value_type.compact_type
@@ -1004,6 +1009,31 @@ let expression_emitter_kind ctx expr =
   let compact = expr.compact in
   let compact_expr compact = { source = compact; compact } in
   let compact_type compact = expression_type ctx.ir (compact_expr compact) in
+  let fallback_basic () =
+    if Option.is_some (parse_length_property compact) then
+      ("length-property", [])
+    else if Option.is_some (parse_includes_call compact) then
+      ("includes-call", [])
+    else if Option.is_some (parse_unary_not compact) then ("unary-op", [])
+    else if Option.is_some (parse_conditional compact) then ("conditional", [])
+    else if Option.is_some (parse_top_level_binary compact) then ("binary-op", [])
+    else if Option.is_some (parse_index_access compact) then ("index-access", [])
+    else
+      match parse_function_call compact with
+      | Some (name, args) ->
+          let arg_types = List.map compact_type args in
+          ("function-call", function_call_unsupported_reasons name args arg_types)
+      | None -> (
+        match compact with
+        | "true" | "false" -> ("boolean-literal", [])
+        | compact when String.length compact > 0 && compact.[0] = '"' ->
+            ("bytes-literal", [])
+        | compact -> (
+            match int_of_string_opt compact with
+            | Some _ -> ("uint-literal", [])
+            | None ->
+                ("compact-expression", [ "compact-expression-fallback" ])))
+  in
   if Option.is_some (parse_persistent_hash compact) then ("persistent-hash", [])
   else if Option.is_some (parse_pad_bytes compact) then
     ("pad-bytes-literal", [])
@@ -1024,36 +1054,13 @@ let expression_emitter_kind ctx expr =
               ( "slice",
                 slice_unsupported_reasons ~width ~offset
                   ~source_type:(compact_type source) )
-          | None when Option.is_some (parse_length_property compact) ->
-              ("length-property", [])
-          | None when Option.is_some (parse_includes_call compact) ->
-              ("includes-call", [])
-          | None when Option.is_some (parse_unary_not compact) -> ("unary-op", [])
-          | None when Option.is_some (parse_conditional compact) ->
-              ("conditional", [])
-          | None when Option.is_some (parse_bytes_concat compact) ->
-              ("bytes-concat", [])
-          | None when Option.is_some (parse_top_level_binary compact) ->
-              ("binary-op", [])
-          | None when Option.is_some (parse_index_access compact) ->
-              ("index-access", [])
           | None -> (
-              match parse_function_call compact with
-              | Some (name, args) ->
-                  let arg_types = List.map compact_type args in
-                  ( "function-call",
-                    function_call_unsupported_reasons name args arg_types )
-              | None -> (
-                  match compact with
-                  | "true" | "false" -> ("boolean-literal", [])
-                  | compact when String.length compact > 0 && compact.[0] = '"' ->
-                      ("bytes-literal", [])
-                  | compact -> (
-                      match int_of_string_opt compact with
-                      | Some _ -> ("uint-literal", [])
-                      | None ->
-                          ( "compact-expression",
-                            [ "compact-expression-fallback" ] ))))))
+              match parse_bytes_concat compact with
+              | Some components ->
+                  let component_types = List.map compact_type components in
+                  ( "bytes-concat",
+                    bytes_concat_unsupported_reasons component_types )
+              | None -> fallback_basic ())))
 
 let expression_emitter_support_json ctx expr =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in

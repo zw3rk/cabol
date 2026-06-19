@@ -1482,6 +1482,11 @@ operand type metadata needed by later raw lowering: map/key types for
 `map.lookup`, receiver/needle types for `.length`, `.includes`, and
 indexed reads, source type for bounded `slice<N>(expr, offset)` calls,
 and component types for `Bytes[...]` concatenation.
+`Bytes[...]` concatenations are direct-handoff ready only when every
+spread component has a fixed `Bytes<N>` type; empty `Bytes[]` remains
+ready as `Bytes<0>`. Malformed concatenations stay structured
+`bytes-concat` nodes but block direct emission with
+`unsupported-bytes-concat-component-type`.
 Bounded `slice<N>(expr, offset)` expressions are direct-handoff ready
 only when `expr` is a fixed `Bytes<M>` value, `N` and `offset` are
 non-negative literals, and `offset + N <= M`. Malformed slices remain

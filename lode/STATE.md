@@ -976,6 +976,10 @@ malformed known calls such as `sha_256(a, b)` stay structured but block
 with `unsupported-function-call-arity`; known calls with non-byte
 arguments block with `unsupported-function-call-argument-type`, while
 arbitrary function calls remain blocked with `unsupported-function-call`.
+`Bytes[...]` concatenations are direct-ready only when every spread
+component has a fixed `Bytes<N>` type; empty `Bytes[]` remains ready,
+while malformed concatenations block with
+`unsupported-bytes-concat-component-type`.
 Bounded slices are direct-ready only for fixed byte sources and
 non-negative literal ranges inside the source width; malformed slices
 stay structured but block with `unsupported-slice-source-type`,
