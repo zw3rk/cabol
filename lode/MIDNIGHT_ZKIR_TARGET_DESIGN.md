@@ -1315,6 +1315,8 @@ must verify that the toolchain produced the managed compiler metadata
 file `compiler/contract-info.json` and the managed contract/API files
 `contract/index.js`, `contract/index.d.ts`, and
 `contract/index.js.map` for every successful Compact-backed compile.
+Every required managed file must be non-empty; a zero-byte placeholder
+is treated the same as a missing artifact.
 CABOL then parses `compiler/contract-info.json` and checks that the
 metadata corresponds to the lowered CABOL ABI. The check is deliberately
 schema-tolerant: it collects object keys and string values from the JSON
@@ -1331,7 +1333,8 @@ ledger state. The manifest records those Compact circuit names in
 each proof circuit has both generated circuit IR files under `zkir/`
 (`<circuit>.zkir` and `<circuit>.bzkir`) and generated prover/verifier
 key files under `keys/` (`<circuit>.prover` and
-`<circuit>.verifier`). The manifest records the generated paths, for
+`<circuit>.verifier`). These per-circuit proof artifacts must also be
+non-empty. The manifest records the generated paths, for
 example `compiler/contract-info.json`, `contract/index.js`,
 `contract/index.d.ts`, `contract/index.js.map`,
 `zkir/post_message.zkir`, `zkir/post_message.bzkir`,

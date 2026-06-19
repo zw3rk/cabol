@@ -662,6 +662,64 @@ exit 0
   assert_contains "manifest explains missing circuit metadata"
     "compiler/contract-info.json:clear_message" manifest
 
+let test_midnight_compact_toolchain_rejects_empty_required_artifacts _ =
+  let program = parse_bulletin_board () in
+  let root =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_toolchain_empty_artifacts_"
+      ^ string_of_int (Random.bits ()))
+  in
+  let tool = Filename.concat root "fake-compact" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+out="$3"
+mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["post_message", "clear_message"],
+  "witnesses": ["get_local_witness"],
+  "ledger": ["board_status", "current_message", "author_public_key"]
+}
+JSON
+printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
+: > "$out/zkir/post_message.zkir"
+printf 'fake-zkir\n' > "$out/zkir/post_message.bzkir"
+printf 'fake-zkir\n' > "$out/zkir/clear_message.zkir"
+printf 'fake-zkir\n' > "$out/zkir/clear_message.bzkir"
+: > "$out/keys/post_message.prover"
+printf 'fake-key\n' > "$out/keys/post_message.verifier"
+printf 'fake-key\n' > "$out/keys/clear_message.prover"
+printf 'fake-key\n' > "$out/keys/clear_message.verifier"
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compact_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool
+    "configured Compact toolchain should fail when required artifacts are empty"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-FAILED" result.diagnostics;
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records failed empty artifact verification"
+    {|"status": "failed"|} manifest;
+  assert_contains "manifest explains empty text zkir"
+    "zkir/post_message.zkir(non-empty)" manifest;
+  assert_contains "manifest explains empty prover key"
+    "keys/post_message.prover(non-empty)" manifest
+
 let test_midnight_compact_toolchain_success_without_artifacts_is_error _ =
   let program = parse_bulletin_board () in
   let root =
@@ -12094,6 +12152,8 @@ let suite =
          >:: test_midnight_compact_toolchain_requires_zkir_circuit_artifact;
          "compact toolchain requires contract-info metadata"
          >:: test_midnight_compact_toolchain_requires_contract_info_metadata;
+         "compact toolchain rejects empty required artifacts"
+         >:: test_midnight_compact_toolchain_rejects_empty_required_artifacts;
          "compact toolchain success without artifacts is error"
          >:: test_midnight_compact_toolchain_success_without_artifacts_is_error;
          "missing disclosure is diagnostic"

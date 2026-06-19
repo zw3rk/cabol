@@ -505,17 +505,19 @@ before command discovery. A zero exit code from Compact is not enough
 for success: CABOL always verifies that managed compiler metadata and
 contract/API artifacts exist at the documented paths:
 `compiler/contract-info.json`, `contract/index.js`,
-`contract/index.d.ts`, and `contract/index.js.map`. CABOL also parses
-`compiler/contract-info.json` and verifies that its keys/string values
-mention every exported circuit, observed witness callback, and public
-ledger field from the lowered IR, catching stale wrapper outputs or
-placeholder metadata while remaining tolerant of Compact schema changes.
+`contract/index.d.ts`, and `contract/index.js.map`, and each required
+file must be non-empty. CABOL also parses `compiler/contract-info.json`
+and verifies that its keys/string values mention every exported circuit,
+observed witness callback, and public ledger field from the lowered IR,
+catching stale wrapper outputs or placeholder metadata while remaining
+tolerant of Compact schema changes.
 When proof artifacts are required, CABOL also verifies that every circuit in
 `proofCircuits` has both generated circuit IR files (`.zkir` and
 `.bzkir`) under `zkir/` and generated `.prover` / `.verifier` key files
-under `keys/`. All observed paths are recorded in `generatedArtifacts`,
-and CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits
-successfully without producing those required artifacts.
+under `keys/`, and every required proof artifact must be non-empty. All
+observed paths are recorded in `generatedArtifacts`, and CABOL reports
+`MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits successfully without
+producing those required artifacts.
 Pure exported circuits that do not touch ledger state set
 `proofArtifactsRequired` to `false`, record `proofCircuits: []`, and may
 compile successfully without `zkir/` or `keys/` outputs, but still

@@ -120,35 +120,37 @@ let generated_artifacts_to_yojson artifacts =
 let has_artifact paths expected =
   paths |> List.exists (fun path -> String.equal path expected)
 
-let has_zkir_artifact artifacts circuit_name suffix =
-  has_artifact artifacts.zkir_files (Printf.sprintf "zkir/%s%s" circuit_name suffix)
+let artifact_is_nonempty ~output_dir path =
+  let full_path = Filename.concat output_dir path in
+  try (Unix.stat full_path).Unix.st_size > 0 with _ -> false
 
-let has_key_artifact artifacts circuit_name suffix =
-  has_artifact artifacts.keys_files (Printf.sprintf "keys/%s%s" circuit_name suffix)
+let required_artifact_problem ~output_dir paths expected =
+  if not (has_artifact paths expected) then Some expected
+  else if not (artifact_is_nonempty ~output_dir expected) then
+    Some (expected ^ "(non-empty)")
+  else None
 
-let missing_required_generated_artifacts ~proof_circuits artifacts =
-  let missing = ref [] in
-  if not (has_artifact artifacts.compiler_files "compiler/contract-info.json")
-  then missing := "compiler/contract-info.json" :: !missing;
+let required_artifact_problems ~output_dir ~proof_circuits artifacts =
+  let problems = ref [] in
+  let require paths expected =
+    match required_artifact_problem ~output_dir paths expected with
+    | None -> ()
+    | Some problem -> problems := problem :: !problems
+  in
+  require artifacts.compiler_files "compiler/contract-info.json";
   [ "contract/index.js"; "contract/index.d.ts"; "contract/index.js.map" ]
-  |> List.iter (fun path ->
-         if not (has_artifact artifacts.contract_files path) then
-           missing := path :: !missing);
+  |> List.iter (require artifacts.contract_files);
   proof_circuits
   |> List.iter (fun circuit_name ->
-         if not (has_zkir_artifact artifacts circuit_name ".zkir") then
-           missing :=
-             Printf.sprintf "zkir/%s.zkir" circuit_name :: !missing;
-         if not (has_zkir_artifact artifacts circuit_name ".bzkir") then
-           missing :=
-             Printf.sprintf "zkir/%s.bzkir" circuit_name :: !missing;
-         if not (has_key_artifact artifacts circuit_name ".prover") then
-           missing :=
-             Printf.sprintf "keys/%s.prover" circuit_name :: !missing;
-         if not (has_key_artifact artifacts circuit_name ".verifier") then
-           missing :=
-             Printf.sprintf "keys/%s.verifier" circuit_name :: !missing);
-  List.rev !missing
+         require artifacts.zkir_files
+           (Printf.sprintf "zkir/%s.zkir" circuit_name);
+         require artifacts.zkir_files
+           (Printf.sprintf "zkir/%s.bzkir" circuit_name);
+         require artifacts.keys_files
+           (Printf.sprintf "keys/%s.prover" circuit_name);
+         require artifacts.keys_files
+           (Printf.sprintf "keys/%s.verifier" circuit_name));
+  List.rev !problems
 
 let normalize_metadata_name name =
   String.uppercase_ascii name
@@ -480,7 +482,7 @@ let successful_toolchain_report ~tool ~command ~output_dir ~exit_code
   let artifacts = generated_artifacts output_dir in
   let generated = generated_artifacts_to_yojson artifacts in
   let missing =
-    missing_required_generated_artifacts ~proof_circuits artifacts
+    required_artifact_problems ~output_dir ~proof_circuits artifacts
     @ contract_info_metadata_mismatches ~output_dir
         ~expected_names:contract_info_names artifacts
   in
