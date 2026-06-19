@@ -9202,12 +9202,13 @@ let runtime_string_dynamic_piece_options env declarations loc source delimiter =
   | _ -> (None, source_diags @ delimiter_diags @ width_diags)
 
 let runtime_string_piece_options env declarations loc (source, delimiter) =
-  if runtime_string_is_dynamic_delimiter env declarations (source, delimiter) then
-    match delimiter with
-    | Some (DelimitedBy delimiter) ->
-        runtime_string_dynamic_piece_options env declarations loc source delimiter
-    | None | Some DelimitedSize -> assert false
-  else runtime_string_fixed_piece_options env declarations loc source delimiter
+  match delimiter with
+  | Some (DelimitedBy delimiter)
+    when runtime_string_is_dynamic_delimiter env declarations
+           (source, Some (DelimitedBy delimiter)) ->
+      runtime_string_dynamic_piece_options env declarations loc source delimiter
+  | None | Some DelimitedSize | Some (DelimitedBy _) ->
+      runtime_string_fixed_piece_options env declarations loc source delimiter
 
 let rec runtime_string_width_combinations target_width options_by_source =
   match options_by_source with
