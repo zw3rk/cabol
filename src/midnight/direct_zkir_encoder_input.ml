@@ -80,6 +80,16 @@ let required_payload_fields = function
         "keyExpressionId";
         "keyInputWireId";
       ]
+  | "wire.expr.length-property" ->
+      [ "property"; "receiverExpressionId"; "receiverInputWireId" ]
+  | "wire.expr.includes-call" ->
+      [
+        "method";
+        "receiverExpressionId";
+        "receiverInputWireId";
+        "needleExpressionId";
+        "needleInputWireId";
+      ]
   | "wire.expr.data-constr-call" ->
       [ "functionName"; "argumentExpressionIds"; "argumentExpressionInputWireIds" ]
   | "wire.expr.unary-op" ->
@@ -192,6 +202,8 @@ let supported_wire_opcode = function
   | "wire.expr.reference"
   | "wire.expr.persistent-hash"
   | "wire.expr.map-lookup"
+  | "wire.expr.length-property"
+  | "wire.expr.includes-call"
   | "wire.expr.data-constr-call"
   | "wire.expr.unary-op"
   | "wire.expr.conditional"

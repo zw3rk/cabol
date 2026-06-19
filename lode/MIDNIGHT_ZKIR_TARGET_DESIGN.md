@@ -1893,8 +1893,9 @@ topological `expressionEvaluationOrder`, `expressionInstructionOrder`,
 and normalized expression instructions for references, literals,
 fixed-width padded byte literals, typed byte concatenations, bounded
 byte slices, finite conditionals, unary boolean negation,
-deterministic `data_constr_*` helper calls, map lookups, binary
-operators, and `persistent-hash` expressions. Expression
+deterministic `data_constr_*` helper calls, map lookups, `.length`
+property reads, `.includes(...)` method calls, binary operators, and
+`persistent-hash` expressions. Expression
 instructions record child expression input wires, transitive value
 dependency wires, and output expression wires so a later raw emitter
 does not need to infer expression data flow from Compact text. The same
@@ -1974,9 +1975,10 @@ preserve opcode-specific fields such as `typeArguments`, hash argument
 expression and input wires, reference source wires, assignment targets
 and target types, return expression/type metadata, literal values,
 operators, slice bounds, branch operation IDs, map-lookup inputs,
-data-constr call inputs, map-insert key/value expression IDs and
-disclosure flags, host-call targets, arguments, argument types, returning
-metadata, and common dependency/input/output wire IDs.
+property receivers, method-call receiver/needle inputs, data-constr call
+inputs, map-insert key/value expression IDs and disclosure flags,
+host-call targets, arguments, argument types, returning metadata, and
+common dependency/input/output wire IDs.
 It also records top-level and per-circuit `encoderInputValidation`
 objects with `readyForRawEncoder`, `knownWireReferences`,
 `supportedWireOpcodes`, `payloadsComplete`, instruction/wire counts,

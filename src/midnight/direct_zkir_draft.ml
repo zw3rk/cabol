@@ -141,6 +141,8 @@ let opcode_for_expression_kind = function
   | "reference" -> "draft.expr.reference"
   | "persistent-hash" -> "draft.expr.persistent-hash"
   | "map-lookup" -> "draft.expr.map-lookup"
+  | "length-property" -> "draft.expr.length-property"
+  | "includes-call" -> "draft.expr.includes-call"
   | "data-constr-call" -> "draft.expr.data-constr-call"
   | "unary-op" -> "draft.expr.unary-op"
   | "conditional" -> "draft.expr.conditional"
@@ -297,6 +299,19 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         @ opt_string_field "mapInputWireId" first_child_wire
         @ opt_string_field "keyExpressionId" (node_string "keyExpressionId")
         @ opt_string_field "keyInputWireId" second_child_wire
+    | "length-property" ->
+        opt_string_field "property" (node_string "property")
+        @ opt_string_field "receiverExpressionId"
+            (node_string "receiverExpressionId")
+        @ opt_string_field "receiverInputWireId" first_child_wire
+    | "includes-call" ->
+        opt_string_field "method" (node_string "method")
+        @ opt_string_field "receiverExpressionId"
+            (node_string "receiverExpressionId")
+        @ opt_string_field "receiverInputWireId" first_child_wire
+        @ opt_string_field "needleExpressionId"
+            (node_string "needleExpressionId")
+        @ opt_string_field "needleInputWireId" second_child_wire
     | "bytes-concat" ->
         opt_json_field "componentExpressionIds"
           (node_json "componentExpressionIds")

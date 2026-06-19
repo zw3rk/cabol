@@ -56,6 +56,8 @@ let wire_opcode_of_draft_opcode = function
   | "draft.expr.reference" -> "wire.expr.reference"
   | "draft.expr.persistent-hash" -> "wire.expr.persistent-hash"
   | "draft.expr.map-lookup" -> "wire.expr.map-lookup"
+  | "draft.expr.length-property" -> "wire.expr.length-property"
+  | "draft.expr.includes-call" -> "wire.expr.includes-call"
   | "draft.expr.data-constr-call" -> "wire.expr.data-constr-call"
   | "draft.expr.unary-op" -> "wire.expr.unary-op"
   | "draft.expr.conditional" -> "wire.expr.conditional"

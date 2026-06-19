@@ -155,6 +155,8 @@ let supported_text_opcode = function
   | "encode.expr.reference"
   | "encode.expr.persistent-hash"
   | "encode.expr.map-lookup"
+  | "encode.expr.length-property"
+  | "encode.expr.includes-call"
   | "encode.expr.data-constr-call"
   | "encode.expr.unary-op"
   | "encode.expr.conditional"

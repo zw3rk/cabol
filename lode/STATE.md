@@ -983,8 +983,9 @@ raw-artifact sidecars are written for skipped proof-boundary circuits.
 Regression coverage now drives the non-hash pure expression opcode
 families supported by this path -- bounded byte slices,
 `Bytes[...]` concatenation, finite conditionals, unary boolean
-negation, binary operators, map lookups, and deterministic
-`data_constr_*` calls -- through wire-program validation,
+negation, binary operators, map lookups, `.length` property reads,
+`.includes(...)` method calls, and deterministic `data_constr_*` calls
+-- through wire-program validation,
 encoder-input payload validation, raw preview, raw encoder, raw text
 candidate sidecars, and the final raw-artifact sidecar. Source-level
 pure `IF` branches now also run through the final raw-artifact sidecar

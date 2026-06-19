@@ -2969,6 +2969,10 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       (value_type ~picture:"X(32)" ~usage:Cabol_common.Ast.OctetVector
          "Bytes<32>")
   in
+  let allowed_keys =
+    decl M.Linkage "ALLOWED-KEYS" "allowed_keys"
+      (value_type "Vector<Bytes<32>>")
+  in
   let raw_datum = decl M.Linkage "RAW-DATUM" "raw_datum" field_type in
   let left_part =
     decl M.Working "LEFT-PART" "left_part" (bytes 2)
@@ -2979,6 +2983,12 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
   let total = decl M.Working "TOTAL" "total" uint in
   let balance = decl M.Working "BALANCE" "balance" uint in
   let field_tag = decl M.Working "FIELD-TAG" "field_tag" uint in
+  let source_length =
+    decl M.Working "SOURCE-LENGTH" "source_length" uint
+  in
+  let has_account_key =
+    decl M.Working "HAS-ACCOUNT-KEY" "has_account_key" bool_type
+  in
   let assign target source =
     M.Assign { target = expr target; source = expr source; disclosure = false; loc }
   in
@@ -2993,6 +3003,7 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
           right_count;
           balances;
           account_key;
+          allowed_keys;
           raw_datum;
           left_part;
           choice;
@@ -3001,6 +3012,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
           total;
           balance;
           field_tag;
+          source_length;
+          has_account_key;
         ];
       conditions = [];
       circuits =
@@ -3015,6 +3028,7 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
                 right_count;
                 balances;
                 account_key;
+                allowed_keys;
                 raw_datum;
               ];
             return_type = "Bytes<5>";
@@ -3029,6 +3043,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
                 assign "total" "left_count + right_count";
                 assign "balance" "balances.lookup(account_key)";
                 assign "field_tag" "data_constr_tag(raw_datum)";
+                assign "source_length" "source_value.length";
+                assign "has_account_key" "allowed_keys.includes(account_key)";
                 M.Return { value = expr "joined"; value_type = "Bytes<5>"; loc };
               ];
             loc };
@@ -3049,6 +3065,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       {|"wireOpcode": "wire.expr.binary-op"|};
       {|"wireOpcode": "wire.expr.map-lookup"|};
       {|"wireOpcode": "wire.expr.data-constr-call"|};
+      {|"wireOpcode": "wire.expr.length-property"|};
+      {|"wireOpcode": "wire.expr.includes-call"|};
     ]
     direct_wire_program;
   let direct_encoder_input =
@@ -3072,6 +3090,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       {|"previewOpcode": "expr.binary-op"|};
       {|"previewOpcode": "expr.map-lookup"|};
       {|"previewOpcode": "expr.data-constr-call"|};
+      {|"previewOpcode": "expr.length-property"|};
+      {|"previewOpcode": "expr.includes-call"|};
     ]
     direct_raw_preview;
   let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
@@ -3088,6 +3108,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       {|"encoderOpcode": "encode.expr.binary-op"|};
       {|"encoderOpcode": "encode.expr.map-lookup"|};
       {|"encoderOpcode": "encode.expr.data-constr-call"|};
+      {|"encoderOpcode": "encode.expr.length-property"|};
+      {|"encoderOpcode": "encode.expr.includes-call"|};
     ]
     direct_raw_encoder;
   let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
@@ -3104,6 +3126,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       "encode.expr.binary-op";
       "encode.expr.map-lookup";
       "encode.expr.data-constr-call";
+      "encode.expr.length-property";
+      "encode.expr.includes-call";
     ]
     direct_raw_text;
   let raw_text_files = Cabol_midnight.Direct_zkir_raw_text.candidate_files ir in
@@ -3129,6 +3153,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       "encode.expr.binary-op";
       "encode.expr.map-lookup";
       "encode.expr.data-constr-call";
+      "encode.expr.length-property";
+      "encode.expr.includes-call";
     ]
     raw_text_content;
   let _raw_text_map_path, raw_text_map_content =
@@ -3154,6 +3180,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       " + ";
       "map-lookup map=";
       "data_constr_tag(";
+      ".length ->";
+      ".includes(";
     ]
     raw_text_map_content;
   let direct_raw_artifact =
@@ -3221,6 +3249,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       "encode.expr.binary-op";
       "encode.expr.map-lookup";
       "encode.expr.data-constr-call";
+      "encode.expr.length-property";
+      "encode.expr.includes-call";
     ]
     artifact_content;
   assert_contains_all "non-hash raw artifact map carries payload summaries"
@@ -3232,6 +3262,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       " + ";
       "map-lookup map=";
       "data_constr_tag(";
+      ".length ->";
+      ".includes(";
     ]
     artifact_map_content
 

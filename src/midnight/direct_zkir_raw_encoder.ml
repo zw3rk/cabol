@@ -52,6 +52,8 @@ let supported_preview_opcode = function
   | "expr.reference"
   | "expr.persistent-hash"
   | "expr.map-lookup"
+  | "expr.length-property"
+  | "expr.includes-call"
   | "expr.data-constr-call"
   | "expr.unary-op"
   | "expr.conditional"
