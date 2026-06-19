@@ -503,17 +503,19 @@ Toolchain invocation can now use explicit backend parameters for tests/embedding
 `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT` still skips invocation
 before command discovery. A zero exit code from Compact is not enough
 for success: CABOL always verifies that managed compiler metadata and
-contract/API artifacts exist under `compiler/` and `contract/`. When
-proof artifacts are required, CABOL also verifies that every circuit in
-`proofCircuits` has a generated circuit IR file (`.bzkir`, with `.zkir`
-accepted for older wrappers) under `zkir/` and generated `.prover` /
-`.verifier` key files under `keys/`. All observed paths are recorded in
-`generatedArtifacts`, and CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` if a
-wrapper exits successfully without producing those required artifacts.
+contract/API artifacts exist at the documented paths:
+`compiler/contract-info.json`, `contract/index.js`,
+`contract/index.d.ts`, and `contract/index.js.map`. When proof
+artifacts are required, CABOL also verifies that every circuit in
+`proofCircuits` has both generated circuit IR files (`.zkir` and
+`.bzkir`) under `zkir/` and generated `.prover` / `.verifier` key files
+under `keys/`. All observed paths are recorded in `generatedArtifacts`,
+and CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits
+successfully without producing those required artifacts.
 Pure exported circuits that do not touch ledger state set
 `proofArtifactsRequired` to `false`, record `proofCircuits: []`, and may
 compile successfully without `zkir/` or `keys/` outputs, but still
-require managed `compiler/` and `contract/` outputs. The ABI metadata is
+require the managed `compiler/` and `contract/` files above. The ABI metadata is
 the handoff point for local input/proof adapters and property replay:
 fixed-width public arguments and witness returns expose
 `exactByteLength`, so an overwide value can be rejected as

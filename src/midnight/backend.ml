@@ -117,25 +117,29 @@ let generated_artifacts_to_yojson artifacts =
       ("zkir", string_list_json artifacts.zkir_files);
     ]
 
-let has_zkir_artifact artifacts circuit_name =
-  artifacts.zkir_files
-  |> List.exists (fun path ->
-         let base = Filename.basename path in
-         String.equal base (circuit_name ^ ".bzkir")
-         || String.equal base (circuit_name ^ ".zkir"))
+let has_artifact paths expected =
+  paths |> List.exists (fun path -> String.equal path expected)
+
+let has_zkir_artifact artifacts circuit_name suffix =
+  has_artifact artifacts.zkir_files (Printf.sprintf "zkir/%s%s" circuit_name suffix)
 
 let has_key_artifact artifacts circuit_name suffix =
-  artifacts.keys_files
-  |> List.exists (fun path ->
-         String.equal (Filename.basename path) (circuit_name ^ suffix))
+  has_artifact artifacts.keys_files (Printf.sprintf "keys/%s%s" circuit_name suffix)
 
 let missing_required_generated_artifacts ~proof_circuits artifacts =
   let missing = ref [] in
-  if artifacts.compiler_files = [] then missing := "compiler/" :: !missing;
-  if artifacts.contract_files = [] then missing := "contract/" :: !missing;
+  if not (has_artifact artifacts.compiler_files "compiler/contract-info.json")
+  then missing := "compiler/contract-info.json" :: !missing;
+  [ "contract/index.js"; "contract/index.d.ts"; "contract/index.js.map" ]
+  |> List.iter (fun path ->
+         if not (has_artifact artifacts.contract_files path) then
+           missing := path :: !missing);
   proof_circuits
   |> List.iter (fun circuit_name ->
-         if not (has_zkir_artifact artifacts circuit_name) then
+         if not (has_zkir_artifact artifacts circuit_name ".zkir") then
+           missing :=
+             Printf.sprintf "zkir/%s.zkir" circuit_name :: !missing;
+         if not (has_zkir_artifact artifacts circuit_name ".bzkir") then
            missing :=
              Printf.sprintf "zkir/%s.bzkir" circuit_name :: !missing;
          if not (has_key_artifact artifacts circuit_name ".prover") then

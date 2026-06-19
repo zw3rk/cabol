@@ -308,7 +308,11 @@ out="$3"
 mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
 printf '{}\n' > "$out/compiler/contract-info.json"
 printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
+printf 'fake-zkir\n' > "$out/zkir/post_message.zkir"
 printf 'fake-zkir\n' > "$out/zkir/post_message.bzkir"
+printf 'fake-zkir\n' > "$out/zkir/clear_message.zkir"
 printf 'fake-zkir\n' > "$out/zkir/clear_message.bzkir"
 printf 'fake-key\n' > "$out/keys/post_message.prover"
 printf 'fake-key\n' > "$out/keys/post_message.verifier"
@@ -345,8 +349,14 @@ exit 0
   assert_contains "manifest records configured command" tool manifest;
   assert_contains "manifest records generated zkir file"
     {|"zkir/post_message.bzkir"|} manifest;
+  assert_contains "manifest records generated text zkir file"
+    {|"zkir/post_message.zkir"|} manifest;
   assert_contains "manifest records generated second zkir file"
     {|"zkir/clear_message.bzkir"|} manifest;
+  assert_contains "manifest records generated contract declaration file"
+    {|"contract/index.d.ts"|} manifest;
+  assert_contains "manifest records generated contract source map"
+    {|"contract/index.js.map"|} manifest;
   assert_contains "manifest records generated prover key"
     {|"keys/post_message.prover"|} manifest;
   assert_contains "manifest records generated verifier key"
@@ -374,6 +384,8 @@ out="$3"
 mkdir -p "$out/compiler" "$out/contract"
 printf '{}\n' > "$out/compiler/contract-info.json"
 printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
 exit 0
 |};
   let result =
@@ -405,7 +417,11 @@ exit 0
   assert_contains "manifest records generated compiler file"
     {|"compiler/contract-info.json"|} manifest;
   assert_contains "manifest records generated contract file"
-    {|"contract/index.js"|} manifest
+    {|"contract/index.js"|} manifest;
+  assert_contains "manifest records generated contract declaration"
+    {|"contract/index.d.ts"|} manifest;
+  assert_contains "manifest records generated contract source map"
+    {|"contract/index.js.map"|} manifest
 
 let test_midnight_input_adapter_rejects_overwide_entry_argument _ =
   let ir =
@@ -540,6 +556,8 @@ out="$3"
 mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
 printf '{}\n' > "$out/compiler/contract-info.json"
 printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
 printf 'not a circuit\n' > "$out/zkir/README.txt"
 printf 'fake-key\n' > "$out/keys/post_message.prover"
 printf 'fake-key\n' > "$out/keys/post_message.verifier"
@@ -563,8 +581,12 @@ exit 0
     {|"zkir/README.txt"|} manifest;
   assert_contains "manifest explains missing post circuit artifact"
     "zkir/post_message.bzkir" manifest;
+  assert_contains "manifest explains missing post text circuit artifact"
+    "zkir/post_message.zkir" manifest;
   assert_contains "manifest explains missing clear circuit artifact"
-    "zkir/clear_message.bzkir" manifest
+    "zkir/clear_message.bzkir" manifest;
+  assert_contains "manifest explains missing clear text circuit artifact"
+    "zkir/clear_message.zkir" manifest
 
 let test_midnight_compact_toolchain_success_without_artifacts_is_error _ =
   let program = parse_bulletin_board () in
