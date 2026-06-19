@@ -724,7 +724,7 @@ for expected in \
   'def cabolPubKeyHash_beneficiary_pkh' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolDataListContains (needle : Data) : List Data -> Bool' \
-  'if head == needle then true else cabolDataListContains needle tail' \
+  'if equalsData head needle then true else cabolDataListContains needle tail' \
   '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
@@ -966,7 +966,7 @@ for expected in \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolDataListContains (needle : Data) : List Data -> Bool' \
-  'if head == needle then true else cabolDataListContains needle tail' \
+  'if equalsData head needle then true else cabolDataListContains needle tail' \
   '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
@@ -1064,7 +1064,7 @@ for expected in \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolDataListContains (needle : Data) : List Data -> Bool' \
-  'if head == needle then true else cabolDataListContains needle tail' \
+  'if equalsData head needle then true else cabolDataListContains needle tail' \
   '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \

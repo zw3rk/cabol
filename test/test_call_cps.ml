@@ -1024,6 +1024,60 @@ END CONTRACT test-count-signatures-in-function.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_validate_signature_uses_list_contains_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-validate-signature-list-contains.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 EXPECTED-SIGNER PIC X(56).
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 BENEFICIARY-PKH PIC X(56).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 10 TIMES.
+      10 SCR-SIGNATORY-PKH PIC X(56).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE BENEFICIARY-PKH TO EXPECTED-SIGNER.
+        VALIDATE SIGNATURE OF EXPECTED-SIGNER.
+        ACCEPT.
+
+END CONTRACT test-validate-signature-list-contains.
+|} in
+  match Parse.parse_string ~filename:"test_validate_signature_list_contains.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"VALIDATE SIGNATURE should use shared list membership"
+        1
+        (count_primop Cps_ast.PListContains cps.body);
+      assert_bool
+        "VALIDATE SIGNATURE should decode txInfo.signatories"
+        (contains_primop Cps_ast.PUnListData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"VALIDATE SIGNATURE should not inline its own null-list walker"
+        0
+        (count_primop Cps_ast.PNullList cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"VALIDATE SIGNATURE should leave equality to PListContains codegen"
+        0
+        (count_primop Cps_ast.PEqualsData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -1054,6 +1108,8 @@ let suite =
       test_function_address_value_helpers_cps;
     "test_function_count_signatures_in_cps" >::
       test_function_count_signatures_in_cps;
+    "test_validate_signature_uses_list_contains_cps" >::
+      test_validate_signature_uses_list_contains_cps;
   ]
 
 let () =

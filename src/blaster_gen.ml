@@ -7895,7 +7895,7 @@ import PlutusCore.Bitwise
 
 open CardanoLedgerApi.IsData.Class
 open CardanoLedgerApi.V3
-open PlutusCore.Data (Data)
+open PlutusCore.Data (Data equalsData)
 open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer addInteger subtractInteger multiplyInteger divideInteger quotientInteger remainderInteger modInteger)
 open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)
@@ -8959,14 +8959,14 @@ def cabolBoolHolds (b : Bool) : Prop :=
 def cabolDataListContains (needle : Data) : List Data -> Bool
   | [] => false
   | head :: tail =>
-      if head == needle then true else cabolDataListContains needle tail
+      if equalsData head needle then true else cabolDataListContains needle tail
 
 @[simp] theorem cabolDataListContains_nil (needle : Data) :
   cabolDataListContains needle [] = false := rfl
 
 @[simp] theorem cabolDataListContains_cons (needle head : Data) (tail : List Data) :
   cabolDataListContains needle (head :: tail) =
-    (if head == needle then true else cabolDataListContains needle tail) := rfl
+    (if equalsData head needle then true else cabolDataListContains needle tail) := rfl
 
 @[simp] theorem cabolTxInfoSignatoriesToListData_nil :
   CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData [] = [] := rfl
