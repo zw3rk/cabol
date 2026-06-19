@@ -2658,6 +2658,310 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
   assert_contains "direct draft records key input wire"
     {|"keyInputWireId": "|} direct_draft
 
+let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let assert_contains_all label needles haystack =
+    List.iter
+      (fun needle -> assert_contains (label ^ ": " ^ needle) needle haystack)
+      needles
+  in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl ?map_of ?value storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of;
+      value;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let uint = value_type ~picture:"9(18)" "Uint<64>" in
+  let bool_type = value_type "Boolean" in
+  let field_type = value_type "Field" in
+  let map_decl : Cabol_common.Ast.map_decl =
+    { key_type = Cabol_common.Ast.MapBytestring;
+      value_type = Cabol_common.Ast.MapInteger }
+  in
+  let source_value =
+    decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5)
+  in
+  let flag = decl M.Linkage "FLAG" "flag" bool_type in
+  let left_count =
+    decl M.Linkage "LEFT-COUNT" "left_count" uint
+  in
+  let right_count =
+    decl M.Linkage "RIGHT-COUNT" "right_count" uint
+  in
+  let balances =
+    decl ~map_of:map_decl M.Linkage "BALANCES" "balances"
+      (value_type "Map<Bytes<32>, Uint<64>>")
+  in
+  let account_key =
+    decl M.Linkage "ACCOUNT-KEY" "account_key"
+      (value_type ~picture:"X(32)" ~usage:Cabol_common.Ast.OctetVector
+         "Bytes<32>")
+  in
+  let raw_datum = decl M.Linkage "RAW-DATUM" "raw_datum" field_type in
+  let left_part =
+    decl M.Working "LEFT-PART" "left_part" (bytes 2)
+  in
+  let choice = decl M.Working "CHOICE" "choice" (bytes 2) in
+  let joined = decl M.Working "JOINED" "joined" (bytes 5) in
+  let negated = decl M.Working "NEGATED-FLAG" "negated_flag" bool_type in
+  let total = decl M.Working "TOTAL" "total" uint in
+  let balance = decl M.Working "BALANCE" "balance" uint in
+  let field_tag = decl M.Working "FIELD-TAG" "field_tag" uint in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-NON-HASH-RAW-ARTIFACT";
+      compact_name = "direct_non_hash_raw_artifact";
+      declarations =
+        [
+          source_value;
+          flag;
+          left_count;
+          right_count;
+          balances;
+          account_key;
+          raw_datum;
+          left_part;
+          choice;
+          joined;
+          negated;
+          total;
+          balance;
+          field_tag;
+        ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "NON-HASH-OPS";
+            compact_name = "non_hash_ops";
+            public_args =
+              [
+                source_value;
+                flag;
+                left_count;
+                right_count;
+                balances;
+                account_key;
+                raw_datum;
+              ];
+            return_type = "Bytes<5>";
+            body =
+              [
+                assign "left_part" "slice<2>(source_value, 1)";
+                assign "choice"
+                  "(flag ? left_part : slice<2>(source_value, 0))";
+                assign "joined"
+                  "Bytes[...choice, ...slice<3>(source_value, 2)]";
+                assign "negated_flag" "!(flag)";
+                assign "total" "left_count + right_count";
+                assign "balance" "balances.lookup(account_key)";
+                assign "field_tag" "data_constr_tag(raw_datum)";
+                M.Return { value = expr "joined"; value_type = "Bytes<5>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "non-hash wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
+  assert_contains_all "non-hash wire program carries opcode"
+    [
+      {|"wireOpcode": "wire.expr.slice"|};
+      {|"wireOpcode": "wire.expr.bytes-concat"|};
+      {|"wireOpcode": "wire.expr.conditional"|};
+      {|"wireOpcode": "wire.expr.unary-op"|};
+      {|"wireOpcode": "wire.expr.binary-op"|};
+      {|"wireOpcode": "wire.expr.map-lookup"|};
+      {|"wireOpcode": "wire.expr.data-constr-call"|};
+    ]
+    direct_wire_program;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "non-hash encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "non-hash encoder input validates payloads"
+    {|"payloadsComplete": true|} direct_encoder_input;
+  assert_contains "non-hash encoder input records no missing payloads"
+    {|"missingPayloadFields": []|} direct_encoder_input;
+  let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
+  assert_contains "non-hash raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains_all "non-hash raw preview carries opcode"
+    [
+      {|"previewOpcode": "expr.slice"|};
+      {|"previewOpcode": "expr.bytes-concat"|};
+      {|"previewOpcode": "expr.conditional"|};
+      {|"previewOpcode": "expr.unary-op"|};
+      {|"previewOpcode": "expr.binary-op"|};
+      {|"previewOpcode": "expr.map-lookup"|};
+      {|"previewOpcode": "expr.data-constr-call"|};
+    ]
+    direct_raw_preview;
+  let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
+  assert_contains "non-hash raw encoder is ready"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
+  assert_contains "non-hash raw encoder validates payloads"
+    {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
+  assert_contains_all "non-hash raw encoder carries opcode"
+    [
+      {|"encoderOpcode": "encode.expr.slice"|};
+      {|"encoderOpcode": "encode.expr.bytes-concat"|};
+      {|"encoderOpcode": "encode.expr.conditional"|};
+      {|"encoderOpcode": "encode.expr.unary-op"|};
+      {|"encoderOpcode": "encode.expr.binary-op"|};
+      {|"encoderOpcode": "encode.expr.map-lookup"|};
+      {|"encoderOpcode": "encode.expr.data-constr-call"|};
+    ]
+    direct_raw_encoder;
+  let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
+  assert_contains "non-hash raw text is ready"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
+  assert_contains "non-hash raw text supports opcodes"
+    {|"supportedTextOpcodes": true|} direct_raw_text;
+  assert_contains_all "non-hash raw text carries opcode"
+    [
+      "encode.expr.slice";
+      "encode.expr.bytes-concat";
+      "encode.expr.conditional";
+      "encode.expr.unary-op";
+      "encode.expr.binary-op";
+      "encode.expr.map-lookup";
+      "encode.expr.data-constr-call";
+    ]
+    direct_raw_text;
+  let raw_text_files = Cabol_midnight.Direct_zkir_raw_text.candidate_files ir in
+  let raw_text_maps =
+    Cabol_midnight.Direct_zkir_raw_text.candidate_map_files ir
+  in
+  let raw_text_path, raw_text_content =
+    match raw_text_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one raw text sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/raw-text/non_hash_ops.zkir.candidate"
+    raw_text_path;
+  assert_contains_all "non-hash raw text sidecar carries opcode"
+    [
+      "encode.expr.slice";
+      "encode.expr.bytes-concat";
+      "encode.expr.conditional";
+      "encode.expr.unary-op";
+      "encode.expr.binary-op";
+      "encode.expr.map-lookup";
+      "encode.expr.data-constr-call";
+    ]
+    raw_text_content;
+  let _raw_text_map_path, raw_text_map_content =
+    match raw_text_maps with
+    | [ (_circuit, path, content) ] ->
+        assert_equal
+          "direct-zkir/raw-text/non_hash_ops.zkir.candidate.map.json"
+          path;
+        (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one raw text map sidecar, got %d"
+             (List.length rows))
+  in
+  assert_contains "non-hash raw text map records mappings"
+    {|"lineMappings": [|} raw_text_map_content;
+  assert_contains_all "non-hash raw text map carries payload summaries"
+    [
+      "slice width=2 offset=1";
+      "bytes-concat(";
+      "if ";
+      "! ";
+      " + ";
+      "map-lookup map=";
+      "data_constr_tag(";
+    ]
+    raw_text_map_content;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "non-hash raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "non-hash raw artifact validates source maps"
+    {|"sourceRawTextCandidateLineMappingsPresent": true|}
+    direct_raw_artifact;
+  let artifact_files =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
+  in
+  let artifact_maps =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_map_files ir
+  in
+  let artifact_path, artifact_content =
+    match artifact_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one raw artifact sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/raw-artifact/non_hash_ops.zkir.experimental"
+    artifact_path;
+  assert_equal raw_text_content artifact_content;
+  let _artifact_map_path, artifact_map_content =
+    match artifact_maps with
+    | [ (_circuit, path, content) ] ->
+        assert_equal
+          "direct-zkir/raw-artifact/non_hash_ops.zkir.experimental.map.json"
+          path;
+        (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one raw artifact map sidecar, got %d"
+             (List.length rows))
+  in
+  assert_contains "non-hash raw artifact map records mappings"
+    {|"lineMappings": [|} artifact_map_content;
+  assert_contains "non-hash raw artifact map carries source map digest"
+    (Digest.string raw_text_map_content |> Digest.to_hex)
+    artifact_map_content;
+  assert_contains_all "non-hash raw artifact sidecar carries opcode"
+    [
+      "encode.expr.slice";
+      "encode.expr.bytes-concat";
+      "encode.expr.conditional";
+      "encode.expr.unary-op";
+      "encode.expr.binary-op";
+      "encode.expr.map-lookup";
+      "encode.expr.data-constr-call";
+    ]
+    artifact_content;
+  assert_contains_all "non-hash raw artifact map carries payload summaries"
+    [
+      "slice width=2 offset=1";
+      "bytes-concat(";
+      "if ";
+      "! ";
+      " + ";
+      "map-lookup map=";
+      "data_constr_tag(";
+    ]
+    artifact_map_content
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -14836,6 +15140,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_data_constr_call_expression;
          "direct zkir plan structures map lookup expression"
          >:: test_midnight_direct_plan_structures_map_lookup_expression;
+         "direct zkir raw artifact covers non-hash expression opcodes"
+         >:: test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

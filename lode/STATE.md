@@ -918,6 +918,13 @@ ready. It keeps
 `officialZkir: false` and `rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather
 than to claim Compact/Midnight `.zkir` compatibility.
+Regression coverage now drives the non-hash pure expression opcode
+families supported by this path -- bounded byte slices,
+`Bytes[...]` concatenation, finite conditionals, unary boolean
+negation, binary operators, map lookups, and deterministic
+`data_constr_*` calls -- through wire-program validation,
+encoder-input payload validation, raw preview, raw encoder, raw text
+candidate sidecars, and the final raw-artifact sidecar.
 CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /
