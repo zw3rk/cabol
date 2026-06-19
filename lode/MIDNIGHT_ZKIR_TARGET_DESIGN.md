@@ -1753,7 +1753,12 @@ wire program and strips the debug-heavy source draft instruction bodies
 down to an encoder-facing handoff: ordered wires, public-input /
 constant / working wire IDs, return wire IDs, normalized wire opcodes,
 input/output wire IDs, and expression/operation identity metadata.
+It also records top-level and per-circuit `encoderInputValidation`
+objects with `readyForRawEncoder`, `knownWireReferences`,
+`supportedWireOpcodes`, instruction/wire counts, `unknownWireReferences`,
+and `unsupportedWireOpcodes`.
 Only circuits whose wire validation reports `readyForEncoder: true`
+and whose encoder-input validation reports `readyForRawEncoder: true`
 appear in `encoderInputCircuits`; ineligible or validation-blocked
 circuits remain listed under `skippedCircuits` or `circuits` with their
 readiness state. This artifact is the intended input contract for a

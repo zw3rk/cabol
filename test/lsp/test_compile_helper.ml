@@ -149,6 +149,8 @@ let midnight_preview_compiles _ =
     assert_bool "ledger preview has no encoder-input circuit"
       (contains direct_zkir_encoder_input
          {|"status": "no-encoder-input-circuits"|});
+    assert_bool "ledger preview is not raw-encoder-ready"
+      (contains direct_zkir_encoder_input {|"readyForRawEncoder": false|});
     assert_bool "encoder input does not claim official ZKIR"
       (contains direct_zkir_encoder_input {|"officialZkir": false|});
     assert_bool "direct comparison has expected format"
@@ -340,6 +342,16 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"encoderInputCircuits": [ "commit" ]|});
     assert_bool "encoder input is encoder-ready"
       (contains direct_zkir_encoder_input {|"readyForEncoder": true|});
+    assert_bool "encoder input is raw-encoder-ready"
+      (contains direct_zkir_encoder_input {|"readyForRawEncoder": true|});
+    assert_bool "encoder input validates known wires"
+      (contains direct_zkir_encoder_input {|"knownWireReferences": true|});
+    assert_bool "encoder input validates supported opcodes"
+      (contains direct_zkir_encoder_input {|"supportedWireOpcodes": true|});
+    assert_bool "encoder input records no unknown wires"
+      (contains direct_zkir_encoder_input {|"unknownWireReferences": []|});
+    assert_bool "encoder input records no unsupported opcodes"
+      (contains direct_zkir_encoder_input {|"unsupportedWireOpcodes": []|});
     assert_bool "encoder input links source wire program"
       (contains direct_zkir_encoder_input
          {|"sourceWireProgram": "contract.direct-zkir-wire-program.json"|});

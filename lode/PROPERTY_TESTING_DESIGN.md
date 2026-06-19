@@ -572,7 +572,8 @@ Every failing property should print enough information to reproduce it:
   handoff with ordered wires, public-input / constant / working wire
   IDs, return wire IDs, normalized wire opcodes, input/output wire IDs,
   and expression/operation identity metadata for encoder-ready circuits,
-  plus `officialZkir: false` and `rawZkirEmitted: false`, the
+  plus `encoderInputValidation`, `readyForRawEncoder`,
+  `officialZkir: false`, and `rawZkirEmitted: false`, the
   `contract.direct-zkir-comparison.json` reference-comparison handoff
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, including

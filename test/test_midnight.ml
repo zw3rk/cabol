@@ -496,6 +496,8 @@ let test_midnight_artifacts_are_written _ =
     {|"format": "cabol-direct-zkir-encoder-input"|} direct_encoder_input;
   assert_contains "direct encoder input records no eligible bulletin circuits"
     {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "direct encoder input is not raw-encoder-ready without circuits"
+    {|"readyForRawEncoder": false|} direct_encoder_input;
   assert_contains "direct encoder input does not claim official zkir"
     {|"officialZkir": false|} direct_encoder_input;
   assert_contains "direct encoder input skips bulletin circuits"
@@ -882,6 +884,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"encoderInputCircuits": [ "commit" ]|} direct_encoder_input;
   assert_contains "direct encoder input is encoder-ready"
     {|"readyForEncoder": true|} direct_encoder_input;
+  assert_contains "direct encoder input is raw-encoder-ready"
+    {|"readyForRawEncoder": true|} direct_encoder_input;
+  assert_contains "direct encoder input records validation"
+    {|"encoderInputValidation": {|} direct_encoder_input;
+  assert_contains "direct encoder input validates known wires"
+    {|"knownWireReferences": true|} direct_encoder_input;
+  assert_contains "direct encoder input validates supported opcodes"
+    {|"supportedWireOpcodes": true|} direct_encoder_input;
+  assert_contains "direct encoder input records no unknown wires"
+    {|"unknownWireReferences": []|} direct_encoder_input;
+  assert_contains "direct encoder input records no unsupported opcodes"
+    {|"unsupportedWireOpcodes": []|} direct_encoder_input;
   assert_contains "direct encoder input links source wire program"
     {|"sourceWireProgram": "contract.direct-zkir-wire-program.json"|}
     direct_encoder_input;

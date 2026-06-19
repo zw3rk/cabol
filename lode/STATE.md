@@ -735,9 +735,12 @@ handoff derived from the validated internal wire program. It strips
 source draft instruction bodies and keeps ordered wires, public-input /
 constant / working wire IDs, return wire IDs, normalized wire opcodes,
 input/output wire IDs, and expression/operation identity metadata.
-Ready circuits appear in `encoderInputCircuits`; the artifact remains
-non-official and keeps `officialZkir: false` and
-`rawZkirEmitted: false`.
+It also records top-level and per-circuit `encoderInputValidation`
+objects with `readyForRawEncoder`, known-wire and supported-opcode
+booleans, instruction/wire counts, and explicit unknown-wire /
+unsupported-opcode lists. Ready circuits appear in
+`encoderInputCircuits`; the artifact remains non-official and keeps
+`officialZkir: false` and `rawZkirEmitted: false`.
 CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /

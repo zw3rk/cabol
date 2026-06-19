@@ -14,6 +14,10 @@ let assoc_bool name json =
 let assoc_list name json =
   match assoc name json with Some (`List values) -> values | _ -> []
 
+let assoc_string_list name json =
+  assoc_list name json
+  |> List.filter_map (function `String value -> Some value | _ -> None)
+
 let opt_string_field name = function
   | None -> []
   | Some value -> [ (name, `String value) ]
@@ -24,6 +28,101 @@ let opt_json_field name = function
 
 let wire_ids rows =
   rows |> List.filter_map (fun row -> assoc_string "wireId" row)
+
+let supported_wire_opcode = function
+  | "wire.assign"
+  | "wire.branch"
+  | "wire.return"
+  | "wire.return-unit"
+  | "wire.expr.reference"
+  | "wire.expr.persistent-hash"
+  | "wire.expr.map-lookup"
+  | "wire.expr.data-constr-call"
+  | "wire.expr.unary-op"
+  | "wire.expr.conditional"
+  | "wire.expr.slice"
+  | "wire.expr.bytes-concat"
+  | "wire.expr.binary-op"
+  | "wire.expr.boolean-literal"
+  | "wire.expr.bytes-literal"
+  | "wire.expr.pad-bytes-literal"
+  | "wire.expr.uint-literal" ->
+      true
+  | _ -> false
+
+let known_wire_table wire_table =
+  let known = Hashtbl.create 32 in
+  wire_table
+  |> List.iter (fun wire ->
+         match assoc_string "wireId" wire with
+         | Some wire_id -> Hashtbl.replace known wire_id ()
+         | None -> ());
+  known
+
+let unknown_wire_rows known instructions =
+  instructions
+  |> List.concat_map (fun instr ->
+         let instruction_id =
+           Option.value (assoc_string "sourceInstructionId" instr)
+             ~default:"<unknown>"
+         in
+         [ ("inputWireIds", assoc_string_list "inputWireIds" instr);
+           ("outputWireIds", assoc_string_list "outputWireIds" instr) ]
+         |> List.concat_map (fun (field_name, wire_ids) ->
+                wire_ids
+                |> List.filter_map (fun wire_id ->
+                       if Hashtbl.mem known wire_id then None
+                       else
+                         Some
+                           (`Assoc
+                             [
+                               ("instructionId", `String instruction_id);
+                               ("field", `String field_name);
+                               ("wireId", `String wire_id);
+                             ]))))
+
+let unsupported_opcode_rows instructions =
+  instructions
+  |> List.filter_map (fun instr ->
+         match assoc_string "wireOpcode" instr with
+         | Some opcode when supported_wire_opcode opcode -> None
+         | Some opcode ->
+             Some
+               (`Assoc
+                 [
+                   ( "instructionId",
+                     `String
+                       (Option.value
+                          (assoc_string "sourceInstructionId" instr)
+                          ~default:"<unknown>") );
+                   ("wireOpcode", `String opcode);
+                 ])
+         | None ->
+             Some
+               (`Assoc
+                 [
+                   ( "instructionId",
+                     `String
+                       (Option.value
+                          (assoc_string "sourceInstructionId" instr)
+                          ~default:"<unknown>") );
+                   ("wireOpcode", `Null);
+                 ]))
+
+let encoder_input_validation_json wire_table instructions =
+  let unknown_wires = unknown_wire_rows (known_wire_table wire_table) instructions in
+  let unsupported_opcodes = unsupported_opcode_rows instructions in
+  `Assoc
+    [
+      ( "readyForRawEncoder",
+        `Bool (unknown_wires = [] && unsupported_opcodes = []) );
+      ("knownWireReferences", `Bool (unknown_wires = []));
+      ("supportedWireOpcodes", `Bool (unsupported_opcodes = []));
+      ("wireCount", `Int (List.length wire_table));
+      ("instructionCount", `Int (List.length instructions));
+      ("unknownWireReferences", `List unknown_wires);
+      ("unsupportedWireOpcodes", `List unsupported_opcodes);
+    ]
 
 let normalized_wire_json wire =
   `Assoc
@@ -79,6 +178,9 @@ let encoder_circuit_json circuit =
   let expression_program = assoc_list "expressionProgram" circuit in
   let operation_program = assoc_list "operationProgram" circuit in
   let instructions = expression_program @ operation_program in
+  let encoder_input_validation =
+    encoder_input_validation_json wire_table instructions
+  in
   `Assoc
     [
       ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
@@ -92,6 +194,7 @@ let encoder_circuit_json circuit =
       );
       ( "wireValidation",
         Option.value (assoc "wireValidation" circuit) ~default:`Null );
+      ("encoderInputValidation", encoder_input_validation);
       ("publicInputWireIds", string_list_json (wire_ids public_input_wires));
       ("constantWireIds", string_list_json (wire_ids constant_wires));
       ("workingWireIds", string_list_json (wire_ids working_wires));
@@ -104,14 +207,47 @@ let encoder_circuit_json circuit =
         `List (List.map normalized_instruction_json instructions) );
     ]
 
+let encoder_input_validation_ready = function
+  | `Assoc fields -> (
+      match List.assoc_opt "encoderInputValidation" fields with
+      | Some (`Assoc validation_fields) -> (
+          match List.assoc_opt "readyForRawEncoder" validation_fields with
+          | Some (`Bool value) -> value
+          | _ -> false)
+      | _ -> false)
+  | _ -> false
+
 let top_level_status circuit_rows =
   if circuit_rows = [] then "no-encoder-input-circuits"
-  else if List.for_all encoder_ready circuit_rows then "encoder-input-ready"
-  else "blocked-by-wire-validation"
+  else if
+    List.for_all
+      (fun row -> encoder_ready row && encoder_input_validation_ready row)
+      circuit_rows
+  then "encoder-input-ready"
+  else "blocked-by-encoder-input-validation"
+
+let top_level_validation circuit_rows =
+  let ready_for_raw_encoder =
+    circuit_rows <> []
+    && List.for_all encoder_ready circuit_rows
+    && List.for_all encoder_input_validation_ready circuit_rows
+  in
+  `Assoc
+    [
+      ("readyForRawEncoder", `Bool ready_for_raw_encoder);
+      ("validatedCircuitCount", `Int (List.length circuit_rows));
+      ( "blockedCircuitCount",
+        `Int
+          (List.length
+             (List.filter
+                (fun row ->
+                  not (encoder_ready row && encoder_input_validation_ready row))
+                circuit_rows)) );
+    ]
 
 let ready_circuit_names circuit_rows =
   circuit_rows
-  |> List.filter encoder_ready
+  |> List.filter (fun row -> encoder_ready row && encoder_input_validation_ready row)
   |> List.filter_map (assoc_string "compactName")
 
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
@@ -124,6 +260,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     assoc_list "circuits" wire_program |> List.map encoder_circuit_json
   in
   let status = top_level_status circuit_rows in
+  let encoder_input_validation = top_level_validation circuit_rows in
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-encoder-input");
@@ -134,6 +271,16 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("emitterScope", `String "pure-deterministic-circuit");
       ( "readyForEncoder",
         `Bool (circuit_rows <> [] && List.for_all encoder_ready circuit_rows) );
+      ("encoderInputValidation", encoder_input_validation);
+      ( "readyForRawEncoder",
+        Option.value
+          (match encoder_input_validation with
+          | `Assoc fields -> (
+              match List.assoc_opt "readyForRawEncoder" fields with
+              | Some (`Bool value) -> Some (`Bool value)
+              | _ -> None)
+          | _ -> None)
+          ~default:(`Bool false) );
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("sourcePlan", `String source_plan);
