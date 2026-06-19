@@ -736,6 +736,14 @@ let map_lookup_expression compact_name key_expr =
     (Printf.sprintf "%s(%s)" compact_name key_expr.source)
     (Printf.sprintf "%s.lookup(%s)" compact_name key_expr.compact)
 
+let target_allows_dynamic_source declarations = function
+  | OpArrayAccess (name, _) -> (
+      match find_decl declarations name with
+      | Some { map_of = Some _; _ } -> true
+      | _ -> false)
+  | OpQualifiedArray _ -> false
+  | _ -> true
+
 let rec compact_of_arithmetic_expr declarations = function
   | AEOperand op -> compact_of_operand declarations op
   | AEBinary (left, op, right) ->
@@ -6886,6 +6894,14 @@ and guarded_map_key_expression ?(allow_dynamic = true) env declarations loc
       }
   | _ -> key_read
 
+let map_value_expression declarations source_read (map_decl : map_decl) source =
+  match (source_read.guards, source_read.diagnostics) with
+  | [], [] ->
+      expression_of_operand_with_type declarations
+        (compact_type_of_map_type map_decl.value_type)
+        source
+  | _ -> source_read.expr
+
 let rec guarded_arithmetic_expression env declarations arith =
   match static_integer_of_arithmetic_now env declarations arith with
   | Some n -> guarded (expression (Cabol_common.Ast_pp.show_arithmetic_expr arith.node) (string_of_int n))
@@ -7374,11 +7390,7 @@ let lower_static_occurs_arithmetic_update env declarations loc table_name indice
 
 let lower_assignment env declarations loc source target disclosure =
   let target_decl = decl_of_operand declarations target in
-  let allow_dynamic_source =
-    match target with
-    | OpArrayAccess _ | OpQualifiedArray _ -> false
-    | _ -> true
-  in
+  let allow_dynamic_source = target_allows_dynamic_source declarations target in
   let source_expr =
     guarded_operand_expression ~allow_dynamic:allow_dynamic_source env
       declarations loc source
@@ -7410,15 +7422,15 @@ let lower_assignment env declarations loc source target disclosure =
           if diagnostics @ key_read.diagnostics <> [] then
             ([], diagnostics @ key_read.diagnostics)
           else
-            ( key_read.guards
+            ( source_expr.guards
+              @ key_read.guards
               @ [
                 MapInsert
                   {
                     map_name = compact_name;
                     key = key_read.expr;
                     value =
-                      expression_of_operand_with_type declarations
-                        (compact_type_of_map_type map_decl.value_type)
+                      map_value_expression declarations source_expr map_decl
                         source;
                     disclosure;
                     loc;
@@ -10399,9 +10411,7 @@ let lower_arithmetic_update env declarations loc operator
     (source_operand : operand node) target disclosure =
   let target_decl = decl_of_operand declarations target in
   let target_expr = expression_of_operand declarations target in
-  let allow_dynamic_source =
-    match target with OpArrayAccess _ | OpQualifiedArray _ -> false | _ -> true
-  in
+  let allow_dynamic_source = target_allows_dynamic_source declarations target in
   let source_expr =
     guarded_operand_expression ~allow_dynamic:allow_dynamic_source env
       declarations source_operand.loc source_operand.node
@@ -10466,7 +10476,8 @@ let lower_arithmetic_update env declarations loc operator
                     (Printf.sprintf "(%s %s %s)" target_expr.compact operator
                        source_expr.expr.compact)
                 in
-                ( key_read.guards
+                ( source_expr.guards
+                  @ key_read.guards
                   @ [
                       MapInsert
                         {

@@ -1009,8 +1009,8 @@ Required IR concepts:
 - explicit `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE` map writes as
   Compact `map.insert(disclose(KEY), disclose(source))`, with
   diagnostics for missing disclosure and key/value type mismatches, and
-  materialized local `OCCURS` key operands lowered through guarded
-  finite selection;
+  materialized local `OCCURS` key/value-source operands lowered through
+  guarded finite selection;
 - `EVALUATE` / `WHEN` value, range, and condition branches;
 - simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
   missing-target and cycle diagnostics;
@@ -1464,8 +1464,8 @@ Backend tests:
 - `MAP-OF BYTESTRING TO INTEGER` ledger declarations render as
   `Map<Bytes<32>, Uint<64>>`, `MAP-NAME(KEY)` source operands render as
   `.lookup(KEY)`, bad key types report `MIDNIGHT-MAP-001`,
-  materialized local `OCCURS` key operands render through guarded finite
-  selection without raw Compact array access, and
+  materialized local `OCCURS` key and map-write source operands render
+  through guarded finite selection without raw Compact array access, and
   `MOVE VALUE TO MAP-NAME(KEY) WITH DISCLOSURE` renders as
   `.insert(disclose(KEY), disclose(VALUE))`;
 - map writes without disclosure report `MIDNIGHT-DISCLOSURE-001`,
@@ -1473,8 +1473,8 @@ Backend tests:
   `ADD/SUBTRACT ... WITH DISCLOSURE` over `MAP-OF ... TO INTEGER`
   renders as read-modify-write `.insert(disclose(KEY),
   disclose((MAP.lookup(KEY) +/- SOURCE)))`, including materialized local
-  `OCCURS` key operands without raw Compact array access, and bare or
-  non-INTEGER map arithmetic reports `MIDNIGHT-MAP-002`;
+  `OCCURS` key/source operands without raw Compact array access, and
+  bare or non-INTEGER map arithmetic reports `MIDNIGHT-MAP-002`;
 - `MAP-OF` outside `LEDGER-STORAGE` reports `MIDNIGHT-MAP-003` until
   CABOL specifies local/default map values and map-typed entry-point or
   witness ABI semantics for Midnight;

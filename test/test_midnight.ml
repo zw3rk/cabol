@@ -657,6 +657,54 @@ END CONTRACT MAP-ASSIGNMENT-OCCURS-KEY.
   assert_not_contains "map insert OCCURS key avoids raw array access" "keys["
     compact
 
+let test_midnight_map_assignment_occurs_source_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ASSIGNMENT-OCCURS-SOURCE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+   05 INPUT-VALUE PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY INPUT-VALUE POS.
+    MOVE INPUT-VALUE TO NUMS(2).
+    MOVE NUMS(POS) TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ASSIGNMENT-OCCURS-SOURCE.
+|}
+  in
+  let program =
+    parse_source ~filename:"map_assignment_occurs_source.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "MAP assignment OCCURS source should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "map insert OCCURS source has range guard"
+    "if ((pos < 1 || pos > 3)) {" compact;
+  assert_contains "map insert OCCURS source uses materialized value"
+    "pos == 2 ? input_value" compact;
+  assert_contains "map insert uses guarded value expression"
+    "balances.insert(disclose(account_key), disclose((pos == 1 ?" compact;
+  assert_not_contains "map insert OCCURS source avoids raw array access" "nums["
+    compact
+
 let test_midnight_map_assignment_requires_disclosure _ =
   let source =
     {|
@@ -832,6 +880,52 @@ END CONTRACT MAP-ADD-OCCURS-KEY.
   assert_contains "map add uses guarded key expression"
     "balances.lookup((pos == 1 ?" compact;
   assert_not_contains "map add OCCURS key avoids raw array access" "keys["
+    compact
+
+let test_midnight_map_add_occurs_source_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ADD-OCCURS-SOURCE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+   05 INPUT-VALUE PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY INPUT-VALUE POS.
+    MOVE INPUT-VALUE TO NUMS(2).
+    ADD NUMS(POS) TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ADD-OCCURS-SOURCE.
+|}
+  in
+  let program = parse_source ~filename:"map_add_occurs_source.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "MAP ADD OCCURS source should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "map add OCCURS source has range guard"
+    "if ((pos < 1 || pos > 3)) {" compact;
+  assert_contains "map add OCCURS source uses materialized value"
+    "pos == 2 ? input_value" compact;
+  assert_contains "map add uses guarded source expression"
+    "balances.lookup(account_key) + (pos == 1 ?" compact;
+  assert_not_contains "map add OCCURS source avoids raw array access" "nums["
     compact
 
 let test_midnight_map_subtract_with_disclosure_lowers _ =
@@ -11002,6 +11096,8 @@ let suite =
          >:: test_midnight_map_element_assignment_lowers;
          "map assignment occurs key lowers"
          >:: test_midnight_map_assignment_occurs_key_lowers;
+         "map assignment occurs source lowers"
+         >:: test_midnight_map_assignment_occurs_source_lowers;
          "map assignment requires disclosure"
          >:: test_midnight_map_assignment_requires_disclosure;
          "map assignment value type is diagnostic"
@@ -11012,6 +11108,8 @@ let suite =
          >:: test_midnight_map_add_with_disclosure_lowers;
          "map add occurs key lowers"
          >:: test_midnight_map_add_occurs_key_lowers;
+         "map add occurs source lowers"
+         >:: test_midnight_map_add_occurs_source_lowers;
          "map subtract with disclosure lowers"
          >:: test_midnight_map_subtract_with_disclosure_lowers;
          "map arithmetic DATA value is diagnostic"

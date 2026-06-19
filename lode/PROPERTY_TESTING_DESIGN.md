@@ -361,12 +361,12 @@ The first generated subset should be deliberately small:
 - ledger `MAP-OF` lookup and `MOVE source TO MAP-NAME(KEY) WITH
   DISCLOSURE` writes for the BYTESTRING / INTEGER / DATA subset when
   key and value generators match the declared map types, including
-  map-key operands that read materialized local `OCCURS` tables through
-  guarded finite selection;
+  map-key and map-write source operands that read materialized local
+  `OCCURS` tables through guarded finite selection;
 - explicit `ADD source TO MAP-NAME(KEY) WITH DISCLOSURE` and
   `SUBTRACT source FROM MAP-NAME(KEY) WITH DISCLOSURE`
   read-modify-write updates for ledger maps whose value type is INTEGER,
-  including materialized local `OCCURS` map-key operands;
+  including materialized local `OCCURS` map-key/source operands;
 - explicit success or rejection.
 
 Excluded from the first generated subset:

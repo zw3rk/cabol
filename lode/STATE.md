@@ -6,8 +6,8 @@
 > UNSTRING including top-level bounded runtime POINTER starts plus
 > active-aware bounded dynamic UNSTRING WITH POINTER, dynamic IF/EVALUATE
 > branch-condition reads, dynamic-loop termination-condition reads, and
-> SET-source plus map-key reads from materialized local OCCURS tables,
-> and fixed-byte
+> SET-source plus map key/value-source reads from materialized local
+> OCCURS tables, and fixed-byte
 > INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -90,13 +90,14 @@ flow followed by explicit disclosure. Ledger `MAP-OF` declarations now
 lower to Compact `Map<K,V>` types for the conservative BYTESTRING
 (`Bytes<32>`), INTEGER (`Uint<64>`), and DATA (`Field`) mapping, and
 `MAP-NAME(KEY)` source operands lower to `map.lookup(key)` with key
-arity/type diagnostics. Map lookup, insert, and integer
-read-modify-write key operands may read materialized local `OCCURS`
-tables through range-checked finite selection, so they do not emit raw
-Compact array access. `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE`
-now lowers to Compact `map.insert(disclose(KEY), disclose(source))`
-when the key and value types match. Explicit integer map arithmetic
-updates, `ADD source TO MAP-NAME(KEY) WITH DISCLOSURE` and
+arity/type diagnostics. Map lookup keys, map insert key/value-source
+operands, and integer read-modify-write key/source operands may read
+materialized local `OCCURS` tables through range-checked finite
+selection, so they do not emit raw Compact array access.
+`MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE` now lowers to Compact
+`map.insert(disclose(KEY), disclose(source))` when the key and value
+types match. Explicit integer map arithmetic updates,
+`ADD source TO MAP-NAME(KEY) WITH DISCLOSURE` and
 `SUBTRACT source FROM MAP-NAME(KEY) WITH DISCLOSURE`, now lower as
 read-modify-write inserts using `map.lookup(KEY)` plus a disclosed
 inserted value. Bare map arithmetic without disclosure and arithmetic
