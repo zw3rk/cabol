@@ -1600,6 +1600,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawEncoderPayloadsComplete": true|} direct_comparison;
   assert_contains "direct comparison records raw text candidate readiness"
     {|"rawTextCandidateReady": true|} direct_comparison;
+  assert_contains "direct comparison verifies raw text candidate sidecar digest"
+    {|"rawTextCandidateSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison carries direct raw preview"
     {|"directRawPreview": {|} direct_comparison;
   assert_contains "direct comparison carries direct raw encoder"

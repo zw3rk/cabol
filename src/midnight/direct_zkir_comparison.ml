@@ -233,6 +233,20 @@ let raw_text_candidate_map_sidecar_status ~output_dir raw_text_candidate =
         (assoc_string "rawTextCandidateMapPath" json)
   | None -> None
 
+let opt_assoc_string name = function
+  | Some json -> assoc_string name json
+  | None -> None
+
+let json_or_null = function Some value -> `String value | None -> `Null
+
+let raw_text_candidate_sidecar_matches_digest raw_text_candidate sidecar =
+  match
+    ( opt_assoc_string "rawTextCandidateDigest" raw_text_candidate,
+      opt_assoc_string "contentDigest" sidecar )
+  with
+  | Some expected, Some actual -> String.equal expected actual
+  | _ -> false
+
 let reference_available = function
   | `Assoc fields -> (
       match List.assoc_opt "available" fields with
@@ -295,6 +309,16 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let raw_text_candidate_sidecar =
     raw_text_candidate_sidecar_status ~output_dir raw_text_candidate
   in
+  let raw_text_candidate_expected_digest =
+    opt_assoc_string "rawTextCandidateDigest" raw_text_candidate
+  in
+  let raw_text_candidate_sidecar_digest =
+    opt_assoc_string "contentDigest" raw_text_candidate_sidecar
+  in
+  let raw_text_candidate_sidecar_matches_digest =
+    raw_text_candidate_sidecar_matches_digest raw_text_candidate
+      raw_text_candidate_sidecar
+  in
   let raw_text_candidate_map_sidecar =
     raw_text_candidate_map_sidecar_status ~output_dir raw_text_candidate
   in
@@ -317,6 +341,12 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
        ("rawEncoderReady", `Bool raw_encoder_ready);
        ("rawEncoderPayloadsComplete", `Bool raw_encoder_payloads_complete);
        ("rawTextCandidateReady", `Bool raw_text_candidate_ready);
+       ( "rawTextCandidateExpectedDigest",
+         json_or_null raw_text_candidate_expected_digest );
+       ( "rawTextCandidateSidecarDigest",
+         json_or_null raw_text_candidate_sidecar_digest );
+       ( "rawTextCandidateSidecarMatchesDigest",
+         `Bool raw_text_candidate_sidecar_matches_digest );
        ( "comparisonState",
          `String
            (comparison_state ~eligible:true ~draft_ready ~wire_program_ready

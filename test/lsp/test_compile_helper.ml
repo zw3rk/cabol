@@ -834,6 +834,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"rawEncoderPayloadsComplete": true|});
     assert_bool "direct comparison records raw text candidate readiness"
       (contains direct_zkir_comparison {|"rawTextCandidateReady": true|});
+    assert_bool "direct comparison records missing sidecar digest match"
+      (contains direct_zkir_comparison
+         {|"rawTextCandidateSidecarMatchesDigest": false|});
     assert_bool "direct comparison carries direct raw preview"
       (contains direct_zkir_comparison {|"directRawPreview": {|});
     assert_bool "direct comparison carries direct raw encoder"
