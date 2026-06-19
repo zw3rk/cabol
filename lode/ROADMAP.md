@@ -3012,10 +3012,10 @@ dependencies.
   fixture now declares two outputs, one mint policy/token slot, and one
   output policy/token slot. Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 47,700 UPLC text
-  bytes, 595 manifest lines, and 91 manifest-counted builtins after the
+  recursiveUplc=False, recursiveListWalker=False` with 47,263 UPLC text
+  bytes, 590 manifest lines, and 91 manifest-counted builtins after the
   fused sub-bound script-count guard path and immediate bounded
-  output asset-sum reject guard path. The
+  minted-token / output asset-sum reject guard paths. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-09. A focused

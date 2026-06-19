@@ -136,9 +136,9 @@ use declared mint `Value` policy/token bounds, parallel to the existing
 input/output `Value` bounds. The fixture declares two outputs, one
 minted policy/token slot, and one output policy/token slot; regenerating
 `ctf-09-multisig-treasury-v3` at `-O 3` also fuses the immediate bounded
-output asset-sum reject guard and records
+minted-token and output asset-sum reject guards and records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 47,700 UPLC bytes, 595 UPLC lines, and
+recursiveListWalker=False` with 47,263 UPLC bytes, 590 UPLC lines, and
 91 manifest-counted builtins. The focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; the full
 strict gate and a focused `CabolBlaster.Prepared` gate time out in

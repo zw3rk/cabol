@@ -299,6 +299,25 @@ let integer_equals_literal_term actual expected =
       TVar is_equal,
       TPrimApp (PEq, [ actual; mk_value (VInt expected) ], k_eq) )
 
+let indexed_asset_value_lookup ctx txinfo_idx n policy_op name_op =
+  let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+  let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+  match txinfo_idx with
+  | idx when idx = Cabol_common.Plutus_v3.TxInfo.inputs ->
+      Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
+        ~policy_data_term ~name_data_term
+  | idx when idx = Cabol_common.Plutus_v3.TxInfo.outputs ->
+      Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
+        ~policy_data_term ~name_data_term
+  | _ ->
+      Error.raise (UnsupportedPattern "unsupported indexed asset value source")
+
+let mint_asset_value_lookup ctx policy_op name_op =
+  let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+  let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+  Transform_v3_helpers.mint_asset_value_lookup ctx
+    ~policy_data_term ~name_data_term
+
 let try_call_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
   match call_stmt.node, if_stmt.node with
   | CallStmt call,
@@ -459,6 +478,43 @@ let try_call_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
                       .bounded_sum_output_value_at_address_lookup
                       ctx ~address_data_term ~policy_data_term
                       ~name_data_term limit)
+            | _ -> None)
+       | _ -> None)
+  | MoveStmt
+      ( { node = OpFunctionCall (function_name, function_args); _ },
+        OpIdentifier result ),
+    IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
+      (match reject_stmt.node with
+       | RejectStmt reason when not (stmts_mention result rest_after) ->
+           let mk_guard asset_term expected =
+             let check =
+               Utils.with_stmt_loc call_stmt.loc (fun () ->
+                 integer_equals_literal_term asset_term expected)
+             in
+             let rest_term = rest_thunk () in
+             Some (TIf (check, rest_term, TError (reject_message reason)))
+           in
+           let guard_asset_value asset_term =
+             match exact_count_reject_value result condition with
+             | Some expected -> mk_guard asset_term expected
+             | None -> None
+           in
+           let function_name = String.uppercase_ascii function_name in
+           (match function_name, function_args with
+            | ("VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET"),
+              [OpInteger n; policy_op; name_op] ->
+                guard_asset_value
+                  (indexed_asset_value_lookup ctx
+                     Cabol_common.Plutus_v3.TxInfo.inputs n policy_op name_op)
+            | ("VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET"),
+              [OpInteger n; policy_op; name_op] ->
+                guard_asset_value
+                  (indexed_asset_value_lookup ctx
+                     Cabol_common.Plutus_v3.TxInfo.outputs n policy_op name_op)
+            | ("VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET"),
+              [policy_op; name_op] ->
+                guard_asset_value
+                  (mint_asset_value_lookup ctx policy_op name_op)
             | _ -> None)
        | _ -> None)
   | _ -> None

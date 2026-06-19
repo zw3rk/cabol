@@ -2258,6 +2258,184 @@ END CONTRACT test-bounded-indexed-asset-values.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_asset_value_function_reject_guards_fuse_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-asset-value-function-guards.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 MINT-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-MINT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-MINT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION VALUE-OF-MINT-ASSET(
+             CURRENT-POLICY-ID,
+             EXPECTED-ASSET-NAME OF MINT-REDEEMER)
+             TO WS-MINTED.
+        IF WS-MINTED IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad mint"
+        END-IF.
+        MOVE FUNCTION VALUE-OF-INPUT-ASSET(
+             0,
+             EXPECTED-POLICY-ID OF MINT-REDEEMER,
+             EXPECTED-ASSET-NAME OF MINT-REDEEMER)
+             TO WS-INPUT-ASSET.
+        IF WS-INPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad input"
+        END-IF.
+        MOVE FUNCTION VALUE-OF-OUTPUT-ASSET(
+             0,
+             EXPECTED-POLICY-ID OF MINT-REDEEMER,
+             EXPECTED-ASSET-NAME OF MINT-REDEEMER)
+             TO WS-OUTPUT-ASSET.
+        IF WS-OUTPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad output"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-asset-value-function-guards.
+|} in
+  match Parse.parse_string ~filename:"test_asset_value_function_guards.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded asset-value function guards should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      List.iter
+        (fun name ->
+          assert_equal
+            ~printer:string_of_int
+            ~msg:
+              (Printf.sprintf
+                 "fused asset-value function guard should not rebind %s"
+                 name)
+            1
+            (count_let_binding name cps.body))
+        [ "WS-MINTED"; "WS-INPUT-ASSET"; "WS-OUTPUT-ASSET" ];
+      assert_bool
+        "fused asset-value function guards should compare asset keys"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "fused asset-value function guards should compare amounts"
+        (contains_primop Cps_ast.PEq cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_asset_value_function_reject_guard_keeps_non_exact_guard_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-asset-value-function-non-exact-guard.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 MINT-CONTEXT.
+   05 SCR-MINT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-MINT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION VALUE-OF-MINT-ASSET(
+             CURRENT-POLICY-ID,
+             EXPECTED-ASSET-NAME OF MINT-REDEEMER)
+             TO WS-MINTED.
+        IF WS-MINTED < 1
+           REJECT BECAUSE "mint too small"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-asset-value-function-non-exact-guard.
+|} in
+  match Parse.parse_string
+          ~filename:"test_asset_value_function_non_exact_guard.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "non-exact asset-value guard should keep the MOVE binding"
+        (count_let_binding "WS-MINTED" cps.body > 1)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_asset_value_function_reject_guard_keeps_result_when_reused_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-asset-value-function-reused-guard.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-COPY PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 MINT-CONTEXT.
+   05 SCR-MINT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-MINT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION VALUE-OF-MINT-ASSET(
+             CURRENT-POLICY-ID,
+             EXPECTED-ASSET-NAME OF MINT-REDEEMER)
+             TO WS-MINTED.
+        IF WS-MINTED IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad mint"
+        END-IF.
+        COMPUTE WS-COPY = WS-MINTED.
+        ACCEPT.
+
+END CONTRACT test-asset-value-function-reused-guard.
+|} in
+  match Parse.parse_string
+          ~filename:"test_asset_value_function_reused_guard.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "reused asset-value result should keep the MOVE binding"
+        (count_let_binding "WS-MINTED" cps.body > 1)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_indexed_input_output_asset_values_without_bounds_keep_value_walkers_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -3451,6 +3629,12 @@ let suite =
       test_mint_asset_value_without_bounds_keeps_value_walkers_cps;
     "test_indexed_input_output_asset_values_use_bounded_maps_cps" >::
       test_indexed_input_output_asset_values_use_bounded_maps_cps;
+    "test_asset_value_function_reject_guards_fuse_cps" >::
+      test_asset_value_function_reject_guards_fuse_cps;
+    "test_asset_value_function_reject_guard_keeps_non_exact_guard_cps" >::
+      test_asset_value_function_reject_guard_keeps_non_exact_guard_cps;
+    "test_asset_value_function_reject_guard_keeps_result_when_reused_cps" >::
+      test_asset_value_function_reject_guard_keeps_result_when_reused_cps;
     "test_indexed_input_output_asset_values_without_bounds_keep_value_walkers_cps" >::
       test_indexed_input_output_asset_values_without_bounds_keep_value_walkers_cps;
     "test_value_of_input_asset_rejects_non_literal_index_cps" >::
