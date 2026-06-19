@@ -49,6 +49,8 @@ let wire_opcode_of_draft_opcode = function
   | "draft.branch" -> "wire.branch"
   | "draft.return-expression" -> "wire.return"
   | "draft.return-unit" -> "wire.return-unit"
+  | "draft.map-insert" -> "wire.map-insert"
+  | "draft.host-call" -> "wire.host-call"
   | "draft.reject" -> "wire.reject"
   | "draft.display" -> "wire.display"
   | "draft.expr.reference" -> "wire.expr.reference"
@@ -240,22 +242,33 @@ let skipped_ready_summary circuit =
     | None -> []
     | Some value -> assoc_list "unsupportedReasons" value
   in
+  let blocked_wire_program = circuit_wire_program_json circuit in
   `Assoc
     [
       ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
       ("compactName", Option.value (assoc "compactName" circuit) ~default:`Null);
       ("draftReady", Option.value (assoc "draftReady" circuit) ~default:`Null);
       ("reasons", `List reasons);
+      ("blockedWireProgramAvailable", `Bool true);
+      ("blockedWireProgram", blocked_wire_program);
     ]
 
 let skipped_circuit_summary skipped =
+  let blocked_draft =
+    match assoc "blockedDraft" skipped with
+    | Some (`Assoc _ as draft) -> Some draft
+    | _ -> None
+  in
   `Assoc
-    [
-      ("sourceName", Option.value (assoc "sourceName" skipped) ~default:`Null);
-      ("compactName", Option.value (assoc "compactName" skipped) ~default:`Null);
-      ("draftReady", `Bool false);
-      ("reasons", `List (assoc_list "reasons" skipped));
-    ]
+    ([
+       ("sourceName", Option.value (assoc "sourceName" skipped) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" skipped) ~default:`Null);
+       ("draftReady", `Bool false);
+       ("reasons", `List (assoc_list "reasons" skipped));
+       ("blockedWireProgramAvailable", `Bool (blocked_draft <> None));
+     ]
+    @ opt_json_field "blockedWireProgram"
+        (Option.map circuit_wire_program_json blocked_draft))
 
 let circuit_ready_for_encoder = function
   | `Assoc fields -> (

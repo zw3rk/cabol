@@ -59,6 +59,8 @@ let opcode_for_operation = function
   | "if" -> "draft.branch"
   | "return" -> "draft.return-expression"
   | "return-unit" -> "draft.return-unit"
+  | "map-insert" -> "draft.map-insert"
+  | "host-call" -> "draft.host-call"
   | "reject" -> "draft.reject"
   | "display" -> "draft.display"
   | op -> "draft.unsupported." ^ op
@@ -376,6 +378,7 @@ let instruction_json value_lookup wire_lookup idx op =
             (Option.map (value_ref_json value_lookup) (assoc_string "target" op))
         @ opt_string_field "targetType" (assoc_string "targetType" op)
         @ opt_string_field "expressionId" (first_string expression_reads)
+        @ opt_json_field "disclosure" (assoc "disclosure" op)
     | "if" ->
         opt_string_field "conditionExpressionId" (first_string expression_reads)
         @ [
@@ -394,6 +397,7 @@ let instruction_json value_lookup wire_lookup idx op =
         @ opt_string_field "keyExpressionId" (assoc_string "keyExpressionId" op)
         @ opt_string_field "valueExpressionId"
             (assoc_string "valueExpressionId" op)
+        @ opt_json_field "disclosure" (assoc "disclosure" op)
     | "host-call" ->
         opt_string_field "target" (assoc_string "target" op)
         @ opt_string_field "compactTarget" (assoc_string "compactTarget" op)

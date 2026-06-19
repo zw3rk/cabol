@@ -66,6 +66,8 @@ let supported_preview_opcode = function
   | "branch"
   | "return"
   | "return-unit"
+  | "map-insert"
+  | "host-call"
   | "reject"
   | "display" ->
       true

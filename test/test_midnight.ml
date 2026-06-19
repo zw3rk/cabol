@@ -563,7 +563,7 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "direct draft marks blocked circuit not ready"
     {|"draftReady": false|} direct_draft;
   assert_contains "direct draft records blocked host call opcode"
-    {|"opcode": "draft.unsupported.host-call"|} direct_draft;
+    {|"opcode": "draft.host-call"|} direct_draft;
   assert_contains "direct draft records blocked host call target"
     {|"compactTarget": "get_local_witness"|} direct_draft;
   assert_contains "direct draft records direct reject opcode in blocked draft"
@@ -585,6 +585,14 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_wire_program;
   assert_contains "direct wire program skips bulletin circuits"
     {|"skippedCircuits": [|} direct_wire_program;
+  assert_contains "direct wire program records blocked availability"
+    {|"blockedWireProgramAvailable": true|} direct_wire_program;
+  assert_contains "direct wire program carries blocked program"
+    {|"blockedWireProgram": {|} direct_wire_program;
+  assert_contains "direct wire program carries typed blocked host calls"
+    {|"wireOpcode": "wire.host-call"|} direct_wire_program;
+  assert_contains "direct wire program carries typed blocked disclosure assigns"
+    {|"wireOpcode": "wire.assign"|} direct_wire_program;
   let direct_encoder_input =
     read_file (Filename.concat dir "contract.direct-zkir-encoder-input.json")
   in
@@ -747,10 +755,16 @@ let test_midnight_artifacts_are_written _ =
     {|"directBoundary": {|} direct_comparison;
   assert_contains "direct comparison records blocked draft availability"
     {|"blockedDraftAvailable": true|} direct_comparison;
+  assert_contains "direct comparison records blocked wire availability"
+    {|"blockedWireProgramAvailable": true|} direct_comparison;
+  assert_contains "direct comparison carries blocked wire program"
+    {|"directWireProgram": {|} direct_comparison;
   assert_contains "direct comparison records blocked readiness"
     {|"allOperationsSupported": false|} direct_comparison;
   assert_contains "direct comparison carries blocked draft instructions"
-    {|"opcode": "draft.unsupported.host-call"|} direct_comparison;
+    {|"opcode": "draft.host-call"|} direct_comparison;
+  assert_contains "direct comparison carries blocked wire instructions"
+    {|"wireOpcode": "wire.host-call"|} direct_comparison;
   assert_contains "direct comparison carries managed reference policy"
     {|"referenceArtifactPolicy":|} direct_comparison;
   assert_contains_content_digest "manifest records direct plan digest"
@@ -819,6 +833,50 @@ let test_midnight_manifest_records_map_boundary_metadata _ =
     {|"compactType": "Uint<64>"|} manifest;
   assert_contains "manifest records unsigned map value minimum"
     {|"minimumInteger": 0|} manifest
+
+let test_midnight_direct_wire_program_records_blocked_map_insert _ =
+  let program = parse_map_abi_program () in
+  let dir = make_temp_dir "cabol_midnight_map_direct_wire" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "map direct-wire compile should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let direct_plan =
+    read_file (Filename.concat dir "contract.direct-zkir-plan.json")
+  in
+  assert_contains "direct plan records map operation reason"
+    {|"map-operation"|} direct_plan;
+  assert_contains "direct plan records blocked map insert"
+    {|"op": "map-insert"|} direct_plan;
+  let direct_draft =
+    read_file (Filename.concat dir "contract.direct-zkir-draft.json")
+  in
+  assert_contains "direct draft records typed map-insert opcode"
+    {|"opcode": "draft.map-insert"|} direct_draft;
+  assert_contains "direct draft records map insert name"
+    {|"mapName": "balances"|} direct_draft;
+  assert_not_contains "direct draft does not use unsupported map-insert opcode"
+    {|"opcode": "draft.unsupported.map-insert"|} direct_draft;
+  let direct_wire_program =
+    read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
+  in
+  assert_contains "direct wire program records blocked map wire availability"
+    {|"blockedWireProgramAvailable": true|} direct_wire_program;
+  assert_contains "direct wire program carries blocked map wire program"
+    {|"blockedWireProgram": {|} direct_wire_program;
+  assert_contains "direct wire program records typed map-insert wire opcode"
+    {|"wireOpcode": "wire.map-insert"|} direct_wire_program;
+  assert_not_contains "direct wire program does not mark map insert unsupported"
+    {|"wireOpcode": "wire.unsupported:draft.map-insert"|} direct_wire_program;
+  let direct_comparison =
+    read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
+  in
+  assert_contains "direct comparison carries blocked map wire program"
+    {|"directWireProgram": {|} direct_comparison;
+  assert_contains "direct comparison records typed map-insert wire opcode"
+    {|"wireOpcode": "wire.map-insert"|} direct_comparison
 
 let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   let program = parse_pure_hash_commitment () in
@@ -15785,6 +15843,8 @@ let suite =
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "manifest records map boundary metadata"
          >:: test_midnight_manifest_records_map_boundary_metadata;
+         "direct wire program records blocked map insert"
+         >:: test_midnight_direct_wire_program_records_blocked_map_insert;
          "manifest records pure direct zkir eligibility"
          >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
          "direct zkir plan structures binary nodes"

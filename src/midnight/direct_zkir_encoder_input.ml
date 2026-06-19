@@ -43,11 +43,27 @@ let unique_strings values =
            true))
 
 let required_payload_fields = function
-  | "wire.assign" -> [ "target"; "targetType"; "expressionId" ]
+  | "wire.assign" -> [ "target"; "targetType"; "expressionId"; "disclosure" ]
   | "wire.branch" ->
       [ "conditionExpressionId"; "thenOperationIds"; "elseOperationIds" ]
   | "wire.return" -> [ "expressionId"; "returnType" ]
   | "wire.return-unit" -> [ "returnType" ]
+  | "wire.map-insert" ->
+      [
+        "mapName";
+        "mapValueType";
+        "keyExpressionId";
+        "valueExpressionId";
+        "disclosure";
+      ]
+  | "wire.host-call" ->
+      [
+        "target";
+        "compactTarget";
+        "argumentExpressionIds";
+        "argumentTypes";
+        "returning";
+      ]
   | "wire.reject" -> [ "code"; "reason" ]
   | "wire.display" -> [ "messageExpressionId" ]
   | "wire.expr.reference" -> [ "sourceValue"; "sourceValueWireId" ]
@@ -169,6 +185,8 @@ let supported_wire_opcode = function
   | "wire.branch"
   | "wire.return"
   | "wire.return-unit"
+  | "wire.map-insert"
+  | "wire.host-call"
   | "wire.reject"
   | "wire.display"
   | "wire.expr.reference"

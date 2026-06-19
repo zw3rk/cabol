@@ -654,10 +654,12 @@ Every failing property should print enough information to reproduce it:
   wires, per-instruction expression/value input wire IDs, value output
   wire IDs, aggregate input/output wire IDs, the
   `contract.direct-zkir-wire-program.json` internal emitter handoff for
-  draft-ready pure circuits with public-input / constant / working wire
-  groups, return wire IDs, normalized `wireOpcode` rows, and
-  `wireValidation` fields proving supported wire opcodes and resolved
-  wire references, plus `officialZkir: false` and
+  draft-ready pure circuits, plus skipped-circuit `blockedWireProgram`
+  rows when a blocked draft is available, with public-input / constant /
+  working wire groups, return wire IDs, normalized `wireOpcode` rows
+  including typed `wire.host-call` and `wire.map-insert` rows for
+  blocked proof circuits, and `wireValidation` fields proving supported
+  wire opcodes and resolved wire references, plus `officialZkir: false` and
   `rawZkirEmitted: false`, the
   `contract.direct-zkir-encoder-input.json` normalized encoder-facing
   handoff with ordered wires, public-input / constant / working wire

@@ -215,6 +215,17 @@ let instruction_payload_summary instr opcode =
               (payload_wire_list payload "expressionInputWireIds")
         | "wire.return-unit" ->
             Printf.sprintf "return-unit %s" (payload_scalar payload "returnType")
+        | "wire.map-insert" ->
+            Printf.sprintf "map-insert map=%s key=%s value=%s disclosure=%s"
+              (payload_scalar payload "mapName")
+              (payload_scalar payload "keyExpressionId")
+              (payload_scalar payload "valueExpressionId")
+              (payload_scalar payload "disclosure")
+        | "wire.host-call" ->
+            Printf.sprintf "host-call %s(%s) returning=%s"
+              (payload_scalar payload "target")
+              (join_csv (assoc_string_list "argumentExpressionIds" payload))
+              (payload_scalar payload "returning")
         | "wire.reject" ->
             Printf.sprintf "reject code=%s reason=%s"
               (payload_scalar payload "code")
@@ -250,6 +261,8 @@ let preview_opcode = function
   | "wire.branch" -> "branch"
   | "wire.return" -> "return"
   | "wire.return-unit" -> "return-unit"
+  | "wire.map-insert" -> "map-insert"
+  | "wire.host-call" -> "host-call"
   | "wire.reject" -> "reject"
   | "wire.display" -> "display"
   | opcode -> opcode

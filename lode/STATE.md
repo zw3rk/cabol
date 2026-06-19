@@ -799,18 +799,25 @@ per-instruction value output wire IDs, and aggregate input/output wire
 IDs. Skipped circuits stay in `skippedCircuits`, but now include a
 `blockedDraft` object with `draftReady: false`, the same deterministic
 wire/instruction tables, direct `draft.reject` rows for supported pure
-rejection assertions, and unsupported draft opcodes such as
-`draft.unsupported.host-call`. This is an
+rejection assertions, typed `draft.host-call` rows for witness/host
+callbacks, and typed `draft.map-insert` rows for map writes. Host calls
+and map writes still keep the circuit blocked through
+`emitterReadiness` reasons such as `witness-callback`, `map-operation`,
+and `disclosure-boundary`; typed blocked rows are for emitter handoff
+and comparison, not eligibility. This is an
 emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
 also writes `contract.direct-zkir-wire-program.json`, an internal
-wire-program artifact derived from draft-ready pure circuits. It records
+wire-program artifact derived from draft-ready pure circuits and blocked
+drafts for skipped-circuit diagnostics. It records
 `artifactKind: cabol-internal-wire-program`, `officialZkir: false`,
 `rawZkirEmitted: false`, emitted `wireProgramCircuits`, skipped
-circuits, each ready circuit's typed `wireTable`, public-input /
+circuits, blocked skipped-circuit `blockedWireProgram` rows when
+available, each ready circuit's typed `wireTable`, public-input /
 constant / working wire groups, return wire IDs, expression and
 operation instruction orders, and normalized wire opcodes such as
-`wire.expr.persistent-hash`, `wire.assign`, and `wire.return` while
-retaining each source draft instruction. The artifact now records
+`wire.expr.persistent-hash`, `wire.assign`, `wire.return`,
+`wire.host-call`, and `wire.map-insert` while retaining each source
+draft instruction. The artifact now records
 top-level and per-circuit `wireValidation` objects with
 `readyForEncoder`, `supportedWireOpcodes`, `resolvedWireReferences`,
 instruction counts, `unsupportedWireOpcodes`, and

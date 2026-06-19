@@ -169,6 +169,8 @@ let supported_text_opcode = function
   | "encode.branch"
   | "encode.return"
   | "encode.return-unit"
+  | "encode.map-insert"
+  | "encode.host-call"
   | "encode.reject"
   | "encode.display" ->
       true

@@ -556,17 +556,24 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     @ opt_json_field "directRawArtifactMapSidecar"
         raw_artifact_map_sidecar)
 
-let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup skipped =
+let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup ~wire_skipped_lookup
+    skipped =
   let compact_name =
     Option.value (assoc_string "compactName" skipped) ~default:"<unknown>"
   in
   let boundary = find_lookup boundary_lookup compact_name in
   let blocked_plan = assoc "blockedPlan" skipped in
   let skipped_draft = find_lookup draft_skipped_lookup compact_name in
+  let skipped_wire = find_lookup wire_skipped_lookup compact_name in
   let blocked_draft =
     match skipped_draft with
     | None -> None
     | Some draft -> assoc "blockedDraft" draft
+  in
+  let blocked_wire_program =
+    match skipped_wire with
+    | None -> None
+    | Some wire -> assoc "blockedWireProgram" wire
   in
   `Assoc
     ([
@@ -579,10 +586,12 @@ let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup skipped =
        ("reasons", `List (assoc_list "reasons" skipped));
        ("blockedPlanAvailable", `Bool (blocked_plan <> None));
        ("blockedDraftAvailable", `Bool (blocked_draft <> None));
+       ("blockedWireProgramAvailable", `Bool (blocked_wire_program <> None));
      ]
     @ opt_json_field "directPlan" (Option.map readiness_json blocked_plan)
     @ opt_json_field "directBoundary" boundary
-    @ opt_json_field "directDraft" blocked_draft)
+    @ opt_json_field "directDraft" blocked_draft
+    @ opt_json_field "directWireProgram" blocked_wire_program)
 
 let top_status circuit_rows eligible_names =
   let states =
@@ -699,6 +708,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let wire_program_lookup =
     build_lookup (assoc_list "circuits" wire_program)
   in
+  let wire_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" wire_program)
+  in
   let raw_preview_lookup =
     build_lookup (assoc_list "circuits" raw_preview)
   in
@@ -727,7 +739,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
          ~raw_artifact_digest_lookup ~raw_artifact_map_digest_lookup)
       eligible_circuits
     @ List.map
-        (skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup)
+        (skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup
+           ~wire_skipped_lookup)
         skipped_circuits
   in
   `Assoc

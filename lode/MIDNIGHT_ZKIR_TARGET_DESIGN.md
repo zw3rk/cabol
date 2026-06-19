@@ -1921,12 +1921,14 @@ plan's `blockedPlan`. A blocked draft has `draftReady: false` and keeps
 the same expression instructions, operation instructions, and wire table
 shape as a ready draft. Supported pure rejection assertions use
 `draft.reject` with code/reason payloads, and public diagnostics use
-`draft.display` with message-expression payloads. Unsupported operations use
-explicit draft opcodes such as `draft.unsupported.host-call`,
-`draft.unsupported.map-insert`; disclosure assignments keep the
-assignment opcode but remain blocked through their `emitterReadiness`
-reasons. This lets the future raw emitter see the exact missing
-operation families without changing eligibility.
+`draft.display` with message-expression payloads. Host callbacks and map
+writes use typed draft opcodes, `draft.host-call` and
+`draft.map-insert`, even when the enclosing circuit remains blocked by
+`emitterReadiness` reasons such as `witness-callback`, `map-operation`,
+or `disclosure-boundary`. Disclosure assignments keep the assignment
+opcode and remain blocked through their `emitterReadiness` reasons. This
+lets the future raw emitter see the exact operation families without
+changing eligibility.
 
 `contract.direct-zkir-wire-program.json` is the fourth
 direct-ZKIR-owned artifact. It is an internal wire-program view derived
@@ -1934,13 +1936,16 @@ from `contract.direct-zkir-draft.json` for circuits whose draft is ready.
 It records `format: cabol-direct-zkir-wire-program`,
 `artifactKind: cabol-internal-wire-program`, `officialZkir: false`,
 `rawZkirEmitted: false`, the source plan/draft filenames, emitted
-`wireProgramCircuits`, skipped circuits, each ready circuit's typed
-`wireTable`, public-input / constant / working wire groups, return wire
-IDs, expression and operation instruction orders, and normalized
-`wireOpcode` rows such as `wire.expr.persistent-hash`, `wire.assign`,
-and `wire.return` while retaining the source draft instruction beside
-each row. It also records `readyForEncoder` and a `wireValidation`
-object at both the top level and per circuit. The validation object
+`wireProgramCircuits`, skipped circuits, skipped-circuit
+`blockedWireProgram` rows when a blocked draft is available, each ready
+circuit's typed `wireTable`, public-input / constant / working wire
+groups, return wire IDs, expression and operation instruction orders,
+and normalized `wireOpcode` rows such as
+`wire.expr.persistent-hash`, `wire.assign`, `wire.return`,
+`wire.host-call`, and `wire.map-insert` while retaining the source draft
+instruction beside each row. It also records `readyForEncoder` and a
+`wireValidation` object at both the top level and per circuit. The
+validation object
 checks `supportedWireOpcodes`, `resolvedWireReferences`, instruction
 counts, `unsupportedWireOpcodes`, and `unknownWireReferences`; a ready
 draft that still contains a `wire.unsupported:*` opcode or a
@@ -1964,7 +1969,9 @@ opcode-specific fields such as `typeArguments`, hash argument expression
 and input wires, reference source wires, assignment targets and target
 types, return expression/type metadata, literal values, operators, slice
 bounds, branch operation IDs, map-lookup inputs, data-constr call inputs,
-and common dependency/input/output wire IDs.
+map-insert key/value expression IDs and disclosure flags, host-call
+targets, arguments, argument types, returning metadata, and common
+dependency/input/output wire IDs.
 It also records top-level and per-circuit `encoderInputValidation`
 objects with `readyForRawEncoder`, `knownWireReferences`,
 `supportedWireOpcodes`, `payloadsComplete`, instruction/wire counts,
