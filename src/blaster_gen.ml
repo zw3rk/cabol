@@ -910,6 +910,10 @@ let show_predicate = function
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
         (show_count_expectation expected)
+  | BlasterMintPolicyAssetCount (policy_id, expected) ->
+      Printf.sprintf "MINT CONTAINS %s ASSET-COUNT %s"
+        (show_operand policy_id)
+        (show_count_expectation expected)
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID TOTAL-QUANTITY %s"
         (show_operand expected)
@@ -1052,6 +1056,7 @@ let predicate_required_purpose = function
   | BlasterReferenceInputsAtScriptHashLovelaceAtLeastCount _
   | BlasterOutputsAtScriptHashLovelaceAtLeastCount _
   | BlasterMintAssetTotalQuantity _
+  | BlasterMintPolicyAssetCount _
   | BlasterOutputsAtScriptHashDatumFieldEqualsCount _
   | BlasterOutputsAtScriptHashDatumFieldCompareCount _
   | BlasterOutputsAtScriptHashDatumFieldConstrTagCount _
@@ -4384,6 +4389,9 @@ let placeholders_for_predicate ~program = function
   | BlasterMintCurrentPolicyAssetCount expected ->
       ([], [], [], integer_placeholders_of_count_expectation expected, [], [],
        [])
+  | BlasterMintPolicyAssetCount (policy_id, expected) ->
+      ([], bytes_placeholders_of_operand policy_id, [],
+       integer_placeholders_of_count_expectation expected, [], [], [])
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
@@ -5265,6 +5273,7 @@ let datum_from_source_fields program = function
   | BlasterCurrentVoterDRepScriptHashIs _
   | BlasterCurrentVoterStakePoolKeyHashIs _
   | BlasterMintCurrentPolicyAssetCount _
+  | BlasterMintPolicyAssetCount _
   | BlasterMintCurrentPolicyTotalQuantity _
   | BlasterMintCurrentPolicyAssetTotalQuantity _
   | BlasterMintAssetTotalQuantity _ ->
@@ -8883,6 +8892,9 @@ def cabolMintCurrentPolicyAssetCount (ctx : ScriptContext) : Integer :=
   | some cs => cabolTokenCountInValue cs ctx.scriptContextTxInfo.txInfoMint
   | none => 0
 
+def cabolMintPolicyAssetCount (cs : CurrencySymbol) (ctx : ScriptContext) : Integer :=
+  cabolTokenCountInValue cs ctx.scriptContextTxInfo.txInfoMint
+
 def cabolMintCurrentPolicyTotalQuantity (ctx : ScriptContext) : Integer :=
   match ownCurrencySymbol ctx with
   | some cs => cabolTotalQuantityInValue cs ctx.scriptContextTxInfo.txInfoMint
@@ -10451,6 +10463,11 @@ let predicate_expr ~program = function
   | BlasterMintCurrentPolicyAssetCount expected ->
       lean_count_expectation
         "cabolMintCurrentPolicyAssetCount ctx"
+        expected
+  | BlasterMintPolicyAssetCount (policy_id, expected) ->
+      lean_count_expectation
+        (Printf.sprintf "cabolMintPolicyAssetCount (%s) ctx"
+           (lean_bytes_operand policy_id))
         expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       lean_integer_equals

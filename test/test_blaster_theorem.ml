@@ -3635,6 +3635,72 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-ASSET-COUNT-AT-LEAST-BAD-COUNT-THEOREM-TEST.
 |}
 
+let minting_policy_asset_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-POLICY-ASSET-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-HAS-POLICY-ASSET-COUNT.
+   FOR MINTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINS EXPECTED-POLICY-ID OF MINT-REDEEMER
+              ASSET-COUNT AT LEAST EXPECTED-COUNT OF MINT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-POLICY-ASSET-COUNT-THEOREM-TEST.
+|}
+
+let minting_policy_asset_count_bad_policy_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-POLICY-ASSET-COUNT-BAD-POLICY-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC S9(18) USAGE COMP-5.
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-HAS-BAD-POLICY-ASSET-COUNT.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINS EXPECTED-POLICY-ID OF MINT-REDEEMER
+              ASSET-COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-POLICY-ASSET-COUNT-BAD-POLICY-THEOREM-TEST.
+|}
+
 let minting_policy_id_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-POLICY-ID-THEOREM-TEST.
@@ -3872,6 +3938,41 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-SELECTED-POLICY-ASSET-TOTAL-THEOREM-TEST.
 |}
 
+let minting_selected_policy_asset_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-SELECTED-POLICY-ASSET-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT EXPECTED-POLICY ASSIGN TO
+        POLICY-ID "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 FILLER PIC X(1).
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-HAS-SELECTED-POLICY-ASSET-COUNT.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINS EXPECTED-POLICY ASSET-COUNT 1.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-SELECTED-POLICY-ASSET-COUNT-THEOREM-TEST.
+|}
+
 let minting_selected_policy_as_asset_name_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-SELECTED-POLICY-AS-ASSET-NAME-THEOREM-TEST.
@@ -3906,6 +4007,42 @@ THEOREM MINT-SUCCESS-MISUSES-SELECTED-POLICY-AS-ASSET.
 END-THEOREM.
 
 END CONTRACT BLASTER-MINT-SELECTED-POLICY-AS-ASSET-NAME-THEOREM-TEST.
+|}
+
+let spending_mint_policy_asset_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPENDING-MINT-POLICY-ASSET-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-SEES-POLICY-MINT-COUNT.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINS EXPECTED-POLICY-ID OF SPEND-REDEEMER
+              ASSET-COUNT AT LEAST EXPECTED-COUNT OF SPEND-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-SPENDING-MINT-POLICY-ASSET-COUNT-THEOREM-TEST.
 |}
 
 let spending_mint_policy_asset_total_contract = {|
@@ -16667,7 +16804,9 @@ let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   assert_contains lean
     "cabolIntegerEquals (cabolConsumedUtxoCount cabolUtxoRef_mint_auth_utxo ctx) (1)";
   assert_contains lean "cabolIntegerEquals (cabolMintCurrentPolicyAssetCount ctx) (1)";
-  assert_contains lean "cabolIntegerEquals (cabolMintCurrentPolicyTotalQuantity ctx) (1)"
+  assert_contains lean "cabolIntegerEquals (cabolMintCurrentPolicyTotalQuantity ctx) (1)";
+  assert_not_contains lean
+    "cabolIntegerEquals (cabolMintPolicyAssetCount"
 
 let test_generated_mint_asset_count_at_least _ =
   let program = parse minting_asset_count_at_least_contract in
@@ -16687,6 +16826,39 @@ let test_generator_rejects_mint_asset_count_at_least_bytes_count _ =
   let program = parse minting_asset_count_at_least_bad_count_contract in
   assert_failure_contains
     "Blaster theorem field EXPECTED-COUNT OF MINT-REDEEMER is used as Integer, but field is bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_mint_policy_asset_count_redeemer_fields _ =
+  let program = parse minting_policy_asset_count_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_mint_policy_asset_count.single-cbor.hex"
+  in
+  assert_contains rendered
+    "MINT CONTAINS EXPECTED-POLICY-ID OF MINT-REDEEMER ASSET-COUNT AT LEAST EXPECTED-COUNT OF MINT-REDEEMER";
+  assert_contains spec
+    "def cabolMintPolicyAssetCount (cs : CurrencySymbol) (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_mint_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_mint_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
+  assert_contains spec "match cabolRedeemerIntegerPathField [1] ctx with";
+  assert_contains lean
+    "cabolIntegerAtLeast (cabolMintPolicyAssetCount (cabolBytes_expected_policy_id_of_mint_redeemer ctx) ctx) (cabolInteger_expected_count_of_mint_redeemer ctx)";
+  assert_not_contains spec
+    "opaque cabolBytes_expected_policy_id_of_mint_redeemer";
+  assert_not_contains spec
+    "opaque cabolInteger_expected_count_of_mint_redeemer"
+
+let test_generator_rejects_mint_policy_asset_count_integer_policy_field _ =
+  let program = parse minting_policy_asset_count_bad_policy_field_contract in
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-POLICY-ID OF MINT-REDEEMER is used as bytes, but field is integer"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
 
 let test_generated_spec_lowers_redeemer_utxo_ref_field _ =
@@ -18968,11 +19140,52 @@ let test_generated_mint_selected_policy_asset_total _ =
   assert_not_contains spec "opaque cabolBytes_expected_policy";
   assert_not_contains spec "opaque cabolTokenName_expected_asset"
 
+let test_generated_mint_selected_policy_asset_count _ =
+  let program = parse minting_selected_policy_asset_count_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_mint_selected_policy_asset_count.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SELECT EXPECTED-POLICY ASSIGN TO POLICY-ID";
+  assert_contains rendered
+    "MINT CONTAINS EXPECTED-POLICY ASSET-COUNT 1";
+  assert_contains spec
+    "def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    (lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47");
+  assert_contains lean
+    "cabolIntegerEquals (cabolMintPolicyAssetCount (cabolBytes_expected_policy ctx) ctx) (1)";
+  assert_not_contains spec "opaque cabolBytes_expected_policy"
+
 let test_generator_rejects_selected_policy_as_asset_name _ =
   let program = parse minting_selected_policy_as_asset_name_contract in
   assert_failure_contains
     "Blaster theorem operand EXPECTED-POLICY is used as TokenName, but selected binding is POLICY-ID"
     (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
+let test_generated_spending_mint_policy_asset_count_redeemer_fields _ =
+  let program = parse spending_mint_policy_asset_count_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_spending_mint_policy_asset_count.single-cbor.hex"
+  in
+  assert_contains rendered
+    "MINT CONTAINS EXPECTED-POLICY-ID OF SPEND-REDEEMER ASSET-COUNT AT LEAST EXPECTED-COUNT OF SPEND-REDEEMER";
+  assert_contains spec
+    "def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
+  assert_contains spec
+    "def cabolInteger_expected_count_of_spend_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains lean
+    "cabolIntegerAtLeast (cabolMintPolicyAssetCount (cabolBytes_expected_policy_id_of_spend_redeemer ctx) ctx) (cabolInteger_expected_count_of_spend_redeemer ctx)"
 
 let test_generated_spending_mint_policy_asset_total_redeemer_fields _ =
   let program = parse spending_mint_policy_asset_total_contract in
@@ -20819,6 +21032,10 @@ let suite =
       test_generated_mint_asset_count_at_least;
     "generator_rejects_mint_asset_count_at_least_bytes_count" >::
       test_generator_rejects_mint_asset_count_at_least_bytes_count;
+    "generated_mint_policy_asset_count_redeemer_fields" >::
+      test_generated_mint_policy_asset_count_redeemer_fields;
+    "generator_rejects_mint_policy_asset_count_integer_policy_field" >::
+      test_generator_rejects_mint_policy_asset_count_integer_policy_field;
     "generated_spec_lowers_redeemer_utxo_ref_field" >::
       test_generated_spec_lowers_redeemer_utxo_ref_field;
     "generator_rejects_input_utxo_ref_bytes_field" >::
@@ -21062,8 +21279,12 @@ let suite =
       test_generated_mint_policy_asset_total_literal;
     "generated_mint_selected_policy_asset_total" >::
       test_generated_mint_selected_policy_asset_total;
+    "generated_mint_selected_policy_asset_count" >::
+      test_generated_mint_selected_policy_asset_count;
     "generator_rejects_selected_policy_as_asset_name" >::
       test_generator_rejects_selected_policy_as_asset_name;
+    "generated_spending_mint_policy_asset_count_redeemer_fields" >::
+      test_generated_spending_mint_policy_asset_count_redeemer_fields;
     "generated_spending_mint_policy_asset_total_redeemer_fields" >::
       test_generated_spending_mint_policy_asset_total_redeemer_fields;
     "generator_rejects_spending_current_policy_mint_asset_total" >::

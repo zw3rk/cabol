@@ -1394,6 +1394,10 @@ let show_blaster_predicate = function
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
         (show_count_expectation expected)
+  | BlasterMintPolicyAssetCount (policy_id, expected) ->
+      Printf.sprintf "MINT CONTAINS %s ASSET-COUNT %s"
+        (show_operand policy_id)
+        (show_count_expectation expected)
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID TOTAL-QUANTITY %s"
         (show_operand expected)

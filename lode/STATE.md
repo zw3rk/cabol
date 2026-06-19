@@ -74,12 +74,16 @@ non-bare-identifier comparison LHS still use FUNCTION EQ/LT/LE-INTEGER.
 `COUNT AT LEAST ...` lowers to `cabolIntegerAtLeast`, while exact
 `COUNT ...` remains the cardinality form. Minting current-policy
 `ASSET-COUNT AT LEAST ...` uses the same lower-bound helper while
-`ASSET-COUNT ...` remains exact. CTF-08 now uses the lower-bound spelling
-for the first borrower payment assumption to mirror the runtime
-`WS-FIRST-PAYMENTS < 1` guard. The strict Blaster smoke selectors also
-include output-address `COUNT AT LEAST` and current-policy
-`ASSET-COUNT AT LEAST` predicate theorems, so these paths have
-proof-level coverage outside the heavier CTF corpus.
+`ASSET-COUNT ...` remains exact. Explicit-policy mint asset counts use
+`MINT CONTAINS <policy> ASSET-COUNT ...`, including selected
+`POLICY-ID` bindings and redeemer-backed policy fields; asset-specific
+quantities stay under `MINT CONTAINING ASSET ... TOTAL-QUANTITY ...`.
+CTF-08 now uses the lower-bound spelling for the first borrower payment
+assumption to mirror the runtime `WS-FIRST-PAYMENTS < 1` guard. The
+strict Blaster smoke selectors also include output-address
+`COUNT AT LEAST`, current-policy `ASSET-COUNT AT LEAST`, and
+selected-policy `ASSET-COUNT AT LEAST` predicate theorems, so these
+paths have proof-level coverage outside the heavier CTF corpus.
 
 High-level: as of the snapshot above the corpus compiles end-to-end, all
 six V3 script purposes are wired, Map/Constr/Data-destructuring language

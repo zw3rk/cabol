@@ -193,6 +193,11 @@ predicates support exact counts and
 `MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT AT LEAST ...`
 lower-bound counts, lowering the lower-bound form through
 `cabolIntegerAtLeast`.
+Explicit-policy asset counts use
+`MINT CONTAINS <policy> ASSET-COUNT ...`, including selected
+`POLICY-ID` bindings and redeemer-backed policy fields; this is the
+settled policy-level count spelling, distinct from asset-specific
+quantity predicates.
 They can also assert
 `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` against exact
 token-name quantities in `txInfoMint`, with literal or
@@ -1771,10 +1776,13 @@ to execute signature verification during proof preparation.
 is the strict proof target for selected-policy mint asset-total
 predicates: the minting validator accepts unconditionally, the theorem
 states `MINT CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET
-TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS`, the generated UPLC is
-nonrecursive, and Lake/Blaster reports `Valid`. This keeps strict
-coverage on `cabolMintAssetTotalQuantity` / `cabolIntegerEquals`
-antecedent lowering for `txInfoMint`.
+TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS`, and a companion theorem states
+`MINT CONTAINS EXPECTED-POLICY ASSET-COUNT AT LEAST 1 THEN SCRIPT
+ACCEPTS`. The generated UPLC is nonrecursive, and Lake/Blaster reports
+`Valid`. This keeps strict coverage on
+`cabolMintAssetTotalQuantity` / `cabolIntegerEquals` and
+`cabolMintPolicyAssetCount` / `cabolIntegerAtLeast` antecedent
+lowering for `txInfoMint`.
 `blaster_mint_current_policy_predicate_accepts_theorem_test` is the
 strict proof target for current-policy mint predicates: the minting
 validator accepts unconditionally, the theorems state
@@ -3053,7 +3061,11 @@ dependencies.
   Mint asset-total theorems can assert
   `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` with
   decoder-backed policy-id, asset-name, and integer quantity fields;
-  the `CURRENT-POLICY-ID` policy operand remains supported.
+  the `CURRENT-POLICY-ID` policy operand remains supported. Mint
+  asset-count theorems can assert
+  `MINT CONTAINS <policy> ASSET-COUNT ...` for explicit policy
+  operands, reserving `MINT CONTAINING ASSET ...` for asset-specific
+  quantity checks.
   Transaction signature theorems can assert
   `TRANSACTION SIGNED BY signer-0, signer-1, ... AT LEAST n`,
   lowering signer operands through the same decoder-backed
@@ -3160,9 +3172,11 @@ dependencies.
   so an attacker can move that token to an attacker-controlled output
   during a valid deposit flow. The bank 07 fixture also records the
   decision that explicit-policy `MINT CONTAINING ASSET ...` theorem
-  predicates are ledger-level transaction facts and may be used in
-  spending theorems; only `CURRENT-POLICY-ID` mint predicates remain
-  minting-purpose scoped. Bank 08 captures the self-collision /
+  predicates and explicit-policy
+  `MINT CONTAINS <policy> ASSET-COUNT ...` predicates are ledger-level
+  transaction facts and may be used in spending theorems; only
+  `CURRENT-POLICY-ID` mint predicates remain minting-purpose scoped.
+  Bank 08 captures the self-collision /
   double-satisfaction bug: the bank uses one found account input and
   one found account output to satisfy its account transition checks,
   but does not enforce that all account-script inputs and account

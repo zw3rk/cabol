@@ -693,11 +693,10 @@ blaster_predicate:
       | `MintAssetCount expected ->
           expect_keyword "MINT" container;
           (match contained with
-           | OpIdentifier id -> expect_keyword "CURRENT-POLICY-ID" id
-           | _ ->
-               failwith
-                 "Expected CURRENT-POLICY-ID after MINT CONTAINS");
-          BlasterMintCurrentPolicyAssetCount expected
+           | OpIdentifier id
+             when String.uppercase_ascii id = "CURRENT-POLICY-ID" ->
+               BlasterMintCurrentPolicyAssetCount expected
+           | _ -> BlasterMintPolicyAssetCount (contained, expected))
       | `MintTotalQuantity expected ->
           expect_keyword "MINT" container;
           (match contained with
