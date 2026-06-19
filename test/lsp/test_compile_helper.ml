@@ -100,6 +100,7 @@ let midnight_preview_compiles _ =
         direct_zkir_wire_program;
         direct_zkir_encoder_input;
         direct_zkir_raw_preview;
+        direct_zkir_raw_preview_maps;
         direct_zkir_comparison;
         diagnostics;
         diagnostics_json;
@@ -117,6 +118,8 @@ let midnight_preview_compiles _ =
       (String.length direct_zkir_encoder_input > 0);
     assert_bool "direct ZKIR raw preview non-empty"
       (String.length direct_zkir_raw_preview > 0);
+    assert_equal ~msg:"ledger preview should not return map sidecars" []
+      direct_zkir_raw_preview_maps;
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
@@ -227,6 +230,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
         direct_zkir_wire_program;
         direct_zkir_encoder_input;
         direct_zkir_raw_preview;
+        direct_zkir_raw_preview_maps;
         direct_zkir_comparison;
         diagnostics;
         _;
@@ -414,6 +418,27 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_raw_preview {|"rawPreviewMapFiles": [|}
       && contains direct_zkir_raw_preview
            {|"direct-zkir/raw-preview/commit.zkir.preview.map.json"|});
+    let raw_preview_map_path, raw_preview_map_content =
+      match direct_zkir_raw_preview_maps with
+      | [ row ] -> row
+      | rows ->
+          assert_failure
+            (Printf.sprintf "expected one raw-preview map sidecar, got %d"
+               (List.length rows))
+    in
+    assert_equal
+      "direct-zkir/raw-preview/commit.zkir.preview.map.json"
+      raw_preview_map_path;
+    assert_bool "raw-preview map content has expected format"
+      (contains raw_preview_map_content
+         {|"format": "cabol-direct-zkir-raw-preview-map"|});
+    assert_bool "raw-preview map content maps preview path"
+      (contains raw_preview_map_content
+         {|"rawPreviewPath": "direct-zkir/raw-preview/commit.zkir.preview"|});
+    assert_bool "raw-preview map content records line mappings"
+      (contains raw_preview_map_content {|"lineMappings": [|});
+    assert_bool "raw-preview map content records instruction rows"
+      (contains raw_preview_map_content {|"kind": "instruction"|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview records non-empty text"

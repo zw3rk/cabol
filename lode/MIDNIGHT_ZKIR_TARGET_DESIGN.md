@@ -1900,15 +1900,16 @@ document, then returns rendered Compact, Midnight IR JSON, the
 CABOL-owned direct-ZKIR plan JSON, the CABOL-owned direct-ZKIR draft
 instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON, the
 CABOL-owned direct-ZKIR encoder-input JSON, the CABOL-owned direct-ZKIR
-raw-preview JSON, the CABOL-owned direct-ZKIR
-comparison JSON, and diagnostics without
+raw-preview JSON, in-memory raw-preview map sidecars as path/content
+pairs, the CABOL-owned direct-ZKIR comparison JSON, and diagnostics without
 invoking Compact and without writing `zkir/` or `keys/` artifacts. The
-direct plan, draft, wire program, encoder input, raw preview, and
-comparison returned by the LSP are the same JSON shapes as
+direct plan, draft, wire program, encoder input, raw preview, raw-preview
+maps, and comparison returned by the LSP are the same JSON shapes as
 `contract.direct-zkir-plan.json`, `contract.direct-zkir-draft.json`,
 `contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-encoder-input.json`, and
-`contract.direct-zkir-raw-preview.json`, and
+`contract.direct-zkir-raw-preview.json`, the
+`direct-zkir/raw-preview/*.zkir.preview.map.json` sidecars, and
 `contract.direct-zkir-comparison.json`; they still record
 `rawZkirEmitted: false` and must not be treated as official `.zkir`
 artifacts. The raw-preview payload emits deterministic preview text only

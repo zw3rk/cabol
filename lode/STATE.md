@@ -615,10 +615,10 @@ rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,
 the direct-ZKIR plan JSON, the direct-ZKIR draft instruction JSON, the
 direct-ZKIR wire-program JSON, the direct-ZKIR encoder-input JSON, the
-direct-ZKIR raw-preview JSON, the direct-ZKIR comparison JSON, and
-Midnight diagnostics in memory without invoking Compact or writing
-ZKIR/key artifacts. Code lenses choose the preview command from
-`COMPILER-TARGET`.
+direct-ZKIR raw-preview JSON, in-memory raw-preview map sidecars as
+path/content pairs, the direct-ZKIR comparison JSON, and Midnight
+diagnostics without invoking Compact or writing ZKIR/key artifacts. Code
+lenses choose the preview command from `COMPILER-TARGET`.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer
