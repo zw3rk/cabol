@@ -516,6 +516,8 @@ classification as local input/proof setup errors.
 `contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-encoder-input.json`,
 `contract.direct-zkir-raw-preview.json`,
+raw-preview sidecars under
+`direct-zkir/raw-preview/<circuit>.zkir.preview`,
 `contract.direct-zkir-comparison.json`, and
 `contract.proof-artifacts.json`, and
 `diagnostics.json`; the proof artifact index records the compact
@@ -541,7 +543,8 @@ byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
 `OCTET-VECTOR`), boundary kind, unsigned integer minimums, and required
 field/data payload flags, plus `MAP-OF` key/value boundary metadata,
 expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
-directories, generated file lists under those directories,
+directories plus the CABOL-owned `direct-zkir/` directory, generated file
+lists under those directories,
 per-proof-circuit artifact status entries with `present`, `byteLength`,
 `nonEmpty`, `contentDigest`, and `digestAlgorithm` fields for `.zkir`,
 `.bzkir`, `.prover`, and `.verifier` files, diagnostic counts, and
@@ -557,6 +560,11 @@ non-empty, digest, and digest algorithm fields. That lets property
 replay and direct-emitter experiments verify the exact intermediate
 lowering artifacts they are comparing against, while still keeping
 `rawZkirEmitted: false`.
+For encoder-ready pure circuits, `generatedArtifacts.directZkir` also
+lists `direct-zkir/raw-preview/<circuit>.zkir.preview` sidecars, and
+`directZkirRawPreviewFileStatus` records each sidecar's presence, size,
+non-empty state, content digest, and digest algorithm. Circuits blocked
+before raw-preview readiness do not produce sidecars.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
@@ -755,10 +763,13 @@ preview text only for circuits whose encoder-input validation reports
 the bulletin board report `no-raw-preview-circuits` and no preview text.
 The artifact records `rawPreviewEmitted`, `rawPreviewCircuits`,
 top-level `rawPreviewValidation`, per-circuit wire/instruction counts,
-`rawPreviewNonEmpty`, `rawPreviewByteLength`, `rawPreviewDigest`,
-`digestAlgorithm`, and the preview text for ready pure circuits while
-still keeping `officialZkir: false` and `rawZkirEmitted: false`. This is
-a direct-emitter boundary for the pure subset, not an official Midnight
+`rawPreviewPath`, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
+`rawPreviewDigest`, `digestAlgorithm`, and the preview text for ready
+pure circuits; the top-level `rawPreviewFiles` list records the sidecar
+paths written under `direct-zkir/raw-preview/`. Ineligible or blocked
+circuits keep `rawPreviewPath: null`, do not create sidecars, and still
+keep `officialZkir: false` and `rawZkirEmitted: false`. This is a
+direct-emitter boundary for the pure subset, not an official Midnight
 `.zkir` replacement.
 CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff

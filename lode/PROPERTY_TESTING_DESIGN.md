@@ -586,9 +586,13 @@ Every failing property should print enough information to reproduce it:
   `contract.direct-zkir-raw-preview.json` experimental raw-preview
   artifact with `rawPreviewEmitted`, `rawPreviewCircuits`, and
   deterministic preview text plus `rawPreviewValidation`,
+  `rawPreviewPath`, top-level `rawPreviewFiles`,
   `rawPreviewNonEmpty`, `rawPreviewByteLength`, `rawPreviewDigest`, and
   `digestAlgorithm` for encoder-ready pure circuits while still keeping
-  `officialZkir: false` and `rawZkirEmitted: false`, the
+  `officialZkir: false` and `rawZkirEmitted: false`; when artifacts are
+  kept, encoder-ready pure circuits also keep the matching
+  `direct-zkir/raw-preview/<circuit>.zkir.preview` sidecar and the
+  manifest's `directZkirRawPreviewFileStatus` rows, the
   `contract.direct-zkir-comparison.json` reference-comparison handoff
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, including

@@ -20,6 +20,7 @@ type backend_mode = Compact_managed_zkir
 type generated_artifacts = {
   compiler_files : string list;
   contract_files : string list;
+  direct_zkir_files : string list;
   keys_files : string list;
   zkir_files : string list;
 }
@@ -83,6 +84,7 @@ let generated_artifacts output_dir =
   {
     compiler_files = files_under ~root:output_dir "compiler";
     contract_files = files_under ~root:output_dir "contract";
+    direct_zkir_files = files_under ~root:output_dir "direct-zkir";
     keys_files = files_under ~root:output_dir "keys";
     zkir_files = files_under ~root:output_dir "zkir";
   }
@@ -176,6 +178,7 @@ let generated_artifacts_to_yojson artifacts =
     [
       ("compiler", string_list_json artifacts.compiler_files);
       ("contract", string_list_json artifacts.contract_files);
+      ("directZkir", string_list_json artifacts.direct_zkir_files);
       ("keys", string_list_json artifacts.keys_files);
       ("zkir", string_list_json artifacts.zkir_files);
     ]
@@ -238,6 +241,16 @@ let direct_zkir_artifact_paths =
 let direct_zkir_artifact_statuses_json ~output_dir =
   `List
     (List.map (artifact_status_json ~output_dir) direct_zkir_artifact_paths)
+
+let direct_zkir_raw_preview_file_statuses_json ~output_dir ir =
+  `List
+    (Direct_zkir_raw_preview.preview_files ir
+    |> List.map (fun (circuit, path, _content) ->
+           `Assoc
+             [
+               ("circuit", `String circuit);
+               ("preview", artifact_status_json ~output_dir path);
+             ]))
 
 let proof_artifact_status_json ~output_dir circuit_name =
   let path suffix =
@@ -955,6 +968,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
           ~comparison_artifact:"contract.direct-zkir-comparison.json" ir );
       ( "directZkirArtifactStatus",
         direct_zkir_artifact_statuses_json ~output_dir );
+      ( "directZkirRawPreviewFileStatus",
+        direct_zkir_raw_preview_file_statuses_json ~output_dir ir );
       ("abi", abi_manifest_json ir);
       ("outputDir", `String output_dir);
       ( "artifacts",
@@ -970,6 +985,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
               artifact "contract.direct-zkir-encoder-input.json" );
             ( "directZkirRawPreview",
               artifact "contract.direct-zkir-raw-preview.json" );
+            ( "directZkirRawPreviewDirectory",
+              artifact "direct-zkir/raw-preview/" );
             ( "directZkirComparison",
               artifact "contract.direct-zkir-comparison.json" );
             ("proofArtifactIndex", artifact "contract.proof-artifacts.json");
@@ -1066,6 +1083,9 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
     (Direct_zkir_encoder_input.render ir);
   write_file direct_zkir_raw_preview_file
     (Direct_zkir_raw_preview.render ir);
+  Direct_zkir_raw_preview.preview_files ir
+  |> List.iter (fun (_circuit, path, content) ->
+         write_file (Filename.concat output_dir path) content);
   let proof_circuits = proof_circuits ir in
   let contract_info_names = contract_info_expected_names ir in
   let toolchain =

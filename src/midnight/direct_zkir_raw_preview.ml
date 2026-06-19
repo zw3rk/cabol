@@ -28,6 +28,9 @@ let opt_json_field name = function
 
 let join_csv values = String.concat ", " values
 
+let raw_preview_path compact_name =
+  Printf.sprintf "direct-zkir/raw-preview/%s.zkir.preview" compact_name
+
 let line_count text =
   if text = "" then 0
   else
@@ -128,6 +131,7 @@ let circuit_preview_text contract circuit =
 
 let circuit_preview_json contract circuit =
   let ready = ready_for_raw_encoder circuit in
+  let compact_name = assoc_string "compactName" circuit in
   let wires = assoc_list "wires" circuit in
   let instructions = assoc_list "instructions" circuit in
   let preview_text = if ready then circuit_preview_text contract circuit else "" in
@@ -138,6 +142,10 @@ let circuit_preview_json contract circuit =
        ("compactName", Option.value (assoc "compactName" circuit) ~default:`Null);
        ("returnType", Option.value (assoc "returnType" circuit) ~default:`Null);
        ("readyForRawPreview", `Bool ready);
+       ( "rawPreviewPath",
+         match (ready, compact_name) with
+         | true, Some name -> `String (raw_preview_path name)
+         | _ -> `Null );
        ("rawPreviewNonEmpty", `Bool (preview_text <> ""));
        ("rawPreviewByteLength", `Int (byte_length preview_text));
        ( "encoderInputValidation",
@@ -211,6 +219,21 @@ let validation_json preview_rows =
         if ready_rows = [] then `Null else `String "md5" );
     ]
 
+let preview_file_rows preview_rows =
+  preview_rows
+  |> List.filter_map (fun row ->
+         match
+           ( preview_row_ready row,
+             assoc_string "compactName" row,
+             assoc_string "rawPreviewPath" row,
+             assoc_string "rawPreviewText" row )
+         with
+         | true, Some circuit, Some path, Some content ->
+             Some (circuit, path, content)
+         | _ -> None)
+
+let preview_file_json (_circuit, path, _content) = `String path
+
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_draft = "contract.direct-zkir-draft.json")
     ?(source_wire_program = "contract.direct-zkir-wire-program.json")
@@ -225,6 +248,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   in
   let preview_rows = List.map (circuit_preview_json contract) circuit_rows in
   let ready_names = ready_circuit_names preview_rows in
+  let preview_files = preview_file_rows preview_rows in
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-raw-preview");
@@ -237,6 +261,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("rawZkirEmitted", `Bool false);
       ("rawPreviewEmitted", `Bool (ready_names <> []));
       ("rawPreviewValidation", validation_json preview_rows);
+      ("rawPreviewFiles", `List (List.map preview_file_json preview_files));
       ("sourcePlan", `String source_plan);
       ("sourceDraft", `String source_draft);
       ("sourceWireProgram", `String source_wire_program);
@@ -254,6 +279,12 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
         `String
           "CABOL emitted experimental direct-ZKIR preview text for encoder-ready pure circuits. This is not official Midnight ZKIR and cannot replace Compact-generated .zkir/.bzkir artifacts." );
     ]
+
+let preview_files ?source_plan ?source_draft ?source_wire_program
+    ?source_encoder_input ir =
+  to_yojson ?source_plan ?source_draft ?source_wire_program
+    ?source_encoder_input ir
+  |> fun json -> preview_file_rows (assoc_list "circuits" json)
 
 let render ?source_plan ?source_draft ?source_wire_program
     ?source_encoder_input ir =

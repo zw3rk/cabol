@@ -164,6 +164,8 @@ let midnight_preview_compiles _ =
          {|"status": "no-raw-preview-circuits"|});
     assert_bool "ledger preview emits no raw preview"
       (contains direct_zkir_raw_preview {|"rawPreviewEmitted": false|});
+    assert_bool "ledger preview records no sidecar files"
+      (contains direct_zkir_raw_preview {|"rawPreviewFiles": []|});
     assert_bool "ledger preview has raw preview validation"
       (contains direct_zkir_raw_preview {|"rawPreviewValidation": {|});
     assert_bool "ledger preview is not comparison-ready"
@@ -399,6 +401,12 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"rawPreviewCircuits": [ "commit" ]|});
     assert_bool "raw preview emits text"
       (contains direct_zkir_raw_preview {|"rawPreviewEmitted": true|});
+    assert_bool "raw preview records sidecar path"
+      (contains direct_zkir_raw_preview
+         {|"rawPreviewPath": "direct-zkir/raw-preview/commit.zkir.preview"|});
+    assert_bool "raw preview records sidecar file list"
+      (contains direct_zkir_raw_preview
+         {|"rawPreviewFiles": [ "direct-zkir/raw-preview/commit.zkir.preview" ]|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview records non-empty text"

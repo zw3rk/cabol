@@ -1488,6 +1488,9 @@ out/
   contract.midnight-artifacts.json
   compiler/
   contract/
+  direct-zkir/
+    raw-preview/
+      <circuit>.zkir.preview
   keys/
   zkir/
 ```
@@ -1500,7 +1503,9 @@ omit the output flag and accept the default `<input>.midnight`
 directory.
 
 The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
-created by the Compact toolchain when available. If the Compact
+created by the Compact toolchain when available. The `direct-zkir/`
+directory is CABOL-owned and currently contains experimental raw-preview
+sidecars for encoder-ready pure circuits. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
 Midnight IR, generated Compact source, the direct-ZKIR lowering plan,
 the direct-ZKIR draft instruction artifact, the direct-ZKIR wire-program
@@ -1516,8 +1521,9 @@ filenames, whether proof artifacts are required, the exact
 proof-requiring circuit names, per-circuit proof-plan metadata, ABI
 metadata, direct-ZKIR eligibility metadata, expected
 Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
-directories, generated artifact file lists, per-proof-circuit artifact
-status entries, diagnostic counts, and the Compact toolchain state. The
+directories plus the CABOL-owned `direct-zkir/` directory, generated
+artifact file lists, per-proof-circuit artifact status entries,
+diagnostic counts, and the Compact toolchain state. The
 current backend mode is
 `compact-managed-zkir`: CABOL emits Midnight IR and Compact source, and
 the Compact toolchain owns `.bzkir` plus key generation for
@@ -1624,6 +1630,11 @@ direct-emitter experiments can verify the exact intermediate artifacts
 they consumed instead of relying on filenames alone. These fingerprints
 are reproducibility metadata; they do not make the current
 `rawZkirEmitted: false` path an official raw-ZKIR emitter.
+For circuits that emit raw-preview text, the manifest also records
+`generatedArtifacts.directZkir` entries under
+`direct-zkir/raw-preview/` and a `directZkirRawPreviewFileStatus` row per
+sidecar. Those rows use the same presence, size, non-empty, digest, and
+digest-algorithm fields as other artifact-status entries.
 
 `contract.direct-zkir-plan.json` is the first direct-ZKIR-owned
 artifact. It is deliberately named a plan, not `.zkir`: it is a
@@ -1791,14 +1802,17 @@ preview text for circuits whose encoder input reports
 cabol-experimental-raw-zkir-preview`, `rawPreviewEmitted`,
 `rawPreviewCircuits`, the encoder-input filename, per-circuit
 wire/instruction counts, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
-`rawPreviewDigest`, `digestAlgorithm`, and `rawPreviewText` for ready
-circuits. Its top-level `rawPreviewValidation` object records whether
-the preview output is ready for comparison, how many circuits were
-validated, how many emitted preview text, how many were blocked, and
-whether emitted preview text is non-empty.
+`rawPreviewDigest`, `digestAlgorithm`, `rawPreviewPath`, and
+`rawPreviewText` for ready circuits. Its top-level `rawPreviewFiles`
+array lists the sidecar paths written for ready circuits, and
+`rawPreviewValidation` records whether the preview output is ready for
+comparison, how many circuits were validated, how many emitted preview
+text, how many were blocked, and whether emitted preview text is
+non-empty.
 Circuits blocked before encoder input, or blocked by encoder-input
-validation, keep `rawPreviewText: null` and do not appear in
-`rawPreviewCircuits`.
+validation, keep `rawPreviewPath: null` and `rawPreviewText: null`, do
+not appear in `rawPreviewCircuits`, and do not create
+`direct-zkir/raw-preview/<circuit>.zkir.preview` sidecars.
 This artifact is intentionally a preview boundary, not an official
 Midnight ZKIR artifact. It keeps `officialZkir: false` and
 `rawZkirEmitted: false`; downstream tools must not submit it or compare

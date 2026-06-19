@@ -406,6 +406,9 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest direct ZKIR raw preview artifact"
     {|"directZkirRawPreview": "contract.direct-zkir-raw-preview.json"|}
     manifest;
+  assert_contains "manifest direct ZKIR raw preview directory"
+    {|"directZkirRawPreviewDirectory": "direct-zkir/raw-preview/"|}
+    manifest;
   assert_contains "manifest direct ZKIR comparison artifact"
     {|"directZkirComparison": "contract.direct-zkir-comparison.json"|}
     manifest;
@@ -421,6 +424,8 @@ let test_midnight_artifacts_are_written _ =
     {|"path": "contract.direct-zkir-encoder-input.json"|} manifest;
   assert_contains "manifest records direct raw-preview status path"
     {|"path": "contract.direct-zkir-raw-preview.json"|} manifest;
+  assert_contains "manifest records raw-preview file status list"
+    {|"directZkirRawPreviewFileStatus": []|} manifest;
   assert_contains "manifest records direct comparison status path"
     {|"path": "contract.direct-zkir-comparison.json"|} manifest;
   assert_contains "manifest records non-empty direct artifacts"
@@ -531,6 +536,11 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_raw_preview;
   assert_contains "direct raw preview skips bulletin circuits"
     {|"skippedCircuits": [|} direct_raw_preview;
+  assert_bool "ineligible bulletin circuits do not write preview sidecars"
+    (not
+       (Sys.file_exists
+          (Filename.concat dir
+             "direct-zkir/raw-preview/post_message.zkir.preview")));
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -673,6 +683,14 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "manifest records direct raw preview artifact name"
     {|"rawPreviewArtifact": "contract.direct-zkir-raw-preview.json"|}
     manifest;
+  assert_contains "manifest records generated raw preview sidecar"
+    {|"direct-zkir/raw-preview/commit.zkir.preview"|} manifest;
+  assert_contains "manifest records raw preview sidecar status list"
+    {|"directZkirRawPreviewFileStatus": [|} manifest;
+  assert_contains "manifest records raw preview sidecar status circuit"
+    {|"circuit": "commit"|} manifest;
+  assert_contains "manifest records raw preview sidecar status path"
+    {|"path": "direct-zkir/raw-preview/commit.zkir.preview"|} manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
   let direct_plan =
@@ -963,6 +981,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawPreviewCircuits": [ "commit" ]|} direct_raw_preview;
   assert_contains "direct raw preview emits text"
     {|"rawPreviewEmitted": true|} direct_raw_preview;
+  assert_contains "direct raw preview records sidecar path"
+    {|"rawPreviewPath": "direct-zkir/raw-preview/commit.zkir.preview"|}
+    direct_raw_preview;
+  assert_contains "direct raw preview lists sidecar file"
+    {|"rawPreviewFiles": [ "direct-zkir/raw-preview/commit.zkir.preview" ]|}
+    direct_raw_preview;
   assert_contains "direct raw preview validation is present"
     {|"rawPreviewValidation": {|} direct_raw_preview;
   assert_contains "direct raw preview is comparison-ready"
@@ -998,6 +1022,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|wire.assign|} direct_raw_preview;
   assert_contains "direct raw preview records return opcode"
     {|wire.return|} direct_raw_preview;
+  let raw_preview_sidecar =
+    Filename.concat dir "direct-zkir/raw-preview/commit.zkir.preview"
+  in
+  assert_bool "direct raw preview sidecar exists"
+    (Sys.file_exists raw_preview_sidecar);
+  let raw_preview_sidecar_text = read_file raw_preview_sidecar in
+  assert_contains "direct raw preview sidecar has header"
+    "; cabol-direct-zkir-raw-preview v1" raw_preview_sidecar_text;
+  assert_contains "direct raw preview sidecar names circuit"
+    "circuit commit returns Bytes<32> {" raw_preview_sidecar_text;
+  assert_contains_content_digest "manifest records raw preview sidecar digest"
+    raw_preview_sidecar_text manifest;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
