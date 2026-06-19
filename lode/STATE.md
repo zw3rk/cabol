@@ -663,7 +663,17 @@ calls, `map.lookup(key)` expressions, `persistent-hash`, top-level
 `binary-op` nodes for arithmetic, comparison, and boolean operators
 emitted by CABOL, node-specific argument / component / source /
 condition / then / else / operand / map / key / left / right expression
-IDs, and skipped ineligible circuits. The plan sets
+IDs, and skipped ineligible circuits. Skipped circuits now include a
+structured `blockedPlan` instead of only a reason list: the blocked plan
+keeps the same values, expression table, operation table, value-flow
+edges, and `emitterReadiness` summary, but marks the circuit ineligible
+and records stable blocker reasons. Unsupported effect operations are
+represented explicitly as typed `host-call`, `map-insert`, `display`,
+`reject`, or disclosure assignment rows with blocker reasons such as
+`witness-callback`, `map-operation`, `display-diagnostic`,
+`contract-rejection`, and `disclosure-boundary`, so future raw-ZKIR work
+can target concrete missing operations rather than opaque skipped names.
+The plan sets
 `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
 artifacts. CABOL also writes `contract.direct-zkir-draft.json`, a
@@ -696,7 +706,10 @@ non-empty status. Proof-requiring circuits use
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
 `ready-for-runtime-comparison`, and `ready-for-byte-comparison`;
 missing runtime references for pure circuits block runtime comparison
-but do not make Compact-managed compilation fail.
+but do not make Compact-managed compilation fail. Skipped comparison
+rows now also report whether a blocked direct plan is present and expose
+the blocked plan's readiness counts, while remaining
+`comparisonState: skipped-ineligible`.
 
 
 ## Feature Status Legend

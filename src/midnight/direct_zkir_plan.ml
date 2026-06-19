@@ -1073,6 +1073,10 @@ let assoc_string name = function
       match List.assoc_opt name fields with Some (`String value) -> Some value | _ -> None)
   | _ -> None
 
+let assoc_json name = function
+  | `Assoc fields -> List.assoc_opt name fields
+  | _ -> None
+
 let assoc_string_list name = function
   | `Assoc fields -> (
       match List.assoc_opt name fields with
@@ -1133,6 +1137,12 @@ let target_type_json ir target =
   | Some decl -> `String decl.value_type.compact_type
   | None -> `String "unknown"
 
+let map_value_type_json ir map_name =
+  match find_decl_by_compact ir map_name with
+  | Some { map_of = Some map_decl; _ } ->
+      `String (compact_type_of_map_type map_decl.value_type)
+  | _ -> `String "unknown"
+
 let operation_emitter_support_json op unsupported_reasons =
   `Assoc
     [
@@ -1145,6 +1155,9 @@ let rec operation_json ctx = function
   | Assign { target; source; disclosure; _ } ->
       let source_id = expression_id ctx source in
       let value_reads = dependencies_for_expr ctx.known_names source in
+      let unsupported_reasons =
+        if disclosure then [ "disclosure-boundary" ] else []
+      in
       `Assoc
         (operation_graph_fields ~reads:[ source_id ]
            ~writes:[ target.compact ] ~value_reads ctx
@@ -1154,7 +1167,8 @@ let rec operation_json ctx = function
             ("targetSource", `String target.source);
             ("targetType", target_type_json ctx.ir target);
             ("disclosure", `Bool disclosure);
-            ("emitterSupport", operation_emitter_support_json "assign" []);
+            ( "emitterSupport",
+              operation_emitter_support_json "assign" unsupported_reasons );
             ("expression", expression_json ctx source);
           ])
   | If { condition; then_body; else_body; _ } ->
@@ -1194,14 +1208,86 @@ let rec operation_json ctx = function
             ("returnType", `String "[]");
             ("emitterSupport", operation_emitter_support_json "return-unit" []);
           ])
-  | MapInsert _ | HostCall _ | Display _ | Reject _ ->
+  | MapInsert { map_name; key; value; disclosure; _ } ->
+      let key_id = expression_id ctx key in
+      let value_id = expression_id ctx value in
+      let value_reads =
+        (dependencies_for_expr ctx.known_names key
+        @ dependencies_for_expr ctx.known_names value)
+        |> unique_strings
+      in
+      let unsupported_reasons =
+        [ "map-operation" ]
+        @ (if disclosure then [ "disclosure-boundary" ] else [])
+      in
+      `Assoc
+        (operation_graph_fields ~reads:[ key_id; value_id ] ~writes:[ map_name ]
+           ~value_reads ctx
+        @ [
+            ("op", `String "map-insert");
+            ("mapName", `String map_name);
+            ("mapValueType", map_value_type_json ctx.ir map_name);
+            ("keyExpression", expression_json ctx key);
+            ("keyExpressionId", `String key_id);
+            ("valueExpression", expression_json ctx value);
+            ("valueExpressionId", `String value_id);
+            ("disclosure", `Bool disclosure);
+            ( "emitterSupport",
+              operation_emitter_support_json "map-insert" unsupported_reasons );
+          ])
+  | HostCall { target; compact_target; args; arg_types; returning; _ } ->
+      let arg_ids = List.map (expression_id ctx) args in
+      let value_reads =
+        args
+        |> List.concat_map (dependencies_for_expr ctx.known_names)
+        |> unique_strings
+      in
+      let value_writes =
+        match returning with None -> [] | Some expr -> [ expr.compact ]
+      in
+      `Assoc
+        (operation_graph_fields ~reads:arg_ids ~writes:value_writes ~value_reads
+           ctx
+        @ [
+            ("op", `String "host-call");
+            ("target", `String target);
+            ("compactTarget", `String compact_target);
+            ("argumentExpressionIds", string_list_json arg_ids);
+            ( "arguments",
+              `List (List.map (expression_json ctx) args) );
+            ("argumentTypes", string_list_json arg_types);
+            ( "returning",
+              match returning with
+              | None -> `Null
+              | Some expr -> expression_json ctx expr );
+            ( "emitterSupport",
+              operation_emitter_support_json "host-call"
+                [ "witness-callback" ] );
+          ])
+  | Display { message; _ } ->
+      let message_id = expression_id ctx message in
+      let value_reads = dependencies_for_expr ctx.known_names message in
+      `Assoc
+        (operation_graph_fields ~reads:[ message_id ] ~value_reads ctx
+        @ [
+            ("op", `String "display");
+            ("message", expression_json ctx message);
+            ("messageExpressionId", `String message_id);
+            ( "emitterSupport",
+              operation_emitter_support_json "display"
+                [ "display-diagnostic" ] );
+          ])
+  | Reject { code; reason; _ } ->
       `Assoc
         (operation_graph_fields ctx
         @ [
-            ("op", `String "unsupported-in-eligible-plan");
+            ("op", `String "reject");
+            ("code", `String code);
+            ( "reason",
+              match reason with None -> `Null | Some text -> `String text );
             ( "emitterSupport",
-              operation_emitter_support_json "unsupported-in-eligible-plan"
-                [ "unsupported-operation" ] );
+              operation_emitter_support_json "reject"
+                [ "contract-rejection" ] );
           ])
 
 let working_constant_json ir (decl : declaration) =
@@ -1304,10 +1390,19 @@ let value_flow_json lookup operation_table =
   operation_table |> List.map (operation_value_flow_entry_json lookup)
 
 let operation_emitter_status op =
-  match assoc_string "op" op with
-  | Some ("assign" | "if" | "return" | "return-unit" as kind) -> (kind, [])
-  | Some kind -> (kind, [ "unsupported-operation" ])
-  | None -> ("<missing>", [ "missing-operation-kind" ])
+  let fallback =
+    match assoc_string "op" op with
+    | Some ("assign" | "if" | "return" | "return-unit" as kind) -> (kind, [])
+    | Some kind -> (kind, [ "unsupported-operation" ])
+    | None -> ("<missing>", [ "missing-operation-kind" ])
+  in
+  match assoc_json "emitterSupport" op with
+  | Some support ->
+      let emitter_kind =
+        Option.value (assoc_string "emitterKind" support) ~default:(fst fallback)
+      in
+      (emitter_kind, assoc_string_list "unsupportedReasons" support)
+  | None -> fallback
 
 let unsupported_expression_json ctx (id, expr) =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in
@@ -1380,7 +1475,7 @@ let emitter_readiness_json ctx expression_rows operation_table =
       ("unsupportedReasons", string_list_json unsupported_reasons);
     ]
 
-let eligible_circuit_plan_json ir (circuit : circuit) =
+let circuit_plan_json ir (circuit : circuit) =
   let known_names = known_value_names ir circuit in
   let ctx = expression_context ir known_names in
   let operations = List.map (operation_json ctx) circuit.body in
@@ -1407,12 +1502,28 @@ let eligible_circuit_plan_json ir (circuit : circuit) =
       ("operations", `List operations);
     ]
 
-let skipped_circuit_json (circuit, reasons) =
+let eligible_circuit_plan_json ir circuit =
+  match circuit_plan_json ir circuit with
+  | `Assoc fields -> `Assoc (("eligible", `Bool true) :: fields)
+  | value -> value
+
+let blocked_circuit_plan_json ir (circuit, reasons) =
+  match circuit_plan_json ir circuit with
+  | `Assoc fields ->
+      `Assoc
+        (("eligible", `Bool false)
+        :: ("blockingReasons", string_list_json reasons)
+        :: fields)
+  | value -> value
+
+let skipped_circuit_json ir ((circuit, reasons) as row) =
   `Assoc
     [
       ("sourceName", `String circuit.source_name);
       ("compactName", `String circuit.compact_name);
+      ("returnType", `String circuit.return_type);
       ("reasons", string_list_json reasons);
+      ("blockedPlan", blocked_circuit_plan_json ir row);
     ]
 
 let to_yojson ir =
@@ -1426,7 +1537,7 @@ let to_yojson ir =
     rows
     |> List.filter_map (fun row ->
            let _circuit, reasons = row in
-           if reasons = [] then None else Some (skipped_circuit_json row))
+           if reasons = [] then None else Some (skipped_circuit_json ir row))
   in
   `Assoc
     [

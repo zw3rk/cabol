@@ -199,16 +199,19 @@ let skipped_circuit_json skipped =
   let compact_name =
     Option.value (assoc_string "compactName" skipped) ~default:"<unknown>"
   in
+  let blocked_plan = assoc "blockedPlan" skipped in
   `Assoc
-    [
-      ( "sourceName",
-        Option.value (assoc "sourceName" skipped) ~default:`Null );
-      ("compactName", `String compact_name);
-      ("eligible", `Bool false);
-      ("draftReady", `Bool false);
-      ("comparisonState", `String "skipped-ineligible");
-      ("reasons", `List (assoc_list "reasons" skipped));
-    ]
+    ([
+       ( "sourceName",
+         Option.value (assoc "sourceName" skipped) ~default:`Null );
+       ("compactName", `String compact_name);
+       ("eligible", `Bool false);
+       ("draftReady", `Bool false);
+       ("comparisonState", `String "skipped-ineligible");
+       ("reasons", `List (assoc_list "reasons" skipped));
+       ("blockedPlanAvailable", `Bool (blocked_plan <> None));
+     ]
+    @ opt_json_field "directPlan" (Option.map readiness_json blocked_plan))
 
 let top_status circuit_rows eligible_names =
   let states =

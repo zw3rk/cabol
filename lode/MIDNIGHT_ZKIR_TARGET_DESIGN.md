@@ -1623,8 +1623,20 @@ direct plan also structures top-level Compact infix expressions emitted
 by CABOL as `binary-op` nodes for arithmetic, comparison, and boolean
 operators, with raw operator text, normalized operator kind, result
 type, left/right expression IDs, and nested left/right expression nodes.
-It also records skipped ineligible circuits with their reason codes. The
-plan sets
+
+Ineligible circuits are not raw-emitted, but they are no longer opaque.
+Each `skippedCircuits` entry carries a `blockedPlan` with the same value,
+expression, operation, and value-flow tables as eligible plans, plus
+`eligible: false` and `blockingReasons`. The operation rows preserve the
+effect shape that currently blocks direct emission: witness callbacks
+are `host-call` operations, ledger map writes are `map-insert`
+operations, local diagnostics are `display` operations, explicit
+contract failures are `reject` operations, and disclosure assignments
+remain `assign` operations whose emitter support records
+`disclosure-boundary`. These rows are implementation work items for a
+future raw-ZKIR emitter, not permission to treat those circuits as
+eligible under the current `pure-deterministic-circuit` gate.
+The plan sets
 `rawZkirEmitted: false`; downstream tools must not treat it as an
 official Midnight ZKIR binary or as a replacement for Compact-generated
 `.zkir` / `.bzkir` artifacts. Its purpose is to make the later raw

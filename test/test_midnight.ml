@@ -402,6 +402,20 @@ let test_midnight_artifacts_are_written _ =
     {|"compactName": "post_message"|} direct_plan;
   assert_contains "direct plan records skipped witness reason"
     {|"witness-callback"|} direct_plan;
+  assert_contains "direct plan records blocked circuit plan"
+    {|"blockedPlan": {|} direct_plan;
+  assert_contains "direct plan marks blocked plan ineligible"
+    {|"eligible": false|} direct_plan;
+  assert_contains "direct plan records blocked host call"
+    {|"op": "host-call"|} direct_plan;
+  assert_contains "direct plan records blocked witness target"
+    {|"compactTarget": "get_local_witness"|} direct_plan;
+  assert_contains "direct plan records blocked disclosure assignment"
+    {|"unsupportedReasons": [ "disclosure-boundary" ]|} direct_plan;
+  assert_contains "direct plan records blocked rejection operation"
+    {|"op": "reject"|} direct_plan;
+  assert_contains "direct plan records blocked readiness"
+    {|"allOperationsSupported": false|} direct_plan;
   let direct_draft =
     read_file (Filename.concat dir "contract.direct-zkir-draft.json")
   in
@@ -422,6 +436,10 @@ let test_midnight_artifacts_are_written _ =
     {|"status": "no-direct-eligible-circuits"|} direct_comparison;
   assert_contains "direct comparison skips ineligible bulletin circuits"
     {|"comparisonState": "skipped-ineligible"|} direct_comparison;
+  assert_contains "direct comparison records blocked plan availability"
+    {|"blockedPlanAvailable": true|} direct_comparison;
+  assert_contains "direct comparison records blocked readiness"
+    {|"allOperationsSupported": false|} direct_comparison;
   assert_contains "direct comparison carries managed reference policy"
     {|"referenceArtifactPolicy":|} direct_comparison;
   let proof_index =
