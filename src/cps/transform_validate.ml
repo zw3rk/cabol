@@ -38,8 +38,9 @@ let with_iter_list = Transform_v3_helpers.with_iter_list
 let transform_validate ctx = function
   | ValidateSignature id ->
       (* VALIDATE SIGNATURE: check if the given PKH is in transaction signatories.
-         Extracts signatories from txInfo field 8 and iterates with a recursive
-         function via fix combinator using NullList/HeadList/TailList.
+         Extracts signatories from txInfo field 8 and delegates membership to
+         the shared PListContains primitive, which codegen lowers to the same
+         Data-list traversal used by ordinary list-membership expressions.
 
          The comparison uses PEqualsData against each signatory (already a
          Data-wrapped bytestring). When [id] is a LINKAGE field the lookup
@@ -63,45 +64,16 @@ let transform_validate ctx = function
       in
       let context_param = find_txinfo_var ctx.linkage_param_names in
 
-      let self_name = "self" in
-      let sigs_param = fresh_var "sigs" in
-      let pkh_param = fresh_var "pkh" in
-      let check_fn = fresh_var "check_sig" in
-
-      let check_body =
-        let k_null = fresh_cont "null" in
-        let is_empty = fresh_var "empty" in
-        let k_head = fresh_cont "head" in
-        let current_sig = fresh_var "sig" in
-        let k_cmp = fresh_cont "cmp" in
-        let is_match = fresh_var "match" in
-        let k_tail = fresh_cont "tail" in
-        let rest_sigs = fresh_var "rest" in
-        TLetCont (k_null, [is_empty],
-          TIf (TVar is_empty,
-            TError "Signature not found",
-            TLetCont (k_head, [current_sig],
-              TLetCont (k_cmp, [is_match],
-                TIf (TVar is_match,
-                  mk_value VUnit,
-                  TLetCont (k_tail, [rest_sigs],
-                    TApp (TVar self_name, [TVar rest_sigs; TVar pkh_param]),
-                    TPrimApp (PTailList, [TVar sigs_param], k_tail))),
-                TPrimApp (PEqualsData, [TVar current_sig; TVar pkh_param], k_cmp)),
-              TPrimApp (PHeadList, [TVar sigs_param], k_head))),
-          TPrimApp (PNullList, [TVar sigs_param], k_null))
-      in
-
       let sig_idx = Cabol_common.Plutus_v3.TxInfo.signatories in
+      let k_contains = fresh_cont "sig_contains" in
+      let is_present = fresh_var "sig_present" in
       extract_txinfo_field context_param sig_idx "sig_data" (
         bind_primop PUnListData [TVar "sig_data"] "sig_list" (
-          TLet (check_fn,
-            TApp (mk_value (VBuiltin "fix"), [
-              TApp (mk_value (VBuiltin "lambda"), [mk_var self_name;
-                TApp (mk_value (VBuiltin "lambda"), [mk_var sigs_param;
-                  TApp (mk_value (VBuiltin "lambda"), [mk_var pkh_param;
-                    check_body])])])]),
-            TApp (mk_var check_fn, [TVar "sig_list"; pkh_to_check]))))
+          TLetCont (k_contains, [is_present],
+            TIf (TVar is_present, mk_value VUnit,
+              TError "Signature not found"),
+            TPrimApp (PListContains,
+              [pkh_to_check; TVar "sig_list"], k_contains))))
 
   | ValidateSignatureThreshold { threshold_signers; threshold_present_flags; threshold_at_least } ->
       let present_flags =

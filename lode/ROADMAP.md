@@ -2519,6 +2519,20 @@ dependencies.
   `CabolBlaster.Theorems` still failed with unsolved proof goals; the
   remaining blocker is deriving the prepared validator path from the
   source-level recursive membership/range hypotheses.
+  The runtime single-signer `VALIDATE SIGNATURE` lowering now delegates
+  membership to the shared `PListContains` CPS primitive instead of
+  hand-emitting its own fix-combinator walker, so ordinary list
+  membership expressions and signature validation use the same lowering
+  hook. Generated signature validators still classify as
+  `recursive-list-walker` because `PListContains` expands to recursive
+  UPLC with `nullList`/`headList`/`tailList`/`equalsData`; this is a
+  semantics-preserving consolidation, not a proof-preparation fix.
+  A 2026-06-19 strict Nix rerun of `ctf-02-vesting` after this
+  consolidation built `CabolBlaster.Prepared` and
+  `CabolBlaster.Obligations`, then failed in `CabolBlaster.Theorems`
+  with unsolved goals and `proofPreparation:
+  phase=recursive-list-walker, recursiveUplc=True,
+  recursiveListWalker=True`.
   A 2026-06-19 focused run of `bank-06-free-mint` with the same full
   strict Nix gate built `CabolBlaster.Spec` and then timed out while
   building `CabolBlaster.Prepared` after a 300-second Lake target
