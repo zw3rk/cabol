@@ -6,6 +6,13 @@ open Span_tree_enhanced
 open Span_flatten_stack
 open Cabol_cps.Add_locations_enhanced
 
+let hex_of_bytes bytes =
+  let buf = Buffer.create (Bytes.length bytes * 2) in
+  Bytes.iter
+    (fun c -> Buffer.add_string buf (Printf.sprintf "%02x" (Char.code c)))
+    bytes;
+  Buffer.contents buf
+
 (** Convert builtin type to string for UPLC output *)
 let rec string_of_builtin_type = function
   | TyInteger -> "integer"
@@ -35,8 +42,7 @@ let rec string_of_data = function
       Printf.sprintf "(list [%s])"
         (String.concat ", " (List.map string_of_data ds))
   | I n -> Printf.sprintf "(i %s)" (Z.to_string n)
-  | B bytes ->
-      Printf.sprintf "(b #%s)" (Bytes.to_string bytes |> String.escaped)
+  | B bytes -> Printf.sprintf "(b #%s)" (hex_of_bytes bytes)
 
 (** Serialize a UPLC constant to text format *)
 let rec string_of_constant = function
@@ -45,8 +51,7 @@ let rec string_of_constant = function
   | Unit -> "(con unit ())"
   | Bool b -> Printf.sprintf "(con bool %s)" (if b then "True" else "False")
   | ByteString bytes ->
-      Printf.sprintf "(con bytestring #%s)"
-        (Bytes.to_string bytes |> String.escaped)
+      Printf.sprintf "(con bytestring #%s)" (hex_of_bytes bytes)
   | Data d -> Printf.sprintf "(con data %s)" (string_of_data d)
   | List (ty, cs) ->
       Printf.sprintf "(con (list %s) [%s])"
@@ -399,12 +404,7 @@ let rec pp_term ctx term =
            emit ctx ")"
        | ByteString bs ->
            emit ctx "(con bytestring #";
-           emit ctx (Bytes.to_string (Bytes.map (fun c -> 
-             let n = Char.code c in
-             Char.chr ((n lsr 4) + (if n lsr 4 < 10 then 48 else 87))) bs));
-           emit ctx (Bytes.to_string (Bytes.map (fun c -> 
-             let n = Char.code c land 0x0f in
-             Char.chr (n + (if n < 10 then 48 else 87))) bs));
+           emit ctx (hex_of_bytes bs);
            emit ctx ")"
        | Data d ->
            emit ctx "(con data ";

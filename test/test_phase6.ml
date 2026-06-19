@@ -2,6 +2,15 @@ open OUnit2
 open Cabol_parser
 open Cabol_common.Ast
 
+let contains_substring haystack needle =
+  let haystack_len = String.length haystack in
+  let needle_len = String.length needle in
+  let rec loop i =
+    i + needle_len <= haystack_len
+    && (String.sub haystack i needle_len = needle || loop (i + 1))
+  in
+  needle_len = 0 || loop 0
+
 let test_set_statement _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -66,6 +75,21 @@ let test_uplc_builtins _ =
   assert_equal "andByteString" (string_of_builtin AndByteString);
   assert_equal "bls12_381_G1_add" (string_of_builtin Bls12_381_G1_add)
 
+let test_source_map_printer_preserves_bytestring_hex _ =
+  let open Cabol_uplc.Uplc_ast in
+  let bytes =
+    Bytes.of_string "\171\205\239\171\205\239\171\205\239\171\205\239"
+  in
+  let text, _ =
+    Cabol_uplc.Span_final_complete.generate_complete ~pretty:false
+      ~loc_map:[] ~synthetic_names:(Hashtbl.create 0)
+      (mk_bytestring bytes)
+  in
+  assert_bool "source-map UPLC should contain interleaved hex bytes"
+    (contains_substring text "#abcdefabcdefabcdefabcdef");
+  assert_bool "source-map UPLC should not split high and low nibbles"
+    (not (contains_substring text "#aceaceaceacebdfbdfbdfbdf"))
+
 let test_no_parser_conflicts _ =
   (* This test passes if the parser was built without conflicts - 
      the fact that we can parse anything means no conflicts *)
@@ -96,6 +120,8 @@ let suite =
   "Phase 6 Tests" >::: [
     "test_set_statement" >:: test_set_statement;
     "test_uplc_builtins" >:: test_uplc_builtins;
+    "test_source_map_printer_preserves_bytestring_hex"
+    >:: test_source_map_printer_preserves_bytestring_hex;
     "test_no_parser_conflicts" >:: test_no_parser_conflicts;
   ]
 
