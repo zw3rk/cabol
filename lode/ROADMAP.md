@@ -2979,6 +2979,24 @@ dependencies.
   Treat the previous `blaster (timeout: 3)` failure as an insufficient
   solver budget for this theorem, not evidence to reopen the
   typed-versus-serialized predicate decision.
+  A 2026-06-20 CTF-10 king-of-cardano pass closed the
+  extra-continuation proof path by declaring the bounded witness shape
+  directly in the context: two outputs plus one output native-asset
+  policy/token slot. Runtime `count-tx-outputs-at-script`,
+  `sum-output-value-at-script`, and
+  `count-tx-outputs-at-address-with-lovelace-at-least` now lower
+  without the recursive output walker for this fixture, and generated
+  theorem predicates use finite two-output propositions for script
+  count, datum-field count, script-held asset total, and the previous
+  king refund count. Regenerating `ctf-10-king-of-cardano` at `-O 3`
+  records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
+  recursiveListWalker=False` with 44,185 UPLC text bytes, 553 manifest
+  lines, and 85 manifest-counted builtins. Verified with
+  `BLASTER_CTF_CASES=ctf-10-king-of-cardano
+  BLASTER_LAKE_TIMEOUT_SECONDS=300 make test-blaster-ctf-nix`, which
+  built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+  build reported `✅ Valid`.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded

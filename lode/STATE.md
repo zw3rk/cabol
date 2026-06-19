@@ -123,6 +123,16 @@ builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; a full
 strict run remained in `CabolBlaster.Prepared` after more than six
 minutes, so CTF-07 is not yet marked strict `Valid`.
 
+2026-06-20 — CTF-10 king-of-cardano extra-continuation defect now
+reaches strict Blaster `Valid` under the Nix-backed CTF driver. The
+fixture declares the bounded witness shape as two transaction outputs
+and one output `Value` policy/token slot, so runtime output scans and
+generated theorem predicates lower without recursive output or value-map
+walkers. Regenerating `ctf-10-king-of-cardano` at `-O 3` records
+`proofPreparation: phase=nonrecursive, recursiveUplc=False,
+recursiveListWalker=False` with 44,185 UPLC bytes, 553 UPLC lines, and
+85 manifest-counted builtins.
+
 High-level: as of the snapshot above the corpus compiles end-to-end, all
 six V3 script purposes are wired, Map/Constr/Data-destructuring language
 support has shipped, and the Blaster `VERIFICATION DIVISION` theorem
