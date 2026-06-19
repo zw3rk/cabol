@@ -2466,6 +2466,16 @@ dependencies.
   unsolved Blaster/Lean proof goals. Treat that as a proof-shape or
   tactic-strength blocker, not an environment, source-lowering, or
   dependency-cache blocker.
+  Follow-up focused runs narrowed the blocker: a temporary minimal
+  `VALIDATE VALIDITY-RANGE END IS AFTER ...` accepts theorem built
+  `CabolBlaster.Spec`, `Prepared`, `Obligations`, and `Theorems` under
+  the same pinned proof tools and reported `Valid`, while a temporary
+  minimal `VALIDATE SIGNATURE ...` accepts theorem timed out in
+  `CabolBlaster.Prepared` after 240 seconds and a temporary
+  signature-plus-end-after theorem reached `CabolBlaster.Theorems` but
+  failed with unsolved goals. Treat CTF-02 as blocked on the
+  signature/list-membership prepared-proof bridge or preparation cost,
+  not on the end-after validity-range predicate.
   A 2026-06-19 focused run of `bank-06-free-mint` with the same full
   strict Nix gate built `CabolBlaster.Spec` and then timed out while
   building `CabolBlaster.Prepared` after a 300-second Lake target
