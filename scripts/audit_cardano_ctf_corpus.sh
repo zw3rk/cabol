@@ -124,11 +124,12 @@ while IFS='|' read -r _label upstream file; do
     fail "Blaster generation did not write Optimize.lean for test/contracts/$file"
   "$PYTHON3" "$BLASTER_MANIFEST_VALIDATOR" "$manifest" ||
     fail "manifest schema validation failed for test/contracts/$file"
-  if ! "$PYTHON3" - "$manifest" "test/contracts/$file" "$theorem_name" <<'PY'; then
+  if ! "$PYTHON3" - "$manifest" "$project" "test/contracts/$file" "$theorem_name" <<'PY'; then
 import json
+import os
 import sys
 
-manifest_path, source_filename, theorem_name = sys.argv[1:4]
+manifest_path, project_dir, source_filename, theorem_name = sys.argv[1:5]
 
 with open(manifest_path, encoding="utf-8") as fh:
     manifest = json.load(fh)
@@ -139,6 +140,34 @@ def fail(message):
 source = manifest.get("source")
 if not isinstance(source, dict) or source.get("filename") != source_filename:
     fail(f"manifest source filename mismatch: {source!r}")
+
+artifacts = manifest.get("artifacts")
+if not isinstance(artifacts, dict) or not isinstance(artifacts.get("uplc"), str):
+    fail(f"manifest artifacts.uplc mismatch: {artifacts!r}")
+uplc_path = os.path.join(project_dir, artifacts["uplc"])
+try:
+    with open(uplc_path, "rb") as fh:
+        uplc_text = fh.read()
+except OSError as exc:
+    fail(f"could not read generated UPLC artifact {uplc_path}: {exc}")
+
+proof_preparation = manifest.get("proofPreparation")
+if not isinstance(proof_preparation, dict):
+    fail(f"manifest proofPreparation mismatch: {proof_preparation!r}")
+expected_metrics = {
+    "uplcTextBytes": len(uplc_text),
+    "uplcTextLines": 0 if not uplc_text else uplc_text.count(b"\n") + 1,
+    "uplcBuiltinCount": uplc_text.count(b"builtin "),
+}
+for key, expected in expected_metrics.items():
+    actual = proof_preparation.get(key)
+    if actual != expected:
+        fail(
+            f"manifest proofPreparation {key} mismatch: "
+            f"expected {expected}, got {actual}"
+        )
+if expected_metrics["uplcTextBytes"] <= 0 or expected_metrics["uplcTextLines"] <= 0:
+    fail(f"generated UPLC profile is unexpectedly empty: {expected_metrics!r}")
 
 if manifest.get("theorems") != [theorem_name]:
     fail(f"manifest theorem list mismatch: {manifest.get('theorems')!r}")

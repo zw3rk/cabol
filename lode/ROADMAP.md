@@ -525,7 +525,13 @@ profile marks the project as `recursive-list-walker` and
 does not change theorem meaning, but it documents the current Blaster
 bottleneck directly in generated artifacts: source obligations may
 build quickly while full `SCRIPT ACCEPTS` proofs spend most of their
-time preparing recursive UPLC list walkers.
+time preparing recursive UPLC list walkers. The same profile now also
+records non-semantic UPLC text scale metrics (`uplcTextBytes`,
+`uplcTextLines`, and `uplcBuiltinCount`) in `manifest.json`, mirrors
+them in the generated README runbook, validates them as non-negative
+manifest integers, and checks CTF-generated manifests against the
+actual generated UPLC artifact so nonrecursive preparation timeouts can
+be triaged as scale issues rather than recursive-walker issues.
 The generator rejects duplicate theorem names after Lean sanitization,
 so source-level theorem naming problems fail before Lake sees
 duplicate declarations; manifest-only generation runs the same theorem
@@ -2525,9 +2531,10 @@ dependencies.
   `BLASTER_CTF_WORKDIR=...` when warming or reusing a generated Lake
   project. When a CTF Lake target fails, the strict driver now prints
   the CABOL source path, generated Blaster project path,
-  `proofPreparation` profile, and source theorem name / location /
-  conclusion from `manifest.json`; this keeps preparation timeouts and
-  theorem-goal failures triageable from the failing CI log.
+  `proofPreparation` profile, including UPLC byte/line/builtin counts,
+  and source theorem name / location / conclusion from
+  `manifest.json`; this keeps preparation timeouts and theorem-goal
+  failures triageable from the failing CI log.
   `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
@@ -2687,9 +2694,9 @@ dependencies.
   profile, and the Nix-backed source-obligation gate builds
   `CabolBlaster.Spec` and `CabolBlaster.Obligations`. The full strict
   Nix gate still times out in `CabolBlaster.Prepared` after 300
-  seconds despite `recursiveUplc=False`, so keep CTF-08 on the proof
-  preparation scale track rather than the recursive-list lowering
-  track.
+  seconds despite `recursiveUplc=False`; use the recorded UPLC text
+  bytes, line count, and builtin count while triaging this as a proof
+  preparation scale issue rather than a recursive-list lowering issue.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded
