@@ -6353,6 +6353,43 @@ END-THEOREM.
 END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-LOVELACE-COUNT-AT-LEAST-THEOREM-TEST.
 |}
 
+let bounded_outputs_at_address_lovelace_dynamic_count_at_least_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-LOVELACE-DYNAMIC-COUNT-AT-LEAST-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SALE-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 PRICE-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SALE-REDEEMER.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 SALE-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SALE-SUCCESS-PAYS-SELLER-DYNAMIC-LOWER-BOUND.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM
+           WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM
+           COUNT AT LEAST EXPECTED-COUNT OF SALE-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-ADDRESS-LOVELACE-DYNAMIC-COUNT-AT-LEAST-THEOREM-TEST.
+|}
+
 let outputs_at_address_lovelace_bad_minimum_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-ADDRESS-LOVELACE-BAD-MIN-THEOREM-TEST.
@@ -18030,16 +18067,39 @@ let test_generated_bounded_outputs_at_address_lovelace_count_at_least _ =
   assert_contains rendered
     "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM COUNT AT LEAST 1";
   assert_contains lean
-    "cabolIntegerAtLeast ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "(match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then 1 else 0";
+    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then True else";
   assert_contains lean
-    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && cabolDataTxOutLovelace outputData1 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then 1 else 0";
-  assert_contains lean ") (1)";
+    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && cabolDataTxOutLovelace outputData1 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then True else False";
   assert_not_contains lean
-    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then True else False";
+    "cabolIntegerAtLeast ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_not_contains lean
+    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then 1 else 0";
   assert_not_contains lean
     "cabolIntegerEquals ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+
+let test_generated_bounded_outputs_at_address_lovelace_dynamic_count_at_least _ =
+  let program =
+    parse bounded_outputs_at_address_lovelace_dynamic_count_at_least_contract
+  in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_outputs_at_address_lovelace_dynamic_count_at_least.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM COUNT AT LEAST EXPECTED-COUNT OF SALE-REDEEMER";
+  assert_contains lean
+    "cabolIntegerAtLeast ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    ") (cabolInteger_expected_count_of_sale_redeemer ctx)";
+  assert_contains lean
+    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then 1 else 0";
+  assert_not_contains lean
+    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then True else"
 
 let test_generator_rejects_outputs_at_address_lovelace_bytes_minimum _ =
   let program = parse outputs_at_address_lovelace_bad_minimum_contract in
@@ -21260,6 +21320,8 @@ let suite =
       test_generated_bounded_outputs_at_address_lovelace;
     "generated_bounded_outputs_at_address_lovelace_count_at_least" >::
       test_generated_bounded_outputs_at_address_lovelace_count_at_least;
+    "generated_bounded_outputs_at_address_lovelace_dynamic_count_at_least" >::
+      test_generated_bounded_outputs_at_address_lovelace_dynamic_count_at_least;
     "generator_rejects_outputs_at_address_lovelace_bytes_minimum" >::
       test_generator_rejects_outputs_at_address_lovelace_bytes_minimum;
     "generator_rejects_outputs_at_address_lovelace_bytes_total" >::

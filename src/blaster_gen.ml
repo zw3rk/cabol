@@ -9581,6 +9581,30 @@ let lean_bounded_data_exact_count_prop ~head_prefix ~tail_prefix
   in
   exact limit expected list_expr
 
+let lean_bounded_data_at_least_count_prop ~head_prefix ~tail_prefix
+    ~list_expr limit minimum ~predicate =
+  let rec at_least remaining minimum list_expr =
+    if minimum <= 0 then "True"
+    else if minimum > remaining then "False"
+    else if remaining <= 0 then "False"
+    else
+      let head = Printf.sprintf "%s%d" head_prefix remaining in
+      let tail =
+        if remaining = 1 then "_"
+        else Printf.sprintf "%s%d" tail_prefix remaining
+      in
+      let tail_expr = if remaining = 1 then "[]" else tail in
+      Printf.sprintf
+        "(match %s with | [] => False | %s :: %s => if %s then %s else %s)"
+        list_expr
+        head
+        tail
+        (predicate head)
+        (at_least (remaining - 1) (minimum - 1) tail_expr)
+        (at_least (remaining - 1) minimum tail_expr)
+  in
+  at_least limit minimum list_expr
+
 let lean_bounded_data_exact_count ~head_prefix ~tail_prefix ~list_expr
     ~limit ~expected ~predicate =
   match expected with
@@ -9608,6 +9632,9 @@ let lean_bounded_data_count_expectation ~head_prefix ~tail_prefix
   | BlasterCountExactly expected ->
       lean_bounded_data_exact_count ~head_prefix ~tail_prefix
         ~list_expr ~limit ~expected ~predicate
+  | BlasterCountAtLeast (OpInteger minimum) ->
+      lean_bounded_data_at_least_count_prop ~head_prefix ~tail_prefix
+        ~list_expr limit minimum ~predicate
   | BlasterCountAtLeast expected ->
       lean_integer_at_least
         (lean_bounded_data_count_expr ~head_prefix ~tail_prefix

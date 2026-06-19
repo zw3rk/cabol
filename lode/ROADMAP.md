@@ -2819,6 +2819,15 @@ dependencies.
   `normMVar: assignment expected for meta variable ?m.524`. Treat the
   next CTF-08 step as a concrete generated-theorem/proof-tactic issue,
   not as a prepared-validator scale issue.
+  Follow-up 2026-06-19: bounded Data-list theorem predicates with a
+  literal lower bound now lower `COUNT AT LEAST n` to a finite boolean
+  proposition instead of an integer count plus `cabolIntegerAtLeast`.
+  Dynamic lower bounds still keep the integer count expression. This
+  aligns CTF-08's first-borrower payment premise with the validator's
+  bounded boolean payment guard, and the focused Nix-backed strict
+  CTF-08 gate now builds `CabolBlaster.Prepared`,
+  `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
+  `CabolBlaster.Diagnostics`; the theorem build reports `Valid`.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded
