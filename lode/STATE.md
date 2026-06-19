@@ -74,7 +74,9 @@ non-bare-identifier comparison LHS still use FUNCTION EQ/LT/LE-INTEGER.
 `COUNT AT LEAST ...` lowers to `cabolIntegerAtLeast`, while exact
 `COUNT ...` remains the cardinality form. CTF-08 now uses the lower-bound
 spelling for the first borrower payment assumption to mirror the runtime
-`WS-FIRST-PAYMENTS < 1` guard.
+`WS-FIRST-PAYMENTS < 1` guard. The strict Blaster smoke selectors also
+include an output-address `COUNT AT LEAST` predicate theorem, so this path
+has proof-level coverage outside the heavier CTF corpus.
 
 High-level: as of the snapshot above the corpus compiles end-to-end, all
 six V3 script purposes are wired, Map/Constr/Data-destructuring language
@@ -532,6 +534,7 @@ The short conformance matrix is:
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, `contract.direct-zkir-plan.json`,
+`contract.direct-zkir-boundary.json`,
 `contract.direct-zkir-draft.json`,
 `contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-encoder-input.json`,
@@ -544,6 +547,10 @@ structured program sidecars under
 `contract.direct-zkir-raw-encoder.json`,
 raw-encoder sidecars under
 `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json`,
+`contract.direct-zkir-raw-text.json`,
+raw-text candidate sidecars under
+`direct-zkir/raw-text/<circuit>.zkir.candidate` plus line-map sidecars
+under `direct-zkir/raw-text/<circuit>.zkir.candidate.map.json`,
 `contract.direct-zkir-comparison.json`, and
 `contract.proof-artifacts.json`, and
 `diagnostics.json`; the proof artifact index records the compact
@@ -737,7 +744,19 @@ can target concrete missing operations rather than opaque skipped names.
 The plan sets
 `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
-artifacts. CABOL also writes `contract.direct-zkir-draft.json`, a
+artifacts. CABOL also writes `contract.direct-zkir-boundary.json`, a
+proof-boundary artifact for every exported Midnight circuit, including
+circuits that are not eligible for the current pure direct-emitter
+subset. It records public argument boundaries, ledger-state and
+witness-storage declarations, proof-required circuit names, direct
+eligible circuit names, per-circuit ledger reads/writes, witness
+callbacks, disclosure moves, rejection points, display diagnostics,
+return boundary metadata, and the same direct ineligibility reasons used
+by the plan. This is the first direct-ZKIR-owned artifact shaped around
+the public/private proof boundary rather than the pure expression
+encoder path; it still keeps `rawZkirEmitted: false` and
+`directEmitterAvailable: false`. CABOL also writes
+`contract.direct-zkir-draft.json`, a
 draft-only instruction artifact derived from the direct plan for
 eligible pure circuits and from each skipped circuit's `blockedPlan`.
 It records `draftOnly: true`, `rawZkirEmitted: false`,
@@ -869,9 +888,9 @@ that connects each direct-eligible circuit's plan/draft/wire-program /
 encoder-input/raw-preview/raw-encoder/raw-text-candidate readiness to
 Compact-managed reference artifacts with presence, byte-length,
 non-empty, content-digest, and digest-algorithm status. It now carries
-`rawPreviewArtifact`, per-circuit `rawEncoderArtifact`,
+`boundaryArtifact`, `rawPreviewArtifact`, per-circuit `rawEncoderArtifact`,
 `rawTextCandidateArtifact`, `directWireProgram`, `directRawPreview`,
-`directRawEncoder`, `directRawTextCandidate`,
+`directBoundary`, `directRawEncoder`, `directRawTextCandidate`,
 `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
 `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`,
 `directRawTextCandidateSidecar`, `directRawTextCandidateMapSidecar`,

@@ -1,0 +1,495 @@
+open Midnight_ir
+
+let string_list_json values =
+  `List (List.map (fun value -> `String value) values)
+
+let unique_strings values =
+  let seen = Hashtbl.create 16 in
+  values
+  |> List.filter (fun value ->
+         if Hashtbl.mem seen value then false
+         else (
+           Hashtbl.add seen value ();
+           true))
+
+let compact_type_starts_with compact_type prefix =
+  let prefix_len = String.length prefix in
+  String.length compact_type >= prefix_len
+  && String.sub compact_type 0 prefix_len = prefix
+
+let bytes_length_of_compact_type compact_type =
+  if
+    String.length compact_type >= 8
+    && String.sub compact_type 0 6 = "Bytes<"
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    try
+      Some
+        (String.sub compact_type 6 (String.length compact_type - 7)
+        |> int_of_string)
+    with _ -> None
+  else None
+
+let exact_byte_length_json compact_type =
+  match bytes_length_of_compact_type compact_type with
+  | None -> `Null
+  | Some n -> `Int n
+
+let boundary_kind compact_type =
+  if compact_type_starts_with compact_type "Bytes<" then "bytes"
+  else if compact_type_starts_with compact_type "Uint<" then "uint"
+  else if String.equal compact_type "Boolean" then "boolean"
+  else if String.equal compact_type "Field" then "field"
+  else if compact_type_starts_with compact_type "Map<" then "map"
+  else if String.equal compact_type "[]" then "unit"
+  else "unknown"
+
+let byte_length_policy_json usage compact_type =
+  match bytes_length_of_compact_type compact_type with
+  | None -> `Null
+  | Some _ ->
+      `String
+        (match usage with
+        | Some Cabol_common.Ast.OctetVector -> "exact"
+        | _ -> "max")
+
+let minimum_integer_json compact_type =
+  if compact_type_starts_with compact_type "Uint<" then `Int 0 else `Null
+
+let field_payload_required_json compact_type =
+  `Bool (String.equal compact_type "Field")
+
+let boundary_fields ?usage compact_type =
+  [
+    ("boundaryKind", `String (boundary_kind compact_type));
+    ("byteLengthPolicy", byte_length_policy_json usage compact_type);
+    ("minimumInteger", minimum_integer_json compact_type);
+    ("fieldPayloadRequired", field_payload_required_json compact_type);
+  ]
+
+let declaration_boundary_json ?role (decl : declaration) =
+  let role_field =
+    match role with None -> [] | Some role -> [ ("role", `String role) ]
+  in
+  `Assoc
+    (role_field
+    @ [
+        ("sourceName", `String decl.source_name);
+        ("compactName", `String decl.compact_name);
+        ("storage", `String (storage_to_string decl.storage));
+        ("groupPath", string_list_json decl.group_path);
+        ("compactType", `String decl.value_type.compact_type);
+        ( "picture",
+          match decl.value_type.picture with
+          | None -> `Null
+          | Some picture -> `String picture );
+        ( "usage",
+          match decl.value_type.usage with
+          | None -> `Null
+          | Some usage -> `String (Cabol_common.Ast.string_of_usage usage) );
+        ("exactByteLength", exact_byte_length_json decl.value_type.compact_type);
+      ]
+    @ boundary_fields ?usage:decl.value_type.usage decl.value_type.compact_type
+    @ [
+        ( "mapOf",
+          match decl.map_of with
+          | None -> `Null
+          | Some map_decl -> map_decl_to_yojson map_decl );
+      ])
+
+let find_decl_by_compact ir name =
+  List.find_opt
+    (fun (decl : declaration) -> String.equal decl.compact_name name)
+    ir.declarations
+
+let names_for_storage storage ir =
+  let names = Hashtbl.create 16 in
+  ir.declarations
+  |> List.iter (fun (decl : declaration) ->
+         if decl.storage = storage then Hashtbl.replace names decl.compact_name ());
+  names
+
+let declarations_for_storage storage ir =
+  ir.declarations
+  |> List.filter (fun (decl : declaration) -> decl.storage = storage)
+
+let expression_type ir expr =
+  match find_decl_by_compact ir expr.compact with
+  | Some decl -> decl.value_type.compact_type
+  | None -> (
+      match expr.compact with
+      | "true" | "false" -> "Boolean"
+      | compact when compact_type_starts_with compact "persistentHash<" ->
+          "Bytes<32>"
+      | compact when String.length compact > 0 && compact.[0] = '"' ->
+          "Bytes<32>"
+      | compact -> (
+          match int_of_string_opt compact with
+          | Some _ -> "Uint<64>"
+          | None -> "Field"))
+
+let expression_usage ir expr =
+  match find_decl_by_compact ir expr.compact with
+  | None -> None
+  | Some decl -> decl.value_type.usage
+
+let expression_boundary_json ?compact_type ir expr =
+  let compact_type =
+    match compact_type with Some typ -> typ | None -> expression_type ir expr
+  in
+  `Assoc
+    ([
+       ("source", `String expr.source);
+       ("compact", `String expr.compact);
+       ("compactType", `String compact_type);
+       ("exactByteLength", exact_byte_length_json compact_type);
+     ]
+    @ boundary_fields ?usage:(expression_usage ir expr) compact_type)
+
+let expression_references_names names expr =
+  Compact_gen.identifiers_in_compact expr.compact
+  |> List.filter (fun name -> Hashtbl.mem names name)
+  |> unique_strings
+
+let expr_reasons ledger_names witness_names expr =
+  let ledger_refs = expression_references_names ledger_names expr in
+  let witness_refs = expression_references_names witness_names expr in
+  (if ledger_refs = [] then [] else [ "ledger-state" ])
+  @ (if witness_refs = [] then [] else [ "witness-storage" ])
+
+let rec direct_ineligibility_reasons ledger_names witness_names = function
+  | Assign { target; source; disclosure; _ } ->
+      (if disclosure then [ "disclosure-boundary" ] else [])
+      @ expr_reasons ledger_names witness_names target
+      @ expr_reasons ledger_names witness_names source
+  | MapInsert { map_name; key; value; disclosure; _ } ->
+      [ "map-operation" ]
+      @ (if disclosure then [ "disclosure-boundary" ] else [])
+      @ (if Hashtbl.mem ledger_names map_name then [ "ledger-state" ] else [])
+      @ expr_reasons ledger_names witness_names key
+      @ expr_reasons ledger_names witness_names value
+  | If { condition; then_body; else_body; _ } ->
+      expr_reasons ledger_names witness_names condition
+      @ (then_body
+        |> List.concat_map
+             (direct_ineligibility_reasons ledger_names witness_names))
+      @ (else_body
+        |> List.concat_map
+             (direct_ineligibility_reasons ledger_names witness_names))
+  | HostCall { args; returning; _ } ->
+      [ "witness-callback" ]
+      @ (args |> List.concat_map (expr_reasons ledger_names witness_names))
+      @ Option.value
+          (Option.map (expr_reasons ledger_names witness_names) returning)
+          ~default:[]
+  | Display { message; _ } ->
+      "display-diagnostic" :: expr_reasons ledger_names witness_names message
+  | Return { value; _ } -> expr_reasons ledger_names witness_names value
+  | Reject _ -> [ "contract-rejection" ]
+  | ExitCircuit _ -> []
+
+let circuit_ineligibility_reasons ledger_names witness_names circuit =
+  circuit.body
+  |> List.concat_map (direct_ineligibility_reasons ledger_names witness_names)
+  |> unique_strings
+
+let ledger_references ledger_names expr =
+  expression_references_names ledger_names expr
+
+let ledger_write_for_expr ledger_names expr =
+  if Hashtbl.mem ledger_names expr.compact then [ expr.compact ] else []
+
+type boundary_acc = {
+  ledger_reads : string list;
+  ledger_writes : string list;
+  witness_callbacks : Yojson.Safe.t list;
+  disclosure_moves : Yojson.Safe.t list;
+  rejection_points : Yojson.Safe.t list;
+  display_diagnostics : Yojson.Safe.t list;
+}
+
+let empty_acc =
+  {
+    ledger_reads = [];
+    ledger_writes = [];
+    witness_callbacks = [];
+    disclosure_moves = [];
+    rejection_points = [];
+    display_diagnostics = [];
+  }
+
+let merge_acc left right =
+  {
+    ledger_reads = unique_strings (left.ledger_reads @ right.ledger_reads);
+    ledger_writes = unique_strings (left.ledger_writes @ right.ledger_writes);
+    witness_callbacks = left.witness_callbacks @ right.witness_callbacks;
+    disclosure_moves = left.disclosure_moves @ right.disclosure_moves;
+    rejection_points = left.rejection_points @ right.rejection_points;
+    display_diagnostics = left.display_diagnostics @ right.display_diagnostics;
+  }
+
+let acc_of_expr ledger_names expr =
+  { empty_acc with ledger_reads = ledger_references ledger_names expr }
+
+let host_call_json ir target compact_target args arg_types returning loc =
+  let arguments =
+    let rec loop acc args arg_types =
+      match (args, arg_types) with
+      | [], [] -> List.rev acc
+      | arg :: rest_args, typ :: rest_types ->
+          loop
+            (expression_boundary_json ~compact_type:typ ir arg :: acc)
+            rest_args rest_types
+      | arg :: rest_args, [] ->
+          loop (expression_boundary_json ir arg :: acc) rest_args []
+      | [], _ :: rest_types -> loop acc [] rest_types
+    in
+    loop [] args arg_types
+  in
+  let return_type =
+    match returning with Some expr -> expression_type ir expr | None -> "[]"
+  in
+  `Assoc
+    ([
+       ("sourceName", `String target);
+       ("compactName", `String compact_target);
+       ("arguments", `List arguments);
+       ("returnType", `String return_type);
+       ("returnExactByteLength", exact_byte_length_json return_type);
+     ]
+    @ (boundary_fields
+         ?usage:(Option.bind returning (expression_usage ir))
+         return_type
+      |> List.map (fun (name, value) ->
+             ("return" ^ String.capitalize_ascii name, value)))
+    @ [
+        ( "returning",
+          match returning with
+          | None -> `Null
+          | Some expr -> expression_boundary_json ~compact_type:return_type ir expr
+        );
+        ("location", loc_to_yojson loc);
+      ])
+
+let assign_disclosure_json ir target source loc =
+  `Assoc
+    [
+      ("kind", `String "assignment");
+      ("target", expression_boundary_json ir target);
+      ("source", expression_boundary_json ir source);
+      ("location", loc_to_yojson loc);
+    ]
+
+let map_disclosure_json ir map_name key value loc =
+  `Assoc
+    [
+      ("kind", `String "map-insert");
+      ("mapName", `String map_name);
+      ("key", expression_boundary_json ir key);
+      ("value", expression_boundary_json ir value);
+      ("location", loc_to_yojson loc);
+    ]
+
+let rejection_json code reason loc =
+  `Assoc
+    [
+      ("code", `String code);
+      ("reason", match reason with None -> `Null | Some text -> `String text);
+      ("location", loc_to_yojson loc);
+    ]
+
+let display_json ir message loc =
+  `Assoc
+    [
+      ("message", expression_boundary_json ir message);
+      ("location", loc_to_yojson loc);
+    ]
+
+let rec boundary_of_statement ir ledger_names = function
+  | Assign { target; source; disclosure; loc } ->
+      merge_acc
+        { empty_acc with ledger_writes = ledger_write_for_expr ledger_names target }
+        (acc_of_expr ledger_names source)
+      |> fun acc ->
+      if disclosure then
+        {
+          acc with
+          disclosure_moves =
+            acc.disclosure_moves @ [ assign_disclosure_json ir target source loc ];
+        }
+      else acc
+  | MapInsert { map_name; key; value; disclosure; loc } ->
+      let writes = if Hashtbl.mem ledger_names map_name then [ map_name ] else [] in
+      let acc =
+        [ acc_of_expr ledger_names key; acc_of_expr ledger_names value ]
+        |> List.fold_left merge_acc { empty_acc with ledger_writes = writes }
+      in
+      if disclosure then
+        {
+          acc with
+          disclosure_moves =
+            acc.disclosure_moves @ [ map_disclosure_json ir map_name key value loc ];
+        }
+      else acc
+  | If { condition; then_body; else_body; _ } ->
+      List.concat
+        [
+          [ acc_of_expr ledger_names condition ];
+          List.map (boundary_of_statement ir ledger_names) then_body;
+          List.map (boundary_of_statement ir ledger_names) else_body;
+        ]
+      |> List.fold_left merge_acc empty_acc
+  | HostCall { target; compact_target; args; arg_types; returning; loc } ->
+      let arg_accs = List.map (acc_of_expr ledger_names) args in
+      let return_writes =
+        match returning with
+        | None -> []
+        | Some expr -> ledger_write_for_expr ledger_names expr
+      in
+      arg_accs
+      |> List.fold_left merge_acc
+           {
+             empty_acc with
+             ledger_writes = return_writes;
+             witness_callbacks =
+               [ host_call_json ir target compact_target args arg_types returning loc ];
+           }
+  | Display { message; loc } ->
+      let acc = acc_of_expr ledger_names message in
+      { acc with display_diagnostics = [ display_json ir message loc ] }
+  | Return { value; _ } -> acc_of_expr ledger_names value
+  | Reject { code; reason; loc } ->
+      { empty_acc with rejection_points = [ rejection_json code reason loc ] }
+  | ExitCircuit _ -> empty_acc
+
+let boundary_of_circuit ir ledger_names circuit =
+  circuit.body
+  |> List.map (boundary_of_statement ir ledger_names)
+  |> List.fold_left merge_acc empty_acc
+
+let unique_json_by_string field rows =
+  let seen = Hashtbl.create 16 in
+  rows
+  |> List.filter (function
+       | `Assoc fields -> (
+           match List.assoc_opt field fields with
+           | Some (`String value) ->
+               if Hashtbl.mem seen value then false
+               else (
+                 Hashtbl.add seen value ();
+                 true)
+           | _ -> true)
+       | _ -> true)
+
+let declaration_for_name_json ir role name =
+  match find_decl_by_compact ir name with
+  | Some decl -> declaration_boundary_json ~role decl
+  | None ->
+      `Assoc [ ("role", `String role); ("compactName", `String name) ]
+
+let circuit_boundary_json ir ledger_names witness_names circuit =
+  let boundary = boundary_of_circuit ir ledger_names circuit in
+  let direct_reasons =
+    circuit_ineligibility_reasons ledger_names witness_names circuit
+  in
+  let proof_required =
+    boundary.ledger_reads <> [] || boundary.ledger_writes <> []
+  in
+  `Assoc
+    [
+      ("sourceName", `String circuit.source_name);
+      ("compactName", `String circuit.compact_name);
+      ("returnType", `String circuit.return_type);
+      ("returnExactByteLength", exact_byte_length_json circuit.return_type);
+      ("proofRequired", `Bool proof_required);
+      ("directEligibleForRawTextCandidate", `Bool (direct_reasons = []));
+      ("directIneligibilityReasons", string_list_json direct_reasons);
+      ( "publicInputs",
+        `List
+          (List.map
+             (declaration_boundary_json ~role:"public-argument")
+             circuit.public_args) );
+      ("ledgerReads", string_list_json boundary.ledger_reads);
+      ( "ledgerReadBoundaries",
+        `List (List.map (declaration_for_name_json ir "ledger-read") boundary.ledger_reads)
+      );
+      ("ledgerWrites", string_list_json boundary.ledger_writes);
+      ( "ledgerWriteBoundaries",
+        `List
+          (List.map
+             (declaration_for_name_json ir "ledger-write")
+             boundary.ledger_writes) );
+      ( "witnessCallbacks",
+        `List
+          (unique_json_by_string "compactName" boundary.witness_callbacks) );
+      ("disclosureMoves", `List boundary.disclosure_moves);
+      ("rejectionPoints", `List boundary.rejection_points);
+      ("displayDiagnostics", `List boundary.display_diagnostics);
+      ("location", loc_to_yojson circuit.loc);
+    ]
+
+let circuit_compact_name = function
+  | `Assoc fields -> (
+      match List.assoc_opt "compactName" fields with
+      | Some (`String name) -> Some name
+      | _ -> None)
+  | _ -> None
+
+let circuit_bool name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with
+      | Some (`Bool value) -> value
+      | _ -> false)
+  | _ -> false
+
+let status_of rows =
+  if rows = [] then "no-circuits"
+  else if List.for_all (circuit_bool "directEligibleForRawTextCandidate") rows
+  then "pure-boundary-ready"
+  else "proof-boundary-ready"
+
+let names_with_bool field rows =
+  rows
+  |> List.filter (circuit_bool field)
+  |> List.filter_map circuit_compact_name
+
+let to_yojson ?(source_plan = "contract.direct-zkir-plan.json") ir =
+  let ledger_names = names_for_storage Ledger ir in
+  let witness_names = names_for_storage Witness ir in
+  let circuit_rows =
+    List.map (circuit_boundary_json ir ledger_names witness_names) ir.circuits
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-direct-zkir-boundary");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("status", `String (status_of circuit_rows));
+      ("artifactKind", `String "cabol-direct-zkir-proof-boundary");
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("directEmitterAvailable", `Bool false);
+      ("sourcePlan", `String source_plan);
+      ("contract", `String ir.contract_name);
+      ( "ledgerState",
+        `List
+          (List.map
+             (declaration_boundary_json ~role:"ledger-state")
+             (declarations_for_storage Ledger ir)) );
+      ( "witnessStorage",
+        `List
+          (List.map
+             (declaration_boundary_json ~role:"witness-storage")
+             (declarations_for_storage Witness ir)) );
+      ("proofCircuits", string_list_json (names_with_bool "proofRequired" circuit_rows));
+      ( "directEligibleCircuits",
+        string_list_json
+          (names_with_bool "directEligibleForRawTextCandidate" circuit_rows) );
+      ("circuits", `List circuit_rows);
+      ( "message",
+        `String
+          "CABOL proof-boundary metadata for a future direct ZKIR emitter. This is not official Midnight ZKIR and does not emit raw ZKIR." );
+    ]
+
+let render ?source_plan ir =
+  to_yojson ?source_plan ir |> Midnight_ir.pp_json

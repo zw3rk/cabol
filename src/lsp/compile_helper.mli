@@ -10,6 +10,7 @@ type midnight_ok = {
   compact : string;
   midnight_ir : string;
   direct_zkir_plan : string;
+  direct_zkir_boundary : string;
   direct_zkir_draft : string;
   direct_zkir_wire_program : string;
   direct_zkir_encoder_input : string;
@@ -43,13 +44,13 @@ val compile_to_uplc :
 (** Compile a MIDNIGHT-ZKIR-V1 source document to the in-memory
     frontend artifacts useful to editors: rendered Compact, Midnight IR
     JSON, the CABOL-owned direct-ZKIR plan JSON, the CABOL-owned
-    direct-ZKIR draft instruction JSON, the CABOL-owned direct-ZKIR
-    wire-program JSON, the CABOL-owned direct-ZKIR raw-preview JSON, the
-    in-memory raw-preview map/program sidecars, the CABOL-owned experimental
-    raw-encoder JSON and sidecars, the CABOL-owned experimental raw text
-    candidate JSON and text/map sidecars, the CABOL-owned direct-ZKIR
-    comparison JSON, and diagnostics. This does not invoke Compact or write
-    ZKIR/key artifacts; [cabol compile] owns filesystem/toolchain
+    proof-boundary JSON, the CABOL-owned direct-ZKIR draft instruction
+    JSON, the CABOL-owned direct-ZKIR wire-program JSON, the CABOL-owned
+    direct-ZKIR raw-preview JSON, the in-memory raw-preview map/program
+    sidecars, the CABOL-owned experimental raw-encoder JSON and sidecars,
+    the CABOL-owned experimental raw text candidate JSON and text/map
+    sidecars, the CABOL-owned direct-ZKIR comparison JSON, and diagnostics.
+    This does not invoke Compact or write ZKIR/key artifacts; [cabol compile] owns filesystem/toolchain
     generation. *)
 val compile_to_midnight :
   filename:string -> string -> (midnight_ok, error) result

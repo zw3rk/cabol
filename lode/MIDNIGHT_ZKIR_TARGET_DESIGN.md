@@ -1531,10 +1531,13 @@ out/
   contract.midnight-ir.json
   contract.compact
   contract.direct-zkir-plan.json
+  contract.direct-zkir-boundary.json
   contract.direct-zkir-draft.json
   contract.direct-zkir-wire-program.json
   contract.direct-zkir-encoder-input.json
   contract.direct-zkir-raw-preview.json
+  contract.direct-zkir-raw-encoder.json
+  contract.direct-zkir-raw-text.json
   contract.direct-zkir-comparison.json
   contract.proof-artifacts.json
   diagnostics.json
@@ -1546,6 +1549,11 @@ out/
       <circuit>.zkir.preview
       <circuit>.zkir.preview.map.json
       <circuit>.zkir.preview.program.json
+    raw-encoder/
+      <circuit>.zkir.encoder.json
+    raw-text/
+      <circuit>.zkir.candidate
+      <circuit>.zkir.candidate.map.json
   keys/
   zkir/
 ```
@@ -1564,11 +1572,13 @@ text sidecars, JSON line-map sidecars, and structured program sidecars
 for encoder-ready pure circuits. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
 Midnight IR, generated Compact source, the direct-ZKIR lowering plan,
-the direct-ZKIR draft instruction artifact, the direct-ZKIR wire-program
-artifact, the direct-ZKIR encoder-input handoff, the direct-ZKIR
-raw-preview artifact, the direct-ZKIR comparison index, the proof
-artifact index, diagnostics, and artifact manifest, then report that
-ZKIR/key generation was skipped.
+the direct-ZKIR proof-boundary artifact, the direct-ZKIR draft
+instruction artifact, the direct-ZKIR wire-program artifact, the
+direct-ZKIR encoder-input handoff, the direct-ZKIR raw-preview artifact,
+the direct-ZKIR raw-encoder artifact, the direct-ZKIR raw-text candidate
+artifact, the direct-ZKIR comparison index, the proof artifact index,
+diagnostics, and artifact manifest, then report that ZKIR/key generation
+was skipped.
 
 `contract.midnight-artifacts.json` is the machine-readable handoff for
 build systems and property-test runners. It records the target, contract
@@ -1686,6 +1696,25 @@ direct-emitter experiments can verify the exact intermediate artifacts
 they consumed instead of relying on filenames alone. These fingerprints
 are reproducibility metadata; they do not make the current
 `rawZkirEmitted: false` path an official raw-ZKIR emitter.
+
+`contract.direct-zkir-boundary.json` is the second direct-ZKIR-owned
+artifact. It records the public/private proof boundary for every
+exported Midnight circuit, including circuits that are ineligible for
+the current pure raw-text candidate path. Its top level records
+`format: cabol-direct-zkir-boundary`, `artifactKind:
+cabol-direct-zkir-proof-boundary`, `officialZkir: false`,
+`rawZkirEmitted: false`, `directEmitterAvailable: false`, the source
+plan artifact, all ledger-state and witness-storage declarations, proof
+circuit names, direct-eligible circuit names, and per-circuit boundary
+rows. Each circuit row records public argument boundaries, return
+boundary metadata, `proofRequired`, `directEligibleForRawTextCandidate`,
+`directIneligibilityReasons`, ledger reads/writes plus typed boundary
+entries, witness callbacks with argument/return boundary metadata,
+disclosure moves, rejection points, display diagnostics, and source
+locations. This artifact is the handoff a future raw ZKIR emitter needs
+before it can handle ledger-touching and witness-touching circuits; it
+does not make the current pipeline a raw ZKIR emitter.
+
 For circuits that emit raw-preview text, the manifest also records
 `generatedArtifacts.directZkir` entries under
 `direct-zkir/raw-preview/` and a `directZkirRawPreviewFileStatus` row per
@@ -1967,19 +1996,20 @@ and the candidate text is non-empty. This is the closest current
 CABOL-owned text handoff before a real raw emitter, but it is still not
 official Midnight ZKIR and still does not set `rawZkirEmitted`.
 
-`contract.direct-zkir-comparison.json` is the eighth direct-ZKIR-owned
+`contract.direct-zkir-comparison.json` is the ninth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
-plan/draft/wire-program/encoder-input/raw-preview/raw-encoder/raw-text
-candidate family for each eligible circuit to the managed Compact
+plan/boundary/draft/wire-program/encoder-input/raw-preview/raw-encoder/
+raw-text-candidate family for each circuit to the managed Compact
 reference artifacts produced by the current Compact-backed pipeline. The
 artifact records
 `format: cabol-direct-zkir-comparison`, `rawZkirEmitted: false`, the
-plan/draft/wire-program/encoder-input/raw-preview/raw-encoder/raw-text
-candidate filenames, the Compact-managed backend mode, the Compact
+plan/boundary/draft/wire-program/encoder-input/raw-preview/raw-encoder/
+raw-text-candidate filenames, the Compact-managed backend mode, the Compact
 toolchain state, eligible and skipped circuits, per-circuit draft
 readiness, per-circuit wire-program readiness, per-circuit raw-preview,
 raw-encoder, and raw-text-candidate readiness, direct plan
-operation/expression counts, direct wire-program validation, direct
+operation/expression counts, direct boundary metadata, direct
+wire-program validation, direct
 raw-preview, raw-encoder, and raw-text-candidate payloads, top-level
 `rawPreviewFiles`, `rawPreviewMapFiles`, `rawPreviewProgramFiles`,
 `rawEncoderFiles`, `rawTextCandidateFiles`, and
@@ -2049,19 +2079,18 @@ ordinary bytes, field scalar, map, witness return, or public argument.
 Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`
 document, then returns rendered Compact, Midnight IR JSON, the
-CABOL-owned direct-ZKIR plan JSON, the CABOL-owned direct-ZKIR draft
-instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON, the
-CABOL-owned direct-ZKIR encoder-input JSON, the CABOL-owned direct-ZKIR
-raw-preview JSON, in-memory raw-preview map sidecars as path/content
-pairs plus in-memory raw-preview program sidecars as path/content pairs,
-the CABOL-owned direct-ZKIR raw-encoder JSON and sidecars, the
-CABOL-owned direct-ZKIR raw-text-candidate JSON and text/map sidecars,
-the CABOL-owned direct-ZKIR comparison JSON, and diagnostics without
-invoking Compact and without writing `zkir/` or `keys/` artifacts. The
-direct plan, draft, wire program, encoder input, raw preview, raw-preview
-maps/programs, raw encoder, raw-text candidate maps, and comparison
-returned by the LSP are the same JSON shapes as
+direct plan, proof-boundary JSON, draft instruction JSON, wire-program
+JSON, encoder-input JSON, raw-preview JSON, in-memory raw-preview map
+sidecars as path/content pairs plus in-memory raw-preview program
+sidecars as path/content pairs, raw-encoder JSON and sidecars,
+raw-text-candidate JSON and text/map sidecars, direct-ZKIR comparison
+JSON, and diagnostics without invoking Compact and without writing
+`zkir/` or `keys/` artifacts. The direct plan, boundary, draft, wire
+program, encoder input, raw preview, raw-preview maps/programs, raw
+encoder, raw-text candidate maps, and comparison returned by the LSP are
+the same JSON shapes as
 `contract.direct-zkir-plan.json`, `contract.direct-zkir-draft.json`,
+`contract.direct-zkir-boundary.json`,
 `contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-encoder-input.json`, and
 `contract.direct-zkir-raw-preview.json`, the

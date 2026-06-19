@@ -401,6 +401,8 @@ let test_midnight_artifacts_are_written _ =
     {|"compact": "contract.compact"|} manifest;
   assert_contains "manifest direct ZKIR plan artifact"
     {|"directZkirPlan": "contract.direct-zkir-plan.json"|} manifest;
+  assert_contains "manifest direct ZKIR boundary artifact"
+    {|"directZkirBoundary": "contract.direct-zkir-boundary.json"|} manifest;
   assert_contains "manifest direct ZKIR draft artifact"
     {|"directZkirDraft": "contract.direct-zkir-draft.json"|} manifest;
   assert_contains "manifest direct ZKIR wire program artifact"
@@ -434,6 +436,8 @@ let test_midnight_artifacts_are_written _ =
     {|"directZkirArtifactStatus": [|} manifest;
   assert_contains "manifest records direct plan status path"
     {|"path": "contract.direct-zkir-plan.json"|} manifest;
+  assert_contains "manifest records direct boundary status path"
+    {|"path": "contract.direct-zkir-boundary.json"|} manifest;
   assert_contains "manifest records direct draft status path"
     {|"path": "contract.direct-zkir-draft.json"|} manifest;
   assert_contains "manifest records direct wire-program status path"
@@ -490,6 +494,32 @@ let test_midnight_artifacts_are_written _ =
     {|"op": "reject"|} direct_plan;
   assert_contains "direct plan records blocked readiness"
     {|"allOperationsSupported": false|} direct_plan;
+  let direct_boundary =
+    read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "direct boundary format"
+    {|"format": "cabol-direct-zkir-boundary"|} direct_boundary;
+  assert_contains "direct boundary status"
+    {|"status": "proof-boundary-ready"|} direct_boundary;
+  assert_contains "direct boundary does not emit raw ZKIR"
+    {|"rawZkirEmitted": false|} direct_boundary;
+  assert_contains "direct boundary records proof circuit"
+    {|"proofCircuits": [ "post_message", "clear_message" ]|}
+    direct_boundary;
+  assert_contains "direct boundary records ineligible post circuit"
+    {|"directEligibleForRawTextCandidate": false|} direct_boundary;
+  assert_contains "direct boundary records witness callback"
+    {|"compactName": "get_local_witness"|} direct_boundary;
+  assert_contains "direct boundary records disclosure moves"
+    {|"disclosureMoves": [|} direct_boundary;
+  assert_contains "direct boundary records assignment disclosure"
+    {|"kind": "assignment"|} direct_boundary;
+  assert_contains "direct boundary records rejection points"
+    {|"rejectionPoints": [|} direct_boundary;
+  assert_contains "direct boundary records ledger writes"
+    {|"ledgerWrites": [|} direct_boundary;
+  assert_contains "direct boundary records ledger field boundary"
+    {|"role": "ledger-write"|} direct_boundary;
   let direct_draft =
     read_file (Filename.concat dir "contract.direct-zkir-draft.json")
   in
@@ -632,6 +662,9 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "direct comparison links wire program artifact"
     {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|}
     direct_comparison;
+  assert_contains "direct comparison links boundary artifact"
+    {|"boundaryArtifact": "contract.direct-zkir-boundary.json"|}
+    direct_comparison;
   assert_contains "direct comparison links encoder input artifact"
     {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|}
     direct_comparison;
@@ -658,6 +691,8 @@ let test_midnight_artifacts_are_written _ =
     {|"comparisonState": "skipped-ineligible"|} direct_comparison;
   assert_contains "direct comparison records blocked plan availability"
     {|"blockedPlanAvailable": true|} direct_comparison;
+  assert_contains "direct comparison carries skipped circuit boundary"
+    {|"directBoundary": {|} direct_comparison;
   assert_contains "direct comparison records blocked draft availability"
     {|"blockedDraftAvailable": true|} direct_comparison;
   assert_contains "direct comparison records blocked readiness"
@@ -769,6 +804,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"planAvailable": true|} manifest;
   assert_contains "manifest records direct plan artifact name"
     {|"planArtifact": "contract.direct-zkir-plan.json"|} manifest;
+  assert_contains "manifest records direct boundary artifact name"
+    {|"boundaryArtifact": "contract.direct-zkir-boundary.json"|} manifest;
   assert_contains "manifest records direct draft artifact name"
     {|"draftArtifact": "contract.direct-zkir-draft.json"|} manifest;
   assert_contains "manifest records direct wire program artifact name"
@@ -818,6 +855,23 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"format": "cabol-direct-zkir-plan"|} direct_plan;
   assert_contains "direct plan records eligible circuit"
     {|"eligibleCircuits": [ "commit" ]|} direct_plan;
+  let direct_boundary =
+    read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "direct boundary format"
+    {|"format": "cabol-direct-zkir-boundary"|} direct_boundary;
+  assert_contains "direct boundary records pure status"
+    {|"status": "pure-boundary-ready"|} direct_boundary;
+  assert_contains "direct boundary records direct eligible circuit"
+    {|"directEligibleCircuits": [ "commit" ]|} direct_boundary;
+  assert_contains "direct boundary records no proof circuits"
+    {|"proofCircuits": []|} direct_boundary;
+  assert_contains "direct boundary records no proof requirement"
+    {|"proofRequired": false|} direct_boundary;
+  assert_contains "direct boundary records public argument"
+    {|"role": "public-argument"|} direct_boundary;
+  assert_contains "direct boundary records no disclosure moves"
+    {|"disclosureMoves": []|} direct_boundary;
   assert_contains "direct plan records public input"
     {|"compactName": "passing_secret"|} direct_plan;
   assert_contains "direct plan records working constant"
@@ -1482,6 +1536,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct comparison links wire program artifact"
     {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|}
     direct_comparison;
+  assert_contains "direct comparison links boundary artifact"
+    {|"boundaryArtifact": "contract.direct-zkir-boundary.json"|}
+    direct_comparison;
   assert_contains "direct comparison links encoder input artifact"
     {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|}
     direct_comparison;
@@ -1521,6 +1578,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     direct_comparison;
   assert_contains "direct comparison carries direct wire program"
     {|"directWireProgram": {|} direct_comparison;
+  assert_contains "direct comparison carries direct boundary"
+    {|"directBoundary": {|} direct_comparison;
   assert_contains "direct comparison carries wire validation"
     {|"readyForEncoder": true|} direct_comparison;
   assert_contains "direct comparison records raw preview readiness"

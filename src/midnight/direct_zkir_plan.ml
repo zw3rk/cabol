@@ -101,9 +101,9 @@ let circuit_eligibility_json (circuit, reasons) =
       ("returnType", `String circuit.return_type);
     ]
 
-let eligibility_json ?plan_artifact ?draft_artifact ?wire_program_artifact
-    ?encoder_input_artifact ?raw_preview_artifact ?raw_encoder_artifact
-    ?raw_text_candidate_artifact ?comparison_artifact ir =
+let eligibility_json ?plan_artifact ?boundary_artifact ?draft_artifact
+    ?wire_program_artifact ?encoder_input_artifact ?raw_preview_artifact
+    ?raw_encoder_artifact ?raw_text_candidate_artifact ?comparison_artifact ir =
   let rows = eligibility_rows ir in
   let opt_string name = function
     | None -> []
@@ -120,6 +120,7 @@ let eligibility_json ?plan_artifact ?draft_artifact ?wire_program_artifact
        ("ineligibleCircuits", string_list_json (ineligible_circuit_names rows));
      ]
     @ opt_string "planArtifact" plan_artifact
+    @ opt_string "boundaryArtifact" boundary_artifact
     @ opt_string "draftArtifact" draft_artifact
     @ opt_string "wireProgramArtifact" wire_program_artifact
     @ opt_string "encoderInputArtifact" encoder_input_artifact

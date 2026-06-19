@@ -248,12 +248,13 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
   else "waiting-for-managed-runtime-reference"
 
 let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
-    ~wire_program_lookup ~raw_preview_lookup ~raw_encoder_lookup
+    ~boundary_lookup ~wire_program_lookup ~raw_preview_lookup ~raw_encoder_lookup
     ~raw_text_candidate_lookup circuit =
   let compact_name =
     Option.value (assoc_string "compactName" circuit) ~default:"<unknown>"
   in
   let draft = find_lookup draft_lookup compact_name in
+  let boundary = find_lookup boundary_lookup compact_name in
   let draft_ready = draft_ready draft in
   let wire_program = find_lookup wire_program_lookup compact_name in
   let wire_program_ready = wire_program_ready wire_program in
@@ -313,6 +314,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
        ("managedReference", managed_reference);
      ]
     @ opt_json_field "directDraft" draft
+    @ opt_json_field "directBoundary" boundary
     @ opt_json_field "directWireProgram" wire_program
     @ opt_json_field "directRawPreview" raw_preview
     @ opt_json_field "directRawEncoder" raw_encoder
@@ -326,10 +328,11 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     @ opt_json_field "directRawTextCandidateMapSidecar"
         raw_text_candidate_map_sidecar)
 
-let skipped_circuit_json ~draft_skipped_lookup skipped =
+let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup skipped =
   let compact_name =
     Option.value (assoc_string "compactName" skipped) ~default:"<unknown>"
   in
+  let boundary = find_lookup boundary_lookup compact_name in
   let blocked_plan = assoc "blockedPlan" skipped in
   let skipped_draft = find_lookup draft_skipped_lookup compact_name in
   let blocked_draft =
@@ -350,6 +353,7 @@ let skipped_circuit_json ~draft_skipped_lookup skipped =
        ("blockedDraftAvailable", `Bool (blocked_draft <> None));
      ]
     @ opt_json_field "directPlan" (Option.map readiness_json blocked_plan)
+    @ opt_json_field "directBoundary" boundary
     @ opt_json_field "directDraft" blocked_draft)
 
 let top_status circuit_rows eligible_names =
@@ -388,6 +392,7 @@ let top_status circuit_rows eligible_names =
   else "waiting-for-managed-runtime-reference"
 
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
+    ?(source_boundary = "contract.direct-zkir-boundary.json")
     ?(source_draft = "contract.direct-zkir-draft.json") ~output_dir
     ?(source_wire_program = "contract.direct-zkir-wire-program.json")
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
@@ -396,6 +401,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_raw_text_candidate = "contract.direct-zkir-raw-text.json")
     ~toolchain_manifest ~proof_circuits ir =
   let plan = Direct_zkir_plan.to_yojson ir in
+  let boundary = Direct_zkir_boundary.to_yojson ~source_plan ir in
   let draft = Direct_zkir_draft.to_yojson ~source_plan ir in
   let wire_program =
     Direct_zkir_wire_program.to_yojson ~source_plan ~source_draft ir
@@ -414,6 +420,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ~source_raw_encoder ir
   in
   let draft_lookup = build_lookup (assoc_list "circuits" draft) in
+  let boundary_lookup = build_lookup (assoc_list "circuits" boundary) in
   let wire_program_lookup =
     build_lookup (assoc_list "circuits" wire_program)
   in
@@ -435,10 +442,12 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let circuit_rows =
     List.map
       (eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
-         ~wire_program_lookup ~raw_preview_lookup ~raw_encoder_lookup
+         ~boundary_lookup ~wire_program_lookup ~raw_preview_lookup ~raw_encoder_lookup
          ~raw_text_candidate_lookup)
       eligible_circuits
-    @ List.map (skipped_circuit_json ~draft_skipped_lookup) skipped_circuits
+    @ List.map
+        (skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup)
+        skipped_circuits
   in
   `Assoc
     [
@@ -449,6 +458,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("rawZkirEmitted", `Bool false);
       ("contract", Option.value (assoc "contract" plan) ~default:`Null);
       ("planArtifact", `String source_plan);
+      ("boundaryArtifact", `String source_boundary);
       ("draftArtifact", `String source_draft);
       ("wireProgramArtifact", `String source_wire_program);
       ("encoderInputArtifact", `String source_encoder_input);
@@ -486,11 +496,11 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("circuits", `List circuit_rows);
     ]
 
-let render ?source_plan ?source_draft ~output_dir ~toolchain_manifest
+let render ?source_plan ?source_boundary ?source_draft ~output_dir ~toolchain_manifest
     ?source_wire_program ?source_encoder_input ?source_raw_preview
     ?source_raw_encoder ?source_raw_text_candidate
     ~proof_circuits ir =
-  to_yojson ?source_plan ?source_draft ?source_wire_program
+  to_yojson ?source_plan ?source_boundary ?source_draft ?source_wire_program
     ?source_encoder_input ?source_raw_preview ?source_raw_encoder
     ?source_raw_text_candidate ~output_dir ~toolchain_manifest
     ~proof_circuits ir

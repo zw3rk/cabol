@@ -1071,6 +1071,7 @@ class cabol_lsp_server =
                   compact;
                   midnight_ir;
                   direct_zkir_plan;
+                  direct_zkir_boundary;
                   direct_zkir_draft;
                   direct_zkir_wire_program;
                   direct_zkir_encoder_input;
@@ -1090,6 +1091,7 @@ class cabol_lsp_server =
                 "compact", `String compact;
                 "midnightIr", `String midnight_ir;
                 "directZkirPlan", `String direct_zkir_plan;
+                "directZkirBoundary", `String direct_zkir_boundary;
                 "directZkirDraft", `String direct_zkir_draft;
                 "directZkirWireProgram", `String direct_zkir_wire_program;
                 "directZkirEncoderInput", `String direct_zkir_encoder_input;

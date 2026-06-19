@@ -6,6 +6,7 @@
   midnight_ir
   compact_gen
   direct_zkir_plan
+  direct_zkir_boundary
   direct_zkir_draft
   direct_zkir_wire_program
   direct_zkir_encoder_input

@@ -96,6 +96,7 @@ let midnight_preview_compiles _ =
         compact;
         midnight_ir;
         direct_zkir_plan;
+        direct_zkir_boundary;
         direct_zkir_draft;
         direct_zkir_wire_program;
         direct_zkir_encoder_input;
@@ -116,6 +117,8 @@ let midnight_preview_compiles _ =
     assert_bool "midnight IR non-empty" (String.length midnight_ir > 0);
     assert_bool "direct ZKIR plan non-empty"
       (String.length direct_zkir_plan > 0);
+    assert_bool "direct ZKIR boundary non-empty"
+      (String.length direct_zkir_boundary > 0);
     assert_bool "direct ZKIR draft non-empty"
       (String.length direct_zkir_draft > 0);
     assert_bool "direct ZKIR wire program non-empty"
@@ -149,6 +152,17 @@ let midnight_preview_compiles _ =
       (contains midnight_ir "LSP-MIDNIGHT-PREVIEW");
     assert_bool "direct plan has expected format"
       (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
+    assert_bool "direct boundary has expected format"
+      (contains direct_zkir_boundary
+         {|"format": "cabol-direct-zkir-boundary"|});
+    assert_bool "direct boundary records proof boundary status"
+      (contains direct_zkir_boundary {|"status": "proof-boundary-ready"|});
+    assert_bool "direct boundary records proof-required ledger circuit"
+      (contains direct_zkir_boundary {|"proofRequired": true|});
+    assert_bool "direct boundary records disclosure moves"
+      (contains direct_zkir_boundary {|"disclosureMoves": [|});
+    assert_bool "direct boundary records ledger writes"
+      (contains direct_zkir_boundary {|"ledgerWrites": [|});
     assert_bool "ledger preview is skipped from direct plan"
       (contains direct_zkir_plan {|"skippedCircuits": [|});
     assert_bool "ledger-state reason is exposed"
@@ -274,6 +288,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
   | Ok
       {
         direct_zkir_plan;
+        direct_zkir_boundary;
         direct_zkir_draft;
         direct_zkir_wire_program;
         direct_zkir_encoder_input;
@@ -292,6 +307,18 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_equal [] diagnostics;
     assert_bool "direct plan has expected format"
       (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
+    assert_bool "direct boundary has expected format"
+      (contains direct_zkir_boundary
+         {|"format": "cabol-direct-zkir-boundary"|});
+    assert_bool "direct boundary records pure-ready status"
+      (contains direct_zkir_boundary {|"status": "pure-boundary-ready"|});
+    assert_bool "direct boundary records no proof requirement"
+      (contains direct_zkir_boundary {|"proofRequired": false|});
+    assert_bool "direct boundary records direct eligible circuit"
+      (contains direct_zkir_boundary
+         {|"directEligibleForRawTextCandidate": true|});
+    assert_bool "direct boundary records public input"
+      (contains direct_zkir_boundary {|"role": "public-argument"|});
     assert_bool "pure circuit is eligible"
       (contains direct_zkir_plan {|"eligibleCircuits": [ "commit" ]|});
     assert_bool "value table is exposed"
@@ -747,6 +774,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison links wire program artifact"
       (contains direct_zkir_comparison
          {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|});
+    assert_bool "direct comparison links boundary artifact"
+      (contains direct_zkir_comparison
+         {|"boundaryArtifact": "contract.direct-zkir-boundary.json"|});
     assert_bool "direct comparison links encoder input artifact"
       (contains direct_zkir_comparison
          {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|});
@@ -784,6 +814,8 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"wireProgramReady": true|});
     assert_bool "direct comparison carries direct wire program"
       (contains direct_zkir_comparison {|"directWireProgram": {|});
+    assert_bool "direct comparison carries direct boundary"
+      (contains direct_zkir_comparison {|"directBoundary": {|});
     assert_bool "direct comparison carries encoder readiness"
       (contains direct_zkir_comparison {|"readyForEncoder": true|});
     assert_bool "direct comparison records raw preview readiness"

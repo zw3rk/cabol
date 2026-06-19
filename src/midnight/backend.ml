@@ -231,6 +231,7 @@ let artifact_status_json ~output_dir path =
 let direct_zkir_artifact_paths =
   [
     "contract.direct-zkir-plan.json";
+    "contract.direct-zkir-boundary.json";
     "contract.direct-zkir-draft.json";
     "contract.direct-zkir-wire-program.json";
     "contract.direct-zkir-encoder-input.json";
@@ -1013,6 +1014,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ( "directZkirEligibility",
         Direct_zkir_plan.eligibility_json
           ~plan_artifact:"contract.direct-zkir-plan.json"
+          ~boundary_artifact:"contract.direct-zkir-boundary.json"
           ~draft_artifact:"contract.direct-zkir-draft.json"
           ~wire_program_artifact:"contract.direct-zkir-wire-program.json"
           ~encoder_input_artifact:"contract.direct-zkir-encoder-input.json"
@@ -1036,6 +1038,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
             ("midnightIr", artifact "contract.midnight-ir.json");
             ("compact", artifact "contract.compact");
             ("directZkirPlan", artifact "contract.direct-zkir-plan.json");
+            ( "directZkirBoundary",
+              artifact "contract.direct-zkir-boundary.json" );
             ("directZkirDraft", artifact "contract.direct-zkir-draft.json");
             ( "directZkirWireProgram",
               artifact "contract.direct-zkir-wire-program.json" );
@@ -1120,6 +1124,9 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   let direct_zkir_draft_file =
     Filename.concat output_dir "contract.direct-zkir-draft.json"
   in
+  let direct_zkir_boundary_file =
+    Filename.concat output_dir "contract.direct-zkir-boundary.json"
+  in
   let direct_zkir_wire_program_file =
     Filename.concat output_dir "contract.direct-zkir-wire-program.json"
   in
@@ -1148,6 +1155,7 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson ir));
   write_file compact_file compact_source;
   write_file direct_zkir_plan_file (Direct_zkir_plan.render ir);
+  write_file direct_zkir_boundary_file (Direct_zkir_boundary.render ir);
   write_file direct_zkir_draft_file (Direct_zkir_draft.render ir);
   write_file direct_zkir_wire_program_file
     (Direct_zkir_wire_program.render ir);
