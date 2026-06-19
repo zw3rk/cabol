@@ -179,6 +179,34 @@ case smaller. Crossing from bytes to field scalars requires an explicit
 source conversion intrinsic; otherwise the minimized test no longer
 describes the failing program.
 
+### Property Artifact Obligations
+
+The property runner should persist enough metadata with every failing
+case to replay the same language decision that was generated:
+
+- source spelling, so a replay can preserve `FUNCTION
+  PERSISTENT-HASH(...)`, `OCTET-VECTOR LENGTH N`, or an intentionally
+  invalid `CALL "PERSISTENT-HASH"` fixture exactly where that spelling
+  matters;
+- canonical `PIC` shape and canonical `USAGE`, so the shrinker can
+  reduce payloads without changing a byte-vector value into a field
+  scalar or vice versa;
+- semantic domain, so the oracle knows whether to apply exact byte
+  length checks, scalar-field range checks, ordinary fixed-width byte
+  checks, or deterministic intrinsic evaluation;
+- failure phase, so local adapter/proof setup errors remain
+  `EXPECT INPUT-ERROR` cases and contract decisions remain
+  `EXPECT REJECTS` cases;
+- original scenario values, especially overwide entry-point arguments
+  and witness returns. Replays should pass the value that reached the
+  adapter, not a COBOL-truncated prefix.
+
+These obligations are deliberately stricter than a string-only
+generator. A minimized counterexample that changes
+`OCTET-VECTOR LENGTH 32` into `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or
+changes a 65-byte failing argument into its first 64 bytes, has stopped
+testing the same bug.
+
 ## Architecture
 
 The framework has four layers.

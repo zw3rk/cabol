@@ -496,7 +496,10 @@ LENGTH N` fills in `PIC X(N) USAGE IS OCTET-VECTOR`, while
 the property generator must track source spelling, canonical shape,
 usage, semantic domain, and failure phase so shrink/replay does not turn
 byte-vector or adapter-error cases into scalar-field or contract-reject
-cases.
+cases. The design docs also now require AST, ABI manifest, source-map,
+diagnostic, property replay, and direct-ZKIR plan metadata to preserve
+those distinctions instead of inferring byte/scalar intent from names or
+backend-sized representations.
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, `contract.direct-zkir-plan.json`, and

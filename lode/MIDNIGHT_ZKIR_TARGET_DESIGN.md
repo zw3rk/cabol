@@ -388,6 +388,42 @@ compiler diagnostic may say that `CALL "PERSISTENT-HASH"` should be
 rewritten as `FUNCTION PERSISTENT-HASH(...)`, but the compiler should
 not silently rewrite it and proceed under `MIDNIGHT-ZKIR-V1`.
 
+### Implementation Artifacts To Keep In Sync
+
+The syntax decisions above must be visible in the compiler artifacts,
+not just accepted by the parser:
+
+- the AST should distinguish intrinsic `FUNCTION PERSISTENT-HASH(...)`
+  expressions from host `CALL` statements. Lowering may then route the
+  former to deterministic circuit operations and the latter through
+  witness / host-call plumbing;
+- declaration metadata should preserve source spelling, canonical `PIC`
+  shape, canonical `USAGE`, semantic domain, and exact-width policy.
+  For example, `OCTET-VECTOR LENGTH 32` should lower to
+  `PIC X(32) USAGE IS OCTET-VECTOR` with an exact 32-byte policy, while
+  `ZK-FIELD-ELEMENT` should lower to
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X` with scalar-field range checks;
+- the ABI manifest should expose those same facts so entry-point
+  adapters and witness callback adapters can reject bad values before
+  proof construction;
+- disclosure lowering should record the normalized source and target of
+  the checked disclosure move. Accepted spellings may share one IR node,
+  but the rejected `DISCLOSE target FROM source` form must not produce an
+  IR node by swapping operands;
+- source maps and diagnostics should report the original supplied source
+  form. A fix-it may suggest `FUNCTION PERSISTENT-HASH(...)` or `MOVE ...
+  WITH DISCLOSURE`, but the compiler should not silently compile the
+  repaired program;
+- property replay and direct-ZKIR plans should consume the canonical
+  artifact metadata rather than inferring byte/scalar domains from names
+  such as `SECRET-KEY` or from backend-sized representations.
+
+This is the guardrail against two easy mistakes: treating a pure hash as
+an effectful host call, and treating a 32-byte vector as equivalent to a
+field scalar because both fit naturally in a ZK backend. CABOL source
+must keep those distinctions explicit until an intentional conversion
+intrinsic is added.
+
 ## Target Names
 
 Every CABOL source file must declare its compiler target in the
