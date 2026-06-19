@@ -7911,7 +7911,8 @@ import PlutusCore.Bitwise
 
 open CardanoLedgerApi.IsData.Class
 open CardanoLedgerApi.V3
-open PlutusCore.Data (Data equalsData)
+open PlutusCore.Data (Data)
+open PlutusCore.Data (equalsData)
 open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer addInteger subtractInteger multiplyInteger divideInteger quotientInteger remainderInteger modInteger)
 open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)

@@ -2567,6 +2567,46 @@ dependencies.
   data-walker/interval encoding, not a stale environment, missing Nix
   dependency, missing theorem arithmetic syntax, or simple theorem-script
   unfolding issue.
+  Later 2026-06-19 signature theorem predicates were tightened from
+  generic Lean `List.contains` to an explicit recursive `equalsData`
+  list-membership helper so generated `TRANSACTION SIGNED BY ...`
+  hypotheses mirror the validator's `VALIDATE SIGNATURE` data-list
+  walk more closely. A focused CTF-02 scratch proof with that helper
+  built `CabolBlaster.Spec`, `Prepared`, and `Obligations`, but
+  `CabolBlaster.Theorems` still failed with unsolved proof goals; the
+  remaining blocker is deriving the prepared validator path from the
+  source-level recursive membership/range hypotheses.
+  The runtime single-signer `VALIDATE SIGNATURE` lowering now delegates
+  membership to the shared `PListContains` CPS primitive instead of
+  hand-emitting its own fix-combinator walker, so ordinary list
+  membership expressions and signature validation use the same lowering
+  hook. Generated signature validators still classify as
+  `recursive-list-walker` because `PListContains` expands to recursive
+  UPLC with `nullList`/`headList`/`tailList`/`equalsData`; this is a
+  semantics-preserving consolidation, not a proof-preparation fix.
+  A 2026-06-19 strict Nix rerun of `ctf-02-vesting` after this
+  consolidation built `CabolBlaster.Prepared` and
+  `CabolBlaster.Obligations`, then failed in `CabolBlaster.Theorems`
+  with unsolved goals and `proofPreparation:
+  phase=recursive-list-walker, recursiveUplc=True,
+  recursiveListWalker=True`.
+  A later 2026-06-19 generator cleanup made source-level Blaster
+  predicates read typed `TxInfo` fields directly where possible:
+  `TRANSACTION SIGNED BY ...` now applies the recursive
+  `cabolDataListContains` helper to
+  `txInfoSignatoriesToListData ctx.scriptContextTxInfo.txInfoSignatories`,
+  and validity-range predicates / `FUNCTION TX-VALID-FROM/TO()` read
+  `ctx.scriptContextTxInfo.txInfoValidRange` directly. Generated
+  `Spec.lean` also includes nil/cons simp lemmas for the CABOL Data
+  membership helper and signatory Data-list encoding. Focused scratch
+  proof-shape attempts with explicit signatory-list induction,
+  `by_cases` empty-list splits, and context destructuring still left
+  at least one CTF-02 theorem branch unsolved. The strict Nix gate
+  again built `Prepared` and `Obligations`, then failed in
+  `CabolBlaster.Theorems` with the same `recursive-list-walker`
+  preparation profile. The remaining work is a real reusable bridge
+  from source-level recursive membership hypotheses to the prepared
+  validator path, not another source-field extraction cleanup.
   A 2026-06-19 focused run of `bank-06-free-mint` with the same full
   strict Nix gate built `CabolBlaster.Spec` and then timed out while
   building `CabolBlaster.Prepared` after a 300-second Lake target
