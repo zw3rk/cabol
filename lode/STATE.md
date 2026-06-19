@@ -7,8 +7,8 @@
 > active-aware bounded dynamic UNSTRING WITH POINTER, dynamic IF/EVALUATE
 > branch-condition reads, dynamic-loop termination-condition reads, and
 > SET-source plus map key/value-source reads from materialized local
-> OCCURS tables, and fixed-byte
-> INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
+> OCCURS tables, fixed-byte INSPECT TALLYING/REPLACING assignments, and
+> materialized OCCURS INSPECT TALLYING; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
 > records generated artifact file lists in the manifest; LSP preview now
@@ -173,7 +173,10 @@ numeric `TALLYING` counter when all targets/pointers/counters have
 current local fallback values. Fixed-byte
 `INSPECT target TALLYING counter FOR [ALL] needle` lowers in bounded
 dynamic loops as an active-guarded local counter assignment when the
-counter has a current local fallback value. Fixed-byte
+counter has a current local fallback value. Local materialized
+`OCCURS` table `INSPECT TALLYING` lowers in the same body subset by
+emitting a finite count expression over the materialized element values
+and active-guarding the counter update. Fixed-byte
 `INSPECT target REPLACING ALL/FIRST/LEADING search BY replacement`
 also lowers in bounded dynamic loops as an active-guarded local byte
 assignment when the local target has a current fallback value and the
@@ -521,7 +524,8 @@ deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 `RETURNING` targets and literal field indexes, exact-width
 `STRING ... DELIMITED BY SIZE` local byte assignments, fixed-byte
 `UNSTRING` local byte assignments with optional `WITH POINTER`, fixed-byte
-`INSPECT TALLYING` local counter assignments, fixed-byte
+`INSPECT TALLYING` local counter assignments, materialized local
+`OCCURS` table `INSPECT TALLYING` counter assignments, fixed-byte
 `INSPECT REPLACING` local byte assignments, active-guarded
 `REJECT-TRANSACTION`, or `EXIT PERFORM`. Map
 `PERFORM VARYING ... IN`

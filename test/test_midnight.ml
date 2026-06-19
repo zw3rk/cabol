@@ -8820,6 +8820,63 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-TALLYING.
   assert_contains "dynamic INSPECT TALLYING disclosure uses final binding"
     "out_count = disclose(char_count__512);" compact
 
+let test_midnight_perform_varying_dynamic_inspect_occurs_tallying_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-INSPECT-OCCURS-TALLYING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 NEEDLE PIC 9 VALUE 7.
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT INPUT-VALUE.
+    MOVE 7 TO NUMS(1).
+    MOVE INPUT-VALUE TO NUMS(2).
+    MOVE 7 TO NUMS(3).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        INSPECT NUMS TALLYING CHAR-COUNT FOR ALL NEEDLE
+    END-PERFORM.
+    MOVE CHAR-COUNT TO OUT-COUNT WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-OCCURS-TALLYING.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_inspect_occurs_tallying.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING OCCURS INSPECT should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic OCCURS INSPECT is active-guarded"
+    "const char_count__1: Uint<64> = (__perform_active_1 ?" compact;
+  assert_contains "dynamic OCCURS INSPECT uses materialized input"
+    "input_value == needle" compact;
+  assert_contains "dynamic OCCURS INSPECT disclosure uses final binding"
+    "out_count = disclose(char_count__512);" compact;
+  assert_not_contains "dynamic OCCURS INSPECT avoids array access" "nums["
+    compact
+
 let test_midnight_perform_varying_dynamic_inspect_any_asset_is_diagnostic _ =
   let source =
     {|
@@ -11963,6 +12020,8 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_unstring_pointer_lowers;
          "perform varying dynamic inspect tallying lowers"
          >:: test_midnight_perform_varying_dynamic_inspect_tallying_lowers;
+         "perform varying dynamic inspect occurs tallying lowers"
+         >:: test_midnight_perform_varying_dynamic_inspect_occurs_tallying_lowers;
          "perform varying dynamic inspect any asset is diagnostic"
          >:: test_midnight_perform_varying_dynamic_inspect_any_asset_is_diagnostic;
          "perform varying dynamic inspect default counter lowers"

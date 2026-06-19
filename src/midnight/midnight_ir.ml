@@ -5220,6 +5220,195 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
     active target tallying for_what =
   let target_operand = OpIdentifier target in
   let target_decl = decl_of_operand declarations target_operand in
+  let occurs_binding_for_decl (decl : declaration) =
+    env.occurs_bindings
+    |> List.find_opt (fun binding ->
+         String.equal
+           (normalized_name binding.occurs_name)
+           (normalized_name decl.source_name)
+         && same_group_path binding.occurs_group_path decl.group_path)
+  in
+  let repeated_value_of_decl (decl : declaration) =
+    match decl.value with
+    | Some (OpInteger _ as op) -> Some op
+    | Some (OpBool _ as op) -> Some op
+    | Some (OpLiteral lit as op) -> (
+        match bytes_width decl.value_type.compact_type with
+        | Some width when String.length lit = width -> Some op
+        | None -> Some op
+        | _ -> None)
+    | Some _ -> None
+    | None -> (
+        match kind_of_compact_type decl.value_type.compact_type with
+        | KindUint -> Some (OpInteger 0)
+        | KindBytes _ -> Some (OpLiteral "")
+        | KindBool -> Some (OpBool false)
+        | KindField -> Some (OpInteger 0)
+        | KindUnknown -> None)
+  in
+  let occurs_value_at (decl : declaration) index =
+    match Hashtbl.find_opt env.static_array_values decl.compact_name with
+    | Some values -> (
+        match Hashtbl.find_opt values index with
+        | Some value -> Some value
+        | None -> repeated_value_of_decl decl)
+    | None -> repeated_value_of_decl decl
+  in
+  let occurs_values_for_decl (decl : declaration) binding =
+    let rec collect index acc =
+      if index > binding.occurs_count then Some (List.rev acc)
+      else
+        match occurs_value_at decl index with
+        | Some value -> collect (index + 1) ((index, value) :: acc)
+        | None -> None
+    in
+    collect 1 []
+  in
+  let compatible_occurs_kinds target_kind needle_kind =
+    match (target_kind, needle_kind) with
+    | KindUint, KindUint -> true
+    | KindBool, KindBool -> true
+    | KindField, KindField -> true
+    | KindBytes (Some target_width), KindBytes (Some needle_width) ->
+        target_width = needle_width
+    | _ -> false
+  in
+  let occurs_count_expression (decl : declaration) values needle_expr =
+    let value_expr value =
+      expression_of_operand_with_type declarations decl.value_type.compact_type
+        value
+    in
+    let rec count_from = function
+      | [] -> "0"
+      | (_index, value) :: rest ->
+          let rest_count = count_from rest in
+          let current = value_expr value in
+          let on_hit =
+            match rest_count with
+            | "0" -> "1"
+            | rest -> Printf.sprintf "(1 + %s)" rest
+          in
+          Printf.sprintf "((%s == %s) ? %s : %s)" current.compact
+            needle_expr.compact on_hit rest_count
+    in
+    expression
+      (Printf.sprintf "INSPECT count of %s in %s" needle_expr.source target)
+      (count_from values)
+  in
+  let lower_occurs_tallying decl binding =
+    let needle_operand, unsupported_diags =
+      match for_what with
+      | InspectIdentifier id | InspectAll id -> (Some (OpIdentifier id), [])
+      | InspectAnyAsset id ->
+          (None, [ cardano_asset_inspect_diagnostic loc id ])
+    in
+    let values_result =
+      match occurs_values_for_decl decl binding with
+      | Some values -> `Values values
+      | None ->
+          `Diagnostics
+            [
+              inspect_static_diagnostic loc
+                (Printf.sprintf
+                   "INSPECT target %s is an OCCURS table, but not every occurrence has a materialized value"
+                   target);
+            ]
+    in
+    let storage_diags =
+      match decl.storage with
+      | Working -> []
+      | _ ->
+          [
+            inspect_static_diagnostic loc
+              (Printf.sprintf
+                 "INSPECT target %s is %s storage, not WORKING-STORAGE"
+                 decl.source_name (storage_to_string decl.storage));
+          ]
+    in
+    let target_kind = kind_of_compact_type decl.value_type.compact_type in
+    let needle_diags, needle_expr, source_private =
+      match needle_operand with
+      | Some op ->
+          let needle_kind = kind_of_operand declarations op in
+          let type_diags =
+            if compatible_occurs_kinds target_kind needle_kind then []
+            else
+              [
+                inspect_static_diagnostic loc
+                  (Printf.sprintf
+                     "INSPECT target %s has element type %s, but needle %s has type %s"
+                     target (string_of_kind target_kind)
+                     (Cabol_common.Ast_pp.show_operand op)
+                     (string_of_kind needle_kind));
+              ]
+          in
+          ( validate_operand_intrinsics loc op
+            @ validate_operand_maps declarations loc op
+            @ type_diags,
+            Some
+              (expression_of_operand_with_type declarations
+                 decl.value_type.compact_type op),
+            operand_is_private env declarations op )
+      | None -> ([], None, false)
+    in
+    let tallying_operand = OpIdentifier tallying in
+    let tallying_decl = decl_of_operand declarations tallying_operand in
+    let tallying_current_diags =
+      match tallying_decl with
+      | Some decl
+        when decl.storage = Working
+             && Hashtbl.mem env.assigned_values decl.compact_name ->
+          []
+      | Some decl when decl.storage = Working ->
+          [
+            loop_diagnostic loc
+              (Printf.sprintf
+                 "INSPECT TALLYING counter %s needs a current local value before it can be conditionally updated in a bounded dynamic loop"
+                 decl.source_name);
+          ]
+      | Some decl ->
+          [
+            loop_diagnostic loc
+              (Printf.sprintf
+                 "INSPECT TALLYING counter %s is %s storage, not WORKING-STORAGE"
+                 decl.source_name (storage_to_string decl.storage));
+          ]
+      | None ->
+          [
+            loop_diagnostic loc
+              "INSPECT TALLYING counter is not a declared WORKING-STORAGE item";
+          ]
+    in
+    let assignment_diags =
+      validate_assignment_kind loc tallying_decl KindUint
+      @ disclosure_diagnostics loc tallying_decl false
+    in
+    let diagnostics =
+      unsupported_diags @ storage_diags @ needle_diags @ tallying_current_diags
+      @ assignment_diags
+    in
+    match (values_result, needle_operand, needle_expr, diagnostics) with
+    | `Values values, Some _needle, Some needle_expr, [] ->
+        let values_private =
+          values
+          |> List.exists (fun (_index, value) ->
+                 operand_is_private env declarations value)
+        in
+        let source_private = source_private || values_private in
+        let count_expr = occurs_count_expression decl values needle_expr in
+        if source_private then mark_private env declarations tallying;
+        dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+          active tallying_operand count_expr
+    | `Diagnostics value_diags, _, _, _ -> ([], diagnostics @ value_diags)
+    | _ -> ([], diagnostics)
+  in
+  match
+    Option.bind target_decl (fun decl ->
+        Option.map (fun binding -> (decl, binding))
+          (occurs_binding_for_decl decl))
+  with
+  | Some (decl, binding) -> lower_occurs_tallying decl binding
+  | None ->
   let target_fixed, target_diags =
     match target_decl with
     | Some decl -> (

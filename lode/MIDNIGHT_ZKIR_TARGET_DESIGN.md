@@ -1068,9 +1068,11 @@ Required IR concepts:
   operands, exact-width `STRING ... DELIMITED BY SIZE`
   local byte assignments with current local fallback values, fixed-byte
   `INSPECT TALLYING` local counter assignments with current local
-  fallback values, fixed-byte `INSPECT REPLACING` local byte
-  assignments with current local fallback values and matching
-  search/replacement widths, local `MOVE`, `SET identifier TO value`,
+  fallback values, materialized local `OCCURS` table
+  `INSPECT TALLYING` counter assignments with current local fallback
+  values, fixed-byte `INSPECT REPLACING` local byte assignments with
+  current local fallback values and matching search/replacement widths,
+  local `MOVE`, `SET identifier TO value`,
   `ADD`, `SUBTRACT`, and `COMPUTE` reads from materialized local
   `OCCURS` tables through active-guarded finite index selection,
   guarded ledger disclosure key/source reads from materialized local
@@ -1622,8 +1624,9 @@ Backend tests:
   selection,
   lower
   fixed-byte `INSPECT TALLYING` local counter assignments through active
-  guards, lower fixed-byte `INSPECT REPLACING` local byte assignments
-  through active guards,
+  guards, lower materialized local `OCCURS` table `INSPECT TALLYING`
+  counter assignments through active guards, lower fixed-byte
+  `INSPECT REPLACING` local byte assignments through active guards,
   lower active-guarded `REJECT-TRANSACTION` statements, lower public
   runtime `IF`, ordinary
   `EVALUATE`, and `EVALUATE MATCHING` branches over those same effects,
