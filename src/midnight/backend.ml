@@ -15,6 +15,8 @@ type toolchain_report = {
   manifest : Yojson.Safe.t;
 }
 
+type backend_mode = Compact_managed_zkir
+
 type generated_artifacts = {
   compiler_files : string list;
   contract_files : string list;
@@ -290,12 +292,26 @@ let count_diagnostics severity diagnostics =
       if diagnostic.Midnight_ir.severity = severity then count + 1 else count)
     0 diagnostics
 
+let backend_mode_to_yojson = function
+  | Compact_managed_zkir ->
+      `Assoc
+        [
+          ("mode", `String "compact-managed-zkir");
+          ("compactSource", `String "contract.compact");
+          ("directZkir", `Bool false);
+          ( "message",
+            `String
+              "CABOL lowers to Midnight IR and Compact source; ZKIR/key artifacts are produced by the Compact toolchain when invoked." );
+        ]
+
 let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
   let artifact name = `String name in
+  let backend_mode = Compact_managed_zkir in
   `Assoc
     [
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("contract", `String ir.Midnight_ir.contract_name);
+      ("backend", backend_mode_to_yojson backend_mode);
       ("outputDir", `String output_dir);
       ( "artifacts",
         `Assoc

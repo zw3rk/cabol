@@ -224,6 +224,10 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest target" {|"target": "MIDNIGHT-ZKIR-V1"|} manifest;
   assert_contains "manifest contract"
     {|"contract": "PRIVACY-BULLETIN-BOARD"|} manifest;
+  assert_contains "manifest backend mode"
+    {|"mode": "compact-managed-zkir"|} manifest;
+  assert_contains "manifest does not claim direct ZKIR"
+    {|"directZkir": false|} manifest;
   assert_contains "manifest compact artifact"
     {|"compact": "contract.compact"|} manifest;
   assert_contains "manifest zkir directory" {|"zkirDirectory": "zkir/"|}
@@ -290,6 +294,8 @@ exit 0
   let manifest = read_file (Filename.concat out_dir "contract.midnight-artifacts.json") in
   assert_contains "manifest records configured success" {|"status": "success"|}
     manifest;
+  assert_contains "manifest records backend mode"
+    {|"mode": "compact-managed-zkir"|} manifest;
   assert_contains "manifest records compact tool" {|"tool": "compact"|} manifest;
   assert_contains "manifest records zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;

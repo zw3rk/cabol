@@ -1284,10 +1284,15 @@ manifest, then report that ZKIR/key generation was skipped.
 
 `contract.midnight-artifacts.json` is the machine-readable handoff for
 build systems and property-test runners. It records the target, contract
-name, output directory, fixed artifact filenames, expected
-Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
-directories, generated artifact file lists, diagnostic counts, and the
-Compact toolchain state. The toolchain state must distinguish
+name, backend generation mode, output directory, fixed artifact
+filenames, expected Compact-managed `compiler/`, `contract/`, `keys/`,
+and `zkir/` directories, generated artifact file lists, diagnostic
+counts, and the Compact toolchain state. The current backend mode is
+`compact-managed-zkir`: CABOL emits Midnight IR and Compact source, and
+the Compact toolchain owns `.bzkir` plus key generation when invoked.
+Future direct raw-ZKIR emission must become a separate manifest mode
+rather than silently changing the meaning of the Compact-backed mode.
+The toolchain state must distinguish
 `not-requested`, `skipped-env`, `skipped-ir-errors`, `missing`,
 `success`, and `failed` so downstream tools can tell the difference
 between a source/lowering problem, an optional-tooling skip, and a real

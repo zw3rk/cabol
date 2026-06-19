@@ -485,10 +485,11 @@ and shrinkers must preserve failure phase, for example shrinking a
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, and `diagnostics.json`; the manifest records fixed
-artifact filenames, expected Compact-managed `compiler/`, `contract/`,
-`keys/`, and `zkir/` directories, generated file lists under those
-directories, diagnostic counts, and whether the Compact toolchain was
-not requested, skipped, missing, successful, or failed. Midnight compile
+artifact filenames, the current backend mode (`compact-managed-zkir`),
+expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
+directories, generated file lists under those directories, diagnostic
+counts, and whether the Compact toolchain was not requested, skipped,
+missing, successful, or failed. Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
 Toolchain invocation can now use explicit backend parameters for tests/embedding,
