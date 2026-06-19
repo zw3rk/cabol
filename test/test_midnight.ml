@@ -420,8 +420,14 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest direct ZKIR raw text candidate artifact"
     {|"directZkirRawTextCandidate": "contract.direct-zkir-raw-text.json"|}
     manifest;
+  assert_contains "manifest direct ZKIR raw artifact"
+    {|"directZkirRawArtifact": "contract.direct-zkir-raw-artifact.json"|}
+    manifest;
   assert_contains "manifest direct ZKIR raw text candidate directory"
     {|"directZkirRawTextCandidateDirectory": "direct-zkir/raw-text/"|}
+    manifest;
+  assert_contains "manifest direct ZKIR raw artifact directory"
+    {|"directZkirRawArtifactDirectory": "direct-zkir/raw-artifact/"|}
     manifest;
   assert_contains "manifest direct ZKIR raw encoder directory"
     {|"directZkirRawEncoderDirectory": "direct-zkir/raw-encoder/"|}
@@ -632,6 +638,23 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_raw_text;
   assert_contains "direct raw text candidate skips bulletin circuits"
     {|"skippedCircuits": [|} direct_raw_text;
+  let direct_raw_artifact =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
+  in
+  assert_contains "direct raw artifact format"
+    {|"format": "cabol-direct-zkir-raw-artifact"|} direct_raw_artifact;
+  assert_contains "direct raw artifact records no eligible bulletin circuits"
+    {|"status": "no-direct-raw-artifact-circuits"|} direct_raw_artifact;
+  assert_contains "direct raw artifact emits no sidecar for bulletin"
+    {|"directRawArtifactEmitted": false|} direct_raw_artifact;
+  assert_contains "direct raw artifact has no sidecar files"
+    {|"directRawArtifactFiles": []|} direct_raw_artifact;
+  assert_contains "direct raw artifact has no map sidecar files"
+    {|"directRawArtifactMapFiles": []|} direct_raw_artifact;
+  assert_contains "direct raw artifact does not claim official zkir"
+    {|"officialZkir": false|} direct_raw_artifact;
+  assert_contains "direct raw artifact does not emit raw zkir"
+    {|"rawZkirEmitted": false|} direct_raw_artifact;
   assert_bool "ineligible bulletin circuits do not write preview sidecars"
     (not
        (Sys.file_exists
@@ -652,6 +675,11 @@ let test_midnight_artifacts_are_written _ =
        (Sys.file_exists
           (Filename.concat dir
              "direct-zkir/raw-text/post_message.zkir.candidate.map.json")));
+  assert_bool "ineligible bulletin circuits do not write raw artifact sidecars"
+    (not
+       (Sys.file_exists
+          (Filename.concat dir
+             "direct-zkir/raw-artifact/post_message.zkir.experimental")));
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -676,6 +704,9 @@ let test_midnight_artifacts_are_written _ =
     direct_comparison;
   assert_contains "direct comparison links raw text candidate artifact"
     {|"rawTextCandidateArtifact": "contract.direct-zkir-raw-text.json"|}
+    direct_comparison;
+  assert_contains "direct comparison links raw artifact artifact"
+    {|"rawArtifactArtifact": "contract.direct-zkir-raw-artifact.json"|}
     direct_comparison;
   assert_contains "direct comparison records no raw preview files"
     {|"rawPreviewFiles": []|} direct_comparison;
@@ -823,12 +854,19 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "manifest records direct raw text candidate artifact name"
     {|"rawTextCandidateArtifact": "contract.direct-zkir-raw-text.json"|}
     manifest;
+  assert_contains "manifest records direct raw artifact artifact name"
+    {|"rawArtifactArtifact": "contract.direct-zkir-raw-artifact.json"|}
+    manifest;
   assert_contains "manifest records generated raw preview sidecar"
     {|"direct-zkir/raw-preview/commit.zkir.preview"|} manifest;
   assert_contains "manifest records generated raw text candidate sidecar"
     {|"direct-zkir/raw-text/commit.zkir.candidate"|} manifest;
   assert_contains "manifest records generated raw text candidate map sidecar"
     {|"direct-zkir/raw-text/commit.zkir.candidate.map.json"|} manifest;
+  assert_contains "manifest records generated raw artifact sidecar"
+    {|"direct-zkir/raw-artifact/commit.zkir.experimental"|} manifest;
+  assert_contains "manifest records generated raw artifact map sidecar"
+    {|"direct-zkir/raw-artifact/commit.zkir.experimental.map.json"|} manifest;
   assert_contains "manifest records raw preview sidecar status list"
     {|"directZkirRawPreviewFileStatus": [|} manifest;
   assert_contains "manifest records raw preview sidecar status circuit"
@@ -845,6 +883,14 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"path": "direct-zkir/raw-text/commit.zkir.candidate"|} manifest;
   assert_contains "manifest records raw text candidate map sidecar status path"
     {|"path": "direct-zkir/raw-text/commit.zkir.candidate.map.json"|}
+    manifest;
+  assert_contains "manifest records raw artifact sidecar status list"
+    {|"directZkirRawArtifactFileStatus": [|} manifest;
+  assert_contains "manifest records raw artifact sidecar status path"
+    {|"path": "direct-zkir/raw-artifact/commit.zkir.experimental"|}
+    manifest;
+  assert_contains "manifest records raw artifact map sidecar status path"
+    {|"path": "direct-zkir/raw-artifact/commit.zkir.experimental.map.json"|}
     manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
@@ -1532,6 +1578,68 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains_content_digest
     "manifest records raw text candidate map sidecar digest"
     raw_text_map_sidecar_text manifest;
+  let direct_raw_artifact =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
+  in
+  assert_contains "direct raw artifact format"
+    {|"format": "cabol-direct-zkir-raw-artifact"|} direct_raw_artifact;
+  assert_contains "direct raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "direct raw artifact emits sidecar"
+    {|"directRawArtifactEmitted": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact records emitted circuit"
+    {|"directRawArtifactCircuits": [ "commit" ]|} direct_raw_artifact;
+  assert_contains "direct raw artifact records sidecar path"
+    {|"directRawArtifactPath": "direct-zkir/raw-artifact/commit.zkir.experimental"|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records map sidecar path"
+    {|"directRawArtifactMapPath": "direct-zkir/raw-artifact/commit.zkir.experimental.map.json"|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact lists sidecar files"
+    {|"directRawArtifactFiles": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact lists sidecar path"
+    {|"direct-zkir/raw-artifact/commit.zkir.experimental"|} direct_raw_artifact;
+  assert_contains "direct raw artifact lists map sidecar file"
+    {|"directRawArtifactMapFiles": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact validates source candidate"
+    {|"inputRawTextCandidateReady": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact validates candidate digest"
+    {|"directRawArtifactMatchesCandidateDigest": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact keeps official zkir disabled"
+    {|"officialZkir": false|} direct_raw_artifact;
+  assert_contains "direct raw artifact keeps raw emitter disabled"
+    {|"rawZkirEmitted": false|} direct_raw_artifact;
+  let raw_artifact_sidecar =
+    Filename.concat dir "direct-zkir/raw-artifact/commit.zkir.experimental"
+  in
+  assert_bool "direct raw artifact sidecar exists"
+    (Sys.file_exists raw_artifact_sidecar);
+  let raw_artifact_sidecar_text = read_file raw_artifact_sidecar in
+  assert_equal raw_text_sidecar_text raw_artifact_sidecar_text;
+  assert_contains_content_digest "manifest records raw artifact digest"
+    direct_raw_artifact manifest;
+  assert_contains_content_digest "manifest records raw artifact sidecar digest"
+    raw_artifact_sidecar_text manifest;
+  let raw_artifact_map_sidecar =
+    Filename.concat dir
+      "direct-zkir/raw-artifact/commit.zkir.experimental.map.json"
+  in
+  assert_bool "direct raw artifact map sidecar exists"
+    (Sys.file_exists raw_artifact_map_sidecar);
+  let raw_artifact_map_sidecar_text = read_file raw_artifact_map_sidecar in
+  assert_contains "direct raw artifact map has format"
+    {|"format": "cabol-direct-zkir-raw-artifact-map"|}
+    raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map names artifact path"
+    {|"directRawArtifactPath": "direct-zkir/raw-artifact/commit.zkir.experimental"|}
+    raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map names source candidate path"
+    {|"sourceRawTextCandidatePath": "direct-zkir/raw-text/commit.zkir.candidate"|}
+    raw_artifact_map_sidecar_text;
+  assert_contains_content_digest
+    "manifest records raw artifact map sidecar digest"
+    raw_artifact_map_sidecar_text manifest;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -1586,6 +1694,15 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct comparison lists raw text candidate map sidecar path"
     {|"direct-zkir/raw-text/commit.zkir.candidate.map.json"|}
     direct_comparison;
+  assert_contains "direct comparison lists raw artifact sidecar"
+    {|"rawArtifactFiles": [|} direct_comparison;
+  assert_contains "direct comparison lists raw artifact sidecar path"
+    {|"direct-zkir/raw-artifact/commit.zkir.experimental"|} direct_comparison;
+  assert_contains "direct comparison lists raw artifact map sidecar"
+    {|"rawArtifactMapFiles": [|} direct_comparison;
+  assert_contains "direct comparison lists raw artifact map sidecar path"
+    {|"direct-zkir/raw-artifact/commit.zkir.experimental.map.json"|}
+    direct_comparison;
   assert_contains "direct comparison carries direct wire program"
     {|"directWireProgram": {|} direct_comparison;
   assert_contains "direct comparison carries direct boundary"
@@ -1612,6 +1729,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawTextCandidateSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison verifies raw text candidate map sidecar digest"
     {|"rawTextCandidateMapSidecarMatchesDigest": true|} direct_comparison;
+  assert_contains "direct comparison records raw artifact readiness"
+    {|"rawArtifactReady": true|} direct_comparison;
+  assert_contains "direct comparison verifies raw artifact sidecar digest"
+    {|"rawArtifactSidecarMatchesDigest": true|} direct_comparison;
+  assert_contains "direct comparison verifies raw artifact map sidecar digest"
+    {|"rawArtifactMapSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison verifies all direct sidecar digests"
     {|"directSidecarsMatchDigests": true|} direct_comparison;
   assert_contains "direct comparison carries direct raw preview"
@@ -1620,6 +1743,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"directRawEncoder": {|} direct_comparison;
   assert_contains "direct comparison carries direct raw text candidate"
     {|"directRawTextCandidate": {|} direct_comparison;
+  assert_contains "direct comparison carries direct raw artifact"
+    {|"directRawArtifact": {|} direct_comparison;
   assert_contains "direct comparison carries raw preview text"
     {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|}
     direct_comparison;
@@ -1679,6 +1804,22 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains_content_digest
     "direct comparison records raw text candidate map sidecar digest"
     raw_text_map_sidecar_text direct_comparison;
+  assert_contains "direct comparison carries raw artifact sidecar status"
+    {|"directRawArtifactSidecar": {|} direct_comparison;
+  assert_contains "direct comparison records raw artifact sidecar path"
+    {|"path": "direct-zkir/raw-artifact/commit.zkir.experimental"|}
+    direct_comparison;
+  assert_contains_content_digest
+    "direct comparison records raw artifact sidecar digest"
+    raw_artifact_sidecar_text direct_comparison;
+  assert_contains "direct comparison carries raw artifact map sidecar status"
+    {|"directRawArtifactMapSidecar": {|} direct_comparison;
+  assert_contains "direct comparison records raw artifact map sidecar path"
+    {|"path": "direct-zkir/raw-artifact/commit.zkir.experimental.map.json"|}
+    direct_comparison;
+  assert_contains_content_digest
+    "direct comparison records raw artifact map sidecar digest"
+    raw_artifact_map_sidecar_text direct_comparison;
   assert_contains "direct comparison records missing runtime state"
     {|"comparisonState": "waiting-for-managed-runtime-reference"|}
     direct_comparison;

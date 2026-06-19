@@ -39,6 +39,9 @@ type midnight_ok = {
   direct_zkir_raw_text_candidate : string;
   direct_zkir_raw_text_candidate_files : (string * string) list;
   direct_zkir_raw_text_candidate_maps : (string * string) list;
+  direct_zkir_raw_artifact : string;
+  direct_zkir_raw_artifact_files : (string * string) list;
+  direct_zkir_raw_artifact_maps : (string * string) list;
   direct_zkir_comparison : string;
   diagnostics : Cabol_midnight.Midnight_ir.diagnostic list;
   diagnostics_json : string;
@@ -206,6 +209,17 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
           Cabol_midnight.Direct_zkir_raw_text.candidate_map_files ir
           |> List.map (fun (_circuit, path, content) -> (path, content))
         in
+        let direct_zkir_raw_artifact =
+          Cabol_midnight.Direct_zkir_raw_artifact.render ir
+        in
+        let direct_zkir_raw_artifact_files =
+          Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
+          |> List.map (fun (_circuit, path, content) -> (path, content))
+        in
+        let direct_zkir_raw_artifact_maps =
+          Cabol_midnight.Direct_zkir_raw_artifact.artifact_map_files ir
+          |> List.map (fun (_circuit, path, content) -> (path, content))
+        in
         let direct_zkir_comparison =
           Cabol_midnight.Direct_zkir_comparison.render
             ~output_dir:midnight_preview_output_dir
@@ -233,6 +247,9 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             direct_zkir_raw_text_candidate;
             direct_zkir_raw_text_candidate_files;
             direct_zkir_raw_text_candidate_maps;
+            direct_zkir_raw_artifact;
+            direct_zkir_raw_artifact_files;
+            direct_zkir_raw_artifact_maps;
             direct_zkir_comparison;
             diagnostics = ir.diagnostics;
             diagnostics_json;

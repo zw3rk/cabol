@@ -901,27 +901,44 @@ rendering failures. This is a compiler-development text candidate only;
 it keeps `officialZkir: false` and `rawZkirEmitted: false` and is not
 submitted or treated as Compact/Midnight `.zkir`.
 CABOL also writes
+`contract.direct-zkir-raw-artifact.json`, an experimental final
+direct-emitter handoff for ready pure circuits. It copies each validated
+raw text candidate to
+`direct-zkir/raw-artifact/<circuit>.zkir.experimental`, writes a
+`direct-zkir/raw-artifact/<circuit>.zkir.experimental.map.json`
+sidecar, and records `directRawArtifactValidation`,
+`directRawArtifactFiles`, `directRawArtifactMapFiles`,
+`directRawArtifactCircuits`, byte/line counts, digest metadata, and
+`directRawArtifactMatchesCandidateDigest`. It keeps
+`officialZkir: false` and `rawZkirEmitted: false`; the point is to give
+the future official raw emitter one stable final handoff artifact rather
+than to claim Compact/Midnight `.zkir` compatibility.
+CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /
-encoder-input/raw-preview/raw-encoder/raw-text-candidate readiness to
-Compact-managed reference artifacts with presence, byte-length,
+encoder-input/raw-preview/raw-encoder/raw-text-candidate/raw-artifact
+readiness to Compact-managed reference artifacts with presence, byte-length,
 non-empty, content-digest, and digest-algorithm status. It now carries
 `boundaryArtifact`, `rawPreviewArtifact`, per-circuit `rawEncoderArtifact`,
-`rawTextCandidateArtifact`, `directWireProgram`, `directRawPreview`,
-`directBoundary`, `directRawEncoder`, `directRawTextCandidate`,
+`rawTextCandidateArtifact`, `rawArtifactArtifact`, `directWireProgram`,
+`directRawPreview`, `directBoundary`, `directRawEncoder`,
+`directRawTextCandidate`, `directRawArtifact`,
 `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
 `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`,
 `directRawTextCandidateSidecar`, `directRawTextCandidateMapSidecar`,
+`directRawArtifactSidecar`, `directRawArtifactMapSidecar`,
 `rawPreviewFiles`,
 `rawPreviewMapFiles`, `rawPreviewProgramFiles`, `rawEncoderFiles`, and
-`rawTextCandidateFiles`, `rawTextCandidateMapFiles`,
+`rawTextCandidateFiles`, `rawTextCandidateMapFiles`, `rawArtifactFiles`,
+`rawArtifactMapFiles`,
 `wireProgramReady`, `readyForEncoder`, `rawPreviewReady`,
 `rawPreviewSidecarMatchesDigest`, `rawPreviewMapSidecarMatchesDigest`,
 `rawPreviewProgramSidecarMatchesDigest`, `rawEncoderReady`,
 `rawEncoderSidecarMatchesDigest`, `rawEncoderPayloadsComplete`,
 `rawTextCandidateReady`, `rawTextCandidateSidecarMatchesDigest`, and
-`rawTextCandidateMapSidecarMatchesDigest`, plus aggregate
-`directSidecarsMatchDigests`
+`rawTextCandidateMapSidecarMatchesDigest`, `rawArtifactReady`,
+`rawArtifactSidecarMatchesDigest`, `rawArtifactMapSidecarMatchesDigest`,
+plus aggregate `directSidecarsMatchDigests`
 validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or
@@ -930,6 +947,8 @@ produce preview text, or `blocked-by-raw-encoder-readiness` if preview
 rows cannot be canonicalized for the raw encoder, or
 `blocked-by-raw-text-candidate-readiness` if the encoder rows cannot be
 rendered into the deterministic text candidate, or
+`blocked-by-direct-raw-artifact-readiness` if the text candidate cannot
+be packaged as the final experimental direct raw artifact, or
 `blocked-by-direct-sidecar-integrity` if any ready direct sidecar on
 disk is missing or its digest differs from the generated content.
 Proof-requiring
@@ -947,6 +966,7 @@ Compact-managed reference bytes available for comparison/replay while
 `blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
 `blocked-by-raw-encoder-readiness`,
 `blocked-by-raw-text-candidate-readiness`,
+`blocked-by-direct-raw-artifact-readiness`,
 `blocked-by-direct-sidecar-integrity`, `ready-for-runtime-comparison`,
 and `ready-for-byte-comparison`;
 missing runtime references for pure circuits block runtime comparison

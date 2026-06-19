@@ -108,6 +108,9 @@ let midnight_preview_compiles _ =
         direct_zkir_raw_text_candidate;
         direct_zkir_raw_text_candidate_files;
         direct_zkir_raw_text_candidate_maps;
+        direct_zkir_raw_artifact;
+        direct_zkir_raw_artifact_files;
+        direct_zkir_raw_artifact_maps;
         direct_zkir_comparison;
         diagnostics;
         diagnostics_json;
@@ -143,6 +146,12 @@ let midnight_preview_compiles _ =
     assert_equal
       ~msg:"ledger preview should not return raw text candidate map sidecars"
       [] direct_zkir_raw_text_candidate_maps;
+    assert_bool "direct ZKIR raw artifact non-empty"
+      (String.length direct_zkir_raw_artifact > 0);
+    assert_equal ~msg:"ledger preview should not return raw artifact sidecars"
+      [] direct_zkir_raw_artifact_files;
+    assert_equal ~msg:"ledger preview should not return raw artifact map sidecars"
+      [] direct_zkir_raw_artifact_maps;
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
@@ -300,6 +309,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
         direct_zkir_raw_text_candidate;
         direct_zkir_raw_text_candidate_files;
         direct_zkir_raw_text_candidate_maps;
+        direct_zkir_raw_artifact;
+        direct_zkir_raw_artifact_files;
+        direct_zkir_raw_artifact_maps;
         direct_zkir_comparison;
         diagnostics;
         _;
@@ -683,6 +695,55 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains raw_text_candidate_content "encode.assign");
     assert_bool "raw text candidate sidecar records return opcode"
       (contains raw_text_candidate_content "encode.return");
+    let raw_artifact_path, raw_artifact_content =
+      match direct_zkir_raw_artifact_files with
+      | [ row ] -> row
+      | rows ->
+          assert_failure
+            (Printf.sprintf "expected one raw artifact sidecar, got %d"
+               (List.length rows))
+    in
+    assert_equal "direct-zkir/raw-artifact/commit.zkir.experimental"
+      raw_artifact_path;
+    assert_equal raw_text_candidate_content raw_artifact_content;
+    let raw_artifact_map_path, raw_artifact_map_content =
+      match direct_zkir_raw_artifact_maps with
+      | [ row ] -> row
+      | rows ->
+          assert_failure
+            (Printf.sprintf "expected one raw artifact map sidecar, got %d"
+               (List.length rows))
+    in
+    assert_equal "direct-zkir/raw-artifact/commit.zkir.experimental.map.json"
+      raw_artifact_map_path;
+    assert_bool "raw artifact has expected format"
+      (contains direct_zkir_raw_artifact
+         {|"format": "cabol-direct-zkir-raw-artifact"|});
+    assert_bool "raw artifact records ready pure circuit"
+      (contains direct_zkir_raw_artifact
+         {|"status": "direct-raw-artifact-ready"|});
+    assert_bool "raw artifact emits sidecar"
+      (contains direct_zkir_raw_artifact
+         {|"directRawArtifactEmitted": true|});
+    assert_bool "raw artifact validates source candidate"
+      (contains direct_zkir_raw_artifact
+         {|"inputRawTextCandidateReady": true|});
+    assert_bool "raw artifact matches candidate digest"
+      (contains direct_zkir_raw_artifact
+         {|"directRawArtifactMatchesCandidateDigest": true|});
+    assert_bool "raw artifact keeps official ZKIR disabled"
+      (contains direct_zkir_raw_artifact {|"officialZkir": false|});
+    assert_bool "raw artifact keeps raw emitter disabled"
+      (contains direct_zkir_raw_artifact {|"rawZkirEmitted": false|});
+    assert_bool "raw artifact map has expected format"
+      (contains raw_artifact_map_content
+         {|"format": "cabol-direct-zkir-raw-artifact-map"|});
+    assert_bool "raw artifact map names artifact path"
+      (contains raw_artifact_map_content
+         {|"directRawArtifactPath": "direct-zkir/raw-artifact/commit.zkir.experimental"|});
+    assert_bool "raw artifact map names source candidate path"
+      (contains raw_artifact_map_content
+         {|"sourceRawTextCandidatePath": "direct-zkir/raw-text/commit.zkir.candidate"|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview validates program completeness"
@@ -796,6 +857,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison links raw text candidate artifact"
       (contains direct_zkir_comparison
          {|"rawTextCandidateArtifact": "contract.direct-zkir-raw-text.json"|});
+    assert_bool "direct comparison links raw artifact artifact"
+      (contains direct_zkir_comparison
+         {|"rawArtifactArtifact": "contract.direct-zkir-raw-artifact.json"|});
     assert_bool "direct comparison lists raw preview sidecar path"
       (contains direct_zkir_comparison
          {|"rawPreviewFiles": [ "direct-zkir/raw-preview/commit.zkir.preview" ]|});
@@ -817,6 +881,14 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"rawTextCandidateMapFiles": [|}
       && contains direct_zkir_comparison
            {|"direct-zkir/raw-text/commit.zkir.candidate.map.json"|});
+    assert_bool "direct comparison lists raw artifact sidecar path"
+      (contains direct_zkir_comparison {|"rawArtifactFiles": [|}
+      && contains direct_zkir_comparison
+           {|"direct-zkir/raw-artifact/commit.zkir.experimental"|});
+    assert_bool "direct comparison lists raw artifact map sidecar path"
+      (contains direct_zkir_comparison {|"rawArtifactMapFiles": [|}
+      && contains direct_zkir_comparison
+           {|"direct-zkir/raw-artifact/commit.zkir.experimental.map.json"|});
     assert_bool "direct comparison records wire program readiness"
       (contains direct_zkir_comparison {|"wireProgramReady": true|});
     assert_bool "direct comparison carries direct wire program"
@@ -855,6 +927,15 @@ let midnight_preview_includes_direct_zkir_plan _ =
       "direct comparison records missing raw text map sidecar digest match"
       (contains direct_zkir_comparison
          {|"rawTextCandidateMapSidecarMatchesDigest": false|});
+    assert_bool "direct comparison records raw artifact readiness"
+      (contains direct_zkir_comparison {|"rawArtifactReady": true|});
+    assert_bool "direct comparison records missing raw artifact sidecar digest match"
+      (contains direct_zkir_comparison
+         {|"rawArtifactSidecarMatchesDigest": false|});
+    assert_bool
+      "direct comparison records missing raw artifact map sidecar digest match"
+      (contains direct_zkir_comparison
+         {|"rawArtifactMapSidecarMatchesDigest": false|});
     assert_bool "direct comparison records missing aggregate sidecar integrity"
       (contains direct_zkir_comparison
          {|"directSidecarsMatchDigests": false|});
@@ -864,6 +945,8 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"directRawEncoder": {|});
     assert_bool "direct comparison carries direct raw text candidate"
       (contains direct_zkir_comparison {|"directRawTextCandidate": {|});
+    assert_bool "direct comparison carries direct raw artifact"
+      (contains direct_zkir_comparison {|"directRawArtifact": {|});
     assert_bool "direct comparison carries raw preview text"
       (contains direct_zkir_comparison
          {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|});
@@ -896,6 +979,10 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison carries raw text candidate map sidecar status"
       (contains direct_zkir_comparison
          {|"directRawTextCandidateMapSidecar": {|});
+    assert_bool "direct comparison carries raw artifact sidecar status"
+      (contains direct_zkir_comparison {|"directRawArtifactSidecar": {|});
+    assert_bool "direct comparison carries raw artifact map sidecar status"
+      (contains direct_zkir_comparison {|"directRawArtifactMapSidecar": {|});
     assert_bool "LSP comparison does not claim sidecar file exists"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview"|}
@@ -921,6 +1008,15 @@ let midnight_preview_includes_direct_zkir_plan _ =
       "LSP comparison does not claim raw text candidate map sidecar file exists"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-text/commit.zkir.candidate.map.json"|}
+      && contains direct_zkir_comparison {|"present": false|});
+    assert_bool "LSP comparison does not claim raw artifact sidecar file exists"
+      (contains direct_zkir_comparison
+         {|"path": "direct-zkir/raw-artifact/commit.zkir.experimental"|}
+      && contains direct_zkir_comparison {|"present": false|});
+    assert_bool
+      "LSP comparison does not claim raw artifact map sidecar file exists"
+      (contains direct_zkir_comparison
+         {|"path": "direct-zkir/raw-artifact/commit.zkir.experimental.map.json"|}
       && contains direct_zkir_comparison {|"present": false|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});

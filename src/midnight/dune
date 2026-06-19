@@ -13,6 +13,7 @@
   direct_zkir_raw_preview
   direct_zkir_raw_encoder
   direct_zkir_raw_text
+  direct_zkir_raw_artifact
   direct_zkir_comparison
   backend
   input_adapter))

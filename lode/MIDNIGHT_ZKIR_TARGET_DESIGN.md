@@ -1691,8 +1691,9 @@ derived from Midnight IR. Version 1 is an analysis-only gate for the
 `directEmitterAvailable: false`, `planAvailable`, `planArtifact`,
 `boundaryArtifact`, `draftArtifact`, `wireProgramArtifact`,
 `encoderInputArtifact`, `rawPreviewArtifact`, `rawEncoderArtifact`,
-`rawTextCandidateArtifact`, `comparisonArtifact`, `eligibleCircuits`,
-and `ineligibleCircuits`, and gives per-circuit
+`rawTextCandidateArtifact`, `rawArtifactArtifact`,
+`comparisonArtifact`, `eligibleCircuits`, and `ineligibleCircuits`, and
+gives per-circuit
 ineligibility reasons such as
 `ledger-state`, `witness-callback`, `disclosure-boundary`,
 `map-operation`, `contract-rejection`, `display-diagnostic`, and
@@ -2023,28 +2024,50 @@ This is the closest current CABOL-owned text handoff before a real raw
 emitter, but it is still not official Midnight ZKIR and still does not
 set `rawZkirEmitted`.
 
-`contract.direct-zkir-comparison.json` is the ninth direct-ZKIR-owned
+`contract.direct-zkir-raw-artifact.json` is the ninth direct-ZKIR-owned
+artifact. It packages validated raw text candidates for ready pure
+circuits into a final experimental direct raw-artifact path under
+`direct-zkir/raw-artifact/<circuit>.zkir.experimental`, with companion
+`direct-zkir/raw-artifact/<circuit>.zkir.experimental.map.json`
+sidecars. The artifact records `format:
+cabol-direct-zkir-raw-artifact`, `artifactKind:
+cabol-experimental-direct-zkir-raw-artifact`, `officialZkir: false`,
+`rawZkirEmitted: false`, `directRawArtifactEmitted`,
+`directRawArtifactValidation`, `directRawArtifactFiles`,
+`directRawArtifactMapFiles`, `directRawArtifactCircuits`, and
+per-circuit source-candidate paths, byte/line counts, digest metadata,
+and copied artifact text. Its validation requires the source raw text
+candidate to be ready, the copied artifact text to be non-empty, and the
+copied artifact digest to match the source candidate digest. This gives
+downstream direct-emitter experiments one stable final handoff path
+without pretending the bytes are official Midnight ZKIR.
+
+`contract.direct-zkir-comparison.json` is the tenth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
 plan/boundary/draft/wire-program/encoder-input/raw-preview/raw-encoder/
-raw-text-candidate family for each circuit to the managed Compact
+raw-text-candidate/raw-artifact family for each circuit to the managed Compact
 reference artifacts produced by the current Compact-backed pipeline. The
 artifact records
 `format: cabol-direct-zkir-comparison`, `rawZkirEmitted: false`, the
 plan/boundary/draft/wire-program/encoder-input/raw-preview/raw-encoder/
-raw-text-candidate filenames, the Compact-managed backend mode, the Compact
-toolchain state, eligible and skipped circuits, per-circuit draft
+raw-text-candidate/raw-artifact filenames, the Compact-managed backend
+mode, the Compact toolchain state, eligible and skipped circuits,
+per-circuit draft
 readiness, per-circuit wire-program readiness, per-circuit raw-preview,
-raw-encoder, raw-encoder payload, and raw-text-candidate readiness, direct plan
-operation/expression counts, direct boundary metadata, direct
-wire-program validation, direct
-raw-preview, raw-encoder, and raw-text-candidate payloads, top-level
+raw-encoder, raw-encoder payload, raw-text-candidate, and raw-artifact
+readiness, direct plan operation/expression counts, direct boundary
+metadata, direct wire-program validation, direct
+raw-preview, raw-encoder, raw-text-candidate, and raw-artifact payloads,
+top-level
 `rawPreviewFiles`, `rawPreviewMapFiles`, `rawPreviewProgramFiles`,
 `rawEncoderFiles`, `rawTextCandidateFiles`, and
-`rawTextCandidateMapFiles`, per-circuit
+`rawTextCandidateMapFiles`, `rawArtifactFiles`, and
+`rawArtifactMapFiles`, per-circuit
 `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
 `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`, and
 `directRawTextCandidateSidecar` plus
-`directRawTextCandidateMapSidecar` status for ready direct sidecars, and
+`directRawTextCandidateMapSidecar`, `directRawArtifactSidecar`, and
+`directRawArtifactMapSidecar` status for ready direct sidecars, and
 sidecar integrity fields (`rawPreviewExpectedDigest`,
 `rawPreviewSidecarDigest`, `rawPreviewSidecarMatchesDigest`,
 `rawPreviewMapExpectedDigest`, `rawPreviewMapSidecarDigest`,
@@ -2055,10 +2078,14 @@ sidecar integrity fields (`rawPreviewExpectedDigest`,
 `rawTextCandidateExpectedDigest`, `rawTextCandidateSidecarDigest`,
 `rawTextCandidateSidecarMatchesDigest`,
 `rawTextCandidateMapExpectedDigest`, `rawTextCandidateMapSidecarDigest`,
-`rawTextCandidateMapSidecarMatchesDigest`, and
+`rawTextCandidateMapSidecarMatchesDigest`, `rawArtifactExpectedDigest`,
+`rawArtifactSidecarDigest`, `rawArtifactSidecarMatchesDigest`,
+`rawArtifactMapExpectedDigest`, `rawArtifactMapSidecarDigest`,
+`rawArtifactMapSidecarMatchesDigest`, and
 `directSidecarsMatchDigests`). Backend output should report true matches
 after the preview, preview map, preview program, raw-encoder,
-candidate, and candidate map sidecars are written.
+candidate, candidate map, raw-artifact, and raw-artifact map sidecars
+are written.
 LSP-style in-memory previews may report `present: false` and false
 matches because they do not write sidecars to disk; those rows stop at
 `blocked-by-direct-sidecar-integrity` rather than advancing to managed
@@ -2083,6 +2110,7 @@ Its top-level status is `no-direct-eligible-circuits`,
 `blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
 `blocked-by-raw-encoder-readiness`,
 `blocked-by-raw-text-candidate-readiness`,
+`blocked-by-direct-raw-artifact-readiness`,
 `blocked-by-direct-sidecar-integrity`,
 `ready-for-runtime-comparison`, or
 `ready-for-byte-comparison`.
@@ -2094,7 +2122,8 @@ successful pure Compact compile, and only if the wire program reports
 `readyForEncoder: true`, the raw-preview row reports
 `readyForRawPreview: true`, the raw-encoder row reports
 `readyForRawEncoder: true`, and the raw-text row reports
-`readyForRawTextCandidate: true`, and `directSidecarsMatchDigests` is
+`readyForRawTextCandidate: true`, the raw-artifact row reports
+`readyForDirectRawArtifact: true`, and `directSidecarsMatchDigests` is
 true, the comparison moves to `ready-for-runtime-comparison`;
 proof-byte comparison remains reserved for circuits that actually
 produce managed `.zkir` / `.bzkir` proof artifacts.

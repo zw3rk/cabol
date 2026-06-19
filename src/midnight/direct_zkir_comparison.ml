@@ -206,6 +206,11 @@ let raw_text_candidate_ready raw_text_candidate =
   | Some json -> bool_field_or_false "readyForRawTextCandidate" json
   | None -> false
 
+let raw_artifact_ready raw_artifact =
+  match raw_artifact with
+  | Some json -> bool_field_or_false "readyForDirectRawArtifact" json
+  | None -> false
+
 let raw_preview_sidecar_status ~output_dir raw_preview =
   match raw_preview with
   | Some json -> Option.map (artifact_status_json ~output_dir)
@@ -244,6 +249,20 @@ let raw_text_candidate_map_sidecar_status ~output_dir raw_text_candidate =
         (assoc_string "rawTextCandidateMapPath" json)
   | None -> None
 
+let raw_artifact_sidecar_status ~output_dir raw_artifact =
+  match raw_artifact with
+  | Some json ->
+      Option.map (artifact_status_json ~output_dir)
+        (assoc_string "directRawArtifactPath" json)
+  | None -> None
+
+let raw_artifact_map_sidecar_status ~output_dir raw_artifact =
+  match raw_artifact with
+  | Some json ->
+      Option.map (artifact_status_json ~output_dir)
+        (assoc_string "directRawArtifactMapPath" json)
+  | None -> None
+
 let opt_assoc_string name = function
   | Some json -> assoc_string name json
   | None -> None
@@ -272,7 +291,8 @@ let reference_available = function
 
 let comparison_state ~eligible ~draft_ready ~wire_program_ready
     ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
-    ~direct_sidecars_match_digests ~reference_available ~required_for_proof =
+    ~raw_artifact_ready ~direct_sidecars_match_digests ~reference_available
+    ~required_for_proof =
   if not eligible then "skipped-ineligible"
   else if not draft_ready then "blocked-by-draft-readiness"
   else if not wire_program_ready then "blocked-by-wire-validation"
@@ -280,6 +300,7 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
   else if not raw_encoder_ready then "blocked-by-raw-encoder-readiness"
   else if not raw_text_candidate_ready then
     "blocked-by-raw-text-candidate-readiness"
+  else if not raw_artifact_ready then "blocked-by-direct-raw-artifact-readiness"
   else if not direct_sidecars_match_digests then
     "blocked-by-direct-sidecar-integrity"
   else if reference_available then
@@ -290,9 +311,10 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
 
 let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     ~boundary_lookup ~wire_program_lookup ~raw_preview_lookup ~raw_encoder_lookup
-    ~raw_text_candidate_lookup ~raw_preview_map_digest_lookup
+    ~raw_text_candidate_lookup ~raw_artifact_lookup ~raw_preview_map_digest_lookup
     ~raw_preview_program_digest_lookup ~raw_encoder_digest_lookup
-    ~raw_text_candidate_map_digest_lookup circuit =
+    ~raw_text_candidate_map_digest_lookup ~raw_artifact_digest_lookup
+    ~raw_artifact_map_digest_lookup circuit =
   let compact_name =
     Option.value (assoc_string "compactName" circuit) ~default:"<unknown>"
   in
@@ -314,6 +336,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let raw_text_candidate_ready =
     raw_text_candidate_ready raw_text_candidate
   in
+  let raw_artifact = find_lookup raw_artifact_lookup compact_name in
+  let raw_artifact_ready = raw_artifact_ready raw_artifact in
   let raw_preview_sidecar =
     raw_preview_sidecar_status ~output_dir raw_preview
   in
@@ -395,6 +419,33 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     digest_matches_sidecar raw_text_candidate_map_expected_digest
       raw_text_candidate_map_sidecar
   in
+  let raw_artifact_sidecar =
+    raw_artifact_sidecar_status ~output_dir raw_artifact
+  in
+  let raw_artifact_expected_digest =
+    find_file_digest raw_artifact_digest_lookup
+      (opt_assoc_string "directRawArtifactPath" raw_artifact)
+  in
+  let raw_artifact_sidecar_digest =
+    opt_assoc_string "contentDigest" raw_artifact_sidecar
+  in
+  let raw_artifact_sidecar_matches_digest =
+    digest_matches_sidecar raw_artifact_expected_digest raw_artifact_sidecar
+  in
+  let raw_artifact_map_sidecar =
+    raw_artifact_map_sidecar_status ~output_dir raw_artifact
+  in
+  let raw_artifact_map_expected_digest =
+    find_file_digest raw_artifact_map_digest_lookup
+      (opt_assoc_string "directRawArtifactMapPath" raw_artifact)
+  in
+  let raw_artifact_map_sidecar_digest =
+    opt_assoc_string "contentDigest" raw_artifact_map_sidecar
+  in
+  let raw_artifact_map_sidecar_matches_digest =
+    digest_matches_sidecar raw_artifact_map_expected_digest
+      raw_artifact_map_sidecar
+  in
   let direct_sidecars_match_digests =
     raw_preview_sidecar_matches_digest
     && raw_preview_map_sidecar_matches_digest
@@ -402,6 +453,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     && raw_encoder_sidecar_matches_digest
     && raw_text_candidate_sidecar_matches_digest
     && raw_text_candidate_map_sidecar_matches_digest
+    && raw_artifact_sidecar_matches_digest
+    && raw_artifact_map_sidecar_matches_digest
   in
   let managed_reference =
     managed_reference_json ~output_dir ~proof_circuits compact_name
@@ -454,14 +507,27 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
          json_or_null raw_text_candidate_map_sidecar_digest );
        ( "rawTextCandidateMapSidecarMatchesDigest",
          `Bool raw_text_candidate_map_sidecar_matches_digest );
+       ("rawArtifactReady", `Bool raw_artifact_ready);
+       ( "rawArtifactExpectedDigest",
+         json_or_null raw_artifact_expected_digest );
+       ( "rawArtifactSidecarDigest",
+         json_or_null raw_artifact_sidecar_digest );
+       ( "rawArtifactSidecarMatchesDigest",
+         `Bool raw_artifact_sidecar_matches_digest );
+       ( "rawArtifactMapExpectedDigest",
+         json_or_null raw_artifact_map_expected_digest );
+       ( "rawArtifactMapSidecarDigest",
+         json_or_null raw_artifact_map_sidecar_digest );
+       ( "rawArtifactMapSidecarMatchesDigest",
+         `Bool raw_artifact_map_sidecar_matches_digest );
        ( "directSidecarsMatchDigests",
          `Bool direct_sidecars_match_digests );
        ( "comparisonState",
          `String
            (comparison_state ~eligible:true ~draft_ready ~wire_program_ready
               ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
-              ~direct_sidecars_match_digests ~reference_available
-              ~required_for_proof)
+              ~raw_artifact_ready ~direct_sidecars_match_digests
+              ~reference_available ~required_for_proof)
        );
        ("directPlan", readiness_json circuit);
        ("managedReference", managed_reference);
@@ -472,6 +538,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     @ opt_json_field "directRawPreview" raw_preview
     @ opt_json_field "directRawEncoder" raw_encoder
     @ opt_json_field "directRawTextCandidate" raw_text_candidate
+    @ opt_json_field "directRawArtifact" raw_artifact
     @ opt_json_field "directRawPreviewSidecar" raw_preview_sidecar
     @ opt_json_field "directRawPreviewMapSidecar" raw_preview_map_sidecar
     @ opt_json_field "directRawPreviewProgramSidecar" raw_preview_program_sidecar
@@ -479,7 +546,10 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     @ opt_json_field "directRawTextCandidateSidecar"
         raw_text_candidate_sidecar
     @ opt_json_field "directRawTextCandidateMapSidecar"
-        raw_text_candidate_map_sidecar)
+        raw_text_candidate_map_sidecar
+    @ opt_json_field "directRawArtifactSidecar" raw_artifact_sidecar
+    @ opt_json_field "directRawArtifactMapSidecar"
+        raw_artifact_map_sidecar)
 
 let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup skipped =
   let compact_name =
@@ -540,6 +610,11 @@ let top_status circuit_rows eligible_names =
       states
   then "blocked-by-raw-text-candidate-readiness"
   else if
+    List.exists
+      (String.equal "blocked-by-direct-raw-artifact-readiness")
+      states
+  then "blocked-by-direct-raw-artifact-readiness"
+  else if
     List.exists (String.equal "blocked-by-direct-sidecar-integrity") states
   then "blocked-by-direct-sidecar-integrity"
   else if
@@ -555,6 +630,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_raw_preview = "contract.direct-zkir-raw-preview.json")
     ?(source_raw_encoder = "contract.direct-zkir-raw-encoder.json")
     ?(source_raw_text_candidate = "contract.direct-zkir-raw-text.json")
+    ?(source_raw_artifact = "contract.direct-zkir-raw-artifact.json")
     ~toolchain_manifest ~proof_circuits ir =
   let plan = Direct_zkir_plan.to_yojson ir in
   let boundary = Direct_zkir_boundary.to_yojson ~source_plan ir in
@@ -596,6 +672,23 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ~source_raw_encoder ir
     |> build_file_digest_lookup
   in
+  let raw_artifact =
+    Direct_zkir_raw_artifact.to_yojson ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ~source_raw_preview
+      ~source_raw_encoder ~source_raw_text:source_raw_text_candidate ir
+  in
+  let raw_artifact_digest_lookup =
+    Direct_zkir_raw_artifact.artifact_files ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ~source_raw_preview
+      ~source_raw_encoder ~source_raw_text:source_raw_text_candidate ir
+    |> build_file_digest_lookup
+  in
+  let raw_artifact_map_digest_lookup =
+    Direct_zkir_raw_artifact.artifact_map_files ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ~source_raw_preview
+      ~source_raw_encoder ~source_raw_text:source_raw_text_candidate ir
+    |> build_file_digest_lookup
+  in
   let draft_lookup = build_lookup (assoc_list "circuits" draft) in
   let boundary_lookup = build_lookup (assoc_list "circuits" boundary) in
   let wire_program_lookup =
@@ -610,6 +703,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let raw_text_candidate_lookup =
     build_lookup (assoc_list "circuits" raw_text_candidate)
   in
+  let raw_artifact_lookup =
+    build_lookup (assoc_list "circuits" raw_artifact)
+  in
   let draft_skipped_lookup =
     build_lookup (assoc_list "skippedCircuits" draft)
   in
@@ -622,7 +718,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
          ~boundary_lookup ~wire_program_lookup ~raw_preview_lookup ~raw_encoder_lookup
          ~raw_text_candidate_lookup ~raw_preview_map_digest_lookup
          ~raw_preview_program_digest_lookup ~raw_encoder_digest_lookup
-         ~raw_text_candidate_map_digest_lookup)
+         ~raw_text_candidate_map_digest_lookup ~raw_artifact_lookup
+         ~raw_artifact_digest_lookup ~raw_artifact_map_digest_lookup)
       eligible_circuits
     @ List.map
         (skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup)
@@ -644,6 +741,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("rawPreviewArtifact", `String source_raw_preview);
       ("rawEncoderArtifact", `String source_raw_encoder);
       ("rawTextCandidateArtifact", `String source_raw_text_candidate);
+      ("rawArtifactArtifact", `String source_raw_artifact);
       ( "rawPreviewFiles",
         Option.value (assoc "rawPreviewFiles" raw_preview) ~default:(`List [])
       );
@@ -663,6 +761,12 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ( "rawTextCandidateMapFiles",
         Option.value
           (assoc "rawTextCandidateMapFiles" raw_text_candidate)
+          ~default:(`List []) );
+      ( "rawArtifactFiles",
+        Option.value (assoc "directRawArtifactFiles" raw_artifact)
+          ~default:(`List []) );
+      ( "rawArtifactMapFiles",
+        Option.value (assoc "directRawArtifactMapFiles" raw_artifact)
           ~default:(`List []) );
       ("managedBackend", `String "compact-managed-zkir");
       ("eligibleCircuits", string_list_json eligible_names);

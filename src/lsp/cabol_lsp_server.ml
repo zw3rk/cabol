@@ -1083,6 +1083,9 @@ class cabol_lsp_server =
                   direct_zkir_raw_text_candidate;
                   direct_zkir_raw_text_candidate_files;
                   direct_zkir_raw_text_candidate_maps;
+                  direct_zkir_raw_artifact;
+                  direct_zkir_raw_artifact_files;
+                  direct_zkir_raw_artifact_maps;
                   direct_zkir_comparison;
                   diagnostics;
                   diagnostics_json;
@@ -1144,6 +1147,25 @@ class cabol_lsp_server =
                          "content", `String content;
                        ])
                      direct_zkir_raw_text_candidate_maps);
+                "directZkirRawArtifact", `String direct_zkir_raw_artifact;
+                "directZkirRawArtifactFiles",
+                `List
+                  (List.map
+                     (fun (path, content) ->
+                       `Assoc [
+                         "path", `String path;
+                         "content", `String content;
+                       ])
+                     direct_zkir_raw_artifact_files);
+                "directZkirRawArtifactMaps",
+                `List
+                  (List.map
+                     (fun (path, content) ->
+                       `Assoc [
+                         "path", `String path;
+                         "content", `String content;
+                       ])
+                     direct_zkir_raw_artifact_maps);
                 "directZkirComparison", `String direct_zkir_comparison;
                 "diagnostics",
                 `List
@@ -1168,6 +1190,10 @@ class cabol_lsp_server =
                 "directZkirRawEncoderPrograms", `List [];
                 "directZkirRawTextCandidate", `String "";
                 "directZkirRawTextCandidateFiles", `List [];
+                "directZkirRawTextCandidateMaps", `List [];
+                "directZkirRawArtifact", `String "";
+                "directZkirRawArtifactFiles", `List [];
+                "directZkirRawArtifactMaps", `List [];
                 "directZkirComparison", `String "";
                 "diagnostics", `List [];
                 "diagnosticsJson", `String {|{"diagnostics":[]}|};
