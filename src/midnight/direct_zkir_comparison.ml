@@ -1,0 +1,232 @@
+let string_list_json values =
+  `List (List.map (fun value -> `String value) values)
+
+let assoc name = function
+  | `Assoc fields -> List.assoc_opt name fields
+  | _ -> None
+
+let assoc_string name json =
+  match assoc name json with Some (`String value) -> Some value | _ -> None
+
+let assoc_bool name json =
+  match assoc name json with Some (`Bool value) -> Some value | _ -> None
+
+let assoc_list name json =
+  match assoc name json with Some (`List values) -> values | _ -> []
+
+let assoc_string_list name json =
+  assoc_list name json
+  |> List.filter_map (function `String value -> Some value | _ -> None)
+
+let bool_field_or_false name json =
+  Option.value (assoc_bool name json) ~default:false
+
+let opt_string_field name = function
+  | None -> []
+  | Some value -> [ (name, `String value) ]
+
+let opt_json_field name = function
+  | None -> []
+  | Some value -> [ (name, value) ]
+
+let artifact_size ~output_dir path =
+  let full_path = Filename.concat output_dir path in
+  try
+    let stat = Unix.stat full_path in
+    if stat.Unix.st_kind = Unix.S_REG then Some stat.Unix.st_size else None
+  with _ -> None
+
+let artifact_status_json ~output_dir path =
+  let byte_length = artifact_size ~output_dir path in
+  `Assoc
+    [
+      ("path", `String path);
+      ("present", `Bool (byte_length <> None));
+      ( "byteLength",
+        match byte_length with Some size -> `Int size | None -> `Null );
+      ( "nonEmpty",
+        `Bool
+          (match byte_length with Some size -> size > 0 | None -> false) );
+    ]
+
+let artifact_nonempty ~output_dir path =
+  match artifact_size ~output_dir path with Some size -> size > 0 | None -> false
+
+let circuit_path circuit suffix =
+  Printf.sprintf "%s/%s.%s"
+    (if suffix = "prover" || suffix = "verifier" then "keys" else "zkir")
+    circuit suffix
+
+let managed_reference_json ~output_dir ~proof_circuits circuit =
+  let text_zkir = circuit_path circuit "zkir" in
+  let binary_zkir = circuit_path circuit "bzkir" in
+  let prover_key = circuit_path circuit "prover" in
+  let verifier_key = circuit_path circuit "verifier" in
+  let text_available = artifact_nonempty ~output_dir text_zkir in
+  let binary_available = artifact_nonempty ~output_dir binary_zkir in
+  let required_for_proof =
+    List.exists (String.equal circuit) proof_circuits
+  in
+  `Assoc
+    [
+      ("requiredForProof", `Bool required_for_proof);
+      ("available", `Bool (text_available && binary_available));
+      ("zkir", artifact_status_json ~output_dir text_zkir);
+      ("bzkir", artifact_status_json ~output_dir binary_zkir);
+      ("proverKey", artifact_status_json ~output_dir prover_key);
+      ("verifierKey", artifact_status_json ~output_dir verifier_key);
+    ]
+
+let build_lookup values =
+  let lookup = Hashtbl.create 16 in
+  values
+  |> List.iter (fun value ->
+         match assoc_string "compactName" value with
+         | Some name -> Hashtbl.replace lookup name value
+         | None -> ());
+  lookup
+
+let find_lookup lookup name = Hashtbl.find_opt lookup name
+
+let operation_count circuit = List.length (assoc_list "operationTable" circuit)
+
+let expression_count circuit = List.length (assoc_list "expressions" circuit)
+
+let readiness_json circuit =
+  match assoc "emitterReadiness" circuit with
+  | None ->
+      `Assoc
+        [
+          ("allOperationsSupported", `Bool false);
+          ("allExpressionsSupported", `Bool false);
+          ("operationCount", `Int (operation_count circuit));
+          ("expressionCount", `Int (expression_count circuit));
+        ]
+  | Some readiness ->
+      `Assoc
+        [
+          ( "allOperationsSupported",
+            `Bool (bool_field_or_false "allOperationsSupported" readiness) );
+          ( "allExpressionsSupported",
+            `Bool (bool_field_or_false "allExpressionsSupported" readiness) );
+          ("operationCount", `Int (operation_count circuit));
+          ("expressionCount", `Int (expression_count circuit));
+          ( "unsupportedReasons",
+            `List (assoc_list "unsupportedReasons" readiness) );
+        ]
+
+let draft_ready draft =
+  match draft with Some json -> bool_field_or_false "draftReady" json | None -> false
+
+let reference_available = function
+  | `Assoc fields -> (
+      match List.assoc_opt "available" fields with
+      | Some (`Bool value) -> value
+      | _ -> false)
+  | _ -> false
+
+let comparison_state ~eligible ~draft_ready ~reference_available =
+  if not eligible then "skipped-ineligible"
+  else if not draft_ready then "blocked-by-draft-readiness"
+  else if reference_available then "ready-for-byte-comparison"
+  else "waiting-for-managed-reference"
+
+let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup circuit =
+  let compact_name =
+    Option.value (assoc_string "compactName" circuit) ~default:"<unknown>"
+  in
+  let draft = find_lookup draft_lookup compact_name in
+  let draft_ready = draft_ready draft in
+  let managed_reference =
+    managed_reference_json ~output_dir ~proof_circuits compact_name
+  in
+  let reference_available = reference_available managed_reference in
+  `Assoc
+    ([
+       ( "sourceName",
+         Option.value (assoc "sourceName" circuit) ~default:`Null );
+       ("compactName", `String compact_name);
+       ("eligible", `Bool true);
+       ("draftReady", `Bool draft_ready);
+       ( "comparisonState",
+         `String
+           (comparison_state ~eligible:true ~draft_ready ~reference_available)
+       );
+       ("directPlan", readiness_json circuit);
+       ("managedReference", managed_reference);
+     ]
+    @ opt_json_field "directDraft" draft)
+
+let skipped_circuit_json skipped =
+  let compact_name =
+    Option.value (assoc_string "compactName" skipped) ~default:"<unknown>"
+  in
+  `Assoc
+    [
+      ( "sourceName",
+        Option.value (assoc "sourceName" skipped) ~default:`Null );
+      ("compactName", `String compact_name);
+      ("eligible", `Bool false);
+      ("draftReady", `Bool false);
+      ("comparisonState", `String "skipped-ineligible");
+      ("reasons", `List (assoc_list "reasons" skipped));
+    ]
+
+let top_status circuit_rows eligible_names =
+  let states =
+    circuit_rows
+    |> List.filter_map (function
+         | `Assoc fields -> (
+             match List.assoc_opt "comparisonState" fields with
+             | Some (`String state) -> Some state
+             | _ -> None)
+         | _ -> None)
+  in
+  if eligible_names = [] then "no-direct-eligible-circuits"
+  else if List.exists (String.equal "ready-for-byte-comparison") states then
+    "ready-for-byte-comparison"
+  else if List.exists (String.equal "blocked-by-draft-readiness") states then
+    "blocked-by-draft-readiness"
+  else "waiting-for-managed-reference"
+
+let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
+    ?(source_draft = "contract.direct-zkir-draft.json") ~output_dir
+    ~toolchain_manifest ~proof_circuits ir =
+  let plan = Direct_zkir_plan.to_yojson ir in
+  let draft = Direct_zkir_draft.to_yojson ~source_plan ir in
+  let draft_lookup = build_lookup (assoc_list "circuits" draft) in
+  let eligible_circuits = assoc_list "circuits" plan in
+  let skipped_circuits = assoc_list "skippedCircuits" plan in
+  let eligible_names = assoc_string_list "eligibleCircuits" plan in
+  let circuit_rows =
+    List.map
+      (eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup)
+      eligible_circuits
+    @ List.map skipped_circuit_json skipped_circuits
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-direct-zkir-comparison");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("status", `String (top_status circuit_rows eligible_names));
+      ("rawZkirEmitted", `Bool false);
+      ("contract", Option.value (assoc "contract" plan) ~default:`Null);
+      ("planArtifact", `String source_plan);
+      ("draftArtifact", `String source_draft);
+      ("managedBackend", `String "compact-managed-zkir");
+      ("eligibleCircuits", string_list_json eligible_names);
+      ("skippedCircuits", `List skipped_circuits);
+      ("proofCircuits", string_list_json proof_circuits);
+      ( "referenceArtifactPolicy",
+        `String
+          "Managed .zkir/.bzkir references are optional for pure direct-eligible circuits; missing references block byte comparison but do not make the Compact-managed compile fail." );
+      ("toolchain", toolchain_manifest);
+      ("circuits", `List circuit_rows);
+    ]
+
+let render ?source_plan ?source_draft ~output_dir ~toolchain_manifest
+    ~proof_circuits ir =
+  to_yojson ?source_plan ?source_draft ~output_dir ~toolchain_manifest
+    ~proof_circuits ir
+  |> Midnight_ir.pp_json

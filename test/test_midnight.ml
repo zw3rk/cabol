@@ -300,6 +300,9 @@ let test_midnight_artifacts_are_written _ =
     (Sys.file_exists (Filename.concat dir "contract.direct-zkir-plan.json"));
   assert_bool "direct ZKIR draft artifact exists"
     (Sys.file_exists (Filename.concat dir "contract.direct-zkir-draft.json"));
+  assert_bool "direct ZKIR comparison artifact exists"
+    (Sys.file_exists
+       (Filename.concat dir "contract.direct-zkir-comparison.json"));
   assert_bool "proof artifact index exists"
     (Sys.file_exists (Filename.concat dir "contract.proof-artifacts.json"));
   assert_bool "diagnostics artifact exists"
@@ -378,6 +381,9 @@ let test_midnight_artifacts_are_written _ =
     {|"directZkirPlan": "contract.direct-zkir-plan.json"|} manifest;
   assert_contains "manifest direct ZKIR draft artifact"
     {|"directZkirDraft": "contract.direct-zkir-draft.json"|} manifest;
+  assert_contains "manifest direct ZKIR comparison artifact"
+    {|"directZkirComparison": "contract.direct-zkir-comparison.json"|}
+    manifest;
   assert_contains "manifest proof artifact index"
     {|"proofArtifactIndex": "contract.proof-artifacts.json"|} manifest;
   assert_contains "manifest zkir directory" {|"zkirDirectory": "zkir/"|}
@@ -405,6 +411,19 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_draft;
   assert_contains "direct draft skips ineligible bulletin circuits"
     {|"skippedCircuits": [|} direct_draft;
+  let direct_comparison =
+    read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
+  in
+  assert_contains "direct comparison format"
+    {|"format": "cabol-direct-zkir-comparison"|} direct_comparison;
+  assert_contains "direct comparison does not emit raw ZKIR"
+    {|"rawZkirEmitted": false|} direct_comparison;
+  assert_contains "direct comparison records no eligible bulletin circuits"
+    {|"status": "no-direct-eligible-circuits"|} direct_comparison;
+  assert_contains "direct comparison skips ineligible bulletin circuits"
+    {|"comparisonState": "skipped-ineligible"|} direct_comparison;
+  assert_contains "direct comparison carries managed reference policy"
+    {|"referenceArtifactPolicy":|} direct_comparison;
   let proof_index =
     read_file (Filename.concat dir "contract.proof-artifacts.json")
   in
@@ -496,6 +515,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"planArtifact": "contract.direct-zkir-plan.json"|} manifest;
   assert_contains "manifest records direct draft artifact name"
     {|"draftArtifact": "contract.direct-zkir-draft.json"|} manifest;
+  assert_contains "manifest records direct comparison artifact name"
+    {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
   let direct_plan =
     read_file (Filename.concat dir "contract.direct-zkir-plan.json")
   in
@@ -689,7 +710,25 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct draft records empty return outputs"
     {|"outputWireIds": []|} direct_draft;
   assert_not_contains "direct draft resolves all wire refs" "wire-unknown:"
-    direct_draft
+    direct_draft;
+  let direct_comparison =
+    read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
+  in
+  assert_contains "direct comparison records eligible circuit"
+    {|"eligibleCircuits": [ "commit" ]|} direct_comparison;
+  assert_contains "direct comparison waits for managed reference"
+    {|"status": "waiting-for-managed-reference"|} direct_comparison;
+  assert_contains "direct comparison records draft readiness"
+    {|"draftReady": true|} direct_comparison;
+  assert_contains "direct comparison records missing reference state"
+    {|"comparisonState": "waiting-for-managed-reference"|}
+    direct_comparison;
+  assert_contains "direct comparison records expected reference path"
+    {|"path": "zkir/commit.zkir"|} direct_comparison;
+  assert_contains "direct comparison records missing reference"
+    {|"present": false|} direct_comparison;
+  assert_contains "direct comparison records not-requested toolchain"
+    {|"status": "not-requested"|} direct_comparison
 
 let test_midnight_direct_plan_structures_binary_nodes _ =
   let source =
@@ -994,7 +1033,82 @@ exit 0
   assert_contains "pure proof index records no proof statuses"
     {|"proofArtifactStatus": []|} proof_index;
   assert_contains "pure proof index records toolchain success"
-    {|"status": "success"|} proof_index
+    {|"status": "success"|} proof_index;
+  let direct_comparison =
+    read_file (Filename.concat out_dir "contract.direct-zkir-comparison.json")
+  in
+  assert_contains "pure direct comparison records toolchain success"
+    {|"status": "success"|} direct_comparison;
+  assert_contains "pure direct comparison waits for optional reference"
+    {|"comparisonState": "waiting-for-managed-reference"|}
+    direct_comparison;
+  assert_contains "pure direct comparison records missing optional reference"
+    {|"path": "zkir/commit.bzkir"|} direct_comparison;
+  assert_contains "pure direct comparison does not require proof artifacts"
+    {|"requiredForProof": false|} direct_comparison
+
+let test_midnight_pure_compact_toolchain_records_direct_reference _ =
+  let program = parse_pure_hash_commitment () in
+  let root =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_toolchain_pure_reference_"
+      ^ string_of_int (Random.bits ()))
+  in
+  let tool = Filename.concat root "fake-compact" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+out="$3"
+mkdir -p "$out/compiler" "$out/contract" "$out/zkir"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["commit"],
+  "witnesses": [],
+  "ledger": []
+}
+JSON
+printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
+printf 'reference-zkir\n' > "$out/zkir/commit.zkir"
+printf 'reference-bzkir\n' > "$out/zkir/commit.bzkir"
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compact_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "pure Compact toolchain with optional references should pass"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest still records no proof circuits"
+    {|"proofCircuits": []|} manifest;
+  assert_contains "manifest records optional reference zkir"
+    {|"zkir/commit.zkir"|} manifest;
+  let direct_comparison =
+    read_file (Filename.concat out_dir "contract.direct-zkir-comparison.json")
+  in
+  assert_contains "direct comparison is ready when references exist"
+    {|"status": "ready-for-byte-comparison"|} direct_comparison;
+  assert_contains "direct comparison records ready circuit state"
+    {|"comparisonState": "ready-for-byte-comparison"|} direct_comparison;
+  assert_contains "direct comparison records available reference"
+    {|"available": true|} direct_comparison;
+  assert_contains "direct comparison records text reference size"
+    {|"byteLength": 15|} direct_comparison;
+  assert_contains "direct comparison records binary reference size"
+    {|"byteLength": 16|} direct_comparison;
+  assert_contains "direct comparison keeps raw emitter disabled"
+    {|"rawZkirEmitted": false|} direct_comparison
 
 let test_midnight_input_adapter_rejects_overwide_entry_argument _ =
   let ir =
@@ -12831,6 +12945,8 @@ let suite =
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"
          >:: test_midnight_pure_compact_toolchain_success_without_proof_artifacts;
+         "pure compact toolchain records direct reference"
+         >:: test_midnight_pure_compact_toolchain_records_direct_reference;
          "input adapter rejects overwide entry argument"
          >:: test_midnight_input_adapter_rejects_overwide_entry_argument;
          "input adapter checks octet-vector exact width"

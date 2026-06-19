@@ -1404,6 +1404,7 @@ out/
   contract.compact
   contract.direct-zkir-plan.json
   contract.direct-zkir-draft.json
+  contract.direct-zkir-comparison.json
   contract.proof-artifacts.json
   diagnostics.json
   contract.midnight-artifacts.json
@@ -1424,9 +1425,9 @@ The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
 created by the Compact toolchain when available. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
 Midnight IR, generated Compact source, the direct-ZKIR lowering plan,
-the direct-ZKIR draft instruction artifact, the proof artifact index,
-diagnostics, and artifact manifest, then report that ZKIR/key generation
-was skipped.
+the direct-ZKIR draft instruction artifact, the direct-ZKIR comparison
+index, the proof artifact index, diagnostics, and artifact manifest,
+then report that ZKIR/key generation was skipped.
 
 `contract.midnight-artifacts.json` is the machine-readable handoff for
 build systems and property-test runners. It records the target, contract
@@ -1515,17 +1516,18 @@ The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the
 `pure-deterministic-circuit` subset: it records
 `directEmitterAvailable: false`, `planAvailable`, `planArtifact`,
-`draftArtifact`, `eligibleCircuits`, and `ineligibleCircuits`, and gives
-per-circuit ineligibility reasons such as `ledger-state`, `witness-callback`,
-`disclosure-boundary`, `map-operation`, `contract-rejection`,
-`display-diagnostic`, and `witness-storage`. A circuit with no reasons
-is a candidate for the later raw-ZKIR comparison spike; it is not yet
-emitted as raw ZKIR by CABOL. The privacy bulletin board is ineligible
-because it touches ledger state, uses a witness callback, discloses
-values, and has contract rejection branches. The pure hash commitment
-circuit is eligible because it is a deterministic public-input to
-public-output circuit with no ledger, witness, disclosure, map, display,
-or rejection behavior.
+`draftArtifact`, `comparisonArtifact`, `eligibleCircuits`, and
+`ineligibleCircuits`, and gives per-circuit ineligibility reasons such as
+`ledger-state`, `witness-callback`, `disclosure-boundary`,
+`map-operation`, `contract-rejection`, `display-diagnostic`, and
+`witness-storage`. A circuit with no reasons is a candidate for the
+later raw-ZKIR comparison spike; it is not yet emitted as raw ZKIR by
+CABOL. The privacy bulletin board is ineligible because it touches
+ledger state, uses a witness callback, discloses values, and has
+contract rejection branches. The pure hash commitment circuit is
+eligible because it is a deterministic public-input to public-output
+circuit with no ledger, witness, disclosure, map, display, or rejection
+behavior.
 
 `contract.direct-zkir-plan.json` is the first direct-ZKIR-owned
 artifact. It is deliberately named a plan, not `.zkir`: it is a
@@ -1610,6 +1612,24 @@ artifact CABOL writes, but it remains a JSON draft for comparison,
 property replay, and raw-emitter development; downstream tools must not
 treat it as official Midnight ZKIR or submit it in place of
 Compact-generated `.zkir` / `.bzkir` files.
+
+`contract.direct-zkir-comparison.json` is the third direct-ZKIR-owned
+artifact and the first reference-comparison handoff. It ties the direct
+plan/draft for each eligible circuit to the managed Compact reference
+artifacts observed under `zkir/`. The artifact records
+`format: cabol-direct-zkir-comparison`, `rawZkirEmitted: false`, the
+plan/draft filenames, the Compact-managed backend mode, the Compact
+toolchain state, eligible and skipped circuits, per-circuit draft
+readiness, direct plan operation/expression counts, and expected
+managed reference paths such as `zkir/commit.zkir` and
+`zkir/commit.bzkir` with `present`, `byteLength`, and `nonEmpty` flags.
+Its top-level status is `no-direct-eligible-circuits`,
+`waiting-for-managed-reference`, `blocked-by-draft-readiness`, or
+`ready-for-byte-comparison`. Missing managed references for pure
+direct-eligible circuits are not compile failures: pure circuits may
+successfully produce only managed `compiler/` and `contract/` artifacts.
+The missing references only mean CABOL cannot yet compare a future raw
+emitter against Compact output for that circuit.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public

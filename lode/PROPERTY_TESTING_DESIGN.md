@@ -544,9 +544,11 @@ Every failing property should print enough information to reproduce it:
   normalized draft opcodes, typed value reads/writes, deterministic
   `wireTable` entries, child expression input wires, value dependency
   wires, per-instruction expression/value input wire IDs, value output
-  wire IDs, aggregate input/output wire IDs, and generated `zkir/` and
-  `keys/` file lists plus `proofArtifactStatus` entries for each
-  proof-requiring circuit, and the
+  wire IDs, aggregate input/output wire IDs, the
+  `contract.direct-zkir-comparison.json` reference-comparison handoff
+  with direct-ready / reference-missing / ready-for-byte-comparison
+  states, and generated `zkir/` and `keys/` file lists plus
+  `proofArtifactStatus` entries for each proof-requiring circuit, and the
   `contract.proof-artifacts.json` proof-runner index with the compact
   view of `proofCircuits`, `proofPlan`, `proofArtifactStatus`,
   generated artifacts, and toolchain status.

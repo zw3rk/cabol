@@ -916,7 +916,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ( "directZkirEligibility",
         Direct_zkir_plan.eligibility_json
           ~plan_artifact:"contract.direct-zkir-plan.json"
-          ~draft_artifact:"contract.direct-zkir-draft.json" ir );
+          ~draft_artifact:"contract.direct-zkir-draft.json"
+          ~comparison_artifact:"contract.direct-zkir-comparison.json" ir );
       ("abi", abi_manifest_json ir);
       ("outputDir", `String output_dir);
       ( "artifacts",
@@ -926,6 +927,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
             ("compact", artifact "contract.compact");
             ("directZkirPlan", artifact "contract.direct-zkir-plan.json");
             ("directZkirDraft", artifact "contract.direct-zkir-draft.json");
+            ( "directZkirComparison",
+              artifact "contract.direct-zkir-comparison.json" );
             ("proofArtifactIndex", artifact "contract.proof-artifacts.json");
             ("diagnostics", artifact "diagnostics.json");
             ("manifest", artifact "contract.midnight-artifacts.json");
@@ -991,6 +994,9 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   let direct_zkir_draft_file =
     Filename.concat output_dir "contract.direct-zkir-draft.json"
   in
+  let direct_zkir_comparison_file =
+    Filename.concat output_dir "contract.direct-zkir-comparison.json"
+  in
   let diagnostics_file = Filename.concat output_dir "diagnostics.json" in
   let proof_artifacts_file =
     Filename.concat output_dir "contract.proof-artifacts.json"
@@ -1023,7 +1029,12 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   let proof_artifact_index_text =
     proof_artifact_index ~ir ~output_dir ~toolchain
   in
+  let direct_zkir_comparison =
+    Direct_zkir_comparison.render ~output_dir
+      ~toolchain_manifest:toolchain.manifest ~proof_circuits ir
+  in
   write_file diagnostics_file (diagnostics_json diagnostics);
+  write_file direct_zkir_comparison_file direct_zkir_comparison;
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;
   { ir; compact_source; diagnostics; artifact_manifest; output_dir }

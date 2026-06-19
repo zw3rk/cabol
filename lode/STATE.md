@@ -503,7 +503,8 @@ backend-sized representations.
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, `contract.direct-zkir-plan.json`,
-`contract.direct-zkir-draft.json`, and
+`contract.direct-zkir-draft.json`,
+`contract.direct-zkir-comparison.json`, and
 `contract.proof-artifacts.json`, and
 `diagnostics.json`; the proof artifact index records the compact
 proof-runner view of `proofCircuits`, `proofPlan`,
@@ -515,10 +516,11 @@ circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
 for public arguments, witness callbacks, ledger reads/writes, and return
 types, a CABOL-owned `directZkirEligibility` analysis for the
 `pure-deterministic-circuit` subset with `directEmitterAvailable: false`,
-`planAvailable`, `planArtifact`, `draftArtifact`, eligible/ineligible
-circuit lists, and reasons such as `ledger-state`, `witness-callback`,
-`disclosure-boundary`, `map-operation`, `contract-rejection`,
-`display-diagnostic`, and `witness-storage`, a versioned `abi` object
+`planAvailable`, `planArtifact`, `draftArtifact`,
+`comparisonArtifact`, eligible/ineligible circuit lists, and reasons
+such as `ledger-state`, `witness-callback`, `disclosure-boundary`,
+`map-operation`, `contract-rejection`, `display-diagnostic`, and
+`witness-storage`, a versioned `abi` object
 for exported
 entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
@@ -665,7 +667,15 @@ deterministic `wireTable`, expression child input wires, value
 dependency wires, per-instruction expression/value input wire IDs,
 per-instruction value output wire IDs, and aggregate input/output wire
 IDs. This is an emitter-shaped comparison artifact, not official
-Midnight ZKIR.
+Midnight ZKIR. CABOL also writes
+`contract.direct-zkir-comparison.json`, a reference-comparison handoff
+that connects each direct-eligible circuit's plan/draft readiness to
+optional Compact-managed `zkir/<circuit>.zkir` and
+`zkir/<circuit>.bzkir` reference artifacts with presence, byte-length,
+and non-empty status. Its states are `no-direct-eligible-circuits`,
+`waiting-for-managed-reference`, `blocked-by-draft-readiness`, and
+`ready-for-byte-comparison`; missing references for pure circuits block
+future byte comparison but do not make Compact-managed compilation fail.
 
 
 ## Feature Status Legend
