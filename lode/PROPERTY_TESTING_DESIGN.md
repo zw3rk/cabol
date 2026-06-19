@@ -225,7 +225,7 @@ The first generated subset should be deliberately small:
   fields or `MAP-OF` entries, local or disclosed-ledger
   `MOVE CORRESPONDING` group leaf copies, disclosed ledger `ADD` /
   `SUBTRACT` updates including `MAP-OF ... TO INTEGER`
-  read-modify-write inserts and materialized local `OCCURS` source
+  read-modify-write inserts and materialized local `OCCURS` key/source
   reads, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, including materialized local `OCCURS` data
@@ -273,7 +273,7 @@ The first generated subset should be deliberately small:
   entries, local or disclosed-ledger `MOVE CORRESPONDING` group leaf
   copies, disclosed ledger `ADD` / `SUBTRACT` updates including
   `MAP-OF ... TO INTEGER` read-modify-write inserts and materialized
-  local `OCCURS` source reads, deterministic
+  local `OCCURS` key/source reads, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, including materialized
   local `OCCURS` data operands, exact-width
@@ -360,10 +360,13 @@ The first generated subset should be deliberately small:
   when every occurrence is materialized;
 - ledger `MAP-OF` lookup and `MOVE source TO MAP-NAME(KEY) WITH
   DISCLOSURE` writes for the BYTESTRING / INTEGER / DATA subset when
-  key and value generators match the declared map types;
+  key and value generators match the declared map types, including
+  map-key operands that read materialized local `OCCURS` tables through
+  guarded finite selection;
 - explicit `ADD source TO MAP-NAME(KEY) WITH DISCLOSURE` and
   `SUBTRACT source FROM MAP-NAME(KEY) WITH DISCLOSURE`
-  read-modify-write updates for ledger maps whose value type is INTEGER;
+  read-modify-write updates for ledger maps whose value type is INTEGER,
+  including materialized local `OCCURS` map-key operands;
 - explicit success or rejection.
 
 Excluded from the first generated subset:

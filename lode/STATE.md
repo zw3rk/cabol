@@ -6,7 +6,8 @@
 > UNSTRING including top-level bounded runtime POINTER starts plus
 > active-aware bounded dynamic UNSTRING WITH POINTER, dynamic IF/EVALUATE
 > branch-condition reads, dynamic-loop termination-condition reads, and
-> SET-source reads from materialized local OCCURS tables, and fixed-byte
+> SET-source plus map-key reads from materialized local OCCURS tables,
+> and fixed-byte
 > INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -89,7 +90,10 @@ flow followed by explicit disclosure. Ledger `MAP-OF` declarations now
 lower to Compact `Map<K,V>` types for the conservative BYTESTRING
 (`Bytes<32>`), INTEGER (`Uint<64>`), and DATA (`Field`) mapping, and
 `MAP-NAME(KEY)` source operands lower to `map.lookup(key)` with key
-arity/type diagnostics. `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE`
+arity/type diagnostics. Map lookup, insert, and integer
+read-modify-write key operands may read materialized local `OCCURS`
+tables through range-checked finite selection, so they do not emit raw
+Compact array access. `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE`
 now lowers to Compact `map.insert(disclose(KEY), disclose(source))`
 when the key and value types match. Explicit integer map arithmetic
 updates, `ADD source TO MAP-NAME(KEY) WITH DISCLOSURE` and
@@ -173,7 +177,7 @@ active-guarded `REJECT-TRANSACTION` statements may also appear in those
 bodies; the lowerer emits public active-guarded ledger assignments for
 ordinary fields and active-guarded `map.insert(disclose(KEY),
 disclose(value))` operations for ledger `MAP-OF` entry targets, with
-source operands allowed to use the same active-aware finite
+key and source operands allowed to use the same active-aware finite
 materialized `OCCURS` read model.
 `MOVE CORRESPONDING` in bounded dynamic bodies expands matching group
 leaf fields into active-guarded local assignments, and
@@ -181,9 +185,9 @@ leaf fields into active-guarded local assignments, and
 matching ledger leaf fields into active-guarded disclosed writes.
 Disclosed `ADD` / `SUBTRACT` ledger updates in bounded dynamic loops
 lower through the same active guard, including map read-modify-write
-inserts for `MAP-OF ... TO INTEGER`; their source operands may also read
-from materialized local `OCCURS` tables without emitting raw Compact
-array access. The ledger target is not fed back into static loop
+inserts for `MAP-OF ... TO INTEGER`; their key and source operands may
+also read from materialized local `OCCURS` tables without emitting raw
+Compact array access. The ledger target is not fed back into static loop
 analysis. Runtime `PERFORM VARYING` `UNTIL` conditions also use the
 same active-aware finite selection for materialized local `OCCURS`
 reads, including the final unroll-limit check, so loop termination does
@@ -456,7 +460,7 @@ private/unsupported runtime-controlled exit branches. The supported
 bounded dynamic body set is public runtime `IF`, ordinary `EVALUATE`, or
 `EVALUATE MATCHING` branches containing guarded ledger disclosure,
 disclosed ledger arithmetic updates, including materialized local
-`OCCURS` source reads, local integer updates, valid local
+`OCCURS` key/source reads, local integer updates, valid local
 `SET condition-name TO TRUE` assignments, `MOVE CORRESPONDING` local or
 disclosed-ledger group expansion, public `DISPLAY` including
 materialized local `OCCURS` reads, local `MOVE` / `SET` / `ADD` /

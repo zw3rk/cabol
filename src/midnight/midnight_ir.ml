@@ -731,6 +731,11 @@ let expression_of_operand_with_type declarations expected_type op =
         (literal_to_compact ~expected_type lit)
   | _ -> expression_of_operand declarations op
 
+let map_lookup_expression compact_name key_expr =
+  expression
+    (Printf.sprintf "%s(%s)" compact_name key_expr.source)
+    (Printf.sprintf "%s.lookup(%s)" compact_name key_expr.compact)
+
 let rec compact_of_arithmetic_expr declarations = function
   | AEOperand op -> compact_of_operand declarations op
   | AEBinary (left, op, right) ->
@@ -2691,16 +2696,37 @@ let rec dynamic_loop_guarded_operand_expression env declarations loc active op =
             (fun arg -> arg.dynamic_operand_diags)
             guarded_args;
       }
-  | OpArrayAccess (id, [ index ]) -> (
+  | OpArrayAccess (id, [ key ]) -> (
       match find_decl declarations id with
-      | Some { map_of = Some _; _ } | None ->
-          dynamic_loop_plain_guarded_operand env declarations op
+      | Some { map_of = Some map_decl; compact_name; _ } ->
+          let key_read =
+            dynamic_loop_guarded_operand_expression env declarations loc active
+              key
+          in
+          let key_expr =
+            match
+              ( key_read.dynamic_operand_guards,
+                key_read.dynamic_operand_diags )
+            with
+            | [], [] ->
+                expression_of_operand_with_type declarations
+                  (compact_type_of_map_type map_decl.key_type)
+                  key
+            | _ -> key_read.dynamic_operand_expr
+          in
+          {
+            dynamic_operand_expr = map_lookup_expression compact_name key_expr;
+            dynamic_operand_guards = key_read.dynamic_operand_guards;
+            dynamic_operand_private = key_read.dynamic_operand_private;
+            dynamic_operand_diags = key_read.dynamic_operand_diags;
+          }
       | Some decl -> (
           match dynamic_loop_occurs_binding_for_decl env decl with
           | Some binding ->
               dynamic_loop_occurs_guarded_operand env declarations loc active id
-                decl binding index
-          | None -> dynamic_loop_plain_guarded_operand env declarations op))
+                decl binding key
+          | None -> dynamic_loop_plain_guarded_operand env declarations op)
+      | None -> dynamic_loop_plain_guarded_operand env declarations op)
   | OpQualifiedArray (field, record, [ index ]) -> (
       match decl_of_operand declarations (OpQualifiedArray (field, record, [ index ])) with
       | Some decl -> (
@@ -3063,19 +3089,33 @@ let lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations lo
   | OpArrayAccess (map_name, [ key ]) -> (
       match find_decl declarations map_name with
       | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } ->
-          if diagnostics <> [] then ([], diagnostics)
+          let key_read =
+            dynamic_loop_guarded_operand_expression env declarations loc active
+              key
+          in
+          let key_expr =
+            match
+              ( key_read.dynamic_operand_guards,
+                key_read.dynamic_operand_diags )
+            with
+            | [], [] ->
+                expression_of_operand_with_type declarations
+                  (compact_type_of_map_type map_decl.key_type)
+                  key
+            | _ -> key_read.dynamic_operand_expr
+          in
+          if diagnostics @ key_read.dynamic_operand_diags <> [] then
+            ([], diagnostics @ key_read.dynamic_operand_diags)
           else (
             mark_dynamic_disclosure_assignment env target_decl;
             ( source_read.dynamic_operand_guards
+              @ key_read.dynamic_operand_guards
               @ dynamic_loop_guarded_then loc active
                   [
                     MapInsert
                       {
                         map_name = compact_name;
-                        key =
-                          expression_of_operand_with_type declarations
-                            (compact_type_of_map_type map_decl.key_type)
-                            key;
+                        key = key_expr;
                         value =
                           dynamic_loop_map_value_expression declarations
                             source_read map_decl source;
@@ -3137,19 +3177,41 @@ let lower_dynamic_loop_arithmetic_disclosure env declarations loc active operato
   | OpArrayAccess (map_name, [ key ]) -> (
       match find_decl declarations map_name with
       | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } ->
-          if diagnostics <> [] then ([], diagnostics)
+          let key_read =
+            dynamic_loop_guarded_operand_expression env declarations loc active
+              key
+          in
+          let key_expr =
+            match
+              ( key_read.dynamic_operand_guards,
+                key_read.dynamic_operand_diags )
+            with
+            | [], [] ->
+                expression_of_operand_with_type declarations
+                  (compact_type_of_map_type map_decl.key_type)
+                  key
+            | _ -> key_read.dynamic_operand_expr
+          in
+          if diagnostics @ key_read.dynamic_operand_diags <> [] then
+            ([], diagnostics @ key_read.dynamic_operand_diags)
           else (
             mark_dynamic_disclosure_assignment env target_decl;
+            let target_expr = map_lookup_expression compact_name key_expr in
+            let assignment_source =
+              expression
+                (Printf.sprintf "%s %s %s" target_expr.source operator
+                   source_read.dynamic_operand_expr.source)
+                (Printf.sprintf "(%s %s %s)" target_expr.compact operator
+                   source_read.dynamic_operand_expr.compact)
+            in
             ( source_read.dynamic_operand_guards
+              @ key_read.dynamic_operand_guards
               @ dynamic_loop_guarded_then loc active
                   [
                     MapInsert
                       {
                         map_name = compact_name;
-                        key =
-                          expression_of_operand_with_type declarations
-                            (compact_type_of_map_type map_decl.key_type)
-                            key;
+                        key = key_expr;
                         value = assignment_source;
                         disclosure = true;
                         loc;
@@ -6755,6 +6817,37 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
              (List.map (fun arg -> arg.expr.compact) arg_exprs))
       in
       combine_guarded expr arg_exprs
+  | OpArrayAccess (id, [ key ]) -> (
+      match find_decl declarations id with
+      | Some { map_of = Some map_decl; compact_name; _ } ->
+          let key_read =
+            guarded_map_key_expression ~allow_dynamic env declarations loc
+              map_decl key
+          in
+          let expr = map_lookup_expression compact_name key_read.expr in
+          combine_guarded expr [ key_read ]
+      | _ ->
+          let dynamic_read =
+            if allow_dynamic then dynamic_occurs_read_plan env declarations loc op
+            else Not_dynamic_occurs_read
+          in
+          (match dynamic_read with
+          | Dynamic_occurs_read
+              { guards; source = Some source; diagnostics = []; _ } ->
+              { expr = source; guards; diagnostics = [] }
+          | Dynamic_occurs_read { diagnostics; _ } ->
+              {
+                expr = expression_of_operand_static env declarations op;
+                guards = [];
+                diagnostics;
+              }
+          | Not_dynamic_occurs_read ->
+              {
+                expr = expression_of_operand_static env declarations op;
+                guards = [];
+                diagnostics =
+                  validate_operand_static_occurs_access env declarations loc op;
+              }))
   | _ ->
       let dynamic_read =
         if allow_dynamic then dynamic_occurs_read_plan env declarations loc op
@@ -6776,6 +6869,22 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
             diagnostics =
               validate_operand_static_occurs_access env declarations loc op;
           })
+
+and guarded_map_key_expression ?(allow_dynamic = true) env declarations loc
+    map_decl key =
+  let key_read =
+    guarded_operand_expression ~allow_dynamic env declarations loc key
+  in
+  match (key_read.guards, key_read.diagnostics) with
+  | [], [] ->
+      {
+        key_read with
+        expr =
+          expression_of_operand_with_type declarations
+            (compact_type_of_map_type map_decl.key_type)
+            key;
+      }
+  | _ -> key_read
 
 let rec guarded_arithmetic_expression env declarations arith =
   match static_integer_of_arithmetic_now env declarations arith with
@@ -7295,16 +7404,18 @@ let lower_assignment env declarations loc source target disclosure =
   | OpArrayAccess (map_name, [ key ]) -> (
       match find_decl declarations map_name with
       | Some { map_of = Some map_decl; compact_name; _ } ->
-          if diagnostics <> [] then ([], diagnostics)
+          let key_read =
+            guarded_map_key_expression env declarations loc map_decl key
+          in
+          if diagnostics @ key_read.diagnostics <> [] then
+            ([], diagnostics @ key_read.diagnostics)
           else
-            ( [
+            ( key_read.guards
+              @ [
                 MapInsert
                   {
                     map_name = compact_name;
-                    key =
-                      expression_of_operand_with_type declarations
-                        (compact_type_of_map_type map_decl.key_type)
-                        key;
+                    key = key_read.expr;
                     value =
                       expression_of_operand_with_type declarations
                         (compact_type_of_map_type map_decl.value_type)
@@ -10340,20 +10451,33 @@ let lower_arithmetic_update env declarations loc operator
       | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } -> (
           match indices with
           | [ key ] when diagnostics = [] ->
-              ( [
-                  MapInsert
-                    {
-                      map_name = compact_name;
-                      key =
-                        expression_of_operand_with_type declarations
-                          (compact_type_of_map_type map_decl.key_type)
-                          key;
-                      value = assignment_source;
-                      disclosure;
-                      loc;
-                    };
-                ],
-                [] )
+              let key_read =
+                guarded_map_key_expression env declarations loc map_decl key
+              in
+              if key_read.diagnostics <> [] then ([], key_read.diagnostics)
+              else
+                let target_expr =
+                  map_lookup_expression compact_name key_read.expr
+                in
+                let assignment_source =
+                  expression
+                    (Printf.sprintf "%s %s %s" target_expr.source operator
+                       source_expr.expr.source)
+                    (Printf.sprintf "(%s %s %s)" target_expr.compact operator
+                       source_expr.expr.compact)
+                in
+                ( key_read.guards
+                  @ [
+                      MapInsert
+                        {
+                          map_name = compact_name;
+                          key = key_read.expr;
+                          value = assignment_source;
+                          disclosure;
+                          loc;
+                        };
+                    ],
+                  [] )
           | _ -> ([], diagnostics))
       | Some { map_of = Some _; _ } -> ([], diagnostics)
       | _ ->

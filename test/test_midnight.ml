@@ -530,6 +530,52 @@ END CONTRACT MAP-LOOKUP-BAD-KEY.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-MAP-001" ir.diagnostics
 
+let test_midnight_map_lookup_occurs_key_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-LOOKUP-OCCURS-KEY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 KEYS PIC X(32) OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 PASSING-KEY OCTET-VECTOR LENGTH 32.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-KEY POS.
+    MOVE PASSING-KEY TO KEYS(2).
+    MOVE BALANCES(KEYS(POS)) TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-LOOKUP-OCCURS-KEY.
+|}
+  in
+  let program = parse_source ~filename:"map_lookup_occurs_key.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "MAP lookup OCCURS key should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "map lookup OCCURS key has range guard"
+    "if ((pos < 1 || pos > 3)) {" compact;
+  assert_contains "map lookup OCCURS key uses materialized value"
+    "pos == 2 ? passing_key" compact;
+  assert_contains "map lookup uses guarded key expression"
+    "out_value = disclose(balances.lookup((pos == 1 ?" compact;
+  assert_not_contains "map lookup OCCURS key avoids raw array access" "keys["
+    compact
+
 let test_midnight_map_element_assignment_lowers _ =
   let source =
     {|
@@ -563,6 +609,53 @@ END CONTRACT MAP-ASSIGNMENT.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "map insert uses explicit disclosure"
     "balances.insert(disclose(account_key), disclose(1));" compact
+
+let test_midnight_map_assignment_occurs_key_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ASSIGNMENT-OCCURS-KEY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 KEYS PIC X(32) OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 PASSING-KEY OCTET-VECTOR LENGTH 32.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-KEY POS.
+    MOVE PASSING-KEY TO KEYS(2).
+    MOVE 5 TO BALANCES(KEYS(POS)) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ASSIGNMENT-OCCURS-KEY.
+|}
+  in
+  let program =
+    parse_source ~filename:"map_assignment_occurs_key.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "MAP assignment OCCURS key should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "map insert OCCURS key has range guard"
+    "if ((pos < 1 || pos > 3)) {" compact;
+  assert_contains "map insert OCCURS key uses materialized value"
+    "pos == 2 ? passing_key" compact;
+  assert_contains "map insert uses guarded key expression"
+    "balances.insert(disclose((pos == 1 ?" compact;
+  assert_not_contains "map insert OCCURS key avoids raw array access" "keys["
+    compact
 
 let test_midnight_map_assignment_requires_disclosure _ =
   let source =
@@ -694,6 +787,51 @@ END CONTRACT MAP-ADD-DISCLOSURE.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "map add read-modify-write uses disclosure"
     "balances.insert(disclose(account_key), disclose((balances.lookup(account_key) + 1)));"
+    compact
+
+let test_midnight_map_add_occurs_key_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ADD-OCCURS-KEY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 KEYS PIC X(32) OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 PASSING-KEY OCTET-VECTOR LENGTH 32.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-KEY POS.
+    MOVE PASSING-KEY TO KEYS(2).
+    ADD 1 TO BALANCES(KEYS(POS)) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ADD-OCCURS-KEY.
+|}
+  in
+  let program = parse_source ~filename:"map_add_occurs_key.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "MAP ADD OCCURS key should not produce diagnostics"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "map add OCCURS key has range guard"
+    "if ((pos < 1 || pos > 3)) {" compact;
+  assert_contains "map add OCCURS key uses materialized value"
+    "pos == 2 ? passing_key" compact;
+  assert_contains "map add uses guarded key expression"
+    "balances.lookup((pos == 1 ?" compact;
+  assert_not_contains "map add OCCURS key avoids raw array access" "keys["
     compact
 
 let test_midnight_map_subtract_with_disclosure_lowers _ =
@@ -6709,6 +6847,59 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-MAP-ADD-DISCLOSURE.
   assert_not_contains "dynamic varying map add should not assign lookup"
     "balances.lookup(account_key) =" compact
 
+let test_midnight_perform_varying_dynamic_map_add_occurs_key_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-MAP-ADD-OCCURS-KEY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 KEYS PIC X(32) OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 PASSING-KEY OCTET-VECTOR LENGTH 32.
+   05 POS PIC 9.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-KEY POS LIMIT.
+    MOVE PASSING-KEY TO KEYS(2).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        ADD I TO BALANCES(KEYS(POS)) WITH DISCLOSURE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-MAP-ADD-OCCURS-KEY.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_map_add_occurs_key.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING map ADD OCCURS key should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic map ADD OCCURS key guard is active-aware"
+    "__perform_active_1 && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic map ADD OCCURS key uses materialized value"
+    "pos == 2 ? passing_key" compact;
+  assert_contains "dynamic map ADD uses guarded key lookup"
+    "balances.lookup((pos == 1 ?" compact;
+  assert_not_contains "dynamic map ADD OCCURS key avoids raw array access"
+    "keys[" compact
+
 let test_midnight_perform_varying_dynamic_set_condition_lowers _ =
   let source =
     {|
@@ -10805,8 +10996,12 @@ let suite =
          "map lookup lowers" >:: test_midnight_map_lookup_lowers;
          "map lookup key type is diagnostic"
          >:: test_midnight_map_lookup_key_type_is_diagnostic;
+         "map lookup occurs key lowers"
+         >:: test_midnight_map_lookup_occurs_key_lowers;
          "map element assignment lowers"
          >:: test_midnight_map_element_assignment_lowers;
+         "map assignment occurs key lowers"
+         >:: test_midnight_map_assignment_occurs_key_lowers;
          "map assignment requires disclosure"
          >:: test_midnight_map_assignment_requires_disclosure;
          "map assignment value type is diagnostic"
@@ -10815,6 +11010,8 @@ let suite =
          >:: test_midnight_map_arithmetic_update_is_diagnostic;
          "map add with disclosure lowers"
          >:: test_midnight_map_add_with_disclosure_lowers;
+         "map add occurs key lowers"
+         >:: test_midnight_map_add_occurs_key_lowers;
          "map subtract with disclosure lowers"
          >:: test_midnight_map_subtract_with_disclosure_lowers;
          "map arithmetic DATA value is diagnostic"
@@ -11098,6 +11295,8 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_map_disclosure_lowers;
          "perform varying dynamic map add disclosure lowers"
          >:: test_midnight_perform_varying_dynamic_map_add_disclosure_lowers;
+         "perform varying dynamic map add occurs key lowers"
+         >:: test_midnight_perform_varying_dynamic_map_add_occurs_key_lowers;
          "perform varying dynamic set condition lowers"
          >:: test_midnight_perform_varying_dynamic_set_condition_lowers;
          "perform varying dynamic set condition false is diagnostic"

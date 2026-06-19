@@ -1003,10 +1003,14 @@ Required IR concepts:
   initial BYTESTRING / INTEGER / DATA subset, with BYTESTRING fixed at
   `Bytes<32>` until CABOL has length-parameterized map declarations;
 - `MAP-NAME(KEY)` source operands as Compact `map.lookup(key)` ledger
-  operations, with diagnostics for key arity/type mismatches;
+  operations, with diagnostics for key arity/type mismatches and
+  materialized local `OCCURS` key operands lowered through guarded
+  finite selection;
 - explicit `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE` map writes as
   Compact `map.insert(disclose(KEY), disclose(source))`, with
-  diagnostics for missing disclosure and key/value type mismatches;
+  diagnostics for missing disclosure and key/value type mismatches, and
+  materialized local `OCCURS` key operands lowered through guarded
+  finite selection;
 - `EVALUATE` / `WHEN` value, range, and condition branches;
 - simple paragraph `PERFORM` and `PERFORM A THRU B` inlining, with
   missing-target and cycle diagnostics;
@@ -1023,11 +1027,12 @@ Required IR concepts:
   `SET condition-name TO TRUE` assignments, supporting active-guarded
   ledger `MOVE ... WITH DISCLOSURE` writes, including
   `MAP-OF` entry writes lowered as active-guarded `map.insert(...)`
-  statements, expanding `MOVE CORRESPONDING` into active-guarded local
-  group leaf assignments or active-guarded disclosed ledger group leaf
-  writes, supporting active-guarded disclosed ledger `ADD` /
+  statements with active-guarded finite selection for materialized local
+  `OCCURS` map keys, expanding `MOVE CORRESPONDING` into active-guarded
+  local group leaf assignments or active-guarded disclosed ledger group
+  leaf writes, supporting active-guarded disclosed ledger `ADD` /
   `SUBTRACT` updates, including `MAP-OF ... TO INTEGER`
-  read-modify-write inserts and materialized local `OCCURS` source
+  read-modify-write inserts and materialized local `OCCURS` key/source
   reads, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, including materialized local `OCCURS` data
@@ -1039,7 +1044,7 @@ Required IR concepts:
   search/replacement widths, local `MOVE`, `SET identifier TO value`,
   `ADD`, `SUBTRACT`, and `COMPUTE` reads from materialized local
   `OCCURS` tables through active-guarded finite index selection,
-  guarded ledger disclosure source reads from materialized local
+  guarded ledger disclosure key/source reads from materialized local
   `OCCURS` tables, and
   active-guarded `REJECT-TRANSACTION` statements,
   plus active-guarded public `DISPLAY`, including materialized local
@@ -1063,11 +1068,12 @@ Required IR concepts:
   through active-aware finite selection, and the body has local integer
   effects, valid local `SET condition-name TO TRUE` assignments, or
   ledger `MOVE ... WITH DISCLOSURE` writes, including `MAP-OF` entry writes
-  lowered as active-guarded `map.insert(...)` statements, local or
-  disclosed-ledger `MOVE CORRESPONDING` group leaf expansion,
+  lowered as active-guarded `map.insert(...)` statements with
+  active-guarded finite selection for materialized local `OCCURS` map
+  keys, local or disclosed-ledger `MOVE CORRESPONDING` group leaf expansion,
   disclosed ledger `ADD` / `SUBTRACT` updates, including
   `MAP-OF ... TO INTEGER` read-modify-write inserts and materialized
-  local `OCCURS` source reads, deterministic
+  local `OCCURS` key/source reads, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, including materialized
   local `OCCURS` data operands, exact-width
@@ -1457,15 +1463,18 @@ Backend tests:
   diagnostics;
 - `MAP-OF BYTESTRING TO INTEGER` ledger declarations render as
   `Map<Bytes<32>, Uint<64>>`, `MAP-NAME(KEY)` source operands render as
-  `.lookup(KEY)`, bad key types report `MIDNIGHT-MAP-001`, and
+  `.lookup(KEY)`, bad key types report `MIDNIGHT-MAP-001`,
+  materialized local `OCCURS` key operands render through guarded finite
+  selection without raw Compact array access, and
   `MOVE VALUE TO MAP-NAME(KEY) WITH DISCLOSURE` renders as
   `.insert(disclose(KEY), disclose(VALUE))`;
 - map writes without disclosure report `MIDNIGHT-DISCLOSURE-001`,
   value type mismatches report `MIDNIGHT-TYPE-002`, explicit
   `ADD/SUBTRACT ... WITH DISCLOSURE` over `MAP-OF ... TO INTEGER`
   renders as read-modify-write `.insert(disclose(KEY),
-  disclose((MAP.lookup(KEY) +/- SOURCE)))`, and bare or non-INTEGER map
-  arithmetic reports `MIDNIGHT-MAP-002`;
+  disclose((MAP.lookup(KEY) +/- SOURCE)))`, including materialized local
+  `OCCURS` key operands without raw Compact array access, and bare or
+  non-INTEGER map arithmetic reports `MIDNIGHT-MAP-002`;
 - `MAP-OF` outside `LEDGER-STORAGE` reports `MIDNIGHT-MAP-003` until
   CABOL specifies local/default map values and map-typed entry-point or
   witness ABI semantics for Midnight;
@@ -1489,7 +1498,7 @@ Backend tests:
   rejection for runtime `BY = 0`, lower supported local integer body
   effects, ledger `MOVE ... WITH DISCLOSURE` writes, and disclosed
   ledger `ADD` / `SUBTRACT` updates through active guards, including
-  materialized local `OCCURS` source reads, lower
+  materialized local `OCCURS` key/source reads, lower
   deterministic Data-destructuring `CALL "data-constr-*"` assignments
   with `RETURNING` targets and literal field indexes through active
   guards, including materialized local `OCCURS` data operands, lower
@@ -1524,7 +1533,7 @@ Backend tests:
   condition itself, lower local integer body effects and ledger
   `MOVE ... WITH DISCLOSURE` writes plus disclosed ledger `ADD` /
   `SUBTRACT` updates through active guards, including materialized local
-  `OCCURS` source reads, lower deterministic
+  `OCCURS` key/source reads, lower deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes through active guards,
   including materialized local `OCCURS` data operands, lower exact-width
