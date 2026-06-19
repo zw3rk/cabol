@@ -1199,10 +1199,10 @@ straight to ZKIR. CABOL should eventually be able to lower its Midnight
 IR directly once the project can state and test the same ABI and proof
 artifact contract that the Compact toolchain currently owns. Until then,
 the direct-ZKIR plan, draft instruction stream, wire-program artifact,
-encoder-input handoff, and comparison handoff are compiler-development
-artifacts: they make the future raw emitter's input and readiness checks
-reproducible without pretending to be official `.zkir` / `.bzkir`
-output.
+encoder-input handoff, raw-preview artifact, and comparison handoff are
+compiler-development artifacts: they make the future raw emitter's input
+and readiness checks reproducible without pretending to be official
+`.zkir` / `.bzkir` output.
 
 The first direct raw-ZKIR milestone should therefore be limited to
 circuits whose semantics are already closed over public deterministic
@@ -1481,6 +1481,7 @@ out/
   contract.direct-zkir-draft.json
   contract.direct-zkir-wire-program.json
   contract.direct-zkir-encoder-input.json
+  contract.direct-zkir-raw-preview.json
   contract.direct-zkir-comparison.json
   contract.proof-artifacts.json
   diagnostics.json
@@ -1502,9 +1503,11 @@ The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
 created by the Compact toolchain when available. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
 Midnight IR, generated Compact source, the direct-ZKIR lowering plan,
-the direct-ZKIR draft instruction artifact, the direct-ZKIR comparison
-index, the proof artifact index, diagnostics, and artifact manifest,
-then report that ZKIR/key generation was skipped.
+the direct-ZKIR draft instruction artifact, the direct-ZKIR wire-program
+artifact, the direct-ZKIR encoder-input handoff, the direct-ZKIR
+raw-preview artifact, the direct-ZKIR comparison index, the proof
+artifact index, diagnostics, and artifact manifest, then report that
+ZKIR/key generation was skipped.
 
 `contract.midnight-artifacts.json` is the machine-readable handoff for
 build systems and property-test runners. It records the target, contract
@@ -1599,8 +1602,8 @@ derived from Midnight IR. Version 1 is an analysis-only gate for the
 `pure-deterministic-circuit` subset: it records
 `directEmitterAvailable: false`, `planAvailable`, `planArtifact`,
 `draftArtifact`, `wireProgramArtifact`, `encoderInputArtifact`,
-`comparisonArtifact`, `eligibleCircuits`, and `ineligibleCircuits`, and
-gives per-circuit
+`rawPreviewArtifact`, `comparisonArtifact`, `eligibleCircuits`, and
+`ineligibleCircuits`, and gives per-circuit
 ineligibility reasons such as
 `ledger-state`, `witness-callback`, `disclosure-boundary`,
 `map-operation`, `contract-rejection`, `display-diagnostic`, and
@@ -1613,8 +1616,9 @@ eligible because it is a deterministic public-input to public-output
 circuit with no ledger, witness, disclosure, map, display, or rejection
 behavior.
 The manifest also records `directZkirArtifactStatus` entries for the
-CABOL-owned direct plan, draft, wire-program, and comparison JSON files.
-Each entry includes `present`, `byteLength`, `nonEmpty`,
+CABOL-owned direct plan, draft, wire-program, encoder-input,
+raw-preview, and comparison JSON files. Each entry includes `present`,
+`byteLength`, `nonEmpty`,
 `contentDigest`, and `digestAlgorithm`, so property replay and
 direct-emitter experiments can verify the exact intermediate artifacts
 they consumed instead of relying on filenames alone. These fingerprints
@@ -1778,7 +1782,25 @@ readiness state. This artifact is the intended input contract for a
 future raw-ZKIR encoder, but it still records `officialZkir: false` and
 `rawZkirEmitted: false`.
 
-`contract.direct-zkir-comparison.json` is the fifth direct-ZKIR-owned
+`contract.direct-zkir-raw-preview.json` is the fifth
+direct-ZKIR-owned artifact. It is derived from
+`contract.direct-zkir-encoder-input.json` and emits deterministic
+preview text for circuits whose encoder input reports
+`readyForRawEncoder: true`. It records
+`format: cabol-direct-zkir-raw-preview`, `artifactKind:
+cabol-experimental-raw-zkir-preview`, `rawPreviewEmitted`,
+`rawPreviewCircuits`, the encoder-input filename, per-circuit
+wire/instruction counts, and `rawPreviewText` for ready circuits.
+Circuits blocked before encoder input, or blocked by encoder-input
+validation, keep `rawPreviewText: null` and do not appear in
+`rawPreviewCircuits`.
+This artifact is intentionally a preview boundary, not an official
+Midnight ZKIR artifact. It keeps `officialZkir: false` and
+`rawZkirEmitted: false`; downstream tools must not submit it or compare
+it byte-for-byte against Compact-managed `.zkir` output as if the schema
+were official.
+
+`contract.direct-zkir-comparison.json` is the sixth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
 plan/draft/wire-program/encoder-input family for each eligible circuit
 to the managed Compact reference artifacts produced by the current
@@ -1845,16 +1867,19 @@ document, then returns rendered Compact, Midnight IR JSON, the
 CABOL-owned direct-ZKIR plan JSON, the CABOL-owned direct-ZKIR draft
 instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON, the
 CABOL-owned direct-ZKIR encoder-input JSON, the CABOL-owned direct-ZKIR
+raw-preview JSON, the CABOL-owned direct-ZKIR
 comparison JSON, and diagnostics without
 invoking Compact and without writing `zkir/` or `keys/` artifacts. The
-direct plan, draft, wire program, encoder input, and comparison returned
-by the LSP are the same JSON shapes as
+direct plan, draft, wire program, encoder input, raw preview, and
+comparison returned by the LSP are the same JSON shapes as
 `contract.direct-zkir-plan.json`, `contract.direct-zkir-draft.json`,
 `contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-encoder-input.json`, and
+`contract.direct-zkir-raw-preview.json`, and
 `contract.direct-zkir-comparison.json`; they still record
 `rawZkirEmitted: false` and must not be treated as official `.zkir`
-artifacts. The comparison payload uses the same
+artifacts. The raw-preview payload emits deterministic preview text only
+for encoder-ready pure circuits. The comparison payload uses the same
 `waiting-for-managed-runtime-reference` state for pure direct-eligible
 circuits that a filesystem compile reports before Compact runtime
 reference artifacts exist. The existing `cabol.compileToUplc` command remains

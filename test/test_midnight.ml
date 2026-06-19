@@ -313,6 +313,9 @@ let test_midnight_artifacts_are_written _ =
   assert_bool "direct ZKIR encoder input artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-encoder-input.json"));
+  assert_bool "direct ZKIR raw preview artifact exists"
+    (Sys.file_exists
+       (Filename.concat dir "contract.direct-zkir-raw-preview.json"));
   assert_bool "direct ZKIR comparison artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-comparison.json"));
@@ -400,6 +403,9 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest direct ZKIR encoder input artifact"
     {|"directZkirEncoderInput": "contract.direct-zkir-encoder-input.json"|}
     manifest;
+  assert_contains "manifest direct ZKIR raw preview artifact"
+    {|"directZkirRawPreview": "contract.direct-zkir-raw-preview.json"|}
+    manifest;
   assert_contains "manifest direct ZKIR comparison artifact"
     {|"directZkirComparison": "contract.direct-zkir-comparison.json"|}
     manifest;
@@ -413,6 +419,8 @@ let test_midnight_artifacts_are_written _ =
     {|"path": "contract.direct-zkir-wire-program.json"|} manifest;
   assert_contains "manifest records direct encoder-input status path"
     {|"path": "contract.direct-zkir-encoder-input.json"|} manifest;
+  assert_contains "manifest records direct raw-preview status path"
+    {|"path": "contract.direct-zkir-raw-preview.json"|} manifest;
   assert_contains "manifest records direct comparison status path"
     {|"path": "contract.direct-zkir-comparison.json"|} manifest;
   assert_contains "manifest records non-empty direct artifacts"
@@ -502,6 +510,21 @@ let test_midnight_artifacts_are_written _ =
     {|"officialZkir": false|} direct_encoder_input;
   assert_contains "direct encoder input skips bulletin circuits"
     {|"skippedCircuits": [|} direct_encoder_input;
+  let direct_raw_preview =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
+  in
+  assert_contains "direct raw preview format"
+    {|"format": "cabol-direct-zkir-raw-preview"|} direct_raw_preview;
+  assert_contains "direct raw preview records no eligible bulletin circuits"
+    {|"status": "no-raw-preview-circuits"|} direct_raw_preview;
+  assert_contains "direct raw preview emits no preview text for bulletin"
+    {|"rawPreviewEmitted": false|} direct_raw_preview;
+  assert_contains "direct raw preview does not claim official zkir"
+    {|"officialZkir": false|} direct_raw_preview;
+  assert_contains "direct raw preview does not emit raw zkir"
+    {|"rawZkirEmitted": false|} direct_raw_preview;
+  assert_contains "direct raw preview skips bulletin circuits"
+    {|"skippedCircuits": [|} direct_raw_preview;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -537,6 +560,8 @@ let test_midnight_artifacts_are_written _ =
     direct_wire_program manifest;
   assert_contains_content_digest "manifest records direct encoder-input digest"
     direct_encoder_input manifest;
+  assert_contains_content_digest "manifest records direct raw-preview digest"
+    direct_raw_preview manifest;
   assert_contains_content_digest "manifest records direct comparison digest"
     direct_comparison manifest;
   let proof_index =
@@ -635,6 +660,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     manifest;
   assert_contains "manifest records direct encoder input artifact name"
     {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|}
+    manifest;
+  assert_contains "manifest records direct raw preview artifact name"
+    {|"rawPreviewArtifact": "contract.direct-zkir-raw-preview.json"|}
     manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
@@ -915,6 +943,38 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"wireOpcode": "wire.return"|} direct_encoder_input;
   assert_not_contains "direct encoder input strips source instruction bodies"
     {|"sourceInstruction":|} direct_encoder_input;
+  let direct_raw_preview =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
+  in
+  assert_contains "direct raw preview format"
+    {|"format": "cabol-direct-zkir-raw-preview"|} direct_raw_preview;
+  assert_contains "direct raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "direct raw preview records emitted circuit"
+    {|"rawPreviewCircuits": [ "commit" ]|} direct_raw_preview;
+  assert_contains "direct raw preview emits text"
+    {|"rawPreviewEmitted": true|} direct_raw_preview;
+  assert_contains "direct raw preview links encoder input"
+    {|"sourceEncoderInput": "contract.direct-zkir-encoder-input.json"|}
+    direct_raw_preview;
+  assert_contains "direct raw preview does not claim official zkir"
+    {|"officialZkir": false|} direct_raw_preview;
+  assert_contains "direct raw preview does not emit raw zkir"
+    {|"rawZkirEmitted": false|} direct_raw_preview;
+  assert_contains "direct raw preview carries preview text"
+    {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|}
+    direct_raw_preview;
+  assert_contains "direct raw preview names circuit"
+    {|circuit commit returns Bytes<32> {|} direct_raw_preview;
+  assert_contains "direct raw preview records public input wire"
+    {|wire wire-0001 kind=value role=public-input type=Bytes<32> source=passing_secret|}
+    direct_raw_preview;
+  assert_contains "direct raw preview records hash opcode"
+    {|wire.expr.persistent-hash|} direct_raw_preview;
+  assert_contains "direct raw preview records assign opcode"
+    {|wire.assign|} direct_raw_preview;
+  assert_contains "direct raw preview records return opcode"
+    {|wire.return|} direct_raw_preview;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in

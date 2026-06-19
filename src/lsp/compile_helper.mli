@@ -13,6 +13,7 @@ type midnight_ok = {
   direct_zkir_draft : string;
   direct_zkir_wire_program : string;
   direct_zkir_encoder_input : string;
+  direct_zkir_raw_preview : string;
   direct_zkir_comparison : string;
   diagnostics : Cabol_midnight.Midnight_ir.diagnostic list;
   diagnostics_json : string;

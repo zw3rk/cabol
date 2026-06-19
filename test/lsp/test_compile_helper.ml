@@ -99,6 +99,7 @@ let midnight_preview_compiles _ =
         direct_zkir_draft;
         direct_zkir_wire_program;
         direct_zkir_encoder_input;
+        direct_zkir_raw_preview;
         direct_zkir_comparison;
         diagnostics;
         diagnostics_json;
@@ -114,6 +115,8 @@ let midnight_preview_compiles _ =
       (String.length direct_zkir_wire_program > 0);
     assert_bool "direct ZKIR encoder input non-empty"
       (String.length direct_zkir_encoder_input > 0);
+    assert_bool "direct ZKIR raw preview non-empty"
+      (String.length direct_zkir_raw_preview > 0);
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
@@ -153,6 +156,18 @@ let midnight_preview_compiles _ =
       (contains direct_zkir_encoder_input {|"readyForRawEncoder": false|});
     assert_bool "encoder input does not claim official ZKIR"
       (contains direct_zkir_encoder_input {|"officialZkir": false|});
+    assert_bool "raw preview has expected format"
+      (contains direct_zkir_raw_preview
+         {|"format": "cabol-direct-zkir-raw-preview"|});
+    assert_bool "ledger preview has no raw-preview circuit"
+      (contains direct_zkir_raw_preview
+         {|"status": "no-raw-preview-circuits"|});
+    assert_bool "ledger preview emits no raw preview"
+      (contains direct_zkir_raw_preview {|"rawPreviewEmitted": false|});
+    assert_bool "raw preview does not claim official ZKIR"
+      (contains direct_zkir_raw_preview {|"officialZkir": false|});
+    assert_bool "raw preview does not emit raw ZKIR"
+      (contains direct_zkir_raw_preview {|"rawZkirEmitted": false|});
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});
@@ -205,6 +220,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
         direct_zkir_draft;
         direct_zkir_wire_program;
         direct_zkir_encoder_input;
+        direct_zkir_raw_preview;
         direct_zkir_comparison;
         diagnostics;
         _;
@@ -369,6 +385,30 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_encoder_input {|"wireOpcode": "wire.return"|});
     assert_bool "encoder input strips source instruction bodies"
       (not (contains direct_zkir_encoder_input {|"sourceInstruction":|}));
+    assert_bool "raw preview has expected format"
+      (contains direct_zkir_raw_preview
+         {|"format": "cabol-direct-zkir-raw-preview"|});
+    assert_bool "raw preview records ready pure circuit"
+      (contains direct_zkir_raw_preview {|"status": "raw-preview-ready"|});
+    assert_bool "raw preview records emitted circuit"
+      (contains direct_zkir_raw_preview
+         {|"rawPreviewCircuits": [ "commit" ]|});
+    assert_bool "raw preview emits text"
+      (contains direct_zkir_raw_preview {|"rawPreviewEmitted": true|});
+    assert_bool "raw preview links encoder input"
+      (contains direct_zkir_raw_preview
+         {|"sourceEncoderInput": "contract.direct-zkir-encoder-input.json"|});
+    assert_bool "raw preview carries preview text"
+      (contains direct_zkir_raw_preview
+         {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|});
+    assert_bool "raw preview names circuit"
+      (contains direct_zkir_raw_preview {|circuit commit returns Bytes<32> {|});
+    assert_bool "raw preview records persistent hash opcode"
+      (contains direct_zkir_raw_preview {|wire.expr.persistent-hash|});
+    assert_bool "raw preview keeps official ZKIR disabled"
+      (contains direct_zkir_raw_preview {|"officialZkir": false|});
+    assert_bool "raw preview keeps raw emitter disabled"
+      (contains direct_zkir_raw_preview {|"rawZkirEmitted": false|});
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});

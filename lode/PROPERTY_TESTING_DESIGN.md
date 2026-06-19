@@ -583,6 +583,10 @@ Every failing property should print enough information to reproduce it:
   and expression/operation identity metadata for encoder-ready circuits,
   plus `encoderInputValidation`, `readyForRawEncoder`,
   `officialZkir: false`, and `rawZkirEmitted: false`, the
+  `contract.direct-zkir-raw-preview.json` experimental raw-preview
+  artifact with `rawPreviewEmitted`, `rawPreviewCircuits`, and
+  deterministic preview text for encoder-ready pure circuits while still
+  keeping `officialZkir: false` and `rawZkirEmitted: false`, the
   `contract.direct-zkir-comparison.json` reference-comparison handoff
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, including

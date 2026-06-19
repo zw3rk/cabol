@@ -9,6 +9,7 @@
   direct_zkir_draft
   direct_zkir_wire_program
   direct_zkir_encoder_input
+  direct_zkir_raw_preview
   direct_zkir_comparison
   backend
   input_adapter))

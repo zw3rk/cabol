@@ -1,0 +1,216 @@
+let string_list_json values =
+  `List (List.map (fun value -> `String value) values)
+
+let assoc name = function
+  | `Assoc fields -> List.assoc_opt name fields
+  | _ -> None
+
+let assoc_string name json =
+  match assoc name json with Some (`String value) -> Some value | _ -> None
+
+let assoc_bool name json =
+  match assoc name json with Some (`Bool value) -> Some value | _ -> None
+
+let assoc_list name json =
+  match assoc name json with Some (`List values) -> values | _ -> []
+
+let assoc_string_list name json =
+  assoc_list name json
+  |> List.filter_map (function `String value -> Some value | _ -> None)
+
+let opt_string_field name = function
+  | None -> []
+  | Some value -> [ (name, `String value) ]
+
+let opt_json_field name = function
+  | None -> []
+  | Some value -> [ (name, value) ]
+
+let join_csv values = String.concat ", " values
+
+let line_count text =
+  if text = "" then 0
+  else
+    text |> String.split_on_char '\n'
+    |> List.filter (fun line -> String.trim line <> "")
+    |> List.length
+
+let ready_for_raw_encoder = function
+  | `Assoc fields -> (
+      let ready_for_encoder =
+        match List.assoc_opt "readyForEncoder" fields with
+        | Some (`Bool value) -> value
+        | _ -> false
+      in
+      match List.assoc_opt "encoderInputValidation" fields with
+      | Some (`Assoc validation_fields) -> (
+          match List.assoc_opt "readyForRawEncoder" validation_fields with
+          | Some (`Bool value) -> ready_for_encoder && value
+          | _ -> false)
+      | _ -> false)
+  | _ -> false
+
+let wire_line wire =
+  let wire_id = Option.value (assoc_string "wireId" wire) ~default:"<missing>" in
+  let source_kind =
+    Option.value (assoc_string "sourceKind" wire) ~default:"unknown"
+  in
+  let role = Option.value (assoc_string "role" wire) ~default:"-" in
+  let typ = Option.value (assoc_string "type" wire) ~default:"unknown" in
+  let source_name =
+    match assoc_string "valueName" wire with
+    | Some value -> value
+    | None -> Option.value (assoc_string "expressionId" wire) ~default:"-"
+  in
+  let constant =
+    match assoc "constantValue" wire with
+    | None -> ""
+    | Some value ->
+        Printf.sprintf " const=%s" (Yojson.Safe.to_string value)
+  in
+  Printf.sprintf "  wire %s kind=%s role=%s type=%s source=%s%s" wire_id
+    source_kind role typ source_name constant
+
+let instruction_line instr =
+  let instruction_id =
+    Option.value (assoc_string "instructionId" instr) ~default:"<missing>"
+  in
+  let opcode =
+    Option.value (assoc_string "wireOpcode" instr) ~default:"wire.<missing>"
+  in
+  let inputs = assoc_string_list "inputWireIds" instr in
+  let outputs = assoc_string_list "outputWireIds" instr in
+  let source =
+    match assoc_string "expressionId" instr with
+    | Some expression_id -> " expr=" ^ expression_id
+    | None -> (
+        match assoc_string "operationId" instr with
+        | Some operation_id -> " op=" ^ operation_id
+        | None -> "")
+  in
+  Printf.sprintf "  instr %s %s inputs=[%s] outputs=[%s]%s" instruction_id
+    opcode (join_csv inputs) (join_csv outputs) source
+
+let circuit_preview_text contract circuit =
+  let compact_name =
+    Option.value (assoc_string "compactName" circuit) ~default:"<anonymous>"
+  in
+  let return_type =
+    Option.value (assoc_string "returnType" circuit) ~default:"[]"
+  in
+  let public_input_wire_ids = assoc_string_list "publicInputWireIds" circuit in
+  let return_wire_ids = assoc_string_list "returnWireIds" circuit in
+  let wires = assoc_list "wires" circuit in
+  let instructions = assoc_list "instructions" circuit in
+  let lines =
+    [
+      "; cabol-direct-zkir-raw-preview v1";
+      "; official-zkir=false";
+      "; raw-zkir-emitted=false";
+      Printf.sprintf "; contract=%s" contract;
+      Printf.sprintf "circuit %s returns %s {" compact_name return_type;
+      Printf.sprintf "  public-inputs [%s]" (join_csv public_input_wire_ids);
+      Printf.sprintf "  returns [%s]" (join_csv return_wire_ids);
+      "  wires {";
+    ]
+    @ List.map wire_line wires
+    @ [ "  }"; "  instructions {" ]
+    @ List.map instruction_line instructions
+    @ [ "  }"; "}" ]
+  in
+  String.concat "\n" lines ^ "\n"
+
+let circuit_preview_json contract circuit =
+  let ready = ready_for_raw_encoder circuit in
+  let wires = assoc_list "wires" circuit in
+  let instructions = assoc_list "instructions" circuit in
+  let preview_text = if ready then circuit_preview_text contract circuit else "" in
+  `Assoc
+    ([
+       ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" circuit) ~default:`Null);
+       ("returnType", Option.value (assoc "returnType" circuit) ~default:`Null);
+       ("readyForRawPreview", `Bool ready);
+       ( "encoderInputValidation",
+         Option.value (assoc "encoderInputValidation" circuit) ~default:`Null );
+       ("wireCount", `Int (List.length wires));
+       ("instructionCount", `Int (List.length instructions));
+       ( "instructionOrder",
+         Option.value (assoc "instructionOrder" circuit) ~default:(`List []) );
+       ( "publicInputWireIds",
+         Option.value (assoc "publicInputWireIds" circuit) ~default:(`List []) );
+       ( "returnWireIds",
+         Option.value (assoc "returnWireIds" circuit) ~default:(`List []) );
+       ("rawPreviewLineCount", `Int (line_count preview_text));
+     ]
+    @
+    if ready then
+      [
+        ("rawPreviewText", `String preview_text);
+        ( "message",
+          `String
+            "Experimental CABOL raw-preview text generated from validated encoder input. This is not official Midnight ZKIR." );
+      ]
+    else [ ("rawPreviewText", `Null) ])
+
+let ready_circuit_names circuit_rows =
+  circuit_rows
+  |> List.filter ready_for_raw_encoder
+  |> List.filter_map (assoc_string "compactName")
+
+let status_of circuit_rows =
+  let ready_count =
+    circuit_rows |> List.filter ready_for_raw_encoder |> List.length
+  in
+  if circuit_rows = [] then "no-raw-preview-circuits"
+  else if ready_count = List.length circuit_rows then "raw-preview-ready"
+  else if ready_count = 0 then "blocked-by-encoder-input-validation"
+  else "partial-raw-preview-ready"
+
+let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
+    ?(source_draft = "contract.direct-zkir-draft.json")
+    ?(source_wire_program = "contract.direct-zkir-wire-program.json")
+    ?(source_encoder_input = "contract.direct-zkir-encoder-input.json") ir =
+  let encoder_input =
+    Direct_zkir_encoder_input.to_yojson ~source_plan ~source_draft
+      ~source_wire_program ir
+  in
+  let circuit_rows = assoc_list "circuits" encoder_input in
+  let contract =
+    Option.value (assoc_string "contract" encoder_input) ~default:"<unknown>"
+  in
+  let ready_names = ready_circuit_names circuit_rows in
+  `Assoc
+    [
+      ("format", `String "cabol-direct-zkir-raw-preview");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("status", `String (status_of circuit_rows));
+      ("artifactKind", `String "cabol-experimental-raw-zkir-preview");
+      ("emitterScope", `String "pure-deterministic-circuit");
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("rawPreviewEmitted", `Bool (ready_names <> []));
+      ("sourcePlan", `String source_plan);
+      ("sourceDraft", `String source_draft);
+      ("sourceWireProgram", `String source_wire_program);
+      ("sourceEncoderInput", `String source_encoder_input);
+      ("contract", Option.value (assoc "contract" encoder_input) ~default:`Null);
+      ( "eligibleCircuits",
+        Option.value (assoc "eligibleCircuits" encoder_input) ~default:(`List [])
+      );
+      ("rawPreviewCircuits", string_list_json ready_names);
+      ( "skippedCircuits",
+        Option.value (assoc "skippedCircuits" encoder_input) ~default:(`List [])
+      );
+      ("circuits", `List (List.map (circuit_preview_json contract) circuit_rows));
+      ( "message",
+        `String
+          "CABOL emitted experimental direct-ZKIR preview text for encoder-ready pure circuits. This is not official Midnight ZKIR and cannot replace Compact-generated .zkir/.bzkir artifacts." );
+    ]
+
+let render ?source_plan ?source_draft ?source_wire_program
+    ?source_encoder_input ir =
+  to_yojson ?source_plan ?source_draft ?source_wire_program
+    ?source_encoder_input ir
+  |> Midnight_ir.pp_json

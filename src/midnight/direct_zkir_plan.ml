@@ -102,7 +102,7 @@ let circuit_eligibility_json (circuit, reasons) =
     ]
 
 let eligibility_json ?plan_artifact ?draft_artifact ?wire_program_artifact
-    ?encoder_input_artifact ?comparison_artifact ir =
+    ?encoder_input_artifact ?raw_preview_artifact ?comparison_artifact ir =
   let rows = eligibility_rows ir in
   let opt_string name = function
     | None -> []
@@ -114,6 +114,7 @@ let eligibility_json ?plan_artifact ?draft_artifact ?wire_program_artifact
        ("analysisScope", `String "pure-deterministic-circuit");
        ("directEmitterAvailable", `Bool false);
        ("planAvailable", `Bool (eligible_circuit_names rows <> []));
+       ("rawPreviewAvailable", `Bool (eligible_circuit_names rows <> []));
        ("eligibleCircuits", string_list_json (eligible_circuit_names rows));
        ("ineligibleCircuits", string_list_json (ineligible_circuit_names rows));
      ]
@@ -121,6 +122,7 @@ let eligibility_json ?plan_artifact ?draft_artifact ?wire_program_artifact
     @ opt_string "draftArtifact" draft_artifact
     @ opt_string "wireProgramArtifact" wire_program_artifact
     @ opt_string "encoderInputArtifact" encoder_input_artifact
+    @ opt_string "rawPreviewArtifact" raw_preview_artifact
     @ opt_string "comparisonArtifact" comparison_artifact
     @ [ ("circuits", `List (List.map circuit_eligibility_json rows)) ])
 
