@@ -1374,7 +1374,13 @@ arguments and return types, observed witness callbacks with argument and
 return types, and declared storage items. Every ABI item records the
 source name, Compact name, storage class where applicable, Compact type,
 PIC/USAGE spelling when present, and `exactByteLength` for fixed
-`Bytes<N>` values. Non-byte values use `null` for `exactByteLength`.
+`Bytes<N>` values. ABI version 2 also records `boundaryKind`,
+`byteLengthPolicy`, `minimumInteger`, and `fieldPayloadRequired` so
+adapters can enforce the same checked boundary contract as the compiler:
+ordinary `PIC X(N)` bytes are max-width, `OCTET-VECTOR` bytes are
+exact-width, `Uint<N>` values are unsigned with minimum `0`, and
+`Field` values require a non-empty field/data payload. Non-byte values
+use `null` for `exactByteLength` and `byteLengthPolicy`.
 This metadata is intentionally redundant with the IR: downstream local
 input adapters, proof runners, property replay, and a later raw-ZKIR
 emitter can enforce boundary checks such as `MIDNIGHT-SIZE-001` without

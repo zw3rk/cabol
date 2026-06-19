@@ -108,6 +108,43 @@ let exact_byte_length_json compact_type =
   | None -> `Null
   | Some n -> `Int n
 
+let compact_type_starts_with compact_type prefix =
+  let prefix_len = String.length prefix in
+  String.length compact_type >= prefix_len
+  && String.sub compact_type 0 prefix_len = prefix
+
+let boundary_kind compact_type =
+  if compact_type_starts_with compact_type "Bytes<" then "bytes"
+  else if compact_type_starts_with compact_type "Uint<" then "uint"
+  else if String.equal compact_type "Boolean" then "boolean"
+  else if String.equal compact_type "Field" then "field"
+  else if compact_type_starts_with compact_type "Map<" then "map"
+  else if String.equal compact_type "[]" then "unit"
+  else "unknown"
+
+let byte_length_policy_json usage compact_type =
+  match bytes_length_of_compact_type compact_type with
+  | None -> `Null
+  | Some _ ->
+      `String
+        (match usage with
+        | Some OctetVector -> "exact"
+        | _ -> "max")
+
+let minimum_integer_json compact_type =
+  if compact_type_starts_with compact_type "Uint<" then `Int 0 else `Null
+
+let field_payload_required_json compact_type =
+  `Bool (String.equal compact_type "Field")
+
+let abi_boundary_fields ?usage compact_type =
+  [
+    ("boundaryKind", `String (boundary_kind compact_type));
+    ("byteLengthPolicy", byte_length_policy_json usage compact_type);
+    ("minimumInteger", minimum_integer_json compact_type);
+    ("fieldPayloadRequired", field_payload_required_json compact_type);
+  ]
+
 let generated_artifacts_to_yojson artifacts =
   `Assoc
     [
@@ -304,26 +341,30 @@ let requires_proof_artifacts ir = proof_circuits ir <> []
 
 let declaration_abi_json (decl : Midnight_ir.declaration) =
   `Assoc
-    [
-      ("sourceName", `String decl.source_name);
-      ("compactName", `String decl.compact_name);
-      ("storage", `String (Midnight_ir.storage_to_string decl.storage));
-      ("groupPath", string_list_json decl.group_path);
-      ("compactType", `String decl.value_type.compact_type);
-      ( "picture",
-        match decl.value_type.picture with
-        | None -> `Null
-        | Some picture -> `String picture );
-      ( "usage",
-        match decl.value_type.usage with
-        | None -> `Null
-        | Some usage -> `String (string_of_usage usage) );
-      ("exactByteLength", exact_byte_length_json decl.value_type.compact_type);
-      ( "mapOf",
-        match decl.map_of with
-        | None -> `Null
-        | Some map_decl -> Midnight_ir.map_decl_to_yojson map_decl );
-    ]
+    ([
+       ("sourceName", `String decl.source_name);
+       ("compactName", `String decl.compact_name);
+       ("storage", `String (Midnight_ir.storage_to_string decl.storage));
+       ("groupPath", string_list_json decl.group_path);
+       ("compactType", `String decl.value_type.compact_type);
+       ( "picture",
+         match decl.value_type.picture with
+         | None -> `Null
+         | Some picture -> `String picture );
+       ( "usage",
+         match decl.value_type.usage with
+         | None -> `Null
+         | Some usage -> `String (string_of_usage usage) );
+       ("exactByteLength", exact_byte_length_json decl.value_type.compact_type);
+     ]
+    @ abi_boundary_fields ?usage:decl.value_type.usage
+        decl.value_type.compact_type
+    @ [
+        ( "mapOf",
+          match decl.map_of with
+          | None -> `Null
+          | Some map_decl -> Midnight_ir.map_decl_to_yojson map_decl );
+      ])
 
 let rec host_calls_of_statement = function
   | Midnight_ir.HostCall { target; compact_target; args; arg_types; returning; loc } ->
@@ -351,6 +392,15 @@ let expression_type (ir : Midnight_ir.t) expr =
           | Some _ -> "Uint<64>"
           | None -> "Field"))
 
+let expression_usage (ir : Midnight_ir.t) expr =
+  match
+    ir.declarations
+    |> List.find_opt (fun (decl : Midnight_ir.declaration) ->
+           String.equal decl.compact_name expr.Midnight_ir.compact)
+  with
+  | None -> None
+  | Some decl -> decl.value_type.usage
+
 let expression_abi_json ?compact_type (ir : Midnight_ir.t) expr =
   let compact_type =
     match compact_type with
@@ -358,12 +408,13 @@ let expression_abi_json ?compact_type (ir : Midnight_ir.t) expr =
     | None -> expression_type ir expr
   in
   `Assoc
-    [
-      ("source", `String expr.Midnight_ir.source);
-      ("compact", `String expr.compact);
-      ("compactType", `String compact_type);
-      ("exactByteLength", exact_byte_length_json compact_type);
-    ]
+    ([
+       ("source", `String expr.Midnight_ir.source);
+       ("compact", `String expr.compact);
+       ("compactType", `String compact_type);
+       ("exactByteLength", exact_byte_length_json compact_type);
+     ]
+    @ abi_boundary_fields ?usage:(expression_usage ir expr) compact_type)
 
 let expression_abi_jsons ir args arg_types =
   let rec loop acc args arg_types =
@@ -381,14 +432,18 @@ let expression_abi_jsons ir args arg_types =
 
 let entry_abi_json (circuit : Midnight_ir.circuit) =
   `Assoc
-    [
-      ("sourceName", `String circuit.source_name);
-      ("compactName", `String circuit.compact_name);
-      ("returnType", `String circuit.return_type);
-      ("returnExactByteLength", exact_byte_length_json circuit.return_type);
-      ( "publicArgs",
-        `List (List.map declaration_abi_json circuit.public_args) );
-    ]
+    ([
+       ("sourceName", `String circuit.source_name);
+       ("compactName", `String circuit.compact_name);
+       ("returnType", `String circuit.return_type);
+       ("returnExactByteLength", exact_byte_length_json circuit.return_type);
+     ]
+    @ (abi_boundary_fields circuit.return_type
+      |> List.map (fun (name, value) -> ("return" ^ String.capitalize_ascii name, value)))
+    @ [
+        ( "publicArgs",
+          `List (List.map declaration_abi_json circuit.public_args) );
+      ])
 
 let witness_callback_abi_json ir
     (target, compact_target, args, arg_types, returning, _loc) =
@@ -397,19 +452,24 @@ let witness_callback_abi_json ir
     | Some expr -> expression_type ir expr
     | None -> "[]"
   in
+  let return_usage = Option.bind returning (expression_usage ir) in
   let arguments = expression_abi_jsons ir args arg_types in
   `Assoc
-    [
-      ("sourceName", `String target);
-      ("compactName", `String compact_target);
-      ("arguments", `List arguments);
-      ("returnType", `String return_type);
-      ("returnExactByteLength", exact_byte_length_json return_type);
-      ( "returning",
-        match returning with
-        | None -> `Null
-        | Some expr -> expression_abi_json ~compact_type:return_type ir expr );
-    ]
+    ([
+       ("sourceName", `String target);
+       ("compactName", `String compact_target);
+       ("arguments", `List arguments);
+       ("returnType", `String return_type);
+       ("returnExactByteLength", exact_byte_length_json return_type);
+     ]
+    @ (abi_boundary_fields ?usage:return_usage return_type
+      |> List.map (fun (name, value) -> ("return" ^ String.capitalize_ascii name, value)))
+    @ [
+        ( "returning",
+          match returning with
+          | None -> `Null
+          | Some expr -> expression_abi_json ~compact_type:return_type ir expr );
+      ])
 
 let unique_witness_calls calls =
   let seen = Hashtbl.create 16 in
@@ -429,7 +489,7 @@ let abi_manifest_json (ir : Midnight_ir.t) =
   in
   `Assoc
     [
-      ("version", `Int 1);
+      ("version", `Int 2);
       ("entries", `List (List.map entry_abi_json ir.circuits));
       ( "witnessCallbacks",
         `List (List.map (witness_callback_abi_json ir) witness_calls) );

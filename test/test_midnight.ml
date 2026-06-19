@@ -261,7 +261,7 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest does not claim direct ZKIR"
     {|"directZkir": false|} manifest;
   assert_contains "manifest records ABI version" {|"abi": {|} manifest;
-  assert_contains "manifest records ABI schema version" {|"version": 1|}
+  assert_contains "manifest records ABI schema version" {|"version": 2|}
     manifest;
   assert_contains "manifest records public argument source"
     {|"sourceName": "PASSING-MESSAGE"|} manifest;
@@ -269,6 +269,14 @@ let test_midnight_artifacts_are_written _ =
     {|"compactName": "passing_message"|} manifest;
   assert_contains "manifest records public argument exact byte length"
     {|"exactByteLength": 64|} manifest;
+  assert_contains "manifest records byte boundary kind"
+    {|"boundaryKind": "bytes"|} manifest;
+  assert_contains "manifest records max byte policy"
+    {|"byteLengthPolicy": "max"|} manifest;
+  assert_contains "manifest records exact byte policy"
+    {|"byteLengthPolicy": "exact"|} manifest;
+  assert_contains "manifest records uint minimum"
+    {|"minimumInteger": 0|} manifest;
   assert_contains "manifest records witness callback source"
     {|"sourceName": "GET-LOCAL-WITNESS"|} manifest;
   assert_contains "manifest records witness callback Compact name"

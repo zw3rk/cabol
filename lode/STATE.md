@@ -491,7 +491,10 @@ artifact filenames, the current backend mode (`compact-managed-zkir`),
 whether proof artifacts are required, the exact proof-requiring Compact
 circuit names in `proofCircuits`, a versioned `abi` object for exported
 entry arguments, return types, witness callbacks, storage declarations,
-PIC/USAGE spellings, Compact types, and exact `Bytes<N>` lengths,
+PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
+byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
+`OCTET-VECTOR`), boundary kind, unsigned integer minimums, and required
+field/data payload flags,
 expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
 directories, generated file lists under those directories, diagnostic
 counts, and whether the Compact toolchain was not requested, skipped,
