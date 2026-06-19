@@ -108,6 +108,21 @@ The focused Nix CTF obligations gate builds `CabolBlaster.Spec` and
 `CabolBlaster.Obligations`; the full strict gate still stalls in
 `CabolBlaster.Prepared`, so CTF-06 is not yet marked strict `Valid`.
 
+2026-06-20 — CTF-07 multisig-treasury-v2 validation-token escape now
+declares the bounded exploit shape in its context metadata: two inputs,
+one output, one signatory, and one input/output native-asset `Value`
+policy/token slot. The theorem now states the runtime-required
+multisig input count and validation-token input total explicitly,
+alongside the treasury input, zero multisig continuations, attacker
+asset output, and attacker signature predicates. Regenerating
+`ctf-07-multisig-treasury-v2` at `-O 3` records
+`proofPreparation: phase=nonrecursive, recursiveUplc=False,
+recursiveListWalker=False` with 53,099 UPLC bytes, 666 UPLC lines, and
+111 manifest-counted builtins. The focused Nix CTF obligations gate
+builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; a full
+strict run remained in `CabolBlaster.Prepared` after more than six
+minutes, so CTF-07 is not yet marked strict `Valid`.
+
 High-level: as of the snapshot above the corpus compiles end-to-end, all
 six V3 script purposes are wired, Map/Constr/Data-destructuring language
 support has shipped, and the Blaster `VERIFICATION DIVISION` theorem

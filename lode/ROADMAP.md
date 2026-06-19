@@ -2851,6 +2851,23 @@ dependencies.
   nonrecursive profile, so CTF-06's remaining blocker is Blaster proof
   preparation for this validator size, not missing theorem syntax,
   missing value-map lowering, or a recursive UPLC list walker.
+  A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
+  metadata for the validation-token escape witness: two inputs, one
+  output, one signatory, and one policy/token slot in both input and
+  output native-asset `Value` maps. The theorem now mirrors the
+  validator body more precisely by assuming the multisig input count
+  and validation-token input total before the treasury-input,
+  no-multisig-output, attacker-output-token, and attacker-signature
+  predicates. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
+  records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
+  recursiveListWalker=False` with 53,099 UPLC text bytes, 666 manifest
+  lines, and 111 manifest-counted builtins. The focused Nix-backed
+  `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
+  gate builds both targets for CTF-07. A full strict Nix run remained
+  in `CabolBlaster.Prepared` after more than six minutes and was
+  terminated, so CTF-07's remaining blocker is proof-preparation scale
+  for this validator shape, not a missing source predicate or recursive
+  runtime lowering.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
