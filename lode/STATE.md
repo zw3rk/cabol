@@ -777,8 +777,9 @@ that connects each direct-eligible circuit's plan/draft/wire-program /
 encoder-input/raw-preview readiness to Compact-managed reference
 artifacts with presence, byte-length, non-empty, content-digest, and
 digest-algorithm status. It now carries `rawPreviewArtifact`, per-circuit
-`directWireProgram`, `directRawPreview`, `wireProgramReady`,
-`readyForEncoder`, and `rawPreviewReady` validation fields and will report
+`directWireProgram`, `directRawPreview`, `directRawPreviewSidecar`,
+top-level `rawPreviewFiles`, `wireProgramReady`, `readyForEncoder`, and
+`rawPreviewReady` validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or
 `blocked-by-raw-preview-readiness` if the validated encoder input cannot

@@ -1831,7 +1831,9 @@ Compact-managed backend mode, the Compact toolchain state, eligible and
 skipped circuits, per-circuit draft readiness, per-circuit wire-program
 readiness, per-circuit raw-preview readiness, direct plan
 operation/expression counts, direct wire-program validation, direct
-raw-preview payloads, and expected managed reference paths with
+raw-preview payloads, top-level `rawPreviewFiles`, per-circuit
+`directRawPreviewSidecar` status for ready preview files, and expected
+managed reference paths with
 `present`, `byteLength`, `nonEmpty`, `contentDigest`, and
 `digestAlgorithm` fields.
 Proof-requiring circuits use `referenceKind: proof-zkir` and

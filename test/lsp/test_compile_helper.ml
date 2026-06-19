@@ -443,6 +443,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison links raw preview artifact"
       (contains direct_zkir_comparison
          {|"rawPreviewArtifact": "contract.direct-zkir-raw-preview.json"|});
+    assert_bool "direct comparison lists raw preview sidecar path"
+      (contains direct_zkir_comparison
+         {|"rawPreviewFiles": [ "direct-zkir/raw-preview/commit.zkir.preview" ]|});
     assert_bool "direct comparison records wire program readiness"
       (contains direct_zkir_comparison {|"wireProgramReady": true|});
     assert_bool "direct comparison carries direct wire program"
@@ -460,6 +463,12 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"rawPreviewDigest": "|});
     assert_bool "direct comparison carries raw preview digest algorithm"
       (contains direct_zkir_comparison {|"digestAlgorithm": "md5"|});
+    assert_bool "direct comparison carries raw preview sidecar status"
+      (contains direct_zkir_comparison {|"directRawPreviewSidecar": {|});
+    assert_bool "LSP comparison does not claim sidecar file exists"
+      (contains direct_zkir_comparison
+         {|"path": "direct-zkir/raw-preview/commit.zkir.preview"|}
+      && contains direct_zkir_comparison {|"present": false|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});
     assert_bool "direct comparison waits for managed runtime reference"

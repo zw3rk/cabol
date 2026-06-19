@@ -176,6 +176,12 @@ let raw_preview_ready raw_preview =
   | Some json -> bool_field_or_false "readyForRawPreview" json
   | None -> false
 
+let raw_preview_sidecar_status ~output_dir raw_preview =
+  match raw_preview with
+  | Some json -> Option.map (artifact_status_json ~output_dir)
+      (assoc_string "rawPreviewPath" json)
+  | None -> None
+
 let reference_available = function
   | `Assoc fields -> (
       match List.assoc_opt "available" fields with
@@ -206,6 +212,9 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let wire_program_ready = wire_program_ready wire_program in
   let raw_preview = find_lookup raw_preview_lookup compact_name in
   let raw_preview_ready = raw_preview_ready raw_preview in
+  let raw_preview_sidecar =
+    raw_preview_sidecar_status ~output_dir raw_preview
+  in
   let managed_reference =
     managed_reference_json ~output_dir ~proof_circuits compact_name
   in
@@ -232,7 +241,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
      ]
     @ opt_json_field "directDraft" draft
     @ opt_json_field "directWireProgram" wire_program
-    @ opt_json_field "directRawPreview" raw_preview)
+    @ opt_json_field "directRawPreview" raw_preview
+    @ opt_json_field "directRawPreviewSidecar" raw_preview_sidecar)
 
 let skipped_circuit_json ~draft_skipped_lookup skipped =
   let compact_name =
@@ -335,6 +345,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("wireProgramArtifact", `String source_wire_program);
       ("encoderInputArtifact", `String source_encoder_input);
       ("rawPreviewArtifact", `String source_raw_preview);
+      ( "rawPreviewFiles",
+        Option.value (assoc "rawPreviewFiles" raw_preview) ~default:(`List [])
+      );
       ("managedBackend", `String "compact-managed-zkir");
       ("eligibleCircuits", string_list_json eligible_names);
       ("skippedCircuits", `List skipped_circuits);

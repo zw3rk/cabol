@@ -597,6 +597,7 @@ Every failing property should print enough information to reproduce it:
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, including
   the comparison-level `directWireProgram`, `directRawPreview`,
+  `directRawPreviewSidecar`, top-level `rawPreviewFiles`,
   `rawPreviewReady`, `blocked-by-wire-validation` state when the internal
   wire program is not encoder-ready, and
   `blocked-by-raw-preview-readiness` state when the encoder input cannot
