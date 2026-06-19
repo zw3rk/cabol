@@ -939,6 +939,98 @@ END CONTRACT PURE-CONCAT-DIRECT-PLAN.
   assert_contains "direct draft records concat component input wires"
     {|"componentExpressionInputWireIds": [|} direct_draft
 
+let test_midnight_direct_plan_structures_slice _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let bytes width =
+    { M.picture = Some (Printf.sprintf "X(%d)" width);
+      usage = None;
+      compact_type = Printf.sprintf "Bytes<%d>" width }
+  in
+  let source_decl =
+    { M.source_name = "SOURCE-VALUE";
+      compact_name = "source_value";
+      group_path = [];
+      storage = M.Linkage;
+      value_type = bytes 5;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let target_decl =
+    { M.source_name = "LEFT-PART";
+      compact_name = "left_part";
+      group_path = [];
+      storage = M.Working;
+      value_type = bytes 2;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let slice_expr =
+    { M.source = "slice<2>(SOURCE-VALUE, 1)";
+      compact = "slice<2>(source_value, 1)" }
+  in
+  let target_expr = { M.source = "LEFT-PART"; compact = "left_part" } in
+  let ir =
+    { M.contract_name = "DIRECT-SLICE-PLAN";
+      compact_name = "direct_slice_plan";
+      declarations = [ source_decl; target_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "SLICE-BYTES";
+            compact_name = "slice_bytes";
+            public_args = [ source_decl ];
+            return_type = "Bytes<2>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = slice_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<2>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "direct plan records eligible slice circuit"
+    {|"eligibleCircuits": [ "slice_bytes" ]|} direct_plan;
+  assert_contains "direct plan exposes slice node"
+    {|"kind": "slice"|} direct_plan;
+  assert_contains "direct plan exposes slice support"
+    {|"emitterKind": "slice"|} direct_plan;
+  assert_contains "direct plan records slice compact text"
+    {|"compact": "slice<2>(source_value, 1)"|} direct_plan;
+  assert_contains "direct plan records slice type"
+    {|"type": "Bytes<2>"|} direct_plan;
+  assert_contains "direct plan records slice width" {|"width": 2|}
+    direct_plan;
+  assert_contains "direct plan records slice offset" {|"offset": 1|}
+    direct_plan;
+  assert_contains "direct plan records slice source id"
+    {|"sourceExpressionId": "|} direct_plan;
+  assert_contains "direct plan records slice source expression"
+    {|"sourceExpression": {|} direct_plan;
+  assert_contains "direct plan reports slice expressions supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_not_contains "direct plan does not fall back for slice"
+    "compact-expression-fallback" direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "direct draft records slice opcode"
+    {|"opcode": "draft.expr.slice"|} direct_draft;
+  assert_contains "direct draft records slice width" {|"sliceWidth": 2|}
+    direct_draft;
+  assert_contains "direct draft records slice offset" {|"sliceOffset": 1|}
+    direct_draft;
+  assert_contains "direct draft records slice source id"
+    {|"sourceExpressionId": "|} direct_draft;
+  assert_contains "direct draft records slice source input wire"
+    {|"sourceExpressionInputWireId": "|} direct_draft
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -13073,6 +13165,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_pad_byte_literals;
          "direct zkir plan structures bytes concat"
          >:: test_midnight_direct_plan_structures_bytes_concat;
+         "direct zkir plan structures slice"
+         >:: test_midnight_direct_plan_structures_slice;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

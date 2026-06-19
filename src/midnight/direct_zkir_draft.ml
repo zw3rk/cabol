@@ -136,6 +136,7 @@ let expression_kind expr =
 let opcode_for_expression_kind = function
   | "reference" -> "draft.expr.reference"
   | "persistent-hash" -> "draft.expr.persistent-hash"
+  | "slice" -> "draft.expr.slice"
   | "bytes-concat" -> "draft.expr.bytes-concat"
   | "binary-op" -> "draft.expr.binary-op"
   | "boolean-literal" -> "draft.expr.boolean-literal"
@@ -277,6 +278,12 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
             ( "componentExpressionInputWireIds",
               string_list_json child_expression_input_wires );
           ]
+    | "slice" ->
+        opt_json_field "sliceWidth" (node_json "width")
+        @ opt_json_field "sliceOffset" (node_json "offset")
+        @ opt_string_field "sourceExpressionId"
+            (node_string "sourceExpressionId")
+        @ opt_string_field "sourceExpressionInputWireId" first_child_wire
     | "binary-op" ->
         opt_string_field "operator" (node_string "operator")
         @ opt_string_field "operatorKind" (node_string "operatorKind")

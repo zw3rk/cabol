@@ -339,6 +339,46 @@ let find_matching_paren text open_idx =
     loop open_idx 0 false false
   else None
 
+let parse_slice compact =
+  let compact = trim compact in
+  let prefix = "slice<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact > prefix_len
+    && String.sub compact 0 prefix_len = prefix
+  then
+    match find_matching_angle compact (prefix_len - 1) with
+    | None -> None
+    | Some close_angle -> (
+        let width_text =
+          String.sub compact prefix_len (close_angle - prefix_len) |> trim
+        in
+        match int_of_string_opt width_text with
+        | None -> None
+        | Some width ->
+            let paren_start = close_angle + 1 in
+            if
+              paren_start >= String.length compact
+              || compact.[paren_start] <> '('
+            then None
+            else
+              match find_matching_paren compact paren_start with
+              | Some close_paren
+                when close_paren = String.length compact - 1 -> (
+                  let args =
+                    String.sub compact (paren_start + 1)
+                      (close_paren - paren_start - 1)
+                    |> split_top_level_commas
+                  in
+                  match args with
+                  | [ source; offset_text ] -> (
+                      match int_of_string_opt (trim offset_text) with
+                      | Some offset -> Some (width, source, offset)
+                      | None -> None)
+                  | _ -> None)
+              | _ -> None)
+  else None
+
 let rec strip_balanced_outer_parens text =
   let text = trim text in
   match strip_wrapping '(' ')' text with
@@ -463,27 +503,31 @@ let rec expression_type ir expr =
           match parse_pad_bytes compact with
           | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
           | None -> (
-              match parse_bytes_concat compact with
-              | Some components -> (
-                  components
-                  |> List.map (fun compact ->
-                         expression_type ir { source = compact; compact }
-                         |> bytes_width_of_type)
-                  |> List.fold_left
-                       (fun acc width ->
-                         match (acc, width) with
-                         | Some total, Some width -> Some (total + width)
-                         | _ -> None)
-                       (Some 0)
-                  |> function
-                  | Some width -> Printf.sprintf "Bytes<%d>" width
-                  | None -> "Field")
-              | None when String.length compact > 0 && compact.[0] = '"' ->
-                  "Bytes<32>"
+              match parse_slice compact with
+              | Some (width, _source, _offset) ->
+                  Printf.sprintf "Bytes<%d>" width
               | None -> (
-                  match int_of_string_opt compact with
-                  | Some _ -> "Uint<64>"
-                  | None -> "Field"))))
+                  match parse_bytes_concat compact with
+                  | Some components -> (
+                      components
+                      |> List.map (fun compact ->
+                             expression_type ir { source = compact; compact }
+                             |> bytes_width_of_type)
+                      |> List.fold_left
+                           (fun acc width ->
+                             match (acc, width) with
+                             | Some total, Some width -> Some (total + width)
+                             | _ -> None)
+                           (Some 0)
+                      |> function
+                      | Some width -> Printf.sprintf "Bytes<%d>" width
+                      | None -> "Field")
+                  | None when String.length compact > 0 && compact.[0] = '"' ->
+                      "Bytes<32>"
+                  | None -> (
+                      match int_of_string_opt compact with
+                      | Some _ -> "Uint<64>"
+                      | None -> "Field")))))
 
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
@@ -523,23 +567,27 @@ let expression_emitter_kind ctx expr =
           match find_decl_by_compact ctx.ir compact with
           | Some _ -> ("reference", [])
           | None -> (
-              match parse_bytes_concat compact with
-              | Some _ -> ("bytes-concat", [])
+              match parse_slice compact with
+              | Some _ -> ("slice", [])
               | None -> (
-                  match parse_top_level_binary compact with
-                  | Some _ -> ("binary-op", [])
+                  match parse_bytes_concat compact with
+                  | Some _ -> ("bytes-concat", [])
                   | None -> (
-                      match compact with
-                      | "true" | "false" -> ("boolean-literal", [])
-                      | compact
-                        when String.length compact > 0 && compact.[0] = '"' ->
-                          ("bytes-literal", [])
-                      | compact -> (
-                          match int_of_string_opt compact with
-                          | Some _ -> ("uint-literal", [])
-                          | None ->
-                              ( "compact-expression",
-                                [ "compact-expression-fallback" ] )))))))
+                      match parse_top_level_binary compact with
+                      | Some _ -> ("binary-op", [])
+                      | None -> (
+                          match compact with
+                          | "true" | "false" -> ("boolean-literal", [])
+                          | compact
+                            when String.length compact > 0
+                                 && compact.[0] = '"' ->
+                              ("bytes-literal", [])
+                          | compact -> (
+                              match int_of_string_opt compact with
+                              | Some _ -> ("uint-literal", [])
+                              | None ->
+                                  ( "compact-expression",
+                                    [ "compact-expression-fallback" ] ))))))))
 
 let expression_emitter_support_json ctx expr =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in
@@ -610,76 +658,97 @@ let rec expression_node_json ctx expr =
                   ("storage", `String (storage_to_string decl.storage));
                 ]
           | None -> (
-              match parse_bytes_concat compact with
-              | Some components ->
-                  let component_exprs =
-                    List.map
-                      (fun compact -> { source = compact; compact })
-                      components
-                  in
-                  let component_ids =
-                    List.map (expression_id ctx) component_exprs
-                  in
+              match parse_slice compact with
+              | Some (width, source, offset) ->
+                  let source_expr = { source; compact = source } in
+                  let source_id = expression_id ctx source_expr in
                   `Assoc
                     [
-                      ("kind", `String "bytes-concat");
+                      ("kind", `String "slice");
+                      ("width", `Int width);
+                      ("offset", `Int offset);
                       ("resultType", `String (expression_type ctx.ir expr));
-                      ( "componentExpressionIds",
-                        string_list_json component_ids );
-                      ( "components",
-                        `List
-                          (List.map (expression_json ctx) component_exprs) );
+                      ("sourceExpressionId", `String source_id);
+                      ("sourceExpression", expression_json ctx source_expr);
                     ]
-              | None ->
-                  match parse_top_level_binary compact with
-                  | Some (left, op, right) ->
-                      let left_expr = { source = left; compact = left } in
-                      let right_expr = { source = right; compact = right } in
-                      let left_id = expression_id ctx left_expr in
-                      let right_id = expression_id ctx right_expr in
+              | None -> (
+                  match parse_bytes_concat compact with
+                  | Some components ->
+                      let component_exprs =
+                        List.map
+                          (fun compact -> { source = compact; compact })
+                          components
+                      in
+                      let component_ids =
+                        List.map (expression_id ctx) component_exprs
+                      in
                       `Assoc
                         [
-                          ("kind", `String "binary-op");
-                          ("operator", `String op);
-                          ("operatorKind", `String (compact_operator_kind op));
+                          ("kind", `String "bytes-concat");
                           ("resultType", `String (expression_type ctx.ir expr));
-                          ("leftExpressionId", `String left_id);
-                          ("rightExpressionId", `String right_id);
-                          ("left", expression_json ctx left_expr);
-                          ("right", expression_json ctx right_expr);
+                          ( "componentExpressionIds",
+                            string_list_json component_ids );
+                          ( "components",
+                            `List
+                              (List.map (expression_json ctx) component_exprs) );
                         ]
-                  | None -> (
-                      match compact with
-                      | "true" | "false" ->
+                  | None ->
+                      match parse_top_level_binary compact with
+                      | Some (left, op, right) ->
+                          let left_expr = { source = left; compact = left } in
+                          let right_expr = { source = right; compact = right } in
+                          let left_id = expression_id ctx left_expr in
+                          let right_id = expression_id ctx right_expr in
                           `Assoc
                             [
-                              ("kind", `String "boolean-literal");
-                              ("value", `Bool (String.equal compact "true"));
+                              ("kind", `String "binary-op");
+                              ("operator", `String op);
+                              ( "operatorKind",
+                                `String (compact_operator_kind op) );
+                              ( "resultType",
+                                `String (expression_type ctx.ir expr) );
+                              ("leftExpressionId", `String left_id);
+                              ("rightExpressionId", `String right_id);
+                              ("left", expression_json ctx left_expr);
+                              ("right", expression_json ctx right_expr);
                             ]
-                      | compact
-                        when String.length compact > 0 && compact.[0] = '"' ->
-                          `Assoc
-                            [
-                              ("kind", `String "bytes-literal");
-                              ("value", `String compact);
-                              ("type", `String (expression_type ctx.ir expr));
-                            ]
-                      | compact -> (
-                          match int_of_string_opt compact with
-                          | Some value ->
+                      | None -> (
+                          match compact with
+                          | "true" | "false" ->
                               `Assoc
                                 [
-                                  ("kind", `String "uint-literal");
-                                  ("value", `Int value);
-                                  ("type", `String "Uint<64>");
+                                  ("kind", `String "boolean-literal");
+                                  ( "value",
+                                    `Bool (String.equal compact "true") );
                                 ]
-                          | None ->
+                          | compact
+                            when String.length compact > 0
+                                 && compact.[0] = '"' ->
                               `Assoc
                                 [
-                                  ("kind", `String "compact-expression");
-                                  ("compact", `String compact);
-                                  ("type", `String (expression_type ctx.ir expr));
-                                ])))))
+                                  ("kind", `String "bytes-literal");
+                                  ("value", `String compact);
+                                  ( "type",
+                                    `String (expression_type ctx.ir expr) );
+                                ]
+                          | compact -> (
+                              match int_of_string_opt compact with
+                              | Some value ->
+                                  `Assoc
+                                    [
+                                      ("kind", `String "uint-literal");
+                                      ("value", `Int value);
+                                      ("type", `String "Uint<64>");
+                                    ]
+                              | None ->
+                                  `Assoc
+                                    [
+                                      ("kind", `String "compact-expression");
+                                      ("compact", `String compact);
+                                      ( "type",
+                                        `String
+                                          (expression_type ctx.ir expr) );
+                                    ]))))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
@@ -690,19 +759,23 @@ and expression_json ctx expr =
         |> List.map (fun arg -> { source = arg; compact = arg })
         |> List.map (expression_id ctx)
     | None -> (
-        match parse_bytes_concat expr.compact with
-        | Some components ->
-            components
-            |> List.map (fun compact -> { source = compact; compact })
-            |> List.map (expression_id ctx)
+        match parse_slice expr.compact with
+        | Some (_width, source, _offset) ->
+            [ expression_id ctx { source; compact = source } ]
         | None -> (
-            match parse_top_level_binary expr.compact with
-            | Some (left, _op, right) ->
-                [
-                  expression_id ctx { source = left; compact = left };
-                  expression_id ctx { source = right; compact = right };
-                ]
-            | None -> []))
+            match parse_bytes_concat expr.compact with
+            | Some components ->
+                components
+                |> List.map (fun compact -> { source = compact; compact })
+                |> List.map (expression_id ctx)
+            | None -> (
+                match parse_top_level_binary expr.compact with
+                | Some (left, _op, right) ->
+                    [
+                      expression_id ctx { source = left; compact = left };
+                      expression_id ctx { source = right; compact = right };
+                    ]
+                | None -> [])))
   in
   `Assoc
     [
