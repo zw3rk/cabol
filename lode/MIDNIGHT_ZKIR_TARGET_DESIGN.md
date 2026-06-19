@@ -1938,24 +1938,51 @@ machine-oriented encoder boundary after the preview program, so it can
 be compared, replayed, and extended without implying that CABOL has
 matched Midnight's private binary/text ZKIR schema.
 
-`contract.direct-zkir-comparison.json` is the seventh direct-ZKIR-owned
+`contract.direct-zkir-raw-text.json` is the seventh direct-ZKIR-owned
+artifact. It is derived from `rawEncoderProgram` rows and emits a
+deterministic text candidate for ready pure circuits. Ready circuits get
+`direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars. The sidecar
+header records `experimental=true`, `official-zkir=false`,
+`raw-zkir-emitted=false`, and the source raw-encoder artifact name. The
+body records one normalized instruction line per encoder row, preserving
+the sequence number, canonical encoder opcode, instruction ID, preview
+opcode, wire opcode, source preview line, input/output wire IDs, and the
+payload summary.
+
+The top-level raw-text artifact records `format:
+cabol-direct-zkir-raw-text-candidate`, `artifactKind:
+cabol-experimental-raw-zkir-text-candidate`, `officialZkir: false`,
+`rawZkirEmitted: false`, `rawTextCandidateEmitted`,
+`rawTextCandidateValidation`, `rawTextCandidateFiles`,
+`rawTextCandidateCircuits`, and per-circuit candidate text, line/byte
+counts, md5 digest metadata, source raw-encoder validation, and source
+raw-encoder program rows. Its validation checks that the raw encoder was
+ready, encoder rows were complete, text rows are present and complete,
+text opcodes are supported, and the candidate text is non-empty. This is
+the closest current CABOL-owned text handoff before a real raw emitter,
+but it is still not official Midnight ZKIR and still does not set
+`rawZkirEmitted`.
+
+`contract.direct-zkir-comparison.json` is the eighth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
-plan/draft/wire-program/encoder-input/raw-preview/raw-encoder family for each
-eligible circuit to the managed Compact reference artifacts produced by
-the current Compact-backed pipeline. The
+plan/draft/wire-program/encoder-input/raw-preview/raw-encoder/raw-text
+candidate family for each eligible circuit to the managed Compact
+reference artifacts produced by the current Compact-backed pipeline. The
 artifact records
 `format: cabol-direct-zkir-comparison`, `rawZkirEmitted: false`, the
-plan/draft/wire-program/encoder-input/raw-preview/raw-encoder filenames, the
-Compact-managed backend mode, the Compact toolchain state, eligible and
-skipped circuits, per-circuit draft readiness, per-circuit wire-program
-readiness, per-circuit raw-preview and raw-encoder readiness, direct
-plan operation/expression counts, direct wire-program validation, direct
-raw-preview and raw-encoder payloads, top-level `rawPreviewFiles`,
-`rawPreviewMapFiles`, `rawPreviewProgramFiles`, and `rawEncoderFiles`,
-per-circuit `directRawPreviewSidecar`,
-`directRawPreviewMapSidecar`, `directRawPreviewProgramSidecar`, and
-`directRawEncoderSidecar` status for ready direct sidecars, and expected
-managed reference paths with
+plan/draft/wire-program/encoder-input/raw-preview/raw-encoder/raw-text
+candidate filenames, the Compact-managed backend mode, the Compact
+toolchain state, eligible and skipped circuits, per-circuit draft
+readiness, per-circuit wire-program readiness, per-circuit raw-preview,
+raw-encoder, and raw-text-candidate readiness, direct plan
+operation/expression counts, direct wire-program validation, direct
+raw-preview, raw-encoder, and raw-text-candidate payloads, top-level
+`rawPreviewFiles`, `rawPreviewMapFiles`, `rawPreviewProgramFiles`,
+`rawEncoderFiles`, and `rawTextCandidateFiles`, per-circuit
+`directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
+`directRawPreviewProgramSidecar`, `directRawEncoderSidecar`, and
+`directRawTextCandidateSidecar` status for ready direct sidecars, and
+expected managed reference paths with
 `present`, `byteLength`, `nonEmpty`, `contentDigest`, and
 `digestAlgorithm` fields.
 Proof-requiring circuits use `referenceKind: proof-zkir` and
@@ -1973,18 +2000,22 @@ Its top-level status is `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
 `blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
-`blocked-by-raw-encoder-readiness`, `ready-for-runtime-comparison`, or
+`blocked-by-raw-encoder-readiness`,
+`blocked-by-raw-text-candidate-readiness`,
+`ready-for-runtime-comparison`, or
 `ready-for-byte-comparison`.
 Missing managed references for pure direct-eligible circuits are not
 compile failures: before the Compact toolchain is invoked, CABOL has the
-direct plan/draft/wire program/raw preview/raw encoder but no generated
-runtime reference to compare against. After a successful pure Compact
-compile, and only if the wire program reports `readyForEncoder: true`,
-the raw-preview row reports `readyForRawPreview: true`, and the
-raw-encoder row reports `readyForRawEncoder: true`, the comparison moves
-to `ready-for-runtime-comparison`; proof-byte comparison remains
-reserved for circuits that actually produce managed `.zkir` / `.bzkir`
-proof artifacts.
+direct plan/draft/wire program/raw preview/raw encoder/raw text candidate
+but no generated runtime reference to compare against. After a
+successful pure Compact compile, and only if the wire program reports
+`readyForEncoder: true`, the raw-preview row reports
+`readyForRawPreview: true`, the raw-encoder row reports
+`readyForRawEncoder: true`, and the raw-text row reports
+`readyForRawTextCandidate: true`, the comparison moves to
+`ready-for-runtime-comparison`; proof-byte comparison remains reserved
+for circuits that actually produce managed `.zkir` / `.bzkir` proof
+artifacts.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public

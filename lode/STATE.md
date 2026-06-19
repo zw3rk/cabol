@@ -13,7 +13,9 @@
 > Compact toolchain success now requires generated ZKIR/key files and
 > records generated artifact file lists in the manifest; target/property
 > docs now also pin explicit `RETURNING` witness fetches and local
-> input/proof-setup classification for overwide boundary values; the first
+> input/proof-setup classification for overwide boundary values; direct
+> ZKIR now emits an experimental raw text candidate after the raw encoder
+> for encoder-ready pure circuits; the first
 > Midnight golden pins privacy-bulletin-board IR and Compact output; LSP
 > preview now dispatches `cabol.compileToUplc` only for
 > `CARDANO-UPLC-V3` and `cabol.compileToMidnight` for in-memory
@@ -839,23 +841,42 @@ artifact records `rawEncoderValidation`, per-circuit
 `rawEncoderCircuits`; it remains experimental and keeps
 `officialZkir: false` and `rawZkirEmitted: false`.
 CABOL also writes
+`contract.direct-zkir-raw-text.json`, an experimental textual
+candidate generated from the validated raw-encoder rows for ready pure
+circuits. Ready circuits get
+`direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars with a
+deterministic header (`experimental=true`, `official-zkir=false`,
+`raw-zkir-emitted=false`), the source raw-encoder artifact name, and
+one normalized instruction line per `rawEncoderProgram` row. The
+artifact records `rawTextCandidateValidation`,
+`rawTextCandidateFiles`, `rawTextCandidateCircuits`, per-circuit
+line/byte counts, md5 digest metadata, and the candidate text for ready
+circuits. This is a compiler-development text candidate only; it keeps
+`officialZkir: false` and `rawZkirEmitted: false` and is not submitted
+or treated as Compact/Midnight `.zkir`.
+CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /
-encoder-input/raw-preview/raw-encoder readiness to Compact-managed reference
-artifacts with presence, byte-length, non-empty, content-digest, and
-digest-algorithm status. It now carries `rawPreviewArtifact`, per-circuit
-`rawEncoderArtifact`, `directWireProgram`, `directRawPreview`,
-`directRawEncoder`, `directRawPreviewSidecar`,
-`directRawPreviewMapSidecar`, `directRawPreviewProgramSidecar`, top-level
-`directRawEncoderSidecar`, `rawPreviewFiles`, `rawPreviewMapFiles`,
-`rawPreviewProgramFiles`, and `rawEncoderFiles`,
-`wireProgramReady`, `readyForEncoder`, `rawPreviewReady`, and
-`rawEncoderReady` validation fields and will report
+encoder-input/raw-preview/raw-encoder/raw-text-candidate readiness to
+Compact-managed reference artifacts with presence, byte-length,
+non-empty, content-digest, and digest-algorithm status. It now carries
+`rawPreviewArtifact`, per-circuit `rawEncoderArtifact`,
+`rawTextCandidateArtifact`, `directWireProgram`, `directRawPreview`,
+`directRawEncoder`, `directRawTextCandidate`,
+`directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
+`directRawPreviewProgramSidecar`, `directRawEncoderSidecar`,
+`directRawTextCandidateSidecar`, `rawPreviewFiles`,
+`rawPreviewMapFiles`, `rawPreviewProgramFiles`, `rawEncoderFiles`, and
+`rawTextCandidateFiles`, `wireProgramReady`, `readyForEncoder`,
+`rawPreviewReady`, `rawEncoderReady`, and `rawTextCandidateReady`
+validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or
 `blocked-by-raw-preview-readiness` if the validated encoder input cannot
 produce preview text, or `blocked-by-raw-encoder-readiness` if preview
-rows cannot be canonicalized for the raw encoder. Proof-requiring
+rows cannot be canonicalized for the raw encoder, or
+`blocked-by-raw-text-candidate-readiness` if the encoder rows cannot be
+rendered into the deterministic text candidate. Proof-requiring
 circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,
 `zkir/<circuit>.bzkir`, and keys. Pure direct-eligible circuits use
@@ -868,8 +889,9 @@ Compact-managed reference bytes available for comparison/replay while
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
 `blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
-`blocked-by-raw-encoder-readiness`, `ready-for-runtime-comparison`, and
-`ready-for-byte-comparison`;
+`blocked-by-raw-encoder-readiness`,
+`blocked-by-raw-text-candidate-readiness`,
+`ready-for-runtime-comparison`, and `ready-for-byte-comparison`;
 missing runtime references for pure circuits block runtime comparison
 but do not make Compact-managed compilation fail. Skipped comparison
 rows now also report whether a blocked direct plan is present and expose

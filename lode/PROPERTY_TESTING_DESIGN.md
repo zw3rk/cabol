@@ -655,22 +655,34 @@ Every failing property should print enough information to reproduce it:
   `encode.assign`, and `encode.return`, plus matching
   `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars and
   manifest `directZkirRawEncoderFileStatus` rows, the
+  `contract.direct-zkir-raw-text.json` experimental raw-text candidate
+  with `rawTextCandidateValidation`, `rawTextCandidateFiles`,
+  `rawTextCandidateCircuits`, per-circuit text, line/byte counts, md5
+  digest metadata, source raw-encoder validation, and source
+  `rawEncoderProgram` rows, plus matching
+  `direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars and manifest
+  `directZkirRawTextCandidateFileStatus` rows while still keeping
+  `officialZkir: false` and `rawZkirEmitted: false`, the
   `contract.direct-zkir-comparison.json` reference-comparison handoff
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, including
   the comparison-level `directWireProgram`, `directRawPreview`,
-  `directRawEncoder`,
+  `directRawEncoder`, `directRawTextCandidate`,
   `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
   `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`,
+  `directRawTextCandidateSidecar`,
   top-level `rawPreviewFiles`, top-level `rawPreviewMapFiles`,
   top-level `rawPreviewProgramFiles`, top-level `rawEncoderFiles`,
-  `rawPreviewReady`, `rawEncoderReady`,
+  top-level `rawTextCandidateFiles`, `rawPreviewReady`,
+  `rawEncoderReady`, `rawTextCandidateReady`,
   `blocked-by-wire-validation` state when the internal
   wire program is not encoder-ready, and
   `blocked-by-raw-preview-readiness` state when the encoder input cannot
   produce deterministic preview text, and
   `blocked-by-raw-encoder-readiness` state when preview rows cannot be
   canonicalized for the raw encoder, and
+  `blocked-by-raw-text-candidate-readiness` state when encoder rows
+  cannot be rendered into the deterministic text candidate, and
   generated `compiler/`, `contract/`, `zkir/`, and `keys/` file lists
   plus `proofArtifactStatus` entries for each proof-requiring circuit.
   Artifact status rows include `present`, `byteLength`, `nonEmpty`,
