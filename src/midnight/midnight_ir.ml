@@ -1401,6 +1401,12 @@ let display_privacy_diagnostic loc op =
        "DISPLAY may not reference witness-tainted value %s under MIDNIGHT-ZKIR-V1."
        (Cabol_common.Ast_pp.show_operand op))
 
+let returning_privacy_diagnostic loc op =
+  diagnostic Error loc "MIDNIGHT-PRIVACY-003"
+    (Printf.sprintf
+       "GOBACK RETURNING may not return witness-tainted value %s under MIDNIGHT-ZKIR-V1."
+       (Cabol_common.Ast_pp.show_operand op))
+
 let goback_returning_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-GOBACK-001"
     "GOBACK RETURNING circuits must return a value on every non-rejecting path and must not mix value returns with [] exits."
@@ -1647,24 +1653,27 @@ let rec condition_is_private env declarations conditions condition =
       || condition_is_private env declarations conditions b
   | CondTrue | CondFalse -> false
 
-let private_control_ledger_diagnostic loc =
+let private_control_public_boundary_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-PRIVACY-002"
-    "Witness-tainted IF condition controls a LEDGER-STORAGE write. Move the public write outside private control flow or disclose an explicit public value."
+    "Witness-tainted control flow controls a public Midnight boundary effect. Move the public write/return outside private control flow or disclose an explicit public value."
 
-let rec statement_writes_ledger declarations = function
+let rec statement_has_public_boundary_effect declarations = function
   | Assign { target; _ } -> (
       match find_decl_by_compact declarations target.compact with
       | Some d -> d.storage = Ledger
       | None -> false)
   | MapInsert _ -> true
+  | Return _ -> true
   | If { then_body; else_body; _ } ->
-      List.exists (statement_writes_ledger declarations) then_body
-      || List.exists (statement_writes_ledger declarations) else_body
-  | Reject _ | HostCall _ | Display _ | Return _ | ExitCircuit _ -> false
+      List.exists (statement_has_public_boundary_effect declarations) then_body
+      || List.exists (statement_has_public_boundary_effect declarations) else_body
+  | Reject _ | HostCall _ | Display _ | ExitCircuit _ -> false
 
 let private_control_diagnostics declarations loc condition_private lowered =
-  if condition_private && List.exists (statement_writes_ledger declarations) lowered
-  then [ private_control_ledger_diagnostic loc ]
+  if
+    condition_private
+    && List.exists (statement_has_public_boundary_effect declarations) lowered
+  then [ private_control_public_boundary_diagnostic loc ]
   else []
 
 let integer_value_of_decl (decl : declaration) =
@@ -10706,6 +10715,11 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | GobackStmt None -> ([ ExitCircuit stmt.loc ], [])
   | GobackStmt (Some value) ->
       let value_expr = guarded_operand_expression env declarations stmt.loc value in
+      let privacy_diags =
+        if operand_is_private env declarations value then
+          [ returning_privacy_diagnostic stmt.loc value ]
+        else []
+      in
       ( value_expr.guards
         @ [
             Return
@@ -10717,7 +10731,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
           ],
         validate_operand_intrinsics stmt.loc value
         @ validate_operand_maps declarations stmt.loc value
-        @ value_expr.diagnostics )
+        @ value_expr.diagnostics @ privacy_diags )
   | StringStmt string_stmt ->
       lower_string_statement env declarations stmt.loc string_stmt
   | UnstringStmt unstring_stmt ->

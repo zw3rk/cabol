@@ -603,7 +603,9 @@ Invalid generators should deliberately produce:
   negative field indexes, or `OCCURS` data operands whose values cannot
   be represented as a finite materialized value set;
 - witness-tainted values moved to ledger state without disclosure;
-- witness-tainted `IF` or `EVALUATE` conditions that guard ledger writes;
+- witness-tainted `IF`, `EVALUATE`, or `SEARCH` conditions that guard
+  ledger writes or public `GOBACK RETURNING` results;
+- direct `GOBACK RETURNING` of witness-tainted values;
 - `DISPLAY` of witness-tainted values;
 - oversized literals and runtime inputs for fixed-width fields.
 

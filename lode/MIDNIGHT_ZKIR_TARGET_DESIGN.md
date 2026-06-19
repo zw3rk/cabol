@@ -632,11 +632,14 @@ Rules:
 - bare `GOBACK` and `GO-BACK` are accepted as legacy COBOL-style aliases
   for successful completion and lower to the same empty circuit result;
 - `GOBACK RETURNING value` lowers to a Compact circuit return whose
-  type is inferred from `value`;
+  type is inferred from `value`; this return value is public at the
+  circuit boundary, so `value` must not be witness-tainted;
 - an entry circuit that uses `GOBACK RETURNING` must return a value of
   the same Compact type, or reject, on every path. Bare `GOBACK`,
   `ACCEPT`, and `EXIT-CIRCUIT` are diagnostics in that same circuit
-  because they return `[]`.
+  because they return `[]`;
+- witness-tainted control flow must not choose between public
+  `GOBACK RETURNING` results, even when each returned operand is public.
 
 ### Intrinsics and Witness Calls
 
@@ -1172,7 +1175,9 @@ The IR validation pass must reject:
 - bare `MOVE CORRESPONDING` into `LEDGER-STORAGE`; use
   `MOVE CORRESPONDING source TO ledger-target WITH DISCLOSURE` for
   explicit public ledger writes;
-- witness-tainted control flow that guards public ledger writes;
+- direct witness-tainted `GOBACK RETURNING` values;
+- witness-tainted control flow that guards public ledger writes or
+  public circuit returns;
 - `DISPLAY` or reject reason built from private-tainted data;
 - unbounded loops;
 - loop-style `PERFORM` forms outside the supported bounded subsets:
@@ -1485,7 +1490,9 @@ Backend tests:
   materialization;
 - `GOBACK RETURNING value` sets the Compact circuit return type, while
   mixed value-return / empty-exit paths and mismatched value-return
-  types report `MIDNIGHT-GOBACK-001`;
+  types report `MIDNIGHT-GOBACK-001`; direct witness-tainted return
+  values report `MIDNIGHT-PRIVACY-003`, and witness-tainted branch
+  conditions selecting public returns report `MIDNIGHT-PRIVACY-002`;
 - `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
   Compact `if` statements;
 - statically bounded integer `PERFORM VARYING` loops unroll to checked

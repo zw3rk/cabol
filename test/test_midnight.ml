@@ -462,6 +462,68 @@ END CONTRACT GOBACK-RETURNING-TYPE-MISMATCH.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-GOBACK-001" ir.diagnostics
 
+let test_midnight_goback_returning_witness_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GOBACK-RETURNING-WITNESS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING SECRET-KEY.
+
+END CONTRACT GOBACK-RETURNING-WITNESS.
+|}
+  in
+  let program =
+    parse_source ~filename:"goback_returning_witness.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-003" ir.diagnostics
+
+let test_midnight_private_condition_goback_returning_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PRIVATE-CONDITION-GOBACK-RETURNING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PUBLIC-ONE PIC 9 VALUE 1.
+01 PUBLIC-ZERO PIC 9 VALUE 0.
+
+WITNESS-STORAGE SECTION.
+01 SECRET-FLAG PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    IF SECRET-FLAG IS EQUAL TO 1
+        GOBACK RETURNING PUBLIC-ONE
+    ELSE
+        GOBACK RETURNING PUBLIC-ZERO
+    END-IF.
+
+END CONTRACT PRIVATE-CONDITION-GOBACK-RETURNING.
+|}
+  in
+  let program =
+    parse_source ~filename:"private_condition_goback_returning.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PRIVACY-002" ir.diagnostics
+
 let test_midnight_map_lookup_lowers _ =
   let source =
     {|
@@ -11087,6 +11149,10 @@ let suite =
          >:: test_midnight_goback_returning_mixed_exit_is_diagnostic;
          "goback returning type mismatch is diagnostic"
          >:: test_midnight_goback_returning_type_mismatch_is_diagnostic;
+         "goback returning witness is diagnostic"
+         >:: test_midnight_goback_returning_witness_is_diagnostic;
+         "private condition goback returning is diagnostic"
+         >:: test_midnight_private_condition_goback_returning_is_diagnostic;
          "map lookup lowers" >:: test_midnight_map_lookup_lowers;
          "map lookup key type is diagnostic"
          >:: test_midnight_map_lookup_key_type_is_diagnostic;

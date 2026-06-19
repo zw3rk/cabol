@@ -400,7 +400,9 @@ return a value or reject on every path.
 Compact generation renders repeated local CABOL assignments as SSA-style
 `const` bindings because Compact locals are immutable. Privacy-flow
 checks cover missing ledger disclosure, witness-tainted `DISPLAY`, and
-witness-tainted `IF` conditions that control public ledger writes.
+witness-tainted `IF` / `EVALUATE` / `SEARCH` conditions that control
+public ledger writes or public circuit returns. Direct witness-tainted
+`GOBACK RETURNING` values report `MIDNIGHT-PRIVACY-003`.
 The Midnight lowerer rejects the older sketch form
 `CALL "PERSISTENT-HASH"` for deterministic hashing, and the parser /
 target design reject `DISCLOSE target FROM source` for disclosure moves.
