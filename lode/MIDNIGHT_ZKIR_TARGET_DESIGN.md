@@ -1747,24 +1747,23 @@ The toolchain state must distinguish
 `not-requested`, `skipped-env`, `skipped-ir-errors`, `missing`,
 `success`, and `failed` so downstream tools can tell the difference
 between a source/lowering problem, an optional-tooling skip, and a real
-Compact compiler failure. For artifact-verified successful runs, the
-toolchain state also records best-effort `versionProbes` for the
-Compact compiler, language, ledger, and runtime versions. CABOL queries
-`compact` style commands with `compact compile --version`,
+Compact compiler failure. Before invoking the selected main tool command,
+CABOL records best-effort `versionProbes` for the Compact compiler,
+language, ledger, and runtime versions. CABOL queries `compact` style
+commands with `compact compile --version`,
 `compact compile --language-version`, `compact compile --ledger-version`,
 and `compact compile --runtime-version`; it queries `compactc` style
 commands with `compactc --version`, `compactc --language-version`,
 `compactc --ledger-version`, and `compactc --runtime-version`. These
 probes are reproducibility metadata for the Compact-managed handoff. A
 probe result of `unavailable` does not by itself fail compilation.
-Nonzero `compact compile` and direct `compactc` invocations still attach
-the same best-effort `versionProbes` to the failed toolchain manifest
-when the selected tool can answer the probe commands; the main failure
-status remains `failed`.
 However, a successful `languageVersion` probe below CABOL's generated
-Compact requirement, currently `pragma language_version >= 0.23`, must
-fail the managed handoff even if the process returned exit code 0 and
-all managed files are present.
+Compact requirement, currently `pragma language_version >= 0.23`, fails
+the managed handoff before `compact compile` or direct `compactc`
+invocation. Nonzero main tool invocations still attach the same
+best-effort `versionProbes` to the failed toolchain manifest when the
+selected tool can answer the probe commands; the main failure status
+remains `failed`.
 The main artifact manifest and proof artifact index expose the same
 contract in a `compactSource` object with the `contract.compact` path,
 rendered pragma, source pragma requirement, and normalized

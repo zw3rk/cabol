@@ -657,24 +657,25 @@ Toolchain invocation can now use explicit backend parameters for tests/embedding
 `CABOL_MIDNIGHT_COMPACT` for a `compact compile` style command,
 `CABOL_MIDNIGHT_COMPACTC` for a `compactc` style command, or automatic
 `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT` still skips invocation
-before command discovery. After a successful artifact-verified run,
-the toolchain manifest records best-effort `versionProbes` for the
-Compact compiler/language/ledger/runtime version contract: `compact`
-commands are queried with `compact compile --version`,
+before command discovery. Before invoking the selected main tool command,
+CABOL records best-effort `versionProbes` for the Compact
+compiler/language/ledger/runtime version contract: `compact` commands are
+queried with `compact compile --version`,
 `compact compile --language-version`, `compact compile --ledger-version`,
 and `compact compile --runtime-version`, while `compactc` commands are
 queried with `compactc --version`, `compactc --language-version`,
 `compactc --ledger-version`, and `compactc --runtime-version`. Probe
 failures are recorded as
 `unavailable` metadata instead of turning an otherwise valid artifact
-generation into a CABOL failure. Nonzero `compact compile` and
-`compactc` invocations also carry the same best-effort version probes in
-their failed toolchain manifests, so stale compiler or language support
-remains visible even when artifact generation itself failed. A
-successful language-version probe below CABOL's generated Compact
-requirement, currently `pragma language_version >= 0.23`, is a
-managed-handoff failure because the toolchain cannot be trusted to
-compile the generated source surface.
+generation into a CABOL failure. A successful language-version probe
+below CABOL's generated Compact requirement, currently
+`pragma language_version >= 0.23`, fails the managed handoff before
+`compact compile` or `compactc` runs because the toolchain cannot be
+trusted to compile the generated source surface. Nonzero main
+`compact compile` and `compactc` invocations also carry the same
+best-effort version probes in their failed toolchain manifests, so stale
+compiler or language support remains visible when artifact generation
+itself failed.
 The main artifact manifest and proof artifact index also expose this
 source contract as structured `compactSource` metadata, including the
 `contract.compact` path, rendered language pragma, pragma requirement

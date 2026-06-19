@@ -1072,8 +1072,25 @@ let compact_language_compatibility_problem version_probes =
                reported Compact_gen.language_version_requirement)
       | _ -> None)
 
-let successful_toolchain_report ~tool ~tool_exe ~command ~output_dir ~exit_code
-    ~proof_circuits ~contract_info_names ~success_message
+let failed_toolchain_report ~tool ~command ?exit_code ~output_dir
+    ?version_probes message =
+  let generated =
+    generated_artifacts output_dir |> generated_artifacts_to_yojson
+  in
+  toolchain_report ~status:"failed" ~tool ~command ?exit_code ~generated
+    ?version_probes message
+    ~diagnostic:(toolchain_failure_diagnostic message)
+
+let preflight_toolchain_report ~tool ~command ~output_dir ~version_probes =
+  match compact_language_compatibility_problem version_probes with
+  | None -> None
+  | Some message ->
+      Some
+        (failed_toolchain_report ~tool ~command ~output_dir ~version_probes
+           message)
+
+let successful_toolchain_report ~tool ~command ~output_dir ~exit_code
+    ~proof_circuits ~contract_info_names ~version_probes ~success_message
     ~success_diagnostic =
   let artifacts = generated_artifacts output_dir in
   let generated = generated_artifacts_to_yojson artifacts in
@@ -1084,7 +1101,6 @@ let successful_toolchain_report ~tool ~tool_exe ~command ~output_dir ~exit_code
   in
   match missing with
   | [] ->
-      let version_probes = toolchain_version_probes_json ~tool tool_exe in
       (match compact_language_compatibility_problem version_probes with
       | None ->
           toolchain_report ~status:"success" ~tool ~command ~exit_code
@@ -1101,7 +1117,8 @@ let successful_toolchain_report ~tool ~tool_exe ~command ~output_dir ~exit_code
           tool (String.concat " and " missing)
       in
       toolchain_report ~status:"failed" ~tool ~command ~exit_code ~generated
-        message ~diagnostic:(toolchain_failure_diagnostic message)
+        ~version_probes message
+        ~diagnostic:(toolchain_failure_diagnostic message)
 
 let compact_success_message ~tool_name ~requires_proof_artifacts =
   if requires_proof_artifacts then
@@ -1119,26 +1136,30 @@ let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits
     Printf.sprintf "%s compile %s %s" (Filename.quote exe)
       (Filename.quote compact_file) (Filename.quote output_dir)
   in
-  let rc = Sys.command cmd in
-  if rc = 0 then
-    let requires_proof_artifacts = proof_circuits <> [] in
-    let message =
-      compact_success_message ~tool_name:"compact compile"
-        ~requires_proof_artifacts
-    in
-    successful_toolchain_report ~tool:"compact" ~tool_exe:exe ~command:cmd
-      ~output_dir ~exit_code:rc ~proof_circuits ~contract_info_names
-      ~success_message:message
-      ~success_diagnostic:compact_success_diagnostic
-  else
-    let message = Printf.sprintf "compact compile failed with exit code %d." rc in
-    let generated =
-      generated_artifacts output_dir |> generated_artifacts_to_yojson
-    in
-    let version_probes = toolchain_version_probes_json ~tool:"compact" exe in
-    toolchain_report ~status:"failed" ~tool:"compact" ~command:cmd
-      ~exit_code:rc ~generated ~version_probes message
-      ~diagnostic:(toolchain_failure_diagnostic message)
+  let version_probes = toolchain_version_probes_json ~tool:"compact" exe in
+  match
+    preflight_toolchain_report ~tool:"compact" ~command:cmd ~output_dir
+      ~version_probes
+  with
+  | Some report -> report
+  | None ->
+      let rc = Sys.command cmd in
+      if rc = 0 then
+        let requires_proof_artifacts = proof_circuits <> [] in
+        let message =
+          compact_success_message ~tool_name:"compact compile"
+            ~requires_proof_artifacts
+        in
+        successful_toolchain_report ~tool:"compact" ~command:cmd ~output_dir
+          ~exit_code:rc ~proof_circuits ~contract_info_names ~version_probes
+          ~success_message:message
+          ~success_diagnostic:compact_success_diagnostic
+      else
+        let message =
+          Printf.sprintf "compact compile failed with exit code %d." rc
+        in
+        failed_toolchain_report ~tool:"compact" ~command:cmd ~exit_code:rc
+          ~output_dir ~version_probes message
 
 let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits
     ~contract_info_names =
@@ -1146,25 +1167,28 @@ let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits
     Printf.sprintf "%s %s %s" (Filename.quote exe)
       (Filename.quote compact_file) (Filename.quote output_dir)
   in
-  let rc = Sys.command cmd in
-  if rc = 0 then
-    let requires_proof_artifacts = proof_circuits <> [] in
-    let message =
-      compact_success_message ~tool_name:"compactc" ~requires_proof_artifacts
-    in
-    successful_toolchain_report ~tool:"compactc" ~tool_exe:exe ~command:cmd
-      ~output_dir ~exit_code:rc ~proof_circuits ~contract_info_names
-      ~success_message:message
-      ~success_diagnostic:compactc_success_diagnostic
-  else
-    let message = Printf.sprintf "compactc failed with exit code %d." rc in
-    let generated =
-      generated_artifacts output_dir |> generated_artifacts_to_yojson
-    in
-    let version_probes = toolchain_version_probes_json ~tool:"compactc" exe in
-    toolchain_report ~status:"failed" ~tool:"compactc" ~command:cmd
-      ~exit_code:rc ~generated ~version_probes message
-      ~diagnostic:(toolchain_failure_diagnostic message)
+  let version_probes = toolchain_version_probes_json ~tool:"compactc" exe in
+  match
+    preflight_toolchain_report ~tool:"compactc" ~command:cmd ~output_dir
+      ~version_probes
+  with
+  | Some report -> report
+  | None ->
+      let rc = Sys.command cmd in
+      if rc = 0 then
+        let requires_proof_artifacts = proof_circuits <> [] in
+        let message =
+          compact_success_message ~tool_name:"compactc"
+            ~requires_proof_artifacts
+        in
+        successful_toolchain_report ~tool:"compactc" ~command:cmd ~output_dir
+          ~exit_code:rc ~proof_circuits ~contract_info_names ~version_probes
+          ~success_message:message
+          ~success_diagnostic:compactc_success_diagnostic
+      else
+        let message = Printf.sprintf "compactc failed with exit code %d." rc in
+        failed_toolchain_report ~tool:"compactc" ~command:cmd ~exit_code:rc
+          ~output_dir ~version_probes message
 
 let selected_toolchain_command ~compact_tool ~compactc_tool =
   match normalized_command_opt compact_tool with

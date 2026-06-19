@@ -5011,6 +5011,7 @@ if [ "$1" != "compile" ]; then
 fi
 out="$3"
 mkdir -p "$out/compiler" "$out/contract"
+printf 'main compile was invoked\n' > "$out/tool-main-invoked"
 cat > "$out/compiler/contract-info.json" <<'JSON'
 {
   "circuits": ["commit"],
@@ -5042,8 +5043,10 @@ exit 0
   assert_contains "manifest explains stale language version"
     "language version 0.22.0 is lower than CABOL's generated Compact language requirement >= 0.23.0"
     manifest;
-  assert_contains "manifest still records generated contract artifact"
-    {|"contract/index.js"|} manifest
+  assert_not_contains "preflight failure does not record managed contract artifact"
+    {|"contract/index.js"|} manifest;
+  assert_bool "preflight failure should not invoke compact compile"
+    (not (Sys.file_exists (Filename.concat out_dir "tool-main-invoked")))
 
 let test_midnight_compact_toolchain_failure_records_version_probes _ =
   let program = parse_pure_hash_commitment () in
@@ -5174,6 +5177,78 @@ exit 0
     {|"value": "ledger-8.0.0"|} manifest;
   assert_contains "manifest records compactc runtime version"
     {|"value": "0.15.0"|} manifest
+
+let test_midnight_compactc_toolchain_rejects_stale_language_version _ =
+  let program = parse_pure_hash_commitment () in
+  let root = make_temp_dir "cabol_midnight_toolchain_compactc_stale_language" in
+  let tool = Filename.concat root "fake-compactc" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '0.30.0\n'
+  exit 0
+fi
+if [ "$1" = "--language-version" ]; then
+  printf '0.22.0\n'
+  exit 0
+fi
+if [ "$1" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
+if [ "$#" -ne 2 ]; then
+  exit 17
+fi
+out="$2"
+mkdir -p "$out/compiler" "$out/contract"
+printf 'main compile was invoked\n' > "$out/tool-main-invoked"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["commit"],
+  "witnesses": [],
+  "ledger": []
+}
+JSON
+printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compactc_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "stale compactc language should fail before invocation"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-FAILED" result.diagnostics;
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records compactc stale language failure"
+    {|"status": "failed"|} manifest;
+  assert_contains "manifest records compactc tool"
+    {|"tool": "compactc"|} manifest;
+  assert_contains "manifest records compactc stale compiler version"
+    {|"value": "0.30.0"|} manifest;
+  assert_contains "manifest records compactc stale language version"
+    {|"value": "0.22.0"|} manifest;
+  assert_contains "manifest explains compactc stale language version"
+    "language version 0.22.0 is lower than CABOL's generated Compact language requirement >= 0.23.0"
+    manifest;
+  assert_not_contains
+    "compactc preflight failure does not record managed contract artifact"
+    {|"contract/index.js"|} manifest;
+  assert_bool "compactc preflight failure should not invoke tool"
+    (not (Sys.file_exists (Filename.concat out_dir "tool-main-invoked")))
 
 let test_midnight_compactc_toolchain_failure_records_version_probes _ =
   let program = parse_pure_hash_commitment () in
@@ -17287,6 +17362,8 @@ let suite =
          >:: test_midnight_compact_toolchain_failure_records_version_probes;
          "compactc toolchain records version probes"
          >:: test_midnight_compactc_toolchain_records_version_probes;
+         "compactc toolchain rejects stale language version"
+         >:: test_midnight_compactc_toolchain_rejects_stale_language_version;
          "compactc toolchain failure records version probes"
          >:: test_midnight_compactc_toolchain_failure_records_version_probes;
          "pure compact toolchain records runtime reference"
