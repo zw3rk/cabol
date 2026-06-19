@@ -2134,21 +2134,14 @@ let static_statement_effect conditions declarations bindings stmt =
             (dest :: extra_dests)
       | _ ->
           StaticDiagnostics
-            [
-              perform_static_until_diagnostic stmt.loc
-                "COMPUTE SIZE ERROR handlers are not statically interpretable";
-            ])
+            [ arithmetic_size_handler_diagnostic stmt.loc "COMPUTE" ])
   | AddStmt { source; dest; on_size_error; not_on_size_error; _ } -> (
       match (on_size_error, not_on_size_error) with
       | None, None ->
           static_arithmetic_update_effect declarations stmt.loc bindings `Add source
             dest
       | _ ->
-          StaticDiagnostics
-            [
-              perform_static_until_diagnostic stmt.loc
-                "ADD SIZE ERROR handlers are not statically interpretable";
-            ])
+          StaticDiagnostics [ arithmetic_size_handler_diagnostic stmt.loc "ADD" ])
   | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } -> (
       match (on_size_error, not_on_size_error) with
       | None, None ->
@@ -2156,10 +2149,7 @@ let static_statement_effect conditions declarations bindings stmt =
             source dest
       | _ ->
           StaticDiagnostics
-            [
-              perform_static_until_diagnostic stmt.loc
-                "SUBTRACT SIZE ERROR handlers are not statically interpretable";
-            ])
+            [ arithmetic_size_handler_diagnostic stmt.loc "SUBTRACT" ])
   | _ ->
       StaticDiagnostics
         [
@@ -5844,6 +5834,21 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
           conditions stmt.loc active id bool_val
       in
       dynamic_loop_body_result stmts diags active
+  | ComputeStmt { on_size_error; not_on_size_error; _ }
+    when on_size_error <> None || not_on_size_error <> None ->
+      dynamic_loop_body_result []
+        [ arithmetic_size_handler_diagnostic stmt.loc "COMPUTE" ]
+        active
+  | AddStmt { on_size_error; not_on_size_error; _ }
+    when on_size_error <> None || not_on_size_error <> None ->
+      dynamic_loop_body_result []
+        [ arithmetic_size_handler_diagnostic stmt.loc "ADD" ]
+        active
+  | SubtractStmt { on_size_error; not_on_size_error; _ }
+    when on_size_error <> None || not_on_size_error <> None ->
+      dynamic_loop_body_result []
+        [ arithmetic_size_handler_diagnostic stmt.loc "SUBTRACT" ]
+        active
   | AddStmt { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
       let stmts, diags =
         lower_dynamic_loop_arithmetic_statement loop_diagnostic env

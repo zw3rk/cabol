@@ -1248,7 +1248,8 @@ The IR validation pass must reject:
   `NOT ON SIZE ERROR` handler clauses under `MIDNIGHT-ZKIR-V1`; use
   handler-free arithmetic plus explicit conditions and
   `REJECT-TRANSACTION CODE`. The diagnostic code is
-  `MIDNIGHT-ARITH-001`.
+  `MIDNIGHT-ARITH-001`, including when the handler-bearing arithmetic
+  appears inside a static or bounded dynamic `PERFORM` loop body.
 
 ## Artifacts
 

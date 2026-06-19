@@ -1625,6 +1625,71 @@ END CONTRACT ARITHMETIC-SIZE-HANDLER.
               ir.diagnostics)))
     cases
 
+let test_midnight_dynamic_loop_arithmetic_size_handlers_are_diagnostic _ =
+  let cases =
+    [
+      ( "dynamic_compute_size_error.cabol",
+        "COMPUTE NEXT-COUNT = NEXT-COUNT + 1\n\
+        \            ON SIZE ERROR\n\
+        \                MOVE 0 TO NEXT-COUNT\n\
+        \            END-COMPUTE" );
+      ( "dynamic_add_size_error.cabol",
+        "ADD 1 TO NEXT-COUNT\n\
+        \            ON SIZE ERROR\n\
+        \                MOVE 0 TO NEXT-COUNT\n\
+        \            END-ADD" );
+      ( "dynamic_subtract_size_error.cabol",
+        "SUBTRACT 1 FROM NEXT-COUNT\n\
+        \            NOT ON SIZE ERROR\n\
+        \                MOVE NEXT-COUNT TO NEXT-COUNT\n\
+        \            END-SUBTRACT" );
+    ]
+  in
+  List.iter
+    (fun (filename, arithmetic_stmt) ->
+      let source =
+        Printf.sprintf
+          {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DYNAMIC-ARITHMETIC-SIZE-HANDLER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 NEXT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 COUNTER-INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT BUMP USING LIMIT.
+    PERFORM UNTIL I > LIMIT
+        %s
+        ADD 1 TO I
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT DYNAMIC-ARITHMETIC-SIZE-HANDLER.
+|}
+          arithmetic_stmt
+      in
+      let program = parse_source ~filename source in
+      let ir = Cabol_midnight.Midnight_ir.lower_program program in
+      assert_has_diagnostic "MIDNIGHT-ARITH-001" ir.diagnostics;
+      assert_bool
+        (filename ^ " should not use generic dynamic loop diagnostic")
+        (not
+           (List.exists
+              (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) ->
+                diag.code = "MIDNIGHT-PERFORM-006")
+              ir.diagnostics)))
+    cases
+
 let test_midnight_add_to_ledger_requires_disclosure _ =
   let source =
     {|
@@ -11574,6 +11639,8 @@ let suite =
          >:: test_midnight_add_subtract_then_disclose_lowers;
          "arithmetic size error handlers are diagnostic"
          >:: test_midnight_arithmetic_size_error_handlers_are_diagnostic;
+         "dynamic loop arithmetic size error handlers are diagnostic"
+         >:: test_midnight_dynamic_loop_arithmetic_size_handlers_are_diagnostic;
          "add to ledger requires disclosure"
          >:: test_midnight_add_to_ledger_requires_disclosure;
          "set then disclose lowers"

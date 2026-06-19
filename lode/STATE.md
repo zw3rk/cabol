@@ -442,8 +442,9 @@ Cardano V3 script context rather than Midnight entry-point circuits.
 Handler-free `COMPUTE`, `ADD`, and `SUBTRACT` lower under
 `MIDNIGHT-ZKIR-V1`; the scoped COBOL `ON SIZE ERROR` /
 `NOT ON SIZE ERROR` forms are not part of the current Midnight arithmetic
-subset and report `MIDNIGHT-ARITH-001` instead of falling through to a
-generic lowerer diagnostic.
+subset and report `MIDNIGHT-ARITH-001`, including inside statically
+planned and bounded dynamic loop bodies, instead of falling through to a
+generic lowerer or `PERFORM` body diagnostic.
 Fixed-width handling treats overwide inputs as local
 compile/input/proof-setup errors, not classic COBOL truncation and not
 on-chain verifier rejections; an overwide `PIC X(64)` entry-point
