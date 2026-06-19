@@ -842,6 +842,7 @@ future raw encoder: hash type arguments and argument/input wires,
 reference source wires, assignment target/type metadata, return
 expression/type metadata, literal/operator payloads, slice bounds,
 branch operation IDs, data-constr call payloads, map-lookup payloads,
+indexed receiver/index payloads,
 host-call targets/arguments/returns, map-insert key/value/disclosure
 metadata, and common expression/value dependency wire IDs.
 The handoff still does not re-embed the original `sourceInstruction`
@@ -984,8 +985,8 @@ Regression coverage now drives the non-hash pure expression opcode
 families supported by this path -- bounded byte slices,
 `Bytes[...]` concatenation, finite conditionals, unary boolean
 negation, binary operators, map lookups, `.length` property reads,
-`.includes(...)` method calls, and deterministic `data_constr_*` calls
--- through wire-program validation,
+`.includes(...)` method calls, indexed `receiver[index]` reads, and
+deterministic `data_constr_*` calls -- through wire-program validation,
 encoder-input payload validation, raw preview, raw encoder, raw text
 candidate sidecars, and the final raw-artifact sidecar. Source-level
 pure `IF` branches now also run through the final raw-artifact sidecar

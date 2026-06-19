@@ -348,6 +348,30 @@ let find_matching_paren text open_idx =
     loop open_idx 0 false false
   else None
 
+let find_matching_bracket text open_idx =
+  let len = String.length text in
+  let rec loop i depth in_string escaped =
+    if i >= len then None
+    else
+      let ch = text.[i] in
+      if in_string then
+        if escaped then loop (i + 1) depth true false
+        else if ch = '\\' then loop (i + 1) depth true true
+        else if ch = '"' then loop (i + 1) depth false false
+        else loop (i + 1) depth true false
+      else
+        match ch with
+        | '"' -> loop (i + 1) depth true false
+        | '[' -> loop (i + 1) (depth + 1) false false
+        | ']' ->
+            let depth = depth - 1 in
+            if depth = 0 then Some i else loop (i + 1) depth false false
+        | _ -> loop (i + 1) depth false false
+  in
+  if open_idx < len && text.[open_idx] = '[' then
+    loop open_idx 0 false false
+  else None
+
 let rec strip_balanced_outer_parens text =
   let text = trim text in
   match strip_wrapping '(' ')' text with
@@ -433,11 +457,87 @@ let parse_includes_call compact =
       else None
   | _ -> None
 
+let parse_index_access compact =
+  let compact = strip_balanced_outer_parens compact in
+  let len = String.length compact in
+  if len < 3 || compact.[len - 1] <> ']' then None
+  else
+    let rec loop i in_string escaped paren_depth angle_depth =
+      if i >= len - 1 then None
+      else
+        let ch = compact.[i] in
+        if in_string then
+          if escaped then
+            loop (i + 1) true false paren_depth angle_depth
+          else if ch = '\\' then
+            loop (i + 1) true true paren_depth angle_depth
+          else if ch = '"' then
+            loop (i + 1) false false paren_depth angle_depth
+          else loop (i + 1) true false paren_depth angle_depth
+        else
+          match ch with
+          | '"' -> loop (i + 1) true false paren_depth angle_depth
+          | '(' ->
+              loop (i + 1) false false (paren_depth + 1) angle_depth
+          | ')' ->
+              loop (i + 1) false false
+                (max 0 (paren_depth - 1))
+                angle_depth
+          | '<' when paren_depth = 0 ->
+              loop (i + 1) false false paren_depth (angle_depth + 1)
+          | '>' when paren_depth = 0 ->
+              loop (i + 1) false false paren_depth
+                (max 0 (angle_depth - 1))
+          | '[' when paren_depth = 0 && angle_depth = 0 -> (
+              match find_matching_bracket compact i with
+              | Some close_idx when close_idx = len - 1 ->
+                  let receiver = String.sub compact 0 i |> trim in
+                  let index =
+                    String.sub compact (i + 1) (len - i - 2) |> trim
+                  in
+                  if receiver = "" || index = "" || receiver = "Bytes" then
+                    None
+                  else Some (receiver, index)
+              | Some close_idx ->
+                  loop (close_idx + 1) false false paren_depth angle_depth
+              | None -> None)
+          | _ -> loop (i + 1) false false paren_depth angle_depth
+    in
+    loop 0 false false 0 0
+
 let map_lookup_result_type ir receiver =
   match find_decl_by_compact ir receiver with
   | Some { map_of = Some map_decl; _ } ->
       compact_type_of_map_type map_decl.value_type
   | _ -> "Field"
+
+let vector_element_type compact_type =
+  let prefix = "Vector<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact_type > prefix_len
+    && String.sub compact_type 0 prefix_len = prefix
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    Some
+      (String.sub compact_type prefix_len
+         (String.length compact_type - prefix_len - 1)
+      |> trim)
+  else None
+
+let rec index_access_result_type ir receiver =
+  let receiver_type =
+    match find_decl_by_compact ir receiver with
+    | Some decl -> decl.value_type.compact_type
+    | None -> (
+        match parse_index_access receiver with
+        | Some (nested_receiver, _nested_index) ->
+            index_access_result_type ir nested_receiver
+        | None -> "Field")
+  in
+  match vector_element_type receiver_type with
+  | Some element_type -> element_type
+  | None -> "Field"
 
 let parse_slice compact =
   let compact = trim compact in
@@ -700,13 +800,26 @@ let rec expression_type ir expr =
                           |> function
                           | Some width -> Printf.sprintf "Bytes<%d>" width
                           | None -> "Field")
-                      | None
-                        when String.length compact > 0 && compact.[0] = '"' ->
-                          "Bytes<32>"
                       | None -> (
-                          match int_of_string_opt compact with
+                          match parse_top_level_binary compact with
+                          | Some (_left, op, _right)
+                            when List.mem op
+                                   [ "||"; "&&"; "=="; "!="; ">="; "<="; "<"; ">" ]
+                            ->
+                              "Boolean"
                           | Some _ -> "Uint<64>"
-                          | None -> "Field")))))))))))
+                          | None -> (
+                              match parse_index_access compact with
+                              | Some (receiver, _index) ->
+                                  index_access_result_type ir receiver
+                              | None
+                                when String.length compact > 0
+                                     && compact.[0] = '"' ->
+                                  "Bytes<32>"
+                              | None -> (
+                                  match int_of_string_opt compact with
+                                  | Some _ -> "Uint<64>"
+                                  | None -> "Field")))))))))))))
 
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
@@ -754,6 +867,7 @@ let expression_emitter_kind ctx expr =
   else if Option.is_some (parse_slice compact) then ("slice", [])
   else if Option.is_some (parse_bytes_concat compact) then ("bytes-concat", [])
   else if Option.is_some (parse_top_level_binary compact) then ("binary-op", [])
+  else if Option.is_some (parse_index_access compact) then ("index-access", [])
   else
     match compact with
     | "true" | "false" -> ("boolean-literal", [])
@@ -1027,6 +1141,43 @@ let rec expression_node_json ctx expr =
                                                           right_expr );
                                                     ]
                                               | None -> (
+                                                  match parse_index_access compact with
+                                                  | Some (receiver, index) ->
+                                                      let receiver_expr =
+                                                        compact_expr receiver
+                                                      in
+                                                      let index_expr =
+                                                        compact_expr index
+                                                      in
+                                                      let receiver_id =
+                                                        expression_id ctx
+                                                          receiver_expr
+                                                      in
+                                                      let index_id =
+                                                        expression_id ctx
+                                                          index_expr
+                                                      in
+                                                      `Assoc
+                                                        [
+                                                          ( "kind",
+                                                            `String
+                                                              "index-access" );
+                                                          ( "resultType",
+                                                            `String
+                                                              (expression_type
+                                                                 ctx.ir expr) );
+                                                          ( "receiverExpressionId",
+                                                            `String receiver_id );
+                                                          ( "indexExpressionId",
+                                                            `String index_id );
+                                                          ( "receiver",
+                                                            expression_json ctx
+                                                              receiver_expr );
+                                                          ( "index",
+                                                            expression_json ctx
+                                                              index_expr );
+                                                        ]
+                                                  | None -> (
                                                   match compact with
                                                   | "true" | "false" ->
                                                       `Assoc
@@ -1084,73 +1235,54 @@ let rec expression_node_json ctx expr =
                                                                   (expression_type
                                                                      ctx.ir expr)
                                                               );
-                                                            ])))))))))))))
+                                                            ]))))))))))))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
+  let child_id compact = expression_id ctx { source = compact; compact } in
   let child_ids =
     match parse_persistent_hash expr.compact with
     | Some (_type_args, args) ->
-        args
-        |> List.map (fun arg -> { source = arg; compact = arg })
-        |> List.map (expression_id ctx)
+        List.map child_id args
     | None -> (
         match parse_map_lookup expr.compact with
-        | Some (receiver, key) ->
-            [
-              expression_id ctx { source = receiver; compact = receiver };
-              expression_id ctx { source = key; compact = key };
-            ]
+        | Some (receiver, key) -> [ child_id receiver; child_id key ]
         | None -> (
-        match parse_length_property expr.compact with
-        | Some receiver ->
-            [ expression_id ctx { source = receiver; compact = receiver } ]
-        | None -> (
-        match parse_includes_call expr.compact with
-        | Some (receiver, needle) ->
-            [
-              expression_id ctx { source = receiver; compact = receiver };
-              expression_id ctx { source = needle; compact = needle };
-            ]
-        | None -> (
-        match parse_data_constr_call expr.compact with
-        | Some (_name, _result_type, args) ->
-            args
-            |> List.map (fun arg -> { source = arg; compact = arg })
-            |> List.map (expression_id ctx)
-        | None -> (
-        match parse_unary_not expr.compact with
-        | Some operand ->
-            [ expression_id ctx { source = operand; compact = operand } ]
-        | None -> (
-        match parse_conditional expr.compact with
-        | Some (condition, then_branch, else_branch) ->
-            [
-              expression_id ctx { source = condition; compact = condition };
-              expression_id ctx { source = then_branch; compact = then_branch };
-              expression_id ctx { source = else_branch; compact = else_branch };
-            ]
-        | None -> (
-        match parse_slice expr.compact with
-        | Some (_width, source, _offset) ->
-            [ expression_id ctx { source; compact = source } ]
-        | None -> (
-            match parse_bytes_concat expr.compact with
-            | Some components ->
-                components
-                |> List.map (fun compact -> { source = compact; compact })
-                |> List.map (expression_id ctx)
+            match parse_length_property expr.compact with
+            | Some receiver -> [ child_id receiver ]
             | None -> (
-                match parse_top_level_binary expr.compact with
-                | Some (left, _op, right) ->
-                    [
-                      expression_id ctx { source = left; compact = left };
-                      expression_id ctx { source = right; compact = right };
-                    ]
-                | None -> []))))))
-        )
-        )
-        )
+                match parse_includes_call expr.compact with
+                | Some (receiver, needle) -> [ child_id receiver; child_id needle ]
+                | None -> (
+                    match parse_data_constr_call expr.compact with
+                    | Some (_name, _result_type, args) -> List.map child_id args
+                    | None -> (
+                        match parse_unary_not expr.compact with
+                        | Some operand -> [ child_id operand ]
+                        | None -> (
+                            match parse_conditional expr.compact with
+                            | Some (condition, then_branch, else_branch) ->
+                                [
+                                  child_id condition;
+                                  child_id then_branch;
+                                  child_id else_branch;
+                                ]
+                            | None -> (
+                                match parse_slice expr.compact with
+                                | Some (_width, source, _offset) ->
+                                    [ child_id source ]
+                                | None -> (
+                                    match parse_bytes_concat expr.compact with
+                                    | Some components -> List.map child_id components
+                                    | None -> (
+                                        match parse_top_level_binary expr.compact with
+                                        | Some (left, _op, right) ->
+                                            [ child_id left; child_id right ]
+                                        | None -> (
+                                            match parse_index_access expr.compact with
+                                            | Some (receiver, index) ->
+                                                [ child_id receiver; child_id index ]
+                                            | None -> []))))))))))
   in
   `Assoc
     [

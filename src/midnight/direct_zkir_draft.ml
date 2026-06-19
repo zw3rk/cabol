@@ -143,6 +143,7 @@ let opcode_for_expression_kind = function
   | "map-lookup" -> "draft.expr.map-lookup"
   | "length-property" -> "draft.expr.length-property"
   | "includes-call" -> "draft.expr.includes-call"
+  | "index-access" -> "draft.expr.index-access"
   | "data-constr-call" -> "draft.expr.data-constr-call"
   | "unary-op" -> "draft.expr.unary-op"
   | "conditional" -> "draft.expr.conditional"
@@ -312,6 +313,12 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         @ opt_string_field "needleExpressionId"
             (node_string "needleExpressionId")
         @ opt_string_field "needleInputWireId" second_child_wire
+    | "index-access" ->
+        opt_string_field "receiverExpressionId"
+          (node_string "receiverExpressionId")
+        @ opt_string_field "receiverInputWireId" first_child_wire
+        @ opt_string_field "indexExpressionId" (node_string "indexExpressionId")
+        @ opt_string_field "indexInputWireId" second_child_wire
     | "bytes-concat" ->
         opt_json_field "componentExpressionIds"
           (node_json "componentExpressionIds")

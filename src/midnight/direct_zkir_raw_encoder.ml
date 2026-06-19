@@ -54,6 +54,7 @@ let supported_preview_opcode = function
   | "expr.map-lookup"
   | "expr.length-property"
   | "expr.includes-call"
+  | "expr.index-access"
   | "expr.data-constr-call"
   | "expr.unary-op"
   | "expr.conditional"

@@ -699,8 +699,9 @@ Every failing property should print enough information to reproduce it:
   `rawEncoderCircuits`, and per-circuit `rawEncoderProgram` rows whose
   canonical opcodes include `encode.expr.persistent-hash`,
   `encode.expr.length-property`, `encode.expr.includes-call`,
-  `encode.assign`, and `encode.return`, plus skipped-row
-  `blockedRawEncoder` diagnostics marked `blockedForRawEncoder: true`
+  `encode.expr.index-access`, `encode.assign`, and `encode.return`,
+  plus skipped-row `blockedRawEncoder` diagnostics marked
+  `blockedForRawEncoder: true`
   when a blocked raw preview can be encoded without sidecar emission, plus matching
   `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars and
   manifest `directZkirRawEncoderFileStatus` rows, the

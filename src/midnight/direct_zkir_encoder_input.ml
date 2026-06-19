@@ -90,6 +90,13 @@ let required_payload_fields = function
         "needleExpressionId";
         "needleInputWireId";
       ]
+  | "wire.expr.index-access" ->
+      [
+        "receiverExpressionId";
+        "receiverInputWireId";
+        "indexExpressionId";
+        "indexInputWireId";
+      ]
   | "wire.expr.data-constr-call" ->
       [ "functionName"; "argumentExpressionIds"; "argumentExpressionInputWireIds" ]
   | "wire.expr.unary-op" ->
@@ -204,6 +211,7 @@ let supported_wire_opcode = function
   | "wire.expr.map-lookup"
   | "wire.expr.length-property"
   | "wire.expr.includes-call"
+  | "wire.expr.index-access"
   | "wire.expr.data-constr-call"
   | "wire.expr.unary-op"
   | "wire.expr.conditional"

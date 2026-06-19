@@ -1843,6 +1843,9 @@ direct plan also structures top-level Compact infix expressions emitted
 by CABOL as `binary-op` nodes for arithmetic, comparison, and boolean
 operators, with raw operator text, normalized operator kind, result
 type, left/right expression IDs, and nested left/right expression nodes.
+Pure indexed Compact reads such as `receiver[index]` are also
+structured as `index-access` nodes with result type, receiver/index
+expression IDs, and nested receiver/index expression nodes.
 
 Ineligible circuits are not raw-emitted, but they are no longer opaque.
 Each `skippedCircuits` entry carries a `blockedPlan` with the same value,
@@ -1894,8 +1897,9 @@ and normalized expression instructions for references, literals,
 fixed-width padded byte literals, typed byte concatenations, bounded
 byte slices, finite conditionals, unary boolean negation,
 deterministic `data_constr_*` helper calls, map lookups, `.length`
-property reads, `.includes(...)` method calls, binary operators, and
-`persistent-hash` expressions. Expression
+property reads, `.includes(...)` method calls, indexed
+`receiver[index]` reads, binary operators, and `persistent-hash`
+expressions. Expression
 instructions record child expression input wires, transitive value
 dependency wires, and output expression wires so a later raw emitter
 does not need to infer expression data flow from Compact text. The same
@@ -1975,8 +1979,9 @@ preserve opcode-specific fields such as `typeArguments`, hash argument
 expression and input wires, reference source wires, assignment targets
 and target types, return expression/type metadata, literal values,
 operators, slice bounds, branch operation IDs, map-lookup inputs,
-property receivers, method-call receiver/needle inputs, data-constr call
-inputs, map-insert key/value expression IDs and disclosure flags,
+property receivers, method-call receiver/needle inputs, indexed
+receiver/index inputs, data-constr call inputs, map-insert key/value
+expression IDs and disclosure flags,
 host-call targets, arguments, argument types, returning metadata, and
 common dependency/input/output wire IDs.
 It also records top-level and per-circuit `encoderInputValidation`
@@ -2070,7 +2075,8 @@ Each raw-encoder row preserves the source preview line, instruction ID,
 wire opcode, preview opcode, canonical `encoderOpcode`, input/output
 wire IDs, payload summary, and compact `encoderPayload`. The first
 canonical opcode family uses names such as `encode.expr.reference`,
-`encode.expr.persistent-hash`, `encode.assign`, and `encode.return`.
+`encode.expr.persistent-hash`, `encode.expr.index-access`,
+`encode.assign`, and `encode.return`.
 The validation object records whether the source preview was ready,
 whether the structured preview program was complete, expected and
 emitted instruction counts, row completeness, supported encoder opcodes,

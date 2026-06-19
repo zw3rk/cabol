@@ -166,6 +166,11 @@ let instruction_payload_summary instr opcode =
               (payload_scalar payload "method")
               (payload_scalar payload "needleInputWireId")
               (expression_output_wire instr payload)
+        | "wire.expr.index-access" ->
+            Printf.sprintf "%s[%s] -> %s"
+              (payload_scalar payload "receiverInputWireId")
+              (payload_scalar payload "indexInputWireId")
+              (expression_output_wire instr payload)
         | "wire.expr.data-constr-call" ->
             Printf.sprintf "%s(%s) -> %s"
               (payload_scalar payload "functionName")
@@ -260,6 +265,7 @@ let preview_opcode = function
   | "wire.expr.map-lookup" -> "expr.map-lookup"
   | "wire.expr.length-property" -> "expr.length-property"
   | "wire.expr.includes-call" -> "expr.includes-call"
+  | "wire.expr.index-access" -> "expr.index-access"
   | "wire.expr.data-constr-call" -> "expr.data-constr-call"
   | "wire.expr.unary-op" -> "expr.unary-op"
   | "wire.expr.conditional" -> "expr.conditional"

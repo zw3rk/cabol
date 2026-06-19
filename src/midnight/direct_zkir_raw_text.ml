@@ -157,6 +157,7 @@ let supported_text_opcode = function
   | "encode.expr.map-lookup"
   | "encode.expr.length-property"
   | "encode.expr.includes-call"
+  | "encode.expr.index-access"
   | "encode.expr.data-constr-call"
   | "encode.expr.unary-op"
   | "encode.expr.conditional"
