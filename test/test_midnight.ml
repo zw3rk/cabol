@@ -3762,7 +3762,7 @@ END CONTRACT STRING-RUNTIME-DELIMITER-RUNTIME-POINTER.
     "(ptr__1 + 2)"
     compact
 
-let test_midnight_string_runtime_delimiter_pointer_uninitialized_target_is_diagnostic
+let test_midnight_string_runtime_delimiter_pointer_default_target_lowers
     _ =
   let source =
     {|
@@ -3800,7 +3800,15 @@ END CONTRACT STRING-RUNTIME-DELIMITER-POINTER-UNINIT.
       source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
+  assert_bool
+    "runtime delimiter STRING POINTER should use default target bytes"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "default byte target is emitted"
+    "const joined: Bytes<5> = pad(5, \"\");" compact;
+  assert_contains "default target is used for preserved prefix"
+    "Bytes[...slice<2>(joined, 0), ...slice<2>(source_value, 0), ...slice<1>(joined, 4)]"
+    compact
 
 let test_midnight_string_runtime_delimiter_impossible_width_is_diagnostic _ =
   let source =
@@ -4182,7 +4190,7 @@ END CONTRACT STRING-POINTER-RUNTIME-PARTIAL.
   assert_contains "partial runtime pointer advances"
     "const ptr__2: Uint<64> = (ptr__1 + 2);" compact
 
-let test_midnight_string_pointer_runtime_partial_uninitialized_target_is_diagnostic _ =
+let test_midnight_string_pointer_runtime_partial_default_target_lowers _ =
   let source =
     {|
 IDENTIFICATION DIVISION.
@@ -4218,7 +4226,14 @@ END CONTRACT STRING-POINTER-RUNTIME-PARTIAL-UNINIT.
     parse_source ~filename:"string_pointer_runtime_partial_uninit.cabol" source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-STRING-003" ir.diagnostics
+  assert_bool "partial runtime STRING POINTER should use default target bytes"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "default partial target is emitted"
+    "const joined: Bytes<4> = pad(4, \"\");" compact;
+  assert_contains "default partial target participates in runtime rewrite"
+    "ptr__1 == 2 ? Bytes[...slice<1>(joined, 0), ...pad(2, \"AB\"), ...slice<1>(joined, 3)]"
+    compact
 
 let test_midnight_string_non_bytes_source_is_diagnostic _ =
   let source =
@@ -8507,7 +8522,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-STRING-RUNTIME-DELIMITER-POINTER.
     "? 5"
     compact
 
-let test_midnight_perform_varying_dynamic_string_uninitialized_target_is_diagnostic
+let test_midnight_perform_varying_dynamic_string_default_target_lowers
     _ =
   let source =
     {|
@@ -8548,15 +8563,14 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-STRING-UNINITIALIZED-TARGET.
       source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
-  let messages =
-    ir.diagnostics
-    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
-    |> String.concat "\n"
-  in
-  assert_contains "uninitialized target diagnostic explains fallback"
-    "needs a current local value before it can be conditionally updated"
-    messages
+  assert_bool "dynamic PERFORM VARYING STRING should use default target bytes"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic string default target is emitted"
+    "const joined: Bytes<5> = pad(5, \"\");" compact;
+  assert_contains "dynamic string default target is inactive fallback"
+    "const joined__1: Bytes<5> = (__perform_active_1 ? Bytes[...part_a, ...part_b] : joined);"
+    compact
 
 let test_midnight_perform_varying_dynamic_unstring_lowers _ =
   let source =
@@ -8788,7 +8802,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-ANY-ASSET.
     "INSPECT ... FOR ANY ASSET OF POLICY-ID reads Cardano txInfo.mint"
     messages
 
-let test_midnight_perform_varying_dynamic_inspect_uninitialized_counter_is_diagnostic
+let test_midnight_perform_varying_dynamic_inspect_default_counter_lowers
     _ =
   let source =
     {|
@@ -8826,15 +8840,14 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-UNINITIALIZED-COUNTER.
       source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
-  let messages =
-    ir.diagnostics
-    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
-    |> String.concat "\n"
-  in
-  assert_contains "uninitialized counter diagnostic explains fallback"
-    "INSPECT TALLYING counter CHAR-COUNT needs a current local value"
-    messages
+  assert_bool
+    "dynamic PERFORM VARYING INSPECT counter should default to zero"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "default counter is emitted"
+    "const char_count: Uint<64> = 0;" compact;
+  assert_contains "default counter is inactive fallback"
+    "const char_count__1: Uint<64> = (__perform_active_1 ?" compact
 
 let test_midnight_perform_varying_dynamic_inspect_replacing_lowers _ =
   let source =
@@ -8887,7 +8900,7 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-REPLACING.
   assert_contains "dynamic INSPECT REPLACING disclosure uses final binding"
     "out_text = disclose(text_data__512);" compact
 
-let test_midnight_perform_varying_dynamic_inspect_replacing_uninitialized_target_is_diagnostic
+let test_midnight_perform_varying_dynamic_inspect_replacing_default_target_lowers
     _ =
   let source =
     {|
@@ -8926,15 +8939,14 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-REPLACING-UNINITIALIZED.
       source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
-  let messages =
-    ir.diagnostics
-    |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
-    |> String.concat "\n"
-  in
-  assert_contains "uninitialized replacing target diagnostic explains fallback"
-    "INSPECT REPLACING target TEXT-DATA needs a current local value"
-    messages
+  assert_bool
+    "dynamic PERFORM VARYING INSPECT REPLACING should use default target bytes"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "default replacing target is emitted"
+    "const text_data: Bytes<5> = pad(5, \"\");" compact;
+  assert_contains "default replacing target is inactive fallback"
+    "const text_data__1: Bytes<5> = (__perform_active_1 ?" compact
 
 let test_midnight_perform_varying_dynamic_move_corresponding_lowers _ =
   let source =
@@ -11610,8 +11622,8 @@ let suite =
          >:: test_midnight_string_runtime_delimiter_static_pointer_lowers;
          "string runtime delimiter runtime pointer lowers"
          >:: test_midnight_string_runtime_delimiter_runtime_pointer_lowers;
-         "string runtime delimiter pointer uninitialized target is diagnostic"
-         >:: test_midnight_string_runtime_delimiter_pointer_uninitialized_target_is_diagnostic;
+         "string runtime delimiter pointer default target lowers"
+         >:: test_midnight_string_runtime_delimiter_pointer_default_target_lowers;
          "string runtime delimiter impossible width is diagnostic"
          >:: test_midnight_string_runtime_delimiter_impossible_width_is_diagnostic;
          "string pointer clause lowers"
@@ -11630,8 +11642,8 @@ let suite =
          >:: test_midnight_string_pointer_after_runtime_add_lowers_full_width;
          "string pointer runtime partial lowers"
          >:: test_midnight_string_pointer_runtime_partial_lowers;
-         "string pointer runtime partial uninitialized target is diagnostic"
-         >:: test_midnight_string_pointer_runtime_partial_uninitialized_target_is_diagnostic;
+         "string pointer runtime partial default target lowers"
+         >:: test_midnight_string_pointer_runtime_partial_default_target_lowers;
          "string non-bytes source is diagnostic"
          >:: test_midnight_string_non_bytes_source_is_diagnostic;
          "string to ledger requires disclosure"
@@ -11811,8 +11823,8 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_string_pointer_lowers;
          "perform varying dynamic string runtime delimiter pointer lowers"
          >:: test_midnight_perform_varying_dynamic_string_runtime_delimiter_pointer_lowers;
-         "perform varying dynamic string uninitialized target is diagnostic"
-         >:: test_midnight_perform_varying_dynamic_string_uninitialized_target_is_diagnostic;
+         "perform varying dynamic string default target lowers"
+         >:: test_midnight_perform_varying_dynamic_string_default_target_lowers;
          "perform varying dynamic unstring lowers"
          >:: test_midnight_perform_varying_dynamic_unstring_lowers;
          "perform varying dynamic unstring pointer lowers"
@@ -11821,12 +11833,12 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_inspect_tallying_lowers;
          "perform varying dynamic inspect any asset is diagnostic"
          >:: test_midnight_perform_varying_dynamic_inspect_any_asset_is_diagnostic;
-         "perform varying dynamic inspect uninitialized counter is diagnostic"
-         >:: test_midnight_perform_varying_dynamic_inspect_uninitialized_counter_is_diagnostic;
+         "perform varying dynamic inspect default counter lowers"
+         >:: test_midnight_perform_varying_dynamic_inspect_default_counter_lowers;
          "perform varying dynamic inspect replacing lowers"
          >:: test_midnight_perform_varying_dynamic_inspect_replacing_lowers;
-         "perform varying dynamic inspect replacing uninitialized target is diagnostic"
-         >:: test_midnight_perform_varying_dynamic_inspect_replacing_uninitialized_target_is_diagnostic;
+         "perform varying dynamic inspect replacing default target lowers"
+         >:: test_midnight_perform_varying_dynamic_inspect_replacing_default_target_lowers;
          "perform varying dynamic move corresponding lowers"
          >:: test_midnight_perform_varying_dynamic_move_corresponding_lowers;
          "perform varying dynamic if body lowers"

@@ -231,24 +231,30 @@ The first generated subset should be deliberately small:
   literal field indexes, including materialized local `OCCURS` data
   operands, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
-  a current local fallback value, fixed-width runtime
+  a current local fallback value or deterministic no-`VALUE` local
+  default, fixed-width runtime
   `STRING DELIMITED BY operand` local byte assignments whose finite
   delimiter-position combinations exactly fill the target and whose
-  target has a current local fallback value, fixed-width
+  target has a current local fallback value or deterministic no-`VALUE`
+  local default, fixed-width
   `STRING ... WITH POINTER` local byte and pointer assignments whose
   selected write widths fit the target, whose target and pointer have
-  current local fallback values, and whose runtime delimiter and pointer
+  current local fallback values or deterministic no-`VALUE` local
+  defaults, and whose runtime delimiter and pointer
   assertions are active-guarded, fixed-width `UNSTRING` local byte
   assignments with one fixed non-empty delimiter, optional local numeric
   `WITH POINTER`, optional local numeric `TALLYING`, current local
-  target/pointer/counter fallback values, trailing source bytes allowed
+  target/pointer/counter fallback values or deterministic no-`VALUE`
+  local defaults, trailing source bytes allowed
   after the last declared target, and active-guarded delimiter/pointer
   assertions, fixed-byte
   `INSPECT TALLYING` local counter assignments whose counter has a
-  current local fallback value,
+  current local fallback value or deterministic no-`VALUE` local
+  default,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
-  a current local fallback value and whose search/replacement widths
-  match, local `MOVE`, `SET identifier TO value`, `ADD`, `SUBTRACT`,
+  a current local fallback value or deterministic no-`VALUE` local
+  default and whose search/replacement widths match, local `MOVE`,
+  `SET identifier TO value`, `ADD`, `SUBTRACT`,
   and `COMPUTE` reads from materialized local `OCCURS` tables with
   active-guarded finite index selection, guarded ledger disclosure
   source reads from materialized local `OCCURS` tables, or
@@ -533,17 +539,19 @@ Invalid generators should deliberately produce:
   unknown-width delimiter scans, runtime delimiter combinations that
   cannot exactly fill the target when no `STRING POINTER` is present,
   pointer-combined runtime delimiter widths that cannot fit the target,
-  partial runtime/non-static pointer writes whose target has no current
-  local byte value, and bounded-dynamic-loop runtime delimiter or
+  partial runtime/non-static pointer writes whose target has neither a
+  current local byte value nor a deterministic no-`VALUE` local default,
+  and bounded-dynamic-loop runtime delimiter or
   pointer forms whose finite prefix/write combinations cannot fit the
-  target or whose target/pointer has no current local fallback value
+  target or whose target/pointer has no current or deterministic default
+  local fallback value
   under `MIDNIGHT-ZKIR-V1`;
 - `UNSTRING` target-count mismatches, width mismatches, non-byte
   targets, unknown-width runtime scans, runtime/nonlocal pointer values
   outside the bounded fixed-width subset, nonlocal pointer or tallying
   fields, bounded-dynamic-loop `UNSTRING` target/pointer/counter fields
-  without current local fallback values, or direct ledger targets under
-  `MIDNIGHT-ZKIR-V1`;
+  without current or deterministic default local fallback values, or
+  direct ledger targets under `MIDNIGHT-ZKIR-V1`;
 - Cardano `INSPECT ... FOR ANY ASSET` forms under
   `MIDNIGHT-ZKIR-V1`, unknown-width or non-byte `INSPECT`
   targets/needles/search/replacement operands, and
@@ -566,10 +574,12 @@ Invalid generators should deliberately produce:
   literal field indexes, including materialized local `OCCURS` data
   operands, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
-  local fallback values, fixed-byte `INSPECT TALLYING` local counter
-  assignments with current local fallback values, fixed-byte
-  `INSPECT REPLACING` local byte assignments with current local fallback
-  values and matching search/replacement widths, active-guarded
+  local fallback values or deterministic no-`VALUE` local defaults,
+  fixed-byte `INSPECT TALLYING` local counter assignments with current
+  local fallback values or deterministic no-`VALUE` local defaults,
+  fixed-byte `INSPECT REPLACING` local byte assignments with current
+  local fallback values or deterministic no-`VALUE` local defaults and
+  matching search/replacement widths, active-guarded
   `REJECT-TRANSACTION`, or `EXIT PERFORM`,
   private/unsupported runtime-controlled exit branches,
   or static non-termination under `MIDNIGHT-ZKIR-V1`;
@@ -588,10 +598,12 @@ Invalid generators should deliberately produce:
   literal field indexes, including materialized local `OCCURS` data
   operands, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
-  local fallback values, fixed-byte `INSPECT TALLYING` local counter
-  assignments with current local fallback values, fixed-byte
-  `INSPECT REPLACING` local byte assignments with current local fallback
-  values and matching search/replacement widths, active-guarded
+  local fallback values or deterministic no-`VALUE` local defaults,
+  fixed-byte `INSPECT TALLYING` local counter assignments with current
+  local fallback values or deterministic no-`VALUE` local defaults,
+  fixed-byte `INSPECT REPLACING` local byte assignments with current
+  local fallback values or deterministic no-`VALUE` local defaults and
+  matching search/replacement widths, active-guarded
   `REJECT-TRANSACTION`, or `EXIT PERFORM`,
   private/unsupported runtime-controlled exit branches,
   or static non-termination under `MIDNIGHT-ZKIR-V1`;

@@ -155,6 +155,10 @@ has a current local fallback value; their local
 inactive unroll slots do not fail the proof. `STRING WITH POINTER`
 inside bounded dynamic loops lowers in the same fixed-width subset when
 the pointer is a local numeric field with a current local fallback value.
+No-`VALUE` `WORKING-STORAGE` fields of deterministic Midnight scalar or
+fixed-byte type now provide that fallback (`0`, empty bytes, or
+`false`), and the Compact renderer emits the default local binding only
+when generated code actually reads it.
 The lowerer emits active-guarded target and pointer assignments,
 active-guarded runtime pointer range assertions, and active-guarded runtime
 delimiter assertions; partial writes preserve bytes from the current
@@ -270,8 +274,10 @@ circuit assertion that the pointer is inside the valid one-based range.
 For full-width writes that range is exactly `1`; for partial writes the
 compiler reconstructs the fixed-width target with a finite conditional
 over every legal pointer position, preserving prefix/suffix bytes from
-the target's current local byte value. Partial runtime writes whose
-target has no current local byte value remain diagnostics. Successful
+the target's current local byte value. No-`VALUE` local fixed-byte
+targets use the deterministic empty-byte default for that preserved
+prefix/suffix; target shapes without a current value or deterministic
+default remain diagnostics. Successful
 exact static `STRING` assignments feed their resulting byte value back
 into static analysis, so later static `INSPECT` and `UNSTRING` lowering
 can consume the generated local value. Multi-source runtime delimiter
@@ -282,9 +288,11 @@ bounded fixed-width concatenation. Runtime delimiter scans combined with
 `STRING POINTER` now lower in the same fixed-width subset: static
 pointers use the known one-based start, runtime pointers get a local
 range assertion, and partial writes preserve bytes from the current
-local target value. Unknown-width delimiter scans, pointer writes whose
-selected runtime width cannot fit the target, and partial pointer
-writes whose target has no current local value remain diagnostics.
+local target value or a deterministic no-`VALUE` local default.
+Unknown-width delimiter scans, pointer writes whose selected runtime
+width cannot fit the target, and partial pointer writes whose target
+has neither a current local value nor a deterministic local default
+remain diagnostics.
 `UNSTRING` lowers exact fixed-width splits with one non-empty fixed
 byte delimiter, exact target count, and exact fixed-byte target widths.
 Static byte sources/delimiters fold to literal target assignments;
@@ -516,9 +524,10 @@ deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 materialization model), unknown-width
 `STRING` delimiter scans, bounded-dynamic-loop runtime delimiter or
 pointer combinations whose finite prefix/write widths cannot fit the
-target or whose target/pointer has no current local fallback value,
+target or whose target/pointer has no current or deterministic default
+local fallback value,
 bounded-dynamic-loop `UNSTRING` forms whose target/pointer/counter has
-no current local fallback value, unknown-width `UNSTRING`
+no current or deterministic default local fallback value, unknown-width `UNSTRING`
 sources/delimiters, dynamic table-value array modeling for `SEARCH` or
 bounded dynamic-loop `OCCURS` reads when table values are not
 materializable as static/default values, stable public runtime, or

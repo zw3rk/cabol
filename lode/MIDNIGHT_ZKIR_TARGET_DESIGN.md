@@ -1656,17 +1656,21 @@ Backend tests:
   candidate transfer width is fixed and pointer-safe, static pointers
   use the known one-based start, runtime pointers emit a local range
   assertion, and partial pointer writes preserve bytes from the current
-  local target value. Unknown-width delimiter scans, no-exact-width or
-  pointer-overflow combinations, uninitialized-target partial runtime
-  pointer writes, width mismatches, non-byte sources, and direct ledger
-  targets are rejected without disclosure semantics;
+  local target value or deterministic no-`VALUE` local default.
+  Unknown-width delimiter scans, no-exact-width or pointer-overflow
+  combinations, partial runtime pointer writes whose target has neither
+  a current local byte value nor a deterministic no-`VALUE` local
+  default, width mismatches, non-byte sources, and direct ledger targets
+  are rejected without disclosure semantics;
 - inside bounded dynamic `PERFORM VARYING` and `PERFORM UNTIL` bodies,
   exact-width `STRING ... DELIMITED BY SIZE` assignments and fixed-width
   runtime delimiter scans lower as active-guarded local assignments when
-  the target has a current local fallback value. `STRING WITH POINTER`
+  the target has a current local fallback value or deterministic
+  no-`VALUE` local default. `STRING WITH POINTER`
   lowers in those same bodies when the pointer is a local numeric field
-  with a current local fallback value and every selected write width can
-  fit the target. Runtime delimiter scans emit an active-guarded
+  with a current local fallback value or deterministic numeric default
+  and every selected write width can fit the target. Runtime delimiter
+  scans emit an active-guarded
   `STRING-DELIMITER-RANGE` assertion, runtime pointer starts emit an
   active-guarded `STRING-POINTER-RANGE` assertion, and inactive unroll
   slots preserve both target and pointer values. Fixed-width `UNSTRING`
@@ -1677,7 +1681,8 @@ Backend tests:
   `WITH POINTER` start/update with active-guarded
   `UNSTRING-POINTER-RANGE` assertions, optionally updates a local
   numeric `TALLYING` counter, and requires every target/pointer/counter
-  to have a current local fallback value;
+  to have a current local fallback value or deterministic no-`VALUE`
+  local default;
 - exact-width `UNSTRING` lowers exact static byte source / one static
   byte delimiter forms into local byte assignments and lowers runtime
   fixed-byte source or delimiter scans by asserting the delimiter

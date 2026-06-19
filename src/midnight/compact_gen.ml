@@ -67,6 +67,14 @@ let compact_value_for_decl (ir : t) (decl : declaration) =
       zero_bytes_for_type decl.value_type.compact_type
   | Some op -> Some (compact_of_operand ir.declarations op)
 
+let compact_default_value_for_decl (decl : declaration) =
+  match kind_of_compact_type decl.value_type.compact_type with
+  | KindUint -> Some "0"
+  | KindBytes _ -> zero_bytes_for_type decl.value_type.compact_type
+  | KindBool -> Some "false"
+  | KindField -> Some "0"
+  | KindUnknown -> None
+
 let working_constants (ir : t) =
   ir.declarations
   |> List.filter (fun d -> d.storage = Working && d.value <> None)
@@ -241,10 +249,66 @@ let rewrite_aliases env compact =
   loop 0;
   Buffer.contents buf
 
+let identifiers_in_compact compact =
+  let len = String.length compact in
+  let is_ident_start = function
+    | 'A' .. 'Z' | 'a' .. 'z' | '_' | '$' -> true
+    | _ -> false
+  in
+  let is_ident_char = function
+    | 'A' .. 'Z' | 'a' .. 'z' | '0' .. '9' | '_' | '$' -> true
+    | _ -> false
+  in
+  let rec skip_string i =
+    if i >= len then i
+    else
+      let ch = compact.[i] in
+      if ch = '\\' && i + 1 < len then skip_string (i + 2)
+      else if ch = '"' then i + 1
+      else skip_string (i + 1)
+  in
+  let rec loop acc i =
+    if i >= len then List.rev acc
+    else
+      let ch = compact.[i] in
+      if ch = '"' then loop acc (skip_string (i + 1))
+      else if is_ident_start ch then
+        let j = ref (i + 1) in
+        while !j < len && is_ident_char compact.[!j] do
+          incr j
+        done;
+        loop (String.sub compact i (!j - i) :: acc) !j
+      else loop acc (i + 1)
+  in
+  loop [] 0
+
 let type_annotation ir target =
   match find_decl_by_compact ir target with
   | Some d -> ": " ^ d.value_type.compact_type
   | None -> ""
+
+let ensure_default_bindings ir env depth compact =
+  let seen = Hashtbl.create 8 in
+  identifiers_in_compact compact
+  |> List.filter_map (fun name ->
+       if Hashtbl.mem seen name then None
+       else (
+         Hashtbl.add seen name ();
+         if Hashtbl.mem env.assigned name then None
+         else
+           match find_decl_by_compact ir name with
+           | Some decl
+             when decl.storage = Working && decl.value = None -> (
+               match compact_default_value_for_decl decl with
+               | Some value ->
+                   bind_existing env name;
+                   Some
+                     (line depth
+                        (Printf.sprintf "const %s%s = %s;" name
+                           (type_annotation ir name) value))
+               | None -> None)
+           | _ -> None))
+  |> String.concat ""
 
 let render_local_binding ir env depth logical_name rhs =
   let binding_name =
@@ -265,6 +329,7 @@ and render_statement ir env depth stmt =
   let render depth stmt =
     match stmt with
     | Assign { target; source; disclosure; _ } ->
+        let defaults = ensure_default_bindings ir env depth source.compact in
         let source = { source with compact = rewrite_aliases env source.compact } in
         let source_compact = rhs_for_target ir target source in
         let rhs =
@@ -273,10 +338,16 @@ and render_statement ir env depth stmt =
             else source_compact
           else source_compact
         in
+        defaults
+        ^
         if is_ledger_target ir target then
           line depth (Printf.sprintf "%s = %s;" target.compact rhs)
         else render_local_binding ir env depth target.compact rhs
     | MapInsert { map_name; key; value; disclosure; _ } ->
+        let defaults =
+          ensure_default_bindings ir env depth key.compact
+          ^ ensure_default_bindings ir env depth value.compact
+        in
         let key_compact = rewrite_aliases env key.compact in
         let value_compact = rewrite_aliases env value.compact in
         let key_rhs = Printf.sprintf "disclose(%s)" key_compact in
@@ -284,9 +355,14 @@ and render_statement ir env depth stmt =
           if disclosure then Printf.sprintf "disclose(%s)" value_compact
           else value_compact
         in
+        defaults
+        ^
         line depth
           (Printf.sprintf "%s.insert(%s, %s);" map_name key_rhs value_rhs)
     | If { condition; then_body; else_body; _ } ->
+        let defaults =
+          ensure_default_bindings ir env depth condition.compact
+        in
         let condition =
           { condition with compact = rewrite_aliases env condition.compact }
         in
@@ -300,18 +376,26 @@ and render_statement ir env depth stmt =
               line depth "} else {"
               ^ render_statements ir (copy_render_env env) (depth + 1) body
         in
-        line depth (Printf.sprintf "if (%s) {" condition.compact)
+        defaults
+        ^ line depth (Printf.sprintf "if (%s) {" condition.compact)
         ^ then_text ^ else_text ^ line depth "}"
     | Reject { code; reason; _ } ->
         let msg = render_reject_message code reason |> String.escaped in
         line depth (Printf.sprintf "assert(false, \"%s\");" msg)
     | HostCall { compact_target; args; returning; _ } ->
+        let defaults =
+          args
+          |> List.map (fun a -> ensure_default_bindings ir env depth a.compact)
+          |> String.concat ""
+        in
         let args =
           args
           |> List.map (fun a -> rewrite_aliases env a.compact)
           |> String.concat ", "
         in
         let call = Printf.sprintf "%s(%s)" compact_target args in
+        defaults
+        ^
         (match returning with
         | None -> line depth (call ^ ";")
         | Some r ->
@@ -319,8 +403,9 @@ and render_statement ir env depth stmt =
     | Display { message; _ } ->
         line depth (Printf.sprintf "// DISPLAY %s" message.source)
     | Return { value; _ } ->
+        let defaults = ensure_default_bindings ir env depth value.compact in
         let value = { value with compact = rewrite_aliases env value.compact } in
-        line depth (Printf.sprintf "return %s;" value.compact)
+        defaults ^ line depth (Printf.sprintf "return %s;" value.compact)
     | ExitCircuit _ -> line depth "return [];"
   in
   render depth stmt

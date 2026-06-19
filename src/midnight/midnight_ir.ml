@@ -1353,10 +1353,18 @@ let create_privacy_env declarations occurs_bindings =
   let static_array_values = Hashtbl.create 16 in
   let assigned_values = Hashtbl.create 32 in
   let snapshot_counter = ref 0 in
+  let has_default_initial_value decl =
+    match kind_of_compact_type decl.value_type.compact_type with
+    | KindUint | KindBytes _ | KindBool | KindField -> true
+    | KindUnknown -> false
+  in
   declarations
   |> List.iter (fun (decl : declaration) ->
        if decl.storage = Witness then Hashtbl.replace private_values decl.compact_name ();
-       if decl.storage = Working && decl.value <> None then
+       if
+         decl.storage = Working
+         && (decl.value <> None || has_default_initial_value decl)
+       then
          Hashtbl.replace assigned_values decl.compact_name ();
        match decl.value with
        | Some (OpLiteral lit) when decl.storage = Working -> (
@@ -1375,6 +1383,15 @@ let create_privacy_env declarations occurs_bindings =
            match kind_of_compact_type decl.value_type.compact_type with
            | KindUint -> Hashtbl.replace static_int_values decl.compact_name n
            | _ -> ())
+       | None when decl.storage = Working -> (
+           match kind_of_compact_type decl.value_type.compact_type with
+           | KindUint ->
+               Hashtbl.replace static_int_values decl.compact_name 0
+           | KindBytes _ ->
+               Hashtbl.replace static_values decl.compact_name ""
+           | KindField ->
+               Hashtbl.replace static_int_values decl.compact_name 0
+           | KindBool | KindUnknown -> ())
        | _ -> ());
   {
     private_values;
