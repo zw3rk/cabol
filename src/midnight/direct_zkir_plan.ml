@@ -1232,6 +1232,11 @@ let rec expression_node_json ctx expr =
                                                           (expression_id ctx)
                                                           arg_exprs
                                                       in
+                                                      let arg_types =
+                                                        List.map
+                                                          (expression_type ctx.ir)
+                                                          arg_exprs
+                                                      in
                                                       `Assoc
                                                         [
                                                           ( "kind",
@@ -1246,6 +1251,9 @@ let rec expression_node_json ctx expr =
                                                           ( "argumentExpressionIds",
                                                             string_list_json
                                                               arg_ids );
+                                                          ( "argumentTypes",
+                                                            string_list_json
+                                                              arg_types );
                                                           ( "arguments",
                                                             `List
                                                               (List.map

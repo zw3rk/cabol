@@ -2976,6 +2976,8 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"resultType": "Bytes<32>"|} direct_plan;
   assert_contains "function-call plan records argument expression ids"
     {|"argumentExpressionIds": [|} direct_plan;
+  assert_contains "function-call plan records argument types"
+    {|"argumentTypes": [ "Bytes<32>" ]|} direct_plan;
   assert_contains "function-call plan records arguments"
     {|"arguments": [|} direct_plan;
   assert_contains "function-call plan marks emitter kind"
@@ -2997,6 +2999,8 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"expressionType": "Bytes<32>"|} direct_draft;
   assert_contains "function-call draft preserves argument ids"
     {|"argumentExpressionIds": [|} direct_draft;
+  assert_contains "function-call draft preserves argument types"
+    {|"argumentTypes": [ "Bytes<32>" ]|} direct_draft;
   assert_contains "function-call draft preserves argument wires"
     {|"argumentExpressionInputWireIds": [|} direct_draft;
   let direct_wire_program =
@@ -3025,6 +3029,8 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"functionName": "sha_256"|} direct_encoder_input;
   assert_contains "function-call encoder input preserves known crypto type"
     {|"expressionType": "Bytes<32>"|} direct_encoder_input;
+  assert_contains "function-call encoder input preserves argument types"
+    {|"argumentTypes": [ "Bytes<32>" ]|} direct_encoder_input;
   assert_contains "function-call encoder input validates blocked payload"
     {|"payloadsComplete": true|} direct_encoder_input;
   let direct_raw_preview =
@@ -3034,6 +3040,8 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"blockedRawPreviewAvailable": true|} direct_raw_preview;
   assert_contains "function-call raw preview preserves preview opcode"
     {|"previewOpcode": "expr.function-call"|} direct_raw_preview;
+  assert_contains "function-call raw preview preserves argument types"
+    {|"argumentTypes": [ "Bytes<32>" ]|} direct_raw_preview;
   assert_contains "function-call raw preview summarizes call"
     "sha_256(" direct_raw_preview;
   let direct_raw_encoder =
@@ -3043,6 +3051,8 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"blockedRawEncoderAvailable": true|} direct_raw_encoder;
   assert_contains "function-call raw encoder preserves encoder opcode"
     {|"encoderOpcode": "encode.expr.function-call"|} direct_raw_encoder;
+  assert_contains "function-call raw encoder preserves argument types"
+    {|"argumentTypes": [ "Bytes<32>" ]|} direct_raw_encoder;
   assert_contains "function-call raw encoder validates blocked payload"
     {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
   let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in

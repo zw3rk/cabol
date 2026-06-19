@@ -1859,10 +1859,11 @@ structured as `index-access` nodes with result type, receiver/index
 expression IDs, and nested receiver/index expression nodes.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes
-with `functionName`, argument expression IDs, and nested argument
-expressions. Known cryptographic calls also preserve result shape, for
-example `sha_256(source_value)` is typed as `Bytes<32>` instead of an
-opaque `Field`. They remain raw-emitter blockers with the reason
+with `functionName`, argument expression IDs, argument types, and nested
+argument expressions. Known cryptographic calls also preserve result
+shape, for example `sha_256(source_value : Bytes<32>)` is typed as
+`Bytes<32>` instead of an opaque `Field`. They remain raw-emitter
+blockers with the reason
 `unsupported-function-call`; this is a handoff shape for later targeted
 promotion of individual functions, not permission to treat arbitrary
 Compact calls as supported direct ZKIR.
@@ -2106,8 +2107,9 @@ opcode-specific encoder payload completeness,
 preview normalization, so a supported row such as
 `encode.expr.persistent-hash` must still carry the hash type arguments
 and argument wire IDs needed by a real emitter, and a blocked
-`encode.expr.function-call` row must still carry its function name and
-argument wire IDs for replay and future promotion analysis. Ready
+`encode.expr.function-call` row must still carry its function name,
+argument types, and argument wire IDs for replay and future promotion
+analysis. Ready
 circuits also
 write `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars
 containing the standalone `rawEncoderProgram`. Blocked rows never write

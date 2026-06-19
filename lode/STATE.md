@@ -797,9 +797,10 @@ references/literals/fixed-width padded byte literals/binary
 ops/typed byte concatenations including empty vectors/bounded byte
 slices/finite conditionals/unary boolean negation/deterministic
 `data_constr_*` helper calls/map lookups/`persistent-hash`, plus
-generic Compact-style `function-call` rows that preserve function names
-argument expression IDs, and known cryptographic result types such as
-`sha_256(...) : Bytes<32>` while remaining blocked by
+generic Compact-style `function-call` rows that preserve function names,
+argument expression IDs, argument types, and known cryptographic result
+types such as `sha_256(source_value : Bytes<32>) : Bytes<32>` while
+remaining blocked by
 `unsupported-function-call`, operation
 `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
@@ -855,7 +856,7 @@ reference source wires, assignment target/type metadata, return
 expression/type metadata, literal/operator payloads, slice bounds,
 branch operation IDs, data-constr call payloads, map-lookup payloads,
 indexed receiver/index payloads, generic function-call names and
-argument wires,
+argument types/wires,
 host-call targets/arguments/returns, map-insert key/value/disclosure
 metadata, and common expression/value dependency wire IDs.
 The handoff still does not re-embed the original `sourceInstruction`

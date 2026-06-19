@@ -98,7 +98,12 @@ let required_payload_fields = function
         "indexInputWireId";
       ]
   | "wire.expr.function-call" ->
-      [ "functionName"; "argumentExpressionIds"; "argumentExpressionInputWireIds" ]
+      [
+        "functionName";
+        "argumentExpressionIds";
+        "argumentTypes";
+        "argumentExpressionInputWireIds";
+      ]
   | "wire.expr.data-constr-call" ->
       [ "functionName"; "argumentExpressionIds"; "argumentExpressionInputWireIds" ]
   | "wire.expr.unary-op" ->
