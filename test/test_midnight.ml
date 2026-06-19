@@ -1428,6 +1428,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"handoffBlockedCircuitCount": 0|} manifest;
   assert_contains "manifest direct handoff summary counts raw artifact readiness"
     {|"rawArtifactReadyCircuitCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary counts boundary metadata"
+    {|"rawArtifactBoundaryMetadataReadyCircuitCount": 1|} manifest;
   assert_contains "manifest direct handoff summary counts sidecar integrity"
     {|"sidecarIntegrityReadyCircuitCount": 1|} manifest;
   assert_contains "manifest direct handoff summary counts payload integrity"
@@ -1436,6 +1438,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"handoffReadyCircuits": [ "commit" ]|} manifest;
   assert_contains "manifest direct handoff summary records circuit readiness"
     {|"directReadyForHandoff": true|} manifest;
+  assert_contains "manifest direct handoff summary records boundary metadata"
+    {|"rawArtifactBoundaryMetadataPresent": true|} manifest;
+  assert_contains "manifest direct handoff summary records public boundary count"
+    {|"rawArtifactPublicInputBoundaryCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary records return boundary"
+    {|"rawArtifactReturnBoundaryPresent": true|} manifest;
   assert_contains "manifest records direct comparison manifest summary"
     {|"directZkirComparisonStatus": {|} manifest;
   assert_contains "manifest direct comparison summary points at artifact"
@@ -2484,6 +2492,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawTextCandidateMapSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison records raw artifact readiness"
     {|"rawArtifactReady": true|} direct_comparison;
+  assert_contains "direct comparison records raw artifact boundary metadata"
+    {|"rawArtifactBoundaryMetadataPresent": true|} direct_comparison;
+  assert_contains "direct comparison records public boundary count"
+    {|"rawArtifactPublicInputBoundaryCount": 1|} direct_comparison;
+  assert_contains "direct comparison records return boundary"
+    {|"rawArtifactReturnBoundaryPresent": true|} direct_comparison;
   assert_contains "direct comparison verifies raw artifact sidecar digest"
     {|"rawArtifactSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison verifies raw artifact map sidecar digest"

@@ -282,6 +282,7 @@ let direct_handoff_ready row =
   && assoc_bool "rawEncoderReady" row
   && assoc_bool "rawTextCandidateReady" row
   && assoc_bool "rawArtifactReady" row
+  && assoc_bool "rawArtifactBoundaryMetadataPresent" row
   && assoc_bool "directSidecarsMatchDigests" row
   && assoc_bool "directPayloadDigestIntegrity" row
 
@@ -306,6 +307,12 @@ let direct_handoff_circuit_summary row =
           ( "rawTextCandidateReady",
             `Bool (assoc_bool "rawTextCandidateReady" row) );
           ("rawArtifactReady", `Bool (assoc_bool "rawArtifactReady" row));
+          ( "rawArtifactBoundaryMetadataPresent",
+            `Bool (assoc_bool "rawArtifactBoundaryMetadataPresent" row) );
+          ( "rawArtifactPublicInputBoundaryCount",
+            field_or_null "rawArtifactPublicInputBoundaryCount" row );
+          ( "rawArtifactReturnBoundaryPresent",
+            `Bool (assoc_bool "rawArtifactReturnBoundaryPresent" row) );
           ( "directSidecarsMatchDigests",
             `Bool (assoc_bool "directSidecarsMatchDigests" row) );
           ( "directPayloadDigestIntegrity",
@@ -374,6 +381,11 @@ let direct_zkir_handoff_manifest_summary_json comparison =
       ( "rawArtifactReadyCircuitCount",
         `Int
           (count_json_rows (assoc_bool "rawArtifactReady") eligible_rows) );
+      ( "rawArtifactBoundaryMetadataReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "rawArtifactBoundaryMetadataPresent")
+             eligible_rows) );
       ( "sidecarIntegrityReadyCircuitCount",
         `Int
           (count_json_rows
@@ -411,6 +423,9 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "directPayloadDigestsComplete";
                   "directPayloadDigestsMatch";
                   "directPayloadDigestIntegrity";
+                  "rawArtifactBoundaryMetadataPresent";
+                  "rawArtifactPublicInputBoundaryCount";
+                  "rawArtifactReturnBoundaryPresent";
                   "directRawArtifactMatchesManagedTextZkir";
                 ])
     | _ -> []

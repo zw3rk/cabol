@@ -2468,10 +2468,13 @@ false`. Its `status` answers only whether CABOL's experimental direct
 artifact chain is ready: `no-direct-eligible-circuits`,
 `blocked-before-experimental-handoff`, `partial-experimental-handoff`,
 or `ready-for-experimental-handoff`. It also records per-stage ready
-counts, `handoffReadyCircuits`, `handoffBlockedCircuits`, and condensed
+counts, including `rawArtifactBoundaryMetadataReadyCircuitCount`,
+`handoffReadyCircuits`, `handoffBlockedCircuits`, and condensed
 per-circuit rows with `directReadyForHandoff`, `handoffBlockState`,
-stage readiness booleans, sidecar digest integrity, and payload digest
-integrity. This summary is intentionally separate from
+stage readiness booleans, `rawArtifactBoundaryMetadataPresent`,
+`rawArtifactPublicInputBoundaryCount`,
+`rawArtifactReturnBoundaryPresent`, sidecar digest integrity, and
+payload digest integrity. This summary is intentionally separate from
 `directZkirComparisonStatus`: a pure circuit may be ready for the
 experimental raw-artifact handoff while comparison remains
 `waiting-for-managed-runtime-reference`, because runtime/reference

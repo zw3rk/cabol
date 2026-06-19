@@ -217,6 +217,27 @@ let raw_artifact_ready raw_artifact =
   | Some json -> bool_field_or_false "readyForDirectRawArtifact" json
   | None -> false
 
+let raw_artifact_validation_bool name raw_artifact =
+  match raw_artifact with
+  | Some json -> (
+      match assoc "directRawArtifactValidation" json with
+      | Some validation -> bool_field_or_false name validation
+      | None -> false)
+  | None -> false
+
+let raw_artifact_public_input_boundary_count raw_artifact =
+  match raw_artifact with
+  | Some json -> List.length (assoc_list "publicInputBoundaries" json)
+  | None -> 0
+
+let raw_artifact_return_boundary_present raw_artifact =
+  match raw_artifact with
+  | Some json -> (
+      match assoc "returnBoundary" json with
+      | Some (`Assoc _) -> true
+      | _ -> false)
+  | None -> false
+
 let raw_preview_sidecar_status ~output_dir raw_preview =
   match raw_preview with
   | Some json -> Option.map (artifact_status_json ~output_dir)
@@ -411,6 +432,16 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   in
   let raw_artifact = find_lookup raw_artifact_lookup compact_name in
   let raw_artifact_ready = raw_artifact_ready raw_artifact in
+  let raw_artifact_boundary_metadata_present =
+    raw_artifact_validation_bool "directRawArtifactBoundaryMetadataPresent"
+      raw_artifact
+  in
+  let raw_artifact_public_input_boundary_count =
+    raw_artifact_public_input_boundary_count raw_artifact
+  in
+  let raw_artifact_return_boundary_present =
+    raw_artifact_return_boundary_present raw_artifact
+  in
   let raw_preview_sidecar =
     raw_preview_sidecar_status ~output_dir raw_preview
   in
@@ -603,7 +634,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   in
   let reference_available = reference_available managed_reference in
   let direct_artifact_ready_for_comparison =
-    raw_artifact_ready && direct_sidecars_match_digests
+    raw_artifact_ready && raw_artifact_boundary_metadata_present
+    && direct_sidecars_match_digests
     && direct_payload_digest_integrity
   in
   let byte_comparison_available =
@@ -704,6 +736,12 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
          json_or_null raw_artifact_map_sidecar_digest );
        ( "rawArtifactMapSidecarMatchesDigest",
          `Bool raw_artifact_map_sidecar_matches_digest );
+       ( "rawArtifactBoundaryMetadataPresent",
+         `Bool raw_artifact_boundary_metadata_present );
+       ( "rawArtifactPublicInputBoundaryCount",
+         `Int raw_artifact_public_input_boundary_count );
+       ( "rawArtifactReturnBoundaryPresent",
+         `Bool raw_artifact_return_boundary_present );
        ( "directSidecarsMatchDigests",
          `Bool direct_sidecars_match_digests );
        ( "rawPreviewPayloadDigestExpectedCount",

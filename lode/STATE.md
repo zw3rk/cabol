@@ -658,7 +658,8 @@ is derived from the same comparison rows but deliberately does not
 require Compact-managed reference artifacts: it reports whether each
 direct-eligible circuit has reached draft, wire-program, raw-preview,
 raw-encoder, raw-text-candidate, final raw-artifact, sidecar-integrity,
-and payload-digest-integrity readiness. Pure circuits can therefore be
+raw-artifact boundary-metadata, and payload-digest-integrity readiness.
+Pure circuits can therefore be
 `ready-for-experimental-handoff` even when `directZkirComparisonStatus`
 is still `waiting-for-managed-runtime-reference`; ineligible circuits
 remain `no-direct-eligible-circuits` or carry per-circuit
