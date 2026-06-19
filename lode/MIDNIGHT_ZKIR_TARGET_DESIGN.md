@@ -1860,7 +1860,9 @@ expression IDs, and nested receiver/index expression nodes.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes
 with `functionName`, argument expression IDs, and nested argument
-expressions. They remain raw-emitter blockers with the reason
+expressions. Known cryptographic calls also preserve result shape, for
+example `sha_256(source_value)` is typed as `Bytes<32>` instead of an
+opaque `Field`. They remain raw-emitter blockers with the reason
 `unsupported-function-call`; this is a handoff shape for later targeted
 promotion of individual functions, not permission to treat arbitrary
 Compact calls as supported direct ZKIR.

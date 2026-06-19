@@ -462,6 +462,17 @@ let parse_function_call compact =
   | Some (name, args) when not (String.contains name '.') -> Some (name, args)
   | _ -> None
 
+let function_call_result_type = function
+  | "sha256" | "sha_256" | "sha2_256" | "sha3_256" | "blake2b_256"
+  | "keccak_256" ->
+      Some "Bytes<32>"
+  | "blake2b_224" -> Some "Bytes<28>"
+  | "verify_ed25519" | "verify_ed25519_signature"
+  | "verify_ecdsa_secp256k1" | "verify_ecdsa_secp256k1_signature"
+  | "verify_schnorr_secp256k1" | "verify_schnorr_secp256k1_signature" ->
+      Some "Boolean"
+  | _ -> None
+
 let parse_index_access compact =
   let compact = strip_balanced_outer_parens compact in
   let len = String.length compact in
@@ -836,8 +847,11 @@ let rec expression_type ir expr =
                                                     match
                                                       parse_function_call compact
                                                     with
-                                                    | Some (_name, _args) ->
-                                                        "Field"
+                                                    | Some (name, _args) ->
+                                                        Option.value
+                                                          (function_call_result_type
+                                                             name)
+                                                          ~default:"Field"
                                                     | None
                                                       when String.length compact > 0
                                                            && compact.[0] = '"' ->

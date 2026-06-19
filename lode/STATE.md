@@ -798,7 +798,8 @@ ops/typed byte concatenations including empty vectors/bounded byte
 slices/finite conditionals/unary boolean negation/deterministic
 `data_constr_*` helper calls/map lookups/`persistent-hash`, plus
 generic Compact-style `function-call` rows that preserve function names
-and argument expression IDs while remaining blocked by
+argument expression IDs, and known cryptographic result types such as
+`sha_256(...) : Bytes<32>` while remaining blocked by
 `unsupported-function-call`, operation
 `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source

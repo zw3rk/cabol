@@ -2972,6 +2972,8 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"kind": "function-call"|} direct_plan;
   assert_contains "function-call plan records function name"
     {|"functionName": "sha_256"|} direct_plan;
+  assert_contains "function-call plan records known crypto result type"
+    {|"resultType": "Bytes<32>"|} direct_plan;
   assert_contains "function-call plan records argument expression ids"
     {|"argumentExpressionIds": [|} direct_plan;
   assert_contains "function-call plan records arguments"
@@ -2991,6 +2993,8 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"draftReady": false|} direct_draft;
   assert_contains "function-call draft preserves function name"
     {|"functionName": "sha_256"|} direct_draft;
+  assert_contains "function-call draft preserves known crypto result type"
+    {|"expressionType": "Bytes<32>"|} direct_draft;
   assert_contains "function-call draft preserves argument ids"
     {|"argumentExpressionIds": [|} direct_draft;
   assert_contains "function-call draft preserves argument wires"
@@ -3004,6 +3008,8 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"blockedWireProgramAvailable": true|} direct_wire_program;
   assert_contains "function-call wire program preserves opcode"
     {|"wireOpcode": "wire.expr.function-call"|} direct_wire_program;
+  assert_contains "function-call wire program preserves known crypto type"
+    {|"expressionType": "Bytes<32>"|} direct_wire_program;
   assert_contains "function-call wire program keeps unsupported reason"
     {|"unsupported-function-call"|} direct_wire_program;
   let direct_encoder_input =
@@ -3017,6 +3023,8 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"wireOpcode": "wire.expr.function-call"|} direct_encoder_input;
   assert_contains "function-call encoder input preserves payload name"
     {|"functionName": "sha_256"|} direct_encoder_input;
+  assert_contains "function-call encoder input preserves known crypto type"
+    {|"expressionType": "Bytes<32>"|} direct_encoder_input;
   assert_contains "function-call encoder input validates blocked payload"
     {|"payloadsComplete": true|} direct_encoder_input;
   let direct_raw_preview =
