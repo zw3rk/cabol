@@ -374,6 +374,31 @@ END CONTRACT midnight-cardano-statements.
   let errors = validation_error_codes code in
   assert_has_error "TARGET013" errors
 
+let test_midnight_rejects_inspect_any_asset _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. midnight-inspect-any-asset.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 POLICY-ID PIC X(28) VALUE "POLICY".
+01 PASSING-TEXT PIC X(5) VALUE "HELLO".
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ANY ASSET OF POLICY-ID.
+    EXIT-CIRCUIT.
+
+END CONTRACT midnight-inspect-any-asset.
+|} in
+  let errors = validation_error_codes code in
+  assert_has_error "TARGET013" errors
+
 let test_midnight_rejects_cardano_blockchain_usage _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -486,6 +511,8 @@ let suite =
     >:: test_midnight_rejects_validator_paragraphs;
     "midnight rejects cardano statements"
     >:: test_midnight_rejects_cardano_statements;
+    "midnight rejects inspect any asset"
+    >:: test_midnight_rejects_inspect_any_asset;
     "midnight rejects cardano blockchain usage"
     >:: test_midnight_rejects_cardano_blockchain_usage;
     "midnight rejects undeclared entry argument"

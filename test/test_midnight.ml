@@ -2691,6 +2691,60 @@ END CONTRACT ASSERT-CARDANO-ONLY.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-TARGET-001" ir.diagnostics
 
+let test_midnight_reject_is_cardano_only_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. REJECT-CARDANO-ONLY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    REJECT BECAUSE "CARDANO REJECT".
+    EXIT-CIRCUIT.
+
+END CONTRACT REJECT-CARDANO-ONLY.
+|}
+  in
+  let program = parse_source ~filename:"reject_cardano_only.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TARGET-001" ir.diagnostics
+
+let test_midnight_inspect_any_asset_is_cardano_only_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-ANY-ASSET-CARDANO-ONLY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 POLICY-ID PIC X(28) VALUE "POLICY".
+01 PASSING-TEXT PIC X(5) VALUE "HELLO".
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ANY ASSET OF POLICY-ID.
+    EXIT-CIRCUIT.
+
+END CONTRACT INSPECT-ANY-ASSET-CARDANO-ONLY.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_any_asset_cardano_only.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TARGET-001" ir.diagnostics
+
 let test_midnight_static_inspect_tallying_lowers _ =
   let source =
     {|
@@ -8659,14 +8713,14 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-INSPECT-ANY-ASSET.
       source
   in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
-  assert_has_diagnostic "MIDNIGHT-PERFORM-004" ir.diagnostics;
+  assert_has_diagnostic "MIDNIGHT-TARGET-001" ir.diagnostics;
   let messages =
     ir.diagnostics
     |> List.map (fun (d : Cabol_midnight.Midnight_ir.diagnostic) -> d.message)
     |> String.concat "\n"
   in
-  assert_contains "dynamic INSPECT ANY ASSET diagnostic is specific"
-    "INSPECT FOR ANY ASSET OF POLICY-ID is not supported in a bounded dynamic loop body"
+  assert_contains "dynamic INSPECT ANY ASSET target diagnostic is specific"
+    "INSPECT ... FOR ANY ASSET OF POLICY-ID reads Cardano txInfo.mint"
     messages
 
 let test_midnight_perform_varying_dynamic_inspect_uninitialized_counter_is_diagnostic
@@ -11442,6 +11496,10 @@ let suite =
          >:: test_midnight_validate_is_cardano_only_diagnostic;
          "assert is Cardano-only diagnostic"
          >:: test_midnight_assert_is_cardano_only_diagnostic;
+         "reject is Cardano-only diagnostic"
+         >:: test_midnight_reject_is_cardano_only_diagnostic;
+         "inspect any asset is Cardano-only diagnostic"
+         >:: test_midnight_inspect_any_asset_is_cardano_only_diagnostic;
          "static inspect tallying lowers"
          >:: test_midnight_static_inspect_tallying_lowers;
          "static inspect replacing lowers"

@@ -290,6 +290,11 @@ let cardano_only_statement_message stmt =
   | RejectStmt _ ->
       Some
         "REJECT is only supported for COMPILER-TARGET. CARDANO-UPLC-V3; use REJECT-TRANSACTION CODE under MIDNIGHT-ZKIR-V1."
+  | InspectStmt { for_what = InspectAnyAsset id; _ } ->
+      Some
+        (Printf.sprintf
+           "INSPECT ... FOR ANY ASSET OF %s is only supported for COMPILER-TARGET. CARDANO-UPLC-V3; pass explicit Midnight entry-point data or use ledger MAP-OF lookups under MIDNIGHT-ZKIR-V1."
+           id)
   | _ -> None
 
 let call_target_name = function

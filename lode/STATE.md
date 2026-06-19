@@ -422,9 +422,10 @@ analysis. Witness callbacks may not `RETURNING` directly into
 `LEDGER-STORAGE`; return into private/local storage and use `MOVE ...
 WITH DISCLOSURE` for the public write, otherwise
 `MIDNIGHT-DISCLOSURE-001` is reported.
-Cardano-only `VALIDATE` and `ASSERT` statements under `MIDNIGHT-ZKIR-V1`
-report `MIDNIGHT-TARGET-001`, because those source forms are tied to
-the Cardano V3 script context rather than Midnight entry-point circuits.
+Cardano-only `VALIDATE`, `ASSERT`, legacy `REJECT`, and
+`INSPECT ... FOR ANY ASSET` statements under `MIDNIGHT-ZKIR-V1` report
+`MIDNIGHT-TARGET-001`, because those source forms are tied to the
+Cardano V3 script context rather than Midnight entry-point circuits.
 Fixed-width handling treats overwide inputs as local
 compile/input/proof-setup errors, not classic COBOL truncation and not
 on-chain verifier rejections; an overwide `PIC X(64)` entry-point
@@ -505,7 +506,7 @@ deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 `PERFORM VARYING ... IN`
 (`MIDNIGHT-MAP-004`, because the current Compact target has ledger
 `Map` lookup/insert but no CABOL-specified bounded entry
-materialization model), external list/asset `INSPECT`, unknown-width
+materialization model), unknown-width
 `STRING` delimiter scans, bounded-dynamic-loop runtime delimiter or
 pointer combinations whose finite prefix/write widths cannot fit the
 target or whose target/pointer has no current local fallback value,

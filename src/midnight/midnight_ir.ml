@@ -832,6 +832,12 @@ let cardano_only_diagnostic loc construct =
        "%s is Cardano/UPLC-only source and is not valid under MIDNIGHT-ZKIR-V1. Use Midnight entry-point logic, REJECT-TRANSACTION CODE, and explicit disclosure instead."
        construct)
 
+let cardano_asset_inspect_diagnostic loc asset_id =
+  diagnostic Error loc "MIDNIGHT-TARGET-001"
+    (Printf.sprintf
+       "INSPECT ... FOR ANY ASSET OF %s reads Cardano txInfo.mint and is not valid under MIDNIGHT-ZKIR-V1. Pass explicit Midnight entry-point data or use ledger MAP-OF lookups instead."
+       asset_id)
+
 let midnight_size_error loc name width actual exact =
   let shape =
     if exact then
@@ -5217,13 +5223,7 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
     match for_what with
     | InspectIdentifier id | InspectAll id -> (Some (OpIdentifier id), [])
     | InspectAnyAsset id ->
-        ( None,
-          [
-            loop_diagnostic loc
-              (Printf.sprintf
-                 "INSPECT FOR ANY ASSET OF %s is not supported in a bounded dynamic loop body"
-                 id);
-          ] )
+        (None, [ cardano_asset_inspect_diagnostic loc id ])
   in
   let needle_fixed, needle_diags =
     match needle_operand with
@@ -8881,13 +8881,7 @@ let lower_inspect_occurs_tallying env declarations loc target tallying for_what
     match for_what with
     | InspectIdentifier id | InspectAll id -> (Some (OpIdentifier id), [])
     | InspectAnyAsset id ->
-        ( None,
-          [
-            inspect_static_diagnostic loc
-              (Printf.sprintf
-                 "FOR ANY ASSET OF %s requires runtime map traversal, which is not lowered yet"
-                 id);
-          ] )
+        (None, [ cardano_asset_inspect_diagnostic loc id ])
   in
   let values_result =
     match static_occurs_values_for_decl env declarations decl binding with
@@ -10233,13 +10227,7 @@ let lower_inspect_tallying env declarations loc target tallying for_what =
     match for_what with
     | InspectIdentifier id | InspectAll id -> (Some (OpIdentifier id), [])
     | InspectAnyAsset id ->
-        ( None,
-          [
-            inspect_static_diagnostic loc
-              (Printf.sprintf
-                 "FOR ANY ASSET OF %s requires runtime map traversal, which is not lowered yet"
-                 id);
-          ] )
+        (None, [ cardano_asset_inspect_diagnostic loc id ])
   in
   let intrinsic_diags =
     match needle_operand with
@@ -10733,8 +10721,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
   | ExitCircuitStmt -> ([ ExitCircuit stmt.loc ], [])
   | AcceptStmt -> ([ ExitCircuit stmt.loc ], [])
   | ContinueStmt -> ([], [])
-  | RejectStmt _ ->
-      ([], [ unsupported stmt.loc "Cardano REJECT; use REJECT-TRANSACTION CODE under MIDNIGHT-ZKIR-V1" ])
+  | RejectStmt _ -> ([], [ cardano_only_diagnostic stmt.loc "REJECT" ])
   | ComputeStmt { dest; extra_dests; expr; on_size_error; not_on_size_error } ->
       let assignments, assignment_diags =
         dest :: extra_dests

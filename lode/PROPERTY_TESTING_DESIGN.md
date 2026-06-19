@@ -498,7 +498,8 @@ Invalid generators should deliberately produce:
 
 - missing or unknown `COMPILER-TARGET`;
 - Cardano-only constructs under `MIDNIGHT-ZKIR-V1`, including
-  `VALIDATE` and `ASSERT` cases that should report
+  `VALIDATE`, Cardano `ASSERT`, legacy Cardano `REJECT`, and
+  `INSPECT ... FOR ANY ASSET` cases that should report
   `MIDNIGHT-TARGET-001`;
 - Midnight-only constructs under `CARDANO-UPLC-V3`;
 - old draft Midnight forms such as `CALL "PERSISTENT-HASH"`,
@@ -537,7 +538,8 @@ Invalid generators should deliberately produce:
   fields, bounded-dynamic-loop `UNSTRING` target/pointer/counter fields
   without current local fallback values, or direct ledger targets under
   `MIDNIGHT-ZKIR-V1`;
-- list/asset `INSPECT` forms, unknown-width or non-byte `INSPECT`
+- Cardano `INSPECT ... FOR ANY ASSET` forms under
+  `MIDNIGHT-ZKIR-V1`, unknown-width or non-byte `INSPECT`
   targets/needles/search/replacement operands, and
   `INSPECT REPLACING` forms that would change target width under
   `MIDNIGHT-ZKIR-V1`, including cases that try to treat ledger

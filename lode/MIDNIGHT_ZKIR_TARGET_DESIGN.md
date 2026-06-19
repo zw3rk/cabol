@@ -395,9 +395,10 @@ The source directive is authoritative.
 The compiler must reject target-incompatible source:
 
 - `SCRIPT-PURPOSE`, Cardano linkage context records, `SELECT
-  UTXO-REFERENCE`, `VALIDATE`, Cardano `ASSERT` forms, and Blaster
-  annotations are Cardano-only in v1 and fail under `MIDNIGHT-ZKIR-V1`
-  with `MIDNIGHT-TARGET-001`.
+  UTXO-REFERENCE`, `VALIDATE`, legacy Cardano `REJECT`, Cardano
+  `ASSERT` forms, `INSPECT ... FOR ANY ASSET`, and Blaster annotations
+  are Cardano-only in v1 and fail under `MIDNIGHT-ZKIR-V1` with
+  `MIDNIGHT-TARGET-001`.
 - `LEDGER-STORAGE`, `WITNESS-STORAGE`, `ENTRY-POINT`,
   `WITH DISCLOSURE`, `DISCLOSE`, `EXIT-CIRCUIT`, and
   `REJECT-TRANSACTION` are Midnight-only in v1.
@@ -1447,8 +1448,9 @@ Parser and validation tests:
 - all existing corpus files declare `CARDANO-UPLC-V3`;
 - Midnight-only constructs fail under `CARDANO-UPLC-V3`;
 - Cardano-only constructs fail under `MIDNIGHT-ZKIR-V1` with stable
-  target diagnostics, including `MIDNIGHT-TARGET-001` for `VALIDATE`
-  and `ASSERT`;
+  target diagnostics, including `MIDNIGHT-TARGET-001` for `VALIDATE`,
+  Cardano `ASSERT`, legacy Cardano `REJECT`, and
+  `INSPECT ... FOR ANY ASSET`;
 - `OCTET-VECTOR` and `ZK-FIELD-ELEMENT` desugar correctly;
 - overwide literals fail with size diagnostics.
 
@@ -1679,8 +1681,8 @@ Backend tests:
   literal when target/search/replacement are statically known and
   otherwise rendering bounded `slice<N>(target, index)` tests plus typed
   `Bytes[...]` reconstruction; ledger initializers and external inputs
-  are not treated as constants, and external list/asset INSPECT forms
-  remain diagnostics;
+  are not treated as constants; Cardano `INSPECT ... FOR ANY ASSET`
+  reports `MIDNIGHT-TARGET-001` under `MIDNIGHT-ZKIR-V1`;
 - statically counted `SEARCH` and `SEARCH ALL` lower to nested `if`
   chains, bind the explicit `VARYING` index or the table's `INDEXED BY`
   name at each one-based position, run `AT END` only after all positions
