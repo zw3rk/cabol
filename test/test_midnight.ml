@@ -407,6 +407,75 @@ exit 0
   assert_contains "manifest records generated contract file"
     {|"contract/index.js"|} manifest
 
+let test_midnight_input_adapter_rejects_overwide_entry_argument _ =
+  let ir =
+    parse_bulletin_board () |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let diagnostics =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir
+      ~entry_name:"POST-MESSAGE"
+      [
+        ( "PASSING-MESSAGE",
+          Cabol_midnight.Input_adapter.Bytes (String.make 100 'A') );
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" diagnostics;
+  let ok =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir
+      ~entry_name:"POST-MESSAGE"
+      [
+        ( "PASSING-MESSAGE",
+          Cabol_midnight.Input_adapter.Bytes (String.make 64 'A') );
+      ]
+  in
+  assert_equal [] ok
+
+let test_midnight_input_adapter_checks_octet_vector_exact_width _ =
+  let ir =
+    parse_pure_hash_commitment () |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let short =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"COMMIT"
+      [
+        ( "PASSING-SECRET",
+          Cabol_midnight.Input_adapter.Bytes (String.make 31 'x') );
+      ]
+  in
+  let long =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"COMMIT"
+      [
+        ( "PASSING-SECRET",
+          Cabol_midnight.Input_adapter.Bytes (String.make 33 'x') );
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" short;
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" long;
+  let ok =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"COMMIT"
+      [
+        ( "PASSING-SECRET",
+          Cabol_midnight.Input_adapter.Bytes (String.make 32 'x') );
+      ]
+  in
+  assert_equal [] ok
+
+let test_midnight_input_adapter_rejects_overwide_witness_return _ =
+  let ir =
+    parse_bulletin_board () |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let diagnostics =
+    Cabol_midnight.Input_adapter.validate_witness_return ir
+      ~callback_name:"GET-LOCAL-WITNESS"
+      (Cabol_midnight.Input_adapter.Bytes (String.make 33 's'))
+  in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" diagnostics;
+  let ok =
+    Cabol_midnight.Input_adapter.validate_witness_return ir
+      ~callback_name:"GET-LOCAL-WITNESS"
+      (Cabol_midnight.Input_adapter.Bytes (String.make 32 's'))
+  in
+  assert_equal [] ok
+
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
   let root =
@@ -11917,6 +11986,12 @@ let suite =
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"
          >:: test_midnight_pure_compact_toolchain_success_without_proof_artifacts;
+         "input adapter rejects overwide entry argument"
+         >:: test_midnight_input_adapter_rejects_overwide_entry_argument;
+         "input adapter checks octet-vector exact width"
+         >:: test_midnight_input_adapter_checks_octet_vector_exact_width;
+         "input adapter rejects overwide witness return"
+         >:: test_midnight_input_adapter_rejects_overwide_witness_return;
          "pure compact toolchain requires managed artifacts"
          >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"

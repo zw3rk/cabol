@@ -1,0 +1,190 @@
+open Cabol_common.Ast
+
+type boundary_value =
+  | Bytes of string
+  | Integer of int
+  | Bool of bool
+  | Field of string
+  | Unit
+
+let normalized_name name =
+  String.uppercase_ascii name
+  |> String.map (function '-' -> '_' | ch -> ch)
+
+let diagnostic loc code message =
+  Midnight_ir.diagnostic Midnight_ir.Error loc code message
+
+let bytes_width compact_type =
+  if
+    String.length compact_type >= 8
+    && String.sub compact_type 0 6 = "Bytes<"
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    try
+      Some
+        (String.sub compact_type 6 (String.length compact_type - 7)
+        |> int_of_string)
+    with _ -> None
+  else None
+
+let value_kind = function
+  | Bytes _ -> "bytes"
+  | Integer _ -> "integer"
+  | Bool _ -> "boolean"
+  | Field _ -> "field"
+  | Unit -> "unit"
+
+let type_error loc name expected actual =
+  diagnostic loc "MIDNIGHT-INPUT-002"
+    (Printf.sprintf
+       "Local Midnight input %s expects %s, but the supplied value is %s."
+       name expected (value_kind actual))
+
+let size_error loc name width actual exact =
+  let shape =
+    if exact then Printf.sprintf "requires exactly %d bytes" width
+    else Printf.sprintf "is fixed at %d bytes" width
+  in
+  diagnostic loc "MIDNIGHT-SIZE-001"
+    (Printf.sprintf
+       "%s %s, but the supplied local input has %d bytes. MIDNIGHT-ZKIR-V1 does not silently truncate or pad fixed-width values before proof construction."
+       name shape actual)
+
+let validate_bytes_value loc name usage width actual =
+  let exact = usage = Some OctetVector in
+  if actual > width || (exact && actual <> width) then
+    [ size_error loc name width actual exact ]
+  else []
+
+let validate_decl_value (decl : Midnight_ir.declaration) value =
+  match (bytes_width decl.value_type.compact_type, value) with
+  | Some width, Bytes bytes ->
+      validate_bytes_value decl.loc decl.source_name decl.value_type.usage width
+        (String.length bytes)
+  | Some _, _ -> [ type_error decl.loc decl.source_name "bytes" value ]
+  | None, Unit -> [ type_error decl.loc decl.source_name decl.value_type.compact_type value ]
+  | None, _ -> []
+
+let name_matches supplied source compact =
+  let supplied = normalized_name supplied in
+  String.equal supplied (normalized_name source)
+  || String.equal supplied (normalized_name compact)
+
+let find_entry (ir : Midnight_ir.t) name =
+  ir.circuits
+  |> List.find_opt (fun (circuit : Midnight_ir.circuit) ->
+         name_matches name circuit.source_name circuit.compact_name)
+
+let supplied_lookup supplied (decl : Midnight_ir.declaration) =
+  supplied
+  |> List.find_opt (fun (name, _value) ->
+         name_matches name decl.Midnight_ir.source_name decl.compact_name)
+
+let missing_entry_error entry_name =
+  diagnostic dummy_loc "MIDNIGHT-INPUT-001"
+    (Printf.sprintf "Entry-point %s was not found in the Midnight ABI." entry_name)
+
+let missing_argument_error (entry : Midnight_ir.circuit)
+    (decl : Midnight_ir.declaration) =
+  diagnostic decl.loc "MIDNIGHT-INPUT-001"
+    (Printf.sprintf
+       "Entry-point %s input %s was not supplied to the local Midnight input adapter."
+       entry.source_name decl.source_name)
+
+let unexpected_argument_error (entry : Midnight_ir.circuit) name =
+  diagnostic entry.loc "MIDNIGHT-INPUT-001"
+    (Printf.sprintf
+       "Local Midnight input %s does not match any public argument of entry-point %s."
+       name entry.source_name)
+
+let validate_entry_arguments ir ~entry_name supplied =
+  match find_entry ir entry_name with
+  | None -> [ missing_entry_error entry_name ]
+  | Some entry ->
+      let expected : Midnight_ir.declaration list = entry.public_args in
+      let missing_or_invalid =
+        expected
+        |> List.concat_map (fun (decl : Midnight_ir.declaration) ->
+               match supplied_lookup supplied decl with
+               | None -> [ missing_argument_error entry decl ]
+               | Some (_name, value) -> validate_decl_value decl value)
+      in
+      let unexpected =
+        supplied
+        |> List.filter_map (fun (name, _value) ->
+               if
+                 List.exists
+                   (fun (decl : Midnight_ir.declaration) ->
+                     name_matches name decl.Midnight_ir.source_name
+                       decl.compact_name)
+                   expected
+               then None
+               else Some (unexpected_argument_error entry name))
+      in
+      missing_or_invalid @ unexpected
+
+let find_decl_by_compact declarations compact =
+  declarations
+  |> List.find_opt (fun (decl : Midnight_ir.declaration) ->
+         String.equal decl.compact_name compact)
+
+let expression_type declarations expr =
+  match find_decl_by_compact declarations expr.Midnight_ir.compact with
+  | Some decl -> decl.value_type.compact_type
+  | None -> (
+      match expr.compact with
+      | "true" | "false" -> "Boolean"
+      | compact when String.length compact > 0 && compact.[0] = '"' -> "Bytes<32>"
+      | compact -> (
+          match int_of_string_opt compact with
+          | Some _ -> "Uint<64>"
+          | None -> "Field"))
+
+let rec host_calls_of_statement = function
+  | Midnight_ir.HostCall { target; compact_target; returning; loc; _ } ->
+      [ (target, compact_target, returning, loc) ]
+  | Midnight_ir.If { then_body; else_body; _ } ->
+      List.concat_map host_calls_of_statement then_body
+      @ List.concat_map host_calls_of_statement else_body
+  | Midnight_ir.Assign _ | Midnight_ir.MapInsert _ | Midnight_ir.Reject _
+  | Midnight_ir.Display _ | Midnight_ir.Return _ | Midnight_ir.ExitCircuit _ ->
+      []
+
+let find_witness_call (ir : Midnight_ir.t) callback_name =
+  ir.circuits
+  |> List.concat_map (fun (circuit : Midnight_ir.circuit) ->
+         List.concat_map host_calls_of_statement circuit.body)
+  |> List.find_opt (fun (target, compact_target, _returning, _loc) ->
+         name_matches callback_name target compact_target)
+
+let missing_witness_error callback_name =
+  diagnostic dummy_loc "MIDNIGHT-WITNESS-003"
+    (Printf.sprintf
+       "Witness callback %s was not found in the Midnight ABI." callback_name)
+
+let validate_return_expression ir name expr value =
+  match find_decl_by_compact ir.Midnight_ir.declarations expr.Midnight_ir.compact with
+  | Some decl -> validate_decl_value decl value
+  | None -> (
+      match (bytes_width (expression_type ir.declarations expr), value) with
+      | Some width, Bytes bytes ->
+          validate_bytes_value dummy_loc name None width (String.length bytes)
+      | Some _, _ -> [ type_error dummy_loc name "bytes" value ]
+      | None, Unit -> [ type_error dummy_loc name (expression_type ir.declarations expr) value ]
+      | None, _ -> [])
+
+let validate_witness_return ir ~callback_name value =
+  match find_witness_call ir callback_name with
+  | None -> [ missing_witness_error callback_name ]
+  | Some (_target, _compact_target, None, loc) -> (
+      match value with
+      | Unit -> []
+      | _ ->
+          [
+            diagnostic loc "MIDNIGHT-WITNESS-003"
+              (Printf.sprintf
+                 "Witness callback %s returns unit, but a %s value was supplied."
+                 callback_name (value_kind value));
+          ])
+  | Some (target, _compact_target, Some returning, _loc) ->
+      validate_return_expression ir target returning value

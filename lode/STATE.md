@@ -518,7 +518,11 @@ the handoff point for local input/proof adapters and property replay:
 fixed-width public arguments and witness returns expose
 `exactByteLength`, so an overwide value can be rejected as
 `MIDNIGHT-SIZE-001` before proof construction rather than being silently
-truncated or misclassified as a contract rejection.
+truncated or misclassified as a contract rejection. The Midnight library
+now includes an input-adapter validator over the lowered IR: entry-point
+public arguments and witness callback returns are checked before proof
+construction, with ordinary `PIC X(N)` byte values rejecting overwide
+inputs and `OCTET-VECTOR LENGTH N` values requiring exactly `N` bytes.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,

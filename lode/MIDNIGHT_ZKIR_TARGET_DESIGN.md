@@ -940,6 +940,15 @@ value after a COBOL-style move. If a caller supplies 100 bytes for a
 error. It must not first truncate to 64 bytes and then present the
 truncated value to the circuit.
 
+CABOL exposes this rule through the Midnight input-adapter API. The
+adapter validates supplied entry-point arguments and witness callback
+returns against the lowered IR / manifest ABI before proof construction.
+For fixed byte values, ordinary `PIC X(N)` arguments reject overwide
+values and `OCTET-VECTOR LENGTH N` values require exactly `N` bytes.
+Witness returns use the same target declaration rule, so an overwide
+`GET-LOCAL-WITNESS` result fails during local proof setup before the
+Compact or ZKIR proof path sees the value.
+
 Example:
 
 ```text

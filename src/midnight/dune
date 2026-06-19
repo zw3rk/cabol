@@ -2,4 +2,4 @@
  (name cabol_midnight)
  (public_name cabol.midnight)
  (libraries cabol.common cabol.validation yojson unix)
- (modules midnight_ir compact_gen backend))
+ (modules midnight_ir compact_gen backend input_adapter))
