@@ -1234,8 +1234,8 @@ The IR validation pass must reject:
   private/unsupported runtime-controlled exit branches, and static
   non-termination;
 - ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
-  until CABOL specifies a bounded, deterministic map-entry
-  materialization model for Midnight;
+  with `MIDNIGHT-MAP-004` until CABOL specifies a bounded,
+  deterministic map-entry materialization model for Midnight;
 - dynamic ledger field selection;
 - Cardano-only builtins;
 - unsupported cryptographic operations;
@@ -1565,11 +1565,13 @@ Backend tests:
 - `MAP-OF` outside `LEDGER-STORAGE` reports `MIDNIGHT-MAP-003` until
   CABOL specifies local/default map values and map-typed entry-point or
   witness ABI semantics for Midnight;
-- `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1` reports
-  `MIDNIGHT-MAP-004`; the current Compact-backed path supports ledger
-  `Map` lookup/insert and bounded iteration over sequence values, but
-  CABOL does not yet define deterministic ledger-map entry
-  materialization;
+- `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1` first
+  verifies that `MAP` names a ledger `MAP-OF` declaration: non-ledger
+  maps report `MIDNIGHT-MAP-003`, non-map names report a precise
+  `MIDNIGHT-MAP-004`, and valid ledger maps report `MIDNIGHT-MAP-004`
+  because the current Compact-backed path supports ledger `Map`
+  lookup/insert and bounded iteration over sequence values, but CABOL
+  does not yet define deterministic ledger-map entry materialization;
 - `GOBACK RETURNING value` sets the Compact circuit return type, while
   mixed value-return / empty-exit paths and mismatched value-return
   types report `MIDNIGHT-GOBACK-001`; direct witness-tainted return

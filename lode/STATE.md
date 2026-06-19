@@ -533,9 +533,12 @@ deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 `INSPECT REPLACING` local byte assignments, active-guarded
 `REJECT-TRANSACTION`, or `EXIT PERFORM`. Map
 `PERFORM VARYING ... IN`
-(`MIDNIGHT-MAP-004`, because the current Compact target has ledger
-`Map` lookup/insert but no CABOL-specified bounded entry
-materialization model), unknown-width
+still checks the named item before rejecting iteration: non-ledger
+`MAP-OF` declarations report `MIDNIGHT-MAP-003`, non-map names report a
+precise `MIDNIGHT-MAP-004`, and ledger `MAP-OF` iteration reports
+`MIDNIGHT-MAP-004` because the current Compact target has ledger `Map`
+lookup/insert but no CABOL-specified bounded entry materialization
+model. Unknown-width
 `STRING` delimiter scans, bounded-dynamic-loop runtime delimiter or
 pointer combinations whose finite prefix/write widths cannot fit the
 target or whose target/pointer has no current or deterministic default

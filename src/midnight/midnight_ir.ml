@@ -828,6 +828,12 @@ let map_iteration_diagnostic loc map_name =
        "PERFORM VARYING ... IN %s is not supported under MIDNIGHT-ZKIR-V1. The current Compact target supports ledger MAP-OF lookup and insert, but CABOL has not specified a bounded, deterministic ledger-map entry materialization model for circuit iteration; pass an explicit key and use %s(KEY) instead."
        map_name map_name)
 
+let map_iteration_not_map_diagnostic loc map_name =
+  diagnostic Error loc "MIDNIGHT-MAP-004"
+    (Printf.sprintf
+       "PERFORM VARYING ... IN %s under MIDNIGHT-ZKIR-V1 requires %s to be declared as a ledger MAP-OF item."
+       map_name map_name)
+
 let cardano_only_diagnostic loc construct =
   diagnostic Error loc "MIDNIGHT-TARGET-001"
     (Printf.sprintf
@@ -1110,6 +1116,15 @@ let map_storage_diagnostic loc map_name storage =
     (Printf.sprintf
        "MAP-OF %s is currently supported only in LEDGER-STORAGE under MIDNIGHT-ZKIR-V1, but %s is %s storage."
        map_name map_name (storage_to_string storage))
+
+let map_iteration_diagnostics declarations loc map_name =
+  match find_decl declarations map_name with
+  | Some { map_of = Some _; storage = Ledger; _ } ->
+      [ map_iteration_diagnostic loc map_name ]
+  | Some { map_of = Some _; storage; _ } ->
+      [ map_storage_diagnostic loc map_name storage ]
+  | Some { map_of = None; _ } | None ->
+      [ map_iteration_not_map_diagnostic loc map_name ]
 
 let map_type_name = function
   | MapBytestring -> "BYTESTRING"
@@ -11060,7 +11075,7 @@ and lower_perform env declarations conditions paragraphs active loc = function
   | PerformUntil { until; body } ->
       lower_perform_until env declarations conditions paragraphs active loc until body
   | PerformVaryingMap { map_name; _ } ->
-      ([], [ map_iteration_diagnostic loc map_name ])
+      ([], map_iteration_diagnostics declarations loc map_name)
 
 and lower_perform_varying env declarations conditions paragraphs active loc varying from by until body =
   let initial_bindings = static_int_bindings_now env declarations in
