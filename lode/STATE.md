@@ -761,13 +761,15 @@ subset, not an official Midnight `.zkir` replacement.
 CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /
-encoder-input readiness to Compact-managed reference artifacts with
-presence, byte-length, non-empty, content-digest, and digest-algorithm
-status. It now carries the per-circuit `directWireProgram`,
-`wireProgramReady`, and
-`readyForEncoder` validation fields and will report
+encoder-input/raw-preview readiness to Compact-managed reference
+artifacts with presence, byte-length, non-empty, content-digest, and
+digest-algorithm status. It now carries `rawPreviewArtifact`, per-circuit
+`directWireProgram`, `directRawPreview`, `wireProgramReady`,
+`readyForEncoder`, and `rawPreviewReady` validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
-wire program is not encoder-ready. Proof-requiring
+wire program is not encoder-ready, or
+`blocked-by-raw-preview-readiness` if the validated encoder input cannot
+produce preview text. Proof-requiring
 circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,
 `zkir/<circuit>.bzkir`, and keys. Pure direct-eligible circuits use
@@ -779,8 +781,8 @@ Compact-managed reference bytes available for comparison/replay while
 `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
-`blocked-by-wire-validation`, `ready-for-runtime-comparison`, and
-`ready-for-byte-comparison`;
+`blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
+`ready-for-runtime-comparison`, and `ready-for-byte-comparison`;
 missing runtime references for pure circuits block runtime comparison
 but do not make Compact-managed compilation fail. Skipped comparison
 rows now also report whether a blocked direct plan is present and expose

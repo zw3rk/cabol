@@ -538,6 +538,9 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "direct comparison links encoder input artifact"
     {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|}
     direct_comparison;
+  assert_contains "direct comparison links raw preview artifact"
+    {|"rawPreviewArtifact": "contract.direct-zkir-raw-preview.json"|}
+    direct_comparison;
   assert_contains "direct comparison records no eligible bulletin circuits"
     {|"status": "no-direct-eligible-circuits"|} direct_comparison;
   assert_contains "direct comparison skips ineligible bulletin circuits"
@@ -992,10 +995,20 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct comparison links encoder input artifact"
     {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|}
     direct_comparison;
+  assert_contains "direct comparison links raw preview artifact"
+    {|"rawPreviewArtifact": "contract.direct-zkir-raw-preview.json"|}
+    direct_comparison;
   assert_contains "direct comparison carries direct wire program"
     {|"directWireProgram": {|} direct_comparison;
   assert_contains "direct comparison carries wire validation"
     {|"readyForEncoder": true|} direct_comparison;
+  assert_contains "direct comparison records raw preview readiness"
+    {|"rawPreviewReady": true|} direct_comparison;
+  assert_contains "direct comparison carries direct raw preview"
+    {|"directRawPreview": {|} direct_comparison;
+  assert_contains "direct comparison carries raw preview text"
+    {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|}
+    direct_comparison;
   assert_contains "direct comparison records missing runtime state"
     {|"comparisonState": "waiting-for-managed-runtime-reference"|}
     direct_comparison;

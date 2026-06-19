@@ -171,6 +171,11 @@ let wire_program_ready wire_program =
   | Some json -> bool_field_or_false "readyForEncoder" json
   | None -> false
 
+let raw_preview_ready raw_preview =
+  match raw_preview with
+  | Some json -> bool_field_or_false "readyForRawPreview" json
+  | None -> false
+
 let reference_available = function
   | `Assoc fields -> (
       match List.assoc_opt "available" fields with
@@ -179,10 +184,11 @@ let reference_available = function
   | _ -> false
 
 let comparison_state ~eligible ~draft_ready ~wire_program_ready
-    ~reference_available ~required_for_proof =
+    ~raw_preview_ready ~reference_available ~required_for_proof =
   if not eligible then "skipped-ineligible"
   else if not draft_ready then "blocked-by-draft-readiness"
   else if not wire_program_ready then "blocked-by-wire-validation"
+  else if not raw_preview_ready then "blocked-by-raw-preview-readiness"
   else if reference_available then
     if required_for_proof then "ready-for-byte-comparison"
     else "ready-for-runtime-comparison"
@@ -190,7 +196,7 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
   else "waiting-for-managed-runtime-reference"
 
 let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
-    ~wire_program_lookup circuit =
+    ~wire_program_lookup ~raw_preview_lookup circuit =
   let compact_name =
     Option.value (assoc_string "compactName" circuit) ~default:"<unknown>"
   in
@@ -198,6 +204,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let draft_ready = draft_ready draft in
   let wire_program = find_lookup wire_program_lookup compact_name in
   let wire_program_ready = wire_program_ready wire_program in
+  let raw_preview = find_lookup raw_preview_lookup compact_name in
+  let raw_preview_ready = raw_preview_ready raw_preview in
   let managed_reference =
     managed_reference_json ~output_dir ~proof_circuits compact_name
   in
@@ -213,16 +221,18 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
        ("eligible", `Bool true);
        ("draftReady", `Bool draft_ready);
        ("wireProgramReady", `Bool wire_program_ready);
+       ("rawPreviewReady", `Bool raw_preview_ready);
        ( "comparisonState",
          `String
            (comparison_state ~eligible:true ~draft_ready ~wire_program_ready
-              ~reference_available ~required_for_proof)
+              ~raw_preview_ready ~reference_available ~required_for_proof)
        );
        ("directPlan", readiness_json circuit);
        ("managedReference", managed_reference);
      ]
     @ opt_json_field "directDraft" draft
-    @ opt_json_field "directWireProgram" wire_program)
+    @ opt_json_field "directWireProgram" wire_program
+    @ opt_json_field "directRawPreview" raw_preview)
 
 let skipped_circuit_json ~draft_skipped_lookup skipped =
   let compact_name =
@@ -270,6 +280,9 @@ let top_status circuit_rows eligible_names =
   else if List.exists (String.equal "blocked-by-wire-validation") states then
     "blocked-by-wire-validation"
   else if
+    List.exists (String.equal "blocked-by-raw-preview-readiness") states
+  then "blocked-by-raw-preview-readiness"
+  else if
     List.exists (String.equal "waiting-for-managed-zkir-reference") states
   then "waiting-for-managed-zkir-reference"
   else "waiting-for-managed-runtime-reference"
@@ -278,15 +291,23 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_draft = "contract.direct-zkir-draft.json") ~output_dir
     ?(source_wire_program = "contract.direct-zkir-wire-program.json")
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
+    ?(source_raw_preview = "contract.direct-zkir-raw-preview.json")
     ~toolchain_manifest ~proof_circuits ir =
   let plan = Direct_zkir_plan.to_yojson ir in
   let draft = Direct_zkir_draft.to_yojson ~source_plan ir in
   let wire_program =
     Direct_zkir_wire_program.to_yojson ~source_plan ~source_draft ir
   in
+  let raw_preview =
+    Direct_zkir_raw_preview.to_yojson ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ir
+  in
   let draft_lookup = build_lookup (assoc_list "circuits" draft) in
   let wire_program_lookup =
     build_lookup (assoc_list "circuits" wire_program)
+  in
+  let raw_preview_lookup =
+    build_lookup (assoc_list "circuits" raw_preview)
   in
   let draft_skipped_lookup =
     build_lookup (assoc_list "skippedCircuits" draft)
@@ -297,7 +318,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let circuit_rows =
     List.map
       (eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
-         ~wire_program_lookup)
+         ~wire_program_lookup ~raw_preview_lookup)
       eligible_circuits
     @ List.map (skipped_circuit_json ~draft_skipped_lookup) skipped_circuits
   in
@@ -313,6 +334,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("draftArtifact", `String source_draft);
       ("wireProgramArtifact", `String source_wire_program);
       ("encoderInputArtifact", `String source_encoder_input);
+      ("rawPreviewArtifact", `String source_raw_preview);
       ("managedBackend", `String "compact-managed-zkir");
       ("eligibleCircuits", string_list_json eligible_names);
       ("skippedCircuits", `List skipped_circuits);
@@ -325,7 +347,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ]
 
 let render ?source_plan ?source_draft ~output_dir ~toolchain_manifest
-    ?source_wire_program ?source_encoder_input ~proof_circuits ir =
+    ?source_wire_program ?source_encoder_input ?source_raw_preview
+    ~proof_circuits ir =
   to_yojson ?source_plan ?source_draft ?source_wire_program
-    ?source_encoder_input ~output_dir ~toolchain_manifest ~proof_circuits ir
+    ?source_encoder_input ?source_raw_preview ~output_dir ~toolchain_manifest
+    ~proof_circuits ir
   |> Midnight_ir.pp_json

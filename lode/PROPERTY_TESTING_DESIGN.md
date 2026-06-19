@@ -590,8 +590,11 @@ Every failing property should print enough information to reproduce it:
   `contract.direct-zkir-comparison.json` reference-comparison handoff
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, including
-  the comparison-level `directWireProgram` and `blocked-by-wire-validation`
-  state when the internal wire program is not encoder-ready, and
+  the comparison-level `directWireProgram`, `directRawPreview`,
+  `rawPreviewReady`, `blocked-by-wire-validation` state when the internal
+  wire program is not encoder-ready, and
+  `blocked-by-raw-preview-readiness` state when the encoder input cannot
+  produce deterministic preview text, and
   generated `compiler/`, `contract/`, `zkir/`, and `keys/` file lists
   plus `proofArtifactStatus` entries for each proof-requiring circuit.
   Artifact status rows include `present`, `byteLength`, `nonEmpty`,

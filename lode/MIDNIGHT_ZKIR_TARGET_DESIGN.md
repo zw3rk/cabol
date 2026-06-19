@@ -1802,17 +1802,19 @@ were official.
 
 `contract.direct-zkir-comparison.json` is the sixth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
-plan/draft/wire-program/encoder-input family for each eligible circuit
-to the managed Compact reference artifacts produced by the current
-Compact-backed pipeline. The
+plan/draft/wire-program/encoder-input/raw-preview family for each
+eligible circuit to the managed Compact reference artifacts produced by
+the current Compact-backed pipeline. The
 artifact records
 `format: cabol-direct-zkir-comparison`, `rawZkirEmitted: false`, the
-plan/draft/wire-program/encoder-input filenames, the Compact-managed
-backend mode, the Compact toolchain state, eligible and skipped circuits,
-per-circuit draft readiness, per-circuit wire-program readiness, direct
-plan operation/expression counts, direct wire-program validation, and
-expected managed reference paths with `present`, `byteLength`,
-`nonEmpty`, `contentDigest`, and `digestAlgorithm` fields.
+plan/draft/wire-program/encoder-input/raw-preview filenames, the
+Compact-managed backend mode, the Compact toolchain state, eligible and
+skipped circuits, per-circuit draft readiness, per-circuit wire-program
+readiness, per-circuit raw-preview readiness, direct plan
+operation/expression counts, direct wire-program validation, direct
+raw-preview payloads, and expected managed reference paths with
+`present`, `byteLength`, `nonEmpty`, `contentDigest`, and
+`digestAlgorithm` fields.
 Proof-requiring circuits use `referenceKind: proof-zkir` and
 track `zkir/<circuit>.zkir`, `zkir/<circuit>.bzkir`, and the associated
 prover/verifier keys. Pure direct-eligible circuits use
@@ -1827,13 +1829,14 @@ current `rawZkirEmitted: false` artifact an official ZKIR emitter.
 Its top-level status is `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
-`blocked-by-wire-validation`, `ready-for-runtime-comparison`, or
-`ready-for-byte-comparison`.
+`blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
+`ready-for-runtime-comparison`, or `ready-for-byte-comparison`.
 Missing managed references for pure direct-eligible circuits are not
 compile failures: before the Compact toolchain is invoked, CABOL has the
-direct plan/draft/wire program but no generated runtime reference to
-compare against. After a successful pure Compact compile, and only if
-the wire program reports `readyForEncoder: true`, the comparison moves
+direct plan/draft/wire program/raw preview but no generated runtime
+reference to compare against. After a successful pure Compact compile,
+and only if the wire program reports `readyForEncoder: true` and the
+raw-preview row reports `readyForRawPreview: true`, the comparison moves
 to `ready-for-runtime-comparison`; proof-byte comparison remains
 reserved for circuits that actually produce managed `.zkir` / `.bzkir`
 proof artifacts.

@@ -420,12 +420,22 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison links encoder input artifact"
       (contains direct_zkir_comparison
          {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|});
+    assert_bool "direct comparison links raw preview artifact"
+      (contains direct_zkir_comparison
+         {|"rawPreviewArtifact": "contract.direct-zkir-raw-preview.json"|});
     assert_bool "direct comparison records wire program readiness"
       (contains direct_zkir_comparison {|"wireProgramReady": true|});
     assert_bool "direct comparison carries direct wire program"
       (contains direct_zkir_comparison {|"directWireProgram": {|});
     assert_bool "direct comparison carries encoder readiness"
       (contains direct_zkir_comparison {|"readyForEncoder": true|});
+    assert_bool "direct comparison records raw preview readiness"
+      (contains direct_zkir_comparison {|"rawPreviewReady": true|});
+    assert_bool "direct comparison carries direct raw preview"
+      (contains direct_zkir_comparison {|"directRawPreview": {|});
+    assert_bool "direct comparison carries raw preview text"
+      (contains direct_zkir_comparison
+         {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});
     assert_bool "direct comparison waits for managed runtime reference"
