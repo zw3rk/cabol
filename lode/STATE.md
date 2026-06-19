@@ -624,6 +624,13 @@ presence, size, non-empty, digest, and digest algorithm fields. That lets proper
 replay and direct-emitter experiments verify the exact intermediate
 lowering artifacts they are comparing against, while still keeping
 `rawZkirEmitted: false`.
+It also records a compact `directZkirComparisonStatus` manifest summary
+pointing at `contract.direct-zkir-comparison.json`, with the comparison
+status, `rawZkirEmitted` flag, eligible/proof circuit lists, top-level
+`comparisonSummary`, and per-circuit condensed `comparisonResult` rows.
+Tooling can therefore discover direct-vs-managed readiness and
+match/mismatch outcomes from the primary manifest before loading the
+full comparison artifact.
 For encoder-ready pure circuits, `generatedArtifacts.directZkir` also
 lists `direct-zkir/raw-preview/<circuit>.zkir.preview` text, map, and
 program sidecars, and `directZkirRawPreviewFileStatus` records each

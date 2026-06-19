@@ -485,6 +485,14 @@ let test_midnight_artifacts_are_written _ =
     {|"directZkirRawTextCandidateFileStatus": []|} manifest;
   assert_contains "manifest records direct comparison status path"
     {|"path": "contract.direct-zkir-comparison.json"|} manifest;
+  assert_contains "manifest records direct comparison status summary"
+    {|"directZkirComparisonStatus": {|} manifest;
+  assert_contains "manifest comparison summary records no eligible circuits"
+    {|"status": "no-direct-eligible-circuits"|} manifest;
+  assert_contains "manifest comparison summary records skipped result"
+    {|"comparisonResult": "skipped-ineligible"|} manifest;
+  assert_contains "manifest comparison summary records skipped count"
+    {|"skippedCircuitCount": 2|} manifest;
   assert_contains "manifest records non-empty direct artifacts"
     {|"nonEmpty": true|} manifest;
   assert_contains "manifest records direct artifact digest algorithm"
@@ -1138,6 +1146,16 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
+  assert_contains "manifest records direct comparison manifest summary"
+    {|"directZkirComparisonStatus": {|} manifest;
+  assert_contains "manifest direct comparison summary points at artifact"
+    {|"artifact": "contract.direct-zkir-comparison.json"|} manifest;
+  assert_contains "manifest direct comparison waits for runtime reference"
+    {|"status": "waiting-for-managed-runtime-reference"|} manifest;
+  assert_contains "manifest direct comparison records unavailable runtime result"
+    {|"comparisonResult": "runtime-reference-unavailable"|} manifest;
+  assert_contains "manifest direct comparison summarizes no runtime readiness"
+    {|"runtimeReferenceReadyCount": 0|} manifest;
   let direct_plan =
     read_file (Filename.concat dir "contract.direct-zkir-plan.json")
   in
@@ -4678,6 +4696,16 @@ exit 0
     {|"proofCircuits": []|} manifest;
   assert_contains "manifest records generated runtime file"
     {|"contract/index.js"|} manifest;
+  assert_contains "manifest records ready direct comparison status"
+    {|"directZkirComparisonStatus": {|} manifest;
+  assert_contains "manifest direct comparison ready for runtime reference"
+    {|"status": "ready-for-runtime-comparison"|} manifest;
+  assert_contains "manifest direct comparison records runtime-ready result"
+    {|"comparisonResult": "runtime-reference-ready"|} manifest;
+  assert_contains "manifest direct comparison summarizes runtime availability"
+    {|"runtimeComparisonAvailableCount": 1|} manifest;
+  assert_contains "manifest direct comparison summarizes runtime ready result"
+    {|"runtimeReferenceReadyCount": 1|} manifest;
   let direct_comparison =
     read_file (Filename.concat out_dir "contract.direct-zkir-comparison.json")
   in

@@ -770,7 +770,9 @@ Every failing property should print enough information to reproduce it:
   `managedTextZkirDigestForComparison`, and
   `directRawArtifactMatchesManagedTextZkir`, row-level
   `comparisonResult`, and top-level `comparisonSummary` match/mismatch
-  counts,
+  counts, plus the manifest-level `directZkirComparisonStatus` summary
+  that carries the same high-level status and condensed per-circuit
+  results for property replay,
   top-level `rawPreviewFiles`, top-level `rawPreviewMapFiles`,
   top-level `rawPreviewProgramFiles`, top-level `rawEncoderFiles`,
   top-level `rawTextCandidateFiles`, `rawPreviewReady`,

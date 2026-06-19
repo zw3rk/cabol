@@ -1834,6 +1834,14 @@ direct-emitter experiments can verify the exact intermediate artifacts
 they consumed instead of relying on filenames alone. These fingerprints
 are reproducibility metadata; they do not make the current
 `rawZkirEmitted: false` path an official raw-ZKIR emitter.
+The same manifest includes `directZkirComparisonStatus`, a compact
+summary of `contract.direct-zkir-comparison.json` with the comparison
+status, `rawZkirEmitted` flag, eligible/proof circuit lists, top-level
+`comparisonSummary`, and condensed per-circuit `comparisonResult` rows.
+The full comparison artifact remains authoritative for detailed
+sidecar/reference digests, but the primary manifest now exposes enough
+state for tools to decide whether direct-vs-managed comparison is
+waiting, runtime-ready, byte-matching, byte-mismatching, or skipped.
 
 For circuits that emit raw-preview text, the manifest also records
 `generatedArtifacts.directZkir` entries under

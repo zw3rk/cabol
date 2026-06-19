@@ -246,6 +246,61 @@ let direct_zkir_artifact_statuses_json ~output_dir =
   `List
     (List.map (artifact_status_json ~output_dir) direct_zkir_artifact_paths)
 
+let assoc name = function
+  | `Assoc fields -> List.assoc_opt name fields
+  | _ -> None
+
+let field_or_null name json = Option.value (assoc name json) ~default:`Null
+
+let project_fields names = function
+  | `Assoc fields ->
+      `Assoc
+        (names
+        |> List.map (fun name ->
+               (name, Option.value (List.assoc_opt name fields) ~default:`Null)))
+  | _ -> `Assoc []
+
+let direct_zkir_comparison_manifest_summary_json ~output_dir ~toolchain_manifest
+    ~proof_circuits ir =
+  let comparison =
+    Direct_zkir_comparison.to_yojson ~output_dir ~toolchain_manifest
+      ~proof_circuits ir
+  in
+  let circuit_results =
+    match assoc "circuits" comparison with
+    | Some (`List circuits) ->
+        circuits
+        |> List.map
+             (project_fields
+                [
+                  "sourceName";
+                  "compactName";
+                  "eligible";
+                  "comparisonState";
+                  "comparisonKind";
+                  "comparisonResult";
+                  "requiredForProof";
+                  "byteComparisonAvailable";
+                  "runtimeComparisonAvailable";
+                  "directRawArtifactMatchesManagedTextZkir";
+                ])
+    | _ -> []
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-direct-zkir-comparison-manifest-summary");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("artifact", `String "contract.direct-zkir-comparison.json");
+      ("status", field_or_null "status" comparison);
+      ("rawZkirEmitted", field_or_null "rawZkirEmitted" comparison);
+      ( "eligibleCircuits",
+        field_or_null "eligibleCircuits" comparison );
+      ("proofCircuits", field_or_null "proofCircuits" comparison);
+      ("comparisonSummary", field_or_null "comparisonSummary" comparison);
+      ("circuitResults", `List circuit_results);
+    ]
+
 let direct_zkir_raw_preview_file_statuses_json ~output_dir ir =
   let preview_maps = Direct_zkir_raw_preview.preview_map_files ir in
   let preview_programs = Direct_zkir_raw_preview.preview_program_files ir in
@@ -1046,6 +1101,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
           ~comparison_artifact:"contract.direct-zkir-comparison.json" ir );
       ( "directZkirArtifactStatus",
         direct_zkir_artifact_statuses_json ~output_dir );
+      ( "directZkirComparisonStatus",
+        direct_zkir_comparison_manifest_summary_json ~output_dir
+          ~toolchain_manifest:toolchain.manifest
+          ~proof_circuits:proof_circuit_names ir );
       ( "directZkirRawPreviewFileStatus",
         direct_zkir_raw_preview_file_statuses_json ~output_dir ir );
       ( "directZkirRawEncoderFileStatus",
