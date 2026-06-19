@@ -2057,7 +2057,12 @@ cabol-direct-zkir-raw-encoder`, `artifactKind:
 cabol-experimental-raw-zkir-encoder`, `officialZkir: false`,
 `rawZkirEmitted: false`, `rawEncoderEmitted`,
 `rawEncoderValidation`, `rawEncoderFiles`, `rawEncoderCircuits`, and
-per-circuit `rawEncoderProgram` rows.
+per-circuit `rawEncoderProgram` rows. Skipped rows may additionally
+carry `blockedRawEncoder` when a `blockedRawPreview` is available. A
+blocked raw encoder is marked `blockedForRawEncoder: true`, keeps
+`rawEncoderPath: null`, preserves the canonical program rows for
+comparison/replay, and remains outside `rawEncoderCircuits` and
+`rawEncoderFiles`.
 
 Each raw-encoder row preserves the source preview line, instruction ID,
 wire opcode, preview opcode, canonical `encoderOpcode`, input/output
@@ -2074,7 +2079,8 @@ preview normalization, so a supported row such as
 `encode.expr.persistent-hash` must still carry the hash type arguments
 and argument wire IDs needed by a real emitter. Ready circuits also
 write `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars
-containing the standalone `rawEncoderProgram`.
+containing the standalone `rawEncoderProgram`. Blocked rows never write
+those sidecars, even when their local `rawEncoderProgram` is complete.
 
 This is still not an official `.zkir` artifact. It is the first
 machine-oriented encoder boundary after the preview program, so it can

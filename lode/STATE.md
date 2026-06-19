@@ -907,7 +907,11 @@ Ready circuits also get
 `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars. The
 artifact records `rawEncoderValidation`, per-circuit
 `rawEncoderValidation`, `rawEncoderFiles`, and
-`rawEncoderCircuits`; per-circuit raw-encoder validation now checks
+`rawEncoderCircuits`. Skipped circuits with `blockedRawPreview` rows now
+also carry `blockedRawEncoder` rows marked `blockedForRawEncoder: true`;
+these rows preserve the same canonical `rawEncoderProgram` sequence for
+comparison/replay, but they do not enter `rawEncoderCircuits`, do not set
+`rawEncoderEmitted`, and do not create raw-encoder sidecars. Per-circuit raw-encoder validation now checks
 opcode-specific `encoderPayload` fields as well as generic row-field
 coverage, exposing `rawEncoderPayloadsComplete` and
 `missingEncoderPayloadFields` before a circuit can be marked

@@ -229,7 +229,7 @@ let raw_encoder_validation_json ~preview_ready ~program_complete program_rows
       ("unsupportedEncoderOpcodes", `List unsupported_opcodes);
     ]
 
-let circuit_raw_encoder_json contract row =
+let circuit_raw_encoder_json ?(blocked_for_raw_encoder = false) contract row =
   let preview_ready = Option.value (assoc_bool "readyForRawPreview" row) ~default:false in
   let program_complete = raw_preview_program_complete row in
   let program_rows = assoc_list "rawPreviewProgram" row in
@@ -247,7 +247,11 @@ let circuit_raw_encoder_json contract row =
        ( "readyForRawEncoder",
          `Bool (validation_bool "readyForRawEncoding" validation) );
        ( "rawEncoderPath",
-         match (validation_bool "readyForRawEncoding" validation, compact_name) with
+         match
+           ( validation_bool "readyForRawEncoding" validation
+             && not blocked_for_raw_encoder,
+             compact_name )
+         with
          | true, Some name -> `String (raw_encoder_path name)
          | _ -> `Null );
        ("rawEncoderValidation", validation);
@@ -259,8 +263,45 @@ let circuit_raw_encoder_json contract row =
        ( "sourceRawPreviewProgramPath",
          Option.value (assoc "rawPreviewProgramPath" row) ~default:`Null );
      ]
+    @
+    (if blocked_for_raw_encoder then [ ("blockedForRawEncoder", `Bool true) ]
+     else [])
     @ opt_json_field "rawPreviewProgramValidation"
         (assoc "rawPreviewProgramValidation" row))
+
+let skipped_circuit_summary contract skipped =
+  let blocked_raw_preview =
+    match assoc "blockedRawPreview" skipped with
+    | Some (`Assoc _ as raw_preview) -> Some raw_preview
+    | _ -> None
+  in
+  `Assoc
+    ([
+       ("sourceName", Option.value (assoc "sourceName" skipped) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" skipped) ~default:`Null);
+       ("draftReady", Option.value (assoc "draftReady" skipped) ~default:`Null);
+       ("reasons", `List (assoc_list "reasons" skipped));
+       ( "blockedWireProgramAvailable",
+         Option.value (assoc "blockedWireProgramAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedEncoderInputAvailable",
+         Option.value (assoc "blockedEncoderInputAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedRawPreviewAvailable",
+         Option.value (assoc "blockedRawPreviewAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedRawEncoderAvailable",
+         `Bool (blocked_raw_preview <> None) );
+     ]
+    @ opt_json_field "blockedWireProgram" (assoc "blockedWireProgram" skipped)
+    @ opt_json_field "blockedEncoderInput" (assoc "blockedEncoderInput" skipped)
+    @ opt_json_field "blockedRawPreview" blocked_raw_preview
+    @ opt_json_field "blockedRawEncoder"
+        (Option.map
+           (fun raw_preview ->
+             circuit_raw_encoder_json ~blocked_for_raw_encoder:true contract
+               raw_preview)
+           blocked_raw_preview))
 
 let raw_encoder_row_ready row =
   match assoc "rawEncoderValidation" row with
@@ -386,7 +427,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       );
       ("rawEncoderCircuits", string_list_json ready_names);
       ( "skippedCircuits",
-        Option.value (assoc "skippedCircuits" raw_preview) ~default:(`List [])
+        `List
+          (List.map (skipped_circuit_summary contract)
+             (assoc_list "skippedCircuits" raw_preview))
       );
       ("circuits", `List rows);
       ( "message",
