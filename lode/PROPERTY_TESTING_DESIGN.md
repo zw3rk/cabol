@@ -566,8 +566,14 @@ Every failing property should print enough information to reproduce it:
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, and
   generated `compiler/`, `contract/`, `zkir/`, and `keys/` file lists
-  plus `proofArtifactStatus` entries for each proof-requiring circuit, and the
-  `contract.proof-artifacts.json` proof-runner index with the compact
+  plus `proofArtifactStatus` entries for each proof-requiring circuit.
+  Artifact status rows include `present`, `byteLength`, `nonEmpty`,
+  `contentDigest`, and `digestAlgorithm`, so a replay can confirm it is
+  using the same Compact-managed reference bytes instead of only the
+  same paths. The current digest algorithm is `md5` from OCaml's
+  standard `Digest` module and is used as a reproducibility fingerprint,
+  not a proof-system security boundary. The
+  `contract.proof-artifacts.json` proof-runner index keeps the compact
   view of `proofCircuits`, `proofPlan`, `proofArtifactStatus`,
   generated artifacts, and toolchain status.
 

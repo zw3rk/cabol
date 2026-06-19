@@ -194,8 +194,18 @@ let artifact_size ~output_dir path =
     if stat.Unix.st_kind = Unix.S_REG then Some stat.Unix.st_size else None
   with _ -> None
 
+let artifact_digest ~output_dir path =
+  let full_path = Filename.concat output_dir path in
+  try
+    let stat = Unix.stat full_path in
+    if stat.Unix.st_kind = Unix.S_REG then
+      Some (Digest.file full_path |> Digest.to_hex)
+    else None
+  with _ -> None
+
 let artifact_status_json ~output_dir path =
   let byte_length = artifact_size ~output_dir path in
+  let content_digest = artifact_digest ~output_dir path in
   `Assoc
     [
       ("path", `String path);
@@ -205,6 +215,14 @@ let artifact_status_json ~output_dir path =
       ( "nonEmpty",
         `Bool
           (match byte_length with Some size -> size > 0 | None -> false) );
+      ( "contentDigest",
+        match content_digest with
+        | Some digest -> `String digest
+        | None -> `Null );
+      ( "digestAlgorithm",
+        match content_digest with
+        | Some _ -> `String "md5"
+        | None -> `Null );
     ]
 
 let proof_artifact_status_json ~output_dir circuit_name =

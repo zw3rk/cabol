@@ -206,6 +206,13 @@ let assert_not_contains label needle haystack =
        false
      with Not_found -> true)
 
+let content_digest_json content =
+  Printf.sprintf {|"contentDigest": "%s"|}
+    (Digest.to_hex (Digest.string content))
+
+let assert_contains_content_digest label content haystack =
+  assert_contains label (content_digest_json content) haystack
+
 let assert_has_diagnostic code diagnostics =
   assert_bool
     ("expected diagnostic " ^ code)
@@ -1671,6 +1678,12 @@ exit 0
     manifest;
   assert_contains "manifest records non-empty proof artifacts"
     {|"nonEmpty": true|} manifest;
+  assert_contains "manifest records artifact digest algorithm"
+    {|"digestAlgorithm": "md5"|} manifest;
+  assert_contains_content_digest "manifest records zkir content digest"
+    "fake-zkir\n" manifest;
+  assert_contains_content_digest "manifest records key content digest" "fake-key\n"
+    manifest;
   assert_contains "manifest records compact tool" {|"tool": "compact"|} manifest;
   assert_contains "manifest records zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;
@@ -1704,7 +1717,13 @@ exit 0
   assert_contains "proof index records key byte length"
     {|"byteLength": 9|} proof_index;
   assert_contains "proof index records non-empty artifacts"
-    {|"nonEmpty": true|} proof_index
+    {|"nonEmpty": true|} proof_index;
+  assert_contains "proof index records artifact digest algorithm"
+    {|"digestAlgorithm": "md5"|} proof_index;
+  assert_contains_content_digest "proof index records zkir content digest"
+    "fake-zkir\n" proof_index;
+  assert_contains_content_digest "proof index records key content digest"
+    "fake-key\n" proof_index
 
 let test_midnight_pure_compact_toolchain_success_without_proof_artifacts _ =
   let program = parse_pure_hash_commitment () in
@@ -1798,7 +1817,13 @@ exit 0
   assert_contains "pure direct comparison records available runtime reference"
     {|"available": true|} direct_comparison;
   assert_contains "pure direct comparison does not require proof artifacts"
-    {|"requiredForProof": false|} direct_comparison
+    {|"requiredForProof": false|} direct_comparison;
+  assert_contains "pure direct comparison records runtime digest algorithm"
+    {|"digestAlgorithm": "md5"|} direct_comparison;
+  assert_contains_content_digest "pure direct comparison records runtime digest"
+    "export {}\n" direct_comparison;
+  assert_contains_content_digest "pure direct comparison records source map digest"
+    "{}\n" direct_comparison
 
 let test_midnight_pure_compact_toolchain_records_runtime_reference _ =
   let program = parse_pure_hash_commitment () in
@@ -1866,6 +1891,12 @@ exit 0
     {|"byteLength": 10|} direct_comparison;
   assert_contains "direct comparison records source map size"
     {|"byteLength": 3|} direct_comparison;
+  assert_contains "direct comparison records runtime digest algorithm"
+    {|"digestAlgorithm": "md5"|} direct_comparison;
+  assert_contains_content_digest "direct comparison records runtime content digest"
+    "export {}\n" direct_comparison;
+  assert_contains_content_digest "direct comparison records source map content digest"
+    "{}\n" direct_comparison;
   assert_contains "direct comparison keeps raw emitter disabled"
     {|"rawZkirEmitted": false|} direct_comparison
 
@@ -2153,6 +2184,10 @@ exit 0
     {|"path": "zkir/post_message.zkir"|} manifest;
   assert_contains "manifest status marks missing artifacts absent"
     {|"present": false|} manifest;
+  assert_contains "manifest status records missing artifact digest"
+    {|"contentDigest": null|} manifest;
+  assert_contains "manifest status records missing artifact digest algorithm"
+    {|"digestAlgorithm": null|} manifest;
   assert_contains "manifest explains missing clear circuit artifact"
     "zkir/clear_message.bzkir" manifest;
   assert_contains "manifest explains missing clear text circuit artifact"
@@ -2276,7 +2311,11 @@ exit 0
   assert_contains "manifest status records zero byte length"
     {|"byteLength": 0|} manifest;
   assert_contains "manifest status records empty artifact"
-    {|"nonEmpty": false|} manifest
+    {|"nonEmpty": false|} manifest;
+  assert_contains "manifest status records empty artifact digest algorithm"
+    {|"digestAlgorithm": "md5"|} manifest;
+  assert_contains_content_digest "manifest status records empty artifact digest" ""
+    manifest
 
 let test_midnight_compact_toolchain_success_without_artifacts_is_error _ =
   let program = parse_bulletin_board () in

@@ -535,9 +535,13 @@ field/data payload flags, plus `MAP-OF` key/value boundary metadata,
 expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
 directories, generated file lists under those directories,
 per-proof-circuit artifact status entries with `present`, `byteLength`,
-and `nonEmpty` flags for `.zkir`, `.bzkir`, `.prover`, and `.verifier`
-files, diagnostic counts, and whether the Compact toolchain was not
-requested, skipped, missing, successful, or failed.
+`nonEmpty`, `contentDigest`, and `digestAlgorithm` fields for `.zkir`,
+`.bzkir`, `.prover`, and `.verifier` files, diagnostic counts, and
+whether the Compact toolchain was not requested, skipped, missing,
+successful, or failed. The current digest algorithm is `md5` from
+OCaml's standard `Digest` module; CABOL treats it as a reproducibility
+fingerprint for stale-output detection, not as cryptographic artifact
+attestation.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
@@ -700,13 +704,17 @@ emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
 also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft readiness to
-Compact-managed reference artifacts with presence, byte-length, and
-non-empty status. Proof-requiring circuits use
+Compact-managed reference artifacts with presence, byte-length,
+non-empty, content-digest, and digest-algorithm status. Proof-requiring
+circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,
 `zkir/<circuit>.bzkir`, and keys. Pure direct-eligible circuits use
 `referenceKind: pure-runtime` and track `compiler/contract-info.json`,
 `contract/index.js`, `contract/index.d.ts`, and
-`contract/index.js.map`. Its states are `no-direct-eligible-circuits`,
+`contract/index.js.map`. The content digest pins the exact
+Compact-managed reference bytes available for comparison/replay while
+`rawZkirEmitted` remains `false`. Its states are
+`no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
 `ready-for-runtime-comparison`, and `ready-for-byte-comparison`;

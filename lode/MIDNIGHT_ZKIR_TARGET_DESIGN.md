@@ -1526,9 +1526,14 @@ example `compiler/contract-info.json`, `contract/index.js`,
 `generatedArtifacts`. It also records `proofArtifactStatus` entries for
 each proof circuit. Each entry contains the expected text ZKIR, binary
 ZKIR, prover-key, and verifier-key paths with `present`, `byteLength`,
-and `nonEmpty` flags, so local proof runners can distinguish missing
-artifacts from zero-byte placeholders without re-scanning the output
-tree.
+`nonEmpty`, `contentDigest`, and `digestAlgorithm` fields, so local
+proof runners can distinguish missing artifacts from zero-byte
+placeholders and detect stale Compact-managed outputs without
+re-scanning the output tree. The current digest algorithm is `md5`
+because it uses OCaml's standard `Digest` module; the field is a stable
+content fingerprint for reproducibility and comparison handoffs, not a
+cryptographic attestation boundary. Missing or non-regular artifacts use
+`null` for both digest fields.
 If a configured or discovered tool exits 0 but those required outputs
 are absent, CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` and records
 toolchain status `failed` with the observed generated file lists. This
@@ -1696,15 +1701,19 @@ artifacts produced by the current Compact-backed pipeline. The artifact records
 plan/draft filenames, the Compact-managed backend mode, the Compact
 toolchain state, eligible and skipped circuits, per-circuit draft
 readiness, direct plan operation/expression counts, and expected
-managed reference paths with `present`, `byteLength`, and `nonEmpty`
-flags. Proof-requiring circuits use `referenceKind: proof-zkir` and
+managed reference paths with `present`, `byteLength`, `nonEmpty`,
+`contentDigest`, and `digestAlgorithm` fields. Proof-requiring circuits
+use `referenceKind: proof-zkir` and
 track `zkir/<circuit>.zkir`, `zkir/<circuit>.bzkir`, and the associated
 prover/verifier keys. Pure direct-eligible circuits use
 `referenceKind: pure-runtime` and track the generated runtime artifacts
 `compiler/contract-info.json`, `contract/index.js`,
 `contract/index.d.ts`, and `contract/index.js.map` instead of waiting
 for per-circuit proof artifacts that Compact does not need for pure
-runtime exposure.
+runtime exposure. The digest fields let property replay, direct-emitter
+experiments, and CI compare the exact managed reference bytes that were
+available when the CABOL plan/draft was produced; they do not make the
+current `rawZkirEmitted: false` artifact an official ZKIR emitter.
 Its top-level status is `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
