@@ -74,6 +74,7 @@ SH
 chmod +x "$fakebin/nix" "$fakebin/lake"
 
 nix_output=$(USE_NIX_LAKE=1 \
+  BLASTER_LAKE_REUSE=0 \
   PATH="$fakebin:$PATH" \
   NIX_LOG="$tmpdir/nix.log" \
   "$RUNNER" "$project" CabolBlaster.Diagnostics 2>&1)

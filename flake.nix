@@ -21,6 +21,10 @@
       url = "github:input-output-hk/Lean-blaster/402f6d22c1fc42e6e26255faac77e15b2450e4ab";
       flake = false;
     };
+    # nixos-25.05 currently ships z3 4.15.0, while Blaster requires
+    # z3 >= 4.15.2 for theorem proving. Keep this input narrow: only the
+    # proof-runner z3 binary comes from here.
+    nixpkgs-z3.url = "github:nixos/nixpkgs/567a49d1913ce81ac6e9582e3553dd90a955875f";
   };
 
   outputs = inputs@{ self, nixpkgs, flake-parts, pluc, ... }:
@@ -57,6 +61,8 @@
           ];
         };
         leanToolchain = leanPkgs.lean.lean-all;
+        solverPkgs = import inputs.nixpkgs-z3 { inherit system; };
+        proofZ3 = solverPkgs.z3;
 
         # A minimal path-dep workspace: the three pinned source inputs vendored
         # as path requires (git requires can't resolve offline in the nix
@@ -160,13 +166,27 @@
         # with the exact lake/lean they were built with (LAKE override).
         packages.blaster-lean-toolchain = leanToolchain;
 
+        # The proof runner also needs the SMT solvers on PATH. Keep a single
+        # store-backed tool surface for the nix proof targets so they do not
+        # accidentally depend on ambient z3/cvc5 installs.
+        packages.blaster-proof-tools = pkgs.symlinkJoin {
+          name = "cabol-blaster-proof-tools";
+          paths = with pkgs; [
+            leanToolchain
+            proofZ3
+            cvc5
+            git
+            coreutils
+          ];
+        };
+
         checks.blaster-requirements = pkgs.runCommand "cabol-blaster-requirements" {
           nativeBuildInputs = with pkgs; [
             elan
             git
             gnumake
             cvc5
-            z3
+            proofZ3
           ];
         } ''
           command -v elan >/dev/null
@@ -175,6 +195,18 @@
           command -v make >/dev/null
           command -v cvc5 >/dev/null
           command -v z3 >/dev/null
+          z3_version="$(z3 -version | awk '{print $3}')"
+          z3_major="''${z3_version%%.*}"
+          z3_rest="''${z3_version#*.}"
+          z3_minor="''${z3_rest%%.*}"
+          z3_patch="''${z3_rest#*.}"
+          z3_patch="''${z3_patch%%[^0-9]*}"
+          if [ "$z3_major" -lt 4 ] || \
+             { [ "$z3_major" -eq 4 ] && [ "$z3_minor" -lt 15 ]; } || \
+             { [ "$z3_major" -eq 4 ] && [ "$z3_minor" -eq 15 ] && [ "$z3_patch" -lt 2 ]; }; then
+            echo "z3 $z3_version is older than Blaster's required 4.15.2" >&2
+            exit 1
+          fi
           mkdir -p "$out"
           touch "$out/ok"
         '';
@@ -240,7 +272,7 @@
             gnumake
             elan
             cvc5
-            z3
+            proofZ3
 
             # Version control
             git
