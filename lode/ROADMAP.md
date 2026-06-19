@@ -2714,6 +2714,18 @@ dependencies.
   fails in `CabolBlaster.Theorems` with unsolved goals. Treat the
   remaining CTF-08 issue as a theorem/proof-bridge gap rather than a
   proof-preparation scale issue.
+  Follow-up 2026-06-19: bounded theorem predicates with declared
+  `FIELD-INDEX ... OCCURS n` metadata now render their CTF-08 source
+  hypotheses over the same serialized `txInfoInputsToListData` /
+  `txInfoOutputsToListData` shape as the prepared validator, using
+  finite unrolled first-`n` matches instead of recursive theorem-side
+  count helpers. The focused Nix
+  `CabolBlaster.Spec,CabolBlaster.Obligations` CTF-08 gate typechecks
+  cleanly with this shape. The full `CabolBlaster.Theorems` target and
+  the diagnostic `CabolBlaster.Optimize` target still time out after
+  300 seconds, so the remaining CTF-08 blocker is now Blaster
+  proof-search/proof-preparation scale for the aligned serialized
+  premise shape, not a missing source lowering or Lean type error.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded
