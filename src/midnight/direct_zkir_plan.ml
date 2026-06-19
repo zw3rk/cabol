@@ -513,16 +513,41 @@ let operation_id ctx =
   ctx.next_op_id <- ctx.next_op_id + 1;
   id
 
-let operation_graph_fields ?(reads = []) ?(writes = []) ?(value_reads = [])
-    ctx =
+let operation_graph_fields_for_id id ?(reads = []) ?(writes = [])
+    ?(value_reads = []) () =
   [
-    ("id", `String (operation_id ctx));
+    ("id", `String id);
     ("reads", string_list_json reads);
     ("writes", string_list_json writes);
     ("expressionReads", string_list_json reads);
     ("valueReads", string_list_json value_reads);
     ("valueWrites", string_list_json writes);
   ]
+
+let operation_graph_fields ?(reads = []) ?(writes = []) ?(value_reads = [])
+    ctx =
+  operation_graph_fields_for_id (operation_id ctx) ~reads ~writes ~value_reads
+    ()
+
+let assoc_string name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with Some (`String value) -> Some value | _ -> None)
+  | _ -> None
+
+let rec operation_order_json op =
+  let current = match assoc_string "id" op with None -> [] | Some id -> [ id ] in
+  let nested name =
+    match op with
+    | `Assoc fields -> (
+        match List.assoc_opt name fields with
+        | Some (`List ops) -> List.concat_map operation_order_json ops
+        | _ -> [])
+    | _ -> []
+  in
+  current @ nested "then" @ nested "else"
+
+let operation_id_list_json ops =
+  ops |> List.concat_map operation_order_json |> string_list_json
 
 let declaration_ref_json (decl : declaration) =
   `Assoc
@@ -554,15 +579,21 @@ let rec operation_json ctx = function
             ("expression", expression_json ctx source);
           ])
   | If { condition; then_body; else_body; _ } ->
+      let id = operation_id ctx in
       let condition_id = expression_id ctx condition in
       let value_reads = dependencies_for_expr ctx.known_names condition in
+      let then_operations = List.map (operation_json ctx) then_body in
+      let else_operations = List.map (operation_json ctx) else_body in
       `Assoc
-        (operation_graph_fields ~reads:[ condition_id ] ~value_reads ctx
+        (operation_graph_fields_for_id id ~reads:[ condition_id ] ~value_reads
+           ()
         @ [
             ("op", `String "if");
             ("condition", expression_json ctx condition);
-            ("then", `List (List.map (operation_json ctx) then_body));
-            ("else", `List (List.map (operation_json ctx) else_body));
+            ("thenOperationIds", operation_id_list_json then_operations);
+            ("elseOperationIds", operation_id_list_json else_operations);
+            ("then", `List then_operations);
+            ("else", `List else_operations);
           ])
   | Return { value; value_type; _ } ->
       let value_id = expression_id ctx value in
@@ -660,6 +691,7 @@ let eligible_circuit_plan_json ir (circuit : circuit) =
       ("publicInputs", `List (List.map declaration_ref_json circuit.public_args));
       ("constants", `List (working_constants_json ir));
       ("expressions", `List (expression_table_json ctx));
+      ("operationOrder", operation_id_list_json operations);
       ("operations", `List operations);
     ]
 

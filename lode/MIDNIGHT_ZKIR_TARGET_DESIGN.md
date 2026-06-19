@@ -1458,8 +1458,10 @@ that are eligible under the `pure-deterministic-circuit` analysis. It
 records public inputs, working constants, a per-circuit `values` table
 that classifies public inputs, constants, and working values by role,
 storage, Compact type, and constant payload, assignment operations,
-conditions, returns, stable operation IDs, explicit operation read/write
-edges, expression Compact text, inferred Compact types, value
+conditions, returns, stable operation IDs, a flattened `operationOrder`
+for deterministic emitter traversal, explicit branch child ID lists on
+`if` operations, explicit operation read/write edges, expression Compact
+text, inferred Compact types, value
 dependencies, a per-circuit `expressions` table with stable expression
 IDs, and a structured expression `node` beside each expression string.
 Operations retain inline expression JSON and also reuse the same stable

@@ -485,6 +485,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"target": "derived_key"|} direct_plan;
   assert_contains "direct plan records stable assign operation id"
     {|"id": "op-0001"|} direct_plan;
+  assert_contains "direct plan records operation order"
+    {|"operationOrder": [ "op-0001", "op-0002" ]|} direct_plan;
   assert_contains "direct plan records assign read edge"
     {|"reads": [ "expr-0001" ]|} direct_plan;
   assert_contains "direct plan records assign write edge"
@@ -575,6 +577,13 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
     {|"operator": ">"|} direct_plan;
   assert_contains "direct plan exposes greater-than operator kind"
     {|"operatorKind": "greater-than"|} direct_plan;
+  assert_contains "direct plan exposes branch operation ids"
+    {|"thenOperationIds": [ "op-0002" ]|} direct_plan;
+  assert_contains "direct plan exposes else operation ids"
+    {|"elseOperationIds": [ "op-0003" ]|} direct_plan;
+  assert_contains "direct plan records flattened operation order"
+    {|"operationOrder": [ "op-0001", "op-0002", "op-0003", "op-0004" ]|}
+    direct_plan;
   assert_contains "direct plan exposes addition operator"
     {|"operator": "+"|} direct_plan;
   assert_contains "direct plan exposes addition operator kind"

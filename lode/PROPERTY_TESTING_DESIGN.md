@@ -491,11 +491,12 @@ Every failing property should print enough information to reproduce it:
   `contract.midnight-artifacts.json` manifest, including the Compact
   toolchain status, `proofPlan`, `directZkirEligibility`, the
   `contract.direct-zkir-plan.json` operation graph with stable
-  operation IDs, expression-read edges, explicit value read/write edges,
-  the per-circuit value table with roles/storage/types/constant payloads,
-  stable expression IDs, the expression table, structured expression
-  nodes including arithmetic/comparison `binary-op` nodes, and generated
-  `zkir/` and `keys/` file lists.
+  operation IDs, flattened `operationOrder`, branch child IDs for
+  `if` operations, expression-read edges, explicit value read/write
+  edges, the per-circuit value table with roles/storage/types/constant
+  payloads, stable expression IDs, the expression table, structured
+  expression nodes including arithmetic/comparison `binary-op` nodes,
+  and generated `zkir/` and `keys/` file lists.
 
 Environment controls:
 
