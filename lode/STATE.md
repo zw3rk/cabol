@@ -11,9 +11,11 @@
 > materialized OCCURS INSPECT TALLYING; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
-> records generated artifact file lists in the manifest; LSP preview now
-> dispatches `cabol.compileToUplc` only for `CARDANO-UPLC-V3` and
-> `cabol.compileToMidnight` for in-memory Midnight Compact/IR output;
+> records generated artifact file lists in the manifest; the first
+> Midnight golden pins privacy-bulletin-board IR and Compact output; LSP
+> preview now dispatches `cabol.compileToUplc` only for
+> `CARDANO-UPLC-V3` and `cabol.compileToMidnight` for in-memory
+> Midnight Compact/IR output;
 > Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
@@ -543,8 +545,10 @@ bounded dynamic-loop `OCCURS` reads when table values are not
 materializable as static/default values, stable public runtime, or
 captured local snapshot expressions, and nested `EXIT PERFORM` with
 private or otherwise unsupported runtime exit control.
-Direct raw-ZKIR emission remains deferred behind Compact-generated
-reference artifacts.
+The first checked-in Midnight golden now pins the privacy bulletin
+board's CABOL source, Midnight IR JSON, and generated Compact source
+under `test/golden/midnight/privacy_bulletin_board/`. Direct raw-ZKIR
+emission remains deferred behind Compact-generated reference artifacts.
 
 
 ## Feature Status Legend

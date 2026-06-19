@@ -452,8 +452,6 @@ let render (ir : t) =
   if constructor <> "" then (
     Buffer.add_string buf constructor;
     Buffer.add_char buf '\n');
-  ir.circuits
-  |> List.iter (fun c ->
-       Buffer.add_string buf (render_circuit ir c);
-       Buffer.add_char buf '\n');
+  let circuits = List.map (render_circuit ir) ir.circuits in
+  Buffer.add_string buf (String.concat "\n" circuits);
   Buffer.contents buf

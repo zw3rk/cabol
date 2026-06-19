@@ -89,6 +89,15 @@ let parse_source ~filename source =
 let parse_bulletin_board () =
   parse_source ~filename:"privacy_bulletin_board.cabol" bulletin_board_source
 
+let midnight_golden_dir name =
+  Filename.concat "test/golden/midnight" name
+
+let project_file path =
+  if Sys.file_exists path then path
+  else
+    let from_dune_test = Filename.concat "../../.." path in
+    if Sys.file_exists from_dune_test then from_dune_test else path
+
 let read_file path =
   let ic = open_in_bin path in
   Fun.protect
@@ -222,6 +231,27 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest not-requested toolchain status"
     {|"status": "not-requested"|} manifest;
   assert_contains "manifest has no errors" {|"errors": 0|} manifest
+
+let test_midnight_bulletin_board_matches_golden _ =
+  let dir = midnight_golden_dir "privacy_bulletin_board" in
+  let source_path = Filename.concat dir "privacy_bulletin_board.cabol" in
+  let program =
+    parse_source ~filename:source_path (read_file (project_file source_path))
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let actual_ir =
+    Cabol_midnight.Midnight_ir.pp_json
+      (Cabol_midnight.Midnight_ir.to_yojson ir)
+  in
+  let actual_compact = Cabol_midnight.Compact_gen.render ir in
+  assert_equal
+    (read_file
+       (project_file (Filename.concat dir "contract.midnight-ir.json.golden")))
+    actual_ir;
+  assert_equal
+    (read_file (project_file (Filename.concat dir "contract.compact.golden")))
+    actual_compact
 
 let test_midnight_configured_compact_toolchain_success_manifest _ =
   let program = parse_bulletin_board () in
@@ -11617,6 +11647,8 @@ let suite =
   >::: [
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
+         "bulletin board matches golden"
+         >:: test_midnight_bulletin_board_matches_golden;
          "configured compact toolchain success manifest"
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "compact toolchain success without artifacts is error"

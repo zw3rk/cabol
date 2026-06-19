@@ -1330,8 +1330,10 @@ Midnight toolchain on the developer machine.
 
 ## First Golden Contract
 
-The first Midnight golden should be a privacy-preserving bulletin board.
-It should include:
+The first Midnight golden is a privacy-preserving bulletin board under
+`test/golden/midnight/privacy_bulletin_board/`. It pins the CABOL
+source, rendered Midnight IR JSON, and rendered Compact source without
+requiring the external Compact toolchain. It includes:
 
 - public board status;
 - public current message;
@@ -1425,6 +1427,9 @@ Sketch:
        END CONTRACT PRIVACY-BULLETIN-BOARD.
 ```
 
+The golden is a Compact-backed reference artifact for later direct-ZKIR
+work; it is not itself a raw-ZKIR golden.
+
 Open follow-up for a production bulletin board: add a nonce or
 domain-separated user salt if unlinkability between boards or epochs is
 required. The minimal golden above proves target mechanics, not a full
@@ -1458,7 +1463,8 @@ privacy product.
 5. **Compact generation**
 
    Generate readable Compact-compatible source from the IR and compare
-   small examples against hand-written Compact shapes.
+   small examples against hand-written Compact shapes. The bulletin-board
+   golden now pins the rendered IR and Compact output byte-for-byte.
 
 6. **Toolchain integration**
 
