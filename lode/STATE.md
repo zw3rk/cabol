@@ -517,7 +517,8 @@ classification as local input/proof setup errors.
 `contract.direct-zkir-encoder-input.json`,
 `contract.direct-zkir-raw-preview.json`,
 raw-preview sidecars under
-`direct-zkir/raw-preview/<circuit>.zkir.preview`,
+`direct-zkir/raw-preview/<circuit>.zkir.preview` plus line-map sidecars
+under `direct-zkir/raw-preview/<circuit>.zkir.preview.map.json`,
 `contract.direct-zkir-comparison.json`, and
 `contract.proof-artifacts.json`, and
 `diagnostics.json`; the proof artifact index records the compact
@@ -562,9 +563,10 @@ lowering artifacts they are comparing against, while still keeping
 `rawZkirEmitted: false`.
 For encoder-ready pure circuits, `generatedArtifacts.directZkir` also
 lists `direct-zkir/raw-preview/<circuit>.zkir.preview` sidecars, and
-`directZkirRawPreviewFileStatus` records each sidecar's presence, size,
-non-empty state, content digest, and digest algorithm. Circuits blocked
-before raw-preview readiness do not produce sidecars.
+`directZkirRawPreviewFileStatus` records each sidecar's preview file and
+line-map file presence, size, non-empty state, content digest, and digest
+algorithm. Circuits blocked before raw-preview readiness do not produce
+sidecars.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
@@ -766,9 +768,12 @@ top-level `rawPreviewValidation`, per-circuit wire/instruction counts,
 `rawPreviewPath`, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
 `rawPreviewDigest`, `digestAlgorithm`, and the preview text for ready
 pure circuits; the top-level `rawPreviewFiles` list records the sidecar
-paths written under `direct-zkir/raw-preview/`. Ineligible or blocked
-circuits keep `rawPreviewPath: null`, do not create sidecars, and still
-keep `officialZkir: false` and `rawZkirEmitted: false`. This is a
+paths written under `direct-zkir/raw-preview/`. Ready rows also carry
+`rawPreviewMapPath`, and the top-level `rawPreviewMapFiles` list records
+the JSON line-map sidecars that map preview lines back to wire and
+instruction IDs. Ineligible or blocked circuits keep null
+`rawPreviewPath` and `rawPreviewMapPath` values, do not create sidecars,
+and still keep `officialZkir: false` and `rawZkirEmitted: false`. This is a
 direct-emitter boundary for the pure subset, not an official Midnight
 `.zkir` replacement.
 CABOL also writes
@@ -778,7 +783,8 @@ encoder-input/raw-preview readiness to Compact-managed reference
 artifacts with presence, byte-length, non-empty, content-digest, and
 digest-algorithm status. It now carries `rawPreviewArtifact`, per-circuit
 `directWireProgram`, `directRawPreview`, `directRawPreviewSidecar`,
-top-level `rawPreviewFiles`, `wireProgramReady`, `readyForEncoder`, and
+`directRawPreviewMapSidecar`, top-level `rawPreviewFiles` and
+`rawPreviewMapFiles`, `wireProgramReady`, `readyForEncoder`, and
 `rawPreviewReady` validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or

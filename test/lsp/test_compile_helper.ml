@@ -404,9 +404,16 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "raw preview records sidecar path"
       (contains direct_zkir_raw_preview
          {|"rawPreviewPath": "direct-zkir/raw-preview/commit.zkir.preview"|});
+    assert_bool "raw preview records map sidecar path"
+      (contains direct_zkir_raw_preview
+         {|"rawPreviewMapPath": "direct-zkir/raw-preview/commit.zkir.preview.map.json"|});
     assert_bool "raw preview records sidecar file list"
       (contains direct_zkir_raw_preview
          {|"rawPreviewFiles": [ "direct-zkir/raw-preview/commit.zkir.preview" ]|});
+    assert_bool "raw preview records map sidecar file list"
+      (contains direct_zkir_raw_preview {|"rawPreviewMapFiles": [|}
+      && contains direct_zkir_raw_preview
+           {|"direct-zkir/raw-preview/commit.zkir.preview.map.json"|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview records non-empty text"
@@ -446,6 +453,10 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison lists raw preview sidecar path"
       (contains direct_zkir_comparison
          {|"rawPreviewFiles": [ "direct-zkir/raw-preview/commit.zkir.preview" ]|});
+    assert_bool "direct comparison lists raw preview map sidecar path"
+      (contains direct_zkir_comparison {|"rawPreviewMapFiles": [|}
+      && contains direct_zkir_comparison
+           {|"direct-zkir/raw-preview/commit.zkir.preview.map.json"|});
     assert_bool "direct comparison records wire program readiness"
       (contains direct_zkir_comparison {|"wireProgramReady": true|});
     assert_bool "direct comparison carries direct wire program"
@@ -465,9 +476,15 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"digestAlgorithm": "md5"|});
     assert_bool "direct comparison carries raw preview sidecar status"
       (contains direct_zkir_comparison {|"directRawPreviewSidecar": {|});
+    assert_bool "direct comparison carries raw preview map sidecar status"
+      (contains direct_zkir_comparison {|"directRawPreviewMapSidecar": {|});
     assert_bool "LSP comparison does not claim sidecar file exists"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview"|}
+      && contains direct_zkir_comparison {|"present": false|});
+    assert_bool "LSP comparison does not claim map sidecar file exists"
+      (contains direct_zkir_comparison
+         {|"path": "direct-zkir/raw-preview/commit.zkir.preview.map.json"|}
       && contains direct_zkir_comparison {|"present": false|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});

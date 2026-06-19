@@ -1491,6 +1491,7 @@ out/
   direct-zkir/
     raw-preview/
       <circuit>.zkir.preview
+      <circuit>.zkir.preview.map.json
   keys/
   zkir/
 ```
@@ -1505,7 +1506,8 @@ directory.
 The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
 created by the Compact toolchain when available. The `direct-zkir/`
 directory is CABOL-owned and currently contains experimental raw-preview
-sidecars for encoder-ready pure circuits. If the Compact
+text sidecars plus JSON line-map sidecars for encoder-ready pure
+circuits. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
 Midnight IR, generated Compact source, the direct-ZKIR lowering plan,
 the direct-ZKIR draft instruction artifact, the direct-ZKIR wire-program
@@ -1633,7 +1635,8 @@ are reproducibility metadata; they do not make the current
 For circuits that emit raw-preview text, the manifest also records
 `generatedArtifacts.directZkir` entries under
 `direct-zkir/raw-preview/` and a `directZkirRawPreviewFileStatus` row per
-sidecar. Those rows use the same presence, size, non-empty, digest, and
+sidecar. Those rows include both the preview text sidecar and its line-map
+sidecar, using the same presence, size, non-empty, digest, and
 digest-algorithm fields as other artifact-status entries.
 
 `contract.direct-zkir-plan.json` is the first direct-ZKIR-owned
@@ -1804,7 +1807,11 @@ cabol-experimental-raw-zkir-preview`, `rawPreviewEmitted`,
 wire/instruction counts, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
 `rawPreviewDigest`, `digestAlgorithm`, `rawPreviewPath`, and
 `rawPreviewText` for ready circuits. Its top-level `rawPreviewFiles`
-array lists the sidecar paths written for ready circuits, and
+array lists the preview text sidecar paths written for ready circuits.
+Ready circuits also carry `rawPreviewMapPath`, and the top-level
+`rawPreviewMapFiles` array lists JSON line-map sidecars. Each line-map
+sidecar records the preview path, source direct-artifact names, line
+count, and line mappings for headers, wire rows, and instruction rows.
 `rawPreviewValidation` records whether the preview output is ready for
 comparison, how many circuits were validated, how many emitted preview
 text, how many were blocked, and whether emitted preview text is
@@ -1812,7 +1819,8 @@ non-empty.
 Circuits blocked before encoder input, or blocked by encoder-input
 validation, keep `rawPreviewPath: null` and `rawPreviewText: null`, do
 not appear in `rawPreviewCircuits`, and do not create
-`direct-zkir/raw-preview/<circuit>.zkir.preview` sidecars.
+`direct-zkir/raw-preview/<circuit>.zkir.preview` or
+`direct-zkir/raw-preview/<circuit>.zkir.preview.map.json` sidecars.
 This artifact is intentionally a preview boundary, not an official
 Midnight ZKIR artifact. It keeps `officialZkir: false` and
 `rawZkirEmitted: false`; downstream tools must not submit it or compare
@@ -1832,7 +1840,8 @@ skipped circuits, per-circuit draft readiness, per-circuit wire-program
 readiness, per-circuit raw-preview readiness, direct plan
 operation/expression counts, direct wire-program validation, direct
 raw-preview payloads, top-level `rawPreviewFiles`, per-circuit
-`directRawPreviewSidecar` status for ready preview files, and expected
+`rawPreviewMapFiles`, per-circuit `directRawPreviewSidecar` and
+`directRawPreviewMapSidecar` status for ready preview files, and expected
 managed reference paths with
 `present`, `byteLength`, `nonEmpty`, `contentDigest`, and
 `digestAlgorithm` fields.
