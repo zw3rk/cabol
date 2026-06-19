@@ -2702,6 +2702,11 @@ dependencies.
   seconds despite `recursiveUplc=False`; use the recorded UPLC text
   bytes, line count, and builtin count while triaging this as a proof
   preparation scale issue rather than a recursive-list lowering issue.
+  Follow-up 2026-06-19: the CTF strict proof and audit paths now
+  generate CTF Blaster artifacts with `-O 3` by default, reducing
+  CTF-08's proof-preparation profile to 60,502 bytes, 752 lines, and
+  116 builtins, but a focused Nix-backed
+  `CabolBlaster.Prepared` build still times out after 300 seconds.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded
