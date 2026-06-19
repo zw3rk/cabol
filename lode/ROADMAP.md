@@ -2690,6 +2690,14 @@ dependencies.
   seconds despite `recursiveUplc=False`, so keep CTF-08 on the proof
   preparation scale track rather than the recursive-list lowering
   track.
+  A later 2026-06-19 compiler pass made
+  `CALL "read-reference-input-datum-field-int"` and
+  `CALL "read-reference-input-datum-field-bytes"` respect bounded
+  `FIELD-INDEX REFERENCE-INPUTS OCCURS n TIMES` linkage metadata,
+  matching the existing bounded input/output datum readers. Bounded
+  reference-input oracle reads now lower through a finite
+  `PNullList` / `PHeadList` / `PEqualsData` / `PTailList` scan, while
+  unbounded contexts keep the original recursive walker.
   With `CARDANO_CTF_DIR=/path/to/cardano-ctf`, it also compares local
   mappings against an upstream checkout. `make audit-cardano-ctf-upstream`
   clones the public upstream repository into a temporary directory and
