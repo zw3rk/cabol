@@ -195,11 +195,17 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup circuit =
      ]
     @ opt_json_field "directDraft" draft)
 
-let skipped_circuit_json skipped =
+let skipped_circuit_json ~draft_skipped_lookup skipped =
   let compact_name =
     Option.value (assoc_string "compactName" skipped) ~default:"<unknown>"
   in
   let blocked_plan = assoc "blockedPlan" skipped in
+  let skipped_draft = find_lookup draft_skipped_lookup compact_name in
+  let blocked_draft =
+    match skipped_draft with
+    | None -> None
+    | Some draft -> assoc "blockedDraft" draft
+  in
   `Assoc
     ([
        ( "sourceName",
@@ -210,8 +216,10 @@ let skipped_circuit_json skipped =
        ("comparisonState", `String "skipped-ineligible");
        ("reasons", `List (assoc_list "reasons" skipped));
        ("blockedPlanAvailable", `Bool (blocked_plan <> None));
+       ("blockedDraftAvailable", `Bool (blocked_draft <> None));
      ]
-    @ opt_json_field "directPlan" (Option.map readiness_json blocked_plan))
+    @ opt_json_field "directPlan" (Option.map readiness_json blocked_plan)
+    @ opt_json_field "directDraft" blocked_draft)
 
 let top_status circuit_rows eligible_names =
   let states =
@@ -241,6 +249,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let plan = Direct_zkir_plan.to_yojson ir in
   let draft = Direct_zkir_draft.to_yojson ~source_plan ir in
   let draft_lookup = build_lookup (assoc_list "circuits" draft) in
+  let draft_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" draft)
+  in
   let eligible_circuits = assoc_list "circuits" plan in
   let skipped_circuits = assoc_list "skippedCircuits" plan in
   let eligible_names = assoc_string_list "eligibleCircuits" plan in
@@ -248,7 +259,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     List.map
       (eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup)
       eligible_circuits
-    @ List.map skipped_circuit_json skipped_circuits
+    @ List.map (skipped_circuit_json ~draft_skipped_lookup) skipped_circuits
   in
   `Assoc
     [

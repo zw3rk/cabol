@@ -425,6 +425,20 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_draft;
   assert_contains "direct draft skips ineligible bulletin circuits"
     {|"skippedCircuits": [|} direct_draft;
+  assert_contains "direct draft records blocked draft availability"
+    {|"blockedDraftAvailable": true|} direct_draft;
+  assert_contains "direct draft records blocked draft object"
+    {|"blockedDraft": {|} direct_draft;
+  assert_contains "direct draft marks blocked circuit not ready"
+    {|"draftReady": false|} direct_draft;
+  assert_contains "direct draft records blocked host call opcode"
+    {|"opcode": "draft.unsupported.host-call"|} direct_draft;
+  assert_contains "direct draft records blocked host call target"
+    {|"compactTarget": "get_local_witness"|} direct_draft;
+  assert_contains "direct draft records blocked reject opcode"
+    {|"opcode": "draft.unsupported.reject"|} direct_draft;
+  assert_contains "direct draft records blocked disclosure reason"
+    {|"disclosure-boundary"|} direct_draft;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -438,8 +452,12 @@ let test_midnight_artifacts_are_written _ =
     {|"comparisonState": "skipped-ineligible"|} direct_comparison;
   assert_contains "direct comparison records blocked plan availability"
     {|"blockedPlanAvailable": true|} direct_comparison;
+  assert_contains "direct comparison records blocked draft availability"
+    {|"blockedDraftAvailable": true|} direct_comparison;
   assert_contains "direct comparison records blocked readiness"
     {|"allOperationsSupported": false|} direct_comparison;
+  assert_contains "direct comparison carries blocked draft instructions"
+    {|"opcode": "draft.unsupported.host-call"|} direct_comparison;
   assert_contains "direct comparison carries managed reference policy"
     {|"referenceArtifactPolicy":|} direct_comparison;
   let proof_index =

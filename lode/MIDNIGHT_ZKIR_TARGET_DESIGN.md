@@ -1646,7 +1646,8 @@ production raw-ZKIR emission.
 `contract.direct-zkir-draft.json` is the second direct-ZKIR-owned
 artifact. It is also deliberately not named `.zkir`: it is a draft-only
 instruction stream derived from `contract.direct-zkir-plan.json` for the
-same eligible pure circuits. It records
+same eligible pure circuits and from skipped circuits' `blockedPlan`
+objects. It records
 `format: cabol-direct-zkir-draft`, `draftOnly: true`,
 `rawZkirEmitted: false`, the source plan artifact name,
 eligible/skipped circuit lists, and for each draft-ready circuit a
@@ -1676,6 +1677,16 @@ artifact CABOL writes, but it remains a JSON draft for comparison,
 property replay, and raw-emitter development; downstream tools must not
 treat it as official Midnight ZKIR or submit it in place of
 Compact-generated `.zkir` / `.bzkir` files.
+Skipped circuits remain skipped in this artifact, but their rows now
+include `blockedDraftAvailable` and a `blockedDraft` generated from the
+plan's `blockedPlan`. A blocked draft has `draftReady: false` and keeps
+the same expression instructions, operation instructions, and wire table
+shape as a ready draft. Unsupported operations use explicit draft opcodes
+such as `draft.unsupported.host-call`, `draft.unsupported.map-insert`,
+`draft.unsupported.display`, and `draft.unsupported.reject`; disclosure
+assignments keep the assignment opcode but remain blocked through their
+`emitterReadiness` reasons. This lets the future raw emitter see the
+exact missing operation families without changing eligibility.
 
 `contract.direct-zkir-comparison.json` is the third direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct

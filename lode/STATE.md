@@ -677,8 +677,9 @@ The plan sets
 `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
 artifacts. CABOL also writes `contract.direct-zkir-draft.json`, a
-draft-only instruction artifact derived from the direct plan for eligible
-pure circuits. It records `draftOnly: true`, `rawZkirEmitted: false`,
+draft-only instruction artifact derived from the direct plan for
+eligible pure circuits and from each skipped circuit's `blockedPlan`.
+It records `draftOnly: true`, `rawZkirEmitted: false`,
 the source plan name, topological `expressionEvaluationOrder`,
 `expressionInstructionOrder`, normalized expression instructions for
 references/literals/fixed-width padded byte literals/binary
@@ -691,8 +692,12 @@ operation IDs, expression-read IDs, typed value reads/writes, a
 deterministic `wireTable`, expression child input wires, value
 dependency wires, per-instruction expression/value input wire IDs,
 per-instruction value output wire IDs, and aggregate input/output wire
-IDs. This is an emitter-shaped comparison artifact, not official
-Midnight ZKIR. CABOL also writes
+IDs. Skipped circuits stay in `skippedCircuits`, but now include a
+`blockedDraft` object with `draftReady: false`, the same deterministic
+wire/instruction tables, and unsupported draft opcodes such as
+`draft.unsupported.host-call` and `draft.unsupported.reject`. This is an
+emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
+also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft readiness to
 Compact-managed reference artifacts with presence, byte-length, and
@@ -708,7 +713,8 @@ non-empty status. Proof-requiring circuits use
 missing runtime references for pure circuits block runtime comparison
 but do not make Compact-managed compilation fail. Skipped comparison
 rows now also report whether a blocked direct plan is present and expose
-the blocked plan's readiness counts, while remaining
+the blocked plan's readiness counts plus blocked draft instructions,
+while remaining
 `comparisonState: skipped-ineligible`.
 
 

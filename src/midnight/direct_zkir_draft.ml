@@ -386,6 +386,27 @@ let instruction_json value_lookup wire_lookup idx op =
         opt_string_field "expressionId" (first_string expression_reads)
         @ opt_string_field "returnType" (assoc_string "returnType" op)
     | "return-unit" -> opt_string_field "returnType" (assoc_string "returnType" op)
+    | "map-insert" ->
+        opt_string_field "mapName" (assoc_string "mapName" op)
+        @ opt_json_field "mapValueType" (assoc "mapValueType" op)
+        @ opt_string_field "keyExpressionId" (assoc_string "keyExpressionId" op)
+        @ opt_string_field "valueExpressionId"
+            (assoc_string "valueExpressionId" op)
+    | "host-call" ->
+        opt_string_field "target" (assoc_string "target" op)
+        @ opt_string_field "compactTarget" (assoc_string "compactTarget" op)
+        @ [
+            ( "argumentExpressionIds",
+              string_list_json (assoc_string_list "argumentExpressionIds" op) );
+            ("argumentTypes", string_list_json (assoc_string_list "argumentTypes" op));
+          ]
+        @ opt_json_field "returning" (assoc "returning" op)
+    | "display" ->
+        opt_string_field "messageExpressionId"
+          (assoc_string "messageExpressionId" op)
+    | "reject" ->
+        opt_string_field "code" (assoc_string "code" op)
+        @ opt_json_field "reason" (assoc "reason" op)
     | _ -> []
   in
   `Assoc (base @ specific)
@@ -462,6 +483,20 @@ let circuit_draft_json circuit =
       ("emitterReadiness", Option.value readiness ~default:`Null);
     ]
 
+let skipped_circuit_draft_json skipped =
+  let blocked_plan = assoc "blockedPlan" skipped in
+  `Assoc
+    ([
+       ("sourceName", Option.value (assoc "sourceName" skipped) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" skipped) ~default:`Null);
+       ("returnType", Option.value (assoc "returnType" skipped) ~default:`Null);
+       ("eligible", `Bool false);
+       ("draftReady", `Bool false);
+       ("reasons", `List (assoc_list "reasons" skipped));
+       ("blockedDraftAvailable", `Bool (blocked_plan <> None));
+     ]
+    @ opt_json_field "blockedDraft" (Option.map circuit_draft_json blocked_plan))
+
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json") ir =
   let plan = Direct_zkir_plan.to_yojson ir in
   `Assoc
@@ -475,7 +510,10 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json") ir =
       ("sourcePlan", `String source_plan);
       ("contract", Option.value (assoc "contract" plan) ~default:`Null);
       ("eligibleCircuits", `List (assoc_list "eligibleCircuits" plan));
-      ("skippedCircuits", `List (assoc_list "skippedCircuits" plan));
+      ( "skippedCircuits",
+        `List
+          (List.map skipped_circuit_draft_json
+             (assoc_list "skippedCircuits" plan)) );
       ( "circuits",
         `List (List.map circuit_draft_json (assoc_list "circuits" plan)) );
     ]
