@@ -255,7 +255,6 @@ let parse_bytes_concat compact =
     in
     let items = split_top_level_commas inner in
     match List.map strip_spread_prefix items with
-    | [] -> None
     | components when List.for_all Option.is_some components ->
         Some (List.filter_map Fun.id components)
     | _ -> None

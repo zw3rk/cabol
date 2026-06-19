@@ -655,8 +655,9 @@ dependencies, a per-circuit expression order, a
 complete expression table with stable expression IDs and explicit
 child-expression IDs, structured expression nodes for references,
 literals, fixed-width `pad(N, "...")` byte literals, and
-typed `Bytes[...]` concatenations, bounded `slice<N>(expr, offset)`
-byte slices, finite conditional `condition ? then : else` expressions,
+typed `Bytes[...]` concatenations including empty `Bytes[]`, bounded
+`slice<N>(expr, offset)` byte slices, finite conditional
+`condition ? then : else` expressions,
 unary boolean negation `!(expr)`, deterministic `data_constr_*` helper
 calls, `persistent-hash`, top-level `binary-op` nodes for arithmetic,
 comparison, and boolean operators emitted by CABOL, node-specific
@@ -670,9 +671,9 @@ pure circuits. It records `draftOnly: true`, `rawZkirEmitted: false`,
 the source plan name, topological `expressionEvaluationOrder`,
 `expressionInstructionOrder`, normalized expression instructions for
 references/literals/fixed-width padded byte literals/binary
-ops/typed byte concatenations/bounded byte slices/finite
-conditionals/unary boolean negation/deterministic `data_constr_*`
-helper calls/`persistent-hash`, operation
+ops/typed byte concatenations including empty vectors/bounded byte
+slices/finite conditionals/unary boolean negation/deterministic
+`data_constr_*` helper calls/`persistent-hash`, operation
 `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a

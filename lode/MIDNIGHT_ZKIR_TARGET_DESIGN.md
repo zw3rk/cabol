@@ -1592,11 +1592,11 @@ branch relationships are represented by operation ID lists, while the
 nested `operations` tree remains available for human-readable
 inspection. The first structured expression node set covers
 references, boolean / unsigned integer / byte literals, fixed-width
-`pad(N, "...")` byte literals, typed `Bytes[...]` concatenations,
-bounded `slice<N>(expr, offset)` byte slices, finite conditional
-`condition ? then : else` expressions, unary boolean negation
-`!(expr)`, deterministic `data_constr_*` helper calls, and
-`persistent-hash` nodes with
+`pad(N, "...")` byte literals, typed `Bytes[...]` concatenations
+including empty `Bytes[]`, bounded `slice<N>(expr, offset)` byte
+slices, finite conditional `condition ? then : else` expressions,
+unary boolean negation `!(expr)`, deterministic `data_constr_*` helper
+calls, and `persistent-hash` nodes with
 explicit result type, type arguments, argument expression IDs, argument
 expressions, and dependencies. The
 direct plan also structures top-level Compact infix expressions emitted

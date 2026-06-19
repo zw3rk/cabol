@@ -939,6 +939,77 @@ END CONTRACT PURE-CONCAT-DIRECT-PLAN.
   assert_contains "direct draft records concat component input wires"
     {|"componentExpressionInputWireIds": [|} direct_draft
 
+let test_midnight_direct_plan_structures_empty_bytes_concat _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let empty_type =
+    { M.picture = Some "X(0)"; usage = None; compact_type = "Bytes<0>" }
+  in
+  let empty_decl =
+    { M.source_name = "EMPTY-BYTES";
+      compact_name = "empty_bytes";
+      group_path = [];
+      storage = M.Working;
+      value_type = empty_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let empty_expr = { M.source = "EMPTY BYTE VECTOR"; compact = "Bytes[]" } in
+  let target_expr =
+    { M.source = "EMPTY-BYTES"; compact = "empty_bytes" }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-EMPTY-BYTES-PLAN";
+      compact_name = "direct_empty_bytes_plan";
+      declarations = [ empty_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "EMPTY-BYTES-CIRCUIT";
+            compact_name = "empty_bytes_circuit";
+            public_args = [];
+            return_type = "Bytes<0>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = empty_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<0>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "direct plan records eligible empty bytes circuit"
+    {|"eligibleCircuits": [ "empty_bytes_circuit" ]|} direct_plan;
+  assert_contains "direct plan exposes empty bytes concat node"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "direct plan exposes empty bytes support"
+    {|"emitterKind": "bytes-concat"|} direct_plan;
+  assert_contains "direct plan records empty bytes compact text"
+    {|"compact": "Bytes[]"|} direct_plan;
+  assert_contains "direct plan records empty bytes result type"
+    {|"resultType": "Bytes<0>"|} direct_plan;
+  assert_contains "direct plan records empty component ids"
+    {|"componentExpressionIds": []|} direct_plan;
+  assert_contains "direct plan records empty components"
+    {|"components": []|} direct_plan;
+  assert_contains "direct plan reports empty bytes expressions supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_not_contains "direct plan does not fall back for empty bytes"
+    "compact-expression-fallback" direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "direct draft records empty bytes concat opcode"
+    {|"opcode": "draft.expr.bytes-concat"|} direct_draft;
+  assert_contains "direct draft records empty component ids"
+    {|"componentExpressionIds": []|} direct_draft;
+  assert_contains "direct draft records empty component input wires"
+    {|"componentExpressionInputWireIds": []|} direct_draft
+
 let test_midnight_direct_plan_structures_slice _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -13486,6 +13557,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_pad_byte_literals;
          "direct zkir plan structures bytes concat"
          >:: test_midnight_direct_plan_structures_bytes_concat;
+         "direct zkir plan structures empty bytes concat"
+         >:: test_midnight_direct_plan_structures_empty_bytes_concat;
          "direct zkir plan structures slice"
          >:: test_midnight_direct_plan_structures_slice;
          "direct zkir plan structures conditional expression"
