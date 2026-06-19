@@ -336,6 +336,22 @@ let test_midnight_artifacts_are_written _ =
     {|"proofArtifactsRequired": true|} manifest;
   assert_contains "manifest records proof plan"
     {|"proofPlan": {|} manifest;
+  assert_contains "manifest records direct ZKIR eligibility"
+    {|"directZkirEligibility": {|} manifest;
+  assert_contains "manifest records no direct eligible bulletin circuits"
+    {|"eligibleCircuits": []|} manifest;
+  assert_contains "manifest records ineligible bulletin circuits"
+    {|"ineligibleCircuits": [ "post_message", "clear_message" ]|} manifest;
+  assert_contains "manifest records direct emitter unavailable"
+    {|"directEmitterAvailable": false|} manifest;
+  assert_contains "manifest records direct ineligible circuit"
+    {|"eligible": false|} manifest;
+  assert_contains "manifest records ledger-state ineligibility"
+    {|"ledger-state"|} manifest;
+  assert_contains "manifest records witness-callback ineligibility"
+    {|"witness-callback"|} manifest;
+  assert_contains "manifest records disclosure ineligibility"
+    {|"disclosure-boundary"|} manifest;
   assert_contains "manifest records proof-required circuit"
     {|"proofRequired": true|} manifest;
   assert_contains "manifest records public proof argument"
@@ -395,6 +411,36 @@ let test_midnight_manifest_records_map_boundary_metadata _ =
     {|"compactType": "Uint<64>"|} manifest;
   assert_contains "manifest records unsigned map value minimum"
     {|"minimumInteger": 0|} manifest
+
+let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
+  let program = parse_pure_hash_commitment () in
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_pure_direct_" ^ string_of_int (Random.bits ()))
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "pure direct eligibility manifest compile should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let manifest =
+    read_file (Filename.concat dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records direct ZKIR eligibility"
+    {|"directZkirEligibility": {|} manifest;
+  assert_contains "manifest records pure analysis scope"
+    {|"analysisScope": "pure-deterministic-circuit"|} manifest;
+  assert_contains "manifest records direct emitter unavailable"
+    {|"directEmitterAvailable": false|} manifest;
+  assert_contains "manifest records eligible pure circuit"
+    {|"eligibleCircuits": [ "commit" ]|} manifest;
+  assert_contains "manifest records no ineligible pure circuits"
+    {|"ineligibleCircuits": []|} manifest;
+  assert_contains "manifest records pure circuit eligibility"
+    {|"eligible": true|} manifest;
+  assert_contains "manifest records no pure ineligibility reasons"
+    {|"reasons": []|} manifest
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
@@ -12383,6 +12429,8 @@ let suite =
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "manifest records map boundary metadata"
          >:: test_midnight_manifest_records_map_boundary_metadata;
+         "manifest records pure direct zkir eligibility"
+         >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

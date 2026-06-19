@@ -1341,7 +1341,7 @@ build systems and property-test runners. It records the target, contract
 name, backend generation mode, output directory, fixed artifact
 filenames, whether proof artifacts are required, the exact
 proof-requiring circuit names, per-circuit proof-plan metadata, ABI
-metadata, expected
+metadata, direct-ZKIR eligibility metadata, expected
 Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
 directories, generated artifact file lists, diagnostic counts, and the
 Compact toolchain state. The current backend mode is
@@ -1404,6 +1404,22 @@ the stable pre-proof handoff for local proof runners and a later raw-ZKIR
 emitter: it answers "what public state and private callbacks does this
 circuit need?" without re-parsing Compact or inferring dependencies from
 generated JavaScript.
+
+The manifest's `directZkirEligibility` object is also CABOL-owned and
+derived from Midnight IR. Version 1 is an analysis-only gate for the
+`pure-deterministic-circuit` subset: it records
+`directEmitterAvailable: false`, lists `eligibleCircuits` and
+`ineligibleCircuits`, and gives per-circuit ineligibility reasons such
+as `ledger-state`, `witness-callback`, `disclosure-boundary`,
+`map-operation`, `contract-rejection`, `display-diagnostic`, and
+`witness-storage`. A circuit with no reasons is a candidate for the
+later raw-ZKIR comparison spike; it is not yet emitted as raw ZKIR by
+CABOL. The privacy bulletin board is ineligible because it touches
+ledger state, uses a witness callback, discloses values, and has
+contract rejection branches. The pure hash commitment circuit is
+eligible because it is a deterministic public-input to public-output
+circuit with no ledger, witness, disclosure, map, display, or rejection
+behavior.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public
@@ -1574,7 +1590,10 @@ constructor state. It covers:
 
 This fixture is the first direct comparison target for a later raw-ZKIR
 emitter because its circuit behavior is deterministic and does not
-depend on ledger state encoding or Compact-managed witness plumbing.
+depend on ledger state encoding or Compact-managed witness plumbing. Its
+artifact manifest now marks the `commit` circuit as eligible under
+`directZkirEligibility`, while still reporting
+`directEmitterAvailable: false`.
 
 ## Implementation Stages
 
@@ -1616,8 +1635,12 @@ depend on ledger state encoding or Compact-managed witness plumbing.
 
 7. **Direct ZKIR research**
 
-   Add a later direct-ZKIR spike only after Compact-backed tests define
-   the expected artifact and circuit behavior.
+   Build on the existing `directZkirEligibility` manifest analysis.
+   The first emitter spike should accept only circuits marked eligible
+   for the `pure-deterministic-circuit` scope, compare the raw-ZKIR
+   behavior against the Compact-backed pure hash commitment golden, and
+   leave ledger/witness/disclosure circuits on the Compact-managed path
+   until their ABI and proof-runner conventions are specified.
 
 ## Test Plan
 

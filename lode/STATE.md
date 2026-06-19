@@ -491,7 +491,12 @@ artifact filenames, the current backend mode (`compact-managed-zkir`),
 whether proof artifacts are required, the exact proof-requiring Compact
 circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
 for public arguments, witness callbacks, ledger reads/writes, and return
-types, a versioned `abi` object for exported
+types, a CABOL-owned `directZkirEligibility` analysis for the
+`pure-deterministic-circuit` subset with `directEmitterAvailable: false`,
+eligible/ineligible circuit lists, and reasons such as `ledger-state`,
+`witness-callback`, `disclosure-boundary`, `map-operation`,
+`contract-rejection`, `display-diagnostic`, and `witness-storage`, a
+versioned `abi` object for exported
 entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
 byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
@@ -597,8 +602,11 @@ source, Midnight IR JSON, and generated Compact source under
 hash commitment circuit under `test/golden/midnight/pure_hash_commitment/`.
 The pure-circuit golden has no ledger storage, witness callback, or
 disclosure write, so it is the first stable comparison fixture for a
-later direct raw-ZKIR emitter. Direct raw-ZKIR emission remains deferred
-behind Compact-generated reference artifacts.
+later direct raw-ZKIR emitter. The manifest now marks its `commit`
+circuit as direct-ZKIR eligible while the privacy bulletin-board
+circuits remain ineligible with explicit ledger/witness/disclosure
+reasons. Direct raw-ZKIR emission remains deferred behind
+Compact-generated reference artifacts.
 
 
 ## Feature Status Legend
