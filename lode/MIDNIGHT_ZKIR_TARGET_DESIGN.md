@@ -11,6 +11,12 @@ state for the backend. Some pieces are already implemented; `STATE.md`
 is authoritative for the exact subset accepted by the current parser and
 lowerer.
 
+The compatibility posture is intentionally strict while CABOL is still
+unreleased. Older bulletin-board sketches are review inputs, not legacy
+source. Positive examples should be rewritten to the v1 forms in this
+document; the old spellings belong only in invalid-profile tests with
+explicit diagnostics.
+
 ## Normative Syntax Contract
 
 These decisions are normative for positive examples, compiler

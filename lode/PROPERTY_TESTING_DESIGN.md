@@ -87,6 +87,11 @@ The second bug includes the superficially attractive shorthand
 `OCTET-VECTOR LENGTH 32 => PIC 9(78)`: property generators must treat
 that as a byte/scalar domain error, not as a compact backend
 representation choice.
+The third review constraint is failure phase: a value that is too wide
+for an entry-point or witness boundary is not a generated contract state
+that can be rejected by `PROCEDURE DIVISION`. It is invalid scenario
+input, so properties must assert `EXPECT INPUT-ERROR` and shrink only to
+the shortest still-invalid boundary value.
 
 The property runner should treat the reviewed syntax decisions as part
 of the generated semantic model, not as final pretty-printer choices.

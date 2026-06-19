@@ -509,6 +509,16 @@ backend-sized representations.
 these review decisions: intrinsic hash expressions, byte-vector domain
 preservation, disclosure-direction preservation, and overwide-input
 classification as local input/proof setup errors.
+The short conformance matrix is:
+
+| Concern | Positive source | Rejected or negative-profile source |
+| --- | --- | --- |
+| deterministic Midnight hash | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` |
+| byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | treating the value as `PIC 9(78) USAGE IS COMPUTATIONAL-X` without an explicit conversion |
+| scalar field element | `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X` | combining scalar usage with `OCTET-VECTOR LENGTH N` |
+| ledger disclosure | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | `DISCLOSE target FROM source` |
+| overwide boundary input | local adapter/proof setup diagnostic such as `MIDNIGHT-SIZE-001` | silent truncation, `EXPECT REJECTS`, or on-chain rejection |
+
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, `contract.direct-zkir-plan.json`,
