@@ -57,6 +57,15 @@ harness, and oracle all need to preserve the same syntactic category,
 storage domain, and failure phase that the compiler would see from
 hand-written CABOL.
 
+The reviewed Midnight forms are therefore part of the generator model,
+not late pretty-printer choices. Generators must carry whether a value is
+a byte vector, scalar field element, ordinary text field, witness value,
+or target-boundary input before choosing syntax. That is what prevents a
+failing replay from changing `FUNCTION PERSISTENT-HASH(...)` into a
+host `CALL`, printing an `OCTET-VECTOR LENGTH 32` secret as
+`PIC 9(78) USAGE IS COMPUTATIONAL-X`, swapping disclosure operands, or
+shrinking an overwide boundary value into a silently accepted prefix.
+
 The property framework therefore inherits the Midnight syntax lock:
 
 | Generated concept | Positive generated form | Invalid-profile form |

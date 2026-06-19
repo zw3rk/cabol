@@ -17,6 +17,17 @@ source. Positive examples should be rewritten to the v1 forms in this
 document; the old spellings belong only in invalid-profile tests with
 explicit diagnostics.
 
+Review lock, 2026-06-19: the current design intentionally chooses one
+positive spelling per privacy-critical concept. `PERSISTENT-HASH` is a
+COBOL-85 intrinsic `FUNCTION`, not a `CALL`; a hash preimage is byte
+storage (`PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N`),
+not a field scalar by default; ledger disclosure preserves
+source-before-target order (`MOVE source TO target WITH DISCLOSURE`, or
+alias `DISCLOSE source TO target`); and overwide target-boundary values
+are local circuit-input/proof-setup errors, never silent truncations.
+These choices are semantic boundaries for the compiler, not house-style
+preferences.
+
 ## Normative Syntax Contract
 
 These decisions are normative for positive examples, compiler
@@ -29,7 +40,7 @@ this section wins.
 | required target | Every source must declare `COMPILER-TARGET`. The canonical spellings are `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`; there is no default target and no `PLUTUS-UPLC-V3` alias. |
 | deterministic Midnight hash | Use COBOL-85 intrinsic syntax: `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. It is a pure expression valid in `MOVE`, `IF`, `COMPUTE`, and property `EXPECT` clauses. Do not use `CALL "PERSISTENT-HASH" ... RETURNING ...` outside negative tests. |
 | witness fetch | Use explicit host-call result syntax: `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY`. Do not use `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` as an implicit by-reference output in positive Midnight examples. |
-| byte-vector secret key | A hash preimage is byte transport data: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Bare `PIC X(32)` is ordinary fixed-width byte/text storage. `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage and is not the bulletin-board secret-key type unless an explicit bytes-to-field conversion exists in source. |
+| byte-vector values | A hash preimage, digest, public key, or Compact `Bytes<N>` value is byte transport data: `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N`. Bare `PIC X(N)` is ordinary fixed-width byte/text storage. `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage and is not the bulletin-board secret-key type unless an explicit bytes-to-field conversion exists in source. |
 | type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `USAGE IS ZK-FIELD-ELEMENT` is accepted only as a scalar-field usage alias on explicit `PIC 9(78)`. These forms are not interchangeable, and `OCTET-ECTOR` is a typo with a diagnostic suggestion, not a compatibility spelling. The tempting shortcut `OCTET-VECTOR LENGTH 32 => PIC 9(78)` is explicitly rejected because it changes a byte-vector value into a field scalar. The canonical compiler type is the pair `(PIC shape, USAGE interpretation)`, not a backend-looking scalar bucket. |
 | disclosure write | Use `MOVE source TO ledger-target WITH DISCLOSURE` as the house style. `DISCLOSE source TO ledger-target` is an accepted alias for the same checked disclosure move. `DISCLOSE ledger-target FROM source` is rejected; the compiler must not guess or swap operands at a privacy boundary. |
 | overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. The adapter validates the supplied value as-is; it is not silently truncated, not converted into `REJECT-TRANSACTION`, not catchable by contract code, and not submitted as an on-chain transaction. |
