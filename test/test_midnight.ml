@@ -397,6 +397,20 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest direct ZKIR comparison artifact"
     {|"directZkirComparison": "contract.direct-zkir-comparison.json"|}
     manifest;
+  assert_contains "manifest records direct ZKIR artifact statuses"
+    {|"directZkirArtifactStatus": [|} manifest;
+  assert_contains "manifest records direct plan status path"
+    {|"path": "contract.direct-zkir-plan.json"|} manifest;
+  assert_contains "manifest records direct draft status path"
+    {|"path": "contract.direct-zkir-draft.json"|} manifest;
+  assert_contains "manifest records direct wire-program status path"
+    {|"path": "contract.direct-zkir-wire-program.json"|} manifest;
+  assert_contains "manifest records direct comparison status path"
+    {|"path": "contract.direct-zkir-comparison.json"|} manifest;
+  assert_contains "manifest records non-empty direct artifacts"
+    {|"nonEmpty": true|} manifest;
+  assert_contains "manifest records direct artifact digest algorithm"
+    {|"digestAlgorithm": "md5"|} manifest;
   assert_contains "manifest proof artifact index"
     {|"proofArtifactIndex": "contract.proof-artifacts.json"|} manifest;
   assert_contains "manifest zkir directory" {|"zkirDirectory": "zkir/"|}
@@ -491,6 +505,14 @@ let test_midnight_artifacts_are_written _ =
     {|"opcode": "draft.unsupported.host-call"|} direct_comparison;
   assert_contains "direct comparison carries managed reference policy"
     {|"referenceArtifactPolicy":|} direct_comparison;
+  assert_contains_content_digest "manifest records direct plan digest"
+    direct_plan manifest;
+  assert_contains_content_digest "manifest records direct draft digest"
+    direct_draft manifest;
+  assert_contains_content_digest "manifest records direct wire-program digest"
+    direct_wire_program manifest;
+  assert_contains_content_digest "manifest records direct comparison digest"
+    direct_comparison manifest;
   let proof_index =
     read_file (Filename.concat dir "contract.proof-artifacts.json")
   in

@@ -544,6 +544,12 @@ successful, or failed. The current digest algorithm is `md5` from
 OCaml's standard `Digest` module; CABOL treats it as a reproducibility
 fingerprint for stale-output detection, not as cryptographic artifact
 attestation.
+The manifest now also records `directZkirArtifactStatus` entries for
+the CABOL-owned direct plan, draft, wire-program, and comparison JSON
+artifacts with the same presence, size, non-empty, digest, and digest
+algorithm fields. That lets property replay and direct-emitter
+experiments verify the exact intermediate lowering artifacts they are
+comparing against, while still keeping `rawZkirEmitted: false`.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.

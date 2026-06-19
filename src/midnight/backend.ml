@@ -225,6 +225,18 @@ let artifact_status_json ~output_dir path =
         | None -> `Null );
     ]
 
+let direct_zkir_artifact_paths =
+  [
+    "contract.direct-zkir-plan.json";
+    "contract.direct-zkir-draft.json";
+    "contract.direct-zkir-wire-program.json";
+    "contract.direct-zkir-comparison.json";
+  ]
+
+let direct_zkir_artifact_statuses_json ~output_dir =
+  `List
+    (List.map (artifact_status_json ~output_dir) direct_zkir_artifact_paths)
+
 let proof_artifact_status_json ~output_dir circuit_name =
   let path suffix =
     Printf.sprintf "%s/%s.%s"
@@ -937,6 +949,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
           ~draft_artifact:"contract.direct-zkir-draft.json"
           ~wire_program_artifact:"contract.direct-zkir-wire-program.json"
           ~comparison_artifact:"contract.direct-zkir-comparison.json" ir );
+      ( "directZkirArtifactStatus",
+        direct_zkir_artifact_statuses_json ~output_dir );
       ("abi", abi_manifest_json ir);
       ("outputDir", `String output_dir);
       ( "artifacts",
@@ -1049,18 +1063,18 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
     | None -> []
     | Some d -> [ d ]
   in
+  write_file diagnostics_file (diagnostics_json diagnostics);
+  let direct_zkir_comparison =
+    Direct_zkir_comparison.render ~output_dir
+      ~toolchain_manifest:toolchain.manifest ~proof_circuits ir
+  in
+  write_file direct_zkir_comparison_file direct_zkir_comparison;
   let artifact_manifest =
     artifact_manifest ~ir ~output_dir ~toolchain diagnostics
   in
   let proof_artifact_index_text =
     proof_artifact_index ~ir ~output_dir ~toolchain
   in
-  let direct_zkir_comparison =
-    Direct_zkir_comparison.render ~output_dir
-      ~toolchain_manifest:toolchain.manifest ~proof_circuits ir
-  in
-  write_file diagnostics_file (diagnostics_json diagnostics);
-  write_file direct_zkir_comparison_file direct_zkir_comparison;
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;
   { ir; compact_source; diagnostics; artifact_manifest; output_dir }

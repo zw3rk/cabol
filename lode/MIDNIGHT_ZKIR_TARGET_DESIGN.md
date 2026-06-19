@@ -1596,6 +1596,14 @@ contract rejection branches. The pure hash commitment circuit is
 eligible because it is a deterministic public-input to public-output
 circuit with no ledger, witness, disclosure, map, display, or rejection
 behavior.
+The manifest also records `directZkirArtifactStatus` entries for the
+CABOL-owned direct plan, draft, wire-program, and comparison JSON files.
+Each entry includes `present`, `byteLength`, `nonEmpty`,
+`contentDigest`, and `digestAlgorithm`, so property replay and
+direct-emitter experiments can verify the exact intermediate artifacts
+they consumed instead of relying on filenames alone. These fingerprints
+are reproducibility metadata; they do not make the current
+`rawZkirEmitted: false` path an official raw-ZKIR emitter.
 
 `contract.direct-zkir-plan.json` is the first direct-ZKIR-owned
 artifact. It is deliberately named a plan, not `.zkir`: it is a
