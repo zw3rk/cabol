@@ -2873,9 +2873,14 @@ dependencies.
   bound, adds a compact zero-match boolean path for exact `COUNT 0`
   guards, and routes non-zero sub-bound literal counts through a fused
   bounded count + compare instead of duplicating exact-cardinality
-  branches. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
+  branches. A later follow-up also recognizes immediate bounded
+  `sum-input-value-at-script` / `sum-output-value-at-script` /
+  `sum-output-value-at-address` reject guards and compares the bounded
+  sum directly when the `RETURNING` variable is discarded, preserving the
+  old materialized result path when later code reuses it or bounds are
+  absent. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 51,522 UPLC text bytes, 650 manifest
+  recursiveListWalker=False` with 50,570 UPLC text bytes, 638 manifest
   lines, and 110 manifest-counted builtins. The focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-07. A focused
@@ -3007,9 +3012,10 @@ dependencies.
   fixture now declares two outputs, one mint policy/token slot, and one
   output policy/token slot. Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 48,652 UPLC text
-  bytes, 607 manifest lines, and 91 manifest-counted builtins after the
-  fused sub-bound script-count guard path. The
+  recursiveUplc=False, recursiveListWalker=False` with 47,700 UPLC text
+  bytes, 595 manifest lines, and 91 manifest-counted builtins after the
+  fused sub-bound script-count guard path and immediate bounded
+  output asset-sum reject guard path. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-09. A focused

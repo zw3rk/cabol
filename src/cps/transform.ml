@@ -290,7 +290,16 @@ let minimum_operand_term ctx minimum_op =
       minimum_raw_var
       (fun minimum_ref -> TVar minimum_ref))
 
-let try_count_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
+let integer_equals_literal_term actual expected =
+  let k_eq = fresh_cont "guard_eqk" in
+  let is_equal = fresh_var "guard_eq" in
+  TLetCont
+    ( k_eq,
+      [ is_equal ],
+      TVar is_equal,
+      TPrimApp (PEq, [ actual; mk_value (VInt expected) ], k_eq) )
+
+let try_call_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
   match call_stmt.node, if_stmt.node with
   | CallStmt call,
     IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
@@ -309,6 +318,43 @@ let try_count_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
              | Some limit when expected >= 0 && expected <= limit ->
                  Some (build limit expected)
              | _ -> None
+           in
+           let bounded_sum_guard txinfo_idx build_sum =
+             match exact_count_reject_value result condition with
+             | Some expected ->
+                 (match
+                    Transform_v3_helpers.txinfo_occurs_bound
+                      ctx.linkage_records txinfo_idx
+                  with
+                  | Some limit ->
+                      let check =
+                        Utils.with_stmt_loc call_stmt.loc (fun () ->
+                          build_sum limit
+                          |> fun sum_term ->
+                          integer_equals_literal_term sum_term expected)
+                      in
+                      mk_guard check
+                  | None -> None)
+             | None -> None
+           in
+           let bounded_script_sum_guard txinfo_idx hash_op policy_op name_op
+               build_lovelace build_asset =
+             bounded_sum_guard txinfo_idx (fun limit ->
+               let hash_data_term =
+                 Transform_expr.lift_operand_to_data ctx hash_op
+               in
+               let policy_data_term =
+                 Transform_expr.lift_operand_to_data ctx policy_op
+               in
+               let name_data_term =
+                 Transform_expr.lift_operand_to_data ctx name_op
+               in
+               if is_empty_literal_operand policy_op
+                  && is_empty_literal_operand name_op then
+                 build_lovelace ~hash_data_term limit
+               else
+                 build_asset
+                   ~hash_data_term ~policy_data_term ~name_data_term limit)
            in
            let call_name =
              match call.call_target with
@@ -377,6 +423,42 @@ let try_count_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
                      in
                      mk_guard check
                  | None -> None)
+            | Some "sum-input-value-at-script",
+              [hash_op; policy_op; name_op] ->
+                bounded_script_sum_guard
+                  Cabol_common.Plutus_v3.TxInfo.inputs
+                  hash_op policy_op name_op
+                  (Transform_v3_helpers
+                   .bounded_sum_input_lovelace_at_script_lookup ctx)
+                  (Transform_v3_helpers
+                   .bounded_sum_input_value_at_script_lookup ctx)
+            | Some "sum-output-value-at-script",
+              [hash_op; policy_op; name_op] ->
+                bounded_script_sum_guard
+                  Cabol_common.Plutus_v3.TxInfo.outputs
+                  hash_op policy_op name_op
+                  (Transform_v3_helpers
+                   .bounded_sum_output_lovelace_at_script_lookup ctx)
+                  (Transform_v3_helpers
+                   .bounded_sum_output_value_at_script_lookup ctx)
+            | Some "sum-output-value-at-address",
+              [address_op; policy_op; name_op] ->
+                bounded_sum_guard
+                  Cabol_common.Plutus_v3.TxInfo.outputs
+                  (fun limit ->
+                    let address_data_term =
+                      Transform_expr.lift_operand_to_data ctx address_op
+                    in
+                    let policy_data_term =
+                      Transform_expr.lift_operand_to_data ctx policy_op
+                    in
+                    let name_data_term =
+                      Transform_expr.lift_operand_to_data ctx name_op
+                    in
+                    Transform_v3_helpers
+                      .bounded_sum_output_value_at_address_lookup
+                      ctx ~address_data_term ~policy_data_term
+                      ~name_data_term limit)
             | _ -> None)
        | _ -> None)
   | _ -> None
@@ -1963,7 +2045,7 @@ and transform_stmts ctx stmts =
     | [ s ] -> transform_stmt ctx s
     | s :: ((next :: rest_after) as rest) -> (
         match
-          try_count_reject_guard ctx s next rest_after
+          try_call_reject_guard ctx s next rest_after
             (fun () -> go rest_after)
         with
         | Some term -> term

@@ -119,9 +119,10 @@ multisig input count and validation-token input total explicitly,
 alongside the treasury input, zero multisig continuations, attacker
 asset output, and attacker signature predicates. Regenerating
 `ctf-07-multisig-treasury-v2` at `-O 3` now recognizes the zero-output
-count guard and records
+count guard and fuses the immediate bounded validation-token sum reject
+guard without rebinding the discarded `RETURNING` variable. It records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 51,522 UPLC bytes, 650 UPLC lines, and
+recursiveListWalker=False` with 50,570 UPLC bytes, 638 UPLC lines, and
 110 manifest-counted builtins. The focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; a focused
 `CabolBlaster.Prepared` run still times out after 300 seconds, so
@@ -134,13 +135,15 @@ theorem `MINT CONTAINING ASSET ... TOTAL-QUANTITY ...` predicates can
 use declared mint `Value` policy/token bounds, parallel to the existing
 input/output `Value` bounds. The fixture declares two outputs, one
 minted policy/token slot, and one output policy/token slot; regenerating
-`ctf-09-multisig-treasury-v3` at `-O 3` records
+`ctf-09-multisig-treasury-v3` at `-O 3` also fuses the immediate bounded
+output asset-sum reject guard and records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 48,652 UPLC bytes, 607 UPLC lines, and
+recursiveListWalker=False` with 47,700 UPLC bytes, 595 UPLC lines, and
 91 manifest-counted builtins. The focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; the full
-strict gate times out in `CabolBlaster.Prepared` after 300 seconds, so
-CTF-09 is not yet marked strict `Valid`.
+strict gate and a focused `CabolBlaster.Prepared` gate time out in
+`CabolBlaster.Prepared` after 300 seconds, so CTF-09 is not yet marked
+strict `Valid`.
 
 2026-06-20 — CTF-10 king-of-cardano extra-continuation defect now
 reaches strict Blaster `Valid` under the Nix-backed CTF driver. The

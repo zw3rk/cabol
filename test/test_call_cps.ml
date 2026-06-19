@@ -1893,6 +1893,200 @@ END CONTRACT test-script-asset-sums-missing-value-bounds.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_bounded_value_sum_reject_guards_fuse_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-value-sum-guards.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-PAID-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        IF WS-INPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad input token total"
+        END-IF.
+        CALL "sum-output-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        IF WS-OUTPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad output token total"
+        END-IF.
+        CALL "sum-output-value-at-address"
+             USING SELLER-ADDRESS EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-PAID-ASSET.
+        IF WS-PAID-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad paid token total"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-value-sum-guards.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_value_sum_guards.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded value-sum reject guards should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      List.iter
+        (fun name ->
+          assert_equal
+            ~printer:string_of_int
+            ~msg:
+              (Printf.sprintf
+                 "fused value-sum guard should not rebind discarded %s"
+                 name)
+            1
+            (count_let_binding name cps.body))
+        [ "WS-INPUT-ASSET"; "WS-OUTPUT-ASSET"; "WS-PAID-ASSET" ];
+      assert_bool
+        "fused value-sum guards should still compare addresses/script hashes and asset keys"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "fused value-sum guards should compare summed amounts with expected literals"
+        (contains_primop Cps_ast.PEq cps.body);
+      assert_bool
+        "fused value-sum guards should still add matching bounded quantities"
+        (contains_primop Cps_ast.PAdd cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_value_sum_reject_guard_keeps_result_when_reused _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-value-sum-guard-reuse.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-COPY PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        IF WS-INPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad input token total"
+        END-IF.
+        COMPUTE WS-COPY = WS-INPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-bounded-value-sum-guard-reuse.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_value_sum_guard_reuse.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded reused value-sum guard should still avoid fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "reused value-sum result should keep the RETURNING binding"
+        (count_let_binding "WS-INPUT-ASSET" cps.body > 1)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_unbounded_value_sum_reject_guard_keeps_recursive_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-value-sum-guard.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        IF WS-INPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad input token total"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-unbounded-value-sum-guard.
+|} in
+  match Parse.parse_string ~filename:"test_unbounded_value_sum_guard.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "unbounded value-sum reject guard should keep recursive walkers"
+        (count_builtin "fix" cps.body >= 1);
+      assert_bool
+        "unbounded value-sum guard should keep the RETURNING binding"
+        (count_let_binding "WS-INPUT-ASSET" cps.body > 1)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_mint_asset_value_uses_bounded_value_maps_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -3245,6 +3439,12 @@ let suite =
       test_script_asset_sums_use_bounded_value_maps_cps;
     "test_script_asset_sums_without_value_bounds_keep_value_walkers_cps" >::
       test_script_asset_sums_without_value_bounds_keep_value_walkers_cps;
+    "test_bounded_value_sum_reject_guards_fuse_cps" >::
+      test_bounded_value_sum_reject_guards_fuse_cps;
+    "test_bounded_value_sum_reject_guard_keeps_result_when_reused" >::
+      test_bounded_value_sum_reject_guard_keeps_result_when_reused;
+    "test_unbounded_value_sum_reject_guard_keeps_recursive_cps" >::
+      test_unbounded_value_sum_reject_guard_keeps_recursive_cps;
     "test_mint_asset_value_uses_bounded_value_maps_cps" >::
       test_mint_asset_value_uses_bounded_value_maps_cps;
     "test_mint_asset_value_without_bounds_keeps_value_walkers_cps" >::
