@@ -1,6 +1,14 @@
 open Cabol_common.Ast
 open Midnight_ir
 
+let language_version_requirement = "0.23.0"
+
+let language_pragma_requirement = "0.23"
+
+let language_pragma =
+  Printf.sprintf "pragma language_version >= %s;\n\n"
+    language_pragma_requirement
+
 let indent n = String.make (n * 2) ' '
 
 let line n s = indent n ^ s ^ "\n"
@@ -481,7 +489,7 @@ let render_circuit (ir : t) (circuit : circuit) =
 
 let render (ir : t) =
   let buf = Buffer.create 4096 in
-  Buffer.add_string buf "pragma language_version >= 0.23;\n\n";
+  Buffer.add_string buf language_pragma;
   Buffer.add_string buf "import CompactStandardLibrary;\n\n";
   ledger_declarations ir
   |> List.iter (fun d -> Buffer.add_string buf (render_ledger_declaration d));

@@ -988,6 +988,78 @@ let toolchain_version_probes_json ~tool exe =
       ("runtimeVersion", version_probe_json (probe_command "runtime-version"));
     ]
 
+let parse_version_components value =
+  let value = String.trim value in
+  let len = String.length value in
+  let is_digit ch = ch >= '0' && ch <= '9' in
+  let is_version_char ch = is_digit ch || ch = '.' in
+  let rec find_start idx =
+    if idx >= len then None
+    else if is_digit value.[idx] then Some idx
+    else find_start (idx + 1)
+  in
+  let rec find_end idx =
+    if idx >= len || not (is_version_char value.[idx]) then idx
+    else find_end (idx + 1)
+  in
+  match find_start 0 with
+  | None -> None
+  | Some start ->
+      let stop = find_end start in
+      let token = String.sub value start (stop - start) in
+      let parts = String.split_on_char '.' token in
+      if parts = [] || List.exists (String.equal "") parts then None
+      else
+        let rec parse acc = function
+          | [] -> Some (List.rev acc)
+          | part :: rest -> (
+              match int_of_string_opt part with
+              | None -> None
+              | Some n -> parse (n :: acc) rest)
+        in
+        parse [] parts
+
+let compare_version_components left right =
+  let rec loop left right =
+    match (left, right) with
+    | [], [] -> 0
+    | [], r :: rest -> if r = 0 then loop [] rest else -1
+    | l :: rest, [] -> if l = 0 then loop rest [] else 1
+    | l :: left_rest, r :: right_rest ->
+        let cmp = compare l r in
+        if cmp <> 0 then cmp else loop left_rest right_rest
+  in
+  loop left right
+
+let successful_probe_value name probes =
+  match assoc name probes with
+  | Some probe -> (
+      match (assoc_string "status" probe, assoc_string "value" probe) with
+      | Some "success", Some value -> Some value
+      | _ -> None)
+  | None -> None
+
+let compact_language_compatibility_problem version_probes =
+  match successful_probe_value "languageVersion" version_probes with
+  | None -> None
+  | Some reported -> (
+      match
+        ( parse_version_components reported,
+          parse_version_components Compact_gen.language_version_requirement )
+      with
+      | Some reported_parts, Some required_parts
+        when compare_version_components reported_parts required_parts < 0 ->
+          Some
+            (Printf.sprintf
+               "Compact toolchain language version %s is lower than CABOL's generated Compact language requirement >= %s."
+               reported Compact_gen.language_version_requirement)
+      | None, Some _ ->
+          Some
+            (Printf.sprintf
+               "Compact toolchain reported an unparsable language version %S; CABOL requires >= %s."
+               reported Compact_gen.language_version_requirement)
+      | _ -> None)
+
 let successful_toolchain_report ~tool ~tool_exe ~command ~output_dir ~exit_code
     ~proof_circuits ~contract_info_names ~success_message
     ~success_diagnostic =
@@ -1001,9 +1073,15 @@ let successful_toolchain_report ~tool ~tool_exe ~command ~output_dir ~exit_code
   match missing with
   | [] ->
       let version_probes = toolchain_version_probes_json ~tool tool_exe in
-      toolchain_report ~status:"success" ~tool ~command ~exit_code ~generated
-        ~version_probes success_message
-        ~diagnostic:(success_diagnostic success_message)
+      (match compact_language_compatibility_problem version_probes with
+      | None ->
+          toolchain_report ~status:"success" ~tool ~command ~exit_code
+            ~generated ~version_probes success_message
+            ~diagnostic:(success_diagnostic success_message)
+      | Some message ->
+          toolchain_report ~status:"failed" ~tool ~command ~exit_code
+            ~generated ~version_probes message
+            ~diagnostic:(toolchain_failure_diagnostic message))
   | missing ->
       let message =
         Printf.sprintf

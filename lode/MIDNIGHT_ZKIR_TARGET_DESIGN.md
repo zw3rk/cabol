@@ -1757,6 +1757,10 @@ commands with `compactc --version`, `compactc --language-version`,
 `compactc --ledger-version`, and `compactc --runtime-version`. These
 probes are reproducibility metadata for the Compact-managed handoff. A
 probe result of `unavailable` does not by itself fail compilation.
+However, a successful `languageVersion` probe below CABOL's generated
+Compact requirement, currently `pragma language_version >= 0.23`, must
+fail the managed handoff even if the process returned exit code 0 and
+all managed files are present.
 
 `success` is stronger than "the process returned exit code 0". CABOL
 must verify that the toolchain produced the managed compiler metadata

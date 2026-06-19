@@ -667,7 +667,11 @@ queried with `compactc --version`, `compactc --language-version`,
 `compactc --ledger-version`, and `compactc --runtime-version`. Probe
 failures are recorded as
 `unavailable` metadata instead of turning an otherwise valid artifact
-generation into a CABOL failure. A zero exit code from Compact is not
+generation into a CABOL failure. A successful language-version probe
+below CABOL's generated Compact requirement, currently
+`pragma language_version >= 0.23`, is a managed-handoff failure because
+the toolchain cannot be trusted to compile the generated source surface.
+A zero exit code from Compact is not
 enough for success: CABOL always verifies that managed compiler metadata and
 contract/API artifacts exist at the documented paths:
 `compiler/contract-info.json`, `contract/index.js`,

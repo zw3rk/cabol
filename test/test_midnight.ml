@@ -4967,6 +4967,72 @@ exit 0
   assert_contains_content_digest "pure direct comparison records source map digest"
     "{}\n" direct_comparison
 
+let test_midnight_compact_toolchain_rejects_stale_language_version _ =
+  let program = parse_pure_hash_commitment () in
+  let root = make_temp_dir "cabol_midnight_toolchain_stale_language" in
+  let tool = Filename.concat root "fake-compact" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--version" ]; then
+  printf '0.30.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--language-version" ]; then
+  printf '0.22.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
+  printf 'ledger-8.0.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--runtime-version" ]; then
+  printf '0.15.0\n'
+  exit 0
+fi
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+out="$3"
+mkdir -p "$out/compiler" "$out/contract"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["commit"],
+  "witnesses": [],
+  "ledger": []
+}
+JSON
+printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compact_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "stale Compact language should fail the managed handoff"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-FAILED" result.diagnostics;
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records stale language failure"
+    {|"status": "failed"|} manifest;
+  assert_contains "manifest records stale compiler version"
+    {|"value": "0.30.0"|} manifest;
+  assert_contains "manifest records stale language version"
+    {|"value": "0.22.0"|} manifest;
+  assert_contains "manifest explains stale language version"
+    "language version 0.22.0 is lower than CABOL's generated Compact language requirement >= 0.23.0"
+    manifest;
+  assert_contains "manifest still records generated contract artifact"
+    {|"contract/index.js"|} manifest
+
 let test_midnight_compactc_toolchain_records_version_probes _ =
   let program = parse_pure_hash_commitment () in
   let root = make_temp_dir "cabol_midnight_toolchain_compactc_versions" in
@@ -17089,6 +17155,8 @@ let suite =
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"
          >:: test_midnight_pure_compact_toolchain_success_without_proof_artifacts;
+         "compact toolchain rejects stale language version"
+         >:: test_midnight_compact_toolchain_rejects_stale_language_version;
          "compactc toolchain records version probes"
          >:: test_midnight_compactc_toolchain_records_version_probes;
          "pure compact toolchain records runtime reference"
