@@ -2651,11 +2651,17 @@ dependencies.
   signature validation on the deferred recursive-list proof-preparation
   track; they are no longer blockers for the CTF-02 vesting defect
   proof.
-  A 2026-06-19 focused run of `bank-06-free-mint` with the same full
-  strict Nix gate built `CabolBlaster.Spec` and then timed out while
-  building `CabolBlaster.Prepared` after a 300-second Lake target
-  window. Treat that as another recursive-list preparation blocker,
-  not a CTF source-lowering failure.
+  A 2026-06-19 follow-up added a bounded
+  `FIELD-INDEX INPUTS OCCURS 1 TIMES` context field to
+  `bank_06_free_mint_extra_account_token_defect.cabol`, letting the
+  runtime bank-input check and source theorem predicate share
+  `cabolInputsAtScriptHashCountBounded 1`. Regenerating
+  `bank-06-free-mint` now produces a nonrecursive proof-preparation
+  profile, and the focused strict Nix gate builds
+  `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+  build reports `Valid`. Bank 06 is therefore no longer on the
+  recursive-list preparation blocker track.
   A 2026-06-15 focused run of `ctf-01-sell-nft` with the default
   strict target list reached `CabolBlaster.Spec` and then timed out
   while preparing/proving the UPLC path at a 240-second Lake timeout.

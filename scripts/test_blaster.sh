@@ -8818,6 +8818,7 @@ bank_free_mint_src="test/contracts/bank_06_free_mint_extra_account_token_defect.
 bank_free_mint_uplc="$TMPDIR/bank_06_free_mint_extra_account_token_defect.uplc"
 bank_free_mint_project="$TMPDIR/blaster-bank-06-free-mint"
 bank_free_mint_spec="$bank_free_mint_project/CabolBlaster/Spec.lean"
+bank_free_mint_prepared="$bank_free_mint_project/CabolBlaster/Prepared.lean"
 bank_free_mint_theorems="$bank_free_mint_project/CabolBlaster/Theorems.lean"
 bank_free_mint_manifest="$bank_free_mint_project/manifest.json"
 
@@ -8831,6 +8832,7 @@ for path in \
   "$bank_free_mint_project/artifacts/bank_06_free_mint_extra_account_token_defect.flat" \
   "$bank_free_mint_project/artifacts/bank_06_free_mint_extra_account_token_defect.single-cbor.hex" \
   "$bank_free_mint_spec" \
+  "$bank_free_mint_prepared" \
   "$bank_free_mint_theorems" \
   "$bank_free_mint_manifest"
 do
@@ -8843,7 +8845,7 @@ done
 for expected in \
   'theorem bank_input_can_mint_extra_account_token' \
   'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCountBounded 1 cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
   'cabolIntegerEquals (cabolMintCurrentPolicyAssetTotalQuantity ("A") ctx) (2) ->' \
   'isSuccessful (applied_bank_06_free_mint_extra_account_token_defect.prop ctx) := by'
 do
@@ -8859,6 +8861,7 @@ for expected in \
   'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=' \
   'def cabolInputsAtScriptHashCount' \
+  'def cabolInputsAtScriptHashCountBounded : Nat -> ScriptHash -> List TxInInfo -> Integer' \
   'def cabolMintCurrentPolicyAssetTotalQuantity (name : TokenName) (ctx : ScriptContext) : Integer :=' \
   'cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint'
 do
@@ -8872,11 +8875,36 @@ done
 for expected in \
   '"contract": "BANK-06-FREE-MINT-EXTRA-ACCOUNT-TOKEN-DEFECT"' \
   '"singleCborHex": "artifacts/bank_06_free_mint_extra_account_token_defect.single-cbor.hex"' \
-  '"theorems": ["BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN"]'
+  '"theorems": ["BANK-INPUT-CAN-MINT-EXTRA-ACCOUNT-TOKEN"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"'
 do
   if ! grep -qF -- "$expected" "$bank_free_mint_manifest"; then
     echo -e "${RED}missing bank free-mint manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$bank_free_mint_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '#prep_uplc applied_bank_06_free_mint_extra_account_token_defect bank_06_free_mint_extra_account_token_defectObligationValidator' \
+  'def cabolBlasterPrepFuel : Nat := 10000'
+do
+  if ! grep -qF -- "$expected" "$bank_free_mint_prepared"; then
+    echo -e "${RED}missing bank free-mint Prepared.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$bank_free_mint_prepared" >&2
+    exit 1
+  fi
+done
+
+for unexpected in \
+  'recursive list walker' \
+  'recursive UPLC'
+do
+  if grep -qF -- "$unexpected" "$bank_free_mint_prepared"; then
+    echo -e "${RED}unexpected bank free-mint Prepared.lean text:${NC} $unexpected" >&2
+    sed 's/^/  /' "$bank_free_mint_prepared" >&2
     exit 1
   fi
 done
@@ -17045,9 +17073,13 @@ run_lake_project_targets "$bank_misconfig_project" CabolBlaster.Spec CabolBlaste
 
 echo -e "${GREEN}✓ Blaster Lake bank misconfiguration spec/obligations build${NC}"
 
-run_lake_project_targets "$bank_free_mint_project" CabolBlaster.Spec CabolBlaster.Obligations
+run_lake_project_targets "$bank_free_mint_project" \
+  CabolBlaster.Prepared \
+  CabolBlaster.Obligations \
+  CabolBlaster.Theorems \
+  CabolBlaster.Diagnostics
 
-echo -e "${GREEN}✓ Blaster Lake bank free-mint spec/obligations build${NC}"
+echo -e "${GREEN}✓ Blaster Lake bank free-mint proof build${NC}"
 
 run_lake_project_targets "$bank_token_escape_project" CabolBlaster.Spec CabolBlaster.Obligations
 
