@@ -2041,12 +2041,17 @@ copied artifact text. Its validation requires the source raw text
 candidate to be ready, the copied artifact text to be non-empty, the
 copied artifact digest to match the source candidate digest, the source
 candidate map sidecar to be present, and the source candidate map to
-carry line mappings. The final raw-artifact map sidecar carries those
-line mappings forward under `lineMappings`, so the final experimental
-handoff remains traceable to raw-encoder rows and source preview lines
-instead of becoming a digest-only package. This gives downstream
-direct-emitter experiments one stable final handoff path without
-pretending the bytes are official Midnight ZKIR.
+carry complete line mappings for every nonblank line in the final
+artifact text. The validation records the computed artifact line count,
+the source line-mapping count, and
+`sourceRawTextCandidateLineMappingsCoverArtifact`; incomplete maps block
+`readyForDirectRawArtifact`. The final raw-artifact map sidecar carries
+those line mappings forward under `lineMappings` with
+`lineMappingCount`, so the final experimental handoff remains traceable
+to raw-encoder rows and source preview lines instead of becoming a
+digest-only package. This gives downstream direct-emitter experiments
+one stable final handoff path without pretending the bytes are official
+Midnight ZKIR.
 
 `contract.direct-zkir-comparison.json` is the tenth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct

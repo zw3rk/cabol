@@ -11,6 +11,9 @@ let assoc_string name json =
 let assoc_bool name json =
   match assoc name json with Some (`Bool value) -> Some value | _ -> None
 
+let assoc_int name json =
+  match assoc name json with Some (`Int value) -> Some value | _ -> None
+
 let assoc_list name json =
   match assoc name json with Some (`List values) -> values | _ -> []
 
@@ -33,6 +36,13 @@ let digest_json text =
   if text = "" then (`Null, `Null)
   else (`String (Digest.string text |> Digest.to_hex), `String "md5")
 
+let line_count text =
+  if text = "" then 0
+  else
+    text |> String.split_on_char '\n'
+    |> List.filter (fun line -> String.trim line <> "")
+    |> List.length
+
 let raw_text_candidate_ready row =
   match assoc "rawTextCandidateValidation" row with
   | Some validation -> validation_bool "readyForRawTextCandidate" validation
@@ -54,30 +64,53 @@ let candidate_map_info lookup row =
   Option.bind (assoc_string "rawTextCandidateMapPath" row) (fun path ->
       Hashtbl.find_opt lookup path)
 
+let line_mapping_numbers line_mappings =
+  line_mappings |> List.filter_map (assoc_int "line") |> List.sort compare
+
+let expected_line_numbers count =
+  List.init count (fun index -> index + 1)
+
+let line_mappings_cover_text ~text line_mappings =
+  let count = line_count text in
+  count > 0
+  && List.length line_mappings = count
+  && line_mapping_numbers line_mappings = expected_line_numbers count
+
 let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
     ~artifact_digest ~text ~candidate_map_present ~candidate_line_mappings =
   let text_nonempty = text <> "" in
+  let artifact_line_count = line_count text in
+  let candidate_line_mapping_count = List.length candidate_line_mappings in
   let digest_matches_candidate =
     match (candidate_digest, artifact_digest) with
     | Some expected, Some actual -> String.equal expected actual
     | _ -> false
   in
   let line_mappings_present = candidate_line_mappings <> [] in
+  let line_mappings_cover_artifact =
+    line_mappings_cover_text ~text candidate_line_mappings
+  in
   `Assoc
     [
       ( "readyForDirectRawArtifact",
         `Bool
           (raw_text_candidate_ready && text_nonempty && digest_matches_candidate
-         && candidate_map_present && line_mappings_present) );
+         && candidate_map_present && line_mappings_present
+         && line_mappings_cover_artifact) );
       ("inputRawTextCandidateReady", `Bool raw_text_candidate_ready);
       ("directRawArtifactNonEmpty", `Bool text_nonempty);
+      ("directRawArtifactLineCount", `Int artifact_line_count);
       ( "directRawArtifactMatchesCandidateDigest",
         `Bool digest_matches_candidate );
       ( "sourceCandidateDigestPresent",
         `Bool (candidate_digest <> None) );
       ("sourceRawTextCandidateMapPresent", `Bool candidate_map_present);
+      ( "sourceRawTextCandidateLineMappingCount",
+        `Int candidate_line_mapping_count );
       ( "sourceRawTextCandidateLineMappingsPresent",
         `Bool line_mappings_present );
+      ( "sourceRawTextCandidateLineMappingsCoverArtifact",
+        `Bool line_mappings_cover_artifact );
     ]
 
 let raw_artifact_row_json ~candidate_map_lookup row =
@@ -121,9 +154,7 @@ let raw_artifact_row_json ~candidate_map_lookup row =
         | true, Some name -> `String (direct_raw_artifact_map_path name)
         | _ -> `Null );
       ("directRawArtifactValidation", validation);
-      ( "directRawArtifactLineCount",
-        Option.value (assoc "rawTextCandidateLineCount" row) ~default:(`Int 0)
-      );
+      ("directRawArtifactLineCount", `Int (line_count text));
       ("directRawArtifactByteLength", `Int (String.length text));
       ("directRawArtifactDigest", if ready then artifact_digest else `Null);
       ("digestAlgorithm", if ready then digest_algorithm else `Null);
@@ -137,6 +168,8 @@ let raw_artifact_row_json ~candidate_map_lookup row =
         json_or_null candidate_map_digest );
       ( "sourceRawTextCandidateLineMappings",
         `List candidate_line_mappings );
+      ( "sourceRawTextCandidateLineMappingCount",
+        `Int (List.length candidate_line_mappings) );
       ( "sourceRawTextCandidateValidation",
         Option.value (assoc "rawTextCandidateValidation" row) ~default:`Null );
       ("directRawArtifactText", if ready then `String text else `Null);
@@ -217,6 +250,9 @@ let raw_artifact_map_json ~source_raw_text contract row =
       ( "lineMappings",
         Option.value (assoc "sourceRawTextCandidateLineMappings" row)
           ~default:(`List []) );
+      ( "lineMappingCount",
+        Option.value (assoc "sourceRawTextCandidateLineMappingCount" row)
+          ~default:(`Int 0) );
       ( "directRawArtifactDigest",
         Option.value (assoc "directRawArtifactDigest" row) ~default:`Null );
       ( "directRawArtifactLineCount",

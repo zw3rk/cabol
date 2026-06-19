@@ -1611,6 +1611,13 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact validates source line mappings"
     {|"sourceRawTextCandidateLineMappingsPresent": true|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact validates complete line mappings"
+    {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records source line mapping count"
+    {|"sourceRawTextCandidateLineMappingCount": 14|} direct_raw_artifact;
+  assert_contains "direct raw artifact records computed line count"
+    {|"directRawArtifactLineCount": 14|} direct_raw_artifact;
   assert_contains "direct raw artifact carries source candidate mappings"
     {|"sourceRawTextCandidateLineMappings": [|} direct_raw_artifact;
   assert_contains "direct raw artifact carries source candidate map digest"
@@ -1658,6 +1665,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records mappings"
     {|"lineMappings": [|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records mapping count"
+    {|"lineMappingCount": 14|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records instruction mappings"
     {|"kind": "instruction"|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records source preview lines"
@@ -2905,6 +2914,9 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
   assert_contains "non-hash raw artifact validates source maps"
     {|"sourceRawTextCandidateLineMappingsPresent": true|}
     direct_raw_artifact;
+  assert_contains "non-hash raw artifact validates complete source maps"
+    {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
+    direct_raw_artifact;
   let artifact_files =
     Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
   in
@@ -2936,6 +2948,8 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
   in
   assert_contains "non-hash raw artifact map records mappings"
     {|"lineMappings": [|} artifact_map_content;
+  assert_contains "non-hash raw artifact map records mapping count"
+    {|"lineMappingCount": |} artifact_map_content;
   assert_contains "non-hash raw artifact map carries source map digest"
     (Digest.string raw_text_map_content |> Digest.to_hex)
     artifact_map_content;
@@ -2961,6 +2975,25 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       "data_constr_tag(";
     ]
     artifact_map_content
+
+let test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings _ =
+  let text = "line-one\nline-two\n" in
+  let digest = Digest.string text |> Digest.to_hex in
+  let validation =
+    Cabol_midnight.Direct_zkir_raw_artifact.raw_artifact_validation_json
+      ~raw_text_candidate_ready:true ~candidate_digest:(Some digest)
+      ~artifact_digest:(Some digest) ~text ~candidate_map_present:true
+      ~candidate_line_mappings:[ `Assoc [ ("line", `Int 1) ] ]
+  in
+  let rendered = Cabol_midnight.Midnight_ir.pp_json validation in
+  assert_contains "incomplete line mappings block raw artifact readiness"
+    {|"readyForDirectRawArtifact": false|} rendered;
+  assert_contains "incomplete line mappings record artifact line count"
+    {|"directRawArtifactLineCount": 2|} rendered;
+  assert_contains "incomplete line mappings record mapping count"
+    {|"sourceRawTextCandidateLineMappingCount": 1|} rendered;
+  assert_contains "incomplete line mappings fail coverage"
+    {|"sourceRawTextCandidateLineMappingsCoverArtifact": false|} rendered
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
@@ -15142,6 +15175,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_map_lookup_expression;
          "direct zkir raw artifact covers non-hash expression opcodes"
          >:: test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes;
+         "direct zkir raw artifact rejects incomplete line mappings"
+         >:: test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

@@ -737,6 +737,15 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "raw artifact validates source line mappings"
       (contains direct_zkir_raw_artifact
          {|"sourceRawTextCandidateLineMappingsPresent": true|});
+    assert_bool "raw artifact validates complete source line mappings"
+      (contains direct_zkir_raw_artifact
+         {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|});
+    assert_bool "raw artifact records source line mapping count"
+      (contains direct_zkir_raw_artifact
+         {|"sourceRawTextCandidateLineMappingCount": 14|});
+    assert_bool "raw artifact records computed line count"
+      (contains direct_zkir_raw_artifact
+         {|"directRawArtifactLineCount": 14|});
     assert_bool "raw artifact carries source candidate mappings"
       (contains direct_zkir_raw_artifact
          {|"sourceRawTextCandidateLineMappings": [|});
@@ -761,6 +770,8 @@ let midnight_preview_includes_direct_zkir_plan _ =
          (Digest.string raw_text_candidate_map_content |> Digest.to_hex));
     assert_bool "raw artifact map records line mappings"
       (contains raw_artifact_map_content {|"lineMappings": [|});
+    assert_bool "raw artifact map records line mapping count"
+      (contains raw_artifact_map_content {|"lineMappingCount": 14|});
     assert_bool "raw artifact map records instruction rows"
       (contains raw_artifact_map_content {|"kind": "instruction"|});
     assert_bool "raw artifact map records source preview lines"

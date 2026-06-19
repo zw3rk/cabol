@@ -913,8 +913,11 @@ sidecar, and records `directRawArtifactValidation`,
 preserves the raw-text candidate map's `lineMappings`, including
 instruction rows, source preview lines, opcodes, wire IDs, and payload
 summaries; direct raw-artifact validation also requires the source
-candidate map and its mappings to be present before a circuit is marked
-ready. It keeps
+candidate map and complete line mappings for every nonblank final
+artifact line before a circuit is marked ready. The validation records
+the computed artifact line count, the candidate line-mapping count, and
+`sourceRawTextCandidateLineMappingsCoverArtifact`; incomplete line maps
+block `readyForDirectRawArtifact`. It keeps
 `officialZkir: false` and `rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather
 than to claim Compact/Midnight `.zkir` compatibility.
