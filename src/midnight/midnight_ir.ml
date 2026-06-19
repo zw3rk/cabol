@@ -1275,7 +1275,26 @@ let normalized_picture pic =
   |> Seq.filter (fun ch -> ch <> ' ')
   |> String.of_seq
 
+let byte_vector_picture pic =
+  let pic = normalized_picture pic in
+  if String.equal pic "X" then true
+  else
+    let len = String.length pic in
+    if len < 4 || pic.[0] <> 'X' || pic.[1] <> '(' || pic.[len - 1] <> ')'
+    then false
+    else
+      let width = String.sub pic 2 (len - 3) in
+      match int_of_string_opt width with
+      | Some n -> n > 0
+      | None -> false
+
 let field_scalar_picture pic = String.equal (normalized_picture pic) "9(78)"
+
+let byte_vector_usage_diagnostic loc (decl : declaration) =
+  diagnostic Error loc "MIDNIGHT-TYPE-005"
+    (Printf.sprintf
+       "OCTET-VECTOR usage for %s requires PIC X(N) under MIDNIGHT-ZKIR-V1. Use OCTET-VECTOR LENGTH N sugar or PIC X(N) USAGE IS OCTET-VECTOR."
+       decl.source_name)
 
 let field_scalar_usage_diagnostic loc (decl : declaration) =
   diagnostic Error loc "MIDNIGHT-TYPE-004"
@@ -1287,6 +1306,8 @@ let validate_declaration_types declarations =
   declarations
   |> List.filter_map (fun (decl : declaration) ->
        match (decl.value_type.picture, decl.value_type.usage) with
+       | Some pic, Some OctetVector when byte_vector_picture pic -> None
+       | _, Some OctetVector -> Some (byte_vector_usage_diagnostic decl.loc decl)
        | Some pic, Some ComputationalX when field_scalar_picture pic -> None
        | _, Some ComputationalX ->
            Some (field_scalar_usage_diagnostic decl.loc decl)

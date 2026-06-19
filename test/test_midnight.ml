@@ -2406,6 +2406,32 @@ END CONTRACT FIELD-USAGE-BAD-PIC.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-TYPE-004" ir.diagnostics
 
+let test_midnight_octet_vector_usage_requires_byte_pic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OCTET-VECTOR-BAD-PIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BAD-NUMERIC PIC 9(32) USAGE IS OCTET-VECTOR.
+01 BAD-MISSING-PIC USAGE IS OCTET-VECTOR.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT OCTET-VECTOR-BAD-PIC.
+|}
+  in
+  let program = parse_source ~filename:"octet_vector_bad_pic.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-005" ir.diagnostics
+
 let test_midnight_persistent_hash_requires_bytes32_target _ =
   let source =
     {|
@@ -11362,6 +11388,8 @@ let suite =
          >:: test_midnight_rejects_bytes_to_integer_move;
          "field usage requires field pic"
          >:: test_midnight_field_usage_requires_field_pic;
+         "octet vector usage requires byte pic"
+         >:: test_midnight_octet_vector_usage_requires_byte_pic;
          "persistent hash requires bytes32 target"
          >:: test_midnight_persistent_hash_requires_bytes32_target;
          "persistent hash requires arguments"

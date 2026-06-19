@@ -113,7 +113,7 @@ expected failure phase:
 | --- | --- | --- |
 | deterministic hash | `FUNCTION PERSISTENT-HASH(...)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` expects `MIDNIGHT-INTRINSIC-001` or the target diagnostic |
 | witness fetch | `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` | implicit-output `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` expects a host-call ABI diagnostic until by-reference witness calls are specified |
-| byte-vector secret, digest, public key, or message fragment | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | `OCTET-ECTOR LENGTH N` expects a parser diagnostic; mapping byte vectors to `PIC 9(78)` is a generator bug unless the test is explicitly invalid |
+| byte-vector secret, digest, public key, or message fragment | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | `OCTET-ECTOR LENGTH N` expects a parser diagnostic; `PIC 9(N) USAGE IS OCTET-VECTOR` or missing-PIC `USAGE IS OCTET-VECTOR` expects `MIDNIGHT-TYPE-005`; mapping byte vectors to `PIC 9(78)` is a generator bug unless the test is explicitly invalid |
 | field scalar | `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` expects a type diagnostic until explicit bytes-to-field conversion exists |
 | disclosure write | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | `DISCLOSE target FROM source` expects a syntax or target diagnostic, not operand swapping |
 | overwide `PIC X(64)` boundary value | do not generate in a positive profile | `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` or the exact local input/proof setup diagnostic; never `EXPECT REJECTS` |
@@ -804,6 +804,11 @@ The generator must not treat `OCTET-VECTOR LENGTH 32` as a field
 element. A byte vector and a field scalar have different shrinking,
 range-checking, and equality semantics even when both are commonly
 serialized as 32 bytes.
+
+When the generator emits `USAGE IS OCTET-VECTOR`, the surrounding `PIC`
+must be byte-shaped: `PIC X(N)` or `PIC X`. Numeric PIC shapes and
+missing-PIC usage-only forms must stay in the invalid-profile corpus and
+expect `MIDNIGHT-TYPE-005`.
 
 Bare `PIC X(32)` is not a field element either. It is ordinary
 fixed-width byte/text storage. When a generated value is a hash
