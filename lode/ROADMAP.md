@@ -2443,7 +2443,12 @@ dependencies.
   is the named gate for that source-obligation subset; set
   `BLASTER_CTF_CASES=...` for focused runs and
   `BLASTER_CTF_WORKDIR=...` when warming or reusing a generated Lake
-  project. `make test-blaster-ctf-nix` and
+  project. When a CTF Lake target fails, the strict driver now prints
+  the CABOL source path, generated Blaster project path,
+  `proofPreparation` profile, and source theorem name / location /
+  conclusion from `manifest.json`; this keeps preparation timeouts and
+  theorem-goal failures triageable from the failing CI log.
+  `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
   `.#blaster-lean-deps` and `.#blaster-proof-tools`, then pass

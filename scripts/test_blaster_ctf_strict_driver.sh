@@ -100,7 +100,23 @@ cat > "$project/manifest.json" <<'JSON'
       "CabolBlaster.Theorems",
       "CabolBlaster.Diagnostics"
     ]
-  }
+  },
+  "proofPreparation": {
+    "preparedPhase": "recursive-list-walker",
+    "recursiveUplc": true,
+    "recursiveListWalker": true
+  },
+  "sourceTheorems": [
+    {
+      "theorem": "FAKE-CTF-DEFECT",
+      "direction": "predicates-imply-accepts",
+      "conclusion": "FAKE PREDICATE THEN SCRIPT ACCEPTS",
+      "sourceLocation": {
+        "filename": "test/contracts/fake_ctf.cabol",
+        "lineStart": 12
+      }
+    }
+  ]
 }
 JSON
 SH
@@ -129,5 +145,38 @@ assert_file "$workdir/ctf-01-sell-nft.blaster/manifest.json"
 list_output=$(BLASTER_CTF_CASES=list "$DRIVER")
 assert_contains "$list_output" "ctf-01-sell-nft"
 assert_contains "$list_output" "bank-13-almost-there"
+
+fake_runner="$tmpdir/failing-runner"
+cat > "$fake_runner" <<'SH'
+#!/usr/bin/env bash
+echo "simulated manifest runner failure for $1" >&2
+exit 42
+SH
+chmod +x "$fake_runner"
+
+failure_workdir="$tmpdir/ctf-failure-work"
+if failure_output=$(
+  CABOL="$fake_cabol" \
+  BLASTER_MANIFEST_RUNNER="$fake_runner" \
+  BLASTER_CTF_CASES=ctf-01-sell-nft \
+  BLASTER_CTF_TARGETS=CabolBlaster.Theorems \
+  BLASTER_CTF_PREP_FUEL=77 \
+  BLASTER_CTF_SOLVER_TIMEOUT=5 \
+  BLASTER_CTF_WORKDIR="$failure_workdir" \
+  "$DRIVER" 2>&1
+); then
+  fail "CTF driver accepted a failing manifest runner"
+else
+  status=$?
+  [ "$status" -eq 42 ] || fail "expected failure status 42, got $status"
+fi
+
+assert_contains "$failure_output" "simulated manifest runner failure"
+assert_contains "$failure_output" "Cardano CTF Blaster target failed:"
+assert_contains "$failure_output" "ctf-01-sell-nft"
+assert_contains "$failure_output" "project: $failure_workdir/ctf-01-sell-nft.blaster"
+assert_contains "$failure_output" "proofPreparation: phase=recursive-list-walker, recursiveUplc=True, recursiveListWalker=True"
+assert_contains "$failure_output" "FAKE-CTF-DEFECT [predicates-imply-accepts] at test/contracts/fake_ctf.cabol:12"
+assert_contains "$failure_output" "FAKE PREDICATE THEN SCRIPT ACCEPTS"
 
 echo -e "${GREEN}✓ CABOL Blaster CTF strict driver${NC}"
