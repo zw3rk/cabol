@@ -678,8 +678,10 @@ Every failing property should print enough information to reproduce it:
   top-level `rawPreviewProgramFiles`, `rawPreviewProgram`,
   `rawPreviewProgramValidation`, top-level `rawPreviewProgramComplete`,
   `rawPreviewNonEmpty`, `rawPreviewByteLength`, `rawPreviewDigest`, and
-  `digestAlgorithm` for encoder-ready pure circuits while still keeping
-  `officialZkir: false` and `rawZkirEmitted: false`; the validation
+  `digestAlgorithm` for encoder-ready pure circuits, plus skipped-row
+  `blockedRawPreview` diagnostics marked `blockedForRawPreview: true`
+  when a blocked encoder input can be previewed without sidecar emission,
+  while still keeping `officialZkir: false` and `rawZkirEmitted: false`; the validation
   metadata records expected instruction counts, emitted row counts,
   required-field completeness, line-number alignment, encoder-payload
   presence, payload-summary presence, and any missing program fields so

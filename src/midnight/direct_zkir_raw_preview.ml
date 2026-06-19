@@ -561,7 +561,7 @@ let circuit_preview_program_json ~source_plan ~source_draft ~source_wire_program
       ("rawPreviewProgram", `List program_rows);
     ]
 
-let circuit_preview_json contract circuit =
+let circuit_preview_json ?(blocked_for_raw_preview = false) contract circuit =
   let ready = ready_for_raw_encoder circuit in
   let compact_name = assoc_string "compactName" circuit in
   let wires = assoc_list "wires" circuit in
@@ -581,15 +581,15 @@ let circuit_preview_json contract circuit =
        ("returnType", Option.value (assoc "returnType" circuit) ~default:`Null);
        ("readyForRawPreview", `Bool ready);
        ( "rawPreviewPath",
-         match (ready, compact_name) with
+         match (ready && not blocked_for_raw_preview, compact_name) with
          | true, Some name -> `String (raw_preview_path name)
          | _ -> `Null );
        ( "rawPreviewMapPath",
-         match (ready, compact_name) with
+         match (ready && not blocked_for_raw_preview, compact_name) with
          | true, Some name -> `String (raw_preview_map_path name)
          | _ -> `Null );
        ( "rawPreviewProgramPath",
-         match (ready, compact_name) with
+         match (ready && not blocked_for_raw_preview, compact_name) with
          | true, Some name -> `String (raw_preview_program_path name)
          | _ -> `Null );
        ("rawPreviewNonEmpty", `Bool (preview_text <> ""));
@@ -612,6 +612,9 @@ let circuit_preview_json contract circuit =
        ("digestAlgorithm", digest_algorithm);
      ]
     @
+    (if blocked_for_raw_preview then [ ("blockedForRawPreview", `Bool true) ]
+     else [])
+    @
     if ready then
       [
         ("rawPreviewText", `String preview_text);
@@ -620,6 +623,36 @@ let circuit_preview_json contract circuit =
             "Experimental CABOL raw-preview text generated from validated encoder input. This is not official Midnight ZKIR." );
       ]
     else [ ("rawPreviewText", `Null) ])
+
+let skipped_circuit_summary contract skipped =
+  let blocked_encoder_input =
+    match assoc "blockedEncoderInput" skipped with
+    | Some (`Assoc _ as encoder_input) -> Some encoder_input
+    | _ -> None
+  in
+  `Assoc
+    ([
+       ("sourceName", Option.value (assoc "sourceName" skipped) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" skipped) ~default:`Null);
+       ("draftReady", Option.value (assoc "draftReady" skipped) ~default:`Null);
+       ("reasons", `List (assoc_list "reasons" skipped));
+       ( "blockedWireProgramAvailable",
+         Option.value (assoc "blockedWireProgramAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedEncoderInputAvailable",
+         Option.value (assoc "blockedEncoderInputAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedRawPreviewAvailable",
+         `Bool (blocked_encoder_input <> None) );
+     ]
+    @ opt_json_field "blockedWireProgram" (assoc "blockedWireProgram" skipped)
+    @ opt_json_field "blockedEncoderInput" blocked_encoder_input
+    @ opt_json_field "blockedRawPreview"
+        (Option.map
+           (fun encoder_input ->
+             circuit_preview_json ~blocked_for_raw_preview:true contract
+               encoder_input)
+           blocked_encoder_input))
 
 let preview_row_ready = function
   | `Assoc fields -> (
@@ -812,7 +845,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       );
       ("rawPreviewCircuits", string_list_json ready_names);
       ( "skippedCircuits",
-        Option.value (assoc "skippedCircuits" encoder_input) ~default:(`List [])
+        `List
+          (List.map (skipped_circuit_summary contract)
+             (assoc_list "skippedCircuits" encoder_input))
       );
       ("circuits", `List preview_rows);
       ( "message",

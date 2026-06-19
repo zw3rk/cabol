@@ -637,6 +637,16 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_raw_preview;
   assert_contains "direct raw preview skips bulletin circuits"
     {|"skippedCircuits": [|} direct_raw_preview;
+  assert_contains "direct raw preview records blocked availability"
+    {|"blockedRawPreviewAvailable": true|} direct_raw_preview;
+  assert_contains "direct raw preview carries blocked preview"
+    {|"blockedRawPreview": {|} direct_raw_preview;
+  assert_contains "direct raw preview marks blocked preview"
+    {|"blockedForRawPreview": true|} direct_raw_preview;
+  assert_contains "direct raw preview does not assign blocked sidecar path"
+    {|"rawPreviewPath": null|} direct_raw_preview;
+  assert_contains "direct raw preview carries typed blocked host calls"
+    {|"wireOpcode": "wire.host-call"|} direct_raw_preview;
   let direct_raw_encoder =
     read_file (Filename.concat dir "contract.direct-zkir-raw-encoder.json")
   in
@@ -773,6 +783,10 @@ let test_midnight_artifacts_are_written _ =
     {|"blockedEncoderInputAvailable": true|} direct_comparison;
   assert_contains "direct comparison carries blocked encoder input"
     {|"directEncoderInput": {|} direct_comparison;
+  assert_contains "direct comparison records blocked raw preview availability"
+    {|"blockedRawPreviewAvailable": true|} direct_comparison;
+  assert_contains "direct comparison carries blocked raw preview"
+    {|"directRawPreview": {|} direct_comparison;
   assert_contains "direct comparison records blocked readiness"
     {|"allOperationsSupported": false|} direct_comparison;
   assert_contains "direct comparison carries blocked draft instructions"
@@ -899,6 +913,19 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"wireOpcode": "wire.map-insert"|} direct_encoder_input;
   assert_contains "direct encoder input records map-insert payload"
     {|"mapName": "balances"|} direct_encoder_input;
+  let direct_raw_preview =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
+  in
+  assert_contains "direct raw preview records blocked map preview availability"
+    {|"blockedRawPreviewAvailable": true|} direct_raw_preview;
+  assert_contains "direct raw preview carries blocked map preview"
+    {|"blockedRawPreview": {|} direct_raw_preview;
+  assert_contains "direct raw preview marks blocked map preview"
+    {|"blockedForRawPreview": true|} direct_raw_preview;
+  assert_contains "direct raw preview records typed map-insert preview"
+    {|"wireOpcode": "wire.map-insert"|} direct_raw_preview;
+  assert_contains "direct raw preview keeps blocked map sidecar path null"
+    {|"rawPreviewPath": null|} direct_raw_preview;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -906,6 +933,8 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"directWireProgram": {|} direct_comparison;
   assert_contains "direct comparison carries blocked map encoder input"
     {|"directEncoderInput": {|} direct_comparison;
+  assert_contains "direct comparison carries blocked map raw preview"
+    {|"directRawPreview": {|} direct_comparison;
   assert_contains "direct comparison records typed map-insert wire opcode"
     {|"wireOpcode": "wire.map-insert"|} direct_comparison
 

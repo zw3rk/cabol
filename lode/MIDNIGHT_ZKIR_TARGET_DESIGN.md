@@ -1994,7 +1994,11 @@ future raw-ZKIR encoder, but it still records `officialZkir: false` and
 direct-ZKIR-owned artifact. It is derived from
 `contract.direct-zkir-encoder-input.json` and emits deterministic
 preview text for circuits whose encoder input reports
-`readyForRawEncoder: true`. It records
+`readyForRawEncoder: true`. Skipped proof-boundary circuits may also
+carry `blockedRawPreview` rows when a `blockedEncoderInput` exists; those
+rows are marked `blockedForRawPreview: true`, preserve deterministic text
+and structured program rows for comparison/replay, but keep sidecar paths
+null and never enter `rawPreviewCircuits`. It records
 `format: cabol-direct-zkir-raw-preview`, `artifactKind:
 cabol-experimental-raw-zkir-preview`, `rawPreviewEmitted`,
 `rawPreviewCircuits`, the encoder-input filename, per-circuit
@@ -2031,10 +2035,13 @@ comparison, how many circuits were validated, how many emitted preview
 text, how many were blocked, and whether emitted preview text is
 non-empty.
 Circuits blocked before encoder input, or blocked by encoder-input
-validation, keep `rawPreviewPath: null` and `rawPreviewText: null`, do
-not appear in `rawPreviewCircuits`, and do not create
+validation, keep `rawPreviewPath: null`, do not appear in
+`rawPreviewCircuits`, and do not create
 `direct-zkir/raw-preview/<circuit>.zkir.preview` or
-`direct-zkir/raw-preview/<circuit>.zkir.preview.map.json` sidecars.
+`direct-zkir/raw-preview/<circuit>.zkir.preview.map.json` sidecars. A
+skipped row with `blockedRawPreview` may still include local preview text
+and `rawPreviewProgram` rows, but that text is diagnostic metadata rather
+than an emitted raw-preview artifact.
 This artifact is intentionally a preview boundary, not an official
 Midnight ZKIR artifact. It keeps `officialZkir: false` and
 `rawZkirEmitted: false`; downstream tools must not submit it or compare

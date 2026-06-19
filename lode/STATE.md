@@ -857,8 +857,10 @@ CABOL also writes
 `contract.direct-zkir-raw-preview.json`, an experimental text-preview
 artifact derived from the validated encoder input. It emits deterministic
 preview text only for circuits whose encoder-input validation reports
-`readyForRawEncoder: true`; ledger/witness/disclosure circuits such as
-the bulletin board report `no-raw-preview-circuits` and no preview text.
+`readyForRawEncoder: true` as top-level raw-preview circuits;
+ledger/witness/disclosure circuits such as the bulletin board still
+report `no-raw-preview-circuits`, but skipped rows may now carry a
+diagnostic `blockedRawPreview` when a `blockedEncoderInput` exists.
 The artifact records `rawPreviewEmitted`, `rawPreviewCircuits`,
 top-level `rawPreviewValidation`, per-circuit wire/instruction counts,
 `rawPreviewPath`, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
@@ -885,7 +887,11 @@ back to wire IDs, instruction IDs, and payload summaries; the structured
 program sidecars contain the standalone `rawPreviewProgram` stream.
 Ineligible or blocked circuits keep null `rawPreviewPath`,
 `rawPreviewMapPath`, and `rawPreviewProgramPath` values, do not create
-sidecars, and still keep `officialZkir: false` and
+sidecars, and may expose `blockedRawPreview` rows marked
+`blockedForRawPreview: true` for comparison/replay. Those blocked rows
+can include deterministic preview text and structured program rows, but
+they do not enter `rawPreviewCircuits`, do not set `rawPreviewEmitted`,
+and do not create sidecar files. The artifact still keeps `officialZkir: false` and
 `rawZkirEmitted: false`. This is a direct-emitter boundary for the pure
 subset, not an official Midnight `.zkir` replacement.
 CABOL also writes
