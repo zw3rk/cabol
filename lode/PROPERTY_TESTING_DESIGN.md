@@ -509,6 +509,10 @@ Invalid generators should deliberately produce:
   `DISCLOSE target FROM source` for ledger disclosure, or that fetches a
   witness value through an implicit `USING` output instead of
   `RETURNING`. Those forms are invalid fixtures, not alternate styles;
+- witness callbacks whose `RETURNING` target is in `LEDGER-STORAGE`;
+  positive-profile generators must return into `WITNESS-STORAGE` or
+  `WORKING-STORAGE` first and use explicit disclosure for the ledger
+  write;
 - `ENTRY-POINT ... USING` names that are undeclared or declared outside
   `LINKAGE SECTION`; positive-profile generators must not promote
   `WORKING-STORAGE`, `LEDGER-STORAGE`, or `WITNESS-STORAGE` items into

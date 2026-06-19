@@ -413,7 +413,10 @@ target design reject `DISCLOSE target FROM source` for disclosure moves.
 It also rejects `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` as an
 implicit-output witness fetch with `MIDNIGHT-WITNESS-002`; v1 witness
 fetches must use `RETURNING` so private data flow is visible to privacy
-analysis.
+analysis. Witness callbacks may not `RETURNING` directly into
+`LEDGER-STORAGE`; return into private/local storage and use `MOVE ...
+WITH DISCLOSURE` for the public write, otherwise
+`MIDNIGHT-DISCLOSURE-001` is reported.
 Cardano-only `VALIDATE` and `ASSERT` statements under `MIDNIGHT-ZKIR-V1`
 report `MIDNIGHT-TARGET-001`, because those source forms are tied to
 the Cardano V3 script context rather than Midnight entry-point circuits.

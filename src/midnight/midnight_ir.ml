@@ -1404,6 +1404,12 @@ let disclosure_diagnostics loc target_decl disclosure =
       ]
   | _ -> []
 
+let witness_returning_disclosure_diagnostic loc (decl : declaration) =
+  diagnostic Error loc "MIDNIGHT-DISCLOSURE-001"
+    (Printf.sprintf
+       "Witness callback RETURNING target %s is LEDGER-STORAGE. Return into WITNESS-STORAGE or WORKING-STORAGE, then use MOVE source TO %s WITH DISCLOSURE for the public ledger write."
+       decl.source_name decl.source_name)
+
 let display_privacy_diagnostic loc op =
   diagnostic Error loc "MIDNIGHT-PRIVACY-001"
     (Printf.sprintf
@@ -10645,6 +10651,12 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
             (fun id -> expression id (compact_name_of_identifier id))
             c.returning
         in
+        let returning_diagnostics =
+          match Option.bind c.returning (find_decl declarations) with
+          | Some d when d.storage = Ledger ->
+              [ witness_returning_disclosure_diagnostic stmt.loc d ]
+          | _ -> []
+        in
         Option.iter (mark_private env declarations) c.returning;
         ( List.concat_map (fun arg -> arg.guards) args
           @ [
@@ -10659,7 +10671,8 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
                 loc = stmt.loc;
               };
             ],
-          arg_diagnostics @ List.concat_map (fun arg -> arg.diagnostics) args )
+          arg_diagnostics @ List.concat_map (fun arg -> arg.diagnostics) args
+          @ returning_diagnostics )
   | DisplayStmt op ->
       let message = guarded_operand_expression env declarations stmt.loc op in
       let diagnostics =

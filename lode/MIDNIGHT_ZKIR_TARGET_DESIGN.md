@@ -1174,6 +1174,10 @@ Required IR concepts:
 The IR validation pass must reject:
 
 - ledger write from private-tainted source without disclosure;
+- witness callback `RETURNING` directly into `LEDGER-STORAGE`; the
+  callback must return into `WITNESS-STORAGE` or `WORKING-STORAGE`, then
+  an explicit `MOVE source TO ledger-target WITH DISCLOSURE` performs
+  the public write;
 - bare `MOVE CORRESPONDING` into `LEDGER-STORAGE`; use
   `MOVE CORRESPONDING source TO ledger-target WITH DISCLOSURE` for
   explicit public ledger writes;
@@ -1457,6 +1461,9 @@ Backend tests:
 - `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` reports
   `MIDNIGHT-WITNESS-002`; the accepted witness-fetch spelling is
   `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY`;
+- witness callbacks may not `RETURNING` directly into `LEDGER-STORAGE`;
+  return into private/local storage and disclose with `MOVE ... WITH
+  DISCLOSURE`, otherwise report `MIDNIGHT-DISCLOSURE-001`;
 - `OCTET-VECTOR LENGTH N` desugars to
   `PIC X(N) USAGE IS OCTET-VECTOR`, `ZK-FIELD-ELEMENT` desugars to
   `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and mixed byte/scalar

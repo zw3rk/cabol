@@ -2176,6 +2176,34 @@ END CONTRACT TYPED-WITNESS-ARGS.
     "witness derive_witness(arg0: Bytes<10>, arg1: Uint<64>): Bytes<32>;"
     compact
 
+let test_midnight_witness_returning_ledger_requires_disclosure _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WITNESS-RETURNING-LEDGER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 OUT-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "GET-LOCAL-WITNESS" RETURNING OUT-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT WITNESS-RETURNING-LEDGER.
+|}
+  in
+  let program =
+    parse_source ~filename:"witness_returning_ledger.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
+
 let test_midnight_inconsistent_witness_signature_is_diagnostic _ =
   let source =
     {|
@@ -11292,6 +11320,8 @@ let suite =
          >:: test_midnight_compute_to_ledger_requires_disclosure;
          "witness arguments are typed in compact"
          >:: test_midnight_witness_arguments_are_typed_in_compact;
+         "witness returning ledger requires disclosure"
+         >:: test_midnight_witness_returning_ledger_requires_disclosure;
          "inconsistent witness signature is diagnostic"
          >:: test_midnight_inconsistent_witness_signature_is_diagnostic;
          "display witness is diagnostic"
