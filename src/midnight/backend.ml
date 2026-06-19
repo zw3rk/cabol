@@ -104,6 +104,8 @@ let is_zkir_circuit_artifact path =
 
 let missing_required_generated_artifacts ~requires_proof_artifacts artifacts =
   let missing = ref [] in
+  if artifacts.compiler_files = [] then missing := "compiler/" :: !missing;
+  if artifacts.contract_files = [] then missing := "contract/" :: !missing;
   if
     requires_proof_artifacts
     && not (List.exists is_zkir_circuit_artifact artifacts.zkir_files)

@@ -291,6 +291,8 @@ if [ "$1" != "compile" ]; then
 fi
 out="$3"
 mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
+printf '{}\n' > "$out/compiler/contract-info.json"
+printf 'export {}\n' > "$out/contract/index.js"
 printf 'fake-zkir\n' > "$out/zkir/post_message.bzkir"
 printf 'fake-key\n' > "$out/keys/proving.key"
 exit 0
@@ -368,6 +370,47 @@ exit 0
   assert_contains "manifest records generated contract file"
     {|"contract/index.js"|} manifest
 
+let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
+  let program = parse_pure_hash_commitment () in
+  let root =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_toolchain_pure_missing_"
+      ^ string_of_int (Random.bits ()))
+  in
+  let tool = Filename.concat root "fake-compact" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compact_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "pure Compact toolchain success still requires managed artifacts"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-FAILED" result.diagnostics;
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records proof artifacts are not required"
+    {|"proofArtifactsRequired": false|} manifest;
+  assert_contains "manifest records failed artifact verification"
+    {|"status": "failed"|} manifest;
+  assert_contains "manifest explains missing compiler artifacts"
+    "compiler/" manifest;
+  assert_contains "manifest explains missing contract artifacts"
+    "contract/" manifest;
+  assert_not_contains "manifest does not require zkir for pure circuit"
+    "zkir/*.bzkir" manifest
+
 let test_midnight_compact_toolchain_requires_zkir_circuit_artifact _ =
   let program = parse_bulletin_board () in
   let root =
@@ -386,7 +429,9 @@ if [ "$1" != "compile" ]; then
   exit 17
 fi
 out="$3"
-mkdir -p "$out/keys" "$out/zkir"
+mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
+printf '{}\n' > "$out/compiler/contract-info.json"
+printf 'export {}\n' > "$out/contract/index.js"
 printf 'not a circuit\n' > "$out/zkir/README.txt"
 printf 'fake-key\n' > "$out/keys/proving.key"
 exit 0
@@ -11828,6 +11873,8 @@ let suite =
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"
          >:: test_midnight_pure_compact_toolchain_success_without_proof_artifacts;
+         "pure compact toolchain requires managed artifacts"
+         >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"
          >:: test_midnight_compact_toolchain_requires_zkir_circuit_artifact;
          "compact toolchain success without artifacts is error"

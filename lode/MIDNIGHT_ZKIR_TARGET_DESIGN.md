@@ -1301,23 +1301,27 @@ between a source/lowering problem, an optional-tooling skip, and a real
 Compact compiler failure.
 
 `success` is stronger than "the process returned exit code 0". CABOL
-must first decide whether any exported circuit touches public ledger
-state. If so, `proofArtifactsRequired` is `true` and CABOL verifies that
+must verify that the toolchain produced managed compiler metadata under
+`compiler/` and managed contract/API artifacts under `contract/` for
+every successful Compact-backed compile. CABOL must also decide whether
+any exported circuit touches public ledger state. If so,
+`proofArtifactsRequired` is `true` and CABOL additionally verifies that
 the toolchain produced at least one generated circuit IR file under
 `zkir/` and at least one generated file under `keys/`. Current Compact
 tools emit circuit IR files with `.bzkir`; older or wrapper toolchains
 may still emit `.zkir`, so CABOL accepts both extensions for artifact
 verification. The manifest records the generated paths, for example
-`zkir/post_message.bzkir` and `keys/proving.key`, in
+`compiler/contract-info.json`, `contract/index.js`,
+`zkir/post_message.bzkir`, and `keys/proving.key`, in
 `generatedArtifacts`.
-If a configured or discovered tool exits 0 but those proof-required
-outputs are absent, CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` and
-records toolchain status `failed` with the observed generated file
-lists. This prevents downstream proof runners from treating a
-wrapper-script no-op as a valid ZKIR/key generation step. Pure exported
-circuits that do not touch ledger state set `proofArtifactsRequired` to
-`false`; they may compile successfully without `zkir/` or `keys/`
-outputs.
+If a configured or discovered tool exits 0 but those required outputs
+are absent, CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` and records
+toolchain status `failed` with the observed generated file lists. This
+prevents downstream proof runners from treating a wrapper-script no-op
+as a valid artifact generation step. Pure exported circuits that do not
+touch ledger state set `proofArtifactsRequired` to `false`; they may
+compile successfully without `zkir/` or `keys/` outputs, but still
+require managed `compiler/` and `contract/` outputs.
 
 Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`

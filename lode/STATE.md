@@ -498,14 +498,17 @@ Toolchain invocation can now use explicit backend parameters for tests/embedding
 `CABOL_MIDNIGHT_COMPACTC` for a `compactc` style command, or automatic
 `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT` still skips invocation
 before command discovery. A zero exit code from Compact is not enough
-for success when proof artifacts are required: CABOL verifies that a
-generated circuit IR file (`.bzkir`, with `.zkir` accepted for older
-wrappers) exists under `zkir/` and that generated key files exist under
-`keys/`, records those paths in `generatedArtifacts`, and reports
-`MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits successfully without
-producing those required artifacts. Pure exported circuits that do not
-touch ledger state set `proofArtifactsRequired` to `false` and may
-compile successfully without `zkir/` or `keys/` outputs.
+for success: CABOL always verifies that managed compiler metadata and
+contract/API artifacts exist under `compiler/` and `contract/`. When
+proof artifacts are required, CABOL also verifies that a generated
+circuit IR file (`.bzkir`, with `.zkir` accepted for older wrappers)
+exists under `zkir/` and that generated key files exist under `keys/`.
+All observed paths are recorded in `generatedArtifacts`, and CABOL
+reports `MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits successfully
+without producing those required artifacts. Pure exported circuits that
+do not touch ledger state set `proofArtifactsRequired` to `false` and
+may compile successfully without `zkir/` or `keys/` outputs, but still
+require managed `compiler/` and `contract/` outputs.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,
