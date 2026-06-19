@@ -210,7 +210,7 @@ let split_top_level_commas text =
       if !escaped then escaped := false
       else if ch = '\\' then escaped := true
       else if ch = '"' then in_string := false)
-    else
+    else (
       match ch with
       | '"' -> in_string := true
       | '(' -> incr paren_depth
@@ -222,7 +222,7 @@ let split_top_level_commas text =
       | ','
         when !paren_depth = 0 && !bracket_depth = 0 && !angle_depth = 0 ->
           push_piece i
-      | _ -> ()
+      | _ -> ())
   done;
   push_piece len;
   List.rev !pieces
@@ -389,6 +389,57 @@ let rec strip_balanced_outer_parens text =
           strip_balanced_outer_parens inner
       | _ -> text)
 
+let parse_conditional compact =
+  let text = strip_balanced_outer_parens compact in
+  let len = String.length text in
+  let paren_depth = ref 0 in
+  let bracket_depth = ref 0 in
+  let in_string = ref false in
+  let escaped = ref false in
+  let question_idx = ref None in
+  let colon_idx = ref None in
+  let nested_conditional_depth = ref 0 in
+  let i = ref 0 in
+  while !i < len && !colon_idx = None do
+    let ch = text.[!i] in
+    if !in_string then (
+      if !escaped then escaped := false
+      else if ch = '\\' then escaped := true
+      else if ch = '"' then in_string := false)
+    else (
+      match ch with
+      | '"' -> in_string := true
+      | '(' -> incr paren_depth
+      | ')' -> paren_depth := max 0 (!paren_depth - 1)
+      | '[' -> incr bracket_depth
+      | ']' -> bracket_depth := max 0 (!bracket_depth - 1)
+      | '?'
+        when !paren_depth = 0 && !bracket_depth = 0 && !question_idx = None
+        ->
+          question_idx := Some !i
+      | '?' when !paren_depth = 0 && !bracket_depth = 0 ->
+          incr nested_conditional_depth
+      | ':'
+        when !paren_depth = 0 && !bracket_depth = 0 && !question_idx <> None
+        ->
+          if !nested_conditional_depth = 0 then colon_idx := Some !i
+          else decr nested_conditional_depth
+      | _ -> ());
+    incr i
+  done;
+  match (!question_idx, !colon_idx) with
+  | Some q_idx, Some c_idx ->
+      let condition = String.sub text 0 q_idx |> trim in
+      let then_branch =
+        String.sub text (q_idx + 1) (c_idx - q_idx - 1) |> trim
+      in
+      let else_branch =
+        String.sub text (c_idx + 1) (len - c_idx - 1) |> trim
+      in
+      if condition = "" || then_branch = "" || else_branch = "" then None
+      else Some (condition, then_branch, else_branch)
+  | _ -> None
+
 let compact_binary_operators =
   [ "||"; "&&"; "=="; "!="; ">="; "<="; "+"; "-"; "*"; "/"; "<"; ">" ]
 
@@ -503,31 +554,44 @@ let rec expression_type ir expr =
           match parse_pad_bytes compact with
           | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
           | None -> (
-              match parse_slice compact with
-              | Some (width, _source, _offset) ->
-                  Printf.sprintf "Bytes<%d>" width
+              match parse_conditional compact with
+              | Some (_condition, then_branch, else_branch) ->
+                  let then_type =
+                    expression_type ir
+                      { source = then_branch; compact = then_branch }
+                  in
+                  let else_type =
+                    expression_type ir
+                      { source = else_branch; compact = else_branch }
+                  in
+                  if String.equal then_type else_type then then_type else "Field"
               | None -> (
-                  match parse_bytes_concat compact with
-                  | Some components -> (
-                      components
-                      |> List.map (fun compact ->
-                             expression_type ir { source = compact; compact }
-                             |> bytes_width_of_type)
-                      |> List.fold_left
-                           (fun acc width ->
-                             match (acc, width) with
-                             | Some total, Some width -> Some (total + width)
-                             | _ -> None)
-                           (Some 0)
-                      |> function
-                      | Some width -> Printf.sprintf "Bytes<%d>" width
-                      | None -> "Field")
-                  | None when String.length compact > 0 && compact.[0] = '"' ->
-                      "Bytes<32>"
+                  match parse_slice compact with
+                  | Some (width, _source, _offset) ->
+                      Printf.sprintf "Bytes<%d>" width
                   | None -> (
-                      match int_of_string_opt compact with
-                      | Some _ -> "Uint<64>"
-                      | None -> "Field")))))
+                      match parse_bytes_concat compact with
+                      | Some components -> (
+                          components
+                          |> List.map (fun compact ->
+                                 expression_type ir { source = compact; compact }
+                                 |> bytes_width_of_type)
+                          |> List.fold_left
+                               (fun acc width ->
+                                 match (acc, width) with
+                                 | Some total, Some width -> Some (total + width)
+                                 | _ -> None)
+                               (Some 0)
+                          |> function
+                          | Some width -> Printf.sprintf "Bytes<%d>" width
+                          | None -> "Field")
+                      | None
+                        when String.length compact > 0 && compact.[0] = '"' ->
+                          "Bytes<32>"
+                      | None -> (
+                          match int_of_string_opt compact with
+                          | Some _ -> "Uint<64>"
+                          | None -> "Field"))))))
 
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
@@ -567,27 +631,30 @@ let expression_emitter_kind ctx expr =
           match find_decl_by_compact ctx.ir compact with
           | Some _ -> ("reference", [])
           | None -> (
-              match parse_slice compact with
-              | Some _ -> ("slice", [])
+              match parse_conditional compact with
+              | Some _ -> ("conditional", [])
               | None -> (
-                  match parse_bytes_concat compact with
-                  | Some _ -> ("bytes-concat", [])
+                  match parse_slice compact with
+                  | Some _ -> ("slice", [])
                   | None -> (
-                      match parse_top_level_binary compact with
-                      | Some _ -> ("binary-op", [])
+                      match parse_bytes_concat compact with
+                      | Some _ -> ("bytes-concat", [])
                       | None -> (
-                          match compact with
-                          | "true" | "false" -> ("boolean-literal", [])
-                          | compact
-                            when String.length compact > 0
-                                 && compact.[0] = '"' ->
-                              ("bytes-literal", [])
-                          | compact -> (
-                              match int_of_string_opt compact with
-                              | Some _ -> ("uint-literal", [])
-                              | None ->
-                                  ( "compact-expression",
-                                    [ "compact-expression-fallback" ] ))))))))
+                          match parse_top_level_binary compact with
+                          | Some _ -> ("binary-op", [])
+                          | None -> (
+                              match compact with
+                              | "true" | "false" -> ("boolean-literal", [])
+                              | compact
+                                when String.length compact > 0
+                                     && compact.[0] = '"' ->
+                                  ("bytes-literal", [])
+                              | compact -> (
+                                  match int_of_string_opt compact with
+                                  | Some _ -> ("uint-literal", [])
+                                  | None ->
+                                      ( "compact-expression",
+                                        [ "compact-expression-fallback" ] )))))))))
 
 let expression_emitter_support_json ctx expr =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in
@@ -658,6 +725,32 @@ let rec expression_node_json ctx expr =
                   ("storage", `String (storage_to_string decl.storage));
                 ]
           | None -> (
+              match parse_conditional compact with
+              | Some (condition, then_branch, else_branch) ->
+                  let condition_expr =
+                    { source = condition; compact = condition }
+                  in
+                  let then_expr =
+                    { source = then_branch; compact = then_branch }
+                  in
+                  let else_expr =
+                    { source = else_branch; compact = else_branch }
+                  in
+                  let condition_id = expression_id ctx condition_expr in
+                  let then_id = expression_id ctx then_expr in
+                  let else_id = expression_id ctx else_expr in
+                  `Assoc
+                    [
+                      ("kind", `String "conditional");
+                      ("resultType", `String (expression_type ctx.ir expr));
+                      ("conditionExpressionId", `String condition_id);
+                      ("thenExpressionId", `String then_id);
+                      ("elseExpressionId", `String else_id);
+                      ("condition", expression_json ctx condition_expr);
+                      ("thenBranch", expression_json ctx then_expr);
+                      ("elseBranch", expression_json ctx else_expr);
+                    ]
+              | None -> (
               match parse_slice compact with
               | Some (width, source, offset) ->
                   let source_expr = { source; compact = source } in
@@ -748,7 +841,7 @@ let rec expression_node_json ctx expr =
                                       ( "type",
                                         `String
                                           (expression_type ctx.ir expr) );
-                                    ]))))))
+                                    ])))))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
@@ -759,6 +852,14 @@ and expression_json ctx expr =
         |> List.map (fun arg -> { source = arg; compact = arg })
         |> List.map (expression_id ctx)
     | None -> (
+        match parse_conditional expr.compact with
+        | Some (condition, then_branch, else_branch) ->
+            [
+              expression_id ctx { source = condition; compact = condition };
+              expression_id ctx { source = then_branch; compact = then_branch };
+              expression_id ctx { source = else_branch; compact = else_branch };
+            ]
+        | None -> (
         match parse_slice expr.compact with
         | Some (_width, source, _offset) ->
             [ expression_id ctx { source; compact = source } ]
@@ -775,7 +876,7 @@ and expression_json ctx expr =
                       expression_id ctx { source = left; compact = left };
                       expression_id ctx { source = right; compact = right };
                     ]
-                | None -> [])))
+                | None -> []))))
   in
   `Assoc
     [

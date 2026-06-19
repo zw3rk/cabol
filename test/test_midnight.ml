@@ -1031,6 +1031,129 @@ let test_midnight_direct_plan_structures_slice _ =
   assert_contains "direct draft records slice source input wire"
     {|"sourceExpressionInputWireId": "|} direct_draft
 
+let test_midnight_direct_plan_structures_conditional_expression _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let bytes width =
+    { M.picture = Some (Printf.sprintf "X(%d)" width);
+      usage = None;
+      compact_type = Printf.sprintf "Bytes<%d>" width }
+  in
+  let bool_type =
+    { M.picture = None; usage = None; compact_type = "Boolean" }
+  in
+  let flag_decl =
+    { M.source_name = "FLAG";
+      compact_name = "flag";
+      group_path = [];
+      storage = M.Linkage;
+      value_type = bool_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let yes_decl =
+    { M.source_name = "YES-VALUE";
+      compact_name = "yes_value";
+      group_path = [];
+      storage = M.Linkage;
+      value_type = bytes 2;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let no_decl =
+    { M.source_name = "NO-VALUE";
+      compact_name = "no_value";
+      group_path = [];
+      storage = M.Linkage;
+      value_type = bytes 2;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let choice_decl =
+    { M.source_name = "CHOICE";
+      compact_name = "choice";
+      group_path = [];
+      storage = M.Working;
+      value_type = bytes 2;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let conditional_expr =
+    { M.source = "(FLAG ? YES-VALUE : NO-VALUE)";
+      compact = "(flag ? yes_value : no_value)" }
+  in
+  let target_expr = { M.source = "CHOICE"; compact = "choice" } in
+  let ir =
+    { M.contract_name = "DIRECT-CONDITIONAL-PLAN";
+      compact_name = "direct_conditional_plan";
+      declarations = [ flag_decl; yes_decl; no_decl; choice_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "CHOOSE-BYTES";
+            compact_name = "choose_bytes";
+            public_args = [ flag_decl; yes_decl; no_decl ];
+            return_type = "Bytes<2>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = conditional_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<2>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "direct plan records eligible conditional circuit"
+    {|"eligibleCircuits": [ "choose_bytes" ]|} direct_plan;
+  assert_contains "direct plan exposes conditional node"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "direct plan exposes conditional support"
+    {|"emitterKind": "conditional"|} direct_plan;
+  assert_contains "direct plan records conditional compact text"
+    {|"compact": "(flag ? yes_value : no_value)"|} direct_plan;
+  assert_contains "direct plan records conditional result type"
+    {|"resultType": "Bytes<2>"|} direct_plan;
+  assert_contains "direct plan records conditional condition id"
+    {|"conditionExpressionId": "|} direct_plan;
+  assert_contains "direct plan records conditional then id"
+    {|"thenExpressionId": "|} direct_plan;
+  assert_contains "direct plan records conditional else id"
+    {|"elseExpressionId": "|} direct_plan;
+  assert_contains "direct plan records conditional condition"
+    {|"condition": {|} direct_plan;
+  assert_contains "direct plan records conditional then branch"
+    {|"thenBranch": {|} direct_plan;
+  assert_contains "direct plan records conditional else branch"
+    {|"elseBranch": {|} direct_plan;
+  assert_contains "direct plan reports conditional expressions supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_not_contains "direct plan does not fall back for conditional"
+    "compact-expression-fallback" direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "direct draft records conditional opcode"
+    {|"opcode": "draft.expr.conditional"|} direct_draft;
+  assert_contains "direct draft records conditional condition id"
+    {|"conditionExpressionId": "|} direct_draft;
+  assert_contains "direct draft records conditional then id"
+    {|"thenExpressionId": "|} direct_draft;
+  assert_contains "direct draft records conditional else id"
+    {|"elseExpressionId": "|} direct_draft;
+  assert_contains "direct draft records conditional condition wire"
+    {|"conditionInputWireId": "|} direct_draft;
+  assert_contains "direct draft records conditional then wire"
+    {|"thenInputWireId": "|} direct_draft;
+  assert_contains "direct draft records conditional else wire"
+    {|"elseInputWireId": "|} direct_draft
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -13167,6 +13290,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_bytes_concat;
          "direct zkir plan structures slice"
          >:: test_midnight_direct_plan_structures_slice;
+         "direct zkir plan structures conditional expression"
+         >:: test_midnight_direct_plan_structures_conditional_expression;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

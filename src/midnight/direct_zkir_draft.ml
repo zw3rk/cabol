@@ -136,6 +136,7 @@ let expression_kind expr =
 let opcode_for_expression_kind = function
   | "reference" -> "draft.expr.reference"
   | "persistent-hash" -> "draft.expr.persistent-hash"
+  | "conditional" -> "draft.expr.conditional"
   | "slice" -> "draft.expr.slice"
   | "bytes-concat" -> "draft.expr.bytes-concat"
   | "binary-op" -> "draft.expr.binary-op"
@@ -231,6 +232,11 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
     | _first :: second :: _ -> Some second
     | _ -> None
   in
+  let third_child_wire =
+    match child_expression_input_wires with
+    | _first :: _second :: third :: _ -> Some third
+    | _ -> None
+  in
   let node_string name =
     match node with Some node -> assoc_string name node | None -> None
   in
@@ -284,6 +290,14 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         @ opt_string_field "sourceExpressionId"
             (node_string "sourceExpressionId")
         @ opt_string_field "sourceExpressionInputWireId" first_child_wire
+    | "conditional" ->
+        opt_string_field "conditionExpressionId"
+          (node_string "conditionExpressionId")
+        @ opt_string_field "conditionInputWireId" first_child_wire
+        @ opt_string_field "thenExpressionId" (node_string "thenExpressionId")
+        @ opt_string_field "thenInputWireId" second_child_wire
+        @ opt_string_field "elseExpressionId" (node_string "elseExpressionId")
+        @ opt_string_field "elseInputWireId" third_child_wire
     | "binary-op" ->
         opt_string_field "operator" (node_string "operator")
         @ opt_string_field "operatorKind" (node_string "operatorKind")

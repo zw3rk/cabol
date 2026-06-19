@@ -83,6 +83,10 @@ anything is pretty-printed. At minimum, each generated value needs:
 That model is what prevents the two main bugs from this review: rewriting
 a pure hash expression into a host `CALL`, and shrinking or replaying a
 byte-vector counterexample as a field scalar.
+The second bug includes the superficially attractive shorthand
+`OCTET-VECTOR LENGTH 32 => PIC 9(78)`: property generators must treat
+that as a byte/scalar domain error, not as a compact backend
+representation choice.
 
 In particular, the 100-byte message for a `PIC X(64)` entry argument is
 a scenario input to the local adapter. It must not be printed as a
@@ -1222,6 +1226,11 @@ input.
 This example shows the intended source-level test surface for a
 Midnight privacy-preserving bulletin board. It is intentionally verbose:
 the goal is to make generated properties inspectable by a CABOL author.
+It also demonstrates the resolved review decisions: deterministic hashes
+use `FUNCTION PERSISTENT-HASH(...)`, the secret key is a byte vector
+rather than a field scalar, ledger writes use `MOVE ... WITH
+DISCLOSURE`, and an overwide `PIC X(64)` entry argument is asserted with
+`EXPECT INPUT-ERROR`, not `EXPECT REJECTS`.
 
 ```cobol
        IDENTIFICATION DIVISION.
