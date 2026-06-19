@@ -2042,11 +2042,17 @@ raw-preview, raw-encoder, and raw-text-candidate payloads, top-level
 `directRawTextCandidateMapSidecar` status for ready direct sidecars, and
 sidecar integrity fields (`rawPreviewExpectedDigest`,
 `rawPreviewSidecarDigest`, `rawPreviewSidecarMatchesDigest`,
-`rawEncoderExpectedDigest`, `rawEncoderSidecarDigest`,
-`rawEncoderSidecarMatchesDigest`, `rawTextCandidateExpectedDigest`,
-`rawTextCandidateSidecarDigest`, and
-`rawTextCandidateSidecarMatchesDigest`). Backend output should report
-true matches after the preview, raw-encoder, and candidate sidecars are written;
+`rawPreviewMapExpectedDigest`, `rawPreviewMapSidecarDigest`,
+`rawPreviewMapSidecarMatchesDigest`,
+`rawPreviewProgramExpectedDigest`, `rawPreviewProgramSidecarDigest`,
+`rawPreviewProgramSidecarMatchesDigest`, `rawEncoderExpectedDigest`,
+`rawEncoderSidecarDigest`, `rawEncoderSidecarMatchesDigest`,
+`rawTextCandidateExpectedDigest`, `rawTextCandidateSidecarDigest`,
+`rawTextCandidateSidecarMatchesDigest`,
+`rawTextCandidateMapExpectedDigest`, `rawTextCandidateMapSidecarDigest`,
+and `rawTextCandidateMapSidecarMatchesDigest`). Backend output should report
+true matches after the preview, preview map, preview program,
+raw-encoder, candidate, and candidate map sidecars are written.
 LSP-style in-memory previews may report `present: false` and false
 matches because they do not write sidecars to disk. The same comparison
 rows record expected managed reference paths with

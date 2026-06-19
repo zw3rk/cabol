@@ -1596,6 +1596,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawPreviewReady": true|} direct_comparison;
   assert_contains "direct comparison verifies raw preview sidecar digest"
     {|"rawPreviewSidecarMatchesDigest": true|} direct_comparison;
+  assert_contains "direct comparison verifies raw preview map sidecar digest"
+    {|"rawPreviewMapSidecarMatchesDigest": true|} direct_comparison;
+  assert_contains "direct comparison verifies raw preview program sidecar digest"
+    {|"rawPreviewProgramSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison records raw encoder readiness"
     {|"rawEncoderReady": true|} direct_comparison;
   assert_contains "direct comparison verifies raw encoder sidecar digest"
@@ -1606,6 +1610,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawTextCandidateReady": true|} direct_comparison;
   assert_contains "direct comparison verifies raw text candidate sidecar digest"
     {|"rawTextCandidateSidecarMatchesDigest": true|} direct_comparison;
+  assert_contains "direct comparison verifies raw text candidate map sidecar digest"
+    {|"rawTextCandidateMapSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison carries direct raw preview"
     {|"directRawPreview": {|} direct_comparison;
   assert_contains "direct comparison carries direct raw encoder"

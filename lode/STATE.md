@@ -912,9 +912,11 @@ non-empty, content-digest, and digest-algorithm status. It now carries
 `rawPreviewMapFiles`, `rawPreviewProgramFiles`, `rawEncoderFiles`, and
 `rawTextCandidateFiles`, `rawTextCandidateMapFiles`,
 `wireProgramReady`, `readyForEncoder`, `rawPreviewReady`,
-`rawPreviewSidecarMatchesDigest`, `rawEncoderReady`,
-`rawEncoderPayloadsComplete`, `rawTextCandidateReady`, and
-`rawTextCandidateSidecarMatchesDigest`
+`rawPreviewSidecarMatchesDigest`, `rawPreviewMapSidecarMatchesDigest`,
+`rawPreviewProgramSidecarMatchesDigest`, `rawEncoderReady`,
+`rawEncoderSidecarMatchesDigest`, `rawEncoderPayloadsComplete`,
+`rawTextCandidateReady`, `rawTextCandidateSidecarMatchesDigest`, and
+`rawTextCandidateMapSidecarMatchesDigest`
 validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or

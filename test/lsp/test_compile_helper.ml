@@ -830,6 +830,14 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison records missing preview sidecar digest match"
       (contains direct_zkir_comparison
          {|"rawPreviewSidecarMatchesDigest": false|});
+    assert_bool
+      "direct comparison records missing preview map sidecar digest match"
+      (contains direct_zkir_comparison
+         {|"rawPreviewMapSidecarMatchesDigest": false|});
+    assert_bool
+      "direct comparison records missing preview program sidecar digest match"
+      (contains direct_zkir_comparison
+         {|"rawPreviewProgramSidecarMatchesDigest": false|});
     assert_bool "direct comparison records raw encoder readiness"
       (contains direct_zkir_comparison {|"rawEncoderReady": true|});
     assert_bool "direct comparison records missing raw encoder sidecar digest match"
@@ -843,6 +851,10 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison records missing sidecar digest match"
       (contains direct_zkir_comparison
          {|"rawTextCandidateSidecarMatchesDigest": false|});
+    assert_bool
+      "direct comparison records missing raw text map sidecar digest match"
+      (contains direct_zkir_comparison
+         {|"rawTextCandidateMapSidecarMatchesDigest": false|});
     assert_bool "direct comparison carries direct raw preview"
       (contains direct_zkir_comparison {|"directRawPreview": {|});
     assert_bool "direct comparison carries direct raw encoder"
