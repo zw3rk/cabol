@@ -2055,12 +2055,15 @@ sidecar integrity fields (`rawPreviewExpectedDigest`,
 `rawTextCandidateExpectedDigest`, `rawTextCandidateSidecarDigest`,
 `rawTextCandidateSidecarMatchesDigest`,
 `rawTextCandidateMapExpectedDigest`, `rawTextCandidateMapSidecarDigest`,
-and `rawTextCandidateMapSidecarMatchesDigest`). Backend output should report
-true matches after the preview, preview map, preview program,
-raw-encoder, candidate, and candidate map sidecars are written.
+`rawTextCandidateMapSidecarMatchesDigest`, and
+`directSidecarsMatchDigests`). Backend output should report true matches
+after the preview, preview map, preview program, raw-encoder,
+candidate, and candidate map sidecars are written.
 LSP-style in-memory previews may report `present: false` and false
-matches because they do not write sidecars to disk. The same comparison
-rows record expected managed reference paths with
+matches because they do not write sidecars to disk; those rows stop at
+`blocked-by-direct-sidecar-integrity` rather than advancing to managed
+reference comparison. The same comparison rows record expected managed
+reference paths with
 `present`, `byteLength`, `nonEmpty`, `contentDigest`, and
 `digestAlgorithm` fields.
 Proof-requiring circuits use `referenceKind: proof-zkir` and
@@ -2080,6 +2083,7 @@ Its top-level status is `no-direct-eligible-circuits`,
 `blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
 `blocked-by-raw-encoder-readiness`,
 `blocked-by-raw-text-candidate-readiness`,
+`blocked-by-direct-sidecar-integrity`,
 `ready-for-runtime-comparison`, or
 `ready-for-byte-comparison`.
 Missing managed references for pure direct-eligible circuits are not
@@ -2090,10 +2094,10 @@ successful pure Compact compile, and only if the wire program reports
 `readyForEncoder: true`, the raw-preview row reports
 `readyForRawPreview: true`, the raw-encoder row reports
 `readyForRawEncoder: true`, and the raw-text row reports
-`readyForRawTextCandidate: true`, the comparison moves to
-`ready-for-runtime-comparison`; proof-byte comparison remains reserved
-for circuits that actually produce managed `.zkir` / `.bzkir` proof
-artifacts.
+`readyForRawTextCandidate: true`, and `directSidecarsMatchDigests` is
+true, the comparison moves to `ready-for-runtime-comparison`;
+proof-byte comparison remains reserved for circuits that actually
+produce managed `.zkir` / `.bzkir` proof artifacts.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public

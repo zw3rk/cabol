@@ -855,6 +855,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
       "direct comparison records missing raw text map sidecar digest match"
       (contains direct_zkir_comparison
          {|"rawTextCandidateMapSidecarMatchesDigest": false|});
+    assert_bool "direct comparison records missing aggregate sidecar integrity"
+      (contains direct_zkir_comparison
+         {|"directSidecarsMatchDigests": false|});
     assert_bool "direct comparison carries direct raw preview"
       (contains direct_zkir_comparison {|"directRawPreview": {|});
     assert_bool "direct comparison carries direct raw encoder"
@@ -921,9 +924,12 @@ let midnight_preview_includes_direct_zkir_plan _ =
       && contains direct_zkir_comparison {|"present": false|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});
-    assert_bool "direct comparison waits for managed runtime reference"
+    assert_bool "direct comparison blocks on direct sidecar integrity"
       (contains direct_zkir_comparison
-         {|"comparisonState": "waiting-for-managed-runtime-reference"|});
+         {|"comparisonState": "blocked-by-direct-sidecar-integrity"|});
+    assert_bool "direct comparison top status blocks on sidecar integrity"
+      (contains direct_zkir_comparison
+         {|"status": "blocked-by-direct-sidecar-integrity"|});
     assert_bool "direct comparison records runtime reference kind"
       (contains direct_zkir_comparison {|"referenceKind": "pure-runtime"|});
     assert_bool "direct comparison records expected runtime path"

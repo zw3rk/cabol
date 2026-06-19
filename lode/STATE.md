@@ -920,7 +920,8 @@ non-empty, content-digest, and digest-algorithm status. It now carries
 `rawPreviewProgramSidecarMatchesDigest`, `rawEncoderReady`,
 `rawEncoderSidecarMatchesDigest`, `rawEncoderPayloadsComplete`,
 `rawTextCandidateReady`, `rawTextCandidateSidecarMatchesDigest`, and
-`rawTextCandidateMapSidecarMatchesDigest`
+`rawTextCandidateMapSidecarMatchesDigest`, plus aggregate
+`directSidecarsMatchDigests`
 validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or
@@ -928,7 +929,10 @@ wire program is not encoder-ready, or
 produce preview text, or `blocked-by-raw-encoder-readiness` if preview
 rows cannot be canonicalized for the raw encoder, or
 `blocked-by-raw-text-candidate-readiness` if the encoder rows cannot be
-rendered into the deterministic text candidate. Proof-requiring
+rendered into the deterministic text candidate, or
+`blocked-by-direct-sidecar-integrity` if any ready direct sidecar on
+disk is missing or its digest differs from the generated content.
+Proof-requiring
 circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,
 `zkir/<circuit>.bzkir`, and keys. Pure direct-eligible circuits use
@@ -943,7 +947,8 @@ Compact-managed reference bytes available for comparison/replay while
 `blocked-by-wire-validation`, `blocked-by-raw-preview-readiness`,
 `blocked-by-raw-encoder-readiness`,
 `blocked-by-raw-text-candidate-readiness`,
-`ready-for-runtime-comparison`, and `ready-for-byte-comparison`;
+`blocked-by-direct-sidecar-integrity`, `ready-for-runtime-comparison`,
+and `ready-for-byte-comparison`;
 missing runtime references for pure circuits block runtime comparison
 but do not make Compact-managed compilation fail. Skipped comparison
 rows now also report whether a blocked direct plan is present and expose

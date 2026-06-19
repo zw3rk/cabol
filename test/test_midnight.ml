@@ -1612,6 +1612,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawTextCandidateSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison verifies raw text candidate map sidecar digest"
     {|"rawTextCandidateMapSidecarMatchesDigest": true|} direct_comparison;
+  assert_contains "direct comparison verifies all direct sidecar digests"
+    {|"directSidecarsMatchDigests": true|} direct_comparison;
   assert_contains "direct comparison carries direct raw preview"
     {|"directRawPreview": {|} direct_comparison;
   assert_contains "direct comparison carries direct raw encoder"

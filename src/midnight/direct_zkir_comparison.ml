@@ -272,7 +272,7 @@ let reference_available = function
 
 let comparison_state ~eligible ~draft_ready ~wire_program_ready
     ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
-    ~reference_available ~required_for_proof =
+    ~direct_sidecars_match_digests ~reference_available ~required_for_proof =
   if not eligible then "skipped-ineligible"
   else if not draft_ready then "blocked-by-draft-readiness"
   else if not wire_program_ready then "blocked-by-wire-validation"
@@ -280,6 +280,8 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
   else if not raw_encoder_ready then "blocked-by-raw-encoder-readiness"
   else if not raw_text_candidate_ready then
     "blocked-by-raw-text-candidate-readiness"
+  else if not direct_sidecars_match_digests then
+    "blocked-by-direct-sidecar-integrity"
   else if reference_available then
     if required_for_proof then "ready-for-byte-comparison"
     else "ready-for-runtime-comparison"
@@ -393,6 +395,14 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     digest_matches_sidecar raw_text_candidate_map_expected_digest
       raw_text_candidate_map_sidecar
   in
+  let direct_sidecars_match_digests =
+    raw_preview_sidecar_matches_digest
+    && raw_preview_map_sidecar_matches_digest
+    && raw_preview_program_sidecar_matches_digest
+    && raw_encoder_sidecar_matches_digest
+    && raw_text_candidate_sidecar_matches_digest
+    && raw_text_candidate_map_sidecar_matches_digest
+  in
   let managed_reference =
     managed_reference_json ~output_dir ~proof_circuits compact_name
   in
@@ -444,11 +454,14 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
          json_or_null raw_text_candidate_map_sidecar_digest );
        ( "rawTextCandidateMapSidecarMatchesDigest",
          `Bool raw_text_candidate_map_sidecar_matches_digest );
+       ( "directSidecarsMatchDigests",
+         `Bool direct_sidecars_match_digests );
        ( "comparisonState",
          `String
            (comparison_state ~eligible:true ~draft_ready ~wire_program_ready
               ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
-              ~reference_available ~required_for_proof)
+              ~direct_sidecars_match_digests ~reference_available
+              ~required_for_proof)
        );
        ("directPlan", readiness_json circuit);
        ("managedReference", managed_reference);
@@ -526,6 +539,9 @@ let top_status circuit_rows eligible_names =
       (String.equal "blocked-by-raw-text-candidate-readiness")
       states
   then "blocked-by-raw-text-candidate-readiness"
+  else if
+    List.exists (String.equal "blocked-by-direct-sidecar-integrity") states
+  then "blocked-by-direct-sidecar-integrity"
   else if
     List.exists (String.equal "waiting-for-managed-zkir-reference") states
   then "waiting-for-managed-zkir-reference"
