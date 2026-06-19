@@ -21,7 +21,7 @@ NC='\033[0m'
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 CTF_MAPPINGS="$REPO_ROOT/scripts/cardano_ctf_mappings.sh"
-BLASTER_MANIFEST_RUNNER="$REPO_ROOT/scripts/run_blaster_manifest.sh"
+BLASTER_MANIFEST_RUNNER=${BLASTER_MANIFEST_RUNNER:-"$REPO_ROOT/scripts/run_blaster_manifest.sh"}
 
 BLASTER_CTF_CASES=${BLASTER_CTF_CASES:-all}
 BLASTER_CTF_PREP_FUEL=${BLASTER_CTF_PREP_FUEL:-10000}
@@ -99,6 +99,74 @@ case_requested() {
   return 1
 }
 
+print_failure_context() {
+  local label=$1
+  local src=$2
+  local project=$3
+  local manifest="$project/manifest.json"
+
+  echo -e "${RED}Cardano CTF Blaster target failed:${NC} $label" >&2
+  echo "  source: $src" >&2
+  echo "  project: $project" >&2
+
+  if [ ! -s "$manifest" ]; then
+    echo "  manifest: missing or empty ($manifest)" >&2
+    return 0
+  fi
+
+  local py=${PYTHON3:-$(command -v python3 2>/dev/null || true)}
+  if [ -z "$py" ]; then
+    echo "  manifest: $manifest (python3 unavailable; cannot summarize)" >&2
+    return 0
+  fi
+
+  "$py" - "$manifest" <<'PY' >&2 || true
+import json
+import sys
+
+path = sys.argv[1]
+try:
+    with open(path, "r", encoding="utf-8") as handle:
+        manifest = json.load(handle)
+except Exception as exc:
+    print(f"  manifest: {path} (unreadable: {exc})")
+    raise SystemExit(0)
+
+print(f"  manifest: {path}")
+
+prep = manifest.get("proofPreparation")
+if isinstance(prep, dict):
+    phase = prep.get("preparedPhase", "unknown")
+    recursive = prep.get("recursiveUplc", "unknown")
+    walker = prep.get("recursiveListWalker", "unknown")
+    print(
+        "  proofPreparation: "
+        f"phase={phase}, recursiveUplc={recursive}, "
+        f"recursiveListWalker={walker}"
+    )
+
+theorems = manifest.get("sourceTheorems")
+if isinstance(theorems, list) and theorems:
+    print("  sourceTheorems:")
+    for theorem in theorems:
+        if not isinstance(theorem, dict):
+            continue
+        name = theorem.get("theorem", "<unknown>")
+        direction = theorem.get("direction", "<unknown>")
+        conclusion = theorem.get("conclusion", "")
+        location = theorem.get("sourceLocation")
+        loc = ""
+        if isinstance(location, dict):
+            filename = location.get("filename")
+            line = location.get("lineStart")
+            if filename is not None and line is not None:
+                loc = f" at {filename}:{line}"
+        print(f"    - {name} [{direction}]{loc}")
+        if conclusion:
+            print(f"      {conclusion}")
+PY
+}
+
 case "$BLASTER_CTF_TARGETS" in
   "" | "," | ,* | *, | *,,*)
     fail "BLASTER_CTF_TARGETS must be a comma-separated list of non-empty Lake targets"
@@ -161,7 +229,11 @@ while IFS='|' read -r label _upstream file; do
     --blaster-prep-fuel "$BLASTER_CTF_PREP_FUEL" \
     --blaster-solver-timeout "$BLASTER_CTF_SOLVER_TIMEOUT" >/dev/null
 
-  "$BLASTER_MANIFEST_RUNNER" "$project" "${blaster_ctf_targets[@]}"
+  "$BLASTER_MANIFEST_RUNNER" "$project" "${blaster_ctf_targets[@]}" || {
+    status=$?
+    print_failure_context "$label" "$src" "$project"
+    exit "$status"
+  }
 done < <(cardano_ctf_mappings)
 
 if [ "$ran_case" -eq 0 ]; then
