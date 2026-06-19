@@ -621,7 +621,7 @@ MOVE FUNCTION BYTES-TO-FIELD(SECRET-BYTES)
 `BYTES-TO-FIELD` is illustrative future syntax. The important v1 rule is
 that this declaration is rejected or reserved:
 
-```cobol
+```cobol-invalid
 05 SECRET-SCALAR OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
 ```
 

@@ -917,12 +917,18 @@ must also stay in the invalid-profile corpus because it combines byte
 transport and scalar arithmetic without an explicit conversion.
 
 Generator conformance tests should guard against both accidental
-conflations with invalid fixtures:
+conflations. First, scalar-field storage is legal but semantically wrong
+for a hash preimage:
 
 ```cobol
       * Wrong for a hash preimage: this is scalar-field storage.
 05 SECRET-KEY PIC 9(78) USAGE IS COMPUTATIONAL-X.
+```
 
+Second, mixed byte-vector/scalar storage is invalid in v1 and belongs
+only in invalid-profile fixtures:
+
+```cobol-invalid
       * Deferred/rejected in v1: byte transport and scalar arithmetic
       * need an explicit conversion, not a combined declaration.
 05 SECRET-KEY OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
