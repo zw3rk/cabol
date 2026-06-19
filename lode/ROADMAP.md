@@ -2743,11 +2743,19 @@ dependencies.
   strict field-selection bindings and sharing the continuation after
   each bounded scan step reduced CTF-08's proof-preparation profile to
   33,042 bytes, 423 manifest lines, and 70 builtins. A focused
-  Nix-backed `CabolBlaster.Prepared` build now succeeds in 184 seconds;
-  a full strict CTF-08 run builds `Prepared` and `Obligations`, then
-  fails in `CabolBlaster.Theorems` with unsolved goals. Treat the
-  remaining CTF-08 issue as a theorem/proof-bridge gap rather than a
-  proof-preparation scale issue.
+  Nix-backed `CabolBlaster.Prepared` build once succeeded in 184
+  seconds, and a full strict CTF-08 run then built `Prepared` and
+  `Obligations` before failing in `CabolBlaster.Theorems` with
+  unsolved goals. Later current-HEAD reruns are not consistently past
+  preparation: a 2026-06-19 focused
+  `BLASTER_CTF_CASES=ctf-08-lending
+  BLASTER_CTF_TARGETS=CabolBlaster.Prepared
+  BLASTER_LAKE_TIMEOUT_SECONDS=300 make test-blaster-ctf-nix`
+  run timed out in `CabolBlaster.Prepared` with the same nonrecursive
+  33,042-byte / 423-line / 70-builtin manifest profile. Treat the
+  remaining CTF-08 issue as preparation/proof-shape scale first, with
+  theorem proof search still expected to be the next blocker once
+  preparation reliably finishes inside CI limits.
   Follow-up 2026-06-19: bounded theorem predicates with declared
   `FIELD-INDEX ... OCCURS n` metadata now render their CTF-08 source
   hypotheses over the same serialized `txInfoInputsToListData` /
