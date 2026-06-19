@@ -57,6 +57,26 @@ harness, and oracle all need to preserve the same syntactic category,
 storage domain, and failure phase that the compiler would see from
 hand-written CABOL.
 
+`MIDNIGHT_ZKIR_TARGET_DESIGN.md` is the source of truth for Midnight
+syntax. This document consumes that contract rather than inventing a
+property-only dialect. In particular:
+
+- canonical generated hash expressions use `FUNCTION
+  PERSISTENT-HASH(...)`;
+- `CALL "PERSISTENT-HASH" ... RETURNING ...` is only an
+  invalid-profile fixture for diagnostics;
+- `OCTET-VECTOR LENGTH N` is byte-vector sugar for
+  `PIC X(N) USAGE IS OCTET-VECTOR`, not a shorthand for
+  `PIC 9(78)`;
+- `ZK-FIELD-ELEMENT` is scalar-field sugar for
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`;
+- canonical generated disclosure uses `MOVE source TO target WITH
+  DISCLOSURE`, with `DISCLOSE source TO target` as an accepted alias;
+- `DISCLOSE target FROM source` is only an invalid-profile fixture;
+- overwide entry-point and witness values remain local input/proof-setup
+  failures such as `MIDNIGHT-SIZE-001`, never shrinker truncations and
+  never `EXPECT REJECTS` cases.
+
 The reviewed Midnight forms are therefore part of the generator model,
 not late pretty-printer choices. Generators must carry whether a value is
 a byte vector, scalar field element, ordinary text field, witness value,
