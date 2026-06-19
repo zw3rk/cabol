@@ -2717,9 +2717,11 @@ dependencies.
   Follow-up 2026-06-19: bounded theorem predicates with declared
   `FIELD-INDEX ... OCCURS n` metadata now render their CTF-08 source
   hypotheses over the same serialized `txInfoInputsToListData` /
-  `txInfoOutputsToListData` shape as the prepared validator, using
-  finite unrolled first-`n` matches instead of recursive theorem-side
-  count helpers. The focused Nix
+  `txInfoOutputsToListData` shape as the prepared validator. Literal
+  finite counts now lower to exact boolean cardinality propositions
+  over those first-`n` serialized entries, while nonliteral finite
+  counts retain exact integer equality over the unrolled count
+  expression. The focused Nix
   `CabolBlaster.Spec,CabolBlaster.Obligations` CTF-08 gate typechecks
   cleanly with this shape. The full `CabolBlaster.Theorems` target and
   the diagnostic `CabolBlaster.Optimize` target still time out after

@@ -8178,10 +8178,12 @@ done
 
 for expected in \
   'theorem non_first_lend_input_can_skip_borrower_payment' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashCountBounded 2 cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashCountBounded 2 cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
-  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCountBounded 2 (cabolData_first_borrower_address_of_lending_redeemer ctx) (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCountBounded 2 (cabolData_skipped_borrower_address_of_lending_redeemer ctx) (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (0) ->' \
+  'CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs' \
+  'if cabolDataTxInResolvedScriptHashMatches cabolScriptHash_lending_script inputData2 then True else False' \
+  'CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs' \
+  'if cabolDataTxOutScriptHashMatches cabolScriptHash_lending_script outputData2 then True else False' \
+  'cabolDataTxOutAddressMatches (cabolData_first_borrower_address_of_lending_redeemer ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx)' \
+  'if cabolDataTxOutAddressMatches (cabolData_skipped_borrower_address_of_lending_redeemer ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx) then False else True' \
   'isSuccessful (applied_ctf_08_lending_missing_borrower_payment_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_lending_theorems"; then

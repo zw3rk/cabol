@@ -9459,6 +9459,80 @@ let lean_bounded_data_count_expr ~head_prefix ~tail_prefix ~list_expr limit
   in
   loop limit list_expr
 
+let lean_bool_prop bool_expr =
+  Printf.sprintf "(if %s then True else False)" bool_expr
+
+let lean_not_bool_prop bool_expr =
+  Printf.sprintf "(if %s then False else True)" bool_expr
+
+let lean_prop_and left right =
+  match left, right with
+  | "False", _ | _, "False" -> "False"
+  | "True", other | other, "True" -> other
+  | _ -> Printf.sprintf "%s /\\ %s" left right
+
+let lean_prop_or left right =
+  match left, right with
+  | "True", _ | _, "True" -> "True"
+  | "False", other | other, "False" -> other
+  | _ -> Printf.sprintf "(%s) \\/ (%s)" left right
+
+let lean_bounded_data_exact_count_prop ~head_prefix ~tail_prefix
+    ~list_expr limit expected ~predicate =
+  let rec exact remaining expected list_expr =
+    if expected < 0 || expected > remaining then "False"
+    else if remaining <= 0 then
+      if expected = 0 then "True" else "False"
+    else
+      let head = Printf.sprintf "%s%d" head_prefix remaining in
+      let tail =
+        if remaining = 1 then "_"
+        else Printf.sprintf "%s%d" tail_prefix remaining
+      in
+      let bool_expr = predicate head in
+      let tail_expr =
+        if remaining = 1 then "[]" else tail
+      in
+      let body =
+        if expected = 0 then
+          lean_prop_and
+            (lean_not_bool_prop bool_expr)
+            (exact (remaining - 1) 0 tail_expr)
+        else if expected = remaining then
+          lean_prop_and
+            (lean_bool_prop bool_expr)
+            (exact (remaining - 1) (expected - 1) tail_expr)
+        else
+          lean_prop_or
+            (lean_prop_and
+               (lean_bool_prop bool_expr)
+               (exact (remaining - 1) (expected - 1) tail_expr))
+            (lean_prop_and
+               (lean_not_bool_prop bool_expr)
+               (exact (remaining - 1) expected tail_expr))
+      in
+      Printf.sprintf
+        "(match %s with | [] => %s | %s :: %s => %s)"
+        list_expr
+        (if expected = 0 then "True" else "False")
+        head
+        tail
+        body
+  in
+  exact limit expected list_expr
+
+let lean_bounded_data_exact_count ~head_prefix ~tail_prefix ~list_expr
+    ~limit ~expected ~predicate =
+  match expected with
+  | OpInteger count ->
+      lean_bounded_data_exact_count_prop ~head_prefix ~tail_prefix
+        ~list_expr limit count ~predicate
+  | _ ->
+      lean_integer_equals
+        (lean_bounded_data_count_expr ~head_prefix ~tail_prefix
+           ~list_expr limit ~predicate)
+        (lean_integer_operand expected)
+
 let lean_integer_at_least actual minimum =
   Printf.sprintf "cabolIntegerAtLeast (%s) (%s)" actual minimum
 
@@ -9540,44 +9614,46 @@ let predicate_expr ~program = function
         (lean_integer_operand expected)
   | BlasterInputsAtScriptHashCount (script_hash, expected) ->
       let script_hash_expr = lean_script_hash_operand program script_hash in
-      lean_integer_equals
-        (match inputs_occurs_bound program with
-         | Some limit ->
-             lean_bounded_data_count_expr
-               ~head_prefix:"inputData"
-               ~tail_prefix:"inputDataRest"
-               ~list_expr:
-                 "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs"
-               limit
-               ~predicate:(fun head ->
-                 Printf.sprintf
-                   "cabolDataTxInResolvedScriptHashMatches %s %s"
-                   script_hash_expr head)
-         | None ->
-             Printf.sprintf
-               "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoInputs"
-               script_hash_expr)
-        (lean_integer_operand expected)
+      (match inputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_exact_count
+             ~head_prefix:"inputData"
+             ~tail_prefix:"inputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs"
+             ~limit
+             ~expected
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxInResolvedScriptHashMatches %s %s"
+                 script_hash_expr head)
+       | None ->
+           lean_integer_equals
+             (Printf.sprintf
+                "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoInputs"
+                script_hash_expr)
+             (lean_integer_operand expected))
   | BlasterReferenceInputsAtScriptHashCount (script_hash, expected) ->
       let script_hash_expr = lean_script_hash_operand program script_hash in
-      lean_integer_equals
-        (match reference_inputs_occurs_bound program with
-         | Some limit ->
-             lean_bounded_data_count_expr
-               ~head_prefix:"referenceInputData"
-               ~tail_prefix:"referenceInputDataRest"
-               ~list_expr:
-                 "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoReferenceInputs"
-               limit
-               ~predicate:(fun head ->
-                 Printf.sprintf
-                   "cabolDataTxInResolvedScriptHashMatches %s %s"
-                   script_hash_expr head)
-         | None ->
-             Printf.sprintf
-               "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoReferenceInputs"
-               script_hash_expr)
-        (lean_integer_operand expected)
+      (match reference_inputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_exact_count
+             ~head_prefix:"referenceInputData"
+             ~tail_prefix:"referenceInputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoReferenceInputs"
+             ~limit
+             ~expected
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxInResolvedScriptHashMatches %s %s"
+                 script_hash_expr head)
+       | None ->
+           lean_integer_equals
+             (Printf.sprintf
+                "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoReferenceInputs"
+                script_hash_expr)
+             (lean_integer_operand expected))
   | BlasterInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
       lean_integer_equals
@@ -9636,24 +9712,25 @@ let predicate_expr ~program = function
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
       let script_hash_expr = lean_script_hash_operand program script_hash in
-      lean_integer_equals
-        (match outputs_occurs_bound program with
-         | Some limit ->
-             lean_bounded_data_count_expr
-               ~head_prefix:"outputData"
-               ~tail_prefix:"outputDataRest"
-               ~list_expr:
-                 "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
-               limit
-               ~predicate:(fun head ->
-                 Printf.sprintf
-                   "cabolDataTxOutScriptHashMatches %s %s"
-                   script_hash_expr head)
-         | None ->
-             Printf.sprintf
-               "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs"
-               script_hash_expr)
-        (lean_integer_operand expected)
+      (match outputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_exact_count
+             ~head_prefix:"outputData"
+             ~tail_prefix:"outputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+             ~limit
+             ~expected
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxOutScriptHashMatches %s %s"
+                 script_hash_expr head)
+       | None ->
+           lean_integer_equals
+             (Printf.sprintf
+                "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs"
+                script_hash_expr)
+             (lean_integer_operand expected))
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->
       lean_integer_equals
@@ -9833,24 +9910,25 @@ let predicate_expr ~program = function
       (address, minimum, count) ->
       let address_expr = lean_data_operand address in
       let minimum_expr = lean_integer_operand minimum in
-      lean_integer_equals
-        (match outputs_occurs_bound program with
-         | Some limit ->
-             lean_bounded_data_count_expr
-               ~head_prefix:"outputData"
-               ~tail_prefix:"outputDataRest"
-               ~list_expr:
-                 "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
-               limit
-               ~predicate:(fun head ->
-                 Printf.sprintf
-                   "cabolDataTxOutAddressMatches (%s) %s && cabolDataTxOutLovelace %s >= (%s)"
-                   address_expr head head minimum_expr)
-         | None ->
-             Printf.sprintf
-               "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
-               address_expr minimum_expr)
-        (lean_integer_operand count)
+      (match outputs_occurs_bound program with
+       | Some limit ->
+           lean_bounded_data_exact_count
+             ~head_prefix:"outputData"
+             ~tail_prefix:"outputDataRest"
+             ~list_expr:
+               "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+             ~limit
+             ~expected:count
+             ~predicate:(fun head ->
+               Printf.sprintf
+                 "cabolDataTxOutAddressMatches (%s) %s && cabolDataTxOutLovelace %s >= (%s)"
+                 address_expr head head minimum_expr)
+       | None ->
+           lean_integer_equals
+             (Printf.sprintf
+                "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+                address_expr minimum_expr)
+             (lean_integer_operand count))
   | BlasterInputsAtAddressCount (address, expected) ->
       lean_integer_equals
         (Printf.sprintf
