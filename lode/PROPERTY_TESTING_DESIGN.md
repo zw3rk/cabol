@@ -768,7 +768,9 @@ Every failing property should print enough information to reproduce it:
   `runtimeComparisonAvailable`,
   `directRawArtifactDigestForComparison`,
   `managedTextZkirDigestForComparison`, and
-  `directRawArtifactMatchesManagedTextZkir`,
+  `directRawArtifactMatchesManagedTextZkir`, row-level
+  `comparisonResult`, and top-level `comparisonSummary` match/mismatch
+  counts,
   top-level `rawPreviewFiles`, top-level `rawPreviewMapFiles`,
   top-level `rawPreviewProgramFiles`, top-level `rawEncoderFiles`,
   top-level `rawTextCandidateFiles`, `rawPreviewReady`,

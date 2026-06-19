@@ -1085,9 +1085,13 @@ an experimental direct raw artifact and a Compact-managed text `.zkir`
 reference are available for a proof-reference row, CABOL records
 `directRawArtifactDigestForComparison`,
 `managedTextZkirDigestForComparison`, and
-`directRawArtifactMatchesManagedTextZkir`; pure runtime rows report
-runtime comparison availability without claiming byte equality against
-JavaScript runtime output. Its states are
+`directRawArtifactMatchesManagedTextZkir`; row-level
+`comparisonResult` reports `byte-match`, `byte-mismatch`,
+`byte-comparison-unavailable`, `runtime-reference-ready`,
+`runtime-reference-unavailable`, or `skipped-ineligible`, and top-level
+`comparisonSummary` counts byte matches/mismatches plus runtime-ready
+rows. Pure runtime rows report runtime comparison availability without
+claiming byte equality against JavaScript runtime output. Its states are
 `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,

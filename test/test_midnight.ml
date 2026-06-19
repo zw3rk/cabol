@@ -812,6 +812,10 @@ let test_midnight_artifacts_are_written _ =
     {|"requiredForProof": true|} direct_comparison;
   assert_contains "direct comparison blocks skipped byte comparison"
     {|"byteComparisonAvailable": false|} direct_comparison;
+  assert_contains "direct comparison records skipped result"
+    {|"comparisonResult": "skipped-ineligible"|} direct_comparison;
+  assert_contains "direct comparison summarizes skipped circuits"
+    {|"skippedCircuitCount": 2|} direct_comparison;
   assert_contains "direct comparison records blocked plan availability"
     {|"blockedPlanAvailable": true|} direct_comparison;
   assert_contains "direct comparison carries skipped circuit boundary"
@@ -4355,9 +4359,36 @@ let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
     {|"directRawArtifactDigestForComparison": "|} comparison;
   assert_contains "comparison reports matching text ZKIR digest"
     {|"directRawArtifactMatchesManagedTextZkir": true|} comparison;
+  assert_contains "comparison records byte match result"
+    {|"comparisonResult": "byte-match"|} comparison;
+  assert_contains "comparison summary counts byte availability"
+    {|"byteComparisonAvailableCount": 1|} comparison;
+  assert_contains "comparison summary counts byte match"
+    {|"byteComparisonMatchCount": 1|} comparison;
+  assert_contains "comparison summary counts no byte mismatch"
+    {|"byteComparisonMismatchCount": 0|} comparison;
   assert_contains_content_digest
     "comparison pins direct artifact and managed zkir digest"
-    direct_artifact_text comparison
+    direct_artifact_text comparison;
+  write_text_file (Filename.concat out_dir "zkir/commit.zkir")
+    "different-managed-zkir\n";
+  let mismatch =
+    Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
+      ~proof_circuits:[ "commit" ] ir
+  in
+  assert_contains "mismatch comparison remains byte-comparison ready"
+    {|"comparisonState": "ready-for-byte-comparison"|} mismatch;
+  assert_contains "mismatch comparison records byte availability"
+    {|"byteComparisonAvailable": true|} mismatch;
+  assert_contains "mismatch comparison reports non-matching digest"
+    {|"directRawArtifactMatchesManagedTextZkir": false|} mismatch;
+  assert_contains "mismatch comparison records byte mismatch result"
+    {|"comparisonResult": "byte-mismatch"|} mismatch;
+  assert_contains "mismatch comparison summary counts no byte match"
+    {|"byteComparisonMatchCount": 0|} mismatch;
+  assert_contains "mismatch comparison summary counts byte mismatch"
+    {|"byteComparisonMismatchCount": 1|} mismatch
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
@@ -4666,6 +4697,12 @@ exit 0
     {|"runtimeComparisonAvailable": true|} direct_comparison;
   assert_contains "direct comparison does not mark byte comparison available"
     {|"byteComparisonAvailable": false|} direct_comparison;
+  assert_contains "direct comparison records runtime-ready result"
+    {|"comparisonResult": "runtime-reference-ready"|} direct_comparison;
+  assert_contains "direct comparison summary counts runtime readiness"
+    {|"runtimeComparisonAvailableCount": 1|} direct_comparison;
+  assert_contains "direct comparison summary counts runtime ready result"
+    {|"runtimeReferenceReadyCount": 1|} direct_comparison;
   assert_contains "direct comparison records compiler metadata path"
     {|"path": "compiler/contract-info.json"|} direct_comparison;
   assert_contains "direct comparison records contract runtime path"

@@ -2308,10 +2308,16 @@ proof-reference row has both a direct raw artifact sidecar and a
 Compact-managed text `.zkir` reference, it records
 `directRawArtifactDigestForComparison`,
 `managedTextZkirDigestForComparison`, and
-`directRawArtifactMatchesManagedTextZkir`. Backend output should report
-true direct-sidecar matches after the preview, preview map, preview
-program, raw-encoder, candidate, candidate map, raw-artifact, and
-raw-artifact map sidecars are written.
+`directRawArtifactMatchesManagedTextZkir`. The row-level
+`comparisonResult` then distinguishes `byte-match`, `byte-mismatch`,
+`byte-comparison-unavailable`, `runtime-reference-ready`,
+`runtime-reference-unavailable`, and `skipped-ineligible`.
+The top-level `comparisonSummary` counts eligible/skipped circuits,
+available byte comparisons, byte matches, byte mismatches, and runtime
+reference readiness. Backend output should report true direct-sidecar
+matches after the preview, preview map, preview program, raw-encoder,
+candidate, candidate map, raw-artifact, and raw-artifact map sidecars
+are written.
 LSP-style in-memory previews may report `present: false` and false
 matches because they do not write sidecars to disk; those rows stop at
 `blocked-by-direct-sidecar-integrity` rather than advancing to managed
@@ -2347,7 +2353,11 @@ claim because the managed artifact is JavaScript runtime output rather
 than text ZKIR. For proof-reference rows, `byteComparisonAvailable`
 means CABOL can compare the experimental direct raw artifact bytes
 against the managed text `.zkir` bytes and report
-`directRawArtifactMatchesManagedTextZkir`.
+`directRawArtifactMatchesManagedTextZkir` plus `comparisonResult`.
+`ready-for-byte-comparison` means the comparison can be performed; it is
+not by itself an equality claim. Consumers should read
+`comparisonResult` or the `comparisonSummary` match/mismatch counts for
+the actual outcome.
 Its top-level status is `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,

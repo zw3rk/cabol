@@ -287,6 +287,18 @@ let nested_content_digest object_name json =
   | Some obj -> assoc_string "contentDigest" obj
   | None -> None
 
+let comparison_result ~required_for_proof ~byte_comparison_available
+    ~runtime_comparison_available ~direct_raw_artifact_matches_managed_text_zkir =
+  if required_for_proof then
+    if byte_comparison_available then
+      match direct_raw_artifact_matches_managed_text_zkir with
+      | Some true -> "byte-match"
+      | Some false -> "byte-mismatch"
+      | None -> "byte-comparison-unavailable"
+    else "byte-comparison-unavailable"
+  else if runtime_comparison_available then "runtime-reference-ready"
+  else "runtime-reference-unavailable"
+
 let sidecar_matches_digest ~digest_field artifact sidecar =
   match
     ( opt_assoc_string digest_field artifact,
@@ -505,6 +517,11 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
         Some (String.equal direct_digest managed_digest)
     | _ -> None
   in
+  let comparison_result =
+    comparison_result ~required_for_proof ~byte_comparison_available
+      ~runtime_comparison_available
+      ~direct_raw_artifact_matches_managed_text_zkir
+  in
   `Assoc
     ([
        ( "sourceName",
@@ -527,6 +544,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
          json_or_null raw_artifact_sidecar_digest );
        ( "directRawArtifactMatchesManagedTextZkir",
          bool_json_or_null direct_raw_artifact_matches_managed_text_zkir );
+       ("comparisonResult", `String comparison_result);
        ("draftReady", `Bool draft_ready);
        ("wireProgramReady", `Bool wire_program_ready);
        ("rawPreviewReady", `Bool raw_preview_ready);
@@ -689,6 +707,7 @@ let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
        ("managedTextZkirDigestForComparison", `Null);
        ("directRawArtifactDigestForComparison", `Null);
        ("directRawArtifactMatchesManagedTextZkir", `Null);
+       ("comparisonResult", `String "skipped-ineligible");
        ("draftReady", `Bool false);
        ("comparisonState", `String "skipped-ineligible");
        ("reasons", `List (assoc_list "reasons" skipped));
@@ -755,6 +774,56 @@ let top_status circuit_rows eligible_names =
     List.exists (String.equal "waiting-for-managed-zkir-reference") states
   then "waiting-for-managed-zkir-reference"
   else "waiting-for-managed-runtime-reference"
+
+let row_bool_field name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with Some (`Bool value) -> value | _ -> false)
+  | _ -> false
+
+let row_string_field name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with Some (`String value) -> Some value | _ -> None)
+  | _ -> None
+
+let count_rows pred rows =
+  rows |> List.fold_left (fun count row -> if pred row then count + 1 else count) 0
+
+let comparison_summary_json circuit_rows =
+  let result_is expected row =
+    match row_string_field "comparisonResult" row with
+    | Some actual -> String.equal actual expected
+    | None -> false
+  in
+  `Assoc
+    [
+      ("circuitCount", `Int (List.length circuit_rows));
+      ( "eligibleCircuitCount",
+        `Int (count_rows (row_bool_field "eligible") circuit_rows) );
+      ( "skippedCircuitCount",
+        `Int
+          (count_rows
+             (fun row -> result_is "skipped-ineligible" row)
+             circuit_rows) );
+      ( "byteComparisonAvailableCount",
+        `Int
+          (count_rows
+             (row_bool_field "byteComparisonAvailable")
+             circuit_rows) );
+      ( "byteComparisonMatchCount",
+        `Int (count_rows (result_is "byte-match") circuit_rows) );
+      ( "byteComparisonMismatchCount",
+        `Int (count_rows (result_is "byte-mismatch") circuit_rows) );
+      ( "runtimeComparisonAvailableCount",
+        `Int
+          (count_rows
+             (row_bool_field "runtimeComparisonAvailable")
+             circuit_rows) );
+      ( "runtimeReferenceReadyCount",
+        `Int
+          (count_rows
+             (result_is "runtime-reference-ready")
+             circuit_rows) );
+    ]
 
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_boundary = "contract.direct-zkir-boundary.json")
@@ -936,6 +1005,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("eligibleCircuits", string_list_json eligible_names);
       ("skippedCircuits", `List skipped_circuits);
       ("proofCircuits", string_list_json proof_circuits);
+      ("comparisonSummary", comparison_summary_json circuit_rows);
       ( "referenceArtifactPolicy",
         `String
           "Proof circuits compare against Compact-managed .zkir/.bzkir references. Pure direct-eligible circuits compare against generated Compact runtime artifacts under compiler/ and contract/; they do not require per-circuit .zkir/.bzkir proof artifacts." );
