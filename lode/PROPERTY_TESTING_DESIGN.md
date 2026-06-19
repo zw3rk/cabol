@@ -714,6 +714,13 @@ Every failing property should print enough information to reproduce it:
   `direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars and manifest
   `directZkirRawTextCandidateFileStatus` rows while still keeping
   `officialZkir: false` and `rawZkirEmitted: false`, the
+  `contract.direct-zkir-raw-artifact.json` final experimental
+  direct-emitter handoff with `directRawArtifactValidation`,
+  `directRawArtifactFiles`, `directRawArtifactMapFiles`,
+  `directRawArtifactCircuits`, source line mappings, and skipped-row
+  `blockedDirectRawArtifact` diagnostics marked
+  `blockedForDirectRawArtifact: true` when a blocked raw-text candidate
+  can be packaged without sidecar emission, the
   `contract.direct-zkir-comparison.json` reference-comparison handoff
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, including
@@ -728,6 +735,8 @@ Every failing property should print enough information to reproduce it:
   `rawEncoderReady`, `rawTextCandidateReady`,
   `blockedRawTextCandidateAvailable` and skipped-row
   `directRawTextCandidate` diagnostics,
+  `blockedDirectRawArtifactAvailable` and skipped-row
+  `directRawArtifact` diagnostics,
   `blocked-by-wire-validation` state when the internal
   wire program is not encoder-ready, and
   `blocked-by-raw-preview-readiness` state when the encoder input cannot

@@ -972,6 +972,14 @@ missing/mismatched row arrays. It keeps
 `officialZkir: false` and `rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather
 than to claim Compact/Midnight `.zkir` compatibility.
+Skipped circuits with `blockedRawTextCandidate` rows now also carry
+`blockedDirectRawArtifact` diagnostics marked
+`blockedForDirectRawArtifact: true`. Those diagnostics copy the
+candidate text into the final raw-artifact shape and derive the
+candidate line map in memory (`sourceRawTextCandidateMapSource:
+derived-blocked-row`), but the direct raw-artifact path and map path stay
+null, the rows do not enter `directRawArtifactCircuits`, and no
+raw-artifact sidecars are written for skipped proof-boundary circuits.
 Regression coverage now drives the non-hash pure expression opcode
 families supported by this path -- bounded byte slices,
 `Bytes[...]` concatenation, finite conditionals, unary boolean
@@ -1054,7 +1062,7 @@ but do not make Compact-managed compilation fail. Skipped comparison
 rows now also report whether a blocked direct plan is present and expose
 the blocked plan's readiness counts plus blocked draft, wire-program,
 encoder-input, raw-preview, raw-encoder, and raw-text-candidate
-diagnostics, while remaining
+diagnostics plus blocked final direct raw-artifact diagnostics, while remaining
 `comparisonState: skipped-ineligible`.
 
 

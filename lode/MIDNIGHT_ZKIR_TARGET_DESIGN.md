@@ -2164,6 +2164,16 @@ to raw-encoder rows and source preview lines instead of becoming a
 digest-only package. This gives downstream direct-emitter experiments
 one stable final handoff path without pretending the bytes are official
 Midnight ZKIR.
+Skipped circuits with `blockedRawTextCandidate` rows also get
+`blockedDirectRawArtifact` diagnostics marked
+`blockedForDirectRawArtifact: true`. The diagnostic copies the candidate
+text into the final raw-artifact shape and derives the source candidate
+line map in memory (`sourceRawTextCandidateMapSource:
+derived-blocked-row`) so comparison/replay can inspect the same final
+handoff structure. It still keeps `directRawArtifactPath` and
+`directRawArtifactMapPath` null, does not enter
+`directRawArtifactCircuits`, and writes no raw-artifact or raw-artifact
+map sidecar for skipped proof-boundary circuits.
 
 `contract.direct-zkir-comparison.json` is the tenth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
@@ -2221,6 +2231,9 @@ Skipped comparison rows also report
 `blockedRawTextCandidateAvailable` and carry the skipped row's
 `directRawTextCandidate` payload when the raw-text layer could render a
 blocked raw encoder without emitting sidecars.
+They also report `blockedDirectRawArtifactAvailable` and carry
+`directRawArtifact` when the final raw-artifact layer could package that
+blocked raw-text candidate without emitting sidecars.
 Proof-requiring circuits use `referenceKind: proof-zkir` and
 track `zkir/<circuit>.zkir`, `zkir/<circuit>.bzkir`, and the associated
 prover/verifier keys. A proof reference is `available: true` only when

@@ -724,6 +724,21 @@ let test_midnight_artifacts_are_written _ =
     {|"officialZkir": false|} direct_raw_artifact;
   assert_contains "direct raw artifact does not emit raw zkir"
     {|"rawZkirEmitted": false|} direct_raw_artifact;
+  assert_contains "direct raw artifact skips bulletin circuits"
+    {|"skippedCircuits": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact records blocked availability"
+    {|"blockedDirectRawArtifactAvailable": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries blocked artifact"
+    {|"blockedDirectRawArtifact": {|} direct_raw_artifact;
+  assert_contains "direct raw artifact marks blocked artifact"
+    {|"blockedForDirectRawArtifact": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact keeps blocked artifact path null"
+    {|"directRawArtifactPath": null|} direct_raw_artifact;
+  assert_contains "direct raw artifact derives blocked line map"
+    {|"sourceRawTextCandidateMapSource": "derived-blocked-row"|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact carries typed blocked host call"
+    {|"encoderOpcode": "encode.host-call"|} direct_raw_artifact;
   assert_bool "ineligible bulletin circuits do not write preview sidecars"
     (not
        (Sys.file_exists
@@ -815,6 +830,10 @@ let test_midnight_artifacts_are_written _ =
     {|"blockedRawTextCandidateAvailable": true|} direct_comparison;
   assert_contains "direct comparison carries blocked raw text candidate"
     {|"directRawTextCandidate": {|} direct_comparison;
+  assert_contains "direct comparison records blocked raw artifact availability"
+    {|"blockedDirectRawArtifactAvailable": true|} direct_comparison;
+  assert_contains "direct comparison carries blocked raw artifact"
+    {|"directRawArtifact": {|} direct_comparison;
   assert_contains "direct comparison records blocked readiness"
     {|"allOperationsSupported": false|} direct_comparison;
   assert_contains "direct comparison carries blocked draft instructions"
@@ -980,6 +999,22 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"encoderOpcode": "encode.map-insert"|} direct_raw_text;
   assert_contains "direct raw text keeps blocked map candidate path null"
     {|"rawTextCandidatePath": null|} direct_raw_text;
+  let direct_raw_artifact =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
+  in
+  assert_contains "direct raw artifact records blocked map artifact availability"
+    {|"blockedDirectRawArtifactAvailable": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries blocked map artifact"
+    {|"blockedDirectRawArtifact": {|} direct_raw_artifact;
+  assert_contains "direct raw artifact marks blocked map artifact"
+    {|"blockedForDirectRawArtifact": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact records typed map-insert artifact opcode"
+    {|"encoderOpcode": "encode.map-insert"|} direct_raw_artifact;
+  assert_contains "direct raw artifact keeps blocked map artifact path null"
+    {|"directRawArtifactPath": null|} direct_raw_artifact;
+  assert_contains "direct raw artifact derives blocked map line map"
+    {|"sourceRawTextCandidateMapSource": "derived-blocked-row"|}
+    direct_raw_artifact;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -993,6 +1028,8 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"directRawEncoder": {|} direct_comparison;
   assert_contains "direct comparison carries blocked map raw text candidate"
     {|"directRawTextCandidate": {|} direct_comparison;
+  assert_contains "direct comparison carries blocked map raw artifact"
+    {|"directRawArtifact": {|} direct_comparison;
   assert_contains "direct comparison records typed map-insert wire opcode"
     {|"wireOpcode": "wire.map-insert"|} direct_comparison
 

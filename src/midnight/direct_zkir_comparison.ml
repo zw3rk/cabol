@@ -561,7 +561,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
 
 let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup ~wire_skipped_lookup
     ~encoder_skipped_lookup ~raw_preview_skipped_lookup ~raw_encoder_skipped_lookup
-    ~raw_text_candidate_skipped_lookup skipped =
+    ~raw_text_candidate_skipped_lookup ~raw_artifact_skipped_lookup skipped =
   let compact_name =
     Option.value (assoc_string "compactName" skipped) ~default:"<unknown>"
   in
@@ -578,6 +578,9 @@ let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup ~wire_skipped_lo
   in
   let skipped_raw_text_candidate =
     find_lookup raw_text_candidate_skipped_lookup compact_name
+  in
+  let skipped_raw_artifact =
+    find_lookup raw_artifact_skipped_lookup compact_name
   in
   let blocked_draft =
     match skipped_draft with
@@ -609,6 +612,11 @@ let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup ~wire_skipped_lo
     | None -> None
     | Some candidate -> assoc "blockedRawTextCandidate" candidate
   in
+  let blocked_raw_artifact =
+    match skipped_raw_artifact with
+    | None -> None
+    | Some artifact -> assoc "blockedDirectRawArtifact" artifact
+  in
   `Assoc
     ([
        ( "sourceName",
@@ -626,6 +634,8 @@ let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup ~wire_skipped_lo
        ("blockedRawEncoderAvailable", `Bool (blocked_raw_encoder <> None));
        ( "blockedRawTextCandidateAvailable",
          `Bool (blocked_raw_text_candidate <> None) );
+       ( "blockedDirectRawArtifactAvailable",
+         `Bool (blocked_raw_artifact <> None) );
      ]
     @ opt_json_field "directPlan" (Option.map readiness_json blocked_plan)
     @ opt_json_field "directBoundary" boundary
@@ -634,7 +644,8 @@ let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup ~wire_skipped_lo
     @ opt_json_field "directEncoderInput" blocked_encoder_input
     @ opt_json_field "directRawPreview" blocked_raw_preview
     @ opt_json_field "directRawEncoder" blocked_raw_encoder
-    @ opt_json_field "directRawTextCandidate" blocked_raw_text_candidate)
+    @ opt_json_field "directRawTextCandidate" blocked_raw_text_candidate
+    @ opt_json_field "directRawArtifact" blocked_raw_artifact)
 
 let top_status circuit_rows eligible_names =
   let states =
@@ -785,6 +796,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let raw_artifact_lookup =
     build_lookup (assoc_list "circuits" raw_artifact)
   in
+  let raw_artifact_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" raw_artifact)
+  in
   let draft_skipped_lookup =
     build_lookup (assoc_list "skippedCircuits" draft)
   in
@@ -805,7 +819,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
         (skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup
            ~wire_skipped_lookup ~encoder_skipped_lookup
            ~raw_preview_skipped_lookup ~raw_encoder_skipped_lookup
-           ~raw_text_candidate_skipped_lookup)
+           ~raw_text_candidate_skipped_lookup ~raw_artifact_skipped_lookup)
         skipped_circuits
   in
   `Assoc

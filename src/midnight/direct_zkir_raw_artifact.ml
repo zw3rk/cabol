@@ -26,6 +26,10 @@ let validation_bool name = function
 
 let json_or_null = function Some value -> `String value | None -> `Null
 
+let opt_json_field name = function
+  | None -> []
+  | Some value -> [ (name, value) ]
+
 let direct_raw_artifact_path compact_name =
   Printf.sprintf "direct-zkir/raw-artifact/%s.zkir.experimental" compact_name
 
@@ -62,7 +66,34 @@ let candidate_map_lookup_from_files files =
 
 let candidate_map_info lookup row =
   Option.bind (assoc_string "rawTextCandidateMapPath" row) (fun path ->
-      Hashtbl.find_opt lookup path)
+      Option.map
+        (fun (digest, line_mappings) -> (digest, line_mappings, "sidecar"))
+        (Hashtbl.find_opt lookup path))
+
+let derived_candidate_map_info ~source_plan ~source_draft ~source_wire_program
+    ~source_encoder_input ~source_raw_preview ~source_raw_encoder contract row =
+  match (raw_text_candidate_ready row, assoc_string "compactName" row) with
+  | true, Some _ ->
+      let map_json =
+        Direct_zkir_raw_text.circuit_raw_text_candidate_map_json ~source_plan
+          ~source_draft ~source_wire_program ~source_encoder_input
+          ~source_raw_preview ~source_raw_encoder contract row
+      in
+      let content = Midnight_ir.pp_json map_json in
+      let digest = Digest.string content |> Digest.to_hex in
+      Some (digest, assoc_list "lineMappings" map_json, "derived-blocked-row")
+  | _ -> None
+
+let candidate_map_info_for_row ~source_plan ~source_draft ~source_wire_program
+    ~source_encoder_input ~source_raw_preview ~source_raw_encoder ~contract
+    ~blocked_for_direct_raw_artifact lookup row =
+  match candidate_map_info lookup row with
+  | Some _ as info -> info
+  | None when blocked_for_direct_raw_artifact ->
+      derived_candidate_map_info ~source_plan ~source_draft
+        ~source_wire_program ~source_encoder_input ~source_raw_preview
+        ~source_raw_encoder contract row
+  | None -> None
 
 let line_mapping_numbers line_mappings =
   line_mappings |> List.filter_map (assoc_int "line") |> List.sort compare
@@ -235,7 +266,9 @@ let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
         `List missing_instruction_mapping_fields );
     ]
 
-let raw_artifact_row_json ~candidate_map_lookup row =
+let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
+    ~source_plan ~source_draft ~source_wire_program ~source_encoder_input
+    ~source_raw_preview ~source_raw_encoder ~contract ~candidate_map_lookup row =
   let raw_text_candidate_ready = raw_text_candidate_ready row in
   let compact_name = assoc_string "compactName" row in
   let text =
@@ -248,11 +281,17 @@ let raw_artifact_row_json ~candidate_map_lookup row =
     match artifact_digest with `String value -> Some value | _ -> None
   in
   let candidate_digest = assoc_string "rawTextCandidateDigest" row in
-  let candidate_map_info = candidate_map_info candidate_map_lookup row in
-  let candidate_map_digest, candidate_line_mappings =
+  let candidate_map_info =
+    candidate_map_info_for_row ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ~source_raw_preview
+      ~source_raw_encoder ~contract ~blocked_for_direct_raw_artifact
+      candidate_map_lookup row
+  in
+  let candidate_map_digest, candidate_line_mappings, candidate_map_source =
     match candidate_map_info with
-    | Some (digest, line_mappings) -> (Some digest, line_mappings)
-    | None -> (None, [])
+    | Some (digest, line_mappings, source) ->
+        (Some digest, line_mappings, Some source)
+    | None -> (None, [], None)
   in
   let validation =
     raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
@@ -262,17 +301,17 @@ let raw_artifact_row_json ~candidate_map_lookup row =
   in
   let ready = validation_bool "readyForDirectRawArtifact" validation in
   `Assoc
-    [
+    ([
       ("sourceName", Option.value (assoc "sourceName" row) ~default:`Null);
       ("compactName", Option.value (assoc "compactName" row) ~default:`Null);
       ("returnType", Option.value (assoc "returnType" row) ~default:`Null);
       ("readyForDirectRawArtifact", `Bool ready);
       ( "directRawArtifactPath",
-        match (ready, compact_name) with
+        match (ready && not blocked_for_direct_raw_artifact, compact_name) with
         | true, Some name -> `String (direct_raw_artifact_path name)
         | _ -> `Null );
       ( "directRawArtifactMapPath",
-        match (ready, compact_name) with
+        match (ready && not blocked_for_direct_raw_artifact, compact_name) with
         | true, Some name -> `String (direct_raw_artifact_map_path name)
         | _ -> `Null );
       ("directRawArtifactValidation", validation);
@@ -288,6 +327,8 @@ let raw_artifact_row_json ~candidate_map_lookup row =
         json_or_null candidate_digest );
       ( "sourceRawTextCandidateMapDigest",
         json_or_null candidate_map_digest );
+      ( "sourceRawTextCandidateMapSource",
+        json_or_null candidate_map_source );
       ( "sourceRawTextCandidateLineMappings",
         `List candidate_line_mappings );
       ( "sourceRawTextCandidateLineMappingCount",
@@ -295,7 +336,57 @@ let raw_artifact_row_json ~candidate_map_lookup row =
       ( "sourceRawTextCandidateValidation",
         Option.value (assoc "rawTextCandidateValidation" row) ~default:`Null );
       ("directRawArtifactText", if ready then `String text else `Null);
-    ]
+     ]
+    @
+    if blocked_for_direct_raw_artifact then
+      [ ("blockedForDirectRawArtifact", `Bool true) ]
+    else [])
+
+let skipped_circuit_summary ~source_plan ~source_draft ~source_wire_program
+    ~source_encoder_input ~source_raw_preview ~source_raw_encoder
+    ~source_raw_text:_source_raw_text ~contract ~candidate_map_lookup skipped =
+  let blocked_raw_text_candidate =
+    match assoc "blockedRawTextCandidate" skipped with
+    | Some (`Assoc _ as candidate) -> Some candidate
+    | _ -> None
+  in
+  `Assoc
+    ([
+       ("sourceName", Option.value (assoc "sourceName" skipped) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" skipped) ~default:`Null);
+       ("draftReady", Option.value (assoc "draftReady" skipped) ~default:`Null);
+       ("reasons", `List (assoc_list "reasons" skipped));
+       ( "blockedWireProgramAvailable",
+         Option.value (assoc "blockedWireProgramAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedEncoderInputAvailable",
+         Option.value (assoc "blockedEncoderInputAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedRawPreviewAvailable",
+         Option.value (assoc "blockedRawPreviewAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedRawEncoderAvailable",
+         Option.value (assoc "blockedRawEncoderAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedRawTextCandidateAvailable",
+         Option.value (assoc "blockedRawTextCandidateAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedDirectRawArtifactAvailable",
+         `Bool (blocked_raw_text_candidate <> None) );
+     ]
+    @ opt_json_field "blockedWireProgram" (assoc "blockedWireProgram" skipped)
+    @ opt_json_field "blockedEncoderInput" (assoc "blockedEncoderInput" skipped)
+    @ opt_json_field "blockedRawPreview" (assoc "blockedRawPreview" skipped)
+    @ opt_json_field "blockedRawEncoder" (assoc "blockedRawEncoder" skipped)
+    @ opt_json_field "blockedRawTextCandidate" blocked_raw_text_candidate
+    @ opt_json_field "blockedDirectRawArtifact"
+        (Option.map
+           (fun raw_text_candidate ->
+             raw_artifact_row_json ~blocked_for_direct_raw_artifact:true
+               ~source_plan ~source_draft ~source_wire_program
+               ~source_encoder_input ~source_raw_preview ~source_raw_encoder
+               ~contract ~candidate_map_lookup raw_text_candidate)
+           blocked_raw_text_candidate))
 
 let raw_artifact_row_ready row =
   match assoc "directRawArtifactValidation" row with
@@ -426,7 +517,10 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   in
   let rows =
     assoc_list "circuits" raw_text
-    |> List.map (raw_artifact_row_json ~candidate_map_lookup)
+    |> List.map
+         (raw_artifact_row_json ~source_plan ~source_draft
+            ~source_wire_program ~source_encoder_input ~source_raw_preview
+            ~source_raw_encoder ~contract ~candidate_map_lookup)
   in
   let ready_names = ready_circuit_names rows in
   let artifact_files = raw_artifact_file_rows rows in
@@ -461,7 +555,13 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
         Option.value (assoc "eligibleCircuits" raw_text) ~default:(`List []) );
       ("directRawArtifactCircuits", string_list_json ready_names);
       ( "skippedCircuits",
-        Option.value (assoc "skippedCircuits" raw_text) ~default:(`List []) );
+        `List
+          (List.map
+             (skipped_circuit_summary ~source_plan ~source_draft
+                ~source_wire_program ~source_encoder_input ~source_raw_preview
+                ~source_raw_encoder ~source_raw_text ~contract
+                ~candidate_map_lookup)
+             (assoc_list "skippedCircuits" raw_text)) );
       ("circuits", `List rows);
       ( "message",
         `String
