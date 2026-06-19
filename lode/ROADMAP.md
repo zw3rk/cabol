@@ -497,10 +497,13 @@ that runner, so test gates and external proof automation use the same
 manifest-backed target interface. `make test-blaster-smoke-strict-nix`
 is the preferred strict-smoke proof gate when using the flake-built Lean
 dependency closure: it builds `.#blaster-lean-deps` and
-`.#blaster-lean-toolchain`, then passes `BLASTER_NIX_DEPS` and the
-pinned `lake` path through the same strict smoke script. The dedicated
-Cardano CTF strict driver also delegates to that same manifest runner,
-supports
+`.#blaster-proof-tools`, then passes `BLASTER_NIX_DEPS`, the pinned
+`lake` path, and a store-backed proof-tool `PATH` through the same
+strict smoke script. `.#blaster-proof-tools` contains the matching
+Lean/Lake toolchain plus `z3`, `cvc5`, `git`, and GNU `timeout`; the
+`blaster-requirements` flake check rejects Z3 older than Blaster's
+required 4.15.2. The dedicated Cardano CTF strict driver also delegates
+to that same manifest runner, supports
 `BLASTER_CTF_WORKDIR=/path/to/workdir` for stable generated projects
 that can preserve Lake build state across focused reruns, and supports
 `BLASTER_CTF_KEEP_WORKDIR=1` to retain its otherwise-temporary workdir
@@ -510,7 +513,7 @@ so the workflow stays covered without requiring Lake.
 A 2026-06-19 focused run of
 `BLASTER_SMOKE_CASES=true-theorem BLASTER_LAKE_TIMEOUT_SECONDS=300
 make test-blaster-smoke-strict-nix` used the flake-built Lean
-dependency closure, generated the smoke project, and built
+dependency closure and proof tools, generated the smoke project, and built
 `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
 `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
 build reported `✅ Valid`.
@@ -2443,14 +2446,21 @@ dependencies.
   project. `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
-  `.#blaster-lean-deps` and `.#blaster-lean-toolchain`, then pass
-  `BLASTER_NIX_DEPS` and the pinned `lake` path to the same CTF driver.
+  `.#blaster-lean-deps` and `.#blaster-proof-tools`, then pass
+  `BLASTER_NIX_DEPS`, the pinned `lake` path, and the store-backed
+  solver/tool `PATH` to the same CTF driver.
   The default target list remains the full strict proof gate.
   A 2026-06-19 focused run of
   `BLASTER_CTF_CASES=ctf-02-vesting BLASTER_LAKE_TIMEOUT_SECONDS=300
   make test-blaster-ctf-obligations-nix` realized the Nix dependency
   closure, generated the CABOL Blaster project, and built both
   `CabolBlaster.Spec` and `CabolBlaster.Obligations`.
+  A subsequent 2026-06-19 full strict run of the same CTF vesting case
+  with `make test-blaster-ctf-nix` reached `CabolBlaster.Theorems`
+  using Z3 4.16.0 from `.#blaster-proof-tools`, then failed with
+  unsolved Blaster/Lean proof goals. Treat that as a proof-shape or
+  tactic-strength blocker, not an environment, source-lowering, or
+  dependency-cache blocker.
   A 2026-06-15 focused run of `ctf-01-sell-nft` with the default
   strict target list reached `CabolBlaster.Spec` and then timed out
   while preparing/proving the UPLC path at a 240-second Lake timeout.
