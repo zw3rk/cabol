@@ -50,6 +50,7 @@ let wire_opcode_of_draft_opcode = function
   | "draft.return-expression" -> "wire.return"
   | "draft.return-unit" -> "wire.return-unit"
   | "draft.reject" -> "wire.reject"
+  | "draft.display" -> "wire.display"
   | "draft.expr.reference" -> "wire.expr.reference"
   | "draft.expr.persistent-hash" -> "wire.expr.persistent-hash"
   | "draft.expr.map-lookup" -> "wire.expr.map-lookup"

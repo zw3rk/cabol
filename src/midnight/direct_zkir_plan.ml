@@ -57,8 +57,7 @@ let rec statement_reasons ledger_names witness_names = function
       @ Option.value
           (Option.map (expr_reasons ledger_names witness_names) returning)
           ~default:[]
-  | Display { message; _ } ->
-      "display-diagnostic" :: expr_reasons ledger_names witness_names message
+  | Display { message; _ } -> expr_reasons ledger_names witness_names message
   | Return { value; _ } -> expr_reasons ledger_names witness_names value
   | Reject _ -> []
   | ExitCircuit _ -> []
@@ -1284,9 +1283,7 @@ let rec operation_json ctx = function
             ("op", `String "display");
             ("message", expression_json ctx message);
             ("messageExpressionId", `String message_id);
-            ( "emitterSupport",
-              operation_emitter_support_json "display"
-                [ "display-diagnostic" ] );
+            ("emitterSupport", operation_emitter_support_json "display" []);
           ])
   | Reject { code; reason; _ } ->
       `Assoc
@@ -1401,7 +1398,9 @@ let value_flow_json lookup operation_table =
 let operation_emitter_status op =
   let fallback =
     match assoc_string "op" op with
-    | Some ("assign" | "if" | "return" | "return-unit" | "reject" as kind) ->
+    | Some
+        ( "assign" | "if" | "return" | "return-unit" | "reject" | "display" as
+        kind ) ->
         (kind, [])
     | Some kind -> (kind, [ "unsupported-operation" ])
     | None -> ("<missing>", [ "missing-operation-kind" ])

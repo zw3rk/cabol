@@ -182,8 +182,7 @@ let rec direct_ineligibility_reasons ledger_names witness_names = function
       @ Option.value
           (Option.map (expr_reasons ledger_names witness_names) returning)
           ~default:[]
-  | Display { message; _ } ->
-      "display-diagnostic" :: expr_reasons ledger_names witness_names message
+  | Display { message; _ } -> expr_reasons ledger_names witness_names message
   | Return { value; _ } -> expr_reasons ledger_names witness_names value
   | Reject _ -> []
   | ExitCircuit _ -> []

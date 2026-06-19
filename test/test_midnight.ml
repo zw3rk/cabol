@@ -3416,6 +3416,142 @@ END CONTRACT PURE-REJECT-DIRECT-ARTIFACT.
     {|"payloadSummary": "reject code=PURE-REJECT-001 reason=ZERO INPUT"|}
     artifact_map_content
 
+let test_midnight_direct_raw_artifact_covers_display_operation _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-DISPLAY-DIRECT-ARTIFACT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01  INPUTS.
+    05  INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT TRACE USING INPUT-VALUE.
+    DISPLAY INPUT-VALUE.
+    GOBACK RETURNING INPUT-VALUE.
+
+END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
+|}
+  in
+  let program =
+    parse_source ~filename:"pure_display_direct_artifact.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "pure display Compact circuit is marked pure"
+    "export pure circuit trace(input_value: Uint<64>): Uint<64> {" compact;
+  assert_contains "pure display Compact circuit keeps display comment"
+    "// DISPLAY INPUT-VALUE" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "display direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "trace" ]|} direct_plan;
+  assert_contains "display direct plan records display operation"
+    {|"op": "display"|} direct_plan;
+  assert_contains "display direct plan has no unsupported reasons"
+    {|"unsupportedReasons": []|} direct_plan;
+  assert_contains "display direct plan marks operations supported"
+    {|"allOperationsSupported": true|} direct_plan;
+  let direct_boundary =
+    Cabol_midnight.Direct_zkir_boundary.render ir
+  in
+  assert_contains "display direct boundary remains pure-ready"
+    {|"status": "pure-boundary-ready"|} direct_boundary;
+  assert_contains "display direct boundary records display diagnostic"
+    {|"displayDiagnostics": [|} direct_boundary;
+  assert_contains "display direct boundary records eligible circuit"
+    {|"directEligibleCircuits": [ "trace" ]|} direct_boundary;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "display direct draft records display opcode"
+    {|"opcode": "draft.display"|} direct_draft;
+  assert_contains "display direct draft records message expression"
+    {|"messageExpressionId": "expr-0001"|} direct_draft;
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "display direct wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
+  assert_contains "display direct wire program records display opcode"
+    {|"wireOpcode": "wire.display"|} direct_wire_program;
+  assert_contains "display direct wire program has no unsupported opcodes"
+    {|"unsupportedWireOpcodes": []|} direct_wire_program;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "display direct encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "display direct encoder input validates payloads"
+    {|"payloadsComplete": true|} direct_encoder_input;
+  assert_contains "display direct encoder input records message expression"
+    {|"messageExpressionId": "expr-0001"|} direct_encoder_input;
+  let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
+  assert_contains "display direct raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "display direct raw preview records display opcode"
+    {|"previewOpcode": "display"|} direct_raw_preview;
+  assert_contains "display direct raw preview summarizes display payload"
+    "display expr-0001 expr-inputs=[wire-0002]" direct_raw_preview;
+  let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
+  assert_contains "display direct raw encoder is ready"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
+  assert_contains "display direct raw encoder records display opcode"
+    {|"encoderOpcode": "encode.display"|} direct_raw_encoder;
+  assert_contains "display direct raw encoder validates payloads"
+    {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
+  let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
+  assert_contains "display direct raw text is ready"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
+  assert_contains "display direct raw text records display opcode"
+    "encode.display" direct_raw_text;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "display direct raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "display direct raw artifact validates source maps"
+    {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
+    direct_raw_artifact;
+  let artifact_files =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
+  in
+  let artifact_maps =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_map_files ir
+  in
+  let artifact_path, artifact_content =
+    match artifact_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one display raw artifact sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/raw-artifact/trace.zkir.experimental"
+    artifact_path;
+  assert_contains "display raw artifact sidecar carries display opcode"
+    "encode.display" artifact_content;
+  let _artifact_map_path, artifact_map_content =
+    match artifact_maps with
+    | [ (_circuit, path, content) ] ->
+        assert_equal
+          "direct-zkir/raw-artifact/trace.zkir.experimental.map.json"
+          path;
+        (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one display raw artifact map sidecar, got %d"
+             (List.length rows))
+  in
+  assert_contains "display raw artifact map records display payload"
+    {|"payloadSummary": "display expr-0001 expr-inputs=[wire-0002]"|}
+    artifact_map_content
+
 let test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings _ =
   let text = "line-one\nline-two\n" in
   let digest = Digest.string text |> Digest.to_hex in
@@ -15677,6 +15813,8 @@ let suite =
          >:: test_midnight_direct_raw_artifact_covers_branch_operation;
          "direct zkir raw artifact covers reject operation"
          >:: test_midnight_direct_raw_artifact_covers_reject_operation;
+         "direct zkir raw artifact covers display operation"
+         >:: test_midnight_direct_raw_artifact_covers_display_operation;
          "direct zkir raw artifact rejects incomplete line mappings"
          >:: test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings;
          "direct zkir raw artifact rejects malformed instruction mappings"

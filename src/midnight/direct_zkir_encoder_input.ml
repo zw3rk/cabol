@@ -49,6 +49,7 @@ let required_payload_fields = function
   | "wire.return" -> [ "expressionId"; "returnType" ]
   | "wire.return-unit" -> [ "returnType" ]
   | "wire.reject" -> [ "code"; "reason" ]
+  | "wire.display" -> [ "messageExpressionId" ]
   | "wire.expr.reference" -> [ "sourceValue"; "sourceValueWireId" ]
   | "wire.expr.persistent-hash" ->
       [
@@ -169,6 +170,7 @@ let supported_wire_opcode = function
   | "wire.return"
   | "wire.return-unit"
   | "wire.reject"
+  | "wire.display"
   | "wire.expr.reference"
   | "wire.expr.persistent-hash"
   | "wire.expr.map-lookup"

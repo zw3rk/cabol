@@ -579,8 +579,7 @@ types, a CABOL-owned `directZkirEligibility` analysis for the
 `rawEncoderArtifact`, `comparisonArtifact`, eligible/ineligible circuit
 lists, and reasons
 such as `ledger-state`, `witness-callback`, `disclosure-boundary`,
-`map-operation`, `display-diagnostic`, and `witness-storage`, a
-versioned `abi` object
+`map-operation`, and `witness-storage`, a versioned `abi` object
 for exported
 entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
@@ -752,13 +751,15 @@ structured `blockedPlan` instead of only a reason list: the blocked plan
 keeps the same values, expression table, operation table, value-flow
 edges, and `emitterReadiness` summary, but marks the circuit ineligible
 and records stable blocker reasons. Unsupported effect operations are
-represented explicitly as typed `host-call`, `map-insert`, `display`, or
-disclosure assignment rows with blocker reasons such as
-`witness-callback`, `map-operation`, `display-diagnostic`, and
-`disclosure-boundary`, so future raw-ZKIR work can target concrete
-missing operations rather than opaque skipped names. Pure
-`REJECT-TRANSACTION CODE` statements are represented as supported direct
-`reject` operations with code/reason payloads.
+represented explicitly as typed `host-call`, `map-insert`, or disclosure
+assignment rows with blocker reasons such as
+`witness-callback`, `map-operation`, and `disclosure-boundary`, so
+future raw-ZKIR work can target concrete missing operations rather than
+opaque skipped names. Pure `REJECT-TRANSACTION CODE` statements are
+represented as supported direct `reject` operations with code/reason
+payloads, and public `DISPLAY` statements are represented as supported
+direct `display` diagnostic/no-op operations with message-expression
+payloads.
 The plan sets
 `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
@@ -949,6 +950,8 @@ as `branch` rows with condition and child-operation payload metadata.
 Pure `REJECT-TRANSACTION CODE` statements run through the same path as
 `reject` rows, preserving structured code and reason payloads in
 encoder input, raw preview, raw text, and final raw-artifact maps.
+Public `DISPLAY` statements run through as `display` rows, preserving
+message-expression payloads while remaining circuit no-ops.
 The same direct artifact path covers pure `EXIT-CIRCUIT` / bare
 `GOBACK` unit returns through `return-unit` draft, wire, encoder,
 raw-text, and final experimental raw-artifact rows, including source

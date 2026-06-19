@@ -1719,8 +1719,8 @@ derived from Midnight IR. Version 1 is an analysis-only gate for the
 gives per-circuit
 ineligibility reasons such as
 `ledger-state`, `witness-callback`, `disclosure-boundary`,
-`map-operation`, `display-diagnostic`, and `witness-storage`. A circuit
-with no reasons is a candidate for the
+`map-operation`, and `witness-storage`. A circuit with no reasons is a
+candidate for the
 later raw-ZKIR comparison spike; it is not yet emitted as raw ZKIR by
 CABOL. The privacy bulletin board is ineligible because it touches
 ledger state, uses a witness callback, and discloses values. Its
@@ -1876,13 +1876,13 @@ include `blockedDraftAvailable` and a `blockedDraft` generated from the
 plan's `blockedPlan`. A blocked draft has `draftReady: false` and keeps
 the same expression instructions, operation instructions, and wire table
 shape as a ready draft. Supported pure rejection assertions use
-`draft.reject` with code/reason payloads. Unsupported operations use
+`draft.reject` with code/reason payloads, and public diagnostics use
+`draft.display` with message-expression payloads. Unsupported operations use
 explicit draft opcodes such as `draft.unsupported.host-call`,
-`draft.unsupported.map-insert`, and `draft.unsupported.display`;
-disclosure assignments keep the assignment opcode but remain blocked
-through their `emitterReadiness` reasons. This lets the future raw
-emitter see the exact missing operation families without changing
-eligibility.
+`draft.unsupported.map-insert`; disclosure assignments keep the
+assignment opcode but remain blocked through their `emitterReadiness`
+reasons. This lets the future raw emitter see the exact missing
+operation families without changing eligibility.
 
 `contract.direct-zkir-wire-program.json` is the fourth
 direct-ZKIR-owned artifact. It is an internal wire-program view derived
