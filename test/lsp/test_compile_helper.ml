@@ -101,6 +101,7 @@ let midnight_preview_compiles _ =
         direct_zkir_encoder_input;
         direct_zkir_raw_preview;
         direct_zkir_raw_preview_maps;
+        direct_zkir_raw_preview_programs;
         direct_zkir_comparison;
         diagnostics;
         diagnostics_json;
@@ -120,6 +121,8 @@ let midnight_preview_compiles _ =
       (String.length direct_zkir_raw_preview > 0);
     assert_equal ~msg:"ledger preview should not return map sidecars" []
       direct_zkir_raw_preview_maps;
+    assert_equal ~msg:"ledger preview should not return program sidecars" []
+      direct_zkir_raw_preview_programs;
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
@@ -231,6 +234,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
         direct_zkir_encoder_input;
         direct_zkir_raw_preview;
         direct_zkir_raw_preview_maps;
+        direct_zkir_raw_preview_programs;
         direct_zkir_comparison;
         diagnostics;
         _;
@@ -436,6 +440,10 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_raw_preview {|"rawPreviewMapFiles": [|}
       && contains direct_zkir_raw_preview
            {|"direct-zkir/raw-preview/commit.zkir.preview.map.json"|});
+    assert_bool "raw preview records program sidecar file list"
+      (contains direct_zkir_raw_preview {|"rawPreviewProgramFiles": [|}
+      && contains direct_zkir_raw_preview
+           {|"direct-zkir/raw-preview/commit.zkir.preview.program.json"|});
     let raw_preview_map_path, raw_preview_map_content =
       match direct_zkir_raw_preview_maps with
       | [ row ] -> row
@@ -460,6 +468,27 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "raw-preview map content records payload summaries"
       (contains raw_preview_map_content
          {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|});
+    let raw_preview_program_path, raw_preview_program_content =
+      match direct_zkir_raw_preview_programs with
+      | [ row ] -> row
+      | rows ->
+          assert_failure
+            (Printf.sprintf "expected one raw-preview program sidecar, got %d"
+               (List.length rows))
+    in
+    assert_equal
+      "direct-zkir/raw-preview/commit.zkir.preview.program.json"
+      raw_preview_program_path;
+    assert_bool "raw-preview program content has expected format"
+      (contains raw_preview_program_content
+         {|"format": "cabol-direct-zkir-raw-preview-program"|});
+    assert_bool "raw-preview program content records structured program"
+      (contains raw_preview_program_content {|"rawPreviewProgram": [|});
+    assert_bool "raw-preview program content records hash preview opcode"
+      (contains raw_preview_program_content
+         {|"previewOpcode": "expr.persistent-hash"|});
+    assert_bool "raw-preview program content carries encoder payload"
+      (contains raw_preview_program_content {|"encoderPayload": {|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview records structured program count"
@@ -526,6 +555,10 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"rawPreviewMapFiles": [|}
       && contains direct_zkir_comparison
            {|"direct-zkir/raw-preview/commit.zkir.preview.map.json"|});
+    assert_bool "direct comparison lists raw preview program sidecar path"
+      (contains direct_zkir_comparison {|"rawPreviewProgramFiles": [|}
+      && contains direct_zkir_comparison
+           {|"direct-zkir/raw-preview/commit.zkir.preview.program.json"|});
     assert_bool "direct comparison records wire program readiness"
       (contains direct_zkir_comparison {|"wireProgramReady": true|});
     assert_bool "direct comparison carries direct wire program"
@@ -555,6 +588,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"directRawPreviewSidecar": {|});
     assert_bool "direct comparison carries raw preview map sidecar status"
       (contains direct_zkir_comparison {|"directRawPreviewMapSidecar": {|});
+    assert_bool "direct comparison carries raw preview program sidecar status"
+      (contains direct_zkir_comparison
+         {|"directRawPreviewProgramSidecar": {|});
     assert_bool "LSP comparison does not claim sidecar file exists"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview"|}
@@ -562,6 +598,10 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "LSP comparison does not claim map sidecar file exists"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview.map.json"|}
+      && contains direct_zkir_comparison {|"present": false|});
+    assert_bool "LSP comparison does not claim program sidecar file exists"
+      (contains direct_zkir_comparison
+         {|"path": "direct-zkir/raw-preview/commit.zkir.preview.program.json"|}
       && contains direct_zkir_comparison {|"present": false|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});

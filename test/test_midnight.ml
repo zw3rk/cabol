@@ -696,6 +696,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "manifest records raw preview map sidecar status path"
     {|"path": "direct-zkir/raw-preview/commit.zkir.preview.map.json"|}
     manifest;
+  assert_contains "manifest records raw preview program sidecar status path"
+    {|"path": "direct-zkir/raw-preview/commit.zkir.preview.program.json"|}
+    manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
   let direct_plan =
@@ -1012,6 +1015,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw preview records map sidecar path"
     {|"rawPreviewMapPath": "direct-zkir/raw-preview/commit.zkir.preview.map.json"|}
     direct_raw_preview;
+  assert_contains "direct raw preview records program sidecar path"
+    {|"rawPreviewProgramPath": "direct-zkir/raw-preview/commit.zkir.preview.program.json"|}
+    direct_raw_preview;
   assert_contains "direct raw preview lists sidecar file"
     {|"rawPreviewFiles": [ "direct-zkir/raw-preview/commit.zkir.preview" ]|}
     direct_raw_preview;
@@ -1019,6 +1025,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawPreviewMapFiles": [|} direct_raw_preview;
   assert_contains "direct raw preview lists map sidecar path"
     {|"direct-zkir/raw-preview/commit.zkir.preview.map.json"|}
+    direct_raw_preview;
+  assert_contains "direct raw preview lists program sidecar file"
+    {|"rawPreviewProgramFiles": [|} direct_raw_preview;
+  assert_contains "direct raw preview lists program sidecar path"
+    {|"direct-zkir/raw-preview/commit.zkir.preview.program.json"|}
     direct_raw_preview;
   assert_contains "direct raw preview validation is present"
     {|"rawPreviewValidation": {|} direct_raw_preview;
@@ -1122,6 +1133,24 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     raw_preview_map_text;
   assert_contains_content_digest "manifest records raw preview map digest"
     raw_preview_map_text manifest;
+  let raw_preview_program_sidecar =
+    Filename.concat dir
+      "direct-zkir/raw-preview/commit.zkir.preview.program.json"
+  in
+  assert_bool "direct raw preview program sidecar exists"
+    (Sys.file_exists raw_preview_program_sidecar);
+  let raw_preview_program_text = read_file raw_preview_program_sidecar in
+  assert_contains "direct raw preview program has format"
+    {|"format": "cabol-direct-zkir-raw-preview-program"|}
+    raw_preview_program_text;
+  assert_contains "direct raw preview program records structured program"
+    {|"rawPreviewProgram": [|} raw_preview_program_text;
+  assert_contains "direct raw preview program records hash preview opcode"
+    {|"previewOpcode": "expr.persistent-hash"|} raw_preview_program_text;
+  assert_contains "direct raw preview program carries encoder payload"
+    {|"encoderPayload": {|} raw_preview_program_text;
+  assert_contains_content_digest "manifest records raw preview program digest"
+    raw_preview_program_text manifest;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -1149,6 +1178,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawPreviewMapFiles": [|} direct_comparison;
   assert_contains "direct comparison lists raw preview map sidecar path"
     {|"direct-zkir/raw-preview/commit.zkir.preview.map.json"|}
+    direct_comparison;
+  assert_contains "direct comparison lists raw preview program sidecar"
+    {|"rawPreviewProgramFiles": [|} direct_comparison;
+  assert_contains "direct comparison lists raw preview program sidecar path"
+    {|"direct-zkir/raw-preview/commit.zkir.preview.program.json"|}
     direct_comparison;
   assert_contains "direct comparison carries direct wire program"
     {|"directWireProgram": {|} direct_comparison;
@@ -1185,6 +1219,14 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains_content_digest
     "direct comparison records raw preview map sidecar digest"
     raw_preview_map_text direct_comparison;
+  assert_contains "direct comparison carries raw preview program sidecar status"
+    {|"directRawPreviewProgramSidecar": {|} direct_comparison;
+  assert_contains "direct comparison records raw preview program sidecar path"
+    {|"path": "direct-zkir/raw-preview/commit.zkir.preview.program.json"|}
+    direct_comparison;
+  assert_contains_content_digest
+    "direct comparison records raw preview program sidecar digest"
+    raw_preview_program_text direct_comparison;
   assert_contains "direct comparison records missing runtime state"
     {|"comparisonState": "waiting-for-managed-runtime-reference"|}
     direct_comparison;

@@ -33,6 +33,9 @@ let raw_preview_path compact_name =
 
 let raw_preview_map_path compact_name = raw_preview_path compact_name ^ ".map.json"
 
+let raw_preview_program_path compact_name =
+  raw_preview_path compact_name ^ ".program.json"
+
 let line_count text =
   if text = "" then 0
   else
@@ -426,6 +429,35 @@ let circuit_preview_map_json ~source_plan ~source_draft ~source_wire_program
       ("lineMappings", `List line_mappings);
     ]
 
+let circuit_preview_program_json ~source_plan ~source_draft ~source_wire_program
+    ~source_encoder_input contract circuit =
+  let compact_name =
+    Option.value (assoc_string "compactName" circuit) ~default:"<anonymous>"
+  in
+  let wires = assoc_list "wires" circuit in
+  let instructions = assoc_list "instructions" circuit in
+  let program_rows = raw_preview_program_rows wires instructions in
+  `Assoc
+    [
+      ("format", `String "cabol-direct-zkir-raw-preview-program");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("artifactKind", `String "cabol-experimental-raw-zkir-preview-program");
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("contract", `String contract);
+      ("circuit", `String compact_name);
+      ("rawPreviewPath", `String (raw_preview_path compact_name));
+      ("rawPreviewMapPath", `String (raw_preview_map_path compact_name));
+      ("rawPreviewProgramPath", `String (raw_preview_program_path compact_name));
+      ("sourcePlan", `String source_plan);
+      ("sourceDraft", `String source_draft);
+      ("sourceWireProgram", `String source_wire_program);
+      ("sourceEncoderInput", `String source_encoder_input);
+      ("instructionCount", `Int (List.length program_rows));
+      ("rawPreviewProgram", `List program_rows);
+    ]
+
 let circuit_preview_json contract circuit =
   let ready = ready_for_raw_encoder circuit in
   let compact_name = assoc_string "compactName" circuit in
@@ -449,6 +481,10 @@ let circuit_preview_json contract circuit =
        ( "rawPreviewMapPath",
          match (ready, compact_name) with
          | true, Some name -> `String (raw_preview_map_path name)
+         | _ -> `Null );
+       ( "rawPreviewProgramPath",
+         match (ready, compact_name) with
+         | true, Some name -> `String (raw_preview_program_path name)
          | _ -> `Null );
        ("rawPreviewNonEmpty", `Bool (preview_text <> ""));
        ("rawPreviewByteLength", `Int (byte_length preview_text));
@@ -565,6 +601,34 @@ let preview_map_file_rows ~source_plan ~source_draft ~source_wire_program
                    |> Midnight_ir.pp_json
                  in
                  Some (compact_name, map_path, content)
+         | None -> None)
+         | None -> None)
+
+let preview_program_file_rows ~source_plan ~source_draft ~source_wire_program
+    ~source_encoder_input contract circuit_rows preview_rows =
+  let ready_by_name = Hashtbl.create 16 in
+  preview_rows
+  |> List.iter (fun row ->
+         match
+           ( preview_row_ready row,
+             assoc_string "compactName" row,
+             assoc_string "rawPreviewProgramPath" row )
+         with
+         | true, Some compact_name, Some program_path ->
+             Hashtbl.replace ready_by_name compact_name program_path
+         | _ -> ());
+  circuit_rows
+  |> List.filter_map (fun circuit ->
+         match assoc_string "compactName" circuit with
+         | Some compact_name -> (
+             match Hashtbl.find_opt ready_by_name compact_name with
+             | Some program_path ->
+                 let content =
+                   circuit_preview_program_json ~source_plan ~source_draft
+                     ~source_wire_program ~source_encoder_input contract circuit
+                   |> Midnight_ir.pp_json
+                 in
+                 Some (compact_name, program_path, content)
              | None -> None)
          | None -> None)
 
@@ -587,6 +651,10 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     preview_map_file_rows ~source_plan ~source_draft ~source_wire_program
       ~source_encoder_input contract circuit_rows preview_rows
   in
+  let preview_program_files =
+    preview_program_file_rows ~source_plan ~source_draft ~source_wire_program
+      ~source_encoder_input contract circuit_rows preview_rows
+  in
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-raw-preview");
@@ -602,6 +670,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("rawPreviewFiles", `List (List.map preview_file_json preview_files));
       ( "rawPreviewMapFiles",
         `List (List.map preview_file_json preview_map_files) );
+      ( "rawPreviewProgramFiles",
+        `List (List.map preview_file_json preview_program_files) );
       ("sourcePlan", `String source_plan);
       ("sourceDraft", `String source_draft);
       ("sourceWireProgram", `String source_wire_program);
@@ -640,6 +710,22 @@ let preview_map_files ?(source_plan = "contract.direct-zkir-plan.json")
   in
   let preview_rows = List.map (circuit_preview_json contract) circuit_rows in
   preview_map_file_rows ~source_plan ~source_draft ~source_wire_program
+    ~source_encoder_input contract circuit_rows preview_rows
+
+let preview_program_files ?(source_plan = "contract.direct-zkir-plan.json")
+    ?(source_draft = "contract.direct-zkir-draft.json")
+    ?(source_wire_program = "contract.direct-zkir-wire-program.json")
+    ?(source_encoder_input = "contract.direct-zkir-encoder-input.json") ir =
+  let encoder_input =
+    Direct_zkir_encoder_input.to_yojson ~source_plan ~source_draft
+      ~source_wire_program ir
+  in
+  let circuit_rows = assoc_list "circuits" encoder_input in
+  let contract =
+    Option.value (assoc_string "contract" encoder_input) ~default:"<unknown>"
+  in
+  let preview_rows = List.map (circuit_preview_json contract) circuit_rows in
+  preview_program_file_rows ~source_plan ~source_draft ~source_wire_program
     ~source_encoder_input contract circuit_rows preview_rows
 
 let render ?source_plan ?source_draft ?source_wire_program

@@ -244,6 +244,7 @@ let direct_zkir_artifact_statuses_json ~output_dir =
 
 let direct_zkir_raw_preview_file_statuses_json ~output_dir ir =
   let preview_maps = Direct_zkir_raw_preview.preview_map_files ir in
+  let preview_programs = Direct_zkir_raw_preview.preview_program_files ir in
   `List
     (Direct_zkir_raw_preview.preview_files ir
     |> List.map (fun (circuit, path, _content) ->
@@ -255,11 +256,20 @@ let direct_zkir_raw_preview_file_statuses_json ~output_dir ir =
                     artifact_status_json ~output_dir map_path)
              |> Option.value ~default:`Null
            in
+           let program_status =
+             preview_programs
+             |> List.find_opt (fun (program_circuit, _path, _content) ->
+                    String.equal circuit program_circuit)
+             |> Option.map (fun (_circuit, program_path, _content) ->
+                    artifact_status_json ~output_dir program_path)
+             |> Option.value ~default:`Null
+           in
            `Assoc
              [
                ("circuit", `String circuit);
                ("preview", artifact_status_json ~output_dir path);
                ("map", map_status);
+               ("program", program_status);
              ]))
 
 let proof_artifact_status_json ~output_dir circuit_name =
@@ -1097,6 +1107,9 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
   Direct_zkir_raw_preview.preview_map_files ir
+  |> List.iter (fun (_circuit, path, content) ->
+         write_file (Filename.concat output_dir path) content);
+  Direct_zkir_raw_preview.preview_program_files ir
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
   let proof_circuits = proof_circuits ir in

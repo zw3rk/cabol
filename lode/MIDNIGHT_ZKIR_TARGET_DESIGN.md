@@ -1498,6 +1498,7 @@ out/
     raw-preview/
       <circuit>.zkir.preview
       <circuit>.zkir.preview.map.json
+      <circuit>.zkir.preview.program.json
   keys/
   zkir/
 ```
@@ -1512,8 +1513,8 @@ directory.
 The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
 created by the Compact toolchain when available. The `direct-zkir/`
 directory is CABOL-owned and currently contains experimental raw-preview
-text sidecars plus JSON line-map sidecars for encoder-ready pure
-circuits. If the Compact
+text sidecars, JSON line-map sidecars, and structured program sidecars
+for encoder-ready pure circuits. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
 Midnight IR, generated Compact source, the direct-ZKIR lowering plan,
 the direct-ZKIR draft instruction artifact, the direct-ZKIR wire-program
@@ -1641,9 +1642,10 @@ are reproducibility metadata; they do not make the current
 For circuits that emit raw-preview text, the manifest also records
 `generatedArtifacts.directZkir` entries under
 `direct-zkir/raw-preview/` and a `directZkirRawPreviewFileStatus` row per
-sidecar. Those rows include both the preview text sidecar and its line-map
-sidecar, using the same presence, size, non-empty, digest, and
-digest-algorithm fields as other artifact-status entries.
+sidecar. Those rows include the preview text sidecar, its line-map
+sidecar, and its structured program sidecar, using the same presence,
+size, non-empty, digest, and digest-algorithm fields as other
+artifact-status entries.
 
 `contract.direct-zkir-plan.json` is the first direct-ZKIR-owned
 artifact. It is deliberately named a plan, not `.zkir`: it is a
@@ -1830,11 +1832,13 @@ that same encoder-input payload, for example persistent-hash argument
 wires and output wire, assignment target/type, and return type/expression
 metadata. Its top-level `rawPreviewFiles` array lists the preview text
 sidecar paths written for ready circuits. Ready circuits also carry
-`rawPreviewMapPath`, and the
-top-level `rawPreviewMapFiles` array lists JSON line-map sidecars. Each
-line-map sidecar records the preview path, source direct-artifact names,
-line count, and line mappings for headers, wire rows, instruction rows,
-and any payload summary rendered for that instruction.
+`rawPreviewMapPath`, `rawPreviewProgramPath`, and top-level
+`rawPreviewMapFiles` / `rawPreviewProgramFiles` arrays. Each line-map
+sidecar records the preview path, source direct-artifact names, line
+count, and line mappings for headers, wire rows, instruction rows, and
+any payload summary rendered for that instruction. Each program sidecar
+contains the standalone structured `rawPreviewProgram` stream for that
+circuit.
 `rawPreviewValidation` records whether the preview output is ready for
 comparison, how many circuits were validated, how many emitted preview
 text, how many were blocked, and whether emitted preview text is
@@ -1924,7 +1928,8 @@ CABOL-owned direct-ZKIR plan JSON, the CABOL-owned direct-ZKIR draft
 instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON, the
 CABOL-owned direct-ZKIR encoder-input JSON, the CABOL-owned direct-ZKIR
 raw-preview JSON, in-memory raw-preview map sidecars as path/content
-pairs, the CABOL-owned direct-ZKIR comparison JSON, and diagnostics without
+pairs plus in-memory raw-preview program sidecars as path/content pairs,
+the CABOL-owned direct-ZKIR comparison JSON, and diagnostics without
 invoking Compact and without writing `zkir/` or `keys/` artifacts. The
 direct plan, draft, wire program, encoder input, raw preview, raw-preview
 maps, and comparison returned by the LSP are the same JSON shapes as
@@ -1932,7 +1937,8 @@ maps, and comparison returned by the LSP are the same JSON shapes as
 `contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-encoder-input.json`, and
 `contract.direct-zkir-raw-preview.json`, the
-`direct-zkir/raw-preview/*.zkir.preview.map.json` sidecars, and
+`direct-zkir/raw-preview/*.zkir.preview.map.json` and
+`direct-zkir/raw-preview/*.zkir.preview.program.json` sidecars, and
 `contract.direct-zkir-comparison.json`; they still record
 `rawZkirEmitted: false` and must not be treated as official `.zkir`
 artifacts. The raw-preview payload emits deterministic preview text only
