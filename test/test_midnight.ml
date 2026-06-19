@@ -1560,6 +1560,71 @@ END CONTRACT ADD-SUBTRACT-THEN-DISCLOSE.
   assert_contains "disclosure uses subtract result"
     "current_count = disclose(next_count__2);" compact
 
+let test_midnight_arithmetic_size_error_handlers_are_diagnostic _ =
+  let cases =
+    [
+      ( "compute_size_error.cabol",
+        "COMPUTE NEXT-COUNT = CURRENT-COUNT + DELTA\n\
+        \    ON SIZE ERROR\n\
+        \        MOVE 0 TO NEXT-COUNT\n\
+        \    END-COMPUTE." );
+      ( "add_size_error.cabol",
+        "ADD DELTA TO NEXT-COUNT\n\
+        \    ON SIZE ERROR\n\
+        \        MOVE 0 TO NEXT-COUNT\n\
+        \    END-ADD." );
+      ( "subtract_size_error.cabol",
+        "SUBTRACT DELTA FROM NEXT-COUNT\n\
+        \    NOT ON SIZE ERROR\n\
+        \        MOVE NEXT-COUNT TO CURRENT-COUNT WITH DISCLOSURE\n\
+        \    END-SUBTRACT." );
+    ]
+  in
+  List.iter
+    (fun (filename, arithmetic_stmt) ->
+      let source =
+        Printf.sprintf
+          {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ARITHMETIC-SIZE-HANDLER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NEXT-COUNT PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 COUNTER-STATE.
+    05 CURRENT-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 COUNTER-INPUTS.
+    05 DELTA PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT BUMP USING DELTA.
+    %s
+    EXIT-CIRCUIT.
+
+END CONTRACT ARITHMETIC-SIZE-HANDLER.
+|}
+          arithmetic_stmt
+      in
+      let program = parse_source ~filename source in
+      let ir = Cabol_midnight.Midnight_ir.lower_program program in
+      assert_has_diagnostic "MIDNIGHT-ARITH-001" ir.diagnostics;
+      assert_bool
+        (filename ^ " should not use generic lowerer unsupported")
+        (not
+           (List.exists
+              (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) ->
+                diag.code = "MIDNIGHT-LOWER-UNSUPPORTED")
+              ir.diagnostics)))
+    cases
+
 let test_midnight_add_to_ledger_requires_disclosure _ =
   let source =
     {|
@@ -11430,6 +11495,8 @@ let suite =
          >:: test_midnight_repeated_local_assignment_uses_ssa_bindings;
          "add subtract then disclose lowers"
          >:: test_midnight_add_subtract_then_disclose_lowers;
+         "arithmetic size error handlers are diagnostic"
+         >:: test_midnight_arithmetic_size_error_handlers_are_diagnostic;
          "add to ledger requires disclosure"
          >:: test_midnight_add_to_ledger_requires_disclosure;
          "set then disclose lowers"

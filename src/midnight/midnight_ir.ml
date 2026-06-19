@@ -816,9 +816,11 @@ let expression_of_condition declarations conditions cond =
 
 let diagnostic severity loc code message = { severity; code; message; loc }
 
-let unsupported loc construct =
-  diagnostic Error loc "MIDNIGHT-LOWER-UNSUPPORTED"
-    (Printf.sprintf "MIDNIGHT-ZKIR-V1 backend does not yet lower %s." construct)
+let arithmetic_size_handler_diagnostic loc construct =
+  diagnostic Error loc "MIDNIGHT-ARITH-001"
+    (Printf.sprintf
+       "%s SIZE ERROR / NOT ON SIZE ERROR handlers are not supported under MIDNIGHT-ZKIR-V1. Use explicit checked conditions with REJECT-TRANSACTION CODE or a handler-free arithmetic statement."
+       construct)
 
 let map_iteration_diagnostic loc map_name =
   diagnostic Error loc "MIDNIGHT-MAP-004"
@@ -10426,11 +10428,7 @@ let lower_inspect_replacing env declarations loc target replacing search replace
 let handler_diagnostics loc construct on_size_error not_on_size_error =
   match (on_size_error, not_on_size_error) with
   | None, None -> []
-  | _ ->
-      [
-        unsupported loc
-          (construct ^ " SIZE ERROR / NOT ON SIZE ERROR handlers");
-      ]
+  | _ -> [ arithmetic_size_handler_diagnostic loc construct ]
 
 let lower_compute_assignment env declarations loc
     (expr : arithmetic_expr node) target_name =

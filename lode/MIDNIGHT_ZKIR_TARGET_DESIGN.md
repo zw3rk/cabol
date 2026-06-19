@@ -1231,6 +1231,11 @@ The IR validation pass must reject:
   fixed-width subset. Supported cases lower with explicit local
   assertions; unsupported cases remain diagnostics rather than
   truncating, padding, or guessing.
+- `COMPUTE`, `ADD`, or `SUBTRACT` `ON SIZE ERROR` /
+  `NOT ON SIZE ERROR` handler clauses under `MIDNIGHT-ZKIR-V1`; use
+  handler-free arithmetic plus explicit conditions and
+  `REJECT-TRANSACTION CODE`. The diagnostic code is
+  `MIDNIGHT-ARITH-001`.
 
 ## Artifacts
 

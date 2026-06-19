@@ -523,6 +523,12 @@ Invalid generators should deliberately produce:
   `OCTET-VECTOR LENGTH N` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`;
 - misspelled sugar such as `OCTET-ECTOR LENGTH N`, which may receive a
   parser suggestion but must not be accepted as another alias;
+- `COMPUTE`, `ADD`, or `SUBTRACT` statements with `ON SIZE ERROR` or
+  `NOT ON SIZE ERROR` clauses under `MIDNIGHT-ZKIR-V1`, which should
+  report `MIDNIGHT-ARITH-001`; positive Midnight arithmetic generators
+  should emit handler-free arithmetic plus explicit `IF` /
+  `REJECT-TRANSACTION CODE` checks when they need checked failure
+  behavior;
 - `STRING` width mismatches, non-byte sources, direct ledger targets,
   unknown-width delimiter scans, runtime delimiter combinations that
   cannot exactly fill the target when no `STRING POINTER` is present,
