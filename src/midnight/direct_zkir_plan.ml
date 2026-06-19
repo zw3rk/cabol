@@ -563,6 +563,15 @@ let assoc_string name = function
       match List.assoc_opt name fields with Some (`String value) -> Some value | _ -> None)
   | _ -> None
 
+let assoc_string_list name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with
+      | Some (`List values) ->
+          values
+          |> List.filter_map (function `String value -> Some value | _ -> None)
+      | _ -> [])
+  | _ -> []
+
 let rec operation_order_json op =
   let current = match assoc_string "id" op with None -> [] | Some id -> [ id ] in
   let nested name =
@@ -729,24 +738,63 @@ let value_table_json ir (circuit : circuit) =
   unique_declarations_by_compact (circuit.public_args @ ir.declarations)
   |> List.map (value_json ir public_names)
 
+let build_value_lookup values =
+  let lookup = Hashtbl.create 32 in
+  values
+  |> List.iter (fun value ->
+         match assoc_string "compactName" value with
+         | Some name -> Hashtbl.replace lookup name value
+         | None -> ());
+  lookup
+
+let value_ref_json lookup name =
+  match Hashtbl.find_opt lookup name with
+  | Some value -> value
+  | None ->
+      `Assoc
+        [
+          ("compactName", `String name);
+          ("known", `Bool false);
+        ]
+
+let operation_value_flow_entry_json lookup op =
+  let operation_id =
+    match assoc_string "id" op with Some id -> id | None -> "<unknown>"
+  in
+  let reads = assoc_string_list "valueReads" op in
+  let writes = assoc_string_list "valueWrites" op in
+  `Assoc
+    [
+      ("operationId", `String operation_id);
+      ("reads", `List (List.map (value_ref_json lookup) reads));
+      ("writes", `List (List.map (value_ref_json lookup) writes));
+    ]
+
+let value_flow_json lookup operation_table =
+  operation_table |> List.map (operation_value_flow_entry_json lookup)
+
 let eligible_circuit_plan_json ir (circuit : circuit) =
   let known_names = known_value_names ir circuit in
   let ctx = expression_context ir known_names in
   let operations = List.map (operation_json ctx) circuit.body in
   let expression_rows = expression_rows ctx in
   let expressions = expression_table_json expression_rows ctx in
+  let values = value_table_json ir circuit in
+  let operation_table = operation_table_json operations in
+  let value_lookup = build_value_lookup values in
   `Assoc
     [
       ("sourceName", `String circuit.source_name);
       ("compactName", `String circuit.compact_name);
       ("returnType", `String circuit.return_type);
-      ("values", `List (value_table_json ir circuit));
+      ("values", `List values);
       ("publicInputs", `List (List.map declaration_ref_json circuit.public_args));
       ("constants", `List (working_constants_json ir));
       ("expressionOrder", expression_order_json expression_rows);
       ("expressions", `List expressions);
       ("operationOrder", operation_id_list_json operations);
-      ("operationTable", `List (operation_table_json operations));
+      ("operationTable", `List operation_table);
+      ("valueFlow", `List (value_flow_json value_lookup operation_table));
       ("operations", `List operations);
     ]
 

@@ -630,7 +630,9 @@ public-input / constant / working roles, storage, Compact types, and
 constant payloads, assignment/return operations with stable operation
 IDs, flattened `operationOrder`, a flat `operationTable`, branch child
 IDs for `if` operations, expression-ID reads, explicit value read/write
-edges, expression dependencies, a per-circuit expression order, a
+edges, a typed `valueFlow` table keyed by operation ID with
+role/storage/type/constant metadata for value reads and writes,
+expression dependencies, a per-circuit expression order, a
 complete expression table with stable expression IDs and explicit
 child-expression IDs, structured expression nodes for references,
 literals, and `persistent-hash`, top-level `binary-op` nodes for

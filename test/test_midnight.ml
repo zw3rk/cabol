@@ -499,6 +499,21 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"valueReads": [ "domain_separator", "passing_secret" ]|} direct_plan;
   assert_contains "direct plan records assign value write edge"
     {|"valueWrites": [ "derived_key" ]|} direct_plan;
+  assert_contains "direct plan records typed value flow"
+    {|"valueFlow": [|} direct_plan;
+  assert_contains "direct plan records typed value flow operation id"
+    {|"operationId": "op-0001"|} direct_plan;
+  assert_contains "direct plan records typed value flow reads"
+    {|"valueFlow": [
+        {
+          "operationId": "op-0001",
+          "reads": [|} direct_plan;
+  assert_contains "direct plan records typed value flow writes"
+    {|"writes": [
+            {
+              "sourceName": "DERIVED-KEY"|} direct_plan;
+  assert_not_contains "direct plan resolves all typed value refs"
+    {|"known": false|} direct_plan;
   assert_contains "direct plan records expression table"
     {|"expressions": [|} direct_plan;
   assert_contains "direct plan records expression order"

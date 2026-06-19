@@ -521,11 +521,12 @@ Every failing property should print enough information to reproduce it:
   `contract.direct-zkir-plan.json` operation graph with stable
   operation IDs, flattened `operationOrder`, flat `operationTable`,
   branch child IDs for `if` operations, expression-read edges, explicit
-  value read/write edges, the per-circuit value table with
-  roles/storage/types/constant payloads, stable expression IDs,
-  `expressionOrder`, child-expression IDs, the expression table,
-  structured expression nodes including arithmetic/comparison
-  `binary-op` nodes, and generated `zkir/` and `keys/` file lists.
+  value read/write edges, typed `valueFlow` entries keyed by operation
+  ID, the per-circuit value table with roles/storage/types/constant
+  payloads, stable expression IDs, `expressionOrder`,
+  child-expression IDs, the expression table, structured expression
+  nodes including arithmetic/comparison `binary-op` nodes, and generated
+  `zkir/` and `keys/` file lists.
 
 Environment controls:
 
