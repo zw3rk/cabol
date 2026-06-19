@@ -233,6 +233,10 @@ different program than the author wrote.
 The early bulletin-board sketch intentionally mixed several possible
 spellings. The v1 compiler should treat those as resolved language
 decisions, not as aliases to be normalized opportunistically.
+This checklist is normative for parser work, compiler diagnostics,
+examples, property generators, shrinkers, and replay fixtures: a source
+form listed as rejected below may appear only in an invalid-profile test
+whose expected result is the corresponding diagnostic.
 
 Accepted positive source:
 
@@ -319,6 +323,15 @@ normalize to a checked disclosure move. It does not mean
 and it does not mean `DISCLOSE target FROM source` is a tolerated
 legacy spelling. Those older forms are negative-test inputs with
 actionable fix-it diagnostics.
+
+The same boundary applies to type sugar. Desugaring is a source
+canonicalization step, not a semantic coercion step. `OCTET-VECTOR
+LENGTH N` canonicalizes to `PIC X(N) USAGE IS OCTET-VECTOR`;
+`ZK-FIELD-ELEMENT` canonicalizes to `PIC 9(78) USAGE IS
+COMPUTATIONAL-X`. No compiler pass, generator, or shrinker may repair a
+type mismatch by changing a byte vector into a scalar field element
+unless the source contains an explicit conversion intrinsic with defined
+range-checking behavior.
 
 Conformance diagnostics should also distinguish typo recovery from
 language compatibility. `OCTET-ECTOR LENGTH 32` may receive a fuzzy

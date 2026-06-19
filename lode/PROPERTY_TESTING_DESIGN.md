@@ -51,6 +51,10 @@ change generated UPLC, Compact, ZKIR, keys, or on-chain semantics.
 The property framework must use the same source language as the normal
 compiler. It does not get alternate spellings for deterministic hashes,
 disclosure, or ZK-oriented storage types.
+This is a conformance requirement, not merely a pretty-printing
+preference: the typed generator, source printer, shrinker, replay
+harness, and oracle all need to preserve the same syntactic category and
+failure phase that the compiler would see from hand-written CABOL.
 
 Valid generated Midnight sources use these forms:
 
@@ -124,6 +128,13 @@ case must still contain `CALL "PERSISTENT-HASH"`. If the failure is
 about an oversized entry-point argument, the shrunk payload must still
 be wider than the declared field. Repairing those into valid source
 changes the property being tested.
+
+The same is true for storage sugar. A shrinker may simplify a byte-vector
+payload while keeping `OCTET-VECTOR LENGTH N`, or simplify a scalar while
+keeping `ZK-FIELD-ELEMENT`, but it must not cross those domains to make a
+case smaller. Crossing from bytes to field scalars requires an explicit
+source conversion intrinsic; otherwise the minimized test no longer
+describes the failing program.
 
 ## Architecture
 
