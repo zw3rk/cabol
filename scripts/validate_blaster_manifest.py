@@ -352,7 +352,13 @@ def validate_manifest(manifest):
             fail(f"theorem diagnostic {theorem!r} sourceLocation mismatch")
         if diagnostic.get("module") != "CabolBlaster.Obligations":
             fail(f"theorem diagnostic {theorem!r} has bad module")
-        for key in ("hypotheses", "goal", "obligation"):
+        for key in (
+            "validContext",
+            "sourceHypotheses",
+            "hypotheses",
+            "goal",
+            "obligation",
+        ):
             value = source_diagnostic.get(key)
             if not isinstance(value, str) or not value:
                 fail(f"source theorem {theorem!r} diagnostics missing {key}")

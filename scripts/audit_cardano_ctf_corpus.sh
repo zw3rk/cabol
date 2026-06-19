@@ -190,7 +190,13 @@ if diagnostics[0].get("module") != "CabolBlaster.Obligations":
     fail(f"theoremDiagnostics module mismatch: {diagnostics[0]!r}")
 if diagnostics[0].get("sourceLocation") != location:
     fail(f"theoremDiagnostics location mismatch: {diagnostics[0]!r}")
-for key in ("hypotheses", "goal", "obligation"):
+for key in (
+    "validContext",
+    "sourceHypotheses",
+    "hypotheses",
+    "goal",
+    "obligation",
+):
     if not diagnostics[0].get(key):
         fail(f"theoremDiagnostics missing {key}: {diagnostics[0]!r}")
 PY

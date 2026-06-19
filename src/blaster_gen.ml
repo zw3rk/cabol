@@ -10145,22 +10145,38 @@ let diagnostic_definition_body body =
     body
 
 let diagnostic_theorem_defs ~program theorem =
-  let hypotheses, goal =
+  let valid_context = valid_context_guards ~program theorem in
+  let source_hypotheses, goal =
     match theorem.conclusion with
     | BlasterAcceptsImplies predicates ->
-        ( valid_context_guards ~program theorem @ ["scriptAccepts"],
+        ( ["scriptAccepts"],
           conclusion_expr ~program (BlasterAcceptsImplies predicates) )
     | BlasterPredicatesImplyAccepts predicates ->
-        ( valid_context_guards ~program theorem
-          @ List.map (predicate_expr ~program) predicates,
+        ( List.map (predicate_expr ~program) predicates,
           "scriptAccepts" )
   in
-  let hypothesis_params =
+  let source_hypothesis_params =
     match theorem.conclusion with
     | BlasterAcceptsImplies _ -> "(scriptAccepts : Prop) "
     | BlasterPredicatesImplyAccepts _ -> ""
   in
-  let hypothesis_call =
+  let source_hypothesis_call =
+    match theorem.conclusion with
+    | BlasterAcceptsImplies _ ->
+        Printf.sprintf "%s scriptAccepts ctx"
+          (diagnostic_theorem_name theorem.theorem_name
+             "source_hypotheses")
+    | BlasterPredicatesImplyAccepts _ ->
+        Printf.sprintf "%s ctx"
+          (diagnostic_theorem_name theorem.theorem_name
+             "source_hypotheses")
+  in
+  let valid_context_call =
+    Printf.sprintf "%s ctx"
+      (diagnostic_theorem_name theorem.theorem_name "valid_context")
+  in
+  let hypotheses = [valid_context_call; source_hypothesis_call] in
+  let hypotheses_call =
     match theorem.conclusion with
     | BlasterAcceptsImplies _ ->
         Printf.sprintf "%s scriptAccepts ctx"
@@ -10184,7 +10200,15 @@ let diagnostic_theorem_defs ~program theorem =
           (diagnostic_theorem_name theorem.theorem_name "goal")
   in
   Printf.sprintf
-    {|/-- Hypotheses for CABOL theorem `%s`, lowered without invoking Blaster. -/
+    {|/-- Valid ledger and script-context assumptions for CABOL theorem `%s`. -/
+def %s (ctx : ScriptContext) : Prop :=
+  %s
+
+/-- Source-level antecedents for CABOL theorem `%s`. -/
+def %s %s(ctx : ScriptContext) : Prop :=
+  %s
+
+/-- Combined hypotheses for CABOL theorem `%s`, lowered without invoking Blaster. -/
 def %s %s(ctx : ScriptContext) : Prop :=
   %s
 
@@ -10197,8 +10221,15 @@ def %s (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=
   %s -> %s
 |}
     theorem.theorem_name
+    (diagnostic_theorem_name theorem.theorem_name "valid_context")
+    (diagnostic_definition_body (prop_conjunction valid_context))
+    theorem.theorem_name
+    (diagnostic_theorem_name theorem.theorem_name "source_hypotheses")
+    source_hypothesis_params
+    (diagnostic_definition_body (prop_conjunction source_hypotheses))
+    theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "hypotheses")
-    hypothesis_params
+    source_hypothesis_params
     (diagnostic_definition_body (prop_conjunction hypotheses))
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "goal")
@@ -10206,7 +10237,7 @@ def %s (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=
     (diagnostic_definition_body (prop_conjunction [goal]))
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "obligation")
-    hypothesis_call
+    hypotheses_call
     goal_call
 
 let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
@@ -10214,6 +10245,12 @@ let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   let context_hypothesis = valid_context_hypothesis_lines ~program theorem in
   let hypotheses_name =
     diagnostic_theorem_name theorem.theorem_name "hypotheses"
+  in
+  let valid_context_name =
+    diagnostic_theorem_name theorem.theorem_name "valid_context"
+  in
+  let source_hypotheses_name =
+    diagnostic_theorem_name theorem.theorem_name "source_hypotheses"
   in
   let goal_name =
     diagnostic_theorem_name theorem.theorem_name "goal"
@@ -10242,6 +10279,8 @@ theorem %s :
   unfold %s
   unfold %s
   unfold %s
+  unfold %s
+  unfold %s
   blaster (timeout: %d)
 |}
     theorem.theorem_name
@@ -10254,6 +10293,8 @@ theorem %s :
     applied_name
     obligation_name
     hypotheses_name
+    valid_context_name
+    source_hypotheses_name
     goal_name
     solver_timeout
   | BlasterPredicatesImplyAccepts predicates ->
@@ -10275,6 +10316,8 @@ theorem %s :
   unfold %s
   unfold %s
   unfold %s
+  unfold %s
+  unfold %s
   blaster (timeout: %d)
 |}
         theorem.theorem_name
@@ -10287,6 +10330,8 @@ theorem %s :
         applied_name
         obligation_name
         hypotheses_name
+        valid_context_name
+        source_hypotheses_name
         goal_name
         solver_timeout
 
@@ -10587,6 +10632,8 @@ let manifest_json_with_prep_fuel_with_profile
       },
       "diagnostics": {
         "module": "CabolBlaster.Obligations",
+        "validContext": %s,
+        "sourceHypotheses": %s,
         "hypotheses": %s,
         "goal": %s,
         "obligation": %s
@@ -10604,6 +10651,12 @@ let manifest_json_with_prep_fuel_with_profile
            (json_string theorem.theorem_name)
            (json_string (lower_lean_name theorem.theorem_name))
            (json_string (lower_lean_name theorem.theorem_name))
+           (json_string
+              (diagnostic_theorem_name theorem.theorem_name
+                 "valid_context"))
+           (json_string
+              (diagnostic_theorem_name theorem.theorem_name
+                 "source_hypotheses"))
            (json_string (diagnostic_theorem_name theorem.theorem_name "hypotheses"))
            (json_string (diagnostic_theorem_name theorem.theorem_name "goal"))
            (json_string (diagnostic_theorem_name theorem.theorem_name "obligation"))
@@ -10635,12 +10688,17 @@ let manifest_json_with_prep_fuel_with_profile
       "theorem": %s,
       "sourceLocation": %s,
       "module": "CabolBlaster.Obligations",
+      "validContext": %s,
+      "sourceHypotheses": %s,
       "hypotheses": %s,
       "goal": %s,
       "obligation": %s
     }|}
            (json_string theorem_name)
            (source_location_json t.loc)
+           (json_string (diagnostic_theorem_name theorem_name "valid_context"))
+           (json_string
+              (diagnostic_theorem_name theorem_name "source_hypotheses"))
            (json_string (diagnostic_theorem_name theorem_name "hypotheses"))
            (json_string (diagnostic_theorem_name theorem_name "goal"))
            (json_string (diagnostic_theorem_name theorem_name "obligation")))

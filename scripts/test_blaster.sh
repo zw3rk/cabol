@@ -374,6 +374,8 @@ for expected in \
   'cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (isSuccessful (applied_blaster_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation' \
   'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses' \
+  'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_valid_context' \
+  'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_source_hypotheses' \
   'unfold cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal' \
   'by' \
   'blaster (timeout: 10)'
@@ -425,6 +427,8 @@ done
 
 for expected in \
   'import CabolBlaster.Spec' \
+  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_valid_context (ctx : ScriptContext) : Prop :=' \
+  'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_source_hypotheses (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=' \
   'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=' \
   'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_goal (ctx : ScriptContext) : Prop :=' \
   'def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :='
@@ -472,6 +476,8 @@ for expected in \
   '"theoremDeclarations": [' \
   '"leanName": "vesting_success_implies_unlock_conditions"' \
   '"theoremDiagnostics": [' \
+  '"validContext": "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_valid_context"' \
+  '"sourceHypotheses": "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_source_hypotheses"' \
   '"obligation": "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation"'
 do
   if ! grep -qF -- "$expected" "$manifest"; then
@@ -520,6 +526,8 @@ for expected in \
   'cabolBlasterDiagnostic_accept_success_is_true_obligation (isSuccessful (applied_blaster_true_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_accept_success_is_true_obligation' \
   'unfold cabolBlasterDiagnostic_accept_success_is_true_hypotheses' \
+  'unfold cabolBlasterDiagnostic_accept_success_is_true_valid_context' \
+  'unfold cabolBlasterDiagnostic_accept_success_is_true_source_hypotheses' \
   'unfold cabolBlasterDiagnostic_accept_success_is_true_goal' \
   'True := by' \
   'blaster (timeout: 10)'
@@ -563,6 +571,8 @@ for expected in \
   '"name": "accept_success_is_true"' \
   '"diagnostics": {' \
   '"module": "CabolBlaster.Obligations"' \
+  '"validContext": "cabolBlasterDiagnostic_accept_success_is_true_valid_context"' \
+  '"sourceHypotheses": "cabolBlasterDiagnostic_accept_success_is_true_source_hypotheses"' \
   '"hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses"' \
   '"goal": "cabolBlasterDiagnostic_accept_success_is_true_goal"' \
   '"theoremDeclarations": [' \
@@ -697,6 +707,8 @@ for expected in \
   'cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation (isSuccessful (applied_blaster_accepts_from_predicates_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses' \
+  'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_valid_context' \
+  'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_source_hypotheses' \
   'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_goal' \
   'isSuccessful (applied_blaster_accepts_from_predicates_theorem_test.prop ctx) := by' \
   'blaster (timeout: 10)'
@@ -751,6 +763,8 @@ for expected in \
   '"predicates": ["TRANSACTION SIGNED BY BENEFICIARY-PKH", "VALIDITY-RANGE START IS AFTER DEADLINE-TIMESTAMP"]' \
   '"theoremDeclarations": [' \
   '"leanName": "unlock_context_implies_accepts"' \
+  '"validContext": "cabolBlasterDiagnostic_unlock_context_implies_accepts_valid_context"' \
+  '"sourceHypotheses": "cabolBlasterDiagnostic_unlock_context_implies_accepts_source_hypotheses"' \
   '"obligation": "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation"'
 do
   if ! grep -qF -- "$expected" "$accepts_manifest"; then

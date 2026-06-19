@@ -431,9 +431,14 @@ source obligations shared by proofs and diagnostics. They also emit
 `cabolBlasterDiagnosticExecState ctx` on concrete contexts, plus
 `cabolBlasterDiagnosticPropSuccessful ctx` for the symbolic `.prop`
 path used by generated theorems, when a theorem counterexample may be
-a CEK fuel artifact. The obligations module emits per-theorem
-`cabolBlasterDiagnostic_<theorem>_hypotheses` and
-`cabolBlasterDiagnostic_<theorem>_goal` definitions, plus
+a CEK fuel artifact. Design decision recorded 2026-06-19: the
+obligations module splits per-theorem diagnostics into
+`cabolBlasterDiagnostic_<theorem>_valid_context` for generated
+ledger/script-context assumptions,
+`cabolBlasterDiagnostic_<theorem>_source_hypotheses` for the source
+antecedent (`SCRIPT ACCEPTS` or the predicate list),
+`cabolBlasterDiagnostic_<theorem>_hypotheses` for their conjunction,
+and `cabolBlasterDiagnostic_<theorem>_goal`, plus
 `cabolBlasterDiagnostic_<theorem>_obligation` for the full lowered
 implication. The obligation takes `scriptAccepts : Prop` explicitly, so
 source-level obligations can be built or inspected without preparing
@@ -467,13 +472,13 @@ from `manifest.json`, records the aggregate package build under
 `git` / `cvc5` / `z3` commands, the `nix develop . --command lake`
 fallback, and the `BLASTER_LAKE_TIMEOUT_SECONDS` timeout knob. Each
 `sourceTheorems` entry also embeds its generated Lean theorem
-module/name and generated diagnostic hypotheses/goal/obligation
-module/name metadata, so proof automation can resolve a source theorem
-without cross-referencing the top-level registry arrays. The top-level
-registry arrays intentionally carry the same module/name and
-source-location metadata, so tools can start from either the
-source-theorem view or the registry view. Generator tests parse
-representative manifests and assert `sourceTheorems`,
+module/name and generated diagnostic valid-context/source-hypotheses/
+hypotheses/goal/obligation module/name metadata, so proof automation
+can resolve a source theorem without cross-referencing the top-level
+registry arrays. The top-level registry arrays intentionally carry the
+same module/name and source-location metadata, so tools can start from
+either the source-theorem view or the registry view. Generator tests
+parse representative manifests and assert `sourceTheorems`,
 `theoremDeclarations`, and `theoremDiagnostics` location metadata as
 structured JSON, including filename plus line/column span fields, and
 assert top-level declaration and diagnostic module/name metadata.

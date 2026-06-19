@@ -99,6 +99,8 @@ cat > "$valid_manifest" <<'JSON'
       },
       "diagnostics": {
         "module": "CabolBlaster.Obligations",
+        "validContext": "cabolBlasterDiagnostic_accept_success_is_true_valid_context",
+        "sourceHypotheses": "cabolBlasterDiagnostic_accept_success_is_true_source_hypotheses",
         "hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses",
         "goal": "cabolBlasterDiagnostic_accept_success_is_true_goal",
         "obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"
@@ -147,6 +149,8 @@ cat > "$valid_manifest" <<'JSON'
         "columnEnd": 13
       },
       "module": "CabolBlaster.Obligations",
+      "validContext": "cabolBlasterDiagnostic_accept_success_is_true_valid_context",
+      "sourceHypotheses": "cabolBlasterDiagnostic_accept_success_is_true_source_hypotheses",
       "hypotheses": "cabolBlasterDiagnostic_accept_success_is_true_hypotheses",
       "goal": "cabolBlasterDiagnostic_accept_success_is_true_goal",
       "obligation": "cabolBlasterDiagnostic_accept_success_is_true_obligation"
@@ -183,6 +187,24 @@ if "$PYTHON3" "$VALIDATOR" "$bad_registry" >"$tmpdir/bad-registry.out" 2>&1; the
 fi
 bad_registry_output=$(cat "$tmpdir/bad-registry.out")
 assert_contains "$bad_registry_output" "do not match theorems"
+
+bad_diagnostics="$tmpdir/bad-diagnostics.json"
+"$PYTHON3" - "$valid_manifest" "$bad_diagnostics" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+del manifest["sourceTheorems"][0]["diagnostics"]["sourceHypotheses"]
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_diagnostics" >"$tmpdir/bad-diagnostics.out" 2>&1; then
+  fail "validator accepted a manifest missing source diagnostic metadata"
+fi
+bad_diagnostics_output=$(cat "$tmpdir/bad-diagnostics.out")
+assert_contains "$bad_diagnostics_output" "diagnostics missing sourceHypotheses"
 
 bad_targets="$tmpdir/bad-targets.json"
 "$PYTHON3" - "$valid_manifest" "$bad_targets" <<'PY'
