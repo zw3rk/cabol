@@ -482,6 +482,10 @@ contract-level `REJECT-TRANSACTION`.
 intrinsic expression in contracts and property expectations; the
 string-named `CALL "PERSISTENT-HASH"` sketch form remains a negative
 test input with a fix-it diagnostic.
+The deterministic `CALL "data-constr-*"` accessor family remains its own
+compatibility surface and does not weaken that rule: new pure
+expression-like Midnight operations use `FUNCTION`, while witness and
+host effects use explicit `CALL ... RETURNING` plumbing.
 Midnight storage declarations are read as `PIC`
 shape plus `USAGE` interpretation. `OCTET-VECTOR LENGTH N` is exact
 byte-vector sugar for `PIC X(N) USAGE IS OCTET-VECTOR` and does not

@@ -39,6 +39,7 @@ this section wins.
 | --- | --- |
 | required target | Every source must declare `COMPILER-TARGET`. The canonical spellings are `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`; there is no default target and no `PLUTUS-UPLC-V3` alias. |
 | deterministic Midnight hash | Use COBOL-85 intrinsic syntax: `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. It is a pure expression valid in `MOVE`, `IF`, `COMPUTE`, and property `EXPECT` clauses. Do not use `CALL "PERSISTENT-HASH" ... RETURNING ...` outside negative tests. |
+| call taxonomy | New deterministic source-level operations that behave like expressions use `FUNCTION`. `CALL` remains for host/witness operations, plus the already-shipped deterministic `data-constr-*` accessor family. That Data accessor exception is compatibility surface, not a precedent for spelling `PERSISTENT-HASH` as a `CALL`. |
 | witness fetch | Use explicit host-call result syntax: `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY`. Do not use `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` as an implicit by-reference output in positive Midnight examples. |
 | byte-vector values | A hash preimage, digest, public key, or Compact `Bytes<N>` value is byte transport data: `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N`. Bare `PIC X(N)` is ordinary fixed-width byte/text storage. `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage and is not the bulletin-board secret-key type unless an explicit bytes-to-field conversion exists in source. |
 | type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `USAGE IS ZK-FIELD-ELEMENT` is accepted only as a scalar-field usage alias on explicit `PIC 9(78)`. These forms are not interchangeable, and `OCTET-ECTOR` is a typo with a diagnostic suggestion, not a compatibility spelling. The tempting shortcut `OCTET-VECTOR LENGTH 32 => PIC 9(78)` is explicitly rejected because it changes a byte-vector value into a field scalar. The canonical compiler type is the pair `(PIC shape, USAGE interpretation)`, not a backend-looking scalar bucket. |
@@ -99,6 +100,10 @@ Implementation-facing corollaries:
 - the parser must produce a distinct intrinsic-function expression for
   `FUNCTION PERSISTENT-HASH(...)`; it must not accept
   `CALL "PERSISTENT-HASH"` and silently rewrite it into that expression;
+- the existing deterministic `CALL "data-constr-*"` surface is a
+  special case inherited from the current Data accessor API. It should
+  be modeled explicitly rather than generalized into "all deterministic
+  primitives are CALLs";
 - the declaration model should retain both post-desugaring facts:
   `PIC` shape and `USAGE` interpretation. Source sugar may fill those
   facts in, but it must not collapse byte vectors and field scalars into

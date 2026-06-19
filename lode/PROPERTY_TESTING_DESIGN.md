@@ -66,6 +66,16 @@ host `CALL`, printing an `OCTET-VECTOR LENGTH 32` secret as
 `PIC 9(78) USAGE IS COMPUTATIONAL-X`, swapping disclosure operands, or
 shrinking an overwide boundary value into a silently accepted prefix.
 
+The generator also needs to distinguish the three CABOL call categories
+instead of flattening them into one string-named form. New pure
+expression-like operations such as `PERSISTENT-HASH` are generated as
+`FUNCTION` expressions. Host or witness effects such as
+`GET-LOCAL-WITNESS` are generated as `CALL`s with explicit `RETURNING`
+targets. The existing deterministic `data-constr-*` accessor calls are a
+compatibility exception in the current language surface; generators may
+emit them only as that named family, and must not use them as precedent
+for rewriting pure intrinsics into host-style `CALL`s.
+
 The property framework therefore inherits the Midnight syntax lock:
 
 | Generated concept | Positive generated form | Invalid-profile form |
