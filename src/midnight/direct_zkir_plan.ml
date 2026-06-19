@@ -246,6 +246,129 @@ let parse_persistent_hash compact =
           Some (type_args, arg_values)
   else None
 
+let find_matching_paren text open_idx =
+  let len = String.length text in
+  let rec loop i depth in_string escaped =
+    if i >= len then None
+    else
+      let ch = text.[i] in
+      if in_string then
+        if escaped then loop (i + 1) depth true false
+        else if ch = '\\' then loop (i + 1) depth true true
+        else if ch = '"' then loop (i + 1) depth false false
+        else loop (i + 1) depth true false
+      else
+        match ch with
+        | '"' -> loop (i + 1) depth true false
+        | '(' -> loop (i + 1) (depth + 1) false false
+        | ')' ->
+            let depth = depth - 1 in
+            if depth = 0 then Some i else loop (i + 1) depth false false
+        | _ -> loop (i + 1) depth false false
+  in
+  if open_idx < len && text.[open_idx] = '(' then
+    loop open_idx 0 false false
+  else None
+
+let rec strip_balanced_outer_parens text =
+  let text = trim text in
+  match strip_wrapping '(' ')' text with
+  | None -> text
+  | Some inner -> (
+      match find_matching_paren text 0 with
+      | Some idx when idx = String.length text - 1 ->
+          strip_balanced_outer_parens inner
+      | _ -> text)
+
+let compact_binary_operators =
+  [ "||"; "&&"; "=="; "!="; ">="; "<="; "+"; "-"; "*"; "/"; "<"; ">" ]
+
+let compact_operator_kind = function
+  | "||" -> "or"
+  | "&&" -> "and"
+  | "==" -> "equal"
+  | "!=" -> "not-equal"
+  | ">=" -> "greater-or-equal"
+  | "<=" -> "less-or-equal"
+  | "+" -> "add"
+  | "-" -> "subtract"
+  | "*" -> "multiply"
+  | "/" -> "divide"
+  | "<" -> "less-than"
+  | ">" -> "greater-than"
+  | op -> op
+
+let starts_with_at text idx prefix =
+  let prefix_len = String.length prefix in
+  idx + prefix_len <= String.length text
+  && String.sub text idx prefix_len = prefix
+
+let is_space = function ' ' | '\t' | '\r' | '\n' -> true | _ -> false
+
+let has_operator_boundaries text idx op =
+  idx > 0
+  && idx + String.length op < String.length text
+  && is_space text.[idx - 1]
+  && is_space text.[idx + String.length op]
+
+let find_bounded_operator text idx operators =
+  operators
+  |> List.find_opt (fun op ->
+         starts_with_at text idx op && has_operator_boundaries text idx op)
+
+let binary_at text len idx operators =
+  match find_bounded_operator text idx operators with
+  | None -> None
+  | Some op ->
+      let left = String.sub text 0 idx |> trim in
+      let right =
+        String.sub text (idx + String.length op)
+          (len - idx - String.length op)
+        |> trim
+      in
+      if left = "" || right = "" then None else Some (left, op, right)
+
+let parse_top_level_binary compact =
+  let text = strip_balanced_outer_parens compact in
+  let len = String.length text in
+  let rec loop i paren_depth bracket_depth angle_depth in_string escaped =
+    if i >= len then None
+    else
+      let ch = text.[i] in
+      if in_string then
+        if escaped then loop (i + 1) paren_depth bracket_depth angle_depth true false
+        else if ch = '\\' then
+          loop (i + 1) paren_depth bracket_depth angle_depth true true
+        else if ch = '"' then
+          loop (i + 1) paren_depth bracket_depth angle_depth false false
+        else loop (i + 1) paren_depth bracket_depth angle_depth true false
+      else
+        match ch with
+        | '"' -> loop (i + 1) paren_depth bracket_depth angle_depth true false
+        | '(' -> loop (i + 1) (paren_depth + 1) bracket_depth angle_depth false false
+        | ')' -> loop (i + 1) (paren_depth - 1) bracket_depth angle_depth false false
+        | '[' -> loop (i + 1) paren_depth (bracket_depth + 1) angle_depth false false
+        | ']' -> loop (i + 1) paren_depth (bracket_depth - 1) angle_depth false false
+        | '<' when paren_depth = 0 && bracket_depth = 0 -> (
+            match binary_at text len i [ "<="; "<" ] with
+            | Some binary -> Some binary
+            | None ->
+                loop (i + 1) paren_depth bracket_depth (angle_depth + 1) false
+                  false)
+        | '>' when paren_depth = 0 && bracket_depth = 0 -> (
+            match binary_at text len i [ ">="; ">" ] with
+            | Some binary -> Some binary
+            | None ->
+                let angle_depth = if angle_depth > 0 then angle_depth - 1 else 0 in
+                loop (i + 1) paren_depth bracket_depth angle_depth false false)
+        | _ when paren_depth = 0 && bracket_depth = 0 && angle_depth = 0 -> (
+            match binary_at text len i compact_binary_operators with
+            | Some binary -> Some binary
+            | None -> loop (i + 1) paren_depth bracket_depth angle_depth false false)
+        | _ -> loop (i + 1) paren_depth bracket_depth angle_depth false false
+  in
+  loop 0 0 0 0 false false
+
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
   ir.declarations
@@ -323,6 +446,20 @@ let rec expression_node_json ctx expr =
               ("storage", `String (storage_to_string decl.storage));
             ]
       | None -> (
+          match parse_top_level_binary compact with
+          | Some (left, op, right) ->
+              let left_expr = { source = left; compact = left } in
+              let right_expr = { source = right; compact = right } in
+              `Assoc
+                [
+                  ("kind", `String "binary-op");
+                  ("operator", `String op);
+                  ("operatorKind", `String (compact_operator_kind op));
+                  ("resultType", `String (expression_type ctx.ir expr));
+                  ("left", expression_json ctx left_expr);
+                  ("right", expression_json ctx right_expr);
+                ]
+          | None -> (
           match compact with
           | "true" | "false" ->
               `Assoc
@@ -352,7 +489,7 @@ let rec expression_node_json ctx expr =
                       ("kind", `String "compact-expression");
                       ("compact", `String compact);
                       ("type", `String (expression_type ctx.ir expr));
-                    ])))
+                    ]))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in

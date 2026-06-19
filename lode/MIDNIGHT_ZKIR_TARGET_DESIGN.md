@@ -1471,8 +1471,12 @@ name expression IDs, while value reads/writes name Compact value
 bindings. The first structured expression node set covers
 references, boolean / unsigned integer / byte literals, and
 `persistent-hash` nodes with explicit result type, type arguments,
-argument expressions, and dependencies. It also records skipped
-ineligible circuits with their reason codes. The plan sets
+argument expressions, and dependencies. The direct plan also structures
+top-level Compact infix expressions emitted by CABOL as `binary-op`
+nodes for arithmetic, comparison, and boolean operators, with raw
+operator text, normalized operator kind, result type, and nested
+left/right expression nodes. It also records skipped ineligible circuits
+with their reason codes. The plan sets
 `rawZkirEmitted: false`; downstream tools must not treat it as an
 official Midnight ZKIR binary or as a replacement for Compact-generated
 `.zkir` / `.bzkir` artifacts. Its purpose is to make the later raw

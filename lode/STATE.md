@@ -628,9 +628,11 @@ constant payloads, assignment/return operations with stable operation
 IDs, expression-ID reads, explicit value read/write edges, expression
 dependencies, a per-circuit expression table with stable expression IDs,
 structured expression nodes for references, literals, and
-`persistent-hash`, and skipped ineligible circuits. The plan sets
-`rawZkirEmitted: false`; direct raw-ZKIR emission remains deferred
-behind Compact-generated reference artifacts.
+`persistent-hash`, top-level `binary-op` nodes for arithmetic,
+comparison, and boolean operators emitted by CABOL, and skipped
+ineligible circuits. The plan sets `rawZkirEmitted: false`; direct
+raw-ZKIR emission remains deferred behind Compact-generated reference
+artifacts.
 
 
 ## Feature Status Legend

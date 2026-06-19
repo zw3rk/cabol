@@ -494,7 +494,8 @@ Every failing property should print enough information to reproduce it:
   operation IDs, expression-read edges, explicit value read/write edges,
   the per-circuit value table with roles/storage/types/constant payloads,
   stable expression IDs, the expression table, structured expression
-  nodes, and generated `zkir/` and `keys/` file lists.
+  nodes including arithmetic/comparison `binary-op` nodes, and generated
+  `zkir/` and `keys/` file lists.
 
 Environment controls:
 

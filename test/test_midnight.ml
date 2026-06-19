@@ -528,6 +528,62 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct plan records return value"
     {|"compact": "derived_key"|} direct_plan
 
+let test_midnight_direct_plan_structures_binary_nodes _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-ARITHMETIC-DIRECT-PLAN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01  RESULT-VALUE PIC 9.
+
+LINKAGE SECTION.
+01  INPUTS.
+    05  LEFT-VALUE  PIC 9.
+    05  RIGHT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT CHOOSE USING LEFT-VALUE RIGHT-VALUE.
+    IF LEFT-VALUE IS GREATER THAN RIGHT-VALUE
+        MOVE LEFT-VALUE TO RESULT-VALUE
+    ELSE
+        COMPUTE RESULT-VALUE = LEFT-VALUE + RIGHT-VALUE
+    END-IF.
+
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
+|}
+  in
+  let program =
+    parse_source ~filename:"pure_arithmetic_direct_plan.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "direct plan records eligible arithmetic circuit"
+    {|"eligibleCircuits": [ "choose" ]|} direct_plan;
+  assert_contains "direct plan exposes binary nodes"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_contains "direct plan exposes greater-than operator"
+    {|"operator": ">"|} direct_plan;
+  assert_contains "direct plan exposes greater-than operator kind"
+    {|"operatorKind": "greater-than"|} direct_plan;
+  assert_contains "direct plan exposes addition operator"
+    {|"operator": "+"|} direct_plan;
+  assert_contains "direct plan exposes addition operator kind"
+    {|"operatorKind": "add"|} direct_plan;
+  assert_contains "direct plan exposes binary left expression"
+    {|"left": {|} direct_plan;
+  assert_contains "direct plan exposes binary right expression"
+    {|"right": {|} direct_plan
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -12517,6 +12573,8 @@ let suite =
          >:: test_midnight_manifest_records_map_boundary_metadata;
          "manifest records pure direct zkir eligibility"
          >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
+         "direct zkir plan structures binary nodes"
+         >:: test_midnight_direct_plan_structures_binary_nodes;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"
