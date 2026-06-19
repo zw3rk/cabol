@@ -2045,8 +2045,17 @@ carry complete line mappings for every nonblank line in the final
 artifact text. The validation records the computed artifact line count,
 the source line-mapping count, and
 `sourceRawTextCandidateLineMappingsCoverArtifact`; incomplete maps block
-`readyForDirectRawArtifact`. The final raw-artifact map sidecar carries
-those line mappings forward under `lineMappings` with
+`readyForDirectRawArtifact`. It also checks that every mapping row has
+`line` and `kind`, that the row kinds match the candidate text layout
+(`header`, `source-raw-encoder`, `contract`, `circuit`, `instruction`,
+`circuit-close`), and that instruction rows carry the required
+sequence, source-preview line, instruction ID, opcodes, input/output
+wire IDs, and payload summary. Those checks are reported as
+`sourceRawTextCandidateLineMappingFieldsComplete`,
+`sourceRawTextCandidateLineMappingKindsComplete`,
+`sourceRawTextCandidateInstructionMappingsComplete`, and detailed
+missing/mismatched row arrays. The final raw-artifact map sidecar
+carries those line mappings forward under `lineMappings` with
 `lineMappingCount`, so the final experimental handoff remains traceable
 to raw-encoder rows and source preview lines instead of becoming a
 digest-only package. This gives downstream direct-emitter experiments

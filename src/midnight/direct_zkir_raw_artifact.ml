@@ -70,6 +70,100 @@ let line_mapping_numbers line_mappings =
 let expected_line_numbers count =
   List.init count (fun index -> index + 1)
 
+let expected_line_kind ~line_count line =
+  if line >= 1 && line <= 4 then Some "header"
+  else if line = 5 then Some "source-raw-encoder"
+  else if line = 6 then Some "contract"
+  else if line = 7 then Some "circuit"
+  else if line = line_count then Some "circuit-close"
+  else if line > 7 && line < line_count then Some "instruction"
+  else None
+
+let has_field name = function
+  | `Assoc fields -> List.mem_assoc name fields
+  | _ -> false
+
+let mapping_row_label index row =
+  `Assoc
+    [
+      ("rowIndex", `Int index);
+      ("line", Option.value (assoc "line" row) ~default:`Null);
+      ("kind", Option.value (assoc "kind" row) ~default:`Null);
+    ]
+
+let missing_line_mapping_field_rows line_mappings =
+  line_mappings
+  |> List.mapi (fun index row ->
+         [ "line"; "kind" ]
+         |> List.filter (fun field -> not (has_field field row))
+         |> List.map (fun field ->
+                `Assoc
+                  [
+                    ("rowIndex", `Int index);
+                    ("field", `String field);
+                    ("row", mapping_row_label index row);
+                  ]))
+  |> List.concat
+
+let mismatched_line_mapping_kind_rows ~line_count line_mappings =
+  line_mappings
+  |> List.mapi (fun index row ->
+         match (assoc_int "line" row, assoc_string "kind" row) with
+         | Some line, Some actual -> (
+             match expected_line_kind ~line_count line with
+             | Some expected when String.equal expected actual -> None
+             | Some expected ->
+                 Some
+                   (`Assoc
+                     [
+                       ("rowIndex", `Int index);
+                       ("line", `Int line);
+                       ("expectedKind", `String expected);
+                       ("actualKind", `String actual);
+                     ])
+             | None ->
+                 Some
+                   (`Assoc
+                     [
+                       ("rowIndex", `Int index);
+                       ("line", `Int line);
+                       ("expectedKind", `Null);
+                       ("actualKind", `String actual);
+                     ]))
+         | _ -> None)
+  |> List.filter_map Fun.id
+
+let required_instruction_mapping_fields =
+  [
+    "sequence";
+    "sourcePreviewLine";
+    "instructionId";
+    "wireOpcode";
+    "previewOpcode";
+    "encoderOpcode";
+    "inputWireIds";
+    "outputWireIds";
+    "payloadSummary";
+  ]
+
+let missing_instruction_mapping_field_rows line_mappings =
+  line_mappings
+  |> List.mapi (fun index row ->
+         match assoc_string "kind" row with
+         | Some "instruction" ->
+             required_instruction_mapping_fields
+             |> List.filter (fun field -> not (has_field field row))
+             |> List.map (fun field ->
+                    `Assoc
+                      [
+                        ("rowIndex", `Int index);
+                        ( "line",
+                          Option.value (assoc "line" row) ~default:`Null );
+                        ("field", `String field);
+                      ])
+         | _ -> [])
+  |> List.concat
+
 let line_mappings_cover_text ~text line_mappings =
   let count = line_count text in
   count > 0
@@ -90,13 +184,29 @@ let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
   let line_mappings_cover_artifact =
     line_mappings_cover_text ~text candidate_line_mappings
   in
+  let missing_line_mapping_fields =
+    missing_line_mapping_field_rows candidate_line_mappings
+  in
+  let mismatched_line_mapping_kinds =
+    mismatched_line_mapping_kind_rows ~line_count:artifact_line_count
+      candidate_line_mappings
+  in
+  let missing_instruction_mapping_fields =
+    missing_instruction_mapping_field_rows candidate_line_mappings
+  in
+  let line_mapping_fields_complete = missing_line_mapping_fields = [] in
+  let line_mapping_kinds_complete = mismatched_line_mapping_kinds = [] in
+  let instruction_mappings_complete =
+    missing_instruction_mapping_fields = []
+  in
   `Assoc
     [
       ( "readyForDirectRawArtifact",
         `Bool
           (raw_text_candidate_ready && text_nonempty && digest_matches_candidate
          && candidate_map_present && line_mappings_present
-         && line_mappings_cover_artifact) );
+         && line_mappings_cover_artifact && line_mapping_fields_complete
+         && line_mapping_kinds_complete && instruction_mappings_complete) );
       ("inputRawTextCandidateReady", `Bool raw_text_candidate_ready);
       ("directRawArtifactNonEmpty", `Bool text_nonempty);
       ("directRawArtifactLineCount", `Int artifact_line_count);
@@ -111,6 +221,18 @@ let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
         `Bool line_mappings_present );
       ( "sourceRawTextCandidateLineMappingsCoverArtifact",
         `Bool line_mappings_cover_artifact );
+      ( "sourceRawTextCandidateLineMappingFieldsComplete",
+        `Bool line_mapping_fields_complete );
+      ( "sourceRawTextCandidateLineMappingKindsComplete",
+        `Bool line_mapping_kinds_complete );
+      ( "sourceRawTextCandidateInstructionMappingsComplete",
+        `Bool instruction_mappings_complete );
+      ( "missingSourceRawTextCandidateLineMappingFields",
+        `List missing_line_mapping_fields );
+      ( "mismatchedSourceRawTextCandidateLineMappingKinds",
+        `List mismatched_line_mapping_kinds );
+      ( "missingSourceRawTextCandidateInstructionMappingFields",
+        `List missing_instruction_mapping_fields );
     ]
 
 let raw_artifact_row_json ~candidate_map_lookup row =

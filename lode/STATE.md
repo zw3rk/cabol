@@ -917,7 +917,15 @@ candidate map and complete line mappings for every nonblank final
 artifact line before a circuit is marked ready. The validation records
 the computed artifact line count, the candidate line-mapping count, and
 `sourceRawTextCandidateLineMappingsCoverArtifact`; incomplete line maps
-block `readyForDirectRawArtifact`. It keeps
+block `readyForDirectRawArtifact`. Raw-artifact readiness also requires
+line-map rows to carry `line`/`kind`, row kinds to match the final text
+layout, and instruction rows to preserve sequence, source-preview line,
+instruction ID, opcodes, input/output wire IDs, and payload summary.
+Malformed map shape is reported through
+`sourceRawTextCandidateLineMappingFieldsComplete`,
+`sourceRawTextCandidateLineMappingKindsComplete`,
+`sourceRawTextCandidateInstructionMappingsComplete`, and detailed
+missing/mismatched row arrays. It keeps
 `officialZkir: false` and `rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather
 than to claim Compact/Midnight `.zkir` compatibility.

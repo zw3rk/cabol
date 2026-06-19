@@ -740,6 +740,24 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "raw artifact validates complete source line mappings"
       (contains direct_zkir_raw_artifact
          {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|});
+    assert_bool "raw artifact validates mapping fields"
+      (contains direct_zkir_raw_artifact
+         {|"sourceRawTextCandidateLineMappingFieldsComplete": true|});
+    assert_bool "raw artifact validates mapping kinds"
+      (contains direct_zkir_raw_artifact
+         {|"sourceRawTextCandidateLineMappingKindsComplete": true|});
+    assert_bool "raw artifact validates instruction mappings"
+      (contains direct_zkir_raw_artifact
+         {|"sourceRawTextCandidateInstructionMappingsComplete": true|});
+    assert_bool "raw artifact records no missing mapping fields"
+      (contains direct_zkir_raw_artifact
+         {|"missingSourceRawTextCandidateLineMappingFields": []|});
+    assert_bool "raw artifact records no mismatched mapping kinds"
+      (contains direct_zkir_raw_artifact
+         {|"mismatchedSourceRawTextCandidateLineMappingKinds": []|});
+    assert_bool "raw artifact records no missing instruction mappings"
+      (contains direct_zkir_raw_artifact
+         {|"missingSourceRawTextCandidateInstructionMappingFields": []|});
     assert_bool "raw artifact records source line mapping count"
       (contains direct_zkir_raw_artifact
          {|"sourceRawTextCandidateLineMappingCount": 14|});

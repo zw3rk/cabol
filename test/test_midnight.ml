@@ -1614,6 +1614,24 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact validates complete line mappings"
     {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact validates mapping fields"
+    {|"sourceRawTextCandidateLineMappingFieldsComplete": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validates mapping kinds"
+    {|"sourceRawTextCandidateLineMappingKindsComplete": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validates instruction mappings"
+    {|"sourceRawTextCandidateInstructionMappingsComplete": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records no missing mapping fields"
+    {|"missingSourceRawTextCandidateLineMappingFields": []|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records no mismatched mapping kinds"
+    {|"mismatchedSourceRawTextCandidateLineMappingKinds": []|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records no missing instruction mappings"
+    {|"missingSourceRawTextCandidateInstructionMappingFields": []|}
+    direct_raw_artifact;
   assert_contains "direct raw artifact records source line mapping count"
     {|"sourceRawTextCandidateLineMappingCount": 14|} direct_raw_artifact;
   assert_contains "direct raw artifact records computed line count"
@@ -2917,6 +2935,15 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
   assert_contains "non-hash raw artifact validates complete source maps"
     {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
     direct_raw_artifact;
+  assert_contains "non-hash raw artifact validates mapping fields"
+    {|"sourceRawTextCandidateLineMappingFieldsComplete": true|}
+    direct_raw_artifact;
+  assert_contains "non-hash raw artifact validates mapping kinds"
+    {|"sourceRawTextCandidateLineMappingKindsComplete": true|}
+    direct_raw_artifact;
+  assert_contains "non-hash raw artifact validates instruction mappings"
+    {|"sourceRawTextCandidateInstructionMappingsComplete": true|}
+    direct_raw_artifact;
   let artifact_files =
     Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
   in
@@ -2993,7 +3020,62 @@ let test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings _ =
   assert_contains "incomplete line mappings record mapping count"
     {|"sourceRawTextCandidateLineMappingCount": 1|} rendered;
   assert_contains "incomplete line mappings fail coverage"
-    {|"sourceRawTextCandidateLineMappingsCoverArtifact": false|} rendered
+    {|"sourceRawTextCandidateLineMappingsCoverArtifact": false|} rendered;
+  assert_contains "incomplete line mappings report missing kind field"
+    {|"field": "kind"|} rendered;
+  assert_contains "incomplete line mappings mark fields incomplete"
+    {|"sourceRawTextCandidateLineMappingFieldsComplete": false|} rendered
+
+let test_midnight_direct_raw_artifact_rejects_malformed_instruction_mappings _ =
+  let text =
+    String.concat "\n"
+      [
+        "h1";
+        "h2";
+        "h3";
+        "h4";
+        "source";
+        "contract";
+        "circuit";
+        "instruction";
+        "close";
+      ]
+    ^ "\n"
+  in
+  let digest = Digest.string text |> Digest.to_hex in
+  let mapping line kind = `Assoc [ ("line", `Int line); ("kind", `String kind) ] in
+  let validation =
+    Cabol_midnight.Direct_zkir_raw_artifact.raw_artifact_validation_json
+      ~raw_text_candidate_ready:true ~candidate_digest:(Some digest)
+      ~artifact_digest:(Some digest) ~text ~candidate_map_present:true
+      ~candidate_line_mappings:
+        [
+          mapping 1 "header";
+          mapping 2 "header";
+          mapping 3 "header";
+          mapping 4 "header";
+          mapping 5 "source-raw-encoder";
+          mapping 6 "contract";
+          mapping 7 "circuit";
+          mapping 8 "instruction";
+          mapping 9 "circuit-close";
+        ]
+  in
+  let rendered = Cabol_midnight.Midnight_ir.pp_json validation in
+  assert_contains "malformed instruction mappings block readiness"
+    {|"readyForDirectRawArtifact": false|} rendered;
+  assert_contains "malformed instruction mappings still cover lines"
+    {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|} rendered;
+  assert_contains "malformed instruction mappings keep row fields complete"
+    {|"sourceRawTextCandidateLineMappingFieldsComplete": true|} rendered;
+  assert_contains "malformed instruction mappings keep row kinds complete"
+    {|"sourceRawTextCandidateLineMappingKindsComplete": true|} rendered;
+  assert_contains "malformed instruction mappings fail instruction validation"
+    {|"sourceRawTextCandidateInstructionMappingsComplete": false|} rendered;
+  assert_contains "malformed instruction mappings report missing sequence"
+    {|"field": "sequence"|} rendered;
+  assert_contains "malformed instruction mappings report missing payload"
+    {|"field": "payloadSummary"|} rendered
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
@@ -15177,6 +15259,8 @@ let suite =
          >:: test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes;
          "direct zkir raw artifact rejects incomplete line mappings"
          >:: test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings;
+         "direct zkir raw artifact rejects malformed instruction mappings"
+         >:: test_midnight_direct_raw_artifact_rejects_malformed_instruction_mappings;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"
