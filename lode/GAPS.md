@@ -695,7 +695,7 @@ length values; switched to `PLt`. `inspect_replacing_test` verifies
 | GAP-C3: Plutus context stubs | V3 ScriptContext destructuring |
 | GAP-C4: Assertion primops | CPS-expanded via txInfo fields |
 | GAP-H1: Hardcoded field indices | Compilation error on failure |
-| GAP-H2: VALIDATE SIGNATURE bounds | NullList iteration |
+| GAP-H2: VALIDATE SIGNATURE bounds | Bounded NullList scan from declared `SIGNATORIES OCCURS n`; recursive fallback for unbounded contexts |
 | GAP-H3: SEARCH ALL | Fix combinator iteration |
 | GAP-H4: UNSTRING | Byte-level scan |
 | GAP-H5: INSPECT stubs | Full implementations |

@@ -1169,6 +1169,31 @@ let string_contains ~needle s =
     in
     loop 0
 
+let signatories_occurs_bound program =
+  let target = Cabol_common.Plutus_v3.TxInfo.signatories in
+  let rec search_entries entries =
+    match entries with
+    | [] -> None
+    | entry :: rest ->
+        (match entry.node with
+         | DataDescription desc ->
+             let here =
+               match desc.field_index, desc.occurs with
+               | Some idx, Some (count, _) when idx = target -> Some count
+               | _ -> search_entries desc.subordinates
+             in
+             (match here with Some _ -> here | None -> search_entries rest)
+         | ConditionName _ -> search_entries rest)
+  in
+  let rec search_records = function
+    | [] -> None
+    | (_, _, entries) :: rest ->
+        (match search_entries entries with
+         | Some _ as found -> found
+         | None -> search_records rest)
+  in
+  search_records program.data.node.linkage_records
+
 type proof_preparation_profile = {
   recursive_uplc : bool;
   recursive_list_walker : bool;
@@ -9000,14 +9025,21 @@ def cabolBoolHolds (b : Bool) : Prop :=
 def cabolDataListContains (needle : Data) : List Data -> Bool
   | [] => false
   | head :: tail =>
-      if equalsData head needle then true else cabolDataListContains needle tail
+      if equalsData needle head then true else cabolDataListContains needle tail
 
 @[simp] theorem cabolDataListContains_nil (needle : Data) :
   cabolDataListContains needle [] = false := rfl
 
 @[simp] theorem cabolDataListContains_cons (needle head : Data) (tail : List Data) :
   cabolDataListContains needle (head :: tail) =
-    (if equalsData head needle then true else cabolDataListContains needle tail) := rfl
+    (if equalsData needle head then true else cabolDataListContains needle tail) := rfl
+
+def cabolDataListContainsBounded : Nat -> Data -> List Data -> Bool
+  | 0, _, _ => false
+  | Nat.succ _, _, [] => false
+  | Nat.succ remaining, needle, head :: tail =>
+      if equalsData needle head then true
+      else cabolDataListContainsBounded remaining needle tail
 
 @[simp] theorem cabolTxInfoSignatoriesToListData_nil :
   CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData [] = [] := rfl
@@ -9148,6 +9180,12 @@ def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=
       (CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData
         ctx.scriptContextTxInfo.txInfoSignatories))
 
+def cabolTxSignedByBounded (limit : Nat) (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=
+  cabolBoolHolds
+    (cabolDataListContainsBounded limit (Data.B signer)
+      (CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData
+        ctx.scriptContextTxInfo.txInfoSignatories))
+
 @[simp] theorem cabolTxInfoDataField_signatories_contains
     (signer : PubKeyHash)
     (ctx : ScriptContext) :
@@ -9156,6 +9194,18 @@ def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=
        cabolBoolHolds (cabolDataListContains (Data.B signer) signers)
    | _ => False) =
     cabolTxSignedBy signer ctx := by
+  rfl
+
+@[simp] theorem cabolTxInfoDataField_signatories_contains_bounded
+    (limit : Nat)
+    (signer : PubKeyHash)
+    (ctx : ScriptContext) :
+  (match cabolTxInfoDataField 8 ctx with
+   | some (Data.List signers) =>
+       cabolBoolHolds
+         (cabolDataListContainsBounded limit (Data.B signer) signers)
+   | _ => False) =
+    cabolTxSignedByBounded limit signer ctx := by
   rfl
 
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
@@ -9285,9 +9335,16 @@ let predicate_expr ~program = function
            "Blaster theorem operand %s is used as a boolean theorem predicate, but only FUNCTION calls are supported"
            (show_operand operand))
   | BlasterTransactionSignedBy operand ->
-      Printf.sprintf
-        "cabolTxSignedBy (%s ctx) ctx"
-        (placeholder_pubkey_operand_name operand)
+      let signer = placeholder_pubkey_operand_name operand in
+      (match signatories_occurs_bound program with
+       | Some limit ->
+           Printf.sprintf
+             "cabolTxSignedByBounded %d (%s ctx) ctx"
+             limit signer
+       | None ->
+           Printf.sprintf
+             "cabolTxSignedBy (%s ctx) ctx"
+             signer)
   | BlasterTransactionSignedByAtLeast (signers, threshold) ->
       let signer_exprs =
         signers

@@ -732,7 +732,7 @@ future byte comparison but do not make Compact-managed compilation fail.
 | ACCEPT | DONE | Transaction acceptance (preferred idiom for validator success) |
 | REJECT | DONE | Transaction rejection |
 | GOBACK | DONE | Return to caller; supports RETURNING clause for explicit values |
-| VALIDATE SIGNATURE | DONE | NullList-based iteration via EqualsData, V3 txInfo field 8 |
+| VALIDATE SIGNATURE | DONE | Bounded NullList/HeadList/EqualsData scan when txInfo.signatories is declared with `FIELD-INDEX SIGNATORIES OCCURS n TIMES`; recursive `PListContains` fallback otherwise; V3 txInfo field 8 |
 | VALIDATE TIME | DONE | V3 POSIXTimeRange destructuring from txInfo field 7 |
 | ASSERT | DONE | OUTPUT HAS VALUE/DATUM, OUTPUT MATCHES, MINTED VALUE |
 | INSPECT (TALLYING) | DONE | Occurrence counting via recursive list traversal |

@@ -2434,6 +2434,13 @@ dependencies.
   data-constr-tag + data-constr-field-* CALL family with
   PIC-driven leaf-unwrap. multi_shape_vault demo lands a
   three-shape datum in one validator.
+- **Bounded single-signer signature validation for Blaster.** Shipped
+  2026-06-19: when a contract declares
+  `FIELD-INDEX SIGNATORIES OCCURS n TIMES`, single-signer
+  `VALIDATE SIGNATURE` lowers to a finite scan over that declared
+  bound, and generated theorem predicates use
+  `cabolTxSignedByBounded n`. This keeps CTF-02 nonrecursive while
+  retaining the recursive fallback for unbounded contexts.
 
 ### Deferred todo list
 
@@ -2630,6 +2637,22 @@ dependencies.
   preparation profile. The remaining work is a real reusable bridge
   from source-level recursive membership hypotheses to the prepared
   validator path, not another source-field extraction cleanup.
+  A follow-up 2026-06-19 bounded-signatories pass closed this path for
+  single-signer contracts that declare
+  `FIELD-INDEX SIGNATORIES OCCURS n TIMES`. Runtime
+  `VALIDATE SIGNATURE` now lowers to an unrolled
+  `PNullList` / `PHeadList` / `PEqualsData` / `PTailList` scan over
+  the declared bound, and generated Blaster predicates use
+  `cabolTxSignedByBounded n` so the source hypothesis and prepared
+  validator shape match. Regenerating `ctf_02_vesting_defect.cabol`
+  with prep fuel 10000 and solver timeout 3 produces a nonrecursive
+  proof-preparation profile, and the Nix-backed manifest runner builds
+  `CabolBlaster.Spec`, `CabolBlaster.Prepared`,
+  `CabolBlaster.Obligations`, and `CabolBlaster.Theorems`; the theorem
+  build reports `Valid`. Keep threshold signatures and no-OCCURS
+  signature validation on the deferred recursive-list proof-preparation
+  track; they are no longer blockers for the CTF-02 vesting defect
+  proof.
   A 2026-06-19 focused run of `bank-06-free-mint` with the same full
   strict Nix gate built `CabolBlaster.Spec` and then timed out while
   building `CabolBlaster.Prepared` after a 300-second Lake target

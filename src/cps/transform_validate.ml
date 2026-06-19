@@ -32,6 +32,61 @@ let extract_txinfo_field = Transform_v3_helpers.extract_txinfo_field
 let find_field_index = Transform_v3_helpers.find_field_index
 let with_iter_list = Transform_v3_helpers.with_iter_list
 
+let signatories_occurs_bound linkage_records =
+  let target = Cabol_common.Plutus_v3.TxInfo.signatories in
+  let rec search_entries entries =
+    match entries with
+    | [] -> None
+    | entry :: rest ->
+        (match entry.node with
+         | DataDescription desc ->
+             let here =
+               match desc.field_index, desc.occurs with
+               | Some idx, Some (count, _) when idx = target -> Some count
+               | _ -> search_entries desc.subordinates
+             in
+             (match here with Some _ -> here | None -> search_entries rest)
+         | ConditionName _ -> search_entries rest)
+  in
+  let rec search_records = function
+    | [] -> None
+    | (_, _, entries) :: rest ->
+        (match search_entries entries with
+         | Some _ as found -> found
+         | None -> search_records rest)
+  in
+  search_records linkage_records
+
+let bounded_list_contains elem_term list_var limit =
+  let rec scan current_list remaining =
+    if remaining <= 0 then
+      mk_value (VBool false)
+    else
+      let k_null = fresh_cont "sig_bound_null" in
+      let is_empty = fresh_var "sig_bound_empty" in
+      let k_head = fresh_cont "sig_bound_head" in
+      let current_sig = fresh_var "sig_bound_current" in
+      let k_cmp = fresh_cont "sig_bound_cmp" in
+      let is_match = fresh_var "sig_bound_match" in
+      let k_tail = fresh_cont "sig_bound_tail" in
+      let rest_sigs = fresh_var "sig_bound_rest" in
+      TLetCont (k_null, [is_empty],
+        TIf (TVar is_empty,
+          mk_value (VBool false),
+          TLetCont (k_head, [current_sig],
+            TLetCont (k_cmp, [is_match],
+              TIf (TVar is_match,
+                mk_value (VBool true),
+                TLetCont (k_tail, [rest_sigs],
+                  scan rest_sigs (remaining - 1),
+                  TPrimApp (PTailList, [TVar current_list], k_tail))),
+              TPrimApp (PEqualsData,
+                [elem_term; TVar current_sig], k_cmp)),
+            TPrimApp (PHeadList, [TVar current_list], k_head))),
+        TPrimApp (PNullList, [TVar current_list], k_null))
+  in
+  scan list_var limit
+
 (** {2 VALIDATE statement transforms} *)
 
 (** Transform VALIDATE statement into CPS code *)
@@ -67,13 +122,24 @@ let transform_validate ctx = function
       let sig_idx = Cabol_common.Plutus_v3.TxInfo.signatories in
       let k_contains = fresh_cont "sig_contains" in
       let is_present = fresh_var "sig_present" in
-      extract_txinfo_field context_param sig_idx "sig_data" (
-        bind_primop PUnListData [TVar "sig_data"] "sig_list" (
-          TLetCont (k_contains, [is_present],
-            TIf (TVar is_present, mk_value VUnit,
-              TError "Signature not found"),
-            TPrimApp (PListContains,
-              [pkh_to_check; TVar "sig_list"], k_contains))))
+      let pkh_var = fresh_var "sig_expected" in
+      let validate_present =
+        TIf (TVar is_present, mk_value VUnit,
+          TError "Signature not found")
+      in
+      TLet (pkh_var, pkh_to_check,
+        extract_txinfo_field context_param sig_idx "sig_data" (
+          bind_primop PUnListData [TVar "sig_data"] "sig_list" (
+            match signatories_occurs_bound ctx.linkage_records with
+            | Some limit ->
+                TLet (is_present,
+                  bounded_list_contains (TVar pkh_var) "sig_list" limit,
+                  validate_present)
+            | None ->
+                TLetCont (k_contains, [is_present],
+                  validate_present,
+                  TPrimApp (PListContains,
+                    [TVar pkh_var; TVar "sig_list"], k_contains)))))
 
   | ValidateSignatureThreshold { threshold_signers; threshold_present_flags; threshold_at_least } ->
       let present_flags =

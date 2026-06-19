@@ -1024,10 +1024,10 @@ END CONTRACT test-count-signatures-in-function.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
-let test_validate_signature_uses_list_contains_cps _ =
+let test_validate_signature_uses_bounded_signatories_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
-CONTRACT-ID. test-validate-signature-list-contains.
+CONTRACT-ID. test-validate-signature-bounded-signatories.
 SCRIPT-PURPOSE. SPENDING.
 
 ENVIRONMENT DIVISION.
@@ -1050,6 +1050,59 @@ PROCEDURE DIVISION.
     MAIN.
         MOVE BENEFICIARY-PKH TO EXPECTED-SIGNER.
         VALIDATE SIGNATURE OF EXPECTED-SIGNER.
+    ACCEPT.
+
+END CONTRACT test-validate-signature-bounded-signatories.
+|} in
+  match Parse.parse_string ~filename:"test_validate_signature_bounded_signatories.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded VALIDATE SIGNATURE should not use recursive list membership"
+        0
+        (count_primop Cps_ast.PListContains cps.body);
+      assert_bool
+        "VALIDATE SIGNATURE should decode txInfo.signatories"
+        (contains_primop Cps_ast.PUnListData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded VALIDATE SIGNATURE should null-check each declared slot"
+        10
+        (count_primop Cps_ast.PNullList cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded VALIDATE SIGNATURE should compare each declared slot"
+        10
+        (count_primop Cps_ast.PEqualsData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_validate_signature_falls_back_to_list_contains_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-validate-signature-list-contains.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 EXPECTED-SIGNER PIC X(56).
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 BENEFICIARY-PKH PIC X(56).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE BENEFICIARY-PKH TO EXPECTED-SIGNER.
+        VALIDATE SIGNATURE OF EXPECTED-SIGNER.
         ACCEPT.
 
 END CONTRACT test-validate-signature-list-contains.
@@ -1059,20 +1112,20 @@ END CONTRACT test-validate-signature-list-contains.
       let cps = Transform.transform_program prog in
       assert_equal
         ~printer:string_of_int
-        ~msg:"VALIDATE SIGNATURE should use shared list membership"
+        ~msg:"unbounded VALIDATE SIGNATURE should use shared list membership"
         1
         (count_primop Cps_ast.PListContains cps.body);
       assert_bool
-        "VALIDATE SIGNATURE should decode txInfo.signatories"
+        "unbounded VALIDATE SIGNATURE should decode txInfo.signatories"
         (contains_primop Cps_ast.PUnListData cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"VALIDATE SIGNATURE should not inline its own null-list walker"
+        ~msg:"unbounded VALIDATE SIGNATURE should leave recursion to PListContains codegen"
         0
         (count_primop Cps_ast.PNullList cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"VALIDATE SIGNATURE should leave equality to PListContains codegen"
+        ~msg:"unbounded VALIDATE SIGNATURE should leave equality to PListContains codegen"
         0
         (count_primop Cps_ast.PEqualsData cps.body)
   | Error err ->
@@ -1108,8 +1161,10 @@ let suite =
       test_function_address_value_helpers_cps;
     "test_function_count_signatures_in_cps" >::
       test_function_count_signatures_in_cps;
-    "test_validate_signature_uses_list_contains_cps" >::
-      test_validate_signature_uses_list_contains_cps;
+    "test_validate_signature_uses_bounded_signatories_cps" >::
+      test_validate_signature_uses_bounded_signatories_cps;
+    "test_validate_signature_falls_back_to_list_contains_cps" >::
+      test_validate_signature_falls_back_to_list_contains_cps;
   ]
 
 let () =

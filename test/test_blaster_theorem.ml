@@ -12408,7 +12408,11 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "def cabolDataListContains (needle : Data) : List Data -> Bool";
   assert_contains spec
-    "if equalsData head needle then true else cabolDataListContains needle tail";
+    "if equalsData needle head then true else cabolDataListContains needle tail";
+  assert_contains spec
+    "def cabolDataListContainsBounded : Nat -> Data -> List Data -> Bool";
+  assert_contains spec
+    "def cabolTxSignedByBounded (limit : Nat) (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
     "@[simp] theorem cabolDataListContains_nil (needle : Data) :";
   assert_contains spec
@@ -12427,6 +12431,8 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "cabolTxInfoDataField 8 ctx =";
   assert_contains spec
     "@[simp] theorem cabolTxInfoDataField_signatories_contains";
+  assert_contains spec
+    "@[simp] theorem cabolTxInfoDataField_signatories_contains_bounded";
   assert_contains spec
     "@[simp] theorem cabolTxInfoDataField_validRange_start_after";
   assert_contains spec
@@ -12570,7 +12576,7 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains lean
     "isSuccessful (applied_blaster_theorem_test.prop ctx) ->";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
   assert_contains lean
@@ -12870,7 +12876,7 @@ let test_generated_diagnostics_module _ =
   assert_contains obligations
     "cabolBlasterDiagnostic_unlock_context_implies_accepts_source_hypotheses ctx";
   assert_contains obligations
-    "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
   assert_contains obligations
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
   assert_contains obligations
@@ -12890,7 +12896,7 @@ let test_generated_diagnostics_module _ =
   assert_contains obligations
     "theorem cabolBlasterDiagnostic_unlock_context_implies_accepts_source_hypothesis_1 (ctx : ScriptContext) :";
   assert_contains obligations
-    "cabolBlasterDiagnostic_unlock_context_implies_accepts_source_hypotheses ctx -> cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx := by";
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_source_hypotheses ctx -> cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx := by";
   assert_contains obligations
     "theorem cabolBlasterDiagnostic_unlock_context_implies_accepts_valid_context_hypothesis_";
   assert_contains obligations
@@ -12961,7 +12967,7 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_contains lean
     "have hValidContext :\n      cabolBlasterDiagnostic_unlock_context_implies_accepts_valid_context ctx :=";
   assert_contains lean
-    "have hSource1 :\n      cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx :=";
+    "have hSource1 :\n      cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx :=";
   assert_contains lean
     "clear hHypotheses hValidContext hSourceHypotheses";
   assert_contains lean
@@ -13021,7 +13027,7 @@ let test_generated_accepts_from_predicates_theorem _ =
   assert_not_contains lean
     "(match cabolRedeemerBytesPathField [0] ctx with | some _ => True | none => False) ->";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->";
   assert_contains lean
@@ -13047,7 +13053,7 @@ let test_generated_lowercase_linkage_fields _ =
   assert_contains spec "match cabolDatumBytesPathField [0] ctx with";
   assert_contains spec "match cabolDatumIntegerPathField [1] ctx with";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx";
   assert_not_contains spec "opaque cabolPubKeyHash_beneficiary_pkh";
@@ -13065,7 +13071,7 @@ let test_generated_case_variant_linkage_fields_dedup _ =
   assert_contains spec
     "def cabolPubKeyHash_beneficiary_pkh (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx";
   assert_not_contains spec "opaque cabolPubKeyHash_beneficiary_pkh"
 
 let test_generator_rejects_linkage_field_lean_name_collision _ =
@@ -13162,7 +13168,7 @@ let test_generated_external_parameter_theorem _ =
   assert_contains spec
     "axiom cabolUtxoRef_expected_utxo : ScriptContext -> TxOutRef";
   assert_contains obligations
-    "cabolTxSignedBy (cabolPubKeyHash_expected_signer ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_expected_signer ctx) ctx";
   assert_contains obligations
     "cabolTransactionFeeIntegerCompare CabolIntegerComparison.notLessThan (cabolInteger_min_fee ctx) ctx";
   assert_contains obligations
@@ -14650,7 +14656,7 @@ let test_generator_lowers_integer_to_bytestring_function_theorem_operands _ =
   assert_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_sha_256_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0___ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_function_integer_to_bytestring_false__function_length_bytestring_beneficiary_pkh___7_ ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_function_integer_to_bytestring_false__function_length_bytestring_beneficiary_pkh___7_ ctx) ctx";
   assert_not_contains spec
     "opaque cabolScriptHash_function_integer_to_bytestring_true__8__function_data_constr_field_int_vesting_redeemer__0__";
   assert_not_contains spec
@@ -14682,7 +14688,7 @@ let test_generator_lowers_construct_bytes_function_theorem_operands _ =
   assert_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_cons_bytestring_function_data_constr_field_int_vesting_redeemer__0___function_append_bytestring__aa___beneficiary_pkh__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_function_replicate_byte_function_length_bytestring_beneficiary_pkh___7_ ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_function_replicate_byte_function_length_bytestring_beneficiary_pkh___7_ ctx) ctx";
   assert_not_contains spec
     "opaque cabolScriptHash_function_cons_bytestring_function_data_constr_field_int_vesting_redeemer__0___function_append_bytestring__aa___beneficiary_pkh__";
   assert_not_contains spec
@@ -14716,7 +14722,7 @@ let test_generator_lowers_slice_bytestring_function_theorem_operands _ =
   assert_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashCount (cabolScriptHash_function_slice_bytestring_function_data_constr_field_int_vesting_redeemer__0___function_length_bytestring_beneficiary_pkh___function_append_bytestring__aa___beneficiary_pkh__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_function_slice_bytestring_0__function_data_constr_field_int_vesting_redeemer__1___function_data_constr_field_bytes_vesting_redeemer__2__ ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_function_slice_bytestring_0__function_data_constr_field_int_vesting_redeemer__1___function_data_constr_field_bytes_vesting_redeemer__2__ ctx) ctx";
   assert_not_contains spec
     "opaque cabolScriptHash_function_slice_bytestring_function_data_constr_field_int_vesting_redeemer__0___function_length_bytestring_beneficiary_pkh___function_append_bytestring__aa___beneficiary_pkh__";
   assert_not_contains spec
@@ -14754,7 +14760,7 @@ let test_generator_lowers_bitwise_bytestring_function_theorem_operands _ =
   assert_contains lean
     "cabolOutputsAtScriptHashDatumHashCount \"abcd\" (cabolDatumHash_function_blake2b_256_function_shift_bytestring_function_complement_bytestring_beneficiary_pkh___function_data_constr_field_int_vesting_redeemer__1___ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_function_xor_bytestring";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_function_xor_bytestring";
   assert_not_contains spec "opaque cabolScriptHash_function_and_bytestring";
   assert_not_contains spec "opaque cabolDatumHash_function_blake2b_256_function_shift_bytestring";
   assert_not_contains spec "opaque cabolTokenName_function_write_bit_bytestring";
@@ -14991,7 +14997,7 @@ let test_generator_lowers_data_wrapper_function_theorem_operands _ =
   assert_contains lean
     "cabolValidityRangeStartAfter (cabolInteger_function_un_i_data_vesting_redeemer_ ctx) ctx";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_function_un_b_data_vesting_redeemer_ ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_function_un_b_data_vesting_redeemer_ ctx) ctx";
   assert_not_contains spec
     "opaque cabolData_function_i_data_deadline_timestamp_";
   assert_not_contains spec
@@ -15426,7 +15432,7 @@ let test_generator_lowers_byte_field_function_theorem_operands _ =
   assert_contains lean
     "cabolOutputsAtScriptHashDatumHashCount \"abcd\" (cabolDatumHash_function_blake2b_256_function_data_constr_field_bytes_vesting_redeemer__3__ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_function_data_constr_field_bytes_vesting_redeemer__4_ ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_function_data_constr_field_bytes_vesting_redeemer__4_ ctx) ctx";
   assert_not_contains spec
     "opaque cabolScriptHash_function_data_constr_field_bytes_vesting_redeemer__0_";
   assert_not_contains spec
@@ -15463,7 +15469,7 @@ let test_generator_lowers_append_bytestring_function_theorem_operands _ =
   assert_contains lean
     "cabolOutputsAtScriptHashDatumHashCount \"abcd\" (cabolDatumHash_function_blake2b_256_function_append_bytestring_beneficiary_pkh___ee___ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "cabolTxSignedBy (cabolPubKeyHash_function_append_bytestring__ff___beneficiary_pkh_ ctx) ctx";
+    "cabolTxSignedByBounded 10 (cabolPubKeyHash_function_append_bytestring__ff___beneficiary_pkh_ ctx) ctx";
   assert_not_contains spec
     "opaque cabolScriptHash_function_append_bytestring__aa___beneficiary_pkh_";
   assert_not_contains spec

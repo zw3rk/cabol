@@ -724,7 +724,7 @@ for expected in \
   'cabolValidTxRange ctx ->' \
   '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
   '(match cabolDatumIntegerPathField [1] ctx with | some _ => True | none => False) ->' \
-  'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
+  'cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolValidityRangeStartAfter (cabolInteger_deadline_timestamp ctx) ctx ->' \
   'cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation (isSuccessful (applied_blaster_accepts_from_predicates_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation' \
@@ -746,12 +746,14 @@ for expected in \
   'def cabolPubKeyHash_beneficiary_pkh' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolDataListContains (needle : Data) : List Data -> Bool' \
-  'if equalsData head needle then true else cabolDataListContains needle tail' \
+  'if equalsData needle head then true else cabolDataListContains needle tail' \
+  'def cabolDataListContainsBounded : Nat -> Data -> List Data -> Bool' \
   '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   '@[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :' \
   '@[simp] theorem cabolTxInfoDataField_signatories (ctx : ScriptContext) :' \
   '@[simp] theorem cabolTxInfoDataField_signatories_contains' \
+  '@[simp] theorem cabolTxInfoDataField_signatories_contains_bounded' \
   '@[simp] theorem cabolTxInfoDataField_validRange_start_after' \
   '@[simp] theorem cabolTxInfoDataField_validRange_start_before' \
   '@[simp] theorem cabolTxInfoDataField_validRange_end_after' \
@@ -976,7 +978,7 @@ for expected in \
   'cabolCurrentRedeemerPresent ctx ->' \
   'cabolValidSignatories ctx ->' \
   '(match cabolDatumBytesPathField [0] ctx with | some _ => True | none => False) ->' \
-  'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
+  'cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation (isSuccessful (applied_blaster_signature_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_hypotheses' \
@@ -996,12 +998,14 @@ for expected in \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolDataListContains (needle : Data) : List Data -> Bool' \
-  'if equalsData head needle then true else cabolDataListContains needle tail' \
+  'if equalsData needle head then true else cabolDataListContains needle tail' \
+  'def cabolDataListContainsBounded : Nat -> Data -> List Data -> Bool' \
   '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   '@[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :' \
   '@[simp] theorem cabolTxInfoDataField_signatories (ctx : ScriptContext) :' \
   '@[simp] theorem cabolTxInfoDataField_signatories_contains' \
+  '@[simp] theorem cabolTxInfoDataField_signatories_contains_bounded' \
   '@[simp] theorem cabolTxInfoDataField_validRange_start_after' \
   '@[simp] theorem cabolTxInfoDataField_validRange_start_before' \
   '@[simp] theorem cabolTxInfoDataField_validRange_end_after' \
@@ -1021,9 +1025,9 @@ for expected in \
   '"contract": "BLASTER-SIGNATURE-ACCEPTS-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_signature_accepts_theorem_test.single-cbor.hex"' \
   '"theorems": ["BENEFICIARY-SIGNATURE-IMPLIES-ACCEPTS"]' \
-  '"recursiveUplc": true' \
-  '"recursiveListWalker": true' \
-  '"preparedPhase": "recursive-list-walker"' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
   '"theoremDeclarations": [' \
   '"leanName": "beneficiary_signature_implies_accepts"' \
   '"obligation": "cabolBlasterDiagnostic_beneficiary_signature_implies_accepts_obligation"'
@@ -1035,17 +1039,11 @@ do
   fi
 done
 
-for expected in \
-  'CABOL proof-preparation profile: this validator contains an inlined' \
-  'recursive list walker. Source obligations can still be inspected via' \
-  'symbolically prepares the recursive UPLC.'
-do
-  if ! grep -qF -- "$expected" "$signature_prepared"; then
-    echo -e "${RED}missing signature-accepts Prepared.lean text:${NC} $expected" >&2
-    sed 's/^/  /' "$signature_prepared" >&2
-    exit 1
-  fi
-done
+if grep -qF -- 'CABOL proof-preparation profile: this validator contains an inlined' "$signature_prepared"; then
+  echo -e "${RED}unexpected recursive signature-accepts Prepared.lean profile${NC}" >&2
+  sed 's/^/  /' "$signature_prepared" >&2
+  exit 1
+fi
 
 echo -e "${GREEN}✓ CABOL Blaster signature-accepts theorem fixture generation${NC}"
 
@@ -1101,7 +1099,8 @@ for expected in \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
   'def cabolDataListContains (needle : Data) : List Data -> Bool' \
-  'if equalsData head needle then true else cabolDataListContains needle tail' \
+  'if equalsData needle head then true else cabolDataListContains needle tail' \
+  'def cabolDataListContainsBounded : Nat -> Data -> List Data -> Bool' \
   '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
@@ -3225,7 +3224,7 @@ require_text "$data_wrapper_function_theorems" "data-wrapper-function Theorems.l
   'cabolCurrentRedeemerIs (cabolData_function_i_data_deadline_timestamp_ ctx) ctx' \
   'cabolCurrentDatumIs (cabolData_function_b_data_beneficiary_pkh_ ctx) ctx' \
   'cabolValidityRangeStartAfter (cabolInteger_function_un_i_data_vesting_redeemer_ ctx) ctx' \
-  'cabolTxSignedBy (cabolPubKeyHash_function_un_b_data_vesting_redeemer_ ctx) ctx'
+  'cabolTxSignedByBounded 10 (cabolPubKeyHash_function_un_b_data_vesting_redeemer_ ctx) ctx'
 
 require_text "$data_wrapper_function_manifest" "data-wrapper-function manifest" \
   '"contract": "BLASTER-DATA-WRAPPER-FUNCTION-THEOREM-TEST"' \
@@ -7716,7 +7715,7 @@ done
 
 for expected in \
   'theorem early_window_can_unlock' \
-  'cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
+  'cabolTxSignedByBounded 10 (cabolPubKeyHash_beneficiary_pkh ctx) ctx ->' \
   'cabolValidityRangeStartBefore (cabolInteger_lock_until_timestamp ctx) ctx ->' \
   'cabolValidityRangeEndAfter (cabolInteger_lock_until_timestamp ctx) ctx ->' \
   'isSuccessful (applied_ctf_02_vesting_defect.prop ctx) := by'
