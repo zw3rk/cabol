@@ -504,7 +504,11 @@ backend-sized representations.
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, `contract.direct-zkir-plan.json`,
 `contract.direct-zkir-draft.json`, and
-`diagnostics.json`; the manifest records fixed
+`contract.proof-artifacts.json`, and
+`diagnostics.json`; the proof artifact index records the compact
+proof-runner view of `proofCircuits`, `proofPlan`,
+`proofArtifactStatus`, generated artifacts, and toolchain status, while
+the manifest records fixed
 artifact filenames, the current backend mode (`compact-managed-zkir`),
 whether proof artifacts are required, the exact proof-requiring Compact
 circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`

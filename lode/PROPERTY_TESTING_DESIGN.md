@@ -546,7 +546,10 @@ Every failing property should print enough information to reproduce it:
   wires, per-instruction expression/value input wire IDs, value output
   wire IDs, aggregate input/output wire IDs, and generated `zkir/` and
   `keys/` file lists plus `proofArtifactStatus` entries for each
-  proof-requiring circuit.
+  proof-requiring circuit, and the
+  `contract.proof-artifacts.json` proof-runner index with the compact
+  view of `proofCircuits`, `proofPlan`, `proofArtifactStatus`,
+  generated artifacts, and toolchain status.
 
 Environment controls:
 

@@ -1404,6 +1404,7 @@ out/
   contract.compact
   contract.direct-zkir-plan.json
   contract.direct-zkir-draft.json
+  contract.proof-artifacts.json
   diagnostics.json
   contract.midnight-artifacts.json
   compiler/
@@ -1423,8 +1424,9 @@ The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
 created by the Compact toolchain when available. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
 Midnight IR, generated Compact source, the direct-ZKIR lowering plan,
-the direct-ZKIR draft instruction artifact, diagnostics, and artifact
-manifest, then report that ZKIR/key generation was skipped.
+the direct-ZKIR draft instruction artifact, the proof artifact index,
+diagnostics, and artifact manifest, then report that ZKIR/key generation
+was skipped.
 
 `contract.midnight-artifacts.json` is the machine-readable handoff for
 build systems and property-test runners. It records the target, contract
@@ -1491,6 +1493,14 @@ touch ledger state set `proofArtifactsRequired` to `false`; they may
 compile successfully without `zkir/` or `keys/` outputs, but still
 require the managed `compiler/` and `contract/` files above and record
 `proofCircuits: []`.
+
+`contract.proof-artifacts.json` is a smaller proof-runner index derived
+from the same data. It repeats the target, contract name,
+Compact-managed backend mode, `proofCircuits`, CABOL-owned `proofPlan`,
+`proofArtifactStatus`, generated artifact lists, and toolchain status
+without the full ABI and direct-ZKIR analysis. Tools that only need to
+locate `.zkir`, `.bzkir`, `.prover`, and `.verifier` files should prefer
+this index over scraping the larger manifest.
 
 The manifest's `proofPlan` object is CABOL-owned and derived from
 Midnight IR rather than Compact output. It records every exported

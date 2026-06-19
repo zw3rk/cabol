@@ -926,6 +926,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
             ("compact", artifact "contract.compact");
             ("directZkirPlan", artifact "contract.direct-zkir-plan.json");
             ("directZkirDraft", artifact "contract.direct-zkir-draft.json");
+            ("proofArtifactIndex", artifact "contract.proof-artifacts.json");
             ("diagnostics", artifact "diagnostics.json");
             ("manifest", artifact "contract.midnight-artifacts.json");
             ("compilerDirectory", artifact "compiler/");
@@ -949,6 +950,29 @@ let artifact_manifest ~ir ~output_dir ~toolchain diagnostics =
   artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics
   |> Midnight_ir.pp_json
 
+let proof_artifact_index_json ~ir ~output_dir ~toolchain =
+  let proof_circuit_names = proof_circuits ir in
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-proof-artifacts");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("contract", `String ir.Midnight_ir.contract_name);
+      ("backend", backend_mode_to_yojson Compact_managed_zkir);
+      ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
+      ("proofCircuits", string_list_json proof_circuit_names);
+      ("proofPlan", proof_plan_json ir);
+      ( "proofArtifactStatus",
+        proof_artifact_statuses_json ~output_dir proof_circuit_names );
+      ( "generatedArtifacts",
+        generated_artifacts_to_yojson (generated_artifacts output_dir) );
+      ("toolchain", toolchain.manifest);
+    ]
+
+let proof_artifact_index ~ir ~output_dir ~toolchain =
+  proof_artifact_index_json ~ir ~output_dir ~toolchain
+  |> Midnight_ir.pp_json
+
 let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
     ?compactc_tool ~output_dir program =
   ensure_dir output_dir;
@@ -968,6 +992,9 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
     Filename.concat output_dir "contract.direct-zkir-draft.json"
   in
   let diagnostics_file = Filename.concat output_dir "diagnostics.json" in
+  let proof_artifacts_file =
+    Filename.concat output_dir "contract.proof-artifacts.json"
+  in
   let manifest_file =
     Filename.concat output_dir "contract.midnight-artifacts.json"
   in
@@ -993,7 +1020,11 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   let artifact_manifest =
     artifact_manifest ~ir ~output_dir ~toolchain diagnostics
   in
+  let proof_artifact_index_text =
+    proof_artifact_index ~ir ~output_dir ~toolchain
+  in
   write_file diagnostics_file (diagnostics_json diagnostics);
+  write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;
   { ir; compact_source; diagnostics; artifact_manifest; output_dir }
 

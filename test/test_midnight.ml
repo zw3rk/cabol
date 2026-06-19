@@ -300,6 +300,8 @@ let test_midnight_artifacts_are_written _ =
     (Sys.file_exists (Filename.concat dir "contract.direct-zkir-plan.json"));
   assert_bool "direct ZKIR draft artifact exists"
     (Sys.file_exists (Filename.concat dir "contract.direct-zkir-draft.json"));
+  assert_bool "proof artifact index exists"
+    (Sys.file_exists (Filename.concat dir "contract.proof-artifacts.json"));
   assert_bool "diagnostics artifact exists"
     (Sys.file_exists (Filename.concat dir "diagnostics.json"));
   let manifest_path = Filename.concat dir "contract.midnight-artifacts.json" in
@@ -376,6 +378,8 @@ let test_midnight_artifacts_are_written _ =
     {|"directZkirPlan": "contract.direct-zkir-plan.json"|} manifest;
   assert_contains "manifest direct ZKIR draft artifact"
     {|"directZkirDraft": "contract.direct-zkir-draft.json"|} manifest;
+  assert_contains "manifest proof artifact index"
+    {|"proofArtifactIndex": "contract.proof-artifacts.json"|} manifest;
   assert_contains "manifest zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;
   assert_contains "manifest not-requested toolchain status"
@@ -400,7 +404,24 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "direct draft does not emit raw ZKIR"
     {|"rawZkirEmitted": false|} direct_draft;
   assert_contains "direct draft skips ineligible bulletin circuits"
-    {|"skippedCircuits": [|} direct_draft
+    {|"skippedCircuits": [|} direct_draft;
+  let proof_index =
+    read_file (Filename.concat dir "contract.proof-artifacts.json")
+  in
+  assert_contains "proof artifact index format"
+    {|"format": "cabol-midnight-proof-artifacts"|} proof_index;
+  assert_contains "proof artifact index records target"
+    {|"target": "MIDNIGHT-ZKIR-V1"|} proof_index;
+  assert_contains "proof artifact index records proof circuits"
+    {|"proofCircuits": [ "post_message", "clear_message" ]|} proof_index;
+  assert_contains "proof artifact index records proof plan"
+    {|"proofPlan": {|} proof_index;
+  assert_contains "proof artifact index records expected zkir path"
+    {|"path": "zkir/post_message.zkir"|} proof_index;
+  assert_contains "proof artifact index records missing artifacts"
+    {|"present": false|} proof_index;
+  assert_contains "proof artifact index records not-requested toolchain"
+    {|"status": "not-requested"|} proof_index
 
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
@@ -880,7 +901,22 @@ exit 0
   assert_contains "manifest records generated prover key"
     {|"keys/post_message.prover"|} manifest;
   assert_contains "manifest records generated verifier key"
-    {|"keys/clear_message.verifier"|} manifest
+    {|"keys/clear_message.verifier"|} manifest;
+  let proof_index =
+    read_file (Filename.concat out_dir "contract.proof-artifacts.json")
+  in
+  assert_contains "proof index records configured success"
+    {|"status": "success"|} proof_index;
+  assert_contains "proof index records proof status"
+    {|"proofArtifactStatus": [|} proof_index;
+  assert_contains "proof index records text zkir path"
+    {|"path": "zkir/post_message.zkir"|} proof_index;
+  assert_contains "proof index records zkir byte length"
+    {|"byteLength": 10|} proof_index;
+  assert_contains "proof index records key byte length"
+    {|"byteLength": 9|} proof_index;
+  assert_contains "proof index records non-empty artifacts"
+    {|"nonEmpty": true|} proof_index
 
 let test_midnight_pure_compact_toolchain_success_without_proof_artifacts _ =
   let program = parse_pure_hash_commitment () in
@@ -949,7 +985,16 @@ exit 0
   assert_contains "manifest records generated contract declaration"
     {|"contract/index.d.ts"|} manifest;
   assert_contains "manifest records generated contract source map"
-    {|"contract/index.js.map"|} manifest
+    {|"contract/index.js.map"|} manifest;
+  let proof_index =
+    read_file (Filename.concat out_dir "contract.proof-artifacts.json")
+  in
+  assert_contains "pure proof index records no proof circuits"
+    {|"proofCircuits": []|} proof_index;
+  assert_contains "pure proof index records no proof statuses"
+    {|"proofArtifactStatus": []|} proof_index;
+  assert_contains "pure proof index records toolchain success"
+    {|"status": "success"|} proof_index
 
 let test_midnight_input_adapter_rejects_overwide_entry_argument _ =
   let ir =
