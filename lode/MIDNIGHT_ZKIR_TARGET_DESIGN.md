@@ -2391,7 +2391,18 @@ Those checks are reported as
 `sourceRawTextCandidateSourceInstructionRefsComplete`, and detailed
 missing/mismatched row arrays. Missing source-instruction refs or
 payload digest rows now also block `readyForDirectRawArtifact` through
-the corresponding validation booleans. The final raw-artifact map
+the corresponding validation booleans. Generated raw-artifact rows must
+also compare the candidate-map `sourceInstructionRef` fingerprint
+sequence with the current wire-program `sourceInstruction` fingerprint
+sequence; stale or mismatched refs keep `readyForDirectRawArtifact:
+false` and are reported through
+`wireProgramSourceInstructionRefsRequired`,
+`wireProgramSourceInstructionRefsComplete`,
+`sourceRawTextCandidateSourceInstructionRefCount`,
+`wireProgramSourceInstructionRefCount`,
+`sourceRawTextCandidateSourceInstructionRefsMatchWireProgram`, and the
+two fingerprint-sequence fields in `directRawArtifactValidation`.
+The final raw-artifact map
 sidecar carries those line mappings forward under `lineMappings` with
 `lineMappingCount` plus the compact payload-digest sequence, so the final
 experimental handoff remains traceable to raw-encoder rows and source

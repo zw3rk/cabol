@@ -1197,7 +1197,17 @@ Malformed map shape is reported through
 `sourceRawTextCandidateSourceInstructionRefsComplete`, and detailed
 missing/mismatched row arrays; missing source-instruction refs or
 payload digest rows also block readiness through the corresponding
-validation booleans. It keeps `officialZkir: false` and
+validation booleans. Generated raw-artifact rows also require those
+candidate-map `sourceInstructionRef` fingerprints to match the current
+wire-program `sourceInstruction` fingerprints before
+`readyForDirectRawArtifact` can become true, exposing
+`wireProgramSourceInstructionRefsRequired`,
+`wireProgramSourceInstructionRefsComplete`,
+`sourceRawTextCandidateSourceInstructionRefCount`,
+`wireProgramSourceInstructionRefCount`,
+`sourceRawTextCandidateSourceInstructionRefsMatchWireProgram`, and both
+fingerprint sequences in `directRawArtifactValidation`.
+It keeps `officialZkir: false` and
 `rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather
 than to claim Compact/Midnight `.zkir` compatibility.

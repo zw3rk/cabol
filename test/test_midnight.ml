@@ -2363,6 +2363,27 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact validates source instruction refs"
     {|"sourceRawTextCandidateSourceInstructionRefsComplete": true|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact requires wire source refs"
+    {|"wireProgramSourceInstructionRefsRequired": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validates wire source refs"
+    {|"wireProgramSourceInstructionRefsComplete": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact counts source refs"
+    {|"sourceRawTextCandidateSourceInstructionRefCount": 6|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact counts wire source refs"
+    {|"wireProgramSourceInstructionRefCount": 6|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact matches source refs to wire program"
+    {|"sourceRawTextCandidateSourceInstructionRefsMatchWireProgram": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records source ref sequence"
+    {|"sourceRawTextCandidateSourceInstructionRefSequence": [|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records wire source ref sequence"
+    {|"wireProgramSourceInstructionRefSequence": [|}
+    direct_raw_artifact;
   assert_contains "direct raw artifact records payload digest expected count"
     {|"directRawArtifactPayloadDigestExpectedCount": 6|}
     direct_raw_artifact;
@@ -5027,6 +5048,91 @@ let test_midnight_direct_raw_artifact_requires_boundary_metadata _ =
     {|"readyForDirectRawArtifact": false|} missing_boundary;
   assert_contains "missing boundary metadata is reported"
     {|"directRawArtifactBoundaryMetadataPresent": false|} missing_boundary
+
+let test_midnight_direct_raw_artifact_rejects_source_ref_wire_mismatch _ =
+  let text =
+    String.concat "\n"
+      [
+        "h1";
+        "h2";
+        "h3";
+        "h4";
+        "source";
+        "contract";
+        "circuit";
+        "instruction";
+        "close";
+      ]
+    ^ "\n"
+  in
+  let digest = Digest.string text |> Digest.to_hex in
+  let mapping line kind = `Assoc [ ("line", `Int line); ("kind", `String kind) ] in
+  let source_artifact = "contract.direct-zkir-wire-program.json" in
+  let instruction_mapping =
+    `Assoc
+      [
+        ("line", `Int 8);
+        ("kind", `String "instruction");
+        ("sequence", `Int 1);
+        ("sourcePreviewLine", `Int 12);
+        ("instructionId", `String "instr-0001");
+        ("wireOpcode", `String "wire.return");
+        ("previewOpcode", `String "return");
+        ("encoderOpcode", `String "encode.return");
+        ("inputWireIds", `List [ `String "wire-0001" ]);
+        ("outputWireIds", `List [ `String "wire-0002" ]);
+        ( "sourceInstructionRef",
+          `Assoc
+            [
+              ("sourceArtifact", `String source_artifact);
+              ("sourceInstructionId", `String "instr-0001");
+              ("sourceInstructionDigest", `String "candidate-digest");
+              ("sourceInstructionDigestAlgorithm", `String "md5");
+            ] );
+        ("payloadSummary", `String "return wire-0002");
+        ("encoderPayloadDigest", `String "payload-digest");
+        ("encoderPayloadDigestAlgorithm", `String "md5");
+      ]
+  in
+  let candidate_line_mappings =
+    [
+      mapping 1 "header";
+      mapping 2 "header";
+      mapping 3 "header";
+      mapping 4 "header";
+      mapping 5 "source-raw-encoder";
+      mapping 6 "contract";
+      mapping 7 "circuit";
+      instruction_mapping;
+      mapping 9 "circuit-close";
+    ]
+  in
+  let module Raw_artifact = Cabol_midnight.Direct_zkir_raw_artifact in
+  let validation =
+    Raw_artifact.raw_artifact_validation_json_with_source_refs
+      ~require_wire_program_source_instruction_refs:true
+      ~wire_program_source_instruction_refs:
+        [ (source_artifact, "instr-0001", "wire-digest", "md5") ]
+      ~boundary_metadata_present:true ~raw_text_candidate_ready:true
+      ~candidate_digest:(Some digest) ~artifact_digest:(Some digest) ~text
+      ~candidate_map_present:true ~candidate_line_mappings
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "stale source refs block raw artifact readiness"
+    {|"readyForDirectRawArtifact": false|} validation;
+  assert_contains "stale source refs keep candidate refs complete"
+    {|"sourceRawTextCandidateSourceInstructionRefsComplete": true|}
+    validation;
+  assert_contains "stale source refs keep wire refs complete"
+    {|"wireProgramSourceInstructionRefsComplete": true|} validation;
+  assert_contains "stale source refs count candidate refs"
+    {|"sourceRawTextCandidateSourceInstructionRefCount": 1|}
+    validation;
+  assert_contains "stale source refs count wire refs"
+    {|"wireProgramSourceInstructionRefCount": 1|} validation;
+  assert_contains "stale source refs report wire mismatch"
+    {|"sourceRawTextCandidateSourceInstructionRefsMatchWireProgram": false|}
+    validation
 
 let test_midnight_direct_comparison_requires_proof_keys_for_reference _ =
   let root = make_temp_dir "cabol_midnight_proof_reference" in
@@ -17864,6 +17970,8 @@ let suite =
          >:: test_midnight_direct_raw_artifact_rejects_malformed_instruction_mappings;
          "direct zkir raw artifact requires boundary metadata"
          >:: test_midnight_direct_raw_artifact_requires_boundary_metadata;
+         "direct zkir raw artifact rejects source ref wire mismatch"
+         >:: test_midnight_direct_raw_artifact_rejects_source_ref_wire_mismatch;
          "direct zkir comparison requires proof keys for reference"
          >:: test_midnight_direct_comparison_requires_proof_keys_for_reference;
          "direct zkir comparison compares direct artifact to text zkir"

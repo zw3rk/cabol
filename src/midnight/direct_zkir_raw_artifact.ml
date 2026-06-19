@@ -309,7 +309,57 @@ let payload_digest_sequence_json pairs =
 let payload_digests_complete rows =
   rows <> [] && List.length (payload_digest_sequence rows) = List.length rows
 
-let raw_artifact_validation_json ~boundary_metadata_present
+let source_instruction_ref_fingerprint row =
+  match assoc "sourceInstructionRef" row with
+  | Some (`Assoc _ as source_ref) -> (
+      match
+        ( assoc_string "sourceArtifact" source_ref,
+          assoc_string "sourceInstructionId" source_ref,
+          assoc_string "sourceInstructionDigest" source_ref,
+          assoc_string "sourceInstructionDigestAlgorithm" source_ref )
+      with
+      | Some artifact, Some instruction_id, Some digest, Some algorithm
+        when artifact <> "" && instruction_id <> "" && digest <> ""
+             && String.equal algorithm "md5" ->
+          Some (artifact, instruction_id, digest, algorithm)
+      | _ -> None)
+  | _ -> None
+
+let source_instruction_ref_sequence rows =
+  List.filter_map source_instruction_ref_fingerprint rows
+
+let wire_program_source_instruction_fingerprint ~source_wire_program row =
+  match (assoc_string "sourceInstructionId" row, assoc "sourceInstruction" row) with
+  | Some instruction_id, Some (`Assoc _ as source_instruction)
+    when instruction_id <> "" ->
+      Some
+        ( source_wire_program,
+          instruction_id,
+          Digest.string (Yojson.Safe.to_string source_instruction) |> Digest.to_hex,
+          "md5" )
+  | _ -> None
+
+let wire_program_source_instruction_ref_sequence ~source_wire_program rows =
+  List.filter_map
+    (wire_program_source_instruction_fingerprint ~source_wire_program)
+    rows
+
+let source_instruction_ref_sequence_json fingerprints =
+  `List
+    (List.map
+       (fun (artifact, instruction_id, digest, algorithm) ->
+         `Assoc
+           [
+             ("sourceArtifact", `String artifact);
+             ("sourceInstructionId", `String instruction_id);
+             ("sourceInstructionDigest", `String digest);
+             ("sourceInstructionDigestAlgorithm", `String algorithm);
+           ])
+       fingerprints)
+
+let raw_artifact_validation_json_with_source_refs
+    ~require_wire_program_source_instruction_refs
+    ~wire_program_source_instruction_refs ~boundary_metadata_present
     ~raw_text_candidate_ready ~candidate_digest ~artifact_digest ~text
     ~candidate_map_present ~candidate_line_mappings =
   let text_nonempty = text <> "" in
@@ -343,6 +393,9 @@ let raw_artifact_validation_json ~boundary_metadata_present
   let payload_digest_sequence =
     payload_digest_sequence instruction_mapping_rows
   in
+  let source_instruction_ref_sequence =
+    source_instruction_ref_sequence instruction_mapping_rows
+  in
   let payload_digests_complete =
     payload_digests_complete instruction_mapping_rows
   in
@@ -353,6 +406,18 @@ let raw_artifact_validation_json ~boundary_metadata_present
   in
   let source_instruction_refs_complete =
     missing_source_instruction_ref_fields = []
+    && List.length source_instruction_ref_sequence
+       = List.length instruction_mapping_rows
+  in
+  let wire_program_source_instruction_refs_complete =
+    (not require_wire_program_source_instruction_refs)
+    || wire_program_source_instruction_refs <> []
+  in
+  let source_instruction_refs_match_wire_program =
+    (not require_wire_program_source_instruction_refs)
+    || (source_instruction_ref_sequence <> []
+       && source_instruction_ref_sequence
+          = wire_program_source_instruction_refs)
   in
   `Assoc
     [
@@ -363,6 +428,8 @@ let raw_artifact_validation_json ~boundary_metadata_present
          && line_mappings_cover_artifact && line_mapping_fields_complete
          && line_mapping_kinds_complete && instruction_mappings_complete
          && source_instruction_refs_complete && payload_digests_complete
+         && wire_program_source_instruction_refs_complete
+         && source_instruction_refs_match_wire_program
          && boundary_metadata_present) );
       ("inputRawTextCandidateReady", `Bool raw_text_candidate_ready);
       ("directRawArtifactNonEmpty", `Bool text_nonempty);
@@ -388,6 +455,21 @@ let raw_artifact_validation_json ~boundary_metadata_present
         `Bool instruction_mappings_complete );
       ( "sourceRawTextCandidateSourceInstructionRefsComplete",
         `Bool source_instruction_refs_complete );
+      ( "wireProgramSourceInstructionRefsRequired",
+        `Bool require_wire_program_source_instruction_refs );
+      ( "wireProgramSourceInstructionRefsComplete",
+        `Bool wire_program_source_instruction_refs_complete );
+      ( "sourceRawTextCandidateSourceInstructionRefCount",
+        `Int (List.length source_instruction_ref_sequence) );
+      ( "wireProgramSourceInstructionRefCount",
+        `Int (List.length wire_program_source_instruction_refs) );
+      ( "sourceRawTextCandidateSourceInstructionRefsMatchWireProgram",
+        `Bool source_instruction_refs_match_wire_program );
+      ( "sourceRawTextCandidateSourceInstructionRefSequence",
+        source_instruction_ref_sequence_json source_instruction_ref_sequence );
+      ( "wireProgramSourceInstructionRefSequence",
+        source_instruction_ref_sequence_json
+          wire_program_source_instruction_refs );
       ( "directRawArtifactPayloadDigestExpectedCount",
         `Int (List.length instruction_mapping_rows) );
       ( "directRawArtifactPayloadDigestCount",
@@ -406,13 +488,36 @@ let raw_artifact_validation_json ~boundary_metadata_present
         `List missing_source_instruction_ref_fields );
     ]
 
+let raw_artifact_validation_json ~boundary_metadata_present
+    ~raw_text_candidate_ready ~candidate_digest ~artifact_digest ~text
+    ~candidate_map_present ~candidate_line_mappings =
+  raw_artifact_validation_json_with_source_refs
+    ~require_wire_program_source_instruction_refs:false
+    ~wire_program_source_instruction_refs:[] ~boundary_metadata_present
+    ~raw_text_candidate_ready ~candidate_digest ~artifact_digest ~text
+    ~candidate_map_present ~candidate_line_mappings
+
 let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
     ~source_plan ~source_draft ~source_wire_program ~source_encoder_input
     ~source_raw_preview ~source_raw_encoder ~contract ~candidate_map_lookup
-    ~source_boundary ~boundary_lookup row =
+    ~source_boundary ~boundary_lookup ~wire_program_lookup row =
   let raw_text_candidate_ready = raw_text_candidate_ready row in
   let compact_name = assoc_string "compactName" row in
   let boundary = find_boundary boundary_lookup compact_name in
+  let wire_program =
+    Option.bind compact_name (fun name ->
+        Hashtbl.find_opt wire_program_lookup name)
+  in
+  let wire_program_instruction_rows =
+    match wire_program with
+    | Some row ->
+        assoc_list "expressionProgram" row @ assoc_list "operationProgram" row
+    | None -> []
+  in
+  let wire_program_source_instruction_refs =
+    wire_program_source_instruction_ref_sequence ~source_wire_program
+      wire_program_instruction_rows
+  in
   let public_input_boundaries = public_input_boundaries boundary in
   let return_boundary = return_boundary_json boundary in
   let rejection_points = boundary_list "rejectionPoints" boundary in
@@ -448,7 +553,9 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
     && boundary_has_return_metadata boundary
   in
   let validation =
-    raw_artifact_validation_json ~boundary_metadata_present
+    raw_artifact_validation_json_with_source_refs
+      ~require_wire_program_source_instruction_refs:true
+      ~wire_program_source_instruction_refs ~boundary_metadata_present
       ~raw_text_candidate_ready ~candidate_digest
       ~artifact_digest:artifact_digest_string ~text
       ~candidate_map_present:(candidate_map_info <> None)
@@ -522,7 +629,7 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
 let skipped_circuit_summary ~source_plan ~source_draft ~source_wire_program
     ~source_encoder_input ~source_raw_preview ~source_raw_encoder
     ~source_raw_text:_source_raw_text ~source_boundary ~contract
-    ~candidate_map_lookup ~boundary_lookup skipped =
+    ~candidate_map_lookup ~boundary_lookup ~wire_program_lookup skipped =
   let blocked_raw_text_candidate =
     match assoc "blockedRawTextCandidate" skipped with
     | Some (`Assoc _ as candidate) -> Some candidate
@@ -564,7 +671,7 @@ let skipped_circuit_summary ~source_plan ~source_draft ~source_wire_program
                ~source_plan ~source_draft ~source_wire_program
                ~source_encoder_input ~source_raw_preview ~source_raw_encoder
                ~contract ~candidate_map_lookup raw_text_candidate
-               ~source_boundary ~boundary_lookup)
+               ~source_boundary ~boundary_lookup ~wire_program_lookup)
            blocked_raw_text_candidate))
 
 let raw_artifact_row_ready row =
@@ -741,6 +848,17 @@ let raw_artifact_map_file_rows ~source_raw_text ~source_boundary contract rows =
              Some (compact_name, path, content)
          | _ -> None)
 
+let blocked_wire_program_rows wire_program =
+  assoc_list "skippedCircuits" wire_program
+  |> List.filter_map (fun skipped ->
+         match assoc "blockedWireProgram" skipped with
+         | Some (`Assoc _ as row) -> Some row
+         | _ -> None)
+
+let build_wire_program_lookup wire_program =
+  assoc_list "circuits" wire_program @ blocked_wire_program_rows wire_program
+  |> build_lookup
+
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_draft = "contract.direct-zkir-draft.json")
     ?(source_wire_program = "contract.direct-zkir-wire-program.json")
@@ -754,6 +872,10 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ~source_wire_program ~source_encoder_input ~source_raw_preview
       ~source_raw_encoder ir
   in
+  let wire_program =
+    Direct_zkir_wire_program.to_yojson ~source_plan ~source_draft ir
+  in
+  let wire_program_lookup = build_wire_program_lookup wire_program in
   let candidate_map_lookup =
     Direct_zkir_raw_text.candidate_map_files ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview
@@ -773,7 +895,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
          (raw_artifact_row_json ~source_plan ~source_draft
             ~source_wire_program ~source_encoder_input ~source_raw_preview
             ~source_raw_encoder ~contract ~candidate_map_lookup
-            ~source_boundary ~boundary_lookup)
+            ~source_boundary ~boundary_lookup ~wire_program_lookup)
   in
   let ready_names = ready_circuit_names rows in
   let artifact_files = raw_artifact_file_rows rows in
@@ -814,7 +936,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
              (skipped_circuit_summary ~source_plan ~source_draft
                 ~source_wire_program ~source_encoder_input ~source_raw_preview
                 ~source_raw_encoder ~source_raw_text ~source_boundary ~contract
-                ~candidate_map_lookup ~boundary_lookup)
+                ~candidate_map_lookup ~boundary_lookup ~wire_program_lookup)
              (assoc_list "skippedCircuits" raw_text)) );
       ("circuits", `List rows);
       ( "message",
