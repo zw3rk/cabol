@@ -393,26 +393,45 @@ let source_instruction_ref_fingerprint row =
   match assoc "sourceInstructionRef" row with
   | Some (`Assoc _ as source_ref) -> (
       match
-        ( assoc_string "sourceInstructionId" source_ref,
+        ( assoc_string "sourceArtifact" source_ref,
+          assoc_string "sourceInstructionId" source_ref,
           assoc_string "sourceInstructionDigest" source_ref,
           assoc_string "sourceInstructionDigestAlgorithm" source_ref )
       with
-      | Some instruction_id, Some digest, Some algorithm
-        when instruction_id <> "" && digest <> "" && String.equal algorithm "md5"
+      | Some artifact, Some instruction_id, Some digest, Some algorithm
+        when artifact <> "" && instruction_id <> "" && digest <> ""
+             && String.equal algorithm "md5"
         ->
-          Some (instruction_id, digest, algorithm)
+          Some (artifact, instruction_id, digest, algorithm)
       | _ -> None)
+  | _ -> None
+
+let wire_program_source_instruction_fingerprint ~source_wire_program row =
+  match (assoc_string "sourceInstructionId" row, assoc "sourceInstruction" row) with
+  | Some instruction_id, Some (`Assoc _ as source_instruction)
+    when instruction_id <> "" ->
+      Some
+        ( source_wire_program,
+          instruction_id,
+          Digest.string (Yojson.Safe.to_string source_instruction) |> Digest.to_hex,
+          "md5" )
   | _ -> None
 
 let source_instruction_ref_sequence rows =
   List.filter_map source_instruction_ref_fingerprint rows
 
+let wire_program_source_instruction_ref_sequence ~source_wire_program rows =
+  List.filter_map
+    (wire_program_source_instruction_fingerprint ~source_wire_program)
+    rows
+
 let source_instruction_ref_sequence_json fingerprints =
   `List
     (List.map
-       (fun (instruction_id, digest, algorithm) ->
+       (fun (artifact, instruction_id, digest, algorithm) ->
          `Assoc
            [
+             ("sourceArtifact", `String artifact);
              ("sourceInstructionId", `String instruction_id);
              ("sourceInstructionDigest", `String digest);
              ("sourceInstructionDigestAlgorithm", `String algorithm);
@@ -453,7 +472,8 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
   else if required_for_proof then "waiting-for-managed-zkir-reference"
   else "waiting-for-managed-runtime-reference"
 
-let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
+let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
+    ~draft_lookup
     ~boundary_lookup ~wire_program_lookup ~encoder_input_lookup
     ~raw_preview_lookup ~raw_encoder_lookup ~raw_text_candidate_lookup
     ~raw_artifact_lookup ~raw_preview_map_digest_lookup
@@ -642,6 +662,12 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
         |> instruction_mapping_rows
     | None -> []
   in
+  let wire_program_instruction_rows =
+    match wire_program with
+    | Some json ->
+        assoc_list "expressionProgram" json @ assoc_list "operationProgram" json
+    | None -> []
+  in
   let raw_preview_payload_digest_sequence =
     payload_digest_sequence raw_preview_payload_rows
   in
@@ -723,9 +749,30 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
         raw_artifact_source_instruction_ref_sequence;
       ]
   in
+  let wire_program_source_instruction_ref_sequence =
+    wire_program_source_instruction_ref_sequence ~source_wire_program
+      wire_program_instruction_rows
+  in
+  let wire_program_source_instruction_refs_complete =
+    wire_program_instruction_rows <> []
+    && List.length wire_program_source_instruction_ref_sequence
+       = List.length wire_program_instruction_rows
+  in
+  let direct_source_instruction_refs_match_wire_program =
+    source_instruction_ref_sequences_match
+      [
+        wire_program_source_instruction_ref_sequence;
+        raw_preview_source_instruction_ref_sequence;
+        raw_encoder_source_instruction_ref_sequence;
+        raw_text_candidate_source_instruction_ref_sequence;
+        raw_artifact_source_instruction_ref_sequence;
+      ]
+  in
   let direct_source_instruction_ref_integrity =
-    direct_source_instruction_refs_complete
+    wire_program_source_instruction_refs_complete
+    && direct_source_instruction_refs_complete
     && direct_source_instruction_refs_match
+    && direct_source_instruction_refs_match_wire_program
   in
   let managed_reference =
     managed_reference_json ~output_dir ~proof_circuits
@@ -930,6 +977,17 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
          `Bool direct_source_instruction_refs_complete );
        ( "directSourceInstructionRefsMatch",
          `Bool direct_source_instruction_refs_match );
+       ( "wireProgramSourceInstructionRefExpectedCount",
+         `Int (List.length wire_program_instruction_rows) );
+       ( "wireProgramSourceInstructionRefCount",
+         `Int (List.length wire_program_source_instruction_ref_sequence) );
+       ( "wireProgramSourceInstructionRefsComplete",
+         `Bool wire_program_source_instruction_refs_complete );
+       ( "wireProgramSourceInstructionRefSequence",
+         source_instruction_ref_sequence_json
+           wire_program_source_instruction_ref_sequence );
+       ( "directSourceInstructionRefsMatchWireProgram",
+         `Bool direct_source_instruction_refs_match_wire_program );
        ( "directSourceInstructionRefIntegrity",
          `Bool direct_source_instruction_ref_integrity );
        ( "comparisonState",
@@ -1196,6 +1254,16 @@ let comparison_summary_json circuit_rows =
           (count_rows
              (row_bool_field "directSourceInstructionRefsMatch")
              circuit_rows) );
+      ( "wireProgramSourceInstructionRefCompleteCount",
+        `Int
+          (count_rows
+             (row_bool_field "wireProgramSourceInstructionRefsComplete")
+             circuit_rows) );
+      ( "directSourceInstructionRefWireMatchCount",
+        `Int
+          (count_rows
+             (row_bool_field "directSourceInstructionRefsMatchWireProgram")
+             circuit_rows) );
       ( "directSourceInstructionRefIntegrityCount",
         `Int
           (count_rows
@@ -1323,9 +1391,10 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let eligible_names = assoc_string_list "eligibleCircuits" plan in
   let circuit_rows =
     List.map
-      (eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
-         ~boundary_lookup ~wire_program_lookup ~encoder_input_lookup
-         ~raw_preview_lookup ~raw_encoder_lookup ~raw_text_candidate_lookup
+      (eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
+         ~draft_lookup ~boundary_lookup ~wire_program_lookup
+         ~encoder_input_lookup ~raw_preview_lookup ~raw_encoder_lookup
+         ~raw_text_candidate_lookup
          ~raw_preview_map_digest_lookup
          ~raw_preview_program_digest_lookup ~raw_encoder_digest_lookup
          ~raw_text_candidate_map_digest_lookup ~raw_artifact_lookup

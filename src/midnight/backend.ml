@@ -357,6 +357,13 @@ let direct_handoff_circuit_summary row =
             `Bool (assoc_bool "directSidecarsMatchDigests" row) );
           ( "directPayloadDigestIntegrity",
             `Bool (assoc_bool "directPayloadDigestIntegrity" row) );
+          ( "wireProgramSourceInstructionRefsComplete",
+            `Bool (assoc_bool "wireProgramSourceInstructionRefsComplete" row)
+          );
+          ( "directSourceInstructionRefsMatchWireProgram",
+            `Bool
+              (assoc_bool "directSourceInstructionRefsMatchWireProgram" row)
+          );
           ( "directSourceInstructionRefIntegrity",
             `Bool (assoc_bool "directSourceInstructionRefIntegrity" row) );
         ]
@@ -443,6 +450,16 @@ let direct_zkir_handoff_manifest_summary_json comparison =
           (count_json_rows
              (assoc_bool "directPayloadDigestIntegrity")
              eligible_rows) );
+      ( "wireProgramSourceInstructionRefReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "wireProgramSourceInstructionRefsComplete")
+             eligible_rows) );
+      ( "sourceInstructionRefWireMatchReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "directSourceInstructionRefsMatchWireProgram")
+             eligible_rows) );
       ( "sourceInstructionRefIntegrityReadyCircuitCount",
         `Int
           (count_json_rows
@@ -477,6 +494,8 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "directPayloadDigestIntegrity";
                   "directSourceInstructionRefsComplete";
                   "directSourceInstructionRefsMatch";
+                  "wireProgramSourceInstructionRefsComplete";
+                  "directSourceInstructionRefsMatchWireProgram";
                   "directSourceInstructionRefIntegrity";
                   "rawArtifactBoundaryMetadataPresent";
                   "rawArtifactPublicInputBoundaryCount";

@@ -2619,8 +2619,23 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"directSourceInstructionRefsComplete": true|} direct_comparison;
   assert_contains "direct comparison records matching source refs"
     {|"directSourceInstructionRefsMatch": true|} direct_comparison;
+  assert_contains "direct comparison records wire program source refs"
+    {|"wireProgramSourceInstructionRefExpectedCount": 6|}
+    direct_comparison;
+  assert_contains "direct comparison records complete wire program source refs"
+    {|"wireProgramSourceInstructionRefsComplete": true|}
+    direct_comparison;
+  assert_contains "direct comparison matches source refs to wire program"
+    {|"directSourceInstructionRefsMatchWireProgram": true|}
+    direct_comparison;
   assert_contains "direct comparison records source ref integrity"
     {|"directSourceInstructionRefIntegrity": true|} direct_comparison;
+  assert_contains "direct comparison summarizes wire program source refs"
+    {|"wireProgramSourceInstructionRefCompleteCount": 1|}
+    direct_comparison;
+  assert_contains "direct comparison summarizes wire program source ref match"
+    {|"directSourceInstructionRefWireMatchCount": 1|}
+    direct_comparison;
   assert_contains "direct comparison summarizes source ref integrity"
     {|"directSourceInstructionRefIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison carries direct raw preview"
@@ -5831,6 +5846,12 @@ exit 0
     {|"directSourceInstructionRefIntegrityCount": 1|} manifest;
   assert_contains "manifest direct comparison records source ref integrity"
     {|"directSourceInstructionRefIntegrity": true|} manifest;
+  assert_contains "manifest direct comparison records wire source ref match"
+    {|"directSourceInstructionRefsMatchWireProgram": true|} manifest;
+  assert_contains "manifest direct handoff records wire source ref count"
+    {|"wireProgramSourceInstructionRefReadyCircuitCount": 1|} manifest;
+  assert_contains "manifest direct handoff records wire source ref match count"
+    {|"sourceInstructionRefWireMatchReadyCircuitCount": 1|} manifest;
   assert_contains "manifest direct handoff records source ref integrity count"
     {|"sourceInstructionRefIntegrityReadyCircuitCount": 1|} manifest;
   let direct_comparison =
@@ -5866,6 +5887,9 @@ exit 0
     {|"directPayloadDigestIntegrity": true|} direct_comparison;
   assert_contains "direct comparison records source ref integrity"
     {|"directSourceInstructionRefIntegrity": true|} direct_comparison;
+  assert_contains "direct comparison matches source refs to wire program"
+    {|"directSourceInstructionRefsMatchWireProgram": true|}
+    direct_comparison;
   assert_contains "direct comparison summary counts runtime readiness"
     {|"runtimeComparisonAvailableCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts runtime ready result"
@@ -5874,6 +5898,9 @@ exit 0
     {|"directPayloadDigestIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts source ref integrity"
     {|"directSourceInstructionRefIntegrityCount": 1|} direct_comparison;
+  assert_contains "direct comparison summary counts wire source ref match"
+    {|"directSourceInstructionRefWireMatchCount": 1|}
+    direct_comparison;
   assert_contains "direct comparison records compiler metadata path"
     {|"path": "compiler/contract-info.json"|} direct_comparison;
   assert_contains "direct comparison records contract runtime path"

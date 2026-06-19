@@ -1237,12 +1237,16 @@ raw-artifact instruction mappings, reporting per-stage
 expected/count/complete/sequence fields plus
 `directPayloadDigestsComplete`, `directPayloadDigestsMatch`, and
 `directPayloadDigestIntegrity`. The comparison now performs the same
-cross-stage check for `sourceInstructionRef` fingerprints, reporting
-per-stage expected/count/complete/sequence fields plus
+cross-stage check for `sourceInstructionRef` fingerprints and recomputes
+the authoritative expected sequence from the wire-program artifact's full
+`sourceInstruction` bodies. It reports per-stage
+expected/count/complete/sequence fields plus
 `directSourceInstructionRefsComplete`,
 `directSourceInstructionRefsMatch`, and
+`directSourceInstructionRefsMatchWireProgram`, and
 `directSourceInstructionRefIntegrity`; the top-level summary counts
-digest and source-ref completeness, match, and integrity rows. It will report
+digest and source-ref completeness, cross-stage match, wire-program
+match, and integrity rows. It will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or
 `blocked-by-raw-preview-readiness` if the validated encoder input cannot
@@ -1259,7 +1263,8 @@ present but the per-instruction payload digests do not remain complete
 and identical through the direct handoff chain, or
 `blocked-by-direct-source-instruction-ref-integrity` if the original
 source instruction fingerprints are missing or drift across the direct
-handoff chain.
+handoff chain or no longer match the wire-program `sourceInstruction`
+bodies they claim to reference.
 Proof-requiring
 circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,

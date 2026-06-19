@@ -2462,7 +2462,13 @@ mappings. Per circuit this appears as
 `rawArtifactPayloadDigestsComplete`, `rawArtifactPayloadDigestSequence`,
 `directPayloadDigestsComplete`, `directPayloadDigestsMatch`, and
 `directPayloadDigestIntegrity`. The same comparison row also checks the
-source-instruction reference fingerprints carried by those rows:
+source-instruction reference fingerprints carried by those rows and
+recomputes the authoritative expected fingerprints from the wire-program
+artifact's full `sourceInstruction` objects:
+`wireProgramSourceInstructionRefExpectedCount`,
+`wireProgramSourceInstructionRefCount`,
+`wireProgramSourceInstructionRefsComplete`,
+`wireProgramSourceInstructionRefSequence`,
 `rawPreviewSourceInstructionRefExpectedCount`,
 `rawPreviewSourceInstructionRefCount`,
 `rawPreviewSourceInstructionRefsComplete`,
@@ -2480,7 +2486,8 @@ source-instruction reference fingerprints carried by those rows:
 `rawArtifactSourceInstructionRefsComplete`,
 `rawArtifactSourceInstructionRefSequence`,
 `directSourceInstructionRefsComplete`,
-`directSourceInstructionRefsMatch`, and
+`directSourceInstructionRefsMatch`,
+`directSourceInstructionRefsMatchWireProgram`, and
 `directSourceInstructionRefIntegrity`. Per-circuit rows also identify the
 comparison surface (`comparisonKind`, `directArtifactKind`,
 `managedReferenceKind`, `requiredForProof`,
@@ -2595,7 +2602,8 @@ successful pure Compact compile, and only if the wire program reports
 `readyForRawEncoder: true`, and the raw-text row reports
 `readyForRawTextCandidate: true`, the raw-artifact row reports
 `readyForDirectRawArtifact: true`, and `directSidecarsMatchDigests` is
-true, `directPayloadDigestIntegrity` is true, and
+true, `directPayloadDigestIntegrity` is true,
+`directSourceInstructionRefsMatchWireProgram` is true, and
 `directSourceInstructionRefIntegrity` is true, the comparison moves to
 `ready-for-runtime-comparison`; proof-byte comparison remains reserved for
 circuits that actually produce managed `.zkir` / `.bzkir` proof
