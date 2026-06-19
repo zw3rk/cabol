@@ -331,7 +331,7 @@ let encoder_ready = function
       | _ -> false)
   | _ -> false
 
-let encoder_circuit_json circuit =
+let encoder_circuit_json ?(blocked_for_raw_encoder = false) circuit =
   let wire_table = assoc_list "wireTable" circuit in
   let public_input_wires = assoc_list "publicInputWires" circuit in
   let constant_wires = assoc_list "constantWires" circuit in
@@ -343,30 +343,59 @@ let encoder_circuit_json circuit =
     encoder_input_validation_json wire_table instructions
   in
   `Assoc
-    [
-      ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
-      ("compactName", Option.value (assoc "compactName" circuit) ~default:`Null);
-      ("returnType", Option.value (assoc "returnType" circuit) ~default:`Null);
-      ( "sourceWireProgramReady",
-        Option.value (assoc "wireProgramReady" circuit) ~default:`Null );
-      ( "readyForEncoder",
-        `Bool
-          (Option.value (assoc_bool "readyForEncoder" circuit) ~default:false)
-      );
-      ( "wireValidation",
-        Option.value (assoc "wireValidation" circuit) ~default:`Null );
-      ("encoderInputValidation", encoder_input_validation);
-      ("publicInputWireIds", string_list_json (wire_ids public_input_wires));
-      ("constantWireIds", string_list_json (wire_ids constant_wires));
-      ("workingWireIds", string_list_json (wire_ids working_wires));
-      ( "returnWireIds",
-        Option.value (assoc "returnWireIds" circuit) ~default:(`List []) );
-      ( "instructionOrder",
-        string_list_json (List.filter_map instruction_id instructions) );
-      ("wires", `List (List.map normalized_wire_json wire_table));
-      ( "instructions",
-        `List (List.map normalized_instruction_json instructions) );
-    ]
+    ([
+       ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" circuit) ~default:`Null);
+       ("returnType", Option.value (assoc "returnType" circuit) ~default:`Null);
+       ( "sourceWireProgramReady",
+         Option.value (assoc "wireProgramReady" circuit) ~default:`Null );
+       ( "readyForEncoder",
+         `Bool
+           (Option.value (assoc_bool "readyForEncoder" circuit) ~default:false)
+       );
+       ( "wireValidation",
+         Option.value (assoc "wireValidation" circuit) ~default:`Null );
+       ("encoderInputValidation", encoder_input_validation);
+       ("publicInputWireIds", string_list_json (wire_ids public_input_wires));
+       ("constantWireIds", string_list_json (wire_ids constant_wires));
+       ("workingWireIds", string_list_json (wire_ids working_wires));
+       ( "returnWireIds",
+         Option.value (assoc "returnWireIds" circuit) ~default:(`List []) );
+       ( "instructionOrder",
+         string_list_json (List.filter_map instruction_id instructions) );
+       ("wires", `List (List.map normalized_wire_json wire_table));
+       ( "instructions",
+         `List (List.map normalized_instruction_json instructions) );
+     ]
+    @
+    (if blocked_for_raw_encoder then [ ("blockedForRawEncoder", `Bool true) ]
+     else []))
+
+let skipped_circuit_summary skipped =
+  let blocked_wire_program =
+    match assoc "blockedWireProgram" skipped with
+    | Some (`Assoc _ as wire_program) -> Some wire_program
+    | _ -> None
+  in
+  `Assoc
+    ([
+       ("sourceName", Option.value (assoc "sourceName" skipped) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" skipped) ~default:`Null);
+       ("draftReady", Option.value (assoc "draftReady" skipped) ~default:`Null);
+       ("reasons", `List (assoc_list "reasons" skipped));
+       ( "blockedWireProgramAvailable",
+         `Bool (blocked_wire_program <> None) );
+     ]
+    @ opt_json_field "blockedWireProgram" blocked_wire_program
+    @ [
+        ( "blockedEncoderInputAvailable",
+          `Bool (blocked_wire_program <> None) );
+      ]
+    @ opt_json_field "blockedEncoderInput"
+        (Option.map
+           (fun wire_program ->
+             encoder_circuit_json ~blocked_for_raw_encoder:true wire_program)
+           blocked_wire_program))
 
 let encoder_input_validation_ready = function
   | `Assoc fields -> (
@@ -454,7 +483,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ( "encoderInputCircuits",
         string_list_json (ready_circuit_names circuit_rows) );
       ( "skippedCircuits",
-        Option.value (assoc "skippedCircuits" wire_program) ~default:(`List [])
+        `List
+          (List.map skipped_circuit_summary
+             (assoc_list "skippedCircuits" wire_program))
       );
       ("circuits", `List circuit_rows);
       ( "message",

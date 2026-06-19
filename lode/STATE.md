@@ -831,13 +831,19 @@ also writes
 handoff derived from the validated internal wire program. It strips
 source draft instruction bodies and keeps ordered wires, public-input /
 constant / working wire IDs, return wire IDs, normalized wire opcodes,
-input/output wire IDs, and expression/operation identity metadata. Each
-normalized instruction may now carry an `encoderPayload` object containing
-the opcode-specific data needed by a future raw encoder: hash type
-arguments and argument/input wires, reference source wires, assignment
-target/type metadata, return expression/type metadata, literal/operator
-payloads, slice bounds, branch operation IDs, data-constr call payloads,
-map-lookup payloads, and common expression/value dependency wire IDs.
+input/output wire IDs, and expression/operation identity metadata.
+Skipped circuits with blocked wire programs now also carry
+`blockedEncoderInput` rows marked `blockedForRawEncoder: true`; these
+rows normalize the same instructions and payloads for comparison/replay,
+but they do not enter `encoderInputCircuits` and do not trigger raw
+sidecar emission. Each normalized instruction may now carry an
+`encoderPayload` object containing the opcode-specific data needed by a
+future raw encoder: hash type arguments and argument/input wires,
+reference source wires, assignment target/type metadata, return
+expression/type metadata, literal/operator payloads, slice bounds,
+branch operation IDs, data-constr call payloads, map-lookup payloads,
+host-call targets/arguments/returns, map-insert key/value/disclosure
+metadata, and common expression/value dependency wire IDs.
 The handoff still does not re-embed the original `sourceInstruction`
 debug body.
 It also records top-level and per-circuit `encoderInputValidation`
@@ -976,7 +982,7 @@ readiness to Compact-managed reference artifacts with presence, byte-length,
 non-empty, content-digest, and digest-algorithm status. It now carries
 `boundaryArtifact`, `rawPreviewArtifact`, per-circuit `rawEncoderArtifact`,
 `rawTextCandidateArtifact`, `rawArtifactArtifact`, `directWireProgram`,
-`directRawPreview`, `directBoundary`, `directRawEncoder`,
+`directEncoderInput`, `directRawPreview`, `directBoundary`, `directRawEncoder`,
 `directRawTextCandidate`, `directRawArtifact`,
 `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
 `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`,

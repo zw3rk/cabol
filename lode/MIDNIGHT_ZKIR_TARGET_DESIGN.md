@@ -1963,15 +1963,20 @@ wire program and strips the debug-heavy source draft instruction bodies
 down to an encoder-facing handoff: ordered wires, public-input /
 constant / working wire IDs, return wire IDs, normalized wire opcodes,
 input/output wire IDs, and expression/operation identity metadata. Its
-normalized instructions carry compact `encoderPayload` objects instead
-of full `sourceInstruction` bodies; those payloads preserve
-opcode-specific fields such as `typeArguments`, hash argument expression
-and input wires, reference source wires, assignment targets and target
-types, return expression/type metadata, literal values, operators, slice
-bounds, branch operation IDs, map-lookup inputs, data-constr call inputs,
-map-insert key/value expression IDs and disclosure flags, host-call
-targets, arguments, argument types, returning metadata, and common
-dependency/input/output wire IDs.
+skipped-circuit rows also carry `blockedEncoderInput` when a
+`blockedWireProgram` is available. Those blocked encoder inputs are
+marked `blockedForRawEncoder: true`, normalize the same instruction
+payloads for comparison/replay, and remain outside `encoderInputCircuits`
+so the raw-preview/raw-text path does not emit sidecars for proof-boundary
+circuits. Its normalized instructions carry compact `encoderPayload`
+objects instead of full `sourceInstruction` bodies; those payloads
+preserve opcode-specific fields such as `typeArguments`, hash argument
+expression and input wires, reference source wires, assignment targets
+and target types, return expression/type metadata, literal values,
+operators, slice bounds, branch operation IDs, map-lookup inputs,
+data-constr call inputs, map-insert key/value expression IDs and
+disclosure flags, host-call targets, arguments, argument types, returning
+metadata, and common dependency/input/output wire IDs.
 It also records top-level and per-circuit `encoderInputValidation`
 objects with `readyForRawEncoder`, `knownWireReferences`,
 `supportedWireOpcodes`, `payloadsComplete`, instruction/wire counts,
@@ -1981,7 +1986,7 @@ Only circuits whose wire validation reports `readyForEncoder: true`
 and whose encoder-input validation reports `readyForRawEncoder: true`
 appear in `encoderInputCircuits`; ineligible or validation-blocked
 circuits remain listed under `skippedCircuits` or `circuits` with their
-readiness state. This artifact is the intended input contract for a
+readiness state and optional blocked handoff. This artifact is the intended input contract for a
 future raw-ZKIR encoder, but it still records `officialZkir: false` and
 `rawZkirEmitted: false`.
 
@@ -2155,7 +2160,8 @@ readiness, per-circuit wire-program readiness, per-circuit raw-preview,
 raw-encoder, raw-encoder payload, raw-text-candidate, and raw-artifact
 readiness, direct plan operation/expression counts, direct boundary
 metadata, direct wire-program validation, direct
-raw-preview, raw-encoder, raw-text-candidate, and raw-artifact payloads,
+encoder-input payloads, direct raw-preview, raw-encoder,
+raw-text-candidate, and raw-artifact payloads,
 top-level
 `rawPreviewFiles`, `rawPreviewMapFiles`, `rawPreviewProgramFiles`,
 `rawEncoderFiles`, `rawTextCandidateFiles`, and

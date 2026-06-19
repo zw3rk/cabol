@@ -664,8 +664,11 @@ Every failing property should print enough information to reproduce it:
   `contract.direct-zkir-encoder-input.json` normalized encoder-facing
   handoff with ordered wires, public-input / constant / working wire
   IDs, return wire IDs, normalized wire opcodes, input/output wire IDs,
-  and expression/operation identity metadata for encoder-ready circuits,
-  plus `encoderInputValidation`, `readyForRawEncoder`,
+  expression/operation identity metadata for encoder-ready circuits,
+  skipped-circuit `blockedEncoderInput` rows marked
+  `blockedForRawEncoder: true` when a blocked wire program is available,
+  typed encoder payloads for blocked `wire.host-call` and
+  `wire.map-insert` rows, plus `encoderInputValidation`, `readyForRawEncoder`,
   `officialZkir: false`, and `rawZkirEmitted: false`, the
   `contract.direct-zkir-raw-preview.json` experimental raw-preview
   artifact with `rawPreviewEmitted`, `rawPreviewCircuits`, and
@@ -707,8 +710,8 @@ Every failing property should print enough information to reproduce it:
   `contract.direct-zkir-comparison.json` reference-comparison handoff
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, including
-  the comparison-level `directWireProgram`, `directRawPreview`,
-  `directRawEncoder`, `directRawTextCandidate`,
+  the comparison-level `directWireProgram`, `directEncoderInput`,
+  `directRawPreview`, `directRawEncoder`, `directRawTextCandidate`,
   `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
   `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`,
   `directRawTextCandidateSidecar`,
