@@ -503,6 +503,26 @@ let test_midnight_artifacts_are_written _ =
     {|"directZkirRawTextCandidateFileStatus": []|} manifest;
   assert_contains "manifest records direct comparison status path"
     {|"path": "contract.direct-zkir-comparison.json"|} manifest;
+  assert_contains "manifest records direct handoff status summary"
+    {|"directZkirHandoffStatus": {|} manifest;
+  assert_contains "manifest direct handoff summary format"
+    {|"format": "cabol-direct-zkir-handoff-manifest-summary"|} manifest;
+  assert_contains "manifest direct handoff summary records stage"
+    {|"stage": "experimental-raw-artifact"|} manifest;
+  assert_contains "manifest direct handoff summary records artifact"
+    {|"artifact": "contract.direct-zkir-raw-artifact.json"|} manifest;
+  assert_contains "manifest direct handoff summary records comparison artifact"
+    {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
+  assert_contains "manifest direct handoff summary does not require managed refs"
+    {|"managedReferenceRequiredForHandoff": false|} manifest;
+  assert_contains "manifest direct handoff summary records no eligible circuits"
+    {|"status": "no-direct-eligible-circuits"|} manifest;
+  assert_contains "manifest direct handoff summary records no handoff-ready circuits"
+    {|"handoffReadyCircuitCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary records no blocked eligible circuits"
+    {|"handoffBlockedCircuitCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary records skipped circuit not ready"
+    {|"directReadyForHandoff": false|} manifest;
   assert_contains "manifest records direct comparison status summary"
     {|"directZkirComparisonStatus": {|} manifest;
   assert_contains "manifest comparison summary records no eligible circuits"
@@ -1382,6 +1402,40 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
+  assert_contains "manifest records direct handoff manifest summary"
+    {|"directZkirHandoffStatus": {|} manifest;
+  assert_contains "manifest direct handoff summary format"
+    {|"format": "cabol-direct-zkir-handoff-manifest-summary"|} manifest;
+  assert_contains "manifest direct handoff summary records raw artifact stage"
+    {|"stage": "experimental-raw-artifact"|} manifest;
+  assert_contains "manifest direct handoff summary points at raw artifact"
+    {|"artifact": "contract.direct-zkir-raw-artifact.json"|} manifest;
+  assert_contains "manifest direct handoff summary records experimental status"
+    {|"officialZkir": false|} manifest;
+  assert_contains "manifest direct handoff summary does not emit official raw zkir"
+    {|"rawZkirEmitted": false|} manifest;
+  assert_contains "manifest direct handoff summary does not require managed refs"
+    {|"managedReferenceRequiredForHandoff": false|} manifest;
+  assert_contains "manifest direct handoff summary is ready"
+    {|"status": "ready-for-experimental-handoff"|} manifest;
+  assert_contains "manifest direct handoff summary keeps comparison waiting separate"
+    {|"comparisonStatus": "waiting-for-managed-runtime-reference"|} manifest;
+  assert_contains "manifest direct handoff summary counts eligible circuit"
+    {|"eligibleCircuitCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary counts ready circuit"
+    {|"handoffReadyCircuitCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary has no blocked eligible circuits"
+    {|"handoffBlockedCircuitCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary counts raw artifact readiness"
+    {|"rawArtifactReadyCircuitCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary counts sidecar integrity"
+    {|"sidecarIntegrityReadyCircuitCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary counts payload integrity"
+    {|"payloadDigestIntegrityReadyCircuitCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary lists ready commit circuit"
+    {|"handoffReadyCircuits": [ "commit" ]|} manifest;
+  assert_contains "manifest direct handoff summary records circuit readiness"
+    {|"directReadyForHandoff": true|} manifest;
   assert_contains "manifest records direct comparison manifest summary"
     {|"directZkirComparisonStatus": {|} manifest;
   assert_contains "manifest direct comparison summary points at artifact"

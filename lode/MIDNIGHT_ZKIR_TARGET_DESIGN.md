@@ -2429,6 +2429,24 @@ reference comparison. The same comparison rows record expected managed
 reference paths with
 `present`, `byteLength`, `nonEmpty`, `contentDigest`, and
 `digestAlgorithm` fields.
+The primary manifest also carries a compact
+`directZkirHandoffStatus` object with `format:
+cabol-direct-zkir-handoff-manifest-summary`. It points at the current
+final direct handoff artifact, `contract.direct-zkir-raw-artifact.json`,
+and records `stage: experimental-raw-artifact`, `officialZkir: false`,
+`rawZkirEmitted: false`, and `managedReferenceRequiredForHandoff:
+false`. Its `status` answers only whether CABOL's experimental direct
+artifact chain is ready: `no-direct-eligible-circuits`,
+`blocked-before-experimental-handoff`, `partial-experimental-handoff`,
+or `ready-for-experimental-handoff`. It also records per-stage ready
+counts, `handoffReadyCircuits`, `handoffBlockedCircuits`, and condensed
+per-circuit rows with `directReadyForHandoff`, `handoffBlockState`,
+stage readiness booleans, sidecar digest integrity, and payload digest
+integrity. This summary is intentionally separate from
+`directZkirComparisonStatus`: a pure circuit may be ready for the
+experimental raw-artifact handoff while comparison remains
+`waiting-for-managed-runtime-reference`, because runtime/reference
+availability is not required to package CABOL's direct handoff artifact.
 Skipped comparison rows also report
 `blockedRawTextCandidateAvailable` and carry the skipped row's
 `directRawTextCandidate` payload when the raw-text layer could render a

@@ -253,6 +253,12 @@ let assoc name = function
 let assoc_string name json =
   match assoc name json with Some (`String value) -> Some value | _ -> None
 
+let assoc_bool name json =
+  match assoc name json with Some (`Bool value) -> value | _ -> false
+
+let assoc_list name json =
+  match assoc name json with Some (`List values) -> values | _ -> []
+
 let field_or_null name json = Option.value (assoc name json) ~default:`Null
 
 let project_fields names = function
@@ -263,12 +269,128 @@ let project_fields names = function
                (name, Option.value (List.assoc_opt name fields) ~default:`Null)))
   | _ -> `Assoc []
 
-let direct_zkir_comparison_manifest_summary_json ~output_dir ~toolchain_manifest
-    ~proof_circuits ir =
-  let comparison =
-    Direct_zkir_comparison.to_yojson ~output_dir ~toolchain_manifest
-      ~proof_circuits ir
+let count_json_rows pred rows =
+  List.fold_left (fun count row -> if pred row then count + 1 else count) 0 rows
+
+let circuit_compact_names rows =
+  rows |> List.filter_map (assoc_string "compactName")
+
+let direct_handoff_ready row =
+  assoc_bool "eligible" row && assoc_bool "draftReady" row
+  && assoc_bool "wireProgramReady" row
+  && assoc_bool "rawPreviewReady" row
+  && assoc_bool "rawEncoderReady" row
+  && assoc_bool "rawTextCandidateReady" row
+  && assoc_bool "rawArtifactReady" row
+  && assoc_bool "directSidecarsMatchDigests" row
+  && assoc_bool "directPayloadDigestIntegrity" row
+
+let direct_handoff_circuit_summary row =
+  let ready = direct_handoff_ready row in
+  match row with
+  | `Assoc _ ->
+      `Assoc
+        [
+          ("sourceName", field_or_null "sourceName" row);
+          ("compactName", field_or_null "compactName" row);
+          ("eligible", `Bool (assoc_bool "eligible" row));
+          ("directReadyForHandoff", `Bool ready);
+          ("handoffBlockState", field_or_null "comparisonState" row);
+          ("comparisonResult", field_or_null "comparisonResult" row);
+          ("managedReferenceKind", field_or_null "managedReferenceKind" row);
+          ("requiredForProof", `Bool (assoc_bool "requiredForProof" row));
+          ("draftReady", `Bool (assoc_bool "draftReady" row));
+          ("wireProgramReady", `Bool (assoc_bool "wireProgramReady" row));
+          ("rawPreviewReady", `Bool (assoc_bool "rawPreviewReady" row));
+          ("rawEncoderReady", `Bool (assoc_bool "rawEncoderReady" row));
+          ( "rawTextCandidateReady",
+            `Bool (assoc_bool "rawTextCandidateReady" row) );
+          ("rawArtifactReady", `Bool (assoc_bool "rawArtifactReady" row));
+          ( "directSidecarsMatchDigests",
+            `Bool (assoc_bool "directSidecarsMatchDigests" row) );
+          ( "directPayloadDigestIntegrity",
+            `Bool (assoc_bool "directPayloadDigestIntegrity" row) );
+        ]
+  | _ ->
+      `Assoc
+        [
+          ("eligible", `Bool false);
+          ("directReadyForHandoff", `Bool false);
+        ]
+
+let direct_zkir_handoff_manifest_summary_json comparison =
+  let circuits = assoc_list "circuits" comparison in
+  let eligible row = assoc_bool "eligible" row in
+  let ready row = direct_handoff_ready row in
+  let eligible_count = count_json_rows eligible circuits in
+  let handoff_ready_count = count_json_rows ready circuits in
+  let handoff_blocked_count = eligible_count - handoff_ready_count in
+  let handoff_status =
+    if eligible_count = 0 then "no-direct-eligible-circuits"
+    else if handoff_ready_count = eligible_count then
+      "ready-for-experimental-handoff"
+    else if handoff_ready_count > 0 then "partial-experimental-handoff"
+    else "blocked-before-experimental-handoff"
   in
+  let eligible_rows = List.filter eligible circuits in
+  let ready_rows = List.filter ready circuits in
+  let blocked_rows =
+    List.filter (fun row -> eligible row && not (ready row)) circuits
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-direct-zkir-handoff-manifest-summary");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("stage", `String "experimental-raw-artifact");
+      ("artifact", `String "contract.direct-zkir-raw-artifact.json");
+      ("comparisonArtifact", `String "contract.direct-zkir-comparison.json");
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", field_or_null "rawZkirEmitted" comparison);
+      ("managedReferenceRequiredForHandoff", `Bool false);
+      ("status", `String handoff_status);
+      ("comparisonStatus", field_or_null "status" comparison);
+      ("eligibleCircuitCount", `Int eligible_count);
+      ( "ineligibleCircuitCount",
+        `Int (List.length circuits - eligible_count) );
+      ("handoffReadyCircuitCount", `Int handoff_ready_count);
+      ("handoffBlockedCircuitCount", `Int handoff_blocked_count);
+      ( "draftReadyCircuitCount",
+        `Int (count_json_rows (assoc_bool "draftReady") eligible_rows) );
+      ( "wireProgramReadyCircuitCount",
+        `Int
+          (count_json_rows (assoc_bool "wireProgramReady") eligible_rows) );
+      ( "rawPreviewReadyCircuitCount",
+        `Int
+          (count_json_rows (assoc_bool "rawPreviewReady") eligible_rows) );
+      ( "rawEncoderReadyCircuitCount",
+        `Int
+          (count_json_rows (assoc_bool "rawEncoderReady") eligible_rows) );
+      ( "rawTextCandidateReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "rawTextCandidateReady")
+             eligible_rows) );
+      ( "rawArtifactReadyCircuitCount",
+        `Int
+          (count_json_rows (assoc_bool "rawArtifactReady") eligible_rows) );
+      ( "sidecarIntegrityReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "directSidecarsMatchDigests")
+             eligible_rows) );
+      ( "payloadDigestIntegrityReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "directPayloadDigestIntegrity")
+             eligible_rows) );
+      ("handoffReadyCircuits", string_list_json (circuit_compact_names ready_rows));
+      ( "handoffBlockedCircuits",
+        string_list_json (circuit_compact_names blocked_rows) );
+      ("circuitResults", `List (List.map direct_handoff_circuit_summary circuits));
+    ]
+
+let direct_zkir_comparison_manifest_summary_json comparison =
   let circuit_results =
     match assoc "circuits" comparison with
     | Some (`List circuits) ->
@@ -1293,6 +1415,11 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
   let artifact name = `String name in
   let backend_mode = Compact_managed_zkir in
   let proof_circuit_names = proof_circuits ir in
+  let direct_zkir_comparison =
+    Direct_zkir_comparison.to_yojson ~output_dir
+      ~toolchain_manifest:toolchain.manifest ~proof_circuits:proof_circuit_names
+      ir
+  in
   `Assoc
     [
       ("target", `String "MIDNIGHT-ZKIR-V1");
@@ -1318,10 +1445,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
           ~comparison_artifact:"contract.direct-zkir-comparison.json" ir );
       ( "directZkirArtifactStatus",
         direct_zkir_artifact_statuses_json ~output_dir );
+      ( "directZkirHandoffStatus",
+        direct_zkir_handoff_manifest_summary_json direct_zkir_comparison );
       ( "directZkirComparisonStatus",
-        direct_zkir_comparison_manifest_summary_json ~output_dir
-          ~toolchain_manifest:toolchain.manifest
-          ~proof_circuits:proof_circuit_names ir );
+        direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
       ( "directZkirRawPreviewFileStatus",
         direct_zkir_raw_preview_file_statuses_json ~output_dir ir );
       ( "directZkirRawEncoderFileStatus",

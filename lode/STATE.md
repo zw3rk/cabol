@@ -652,6 +652,17 @@ digest algorithm fields. That lets property
 replay and direct-emitter experiments verify the exact intermediate
 lowering artifacts they are comparing against, while still keeping
 `rawZkirEmitted: false`.
+It also records a versioned `directZkirHandoffStatus` summary for the
+current final handoff stage, `experimental-raw-artifact`. This summary
+is derived from the same comparison rows but deliberately does not
+require Compact-managed reference artifacts: it reports whether each
+direct-eligible circuit has reached draft, wire-program, raw-preview,
+raw-encoder, raw-text-candidate, final raw-artifact, sidecar-integrity,
+and payload-digest-integrity readiness. Pure circuits can therefore be
+`ready-for-experimental-handoff` even when `directZkirComparisonStatus`
+is still `waiting-for-managed-runtime-reference`; ineligible circuits
+remain `no-direct-eligible-circuits` or carry per-circuit
+`directReadyForHandoff: false`.
 It also records a compact `directZkirComparisonStatus` manifest summary
 pointing at `contract.direct-zkir-comparison.json`, with the comparison
 status, `rawZkirEmitted` flag, eligible/proof circuit lists, top-level
