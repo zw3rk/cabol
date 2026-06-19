@@ -1779,6 +1779,18 @@ let is_value_of_output_asset_function_name name =
   | "VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET" -> true
   | _ -> false
 
+let is_value_of_input_asset_function_name name =
+  match String.uppercase_ascii name with
+  | "VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET" -> true
+  | _ -> false
+
+let is_indexed_value_asset_function_name name =
+  is_value_of_output_asset_function_name name
+  || is_value_of_input_asset_function_name name
+
+let indexed_value_asset_label name =
+  if is_value_of_input_asset_function_name name then "input" else "output"
+
 let is_value_spent_of_asset_function_name name =
   match String.uppercase_ascii name with
   | "VALUE-SPENT-OF-ASSET" | "VALUE_SPENT_OF_ASSET" -> true
@@ -1805,6 +1817,7 @@ let rec count_signature_pairs_of_args = function
 let is_value_asset_function_name name =
   is_value_of_mint_asset_function_name name
   || is_value_of_output_asset_function_name name
+  || is_value_of_input_asset_function_name name
   || is_value_spent_of_asset_function_name name
 
 let is_sum_input_value_at_script_function_name name =
@@ -2841,24 +2854,29 @@ let lean_utxo_operand program operand =
   | None -> "(" ^ placeholder_utxo_operand_name operand ^ " ctx)"
 
 let lean_integer_function_expr program name args =
-  if is_value_of_output_asset_function_name name then begin
+  if is_indexed_value_asset_function_name name then begin
     match args with
     | [OpInteger index; policy_id; asset_name] when index >= 0 ->
-        Printf.sprintf
-          "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some output => cabolAssetQuantityInValue (%s) (%s) output.txOutValue\n   | none => 0)"
-          index
-          (lean_bytes_operand policy_id)
-          (lean_token_name_operand asset_name)
+        let policy_expr = lean_bytes_operand policy_id in
+        let name_expr = lean_token_name_operand asset_name in
+        if is_value_of_input_asset_function_name name then
+          Printf.sprintf
+            "(match ctx.scriptContextTxInfo.txInfoInputs[%d]? with\n   | some input => cabolAssetQuantityInValue (%s) (%s) input.txInInfoResolved.txOutValue\n   | none => 0)"
+            index policy_expr name_expr
+        else
+          Printf.sprintf
+            "(match ctx.scriptContextTxInfo.txInfoOutputs[%d]? with\n   | some output => cabolAssetQuantityInValue (%s) (%s) output.txOutValue\n   | none => 0)"
+            index policy_expr name_expr
     | [OpInteger _; _; _] ->
         failwith
           (Printf.sprintf
-             "Blaster theorem FUNCTION %s output index must be non-negative when used as an integer theorem operand"
-             name)
+             "Blaster theorem FUNCTION %s %s index must be non-negative when used as an integer theorem operand"
+             name (indexed_value_asset_label name))
     | [_; _; _] ->
         failwith
           (Printf.sprintf
-             "Blaster theorem FUNCTION %s output index must be a non-negative integer literal when used as an integer theorem operand"
-             name)
+             "Blaster theorem FUNCTION %s %s index must be a non-negative integer literal when used as an integer theorem operand"
+             name (indexed_value_asset_label name))
     | _ ->
         failwith
           (Printf.sprintf
@@ -3149,7 +3167,7 @@ let is_byte_theorem_operand_function_name name =
   || is_un_b_data_function_name name
 
 let is_integer_theorem_operand_function_name name =
-  is_value_of_output_asset_function_name name
+  is_indexed_value_asset_function_name name
   || is_value_of_mint_asset_function_name name
   || is_value_spent_of_asset_function_name name
   || is_value_paid_to_pubkey_function_name name
@@ -3171,7 +3189,7 @@ let is_integer_theorem_operand_function_name name =
   || is_un_i_data_function_name name
 
 let is_contextual_integer_function_name name =
-  is_value_of_output_asset_function_name name
+  is_indexed_value_asset_function_name name
   || is_value_of_mint_asset_function_name name
   || is_value_spent_of_asset_function_name name
   || is_value_paid_to_pubkey_function_name name
@@ -4564,7 +4582,7 @@ let rec function_argument_placeholders operands =
               let nested_bytes, nested_ints, nested_datas =
                 function_argument_placeholders args
               in
-              (match is_value_of_output_asset_function_name name, args with
+              (match is_indexed_value_asset_function_name name, args with
                | false, [policy_id; _asset_name] ->
                    (bytes_placeholders_of_operand policy_id
                     @ nested_bytes @ bytes,
@@ -4947,7 +4965,7 @@ let rec function_argument_token_name_placeholders operands =
                 function_argument_token_name_placeholders args
               in
               if is_value_asset_function_name name then
-                match is_value_of_output_asset_function_name name, args with
+                match is_indexed_value_asset_function_name name, args with
                 | false, [_policy_id; asset_name] ->
                     (match asset_name with
                      | OpLiteral _ | OpInteger _ -> []
@@ -5009,7 +5027,7 @@ let rec value_asset_function_bytes_placeholders operands =
                 value_asset_function_bytes_placeholders args
               in
               if is_value_asset_function_name name then
-                match is_value_of_output_asset_function_name name, args with
+                match is_indexed_value_asset_function_name name, args with
                 | false, [policy_id; _asset_name] ->
                     safe_bytes_placeholders_of_function_argument policy_id
                     @ nested_bytes @ bytes
@@ -6431,21 +6449,23 @@ and validate_integer_operand program theorem operand =
             validate_bytes_operand program theorem policy_id;
             validate_asset_name asset_name
         in
-        match is_value_of_output_asset_function_name name, args with
+        match is_indexed_value_asset_function_name name, args with
         | true, [OpInteger index; policy_id; asset_name] when index >= 0 ->
             validate_value_args policy_id asset_name
         | true, [OpInteger _; _; _] ->
             fail_theorem_operand_validation theorem
               (Printf.sprintf
-                 "operand %s is used as Integer, but FUNCTION %s output index must be non-negative when used as an integer theorem operand"
+                 "operand %s is used as Integer, but FUNCTION %s %s index must be non-negative when used as an integer theorem operand"
                  (show_operand operand)
-                 name)
+                 name
+                 (indexed_value_asset_label name))
         | true, [_; _; _] ->
             fail_theorem_operand_validation theorem
               (Printf.sprintf
-                 "operand %s is used as Integer, but FUNCTION %s output index must be a non-negative integer literal when used as an integer theorem operand"
+                 "operand %s is used as Integer, but FUNCTION %s %s index must be a non-negative integer literal when used as an integer theorem operand"
                  (show_operand operand)
-                 name)
+                 name
+                 (indexed_value_asset_label name))
         | true, _ ->
             fail_theorem_operand_validation theorem
               (Printf.sprintf

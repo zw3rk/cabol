@@ -95,11 +95,11 @@
               REJECT BECAUSE "expected one tipjar continuation"
            END-IF.
 
-           CALL "sum-input-value-at-script"
-                USING TIPJAR-SCRIPT ADA-POLICY ADA-NAME
+           CALL "value-of-input-asset"
+                USING 0 ADA-POLICY ADA-NAME
                 RETURNING WS-INPUT-LOVELACE.
-           CALL "sum-output-value-at-script"
-                USING TIPJAR-SCRIPT ADA-POLICY ADA-NAME
+           CALL "value-of-output-asset"
+                USING 0 ADA-POLICY ADA-NAME
                 RETURNING WS-OUTPUT-LOVELACE.
            COMPUTE WS-REQUIRED-LOVELACE =
               WS-INPUT-LOVELACE + MINIMUM-TIP.
@@ -110,11 +110,11 @@
               REJECT BECAUSE "theorem value witness mismatch"
            END-IF.
 
-           CALL "sum-input-value-at-script"
-                USING TIPJAR-SCRIPT JUNK-POLICY-ID JUNK-ASSET-NAME
+           CALL "value-of-input-asset"
+                USING 0 JUNK-POLICY-ID JUNK-ASSET-NAME
                 RETURNING WS-INPUT-JUNK.
-           CALL "sum-output-value-at-script"
-                USING TIPJAR-SCRIPT JUNK-POLICY-ID JUNK-ASSET-NAME
+           CALL "value-of-output-asset"
+                USING 0 JUNK-POLICY-ID JUNK-ASSET-NAME
                 RETURNING WS-OUTPUT-JUNK.
            IF WS-OUTPUT-JUNK < WS-INPUT-JUNK
               REJECT BECAUSE "native token quantity decreased"

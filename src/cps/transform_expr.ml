@@ -1233,6 +1233,34 @@ and transform_operand ctx = function
                 Error.raise (UnsupportedPattern
                   "FUNCTION VALUE-OF-OUTPUT-ASSET expects \
                    (integer-literal, policy, name)"))
+       | "VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET" ->
+           let lift op =
+             let raw = transform_operand ctx op in
+             let already_data =
+               match op with
+               | Cabol_common.Ast.OpIdentifier id ->
+                   id = "CURRENT-POLICY-ID"
+                   || id = "CURRENT-SPENDING-UTXO"
+                   || List.mem id ctx.select_utxo_names
+                   || List.mem id ctx.select_script_names
+                   || Field_resolver.find_field_hierarchical
+                        ctx.linkage_records ctx.linkage_param_names id <> None
+               | _ -> false
+             in
+             if already_data then raw
+             else
+               let lifted = fresh_var "lift" in
+               bind_primop PBData [raw] lifted (TVar lifted)
+           in
+           (match args with
+            | [Cabol_common.Ast.OpInteger n; policy_op; name_op] ->
+                Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
+                  ~policy_data_term:(lift policy_op)
+                  ~name_data_term:(lift name_op)
+            | _ ->
+                Error.raise (UnsupportedPattern
+                  "FUNCTION VALUE-OF-INPUT-ASSET expects \
+                   (integer-literal, policy, name)"))
        | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" ->
            let lift op =
              let raw = transform_operand ctx op in

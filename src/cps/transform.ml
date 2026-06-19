@@ -1032,13 +1032,35 @@ and value_of_output_asset ctx call =
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
       TLet (result,
-        Transform_v3_helpers.value_of_asset_lookup
-          ~policy_data_term ~name_data_term
-          (Transform_v3_helpers.outputs_value_pair_list ctx n),
+        Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
+          ~policy_data_term ~name_data_term,
         mk_value VUnit)
   | _ ->
       Error.raise (InvalidCallUsage
         "value-of-output-asset requires (N : Integer, policy, name) \
+         and a RETURNING variable")
+
+(** [value-of-input-asset N policy name] mirrors
+    [value-of-output-asset] over [txInfo.inputs[N].resolved.value]. *)
+and value_of_input_asset ctx call =
+  match call.using_params, call.returning with
+  | [n_op; policy_op; name_op], Some result ->
+      let n =
+        match n_op with
+        | Cabol_common.Ast.OpInteger n -> n
+        | _ ->
+            Error.raise (InvalidCallUsage
+              "value-of-input-asset N must be an integer literal")
+      in
+      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
+      let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+      TLet (result,
+        Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
+          ~policy_data_term ~name_data_term,
+        mk_value VUnit)
+  | _ ->
+      Error.raise (InvalidCallUsage
+        "value-of-input-asset requires (N : Integer, policy, name) \
          and a RETURNING variable")
 
 (** [value-of-mint-asset policy name] — looks up [(policy, name)]
@@ -1858,6 +1880,7 @@ and transform_call_stmt ctx call =
     ("bytestring-to-integer", binary_primop  PByteStringToInteger  "bs2i");
     (* V3 ScriptContext probes. *)
     ("value-of-output-asset",       value_of_output_asset);
+    ("value-of-input-asset",        value_of_input_asset);
     ("value-of-mint-asset",         value_of_mint_asset);
     ("value-spent-of-asset",        value_spent_of_asset);
     ("value-paid-to-pubkey",        value_paid_to_pubkey);

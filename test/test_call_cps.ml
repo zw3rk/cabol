@@ -1992,6 +1992,174 @@ END CONTRACT test-mint-asset-value-missing-bounds.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_indexed_input_output_asset_values_use_bounded_maps_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-indexed-asset-values.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-FUNCTION-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-FUNCTION-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        CALL "value-of-output-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        MOVE FUNCTION VALUE-OF-INPUT-ASSET(
+             0,
+             EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+             EXPECTED-ASSET-NAME OF SPEND-REDEEMER)
+             TO WS-FUNCTION-INPUT-ASSET.
+        MOVE FUNCTION VALUE-OF-OUTPUT-ASSET(
+             0,
+             EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+             EXPECTED-ASSET-NAME OF SPEND-REDEEMER)
+             TO WS-FUNCTION-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-bounded-indexed-asset-values.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_indexed_asset_values.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded indexed asset lookups should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded indexed asset lookups should access input/output lists"
+        (contains_primop Cps_ast.PUnListData cps.body);
+      assert_bool
+        "bounded indexed asset lookups should decode tx output values"
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_bool
+        "bounded indexed asset lookups should compare policy and token keys"
+        (contains_primop Cps_ast.PEqualsData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_indexed_input_output_asset_values_without_bounds_keep_value_walkers_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-indexed-asset-values-missing-bounds.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        CALL "value-of-output-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-indexed-asset-values-missing-bounds.
+|} in
+  match Parse.parse_string
+          ~filename:"test_indexed_asset_values_missing_bounds.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "missing indexed value-map bounds should retain recursive value walkers"
+        (count_builtin "fix" cps.body >= 4);
+      assert_bool
+        "unbounded indexed lookups should still decode selected values"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_value_of_input_asset_rejects_non_literal_index_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-value-of-input-asset-nonliteral-index.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-INDEX PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING EXPECTED-INDEX EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-ASSET.
+        ACCEPT.
+
+END CONTRACT test-value-of-input-asset-nonliteral-index.
+|} in
+  match Parse.parse_string
+          ~filename:"test_value_of_input_asset_nonliteral_index.cabol"
+          code
+  with
+  | Ok prog ->
+      assert_raises
+        (Cabol_cps.Transform_error.Error
+           (Cabol_cps.Transform_error.InvalidCallUsage
+              "value-of-input-asset N must be an integer literal"))
+        (fun () -> ignore (Transform.transform_program prog))
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_continuing_output_lovelace_value_uses_bounded_outputs_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -3081,6 +3249,12 @@ let suite =
       test_mint_asset_value_uses_bounded_value_maps_cps;
     "test_mint_asset_value_without_bounds_keeps_value_walkers_cps" >::
       test_mint_asset_value_without_bounds_keeps_value_walkers_cps;
+    "test_indexed_input_output_asset_values_use_bounded_maps_cps" >::
+      test_indexed_input_output_asset_values_use_bounded_maps_cps;
+    "test_indexed_input_output_asset_values_without_bounds_keep_value_walkers_cps" >::
+      test_indexed_input_output_asset_values_without_bounds_keep_value_walkers_cps;
+    "test_value_of_input_asset_rejects_non_literal_index_cps" >::
+      test_value_of_input_asset_rejects_non_literal_index_cps;
     "test_continuing_output_lovelace_value_uses_bounded_outputs_cps" >::
       test_continuing_output_lovelace_value_uses_bounded_outputs_cps;
     "test_continuing_output_lovelace_value_without_bounds_keeps_recursive_cps" >::

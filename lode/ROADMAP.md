@@ -653,9 +653,13 @@ VALUE-OF-OUTPUT-ASSET(index, policy, name)` lowers as an integer
 theorem operand over an indexed output's `txOutValue`, requiring a
 non-negative integer-literal output index, validating policy/name
 arguments through the same operand paths, and totalizing missing
-output indices to `0`. The `value-of-output-asset-function` strict
-smoke selector covers the predicate-implies-accepts direction for this
-operand and reaches Blaster `Valid` under Lake. `FUNCTION
+output indices to `0`. `FUNCTION
+VALUE-OF-INPUT-ASSET(index, policy, name)` is the settled symmetric
+input spelling and lowers over the indexed resolved input's
+`txOutValue`, with the same index and policy/name validation and a
+missing-input result of `0`. The `value-of-output-asset-function` strict
+smoke selector covers the predicate-implies-accepts direction for the
+output operand and reaches Blaster `Valid` under Lake. `FUNCTION
 VALUE-SPENT-OF-ASSET(policy, name)` lowers as an integer theorem
 operand over all resolved transaction inputs' `txOutValue`s,
 validating policy-id and token-name arguments through the same
@@ -2840,17 +2844,23 @@ dependencies.
   with one token, and two output policies with one token each; redundant
   value/count clauses were removed from the final continuation assertion
   because the procedure already checks those values before the datum
-  assertion. Regenerating `ctf-06-tipjar-v2` at `-O 3` now records
-  `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 64,527 UPLC text bytes, 801 manifest
-  lines, and 141 manifest-counted builtins. Verified 2026-06-20:
+  assertion. A follow-up replaced the fixture's aggregate single-script
+  value reads with indexed `value-of-input-asset` /
+  `value-of-output-asset` calls, relying on the existing exact script
+  input/output count guards and declared value-map bounds. Regenerating
+  `ctf-06-tipjar-v2` at `-O 3` now records `proofPreparation:
+  phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
+  with 51,694 UPLC text bytes, 650 manifest lines, and 117
+  manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  builds both targets for CTF-06. A full strict Nix run still remained
-  in `CabolBlaster.Prepared` after about six minutes with the same
-  nonrecursive profile, so CTF-06's remaining blocker is Blaster proof
-  preparation for this validator size, not missing theorem syntax,
-  missing value-map lowering, or a recursive UPLC list walker.
+  builds both targets for CTF-06. A focused
+  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` run with
+  `BLASTER_LAKE_TIMEOUT_SECONDS=300` still times out in
+  `CabolBlaster.Prepared` with the reduced nonrecursive profile, so
+  CTF-06's remaining blocker is Blaster proof preparation for this
+  validator size, not missing theorem syntax, missing value-map
+  lowering, or a recursive UPLC list walker.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and

@@ -578,6 +578,57 @@ let output_asset_value_at_index_lookup ctx n
         ~name_data_term
         value_pairs
 
+(** Same extraction shape for [txInfo.inputs[N].resolved.value]. *)
+let inputs_value_pair_list ctx n =
+  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let inputs_data = fresh_var "via_ins_d" in
+  let inputs_list = fresh_var "via_ins_l" in
+  let input_data = fresh_var "via_in" in
+  let input_fields = fresh_var "via_in_fields" in
+  let resolved_data = fresh_var "via_resolved" in
+  let out_fields = fresh_var "via_out_fields" in
+  let value_data = fresh_var "via_value" in
+  let unmap_result = fresh_var "via_outer_unmap" in
+  extract_txinfo_field txinfo
+    Cabol_common.Plutus_v3.TxInfo.inputs inputs_data (
+      bind_primop PUnListData [TVar inputs_data] inputs_list (
+        access_field_at inputs_list n input_data (
+          unpack_constr_fields input_data input_fields (
+            access_field_at input_fields 1 resolved_data (
+              unpack_constr_fields resolved_data out_fields (
+                access_field_at out_fields
+                  Cabol_common.Plutus_v3.TxOut.value value_data (
+                    bind_primop PUnMapData [TVar value_data]
+                      unmap_result (TVar unmap_result))))))))
+
+let input_lovelace_value_at_index_lookup ctx n =
+  let empty_bs = fresh_var "via_lov_empty_bs" in
+  let ada_data = fresh_var "via_lov_ada_data" in
+  TLet
+    ( empty_bs,
+      mk_value (VByteString Bytes.empty),
+      bind_primop PBData [ TVar empty_bs ] ada_data
+        (lovelace_of_value_pairs_lookup
+           ~ada_data_term:(TVar ada_data)
+           (inputs_value_pair_list ctx n)) )
+
+let input_asset_value_at_index_lookup ctx n
+    ~policy_data_term ~name_data_term =
+  let value_pairs = inputs_value_pair_list ctx n in
+  match input_value_map_bounds ctx.linkage_records with
+  | Some (policy_limit, token_limit) ->
+      bounded_value_of_asset_lookup
+        ~policy_data_term
+        ~name_data_term
+        ~policy_limit
+        ~token_limit
+        value_pairs
+  | None ->
+      value_of_asset_lookup
+        ~policy_data_term
+        ~name_data_term
+        value_pairs
+
 (** Same shape for [txInfo.mint], which is already a Map without
     the outputs[N].value navigation. *)
 let mint_value_pair_list ctx =
