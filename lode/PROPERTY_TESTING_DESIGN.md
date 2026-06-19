@@ -619,6 +619,11 @@ Invalid generators should deliberately produce:
 - `DISPLAY` of witness-tainted values;
 - oversized literals and runtime inputs for fixed-width fields.
 
+Valid generators should also cover witness-tainted conditions guarding
+literal `REJECT-TRANSACTION` statements. Those are contract-level
+assertions, not privacy leaks, provided the rejection code and reason are
+public literals.
+
 ## Source-Level Property Syntax
 
 Property declarations live under `VERIFICATION DIVISION`:

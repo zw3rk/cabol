@@ -123,6 +123,11 @@ to a `PIC X(64)` entry-point argument is not a failed branch in
 before proof construction. Conversely, `REJECT-TRANSACTION CODE
 "BB-AUTH-001"` is contract behavior and may be asserted by properties as
 `EXPECT REJECTS CODE "BB-AUTH-001"`.
+Witness-tainted conditions may guard a literal `REJECT-TRANSACTION`;
+that is the intended assertion shape for checks such as "the local
+secret key hashes to the recorded author key." The rejection code and
+reason remain public diagnostics and must not be built from private
+data.
 
 Normative bulletin-board style:
 
@@ -1512,6 +1517,9 @@ Backend tests:
   types report `MIDNIGHT-GOBACK-001`; direct witness-tainted return
   values report `MIDNIGHT-PRIVACY-003`, and witness-tainted branch
   conditions selecting public returns report `MIDNIGHT-PRIVACY-002`;
+- witness-tainted branch conditions may select literal
+  `REJECT-TRANSACTION` statements, preserving Midnight authorization
+  assertions without reporting `MIDNIGHT-PRIVACY-002`;
 - `EVALUATE` value, range, and condition `WHEN` clauses lower to nested
   Compact `if` statements;
 - statically bounded integer `PERFORM VARYING` loops unroll to checked
