@@ -1915,8 +1915,14 @@ For circuits that emit raw-preview text, the manifest also records
 `direct-zkir/raw-preview/` and a `directZkirRawPreviewFileStatus` row per
 sidecar. Those rows include the preview text sidecar, its line-map
 sidecar, and its structured program sidecar, using the same presence,
-size, non-empty, digest, and digest-algorithm fields as other
-artifact-status entries.
+size, non-empty, disk digest, generated-content digest, digest-algorithm,
+and disk-vs-generated match fields as other direct artifact-status
+entries. The same expected-content checks are recorded for
+`directZkirRawEncoderFileStatus`,
+`directZkirRawTextCandidateFileStatus`, and
+`directZkirRawArtifactFileStatus`; the final raw-artifact rows also
+carry the ABI-boundary gate fields used by
+`directZkirHandoffStatus`.
 
 `contract.direct-zkir-plan.json` is the first direct-ZKIR-owned
 artifact. It is deliberately named a plan, not `.zkir`: it is a

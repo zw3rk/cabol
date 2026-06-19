@@ -676,17 +676,19 @@ For encoder-ready pure circuits, `generatedArtifacts.directZkir` also
 lists `direct-zkir/raw-preview/<circuit>.zkir.preview` text, map, and
 program sidecars, and `directZkirRawPreviewFileStatus` records each
 sidecar's preview file, line-map file, and structured-program file
-presence, size, non-empty state, content digest, and digest algorithm.
+presence, size, non-empty state, disk content digest, generated-content
+digest, digest algorithms, and disk-vs-generated digest match boolean.
 The same ready pure circuits also list
 `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` handoff sidecars,
 and `directZkirRawEncoderFileStatus` records each sidecar's presence,
-size, non-empty state, content digest, and digest algorithm.
+size, non-empty state, disk content digest, generated-content digest,
+digest algorithms, and disk-vs-generated digest match boolean.
 Ready pure circuits continue through raw-text candidate and final
 experimental raw-artifact sidecars; `directZkirRawTextCandidateFileStatus`
 and `directZkirRawArtifactFileStatus` record text/map sidecar presence,
-size, non-empty state, content digest, and digest algorithm. The final
-raw-artifact file-status rows also include the generated-content digest,
-a disk-vs-generated digest match boolean, `sourceBoundary`,
+size, non-empty state, disk content digest, generated-content digest,
+digest algorithms, and disk-vs-generated digest match boolean. The final
+raw-artifact file-status rows additionally include `sourceBoundary`,
 `rawArtifactBoundaryMetadataPresent`,
 `rawArtifactPublicInputBoundaryCount`, and
 `rawArtifactReturnBoundaryPresent`, so manifest-only consumers can check

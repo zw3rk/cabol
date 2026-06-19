@@ -479,27 +479,31 @@ let direct_zkir_raw_preview_file_statuses_json ~output_dir ir =
   let preview_programs = Direct_zkir_raw_preview.preview_program_files ir in
   `List
     (Direct_zkir_raw_preview.preview_files ir
-    |> List.map (fun (circuit, path, _content) ->
+    |> List.map (fun (circuit, path, content) ->
            let map_status =
              preview_maps
              |> List.find_opt (fun (map_circuit, _path, _content) ->
                     String.equal circuit map_circuit)
-             |> Option.map (fun (_circuit, map_path, _content) ->
-                    artifact_status_json ~output_dir map_path)
+             |> Option.map (fun (_circuit, map_path, map_content) ->
+                    artifact_status_with_expected_json ~output_dir
+                      ~content:map_content map_path)
              |> Option.value ~default:`Null
            in
            let program_status =
              preview_programs
              |> List.find_opt (fun (program_circuit, _path, _content) ->
                     String.equal circuit program_circuit)
-             |> Option.map (fun (_circuit, program_path, _content) ->
-                    artifact_status_json ~output_dir program_path)
+             |> Option.map (fun (_circuit, program_path, program_content) ->
+                    artifact_status_with_expected_json ~output_dir
+                      ~content:program_content program_path)
              |> Option.value ~default:`Null
            in
            `Assoc
              [
                ("circuit", `String circuit);
-               ("preview", artifact_status_json ~output_dir path);
+               ( "preview",
+                 artifact_status_with_expected_json ~output_dir ~content path
+               );
                ("map", map_status);
                ("program", program_status);
              ]))
@@ -507,30 +511,35 @@ let direct_zkir_raw_preview_file_statuses_json ~output_dir ir =
 let direct_zkir_raw_encoder_file_statuses_json ~output_dir ir =
   `List
     (Direct_zkir_raw_encoder.encoder_files ir
-    |> List.map (fun (circuit, path, _content) ->
+    |> List.map (fun (circuit, path, content) ->
            `Assoc
              [
                ("circuit", `String circuit);
-               ("encoder", artifact_status_json ~output_dir path);
+               ( "encoder",
+                 artifact_status_with_expected_json ~output_dir ~content path
+               );
              ]))
 
 let direct_zkir_raw_text_candidate_file_statuses_json ~output_dir ir =
   let candidate_maps = Direct_zkir_raw_text.candidate_map_files ir in
   `List
     (Direct_zkir_raw_text.candidate_files ir
-    |> List.map (fun (circuit, path, _content) ->
+    |> List.map (fun (circuit, path, content) ->
            let map_status =
              candidate_maps
              |> List.find_opt (fun (map_circuit, _path, _content) ->
                     String.equal circuit map_circuit)
-             |> Option.map (fun (_circuit, map_path, _content) ->
-                    artifact_status_json ~output_dir map_path)
+             |> Option.map (fun (_circuit, map_path, map_content) ->
+                    artifact_status_with_expected_json ~output_dir
+                      ~content:map_content map_path)
              |> Option.value ~default:`Null
            in
            `Assoc
              [
                ("circuit", `String circuit);
-               ("candidate", artifact_status_json ~output_dir path);
+               ( "candidate",
+                 artifact_status_with_expected_json ~output_dir ~content path
+               );
                ("map", map_status);
              ]))
 

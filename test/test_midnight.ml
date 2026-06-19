@@ -1926,6 +1926,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     raw_preview_sidecar_text;
   assert_contains_content_digest "manifest records raw preview sidecar digest"
     raw_preview_sidecar_text manifest;
+  assert_contains_expected_content_digest
+    "manifest records raw preview sidecar expected digest"
+    raw_preview_sidecar_text manifest;
   let raw_preview_map_sidecar =
     Filename.concat dir "direct-zkir/raw-preview/commit.zkir.preview.map.json"
   in
@@ -1955,6 +1958,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"encoderPayloadDigestAlgorithm": "md5"|} raw_preview_map_text;
   assert_contains_content_digest "manifest records raw preview map digest"
     raw_preview_map_text manifest;
+  assert_contains_expected_content_digest
+    "manifest records raw preview map expected digest" raw_preview_map_text
+    manifest;
   let raw_preview_program_sidecar =
     Filename.concat dir
       "direct-zkir/raw-preview/commit.zkir.preview.program.json"
@@ -1980,6 +1986,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw preview program sidecar line aligned"
     {|"programLineNumbersAligned": true|} raw_preview_program_text;
   assert_contains_content_digest "manifest records raw preview program digest"
+    raw_preview_program_text manifest;
+  assert_contains_expected_content_digest
+    "manifest records raw preview program expected digest"
     raw_preview_program_text manifest;
   let direct_raw_encoder =
     read_file (Filename.concat dir "contract.direct-zkir-raw-encoder.json")
@@ -2074,6 +2083,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains_content_digest "manifest records raw encoder digest"
     direct_raw_encoder manifest;
   assert_contains_content_digest "manifest records raw encoder sidecar digest"
+    raw_encoder_sidecar_text manifest;
+  assert_contains_expected_content_digest
+    "manifest records raw encoder sidecar expected digest"
     raw_encoder_sidecar_text manifest;
   let direct_raw_text =
     read_file (Filename.concat dir "contract.direct-zkir-raw-text.json")
@@ -2181,6 +2193,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains_content_digest
     "manifest records raw text candidate sidecar digest"
     raw_text_sidecar_text manifest;
+  assert_contains_expected_content_digest
+    "manifest records raw text candidate sidecar expected digest"
+    raw_text_sidecar_text manifest;
   let raw_text_map_sidecar =
     Filename.concat dir "direct-zkir/raw-text/commit.zkir.candidate.map.json"
   in
@@ -2219,6 +2234,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"encoderPayloadDigestAlgorithm": "md5"|} raw_text_map_sidecar_text;
   assert_contains_content_digest
     "manifest records raw text candidate map sidecar digest"
+    raw_text_map_sidecar_text manifest;
+  assert_contains_expected_content_digest
+    "manifest records raw text candidate map sidecar expected digest"
     raw_text_map_sidecar_text manifest;
   let direct_raw_artifact =
     read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
@@ -2352,6 +2370,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     direct_raw_artifact manifest;
   assert_contains_content_digest "manifest records raw artifact sidecar digest"
     raw_artifact_sidecar_text manifest;
+  assert_contains_expected_content_digest
+    "manifest records raw artifact sidecar expected digest"
+    raw_artifact_sidecar_text manifest;
   let raw_artifact_map_sidecar =
     Filename.concat dir
       "direct-zkir/raw-artifact/commit.zkir.experimental.map.json"
@@ -2420,6 +2441,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     raw_artifact_map_sidecar_text;
   assert_contains_content_digest
     "manifest records raw artifact map sidecar digest"
+    raw_artifact_map_sidecar_text manifest;
+  assert_contains_expected_content_digest
+    "manifest records raw artifact map sidecar expected digest"
     raw_artifact_map_sidecar_text manifest;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
