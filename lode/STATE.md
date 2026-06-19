@@ -632,7 +632,10 @@ IDs, flattened `operationOrder`, a flat `operationTable`, branch child
 IDs for `if` operations, expression-ID reads, explicit value read/write
 edges, a typed `valueFlow` table keyed by operation ID with
 role/storage/type/constant metadata for value reads and writes,
-expression dependencies, a per-circuit expression order, a
+per-operation and per-expression emitter-support metadata, a per-circuit
+`emitterReadiness` summary listing supported / unsupported operation and
+expression IDs for the planned raw-emitter subset, expression
+dependencies, a per-circuit expression order, a
 complete expression table with stable expression IDs and explicit
 child-expression IDs, structured expression nodes for references,
 literals, and `persistent-hash`, top-level `binary-op` nodes for

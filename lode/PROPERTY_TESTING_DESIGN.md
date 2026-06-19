@@ -522,11 +522,13 @@ Every failing property should print enough information to reproduce it:
   operation IDs, flattened `operationOrder`, flat `operationTable`,
   branch child IDs for `if` operations, expression-read edges, explicit
   value read/write edges, typed `valueFlow` entries keyed by operation
-  ID, the per-circuit value table with roles/storage/types/constant
-  payloads, stable expression IDs, `expressionOrder`,
-  child-expression IDs, the expression table, structured expression
-  nodes including arithmetic/comparison `binary-op` nodes, and generated
-  `zkir/` and `keys/` file lists.
+  ID, per-operation and per-expression `emitterSupport`, the per-circuit
+  `emitterReadiness` summary for planned raw-emitter support, the
+  per-circuit value table with roles/storage/types/constant payloads,
+  stable expression IDs, `expressionOrder`, child-expression IDs, the
+  expression table, structured expression nodes including
+  arithmetic/comparison `binary-op` nodes, and generated `zkir/` and
+  `keys/` file lists.
 
 Environment controls:
 

@@ -514,6 +514,20 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
               "sourceName": "DERIVED-KEY"|} direct_plan;
   assert_not_contains "direct plan resolves all typed value refs"
     {|"known": false|} direct_plan;
+  assert_contains "direct plan records emitter readiness"
+    {|"emitterReadiness": {|} direct_plan;
+  assert_contains "direct plan reports operation emitter support"
+    {|"allOperationsSupported": true|} direct_plan;
+  assert_contains "direct plan reports expression emitter support"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_contains "direct plan reports supported operation ids"
+    {|"supportedOperationIds": [ "op-0001", "op-0002" ]|} direct_plan;
+  assert_contains "direct plan reports supported expression ids"
+    {|"supportedExpressionIds": [
+          "expr-0001", "expr-0002", "expr-0003", "expr-0004"
+        ]|} direct_plan;
+  assert_contains "direct plan reports no emitter unsupported reasons"
+    {|"unsupportedReasons": []|} direct_plan;
   assert_contains "direct plan records expression table"
     {|"expressions": [|} direct_plan;
   assert_contains "direct plan records expression order"
@@ -529,6 +543,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"expression": {|} direct_plan;
   assert_contains "direct plan records structured hash node"
     {|"kind": "persistent-hash"|} direct_plan;
+  assert_contains "direct plan records hash emitter support"
+    {|"emitterKind": "persistent-hash"|} direct_plan;
   assert_contains "direct plan records hash type arguments"
     {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|} direct_plan;
   assert_contains "direct plan records hash argument expression ids"
@@ -599,6 +615,8 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
     {|"eligibleCircuits": [ "choose" ]|} direct_plan;
   assert_contains "direct plan exposes binary nodes"
     {|"kind": "binary-op"|} direct_plan;
+  assert_contains "direct plan exposes binary emitter support"
+    {|"emitterKind": "binary-op"|} direct_plan;
   assert_contains "direct plan exposes greater-than operator"
     {|"operator": ">"|} direct_plan;
   assert_contains "direct plan exposes greater-than operator kind"

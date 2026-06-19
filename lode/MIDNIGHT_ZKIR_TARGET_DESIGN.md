@@ -1498,8 +1498,10 @@ conditions, returns, stable operation IDs, a flattened `operationOrder`
 for deterministic emitter traversal, a flat `operationTable` keyed by
 those IDs, a typed `valueFlow` table keyed by operation ID with
 role/storage/type/constant metadata for each value read and write,
-explicit branch child ID lists on `if` operations, explicit operation
-read/write edges, expression Compact text, inferred Compact types, value
+per-operation and per-expression `emitterSupport` objects, a per-circuit
+`emitterReadiness` summary for the planned raw-emitter subset, explicit
+branch child ID lists on `if` operations, explicit operation read/write
+edges, expression Compact text, inferred Compact types, value
 dependencies, a per-circuit `expressionOrder`, a complete
 `expressions` table with stable expression IDs and explicit
 `childExpressionIds`, and a structured expression `node` beside each
@@ -1513,10 +1515,16 @@ name expression IDs, while value reads/writes name Compact value
 bindings. The `valueFlow` table joins those value names to the
 per-circuit `values` table, so downstream emitters and proof runners can
 consume typed read/write edges without re-inferring roles from
-identifiers. The flat `operationTable` removes recursive child arrays
-from each table entry; branch relationships are represented by operation
-ID lists, while the nested `operations` tree remains available for
-human-readable inspection. The first structured expression node set covers
+identifiers. The `emitterSupport` fields classify each normalized
+operation or expression as supported by the planned direct-emitter subset
+or as an unsupported fallback, and `emitterReadiness` aggregates those
+decisions into supported / unsupported operation and expression ID lists
+with stable reason codes. This readiness metadata is a gate for future
+raw ZKIR emission; it does not change `rawZkirEmitted: false`. The flat
+`operationTable` removes recursive child arrays from each table entry;
+branch relationships are represented by operation ID lists, while the
+nested `operations` tree remains available for human-readable
+inspection. The first structured expression node set covers
 references, boolean / unsigned integer / byte literals, and
 `persistent-hash` nodes with explicit result type, type arguments,
 argument expression IDs, argument expressions, and dependencies. The
