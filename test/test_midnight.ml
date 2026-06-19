@@ -136,6 +136,32 @@ ENTRY-POINT RUN USING AMOUNT SCALAR RAW-VALUE.
 END CONTRACT INPUT-ADAPTER-BOUNDARY.
 |}
 
+let parse_map_abi_program () =
+  parse_source ~filename:"map_abi.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MAP-ABI.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ACCOUNT-KEY.
+    MOVE 1 TO BALANCES(ACCOUNT-KEY) WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT MAP-ABI.
+|}
+
 let write_executable path content =
   let oc = open_out path in
   Fun.protect
@@ -261,7 +287,7 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest does not claim direct ZKIR"
     {|"directZkir": false|} manifest;
   assert_contains "manifest records ABI version" {|"abi": {|} manifest;
-  assert_contains "manifest records ABI schema version" {|"version": 2|}
+  assert_contains "manifest records ABI schema version" {|"version": 3|}
     manifest;
   assert_contains "manifest records public argument source"
     {|"sourceName": "PASSING-MESSAGE"|} manifest;
@@ -292,6 +318,42 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest not-requested toolchain status"
     {|"status": "not-requested"|} manifest;
   assert_contains "manifest has no errors" {|"errors": 0|} manifest
+
+let test_midnight_manifest_records_map_boundary_metadata _ =
+  let program = parse_map_abi_program () in
+  let dir =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_map_manifest_" ^ string_of_int (Random.bits ()))
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "map ABI manifest compile should not have errors"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let manifest =
+    read_file (Filename.concat dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records ABI schema version" {|"version": 3|}
+    manifest;
+  assert_contains "manifest records map declaration"
+    {|"sourceName": "BALANCES"|} manifest;
+  assert_contains "manifest records map compact type"
+    {|"compactType": "Map<Bytes<32>, Uint<64>>"|} manifest;
+  assert_contains "manifest records map boundary object"
+    {|"mapBoundary": {|} manifest;
+  assert_contains "manifest records byte map key type"
+    {|"mapType": "BYTESTRING"|} manifest;
+  assert_contains "manifest records byte map key compact type"
+    {|"compactType": "Bytes<32>"|} manifest;
+  assert_contains "manifest records exact byte map policy"
+    {|"byteLengthPolicy": "exact"|} manifest;
+  assert_contains "manifest records integer map value type"
+    {|"mapType": "INTEGER"|} manifest;
+  assert_contains "manifest records integer map value compact type"
+    {|"compactType": "Uint<64>"|} manifest;
+  assert_contains "manifest records unsigned map value minimum"
+    {|"minimumInteger": 0|} manifest
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
@@ -12215,6 +12277,8 @@ let suite =
   >::: [
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
+         "manifest records map boundary metadata"
+         >:: test_midnight_manifest_records_map_boundary_metadata;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

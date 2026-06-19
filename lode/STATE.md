@@ -494,7 +494,7 @@ entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
 byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
 `OCTET-VECTOR`), boundary kind, unsigned integer minimums, and required
-field/data payload flags,
+field/data payload flags, plus `MAP-OF` key/value boundary metadata,
 expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
 directories, generated file lists under those directories, diagnostic
 counts, and whether the Compact toolchain was not requested, skipped,

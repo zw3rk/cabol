@@ -145,6 +145,32 @@ let abi_boundary_fields ?usage compact_type =
     ("fieldPayloadRequired", field_payload_required_json compact_type);
   ]
 
+let compact_type_of_map_type = function
+  | MapBytestring -> "Bytes<32>"
+  | MapInteger -> "Uint<64>"
+  | MapData -> "Field"
+
+let usage_of_map_type = function
+  | MapBytestring -> Some OctetVector
+  | MapInteger | MapData -> None
+
+let map_component_boundary_json map_type =
+  let compact_type = compact_type_of_map_type map_type in
+  `Assoc
+    ([
+       ("mapType", `String (Midnight_ir.map_type_to_string map_type));
+       ("compactType", `String compact_type);
+       ("exactByteLength", exact_byte_length_json compact_type);
+     ]
+    @ abi_boundary_fields ?usage:(usage_of_map_type map_type) compact_type)
+
+let map_boundary_json (map_decl : map_decl) =
+  `Assoc
+    [
+      ("key", map_component_boundary_json map_decl.key_type);
+      ("value", map_component_boundary_json map_decl.value_type);
+    ]
+
 let generated_artifacts_to_yojson artifacts =
   `Assoc
     [
@@ -364,6 +390,10 @@ let declaration_abi_json (decl : Midnight_ir.declaration) =
           match decl.map_of with
           | None -> `Null
           | Some map_decl -> Midnight_ir.map_decl_to_yojson map_decl );
+        ( "mapBoundary",
+          match decl.map_of with
+          | None -> `Null
+          | Some map_decl -> map_boundary_json map_decl );
       ])
 
 let rec host_calls_of_statement = function
@@ -489,7 +519,7 @@ let abi_manifest_json (ir : Midnight_ir.t) =
   in
   `Assoc
     [
-      ("version", `Int 2);
+      ("version", `Int 3);
       ("entries", `List (List.map entry_abi_json ir.circuits));
       ( "witnessCallbacks",
         `List (List.map (witness_callback_abi_json ir) witness_calls) );
