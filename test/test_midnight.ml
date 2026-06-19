@@ -4756,6 +4756,14 @@ exit 0
     {|"proofArtifactsRequired": true|} manifest;
   assert_contains "manifest records proof circuits"
     {|"proofCircuits": [ "post_message", "clear_message" ]|} manifest;
+  assert_contains "manifest records compact source path"
+    {|"compactSource": {|} manifest;
+  assert_contains "manifest records compact source file"
+    {|"sourcePath": "contract.compact"|} manifest;
+  assert_contains "manifest records compact language pragma"
+    {|"languagePragma": "pragma language_version >= 0.23;"|} manifest;
+  assert_contains "manifest records compact language requirement"
+    {|"languageVersionRequirement": "0.23.0"|} manifest;
   assert_contains "manifest records proof artifact status"
     {|"proofArtifactStatus": [|} manifest;
   assert_contains "manifest records post message proof status"
@@ -4822,6 +4830,10 @@ exit 0
   in
   assert_contains "proof index records configured success"
     {|"status": "success"|} proof_index;
+  assert_contains "proof index records compact source contract"
+    {|"compactSource": {|} proof_index;
+  assert_contains "proof index records compact language requirement"
+    {|"languageVersionRequirement": "0.23.0"|} proof_index;
   assert_contains "proof index records compiler version"
     {|"value": "0.31.0"|} proof_index;
   assert_contains "proof index records language version"

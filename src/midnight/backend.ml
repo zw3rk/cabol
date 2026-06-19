@@ -409,6 +409,18 @@ let proof_artifact_statuses_json ~output_dir proof_circuits =
        (proof_artifact_status_json ~output_dir)
        proof_circuits)
 
+let compact_source_contract_json =
+  `Assoc
+    [
+      ("sourcePath", `String "contract.compact");
+      ( "languagePragma",
+        `String (String.trim Compact_gen.language_pragma) );
+      ( "languagePragmaRequirement",
+        `String Compact_gen.language_pragma_requirement );
+      ( "languageVersionRequirement",
+        `String Compact_gen.language_version_requirement );
+    ]
+
 let required_artifact_problem ~output_dir paths expected =
   if not (has_artifact paths expected) then Some expected
   else if not (artifact_is_nonempty ~output_dir expected) then
@@ -1262,6 +1274,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ("backend", backend_mode_to_yojson backend_mode);
       ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
       ("proofCircuits", string_list_json proof_circuit_names);
+      ("compactSource", compact_source_contract_json);
       ("proofPlan", proof_plan_json ir);
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
@@ -1359,6 +1372,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain =
       ("backend", backend_mode_to_yojson Compact_managed_zkir);
       ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
       ("proofCircuits", string_list_json proof_circuit_names);
+      ("compactSource", compact_source_contract_json);
       ("proofPlan", proof_plan_json ir);
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );

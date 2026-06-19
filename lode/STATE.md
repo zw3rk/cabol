@@ -671,6 +671,11 @@ generation into a CABOL failure. A successful language-version probe
 below CABOL's generated Compact requirement, currently
 `pragma language_version >= 0.23`, is a managed-handoff failure because
 the toolchain cannot be trusted to compile the generated source surface.
+The main artifact manifest and proof artifact index also expose this
+source contract as structured `compactSource` metadata, including the
+`contract.compact` path, rendered language pragma, pragma requirement
+spelling, and normalized language-version requirement used by the
+compatibility check.
 A zero exit code from Compact is not
 enough for success: CABOL always verifies that managed compiler metadata and
 contract/API artifacts exist at the documented paths:

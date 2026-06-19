@@ -1761,6 +1761,11 @@ However, a successful `languageVersion` probe below CABOL's generated
 Compact requirement, currently `pragma language_version >= 0.23`, must
 fail the managed handoff even if the process returned exit code 0 and
 all managed files are present.
+The main artifact manifest and proof artifact index expose the same
+contract in a `compactSource` object with the `contract.compact` path,
+rendered pragma, source pragma requirement, and normalized
+language-version requirement so local proof runners do not need to
+scrape Compact source or failure messages.
 
 `success` is stronger than "the process returned exit code 0". CABOL
 must verify that the toolchain produced the managed compiler metadata
