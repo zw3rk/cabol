@@ -1065,7 +1065,13 @@ raw text candidate to
 sidecar, and records `directRawArtifactValidation`,
 `directRawArtifactFiles`, `directRawArtifactMapFiles`,
 `directRawArtifactCircuits`, byte/line counts, digest metadata, and
-`directRawArtifactMatchesCandidateDigest`. Per-circuit rows and the final
+`directRawArtifactMatchesCandidateDigest`. The raw-encoder, raw-text
+candidate, and final raw-artifact rows now carry the circuit's
+`publicInputWireIds` and `returnWireIds`, and the final raw-artifact
+validation records `directRawArtifactBoundaryMetadataPresent`, so a
+consumer of the final experimental handoff can recover public-input and
+return boundary wires without reopening the raw-preview or encoder-input
+artifacts. Per-circuit rows and the final
 map sidecar now also expose
 `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,

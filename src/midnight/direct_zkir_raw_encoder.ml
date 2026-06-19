@@ -280,6 +280,10 @@ let circuit_raw_encoder_json ?(blocked_for_raw_encoder = false) contract row =
        ("rawEncoderInstructionCount", `Int (List.length encoder_rows));
        ("rawEncoderProgram", `List encoder_rows);
        ("contract", `String contract);
+       ( "publicInputWireIds",
+         Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
+       ( "returnWireIds",
+         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
        ( "sourceRawPreviewPath",
          Option.value (assoc "rawPreviewPath" row) ~default:`Null );
        ( "sourceRawPreviewProgramPath",
@@ -369,6 +373,10 @@ let circuit_raw_encoder_program_json ~source_plan ~source_draft
       ("contract", `String contract);
       ("circuit", `String compact_name);
       ("rawEncoderPath", `String raw_encoder_path);
+      ( "publicInputWireIds",
+        Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
+      ( "returnWireIds",
+        Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("sourcePlan", `String source_plan);
       ("sourceDraft", `String source_draft);
       ("sourceWireProgram", `String source_wire_program);

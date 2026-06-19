@@ -2299,8 +2299,16 @@ cabol-experimental-direct-zkir-raw-artifact`, `officialZkir: false`,
 `directRawArtifactValidation`, `directRawArtifactFiles`,
 `directRawArtifactMapFiles`, `directRawArtifactCircuits`, and
 per-circuit source-candidate paths, byte/line counts, digest metadata,
-the source raw-text-candidate map digest, source line mappings, and
-copied artifact text. The per-circuit rows and the final raw-artifact map
+the source raw-text-candidate map digest, source line mappings, public
+input wire IDs, return wire IDs, and copied artifact text. The
+raw-encoder and raw-text-candidate stages propagate `publicInputWireIds`
+and `returnWireIds` from the raw-preview / encoder-input boundary, and
+the final raw-artifact row plus map sidecar preserve them. Per-row
+validation reports `directRawArtifactBoundaryMetadataPresent` and
+requires that metadata before setting `readyForDirectRawArtifact`, so a
+future direct proof runner can consume the final handoff without
+reopening earlier intermediate artifacts only to discover boundary
+wires. The per-circuit rows and the final raw-artifact map
 sidecars also carry `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,
 `directRawArtifactPayloadDigestsComplete`, and

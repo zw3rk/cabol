@@ -228,8 +228,9 @@ let payload_digest_sequence_json pairs =
 let payload_digests_complete rows =
   rows <> [] && List.length (payload_digest_sequence rows) = List.length rows
 
-let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
-    ~artifact_digest ~text ~candidate_map_present ~candidate_line_mappings =
+let raw_artifact_validation_json ~boundary_metadata_present
+    ~raw_text_candidate_ready ~candidate_digest ~artifact_digest ~text
+    ~candidate_map_present ~candidate_line_mappings =
   let text_nonempty = text <> "" in
   let artifact_line_count = line_count text in
   let candidate_line_mapping_count = List.length candidate_line_mappings in
@@ -274,9 +275,11 @@ let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
          && candidate_map_present && line_mappings_present
          && line_mappings_cover_artifact && line_mapping_fields_complete
          && line_mapping_kinds_complete && instruction_mappings_complete
-         && payload_digests_complete) );
+         && payload_digests_complete && boundary_metadata_present) );
       ("inputRawTextCandidateReady", `Bool raw_text_candidate_ready);
       ("directRawArtifactNonEmpty", `Bool text_nonempty);
+      ( "directRawArtifactBoundaryMetadataPresent",
+        `Bool boundary_metadata_present );
       ("directRawArtifactLineCount", `Int artifact_line_count);
       ( "directRawArtifactMatchesCandidateDigest",
         `Bool digest_matches_candidate );
@@ -340,8 +343,12 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
   in
   let payload_rows = instruction_mapping_rows candidate_line_mappings in
   let payload_digest_sequence = payload_digest_sequence payload_rows in
+  let boundary_metadata_present =
+    has_field "publicInputWireIds" row && has_field "returnWireIds" row
+  in
   let validation =
-    raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
+    raw_artifact_validation_json ~boundary_metadata_present
+      ~raw_text_candidate_ready ~candidate_digest
       ~artifact_digest:artifact_digest_string ~text
       ~candidate_map_present:(candidate_map_info <> None)
       ~candidate_line_mappings
@@ -366,6 +373,10 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
       ("directRawArtifactByteLength", `Int (String.length text));
       ("directRawArtifactDigest", if ready then artifact_digest else `Null);
       ("digestAlgorithm", if ready then digest_algorithm else `Null);
+      ( "publicInputWireIds",
+        Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
+      ( "returnWireIds",
+        Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ( "sourceRawTextCandidatePath",
         Option.value (assoc "rawTextCandidatePath" row) ~default:`Null );
       ( "sourceRawTextCandidateMapPath",
@@ -537,6 +548,10 @@ let raw_artifact_map_json ~source_raw_text contract row =
       ("circuit", `String compact_name);
       ("directRawArtifactPath", `String artifact_path);
       ("directRawArtifactMapPath", `String map_path);
+      ( "publicInputWireIds",
+        Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
+      ( "returnWireIds",
+        Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("sourceRawTextCandidate", `String source_raw_text);
       ( "sourceRawTextCandidatePath",
         Option.value (assoc "sourceRawTextCandidatePath" row) ~default:`Null );
