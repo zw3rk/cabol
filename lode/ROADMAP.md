@@ -1025,8 +1025,10 @@ It then runs a bounded Lake build on
 `VALIDATE TIME-RANGE IS AFTER ...` validator. Lake invocations are wrapped with
 `BLASTER_LAKE_TIMEOUT_SECONDS` (default: 1200) because Blaster's tactic
 `timeout` applies to the backend SMT solver, not to the full Lean
-elaboration / optimization path. Rich predicate-bearing vesting/minting
-theorem proofs remain follow-up work. The current predicate-proof spike
+elaboration / optimization path. The strict smoke gate now also proves
+predicate-bearing minting fixtures for current-policy and selected-policy
+asset predicates through `CabolBlaster.Theorems`; richer predicate-bearing
+vesting proofs remain follow-up work. The current predicate-proof spike
 removed direct generated `... = true` assumptions for transaction
 signatures and Boolean validity-range endpoint helpers by routing them
 through `cabolBoolHolds` / `cabolTxSignedBy`. It also removed direct
@@ -3174,9 +3176,8 @@ dependencies.
   Aiken `builtin.serialise_data(amount)` shape.
   Deferred follow-up: generate Lean lowering for any remaining
   unsupported theorem operand sources, keep undeclared unresolved
-  theorem operands as actionable generator errors, and make at least
-  one predicate-bearing vesting or minting theorem prove reliably
-  enough for CI.
+  theorem operands as actionable generator errors, and make a richer
+  predicate-bearing vesting theorem prove reliably enough for CI.
 - **Cardano CTF defect corpus via Blaster.** Transcode the vulnerable
   original CTF challenges and bank-series contracts from
   `https://github.com/Invariant-0/cardano-ctf` into representative
