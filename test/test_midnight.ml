@@ -2115,6 +2115,16 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact validates instruction mappings"
     {|"sourceRawTextCandidateInstructionMappingsComplete": true|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact records payload digest expected count"
+    {|"directRawArtifactPayloadDigestExpectedCount": 6|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records payload digest count"
+    {|"directRawArtifactPayloadDigestCount": 6|} direct_raw_artifact;
+  assert_contains "direct raw artifact records complete payload digests"
+    {|"directRawArtifactPayloadDigestsComplete": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records payload digest sequence"
+    {|"directRawArtifactPayloadDigestSequence": [|} direct_raw_artifact;
   assert_contains "direct raw artifact records no missing mapping fields"
     {|"missingSourceRawTextCandidateLineMappingFields": []|}
     direct_raw_artifact;
@@ -2177,6 +2187,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"lineMappings": [|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records mapping count"
     {|"lineMappingCount": 14|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records payload digest expected count"
+    {|"directRawArtifactPayloadDigestExpectedCount": 6|}
+    raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records payload digest count"
+    {|"directRawArtifactPayloadDigestCount": 6|}
+    raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records complete payload digests"
+    {|"directRawArtifactPayloadDigestsComplete": true|}
+    raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records payload digest sequence"
+    {|"directRawArtifactPayloadDigestSequence": [|}
+    raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records instruction mappings"
     {|"kind": "instruction"|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records source preview lines"

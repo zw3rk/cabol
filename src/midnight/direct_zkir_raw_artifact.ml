@@ -203,6 +203,31 @@ let line_mappings_cover_text ~text line_mappings =
   && List.length line_mappings = count
   && line_mapping_numbers line_mappings = expected_line_numbers count
 
+let instruction_mapping_rows rows =
+  rows
+  |> List.filter (fun row ->
+         match assoc_string "kind" row with
+         | Some "instruction" -> true
+         | _ -> false)
+
+let payload_digest_pair row =
+  match
+    ( assoc_string "encoderPayloadDigest" row,
+      assoc_string "encoderPayloadDigestAlgorithm" row )
+  with
+  | Some digest, Some algorithm
+    when digest <> "" && String.equal algorithm "md5" ->
+      Some (digest, algorithm)
+  | _ -> None
+
+let payload_digest_sequence rows = List.filter_map payload_digest_pair rows
+
+let payload_digest_sequence_json pairs =
+  `List (List.map (fun (digest, _algorithm) -> `String digest) pairs)
+
+let payload_digests_complete rows =
+  rows <> [] && List.length (payload_digest_sequence rows) = List.length rows
+
 let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
     ~artifact_digest ~text ~candidate_map_present ~candidate_line_mappings =
   let text_nonempty = text <> "" in
@@ -227,6 +252,15 @@ let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
   let missing_instruction_mapping_fields =
     missing_instruction_mapping_field_rows candidate_line_mappings
   in
+  let instruction_mapping_rows =
+    instruction_mapping_rows candidate_line_mappings
+  in
+  let payload_digest_sequence =
+    payload_digest_sequence instruction_mapping_rows
+  in
+  let payload_digests_complete =
+    payload_digests_complete instruction_mapping_rows
+  in
   let line_mapping_fields_complete = missing_line_mapping_fields = [] in
   let line_mapping_kinds_complete = mismatched_line_mapping_kinds = [] in
   let instruction_mappings_complete =
@@ -239,7 +273,8 @@ let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
           (raw_text_candidate_ready && text_nonempty && digest_matches_candidate
          && candidate_map_present && line_mappings_present
          && line_mappings_cover_artifact && line_mapping_fields_complete
-         && line_mapping_kinds_complete && instruction_mappings_complete) );
+         && line_mapping_kinds_complete && instruction_mappings_complete
+         && payload_digests_complete) );
       ("inputRawTextCandidateReady", `Bool raw_text_candidate_ready);
       ("directRawArtifactNonEmpty", `Bool text_nonempty);
       ("directRawArtifactLineCount", `Int artifact_line_count);
@@ -260,6 +295,14 @@ let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
         `Bool line_mapping_kinds_complete );
       ( "sourceRawTextCandidateInstructionMappingsComplete",
         `Bool instruction_mappings_complete );
+      ( "directRawArtifactPayloadDigestExpectedCount",
+        `Int (List.length instruction_mapping_rows) );
+      ( "directRawArtifactPayloadDigestCount",
+        `Int (List.length payload_digest_sequence) );
+      ( "directRawArtifactPayloadDigestsComplete",
+        `Bool payload_digests_complete );
+      ( "directRawArtifactPayloadDigestSequence",
+        payload_digest_sequence_json payload_digest_sequence );
       ( "missingSourceRawTextCandidateLineMappingFields",
         `List missing_line_mapping_fields );
       ( "mismatchedSourceRawTextCandidateLineMappingKinds",
@@ -295,6 +338,8 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
         (Some digest, line_mappings, Some source)
     | None -> (None, [], None)
   in
+  let payload_rows = instruction_mapping_rows candidate_line_mappings in
+  let payload_digest_sequence = payload_digest_sequence payload_rows in
   let validation =
     raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
       ~artifact_digest:artifact_digest_string ~text
@@ -335,6 +380,14 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
         `List candidate_line_mappings );
       ( "sourceRawTextCandidateLineMappingCount",
         `Int (List.length candidate_line_mappings) );
+      ( "directRawArtifactPayloadDigestExpectedCount",
+        `Int (List.length payload_rows) );
+      ( "directRawArtifactPayloadDigestCount",
+        `Int (List.length payload_digest_sequence) );
+      ( "directRawArtifactPayloadDigestsComplete",
+        `Bool (payload_digests_complete payload_rows) );
+      ( "directRawArtifactPayloadDigestSequence",
+        payload_digest_sequence_json payload_digest_sequence );
       ( "sourceRawTextCandidateValidation",
         Option.value (assoc "rawTextCandidateValidation" row) ~default:`Null );
       ("directRawArtifactText", if ready then `String text else `Null);
@@ -468,6 +521,21 @@ let raw_artifact_map_json ~source_raw_text contract row =
       ( "lineMappingCount",
         Option.value (assoc "sourceRawTextCandidateLineMappingCount" row)
           ~default:(`Int 0) );
+      ( "directRawArtifactPayloadDigestExpectedCount",
+        Option.value
+          (assoc "directRawArtifactPayloadDigestExpectedCount" row)
+          ~default:(`Int 0) );
+      ( "directRawArtifactPayloadDigestCount",
+        Option.value (assoc "directRawArtifactPayloadDigestCount" row)
+          ~default:(`Int 0) );
+      ( "directRawArtifactPayloadDigestsComplete",
+        Option.value
+          (assoc "directRawArtifactPayloadDigestsComplete" row)
+          ~default:(`Bool false) );
+      ( "directRawArtifactPayloadDigestSequence",
+        Option.value
+          (assoc "directRawArtifactPayloadDigestSequence" row)
+          ~default:(`List []) );
       ( "directRawArtifactDigest",
         Option.value (assoc "directRawArtifactDigest" row) ~default:`Null );
       ( "directRawArtifactLineCount",

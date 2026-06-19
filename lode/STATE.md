@@ -1031,23 +1031,31 @@ raw text candidate to
 sidecar, and records `directRawArtifactValidation`,
 `directRawArtifactFiles`, `directRawArtifactMapFiles`,
 `directRawArtifactCircuits`, byte/line counts, digest metadata, and
-`directRawArtifactMatchesCandidateDigest`. The final map sidecar now
-preserves the raw-text candidate map's `lineMappings`, including
-instruction rows, source preview lines, opcodes, wire IDs, and payload
-summaries; direct raw-artifact validation also requires the source
-candidate map and complete line mappings for every nonblank final
-artifact line before a circuit is marked ready. The validation records
-the computed artifact line count, the candidate line-mapping count, and
+`directRawArtifactMatchesCandidateDigest`. Per-circuit rows and the final
+map sidecar now also expose
+`directRawArtifactPayloadDigestExpectedCount`,
+`directRawArtifactPayloadDigestCount`,
+`directRawArtifactPayloadDigestsComplete`, and
+`directRawArtifactPayloadDigestSequence`, derived from instruction
+line-mapping rows. The final map sidecar preserves the raw-text candidate
+map's `lineMappings`, including instruction rows, source preview lines,
+opcodes, wire IDs, payload summaries, and payload digest metadata; direct
+raw-artifact validation also requires the source candidate map and
+complete line mappings for every nonblank final artifact line before a
+circuit is marked ready. The validation records the computed artifact
+line count, the candidate line-mapping count, and
 `sourceRawTextCandidateLineMappingsCoverArtifact`; incomplete line maps
 block `readyForDirectRawArtifact`. Raw-artifact readiness also requires
 line-map rows to carry `line`/`kind`, row kinds to match the final text
 layout, and instruction rows to preserve sequence, source-preview line,
-instruction ID, opcodes, input/output wire IDs, and payload summary.
+instruction ID, opcodes, input/output wire IDs, payload summary, payload
+digest, and payload digest algorithm.
 Malformed map shape is reported through
 `sourceRawTextCandidateLineMappingFieldsComplete`,
 `sourceRawTextCandidateLineMappingKindsComplete`,
 `sourceRawTextCandidateInstructionMappingsComplete`, and detailed
-missing/mismatched row arrays. It keeps
+missing/mismatched row arrays; missing payload digest rows also block
+readiness through `directRawArtifactPayloadDigestsComplete`. It keeps
 `officialZkir: false` and `rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather
 than to claim Compact/Midnight `.zkir` compatibility.

@@ -2286,30 +2286,38 @@ cabol-experimental-direct-zkir-raw-artifact`, `officialZkir: false`,
 `directRawArtifactMapFiles`, `directRawArtifactCircuits`, and
 per-circuit source-candidate paths, byte/line counts, digest metadata,
 the source raw-text-candidate map digest, source line mappings, and
-copied artifact text. Its validation requires the source raw text
-candidate to be ready, the copied artifact text to be non-empty, the
-copied artifact digest to match the source candidate digest, the source
-candidate map sidecar to be present, and the source candidate map to
-carry complete line mappings for every nonblank line in the final
-artifact text. The validation records the computed artifact line count,
-the source line-mapping count, and
+copied artifact text. The per-circuit rows and the final raw-artifact map
+sidecars also carry `directRawArtifactPayloadDigestExpectedCount`,
+`directRawArtifactPayloadDigestCount`,
+`directRawArtifactPayloadDigestsComplete`, and
+`directRawArtifactPayloadDigestSequence`, derived from instruction line
+mappings' `encoderPayloadDigest` fields. Its validation requires the
+source raw text candidate to be ready, the copied artifact text to be
+non-empty, the copied artifact digest to match the source candidate
+digest, the source candidate map sidecar to be present, and the source
+candidate map to carry complete line mappings for every nonblank line in
+the final artifact text. The validation records the computed artifact
+line count, the source line-mapping count, and
 `sourceRawTextCandidateLineMappingsCoverArtifact`; incomplete maps block
 `readyForDirectRawArtifact`. It also checks that every mapping row has
 `line` and `kind`, that the row kinds match the candidate text layout
 (`header`, `source-raw-encoder`, `contract`, `circuit`, `instruction`,
 `circuit-close`), and that instruction rows carry the required
 sequence, source-preview line, instruction ID, opcodes, input/output
-wire IDs, and payload summary. Those checks are reported as
+wire IDs, payload summary, payload digest, and payload digest algorithm.
+Those checks are reported as
 `sourceRawTextCandidateLineMappingFieldsComplete`,
 `sourceRawTextCandidateLineMappingKindsComplete`,
 `sourceRawTextCandidateInstructionMappingsComplete`, and detailed
-missing/mismatched row arrays. The final raw-artifact map sidecar
-carries those line mappings forward under `lineMappings` with
-`lineMappingCount`, so the final experimental handoff remains traceable
-to raw-encoder rows and source preview lines instead of becoming a
-digest-only package. This gives downstream direct-emitter experiments
-one stable final handoff path without pretending the bytes are official
-Midnight ZKIR.
+missing/mismatched row arrays. Missing payload digest rows now also block
+`readyForDirectRawArtifact` through
+`directRawArtifactPayloadDigestsComplete`. The final raw-artifact map
+sidecar carries those line mappings forward under `lineMappings` with
+`lineMappingCount` plus the compact payload-digest sequence, so the final
+experimental handoff remains traceable to raw-encoder rows and source
+preview lines instead of becoming a digest-only package. This gives
+downstream direct-emitter experiments one stable final handoff path
+without pretending the bytes are official Midnight ZKIR.
 Skipped circuits with `blockedRawTextCandidate` rows also get
 `blockedDirectRawArtifact` diagnostics marked
 `blockedForDirectRawArtifact: true`. The diagnostic copies the candidate
