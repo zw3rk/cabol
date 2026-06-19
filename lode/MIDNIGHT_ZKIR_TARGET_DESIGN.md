@@ -2291,7 +2291,12 @@ sidecars also carry `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,
 `directRawArtifactPayloadDigestsComplete`, and
 `directRawArtifactPayloadDigestSequence`, derived from instruction line
-mappings' `encoderPayloadDigest` fields. Its validation requires the
+mappings' `encoderPayloadDigest` fields. The top-level
+`directRawArtifactValidation` aggregates those same counts across
+circuits with `directRawArtifactPayloadDigestExpectedCount`,
+`directRawArtifactPayloadDigestCount`,
+`directRawArtifactPayloadDigestCompleteCircuitCount`, and
+`directRawArtifactPayloadDigestsComplete`. Per-row validation requires the
 source raw text candidate to be ready, the copied artifact text to be
 non-empty, the copied artifact digest to match the source candidate
 digest, the source candidate map sidecar to be present, and the source

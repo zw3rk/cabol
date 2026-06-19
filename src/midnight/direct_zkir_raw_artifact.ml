@@ -462,6 +462,31 @@ let status_of rows =
 
 let validation_json rows =
   let ready_rows = List.filter raw_artifact_row_ready rows in
+  let int_field name row = Option.value (assoc_int name row) ~default:0 in
+  let bool_field name row =
+    Option.value (assoc_bool name row) ~default:false
+  in
+  let payload_expected_count =
+    rows
+    |> List.fold_left
+         (fun total row ->
+           total + int_field "directRawArtifactPayloadDigestExpectedCount" row)
+         0
+  in
+  let payload_count =
+    rows
+    |> List.fold_left
+         (fun total row ->
+           total + int_field "directRawArtifactPayloadDigestCount" row)
+         0
+  in
+  let payload_complete_rows =
+    rows
+    |> List.filter (bool_field "directRawArtifactPayloadDigestsComplete")
+  in
+  let payload_digests_complete =
+    rows <> [] && List.length payload_complete_rows = List.length rows
+  in
   `Assoc
     [
       ( "readyForDirectRawArtifact",
@@ -469,6 +494,13 @@ let validation_json rows =
       ("validatedCircuitCount", `Int (List.length rows));
       ("directRawArtifactCircuitCount", `Int (List.length ready_rows));
       ("blockedCircuitCount", `Int (List.length rows - List.length ready_rows));
+      ( "directRawArtifactPayloadDigestExpectedCount",
+        `Int payload_expected_count );
+      ("directRawArtifactPayloadDigestCount", `Int payload_count);
+      ( "directRawArtifactPayloadDigestCompleteCircuitCount",
+        `Int (List.length payload_complete_rows) );
+      ( "directRawArtifactPayloadDigestsComplete",
+        `Bool payload_digests_complete );
     ]
 
 let raw_artifact_file_json (_circuit, path, _content) = `String path

@@ -1037,13 +1037,19 @@ map sidecar now also expose
 `directRawArtifactPayloadDigestCount`,
 `directRawArtifactPayloadDigestsComplete`, and
 `directRawArtifactPayloadDigestSequence`, derived from instruction
-line-mapping rows. The final map sidecar preserves the raw-text candidate
-map's `lineMappings`, including instruction rows, source preview lines,
-opcodes, wire IDs, payload summaries, and payload digest metadata; direct
-raw-artifact validation also requires the source candidate map and
-complete line mappings for every nonblank final artifact line before a
-circuit is marked ready. The validation records the computed artifact
-line count, the candidate line-mapping count, and
+line-mapping rows. The top-level `directRawArtifactValidation` aggregates
+those same counts across circuits with
+`directRawArtifactPayloadDigestExpectedCount`,
+`directRawArtifactPayloadDigestCount`,
+`directRawArtifactPayloadDigestCompleteCircuitCount`, and
+`directRawArtifactPayloadDigestsComplete`. The final map sidecar
+preserves the raw-text candidate map's `lineMappings`, including
+instruction rows, source preview lines, opcodes, wire IDs, payload
+summaries, and payload digest metadata; direct raw-artifact validation
+also requires the source candidate map and complete line mappings for
+every nonblank final artifact line before a circuit is marked ready. The
+validation records the computed artifact line count, the candidate
+line-mapping count, and
 `sourceRawTextCandidateLineMappingsCoverArtifact`; incomplete line maps
 block `readyForDirectRawArtifact`. Raw-artifact readiness also requires
 line-map rows to carry `line`/`kind`, row kinds to match the final text

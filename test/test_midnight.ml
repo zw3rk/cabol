@@ -2079,6 +2079,17 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
   assert_contains "direct raw artifact emits sidecar"
     {|"directRawArtifactEmitted": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact validation aggregates payload expected count"
+    {|"directRawArtifactPayloadDigestExpectedCount": 6|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation aggregates payload count"
+    {|"directRawArtifactPayloadDigestCount": 6|} direct_raw_artifact;
+  assert_contains "direct raw artifact validation counts complete circuits"
+    {|"directRawArtifactPayloadDigestCompleteCircuitCount": 1|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation aggregates payload completeness"
+    {|"directRawArtifactPayloadDigestsComplete": true|}
+    direct_raw_artifact;
   assert_contains "direct raw artifact records emitted circuit"
     {|"directRawArtifactCircuits": [ "commit" ]|} direct_raw_artifact;
   assert_contains "direct raw artifact records sidecar path"
