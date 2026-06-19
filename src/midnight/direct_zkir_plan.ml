@@ -267,13 +267,21 @@ type expression_context = {
   ids : (string, string) Hashtbl.t;
   mutable rows : (string * expression) list;
   mutable next_id : int;
+  mutable next_op_id : int;
 }
 
 let expression_key ctx expr =
   expression_type ctx.ir expr ^ "\031" ^ expr.compact
 
 let expression_context ir known_names =
-  { ir; known_names; ids = Hashtbl.create 32; rows = []; next_id = 1 }
+  {
+    ir;
+    known_names;
+    ids = Hashtbl.create 32;
+    rows = [];
+    next_id = 1;
+    next_op_id = 1;
+  }
 
 let expression_id ctx expr =
   let key = expression_key ctx expr in
@@ -363,6 +371,18 @@ let expression_table_json ctx =
   ctx.rows |> List.rev
   |> List.map (fun (_id, expr) -> expression_json ctx expr)
 
+let operation_id ctx =
+  let id = Printf.sprintf "op-%04d" ctx.next_op_id in
+  ctx.next_op_id <- ctx.next_op_id + 1;
+  id
+
+let operation_graph_fields ?(reads = []) ?(writes = []) ctx =
+  [
+    ("id", `String (operation_id ctx));
+    ("reads", string_list_json reads);
+    ("writes", string_list_json writes);
+  ]
+
 let declaration_ref_json (decl : declaration) =
   `Assoc
     [
@@ -379,34 +399,44 @@ let target_type_json ir target =
 
 let rec operation_json ctx = function
   | Assign { target; source; disclosure; _ } ->
+      let source_id = expression_id ctx source in
       `Assoc
-        [
-          ("op", `String "assign");
-          ("target", `String target.compact);
-          ("targetSource", `String target.source);
-          ("targetType", target_type_json ctx.ir target);
-          ("disclosure", `Bool disclosure);
-          ("expression", expression_json ctx source);
-        ]
+        (operation_graph_fields ~reads:[ source_id ] ~writes:[ target.compact ] ctx
+        @ [
+            ("op", `String "assign");
+            ("target", `String target.compact);
+            ("targetSource", `String target.source);
+            ("targetType", target_type_json ctx.ir target);
+            ("disclosure", `Bool disclosure);
+            ("expression", expression_json ctx source);
+          ])
   | If { condition; then_body; else_body; _ } ->
+      let condition_id = expression_id ctx condition in
       `Assoc
-        [
-          ("op", `String "if");
-          ("condition", expression_json ctx condition);
-          ("then", `List (List.map (operation_json ctx) then_body));
-          ("else", `List (List.map (operation_json ctx) else_body));
-        ]
+        (operation_graph_fields ~reads:[ condition_id ] ctx
+        @ [
+            ("op", `String "if");
+            ("condition", expression_json ctx condition);
+            ("then", `List (List.map (operation_json ctx) then_body));
+            ("else", `List (List.map (operation_json ctx) else_body));
+          ])
   | Return { value; value_type; _ } ->
+      let value_id = expression_id ctx value in
       `Assoc
-        [
-          ("op", `String "return");
-          ("value", expression_json ctx value);
-          ("returnType", `String value_type);
-        ]
+        (operation_graph_fields ~reads:[ value_id ] ctx
+        @ [
+            ("op", `String "return");
+            ("value", expression_json ctx value);
+            ("returnType", `String value_type);
+          ])
   | ExitCircuit _ ->
-      `Assoc [ ("op", `String "return-unit"); ("returnType", `String "[]") ]
+      `Assoc
+        (operation_graph_fields ctx
+        @ [ ("op", `String "return-unit"); ("returnType", `String "[]") ])
   | MapInsert _ | HostCall _ | Display _ | Reject _ ->
-      `Assoc [ ("op", `String "unsupported-in-eligible-plan") ]
+      `Assoc
+        (operation_graph_fields ctx
+        @ [ ("op", `String "unsupported-in-eligible-plan") ])
 
 let working_constant_json ir (decl : declaration) =
   match Compact_gen.compact_value_for_decl ir decl with

@@ -1431,13 +1431,13 @@ artifact. It is deliberately named a plan, not `.zkir`: it is a
 versioned JSON operation graph derived from Midnight IR for circuits
 that are eligible under the `pure-deterministic-circuit` analysis. It
 records public inputs, working constants, assignment operations,
-conditions, returns, expression Compact text, inferred Compact types,
-value dependencies, a per-circuit `expressions` table with stable
-expression IDs, and a structured expression `node` beside each
-expression string. Operations retain inline expression JSON and also
-reuse the same stable IDs, so a later emitter can either walk operations
-directly or traverse the expression table first. The first structured
-expression node set covers
+conditions, returns, stable operation IDs, explicit operation read/write
+edges, expression Compact text, inferred Compact types, value
+dependencies, a per-circuit `expressions` table with stable expression
+IDs, and a structured expression `node` beside each expression string.
+Operations retain inline expression JSON and also reuse the same stable
+IDs, so a later emitter can either walk operations directly or traverse
+the expression table first. The first structured expression node set covers
 references, boolean / unsigned integer / byte literals, and
 `persistent-hash` nodes with explicit result type, type arguments,
 argument expressions, and dependencies. It also records skipped
