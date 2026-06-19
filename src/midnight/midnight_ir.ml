@@ -5641,10 +5641,9 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       in
       dynamic_loop_body_result stmts diags active
   | SetStmt (SetIndex (id, value)) ->
-      let rhs = expression_of_operand declarations value in
       let stmts, diags =
-        dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
-          active (OpIdentifier id) rhs
+        lower_dynamic_loop_move_statement loop_diagnostic env declarations
+          stmt.loc active value (OpIdentifier id)
       in
       dynamic_loop_body_result stmts diags active
   | SetStmt (SetCondition (id, bool_val)) ->

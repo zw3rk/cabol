@@ -6798,6 +6798,64 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-SET-CONDITION-FALSE.
   assert_not_contains "ill-typed false SET should not emit guarded assignment"
     "const local_status__1" compact
 
+let test_midnight_perform_varying_dynamic_set_occurs_read_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-SET-OCCURS-READ.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 SELECTED PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        SET SELECTED TO NUMS(POS)
+    END-PERFORM.
+    MOVE SELECTED TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-SET-OCCURS-READ.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_set_occurs_read.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING SET OCCURS read should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic SET OCCURS range guard is active-aware"
+    "__perform_active_1 && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic SET OCCURS read uses finite conditional"
+    "pos == 2 ? 8" compact;
+  assert_contains "dynamic SET OCCURS assignment is active-guarded"
+    "const selected__1: Uint<64> = (__perform_active_1 ?" compact;
+  assert_contains "dynamic SET OCCURS disclosure uses final binding"
+    "out_value = disclose(selected__512);" compact;
+  assert_not_contains "dynamic SET OCCURS avoids raw array access" "nums["
+    compact
+
 let test_midnight_perform_varying_dynamic_display_lowers _ =
   let source =
     {|
@@ -11044,6 +11102,8 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_set_condition_lowers;
          "perform varying dynamic set condition false is diagnostic"
          >:: test_midnight_perform_varying_dynamic_set_condition_false_is_diagnostic;
+         "perform varying dynamic set occurs read lowers"
+         >:: test_midnight_perform_varying_dynamic_set_occurs_read_lowers;
          "perform varying dynamic display lowers"
          >:: test_midnight_perform_varying_dynamic_display_lowers;
          "perform varying dynamic move occurs read lowers"

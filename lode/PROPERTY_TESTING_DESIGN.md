@@ -248,10 +248,11 @@ The first generated subset should be deliberately small:
   current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
-  match, local `MOVE`, `ADD`, `SUBTRACT`, and `COMPUTE` reads from
-  materialized local `OCCURS` tables with active-guarded finite index
-  selection, guarded ledger disclosure source reads from materialized
-  local `OCCURS` tables, or `REJECT-TRANSACTION` statements lowered
+  match, local `MOVE`, `SET identifier TO value`, `ADD`, `SUBTRACT`,
+  and `COMPUTE` reads from materialized local `OCCURS` tables with
+  active-guarded finite index selection, guarded ledger disclosure
+  source reads from materialized local `OCCURS` tables, or
+  `REJECT-TRANSACTION` statements lowered
   behind active guards, plus other public `DISPLAY` including
   materialized local `OCCURS` reads,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
@@ -294,10 +295,11 @@ The first generated subset should be deliberately small:
   current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
-  match, local `MOVE`, `ADD`, `SUBTRACT`, and `COMPUTE` reads from
-  materialized local `OCCURS` tables with active-guarded finite index
-  selection, guarded ledger disclosure source reads from materialized
-  local `OCCURS` tables, or `REJECT-TRANSACTION` statements lowered
+  match, local `MOVE`, `SET identifier TO value`, `ADD`, `SUBTRACT`,
+  and `COMPUTE` reads from materialized local `OCCURS` tables with
+  active-guarded finite index selection, guarded ledger disclosure
+  source reads from materialized local `OCCURS` tables, or
+  `REJECT-TRANSACTION` statements lowered
   behind active guards, plus other public `DISPLAY` including
   materialized local `OCCURS` reads,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
@@ -535,8 +537,9 @@ Invalid generators should deliberately produce:
   local `SET condition-name TO TRUE` assignments, local or
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
   `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`,
-  `ADD`, `SUBTRACT`, and `COMPUTE` reads plus guarded ledger disclosure
-  source reads from materialized local `OCCURS` tables, deterministic
+  `SET`, `ADD`, `SUBTRACT`, and `COMPUTE` reads plus guarded ledger
+  disclosure source reads from materialized local `OCCURS` tables,
+  deterministic
   Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, including materialized local `OCCURS` data
@@ -556,8 +559,9 @@ Invalid generators should deliberately produce:
   valid local `SET condition-name TO TRUE` assignments, local or
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
   `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`,
-  `ADD`, `SUBTRACT`, and `COMPUTE` reads plus guarded ledger disclosure
-  source reads from materialized local `OCCURS` tables, deterministic
+  `SET`, `ADD`, `SUBTRACT`, and `COMPUTE` reads plus guarded ledger
+  disclosure source reads from materialized local `OCCURS` tables,
+  deterministic
   Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, including materialized local `OCCURS` data

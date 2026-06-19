@@ -5,8 +5,8 @@
 > active-aware runtime delimiter scans and STRING WITH POINTER, fixed-byte
 > UNSTRING including top-level bounded runtime POINTER starts plus
 > active-aware bounded dynamic UNSTRING WITH POINTER, dynamic IF/EVALUATE
-> branch-condition reads and dynamic-loop termination-condition reads from
-> materialized local OCCURS tables, and fixed-byte
+> branch-condition reads, dynamic-loop termination-condition reads, and
+> SET-source reads from materialized local OCCURS tables, and fixed-byte
 > INSPECT TALLYING/REPLACING assignments; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, and size-error spellings;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -125,10 +125,11 @@ active guard. Public `DISPLAY` operands lower under the same active
 guard, including local materialized `OCCURS` element reads rendered as
 finite conditional expressions with active-guarded
 `OCCURS-INDEX-RANGE` checks; witness-tainted `DISPLAY` remains a
-privacy diagnostic. Local `MOVE` assignments in bounded dynamic loops
-use the same finite materialized `OCCURS` read model for runtime table
-indexes, so they do not emit raw Compact array access. Local
-`ADD` / `SUBTRACT` source operands and local `COMPUTE` arithmetic
+privacy diagnostic. Local `MOVE` and `SET identifier TO value`
+assignments in bounded dynamic loops use the same finite materialized
+`OCCURS` read model for runtime table indexes, so they do not emit raw
+Compact array access. Local `ADD` / `SUBTRACT` source operands and
+local `COMPUTE` arithmetic
 expressions in bounded dynamic loops use that same active-aware finite
 read model when they reference materialized `OCCURS` tables. The
 deterministic Data-destructuring CALL family
@@ -458,7 +459,7 @@ disclosed ledger arithmetic updates, including materialized local
 `OCCURS` source reads, local integer updates, valid local
 `SET condition-name TO TRUE` assignments, `MOVE CORRESPONDING` local or
 disclosed-ledger group expansion, public `DISPLAY` including
-materialized local `OCCURS` reads, local `MOVE` / `ADD` /
+materialized local `OCCURS` reads, local `MOVE` / `SET` / `ADD` /
 `SUBTRACT` / `COMPUTE` reads from materialized local `OCCURS` tables,
 deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 `RETURNING` targets and literal field indexes, exact-width

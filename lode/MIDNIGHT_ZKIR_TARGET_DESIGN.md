@@ -1036,10 +1036,11 @@ Required IR concepts:
   `INSPECT TALLYING` local counter assignments with current local
   fallback values, fixed-byte `INSPECT REPLACING` local byte
   assignments with current local fallback values and matching
-  search/replacement widths, local `MOVE`, `ADD`, `SUBTRACT`, and
-  `COMPUTE` reads from materialized local `OCCURS` tables through
-  active-guarded finite index selection, guarded ledger disclosure
-  source reads from materialized local `OCCURS` tables, and
+  search/replacement widths, local `MOVE`, `SET identifier TO value`,
+  `ADD`, `SUBTRACT`, and `COMPUTE` reads from materialized local
+  `OCCURS` tables through active-guarded finite index selection,
+  guarded ledger disclosure source reads from materialized local
+  `OCCURS` tables, and
   active-guarded `REJECT-TRANSACTION` statements,
   plus active-guarded public `DISPLAY`, including materialized local
   `OCCURS` reads with active-guarded finite index selection, with
@@ -1075,10 +1076,11 @@ Required IR concepts:
   assignments with current local fallback values, fixed-byte
   `INSPECT REPLACING` local byte assignments with current local fallback
   values and matching search/replacement widths,
-  local `MOVE`, `ADD`, `SUBTRACT`, and `COMPUTE` reads from
-  materialized local `OCCURS` tables through active-guarded finite index
-  selection, guarded ledger disclosure source reads from materialized
-  local `OCCURS` tables, or `REJECT-TRANSACTION` statements, plus
+  local `MOVE`, `SET identifier TO value`, `ADD`, `SUBTRACT`, and
+  `COMPUTE` reads from materialized local `OCCURS` tables through
+  active-guarded finite index selection, guarded ledger disclosure source
+  reads from materialized local `OCCURS` tables, or
+  `REJECT-TRANSACTION` statements, plus
   active-guarded public
   `DISPLAY`, including materialized local `OCCURS` reads with
   active-guarded finite index selection, and public runtime `IF`,
@@ -1175,8 +1177,8 @@ The IR validation pass must reject:
   updates, local integer updates, valid local `SET condition-name TO
   TRUE` assignments, local or disclosed-ledger `MOVE CORRESPONDING`,
   active-guarded public `DISPLAY` including materialized local `OCCURS`
-  reads, local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE` reads from
-  materialized local `OCCURS` tables, deterministic
+  reads, local `MOVE` / `SET` / `ADD` / `SUBTRACT` / `COMPUTE` reads
+  from materialized local `OCCURS` tables, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, including materialized
   local `OCCURS` data operands, exact-width
@@ -1494,9 +1496,10 @@ Backend tests:
   exact-width `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
-  lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE`, disclosed
-  ledger source operands, and public `DISPLAY` reads from materialized
-  local `OCCURS` tables through active-guarded finite index selection,
+  lower local `MOVE` / `SET` / `ADD` / `SUBTRACT` / `COMPUTE`,
+  disclosed ledger source operands, and public `DISPLAY` reads from
+  materialized local `OCCURS` tables through active-guarded finite index
+  selection,
   lower materialized local `OCCURS` reads in runtime `UNTIL` conditions
   and final unroll-limit checks through the same active-aware finite
   selection, lower fixed-byte `INSPECT TALLYING` local counter
@@ -1528,9 +1531,10 @@ Backend tests:
   `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
-  lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE`, disclosed
-  ledger source operands, and public `DISPLAY` reads from materialized
-  local `OCCURS` tables through active-guarded finite index selection,
+  lower local `MOVE` / `SET` / `ADD` / `SUBTRACT` / `COMPUTE`,
+  disclosed ledger source operands, and public `DISPLAY` reads from
+  materialized local `OCCURS` tables through active-guarded finite index
+  selection,
   lower
   fixed-byte `INSPECT TALLYING` local counter assignments through active
   guards, lower fixed-byte `INSPECT REPLACING` local byte assignments
