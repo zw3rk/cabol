@@ -139,6 +139,7 @@ let opcode_for_expression_kind = function
   | "binary-op" -> "draft.expr.binary-op"
   | "boolean-literal" -> "draft.expr.boolean-literal"
   | "bytes-literal" -> "draft.expr.bytes-literal"
+  | "pad-bytes-literal" -> "draft.expr.pad-bytes-literal"
   | "uint-literal" -> "draft.expr.uint-literal"
   | kind -> "draft.expr.unsupported." ^ kind
 
@@ -277,6 +278,9 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         @ opt_string_field "rightInputWireId" second_child_wire
     | "boolean-literal" | "bytes-literal" | "uint-literal" ->
         opt_json_field "literalValue" (node_json "value")
+    | "pad-bytes-literal" ->
+        opt_json_field "literalValue" (node_json "value")
+        @ opt_json_field "literalWidth" (node_json "width")
     | _ -> []
   in
   `Assoc (base @ specific)

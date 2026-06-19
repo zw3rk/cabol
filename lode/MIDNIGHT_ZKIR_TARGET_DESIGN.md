@@ -1586,9 +1586,10 @@ raw ZKIR emission; it does not change `rawZkirEmitted: false`. The flat
 branch relationships are represented by operation ID lists, while the
 nested `operations` tree remains available for human-readable
 inspection. The first structured expression node set covers
-references, boolean / unsigned integer / byte literals, and
-`persistent-hash` nodes with explicit result type, type arguments,
-argument expression IDs, argument expressions, and dependencies. The
+references, boolean / unsigned integer / byte literals, fixed-width
+`pad(N, "...")` byte literals, and `persistent-hash` nodes with explicit
+result type, type arguments, argument expression IDs, argument
+expressions, and dependencies. The
 direct plan also structures top-level Compact infix expressions emitted
 by CABOL as `binary-op` nodes for arithmetic, comparison, and boolean
 operators, with raw operator text, normalized operator kind, result
@@ -1610,7 +1611,8 @@ same eligible pure circuits. It records
 eligible/skipped circuit lists, and for each draft-ready circuit a
 topological `expressionEvaluationOrder`, `expressionInstructionOrder`,
 and normalized expression instructions for references, literals,
-binary operators, and `persistent-hash` expressions. Expression
+fixed-width padded byte literals, binary operators, and
+`persistent-hash` expressions. Expression
 instructions record child expression input wires, transitive value
 dependency wires, and output expression wires so a later raw emitter
 does not need to infer expression data flow from Compact text. The same

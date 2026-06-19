@@ -653,17 +653,19 @@ expression IDs for the planned raw-emitter subset, expression
 dependencies, a per-circuit expression order, a
 complete expression table with stable expression IDs and explicit
 child-expression IDs, structured expression nodes for references,
-literals, and `persistent-hash`, top-level `binary-op` nodes for
-arithmetic, comparison, and boolean operators emitted by CABOL,
-node-specific argument / left / right expression IDs, and skipped
-ineligible circuits. The plan sets `rawZkirEmitted: false`; direct
+literals, fixed-width `pad(N, "...")` byte literals, and
+`persistent-hash`, top-level `binary-op` nodes for arithmetic,
+comparison, and boolean operators emitted by CABOL, node-specific
+argument / left / right expression IDs, and skipped ineligible circuits.
+The plan sets `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
 artifacts. CABOL also writes `contract.direct-zkir-draft.json`, a
 draft-only instruction artifact derived from the direct plan for eligible
 pure circuits. It records `draftOnly: true`, `rawZkirEmitted: false`,
 the source plan name, topological `expressionEvaluationOrder`,
 `expressionInstructionOrder`, normalized expression instructions for
-references/literals/binary ops/`persistent-hash`, operation
+references/literals/fixed-width padded byte literals/binary
+ops/`persistent-hash`, operation
 `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a

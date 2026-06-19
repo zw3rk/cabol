@@ -126,20 +126,78 @@ let compact_type_starts_with compact_type prefix =
   String.length compact_type >= prefix_len
   && String.sub compact_type 0 prefix_len = prefix
 
+let split_pad_args text =
+  let len = String.length text in
+  let rec loop idx in_string escaped =
+    if idx >= len then None
+    else
+      let ch = text.[idx] in
+      if in_string then
+        if escaped then loop (idx + 1) true false
+        else if ch = '\\' then loop (idx + 1) true true
+        else if ch = '"' then loop (idx + 1) false false
+        else loop (idx + 1) true false
+      else
+        match ch with
+        | '"' -> loop (idx + 1) true false
+        | ',' ->
+            let left = String.sub text 0 idx |> String.trim in
+            let right =
+              String.sub text (idx + 1) (len - idx - 1) |> String.trim
+            in
+            Some (left, right)
+        | _ -> loop (idx + 1) false false
+  in
+  loop 0 false false
+
+let parse_pad_bytes compact =
+  let compact = String.trim compact in
+  let prefix = "pad(" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact > prefix_len
+    && String.sub compact 0 prefix_len = prefix
+    && compact.[String.length compact - 1] = ')'
+  then
+    let args_text =
+      String.sub compact prefix_len
+        (String.length compact - prefix_len - 1)
+    in
+    match split_pad_args args_text with
+    | Some (width_text, payload) -> (
+        match int_of_string_opt width_text with
+        | None -> None
+        | Some width ->
+            let payload_len = String.length payload in
+            let payload =
+              if
+                payload_len >= 2
+                && payload.[0] = '"'
+                && payload.[payload_len - 1] = '"'
+              then String.sub payload 1 (payload_len - 2)
+              else payload
+            in
+            Some (width, payload))
+    | None -> None
+  else None
+
 let expression_type ir expr =
   match find_decl_by_compact ir expr.compact with
   | Some decl -> decl.value_type.compact_type
   | None -> (
-      match expr.compact with
+      let compact = expr.compact in
+      match compact with
       | "true" | "false" -> "Boolean"
-      | compact when compact_type_starts_with compact "persistentHash<" ->
-          "Bytes<32>"
-      | compact when String.length compact > 0 && compact.[0] = '"' ->
-          "Bytes<32>"
-      | compact -> (
-          match int_of_string_opt compact with
-          | Some _ -> "Uint<64>"
-          | None -> "Field"))
+      | _ when compact_type_starts_with compact "persistentHash<" -> "Bytes<32>"
+      | _ -> (
+          match parse_pad_bytes compact with
+          | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
+          | None when String.length compact > 0 && compact.[0] = '"' ->
+              "Bytes<32>"
+          | None -> (
+              match int_of_string_opt compact with
+              | Some _ -> "Uint<64>"
+              | None -> "Field")))
 
 let trim = String.trim
 
@@ -403,21 +461,26 @@ let expression_emitter_kind ctx expr =
   match parse_persistent_hash compact with
   | Some _ -> ("persistent-hash", [])
   | None -> (
-      match find_decl_by_compact ctx.ir compact with
-      | Some _ -> ("reference", [])
+      match parse_pad_bytes compact with
+      | Some _ -> ("pad-bytes-literal", [])
       | None -> (
-          match parse_top_level_binary compact with
-          | Some _ -> ("binary-op", [])
+          match find_decl_by_compact ctx.ir compact with
+          | Some _ -> ("reference", [])
           | None -> (
-              match compact with
-              | "true" | "false" -> ("boolean-literal", [])
-              | compact when String.length compact > 0 && compact.[0] = '"' ->
-                  ("bytes-literal", [])
-              | compact -> (
-                  match int_of_string_opt compact with
-                  | Some _ -> ("uint-literal", [])
-                  | None ->
-                      ("compact-expression", [ "compact-expression-fallback" ])))))
+              match parse_top_level_binary compact with
+              | Some _ -> ("binary-op", [])
+              | None -> (
+                  match compact with
+                  | "true" | "false" -> ("boolean-literal", [])
+                  | compact
+                    when String.length compact > 0 && compact.[0] = '"' ->
+                      ("bytes-literal", [])
+                  | compact -> (
+                      match int_of_string_opt compact with
+                      | Some _ -> ("uint-literal", [])
+                      | None ->
+                          ( "compact-expression",
+                            [ "compact-expression-fallback" ] ))))))
 
 let expression_emitter_support_json ctx expr =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in
@@ -467,6 +530,16 @@ let rec expression_node_json ctx expr =
             `List (List.map (expression_json ctx) arg_exprs) );
         ]
   | None -> (
+      match parse_pad_bytes compact with
+      | Some (width, payload) ->
+          `Assoc
+            [
+              ("kind", `String "pad-bytes-literal");
+              ("width", `Int width);
+              ("value", `String payload);
+              ("type", `String (Printf.sprintf "Bytes<%d>" width));
+            ]
+      | None -> (
       match find_decl_by_compact ctx.ir compact with
       | Some decl ->
           `Assoc
@@ -525,7 +598,7 @@ let rec expression_node_json ctx expr =
                       ("kind", `String "compact-expression");
                       ("compact", `String compact);
                       ("type", `String (expression_type ctx.ir expr));
-                    ]))))
+                    ])))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in

@@ -819,6 +819,62 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
   assert_contains "direct draft records binary right input wire"
     {|"rightInputWireId":|} direct_draft
 
+let test_midnight_direct_plan_structures_pad_byte_literals _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-PAD-DIRECT-PLAN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01  SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01  DELIMITER-BYTE PIC X(1) VALUE "-".
+01  RESULT-BYTES PIC X(2).
+
+PROCEDURE DIVISION.
+ENTRY-POINT LITERAL-RETURN.
+    STRING SOURCE-VALUE DELIMITED BY DELIMITER-BYTE
+        INTO RESULT-BYTES
+    END-STRING.
+    GOBACK RETURNING RESULT-BYTES.
+
+END CONTRACT PURE-PAD-DIRECT-PLAN.
+|}
+  in
+  let program = parse_source ~filename:"pure_pad_direct_plan.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "direct plan records eligible pad literal circuit"
+    {|"eligibleCircuits": [ "literal_return" ]|} direct_plan;
+  assert_contains "direct plan exposes pad byte literal node"
+    {|"kind": "pad-bytes-literal"|} direct_plan;
+  assert_contains "direct plan exposes pad byte literal support"
+    {|"emitterKind": "pad-bytes-literal"|} direct_plan;
+  assert_contains "direct plan records pad literal compact text"
+    {|"compact": "pad(2, \"AB\")"|} direct_plan;
+  assert_contains "direct plan records pad literal width"
+    {|"width": 2|} direct_plan;
+  assert_contains "direct plan records pad literal value"
+    {|"value": "AB"|} direct_plan;
+  assert_contains "direct plan records pad literal type"
+    {|"type": "Bytes<2>"|} direct_plan;
+  assert_contains "direct plan reports pad literal expressions supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_not_contains "direct plan does not fall back for pad literal"
+    "compact-expression-fallback" direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "direct draft records pad byte literal opcode"
+    {|"opcode": "draft.expr.pad-bytes-literal"|} direct_draft;
+  assert_contains "direct draft records pad literal value"
+    {|"literalValue": "AB"|} direct_draft;
+  assert_contains "direct draft records pad literal width"
+    {|"literalWidth": 2|} direct_draft
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -12949,6 +13005,8 @@ let suite =
          >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
          "direct zkir plan structures binary nodes"
          >:: test_midnight_direct_plan_structures_binary_nodes;
+         "direct zkir plan structures pad byte literals"
+         >:: test_midnight_direct_plan_structures_pad_byte_literals;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"
