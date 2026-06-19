@@ -1454,6 +1454,9 @@ Backend tests:
   writes;
 - `CALL "PERSISTENT-HASH"` and `CALL PERSISTENT-HASH` are rejected with
   a diagnostic that points users to `FUNCTION PERSISTENT-HASH(...)`;
+- `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` reports
+  `MIDNIGHT-WITNESS-002`; the accepted witness-fetch spelling is
+  `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY`;
 - `OCTET-VECTOR LENGTH N` desugars to
   `PIC X(N) USAGE IS OCTET-VECTOR`, `ZK-FIELD-ELEMENT` desugars to
   `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and mixed byte/scalar

@@ -410,10 +410,13 @@ fields; using a `WORKING-STORAGE`, `LEDGER-STORAGE`, or
 The Midnight lowerer rejects the older sketch form
 `CALL "PERSISTENT-HASH"` for deterministic hashing, and the parser /
 target design reject `DISCLOSE target FROM source` for disclosure moves.
-It also rejects Cardano-only `VALIDATE` and `ASSERT` statements under
-`MIDNIGHT-ZKIR-V1` with `MIDNIGHT-TARGET-001`, because those source
-forms are tied to the Cardano V3 script context rather than Midnight
-entry-point circuits.
+It also rejects `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` as an
+implicit-output witness fetch with `MIDNIGHT-WITNESS-002`; v1 witness
+fetches must use `RETURNING` so private data flow is visible to privacy
+analysis.
+Cardano-only `VALIDATE` and `ASSERT` statements under `MIDNIGHT-ZKIR-V1`
+report `MIDNIGHT-TARGET-001`, because those source forms are tied to
+the Cardano V3 script context rather than Midnight entry-point circuits.
 Fixed-width handling treats overwide inputs as local
 compile/input/proof-setup errors, not classic COBOL truncation and not
 on-chain verifier rejections; an overwide `PIC X(64)` entry-point

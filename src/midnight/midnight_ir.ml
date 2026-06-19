@@ -859,6 +859,9 @@ let is_persistent_hash_name name =
 let normalized_intrinsic_name name =
   String.uppercase_ascii name |> String.map (function '_' -> '-' | ch -> ch)
 
+let is_get_local_witness_name name =
+  String.equal (normalized_intrinsic_name name) "GET-LOCAL-WITNESS"
+
 type value_kind =
   | KindBytes of int option
   | KindUint
@@ -1012,6 +1015,12 @@ let persistent_hash_arity_diagnostic loc =
 let persistent_hash_call_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-INTRINSIC-001"
     "PERSISTENT-HASH is a deterministic intrinsic; use FUNCTION PERSISTENT-HASH(...) instead of CALL \"PERSISTENT-HASH\"."
+
+let witness_implicit_output_diagnostic loc target =
+  diagnostic Error loc "MIDNIGHT-WITNESS-002"
+    (Printf.sprintf
+       "%s uses USING as an implicit output parameter. Under MIDNIGHT-ZKIR-V1 witness fetches must use RETURNING so private data flow is visible to the privacy checker."
+       target)
 
 let data_constr_call_diagnostic loc target message =
   diagnostic Error loc "MIDNIGHT-DATA-CONSTR-001"
@@ -10615,6 +10624,13 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
       in
       if is_persistent_hash_name target then
         ([], arg_diagnostics @ [ persistent_hash_call_diagnostic stmt.loc ])
+      else if
+        is_get_local_witness_name target
+        && c.returning = None && c.using_params <> []
+      then
+        ( [],
+          arg_diagnostics @ [ witness_implicit_output_diagnostic stmt.loc target ]
+        )
       else if data_constr_function_kind target <> None then
         lower_data_constr_call env declarations stmt.loc target c.using_params
           c.returning

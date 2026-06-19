@@ -501,12 +501,14 @@ Invalid generators should deliberately produce:
   `VALIDATE` and `ASSERT` cases that should report
   `MIDNIGHT-TARGET-001`;
 - Midnight-only constructs under `CARDANO-UPLC-V3`;
-- old draft Midnight forms such as `CALL "PERSISTENT-HASH"` and
+- old draft Midnight forms such as `CALL "PERSISTENT-HASH"`,
+  `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY`, and
   `DISCLOSE target FROM source`;
 - any positive-profile generated contract that uses
   `CALL "PERSISTENT-HASH"` for deterministic hashing or
-  `DISCLOSE target FROM source` for ledger disclosure. Those forms are
-  invalid fixtures, not alternate styles;
+  `DISCLOSE target FROM source` for ledger disclosure, or that fetches a
+  witness value through an implicit `USING` output instead of
+  `RETURNING`. Those forms are invalid fixtures, not alternate styles;
 - `ENTRY-POINT ... USING` names that are undeclared or declared outside
   `LINKAGE SECTION`; positive-profile generators must not promote
   `WORKING-STORAGE`, `LEDGER-STORAGE`, or `WITNESS-STORAGE` items into

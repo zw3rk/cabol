@@ -2497,6 +2497,34 @@ END CONTRACT HASH-CALL-IDENTIFIER.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
 
+let test_midnight_get_local_witness_using_output_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GET-LOCAL-WITNESS-USING-OUTPUT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 SECRET-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    CALL "GET-LOCAL-WITNESS" USING SECRET-KEY.
+    EXIT-CIRCUIT.
+
+END CONTRACT GET-LOCAL-WITNESS-USING-OUTPUT.
+|}
+  in
+  let program =
+    parse_source ~filename:"get_local_witness_using_output.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-WITNESS-002" ir.diagnostics
+
 let test_midnight_validate_is_cardano_only_diagnostic _ =
   let source =
     {|
@@ -11286,6 +11314,8 @@ let suite =
          >:: test_midnight_persistent_hash_call_literal_is_diagnostic;
          "persistent hash call identifier is diagnostic"
          >:: test_midnight_persistent_hash_call_identifier_is_diagnostic;
+         "get local witness using output is diagnostic"
+         >:: test_midnight_get_local_witness_using_output_is_diagnostic;
          "validate is Cardano-only diagnostic"
          >:: test_midnight_validate_is_cardano_only_diagnostic;
          "assert is Cardano-only diagnostic"
