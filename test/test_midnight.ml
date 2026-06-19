@@ -1362,10 +1362,14 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawPreviewProgramComplete": true|} direct_raw_encoder;
   assert_contains "direct raw encoder rows are complete"
     {|"rawEncoderRowsComplete": true|} direct_raw_encoder;
+  assert_contains "direct raw encoder payloads are complete"
+    {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
   assert_contains "direct raw encoder supports opcodes"
     {|"supportedEncoderOpcodes": true|} direct_raw_encoder;
   assert_contains "direct raw encoder records no missing fields"
     {|"missingEncoderFields": []|} direct_raw_encoder;
+  assert_contains "direct raw encoder records no missing payload fields"
+    {|"missingEncoderPayloadFields": []|} direct_raw_encoder;
   assert_contains "direct raw encoder records no unsupported opcodes"
     {|"unsupportedEncoderOpcodes": []|} direct_raw_encoder;
   assert_contains "direct raw encoder records structured program"
@@ -1399,6 +1403,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar validates rows"
     {|"rawEncoderRowsComplete": true|} raw_encoder_sidecar_text;
+  assert_contains "direct raw encoder sidecar validates payloads"
+    {|"rawEncoderPayloadsComplete": true|} raw_encoder_sidecar_text;
   assert_contains_content_digest "manifest records raw encoder digest"
     direct_raw_encoder manifest;
   assert_contains_content_digest "manifest records raw encoder sidecar digest"

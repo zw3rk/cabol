@@ -1971,9 +1971,14 @@ canonical opcode family uses names such as `encode.expr.reference`,
 The validation object records whether the source preview was ready,
 whether the structured preview program was complete, expected and
 emitted instruction counts, row completeness, supported encoder opcodes,
-`missingEncoderFields`, and `unsupportedEncoderOpcodes`. Ready circuits
-also write `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json`
-sidecars containing the standalone `rawEncoderProgram`.
+opcode-specific encoder payload completeness,
+`missingEncoderFields`, `missingEncoderPayloadFields`, and
+`unsupportedEncoderOpcodes`. Payload completeness is checked after
+preview normalization, so a supported row such as
+`encode.expr.persistent-hash` must still carry the hash type arguments
+and argument wire IDs needed by a real emitter. Ready circuits also
+write `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars
+containing the standalone `rawEncoderProgram`.
 
 This is still not an official `.zkir` artifact. It is the first
 machine-oriented encoder boundary after the preview program, so it can

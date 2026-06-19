@@ -863,7 +863,11 @@ Ready circuits also get
 `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars. The
 artifact records `rawEncoderValidation`, per-circuit
 `rawEncoderValidation`, `rawEncoderFiles`, and
-`rawEncoderCircuits`; it remains experimental and keeps
+`rawEncoderCircuits`; per-circuit raw-encoder validation now checks
+opcode-specific `encoderPayload` fields as well as generic row-field
+coverage, exposing `rawEncoderPayloadsComplete` and
+`missingEncoderPayloadFields` before a circuit can be marked
+`readyForRawEncoding`; it remains experimental and keeps
 `officialZkir: false` and `rawZkirEmitted: false`.
 CABOL also writes
 `contract.direct-zkir-raw-text.json`, an experimental textual

@@ -596,6 +596,8 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains raw_encoder_content {|"encoderPayload": {|});
     assert_bool "raw-encoder content validates rows"
       (contains raw_encoder_content {|"rawEncoderRowsComplete": true|});
+    assert_bool "raw-encoder content validates payloads"
+      (contains raw_encoder_content {|"rawEncoderPayloadsComplete": true|});
     let raw_text_candidate_path, raw_text_candidate_content =
       match direct_zkir_raw_text_candidate_files with
       | [ row ] -> row
@@ -753,6 +755,8 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_raw_encoder {|"rawPreviewProgramComplete": true|});
     assert_bool "raw encoder rows are complete"
       (contains direct_zkir_raw_encoder {|"rawEncoderRowsComplete": true|});
+    assert_bool "raw encoder payloads are complete"
+      (contains direct_zkir_raw_encoder {|"rawEncoderPayloadsComplete": true|});
     assert_bool "raw encoder supports opcodes"
       (contains direct_zkir_raw_encoder {|"supportedEncoderOpcodes": true|});
     assert_bool "raw encoder records hash encoder opcode"

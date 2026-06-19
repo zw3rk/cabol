@@ -29,6 +29,9 @@ let has_field name = function
   | `Assoc fields -> List.mem_assoc name fields
   | _ -> false
 
+let assoc_object name json =
+  match assoc name json with Some (`Assoc _ as value) -> Some value | _ -> None
+
 let validation_bool name = function
   | `Assoc fields -> (
       match List.assoc_opt name fields with
@@ -69,6 +72,12 @@ let supported_preview_opcode = function
 let encoder_opcode preview_opcode =
   if supported_preview_opcode preview_opcode then "encode." ^ preview_opcode
   else "encode.unsupported." ^ preview_opcode
+
+let wire_opcode_of_preview_opcode preview_opcode = "wire." ^ preview_opcode
+
+let required_encoder_payload_fields preview_opcode =
+  Direct_zkir_encoder_input.required_payload_fields
+    (wire_opcode_of_preview_opcode preview_opcode)
 
 let raw_encoder_program_row index row =
   let preview_opcode =
@@ -152,26 +161,67 @@ let unsupported_encoder_opcode_rows encoder_rows =
                    ("encoderOpcode", `String "encode.unsupported.<missing>");
                  ]))
 
+let missing_encoder_payload_field_rows encoder_rows =
+  encoder_rows
+  |> List.mapi (fun index row ->
+         match assoc_string "previewOpcode" row with
+         | Some preview_opcode when supported_preview_opcode preview_opcode -> (
+             match assoc_object "encoderPayload" row with
+             | Some payload ->
+                 required_encoder_payload_fields preview_opcode
+                 |> List.filter (fun field -> not (has_field field payload))
+                 |> List.map (fun field ->
+                        `Assoc
+                          [
+                            ("rowIndex", `Int index);
+                            ("instructionId", `String (row_instruction_id row));
+                            ("previewOpcode", `String preview_opcode);
+                            ( "encoderOpcode",
+                              `String (encoder_opcode preview_opcode) );
+                            ("field", `String ("encoderPayload." ^ field));
+                          ])
+             | None ->
+                 [
+                   `Assoc
+                     [
+                       ("rowIndex", `Int index);
+                       ("instructionId", `String (row_instruction_id row));
+                       ("previewOpcode", `String preview_opcode);
+                       ( "encoderOpcode",
+                         `String (encoder_opcode preview_opcode) );
+                       ("field", `String "encoderPayload");
+                     ];
+                 ])
+         | _ -> [])
+  |> List.concat
+
 let raw_encoder_validation_json ~preview_ready ~program_complete program_rows
     encoder_rows =
   let missing_fields = missing_encoder_field_rows encoder_rows in
+  let missing_payload_fields = missing_encoder_payload_field_rows encoder_rows in
   let unsupported_opcodes = unsupported_encoder_opcode_rows encoder_rows in
   let instruction_count = List.length program_rows in
   let encoder_count = List.length encoder_rows in
   let rows_complete =
     program_complete && instruction_count = encoder_count && missing_fields = []
   in
+  let payloads_complete = missing_payload_fields = [] in
   let supported_opcodes = unsupported_opcodes = [] in
   `Assoc
     [
-      ("readyForRawEncoding", `Bool (preview_ready && rows_complete && supported_opcodes));
+      ( "readyForRawEncoding",
+        `Bool
+          (preview_ready && rows_complete && payloads_complete
+         && supported_opcodes) );
       ("inputRawPreviewReady", `Bool preview_ready);
       ("rawPreviewProgramComplete", `Bool program_complete);
       ("expectedInstructionCount", `Int instruction_count);
       ("rawEncoderInstructionCount", `Int encoder_count);
       ("rawEncoderRowsComplete", `Bool rows_complete);
+      ("rawEncoderPayloadsComplete", `Bool payloads_complete);
       ("supportedEncoderOpcodes", `Bool supported_opcodes);
       ("missingEncoderFields", `List missing_fields);
+      ("missingEncoderPayloadFields", `List missing_payload_fields);
       ("unsupportedEncoderOpcodes", `List unsupported_opcodes);
     ]
 
