@@ -99,20 +99,33 @@ let generated_artifacts_to_yojson artifacts =
       ("zkir", string_list_json artifacts.zkir_files);
     ]
 
-let is_zkir_circuit_artifact path =
-  Filename.check_suffix path ".bzkir" || Filename.check_suffix path ".zkir"
+let has_zkir_artifact artifacts circuit_name =
+  artifacts.zkir_files
+  |> List.exists (fun path ->
+         let base = Filename.basename path in
+         String.equal base (circuit_name ^ ".bzkir")
+         || String.equal base (circuit_name ^ ".zkir"))
 
-let missing_required_generated_artifacts ~requires_proof_artifacts artifacts =
+let has_key_artifact artifacts circuit_name suffix =
+  artifacts.keys_files
+  |> List.exists (fun path ->
+         String.equal (Filename.basename path) (circuit_name ^ suffix))
+
+let missing_required_generated_artifacts ~proof_circuits artifacts =
   let missing = ref [] in
   if artifacts.compiler_files = [] then missing := "compiler/" :: !missing;
   if artifacts.contract_files = [] then missing := "contract/" :: !missing;
-  if
-    requires_proof_artifacts
-    && not (List.exists is_zkir_circuit_artifact artifacts.zkir_files)
-  then
-    missing := "zkir/*.bzkir" :: !missing;
-  if requires_proof_artifacts && artifacts.keys_files = [] then
-    missing := "keys/" :: !missing;
+  proof_circuits
+  |> List.iter (fun circuit_name ->
+         if not (has_zkir_artifact artifacts circuit_name) then
+           missing :=
+             Printf.sprintf "zkir/%s.bzkir" circuit_name :: !missing;
+         if not (has_key_artifact artifacts circuit_name ".prover") then
+           missing :=
+             Printf.sprintf "keys/%s.prover" circuit_name :: !missing;
+         if not (has_key_artifact artifacts circuit_name ".verifier") then
+           missing :=
+             Printf.sprintf "keys/%s.verifier" circuit_name :: !missing);
   List.rev !missing
 
 let identifiers_in_compact compact =
@@ -177,19 +190,23 @@ let rec statement_references_ledger ledger_names = function
       expression_references_ledger ledger_names value
   | Midnight_ir.Reject _ | Midnight_ir.ExitCircuit _ -> false
 
-let requires_proof_artifacts (ir : Midnight_ir.t) =
+let proof_circuits (ir : Midnight_ir.t) =
   let ledger_names = Hashtbl.create 16 in
   ir.declarations
   |> List.iter (fun (decl : Midnight_ir.declaration) ->
          if decl.storage = Midnight_ir.Ledger then
            Hashtbl.replace ledger_names decl.compact_name ());
-  Hashtbl.length ledger_names > 0
-  && List.exists
-       (fun (circuit : Midnight_ir.circuit) ->
-         List.exists
-           (statement_references_ledger ledger_names)
-           circuit.body)
-       ir.circuits
+  if Hashtbl.length ledger_names = 0 then []
+  else
+    ir.circuits
+    |> List.filter_map (fun (circuit : Midnight_ir.circuit) ->
+           if
+             List.exists (statement_references_ledger ledger_names)
+               circuit.body
+           then Some circuit.compact_name
+           else None)
+
+let requires_proof_artifacts ir = proof_circuits ir <> []
 
 let toolchain_manifest ?tool ?command ?exit_code ?generated ~status message =
   let opt_string name value =
@@ -232,12 +249,10 @@ let toolchain_failure_diagnostic message =
     message
 
 let successful_toolchain_report ~tool ~command ~output_dir ~exit_code
-    ~requires_proof_artifacts ~success_message ~success_diagnostic =
+    ~proof_circuits ~success_message ~success_diagnostic =
   let artifacts = generated_artifacts output_dir in
   let generated = generated_artifacts_to_yojson artifacts in
-  match
-    missing_required_generated_artifacts ~requires_proof_artifacts artifacts
-  with
+  match missing_required_generated_artifacts ~proof_circuits artifacts with
   | [] ->
       toolchain_report ~status:"success" ~tool ~command ~exit_code ~generated
         success_message ~diagnostic:(success_diagnostic success_message)
@@ -260,19 +275,20 @@ let compact_success_message ~tool_name ~requires_proof_artifacts =
       "Generated Compact-managed contract artifacts with %s; no ZKIR/key artifacts were required because no exported circuit touches ledger state."
       tool_name
 
-let run_compact_command ~exe ~compact_file ~output_dir ~requires_proof_artifacts =
+let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits =
   let cmd =
     Printf.sprintf "%s compile %s %s" (Filename.quote exe)
       (Filename.quote compact_file) (Filename.quote output_dir)
   in
   let rc = Sys.command cmd in
   if rc = 0 then
+    let requires_proof_artifacts = proof_circuits <> [] in
     let message =
       compact_success_message ~tool_name:"compact compile"
         ~requires_proof_artifacts
     in
     successful_toolchain_report ~tool:"compact" ~command:cmd ~output_dir
-      ~exit_code:rc ~requires_proof_artifacts ~success_message:message
+      ~exit_code:rc ~proof_circuits ~success_message:message
       ~success_diagnostic:compact_success_diagnostic
   else
     let message = Printf.sprintf "compact compile failed with exit code %d." rc in
@@ -283,18 +299,19 @@ let run_compact_command ~exe ~compact_file ~output_dir ~requires_proof_artifacts
       ~exit_code:rc ~generated message
       ~diagnostic:(toolchain_failure_diagnostic message)
 
-let run_compactc_command ~exe ~compact_file ~output_dir ~requires_proof_artifacts =
+let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits =
   let cmd =
     Printf.sprintf "%s %s %s" (Filename.quote exe)
       (Filename.quote compact_file) (Filename.quote output_dir)
   in
   let rc = Sys.command cmd in
   if rc = 0 then
+    let requires_proof_artifacts = proof_circuits <> [] in
     let message =
       compact_success_message ~tool_name:"compactc" ~requires_proof_artifacts
     in
     successful_toolchain_report ~tool:"compactc" ~command:cmd ~output_dir
-      ~exit_code:rc ~requires_proof_artifacts ~success_message:message
+      ~exit_code:rc ~proof_circuits ~success_message:message
       ~success_diagnostic:compactc_success_diagnostic
   else
     let message = Printf.sprintf "compactc failed with exit code %d." rc in
@@ -323,7 +340,7 @@ let selected_toolchain_command ~compact_tool ~compactc_tool =
                   else None)))
 
 let run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
-    ~requires_proof_artifacts =
+    ~proof_circuits =
   if env_is_set "CABOL_MIDNIGHT_SKIP_COMPACT" then
     let message =
       "Skipped Compact toolchain because CABOL_MIDNIGHT_SKIP_COMPACT is set."
@@ -336,10 +353,10 @@ let run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
     match selected_toolchain_command ~compact_tool ~compactc_tool with
     | Some (`Compact exe) ->
         run_compact_command ~exe ~compact_file ~output_dir
-          ~requires_proof_artifacts
+          ~proof_circuits
     | Some (`Compactc exe) ->
         run_compactc_command ~exe ~compact_file ~output_dir
-          ~requires_proof_artifacts
+          ~proof_circuits
     | None ->
         let message =
           "Compact toolchain not found on PATH; emitted Midnight IR and Compact source only."
@@ -413,6 +430,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ("contract", `String ir.Midnight_ir.contract_name);
       ("backend", backend_mode_to_yojson backend_mode);
       ("proofArtifactsRequired", `Bool (requires_proof_artifacts ir));
+      ("proofCircuits", string_list_json (proof_circuits ir));
       ("outputDir", `String output_dir);
       ( "artifacts",
         `Assoc
@@ -460,12 +478,12 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   in
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson ir));
   write_file compact_file compact_source;
-  let requires_proof_artifacts = requires_proof_artifacts ir in
+  let proof_circuits = proof_circuits ir in
   let toolchain =
     if not invoke_toolchain then not_requested_report
     else if diagnostics_have_errors ir.diagnostics then skipped_for_ir_errors_report
     else run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
-        ~requires_proof_artifacts
+        ~proof_circuits
   in
   let diagnostics =
     ir.diagnostics

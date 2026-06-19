@@ -1285,7 +1285,8 @@ manifest, then report that ZKIR/key generation was skipped.
 `contract.midnight-artifacts.json` is the machine-readable handoff for
 build systems and property-test runners. It records the target, contract
 name, backend generation mode, output directory, fixed artifact
-filenames, whether proof artifacts are required, expected
+filenames, whether proof artifacts are required, the exact
+proof-requiring circuit names, expected
 Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
 directories, generated artifact file lists, diagnostic counts, and the
 Compact toolchain state. The current backend mode is
@@ -1304,16 +1305,17 @@ Compact compiler failure.
 must verify that the toolchain produced managed compiler metadata under
 `compiler/` and managed contract/API artifacts under `contract/` for
 every successful Compact-backed compile. CABOL must also decide whether
-any exported circuit touches public ledger state. If so,
-`proofArtifactsRequired` is `true` and CABOL additionally verifies that
-the toolchain produced at least one generated circuit IR file under
-`zkir/` and at least one generated file under `keys/`. Current Compact
-tools emit circuit IR files with `.bzkir`; older or wrapper toolchains
-may still emit `.zkir`, so CABOL accepts both extensions for artifact
-verification. The manifest records the generated paths, for example
+each exported circuit touches public ledger state. The manifest records
+those Compact circuit names in `proofCircuits`. If this list is
+non-empty, `proofArtifactsRequired` is `true` and CABOL additionally
+verifies that each proof circuit has a generated circuit IR file under
+`zkir/` and generated prover/verifier key files under `keys/`. Current
+Compact tools emit circuit IR files with `.bzkir`; older or wrapper
+toolchains may still emit `.zkir`, so CABOL accepts either extension for
+each circuit's IR artifact. The manifest records the generated paths, for example
 `compiler/contract-info.json`, `contract/index.js`,
-`zkir/post_message.bzkir`, and `keys/proving.key`, in
-`generatedArtifacts`.
+`zkir/post_message.bzkir`, `keys/post_message.prover`, and
+`keys/post_message.verifier`, in `generatedArtifacts`.
 If a configured or discovered tool exits 0 but those required outputs
 are absent, CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` and records
 toolchain status `failed` with the observed generated file lists. This
@@ -1321,7 +1323,8 @@ prevents downstream proof runners from treating a wrapper-script no-op
 as a valid artifact generation step. Pure exported circuits that do not
 touch ledger state set `proofArtifactsRequired` to `false`; they may
 compile successfully without `zkir/` or `keys/` outputs, but still
-require managed `compiler/` and `contract/` outputs.
+require managed `compiler/` and `contract/` outputs and record
+`proofCircuits: []`.
 
 Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`

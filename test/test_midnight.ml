@@ -294,7 +294,11 @@ mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
 printf '{}\n' > "$out/compiler/contract-info.json"
 printf 'export {}\n' > "$out/contract/index.js"
 printf 'fake-zkir\n' > "$out/zkir/post_message.bzkir"
-printf 'fake-key\n' > "$out/keys/proving.key"
+printf 'fake-zkir\n' > "$out/zkir/clear_message.bzkir"
+printf 'fake-key\n' > "$out/keys/post_message.prover"
+printf 'fake-key\n' > "$out/keys/post_message.verifier"
+printf 'fake-key\n' > "$out/keys/clear_message.prover"
+printf 'fake-key\n' > "$out/keys/clear_message.verifier"
 exit 0
 |};
   let result =
@@ -306,8 +310,10 @@ exit 0
   assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-COMPACT" result.diagnostics;
   assert_bool "fake ZKIR artifact exists"
     (Sys.file_exists (Filename.concat out_dir "zkir/post_message.bzkir"));
-  assert_bool "fake key artifact exists"
-    (Sys.file_exists (Filename.concat out_dir "keys/proving.key"));
+  assert_bool "fake prover key artifact exists"
+    (Sys.file_exists (Filename.concat out_dir "keys/post_message.prover"));
+  assert_bool "fake verifier key artifact exists"
+    (Sys.file_exists (Filename.concat out_dir "keys/clear_message.verifier"));
   let manifest = read_file (Filename.concat out_dir "contract.midnight-artifacts.json") in
   assert_contains "manifest records configured success" {|"status": "success"|}
     manifest;
@@ -315,6 +321,8 @@ exit 0
     {|"mode": "compact-managed-zkir"|} manifest;
   assert_contains "manifest records proof artifacts are required"
     {|"proofArtifactsRequired": true|} manifest;
+  assert_contains "manifest records proof circuits"
+    {|"proofCircuits": [ "post_message", "clear_message" ]|} manifest;
   assert_contains "manifest records compact tool" {|"tool": "compact"|} manifest;
   assert_contains "manifest records zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;
@@ -322,8 +330,12 @@ exit 0
   assert_contains "manifest records configured command" tool manifest;
   assert_contains "manifest records generated zkir file"
     {|"zkir/post_message.bzkir"|} manifest;
-  assert_contains "manifest records generated key file" {|"keys/proving.key"|}
-    manifest
+  assert_contains "manifest records generated second zkir file"
+    {|"zkir/clear_message.bzkir"|} manifest;
+  assert_contains "manifest records generated prover key"
+    {|"keys/post_message.prover"|} manifest;
+  assert_contains "manifest records generated verifier key"
+    {|"keys/clear_message.verifier"|} manifest
 
 let test_midnight_pure_compact_toolchain_success_without_proof_artifacts _ =
   let program = parse_pure_hash_commitment () in
@@ -363,6 +375,8 @@ exit 0
     {|"status": "success"|} manifest;
   assert_contains "manifest records proof artifacts are not required"
     {|"proofArtifactsRequired": false|} manifest;
+  assert_contains "manifest records no proof circuits"
+    {|"proofCircuits": []|} manifest;
   assert_contains "manifest explains no proof artifacts required"
     "no ZKIR/key artifacts were required" manifest;
   assert_contains "manifest records generated compiler file"
@@ -402,6 +416,8 @@ exit 0
   in
   assert_contains "manifest records proof artifacts are not required"
     {|"proofArtifactsRequired": false|} manifest;
+  assert_contains "manifest records no proof circuits"
+    {|"proofCircuits": []|} manifest;
   assert_contains "manifest records failed artifact verification"
     {|"status": "failed"|} manifest;
   assert_contains "manifest explains missing compiler artifacts"
@@ -433,7 +449,10 @@ mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
 printf '{}\n' > "$out/compiler/contract-info.json"
 printf 'export {}\n' > "$out/contract/index.js"
 printf 'not a circuit\n' > "$out/zkir/README.txt"
-printf 'fake-key\n' > "$out/keys/proving.key"
+printf 'fake-key\n' > "$out/keys/post_message.prover"
+printf 'fake-key\n' > "$out/keys/post_message.verifier"
+printf 'fake-key\n' > "$out/keys/clear_message.prover"
+printf 'fake-key\n' > "$out/keys/clear_message.verifier"
 exit 0
 |};
   let result =
@@ -450,8 +469,10 @@ exit 0
     {|"status": "failed"|} manifest;
   assert_contains "manifest records non-circuit zkir file"
     {|"zkir/README.txt"|} manifest;
-  assert_contains "manifest explains missing circuit artifact"
-    "zkir/*.bzkir" manifest
+  assert_contains "manifest explains missing post circuit artifact"
+    "zkir/post_message.bzkir" manifest;
+  assert_contains "manifest explains missing clear circuit artifact"
+    "zkir/clear_message.bzkir" manifest
 
 let test_midnight_compact_toolchain_success_without_artifacts_is_error _ =
   let program = parse_bulletin_board () in
