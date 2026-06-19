@@ -2,6 +2,25 @@
 
 open OUnit2
 
+let lean_test_bytes_from_hex hex =
+  let hex_char_value = function
+    | '0' .. '9' as c -> Char.code c - Char.code '0'
+    | 'a' .. 'f' as c -> Char.code c - Char.code 'a' + 10
+    | 'A' .. 'F' as c -> Char.code c - Char.code 'A' + 10
+    | c ->
+        invalid_arg
+          (Printf.sprintf "invalid test hex character: %c" c)
+  in
+  let len = String.length hex in
+  let bytes =
+    List.init (len / 2) (fun i ->
+      let hi = hex_char_value hex.[i * 2] in
+      let lo = hex_char_value hex.[(i * 2) + 1] in
+      Printf.sprintf "Char.ofUInt8 %d" ((hi lsl 4) lor lo))
+    |> String.concat ", "
+  in
+  Printf.sprintf "{ data := String.mk [%s] }" bytes
+
 let base_contract verification =
   Printf.sprintf {|
 IDENTIFICATION DIVISION.
@@ -4034,6 +4053,45 @@ THEOREM SPEND-SUCCESS-CONSUMES-MULTISIG-INPUT.
 END-THEOREM.
 
 END CONTRACT BLASTER-INPUTS-AT-SCRIPT-HASH-COUNT-THEOREM-TEST.
+|}
+
+let bounded_script_hash_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-SCRIPT-HASH-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-SCRIPT-COUNTS-IMPLY-ACCEPTS.
+   FOR SPENDING.
+   IF INPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1
+      AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 2
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-SCRIPT-HASH-COUNT-THEOREM-TEST.
 |}
 
 let inputs_at_script_hash_datum_field_contract = {|
@@ -14531,7 +14589,8 @@ let test_generator_lowers_sum_value_at_script_function_theorem_operands _ =
   assert_contains rendered
     "TRANSACTION FEE IS LESS THAN FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(POOL-SCRIPT, EXPECTED-POLICY-ID OF SPEND-REDEEMER, EXPECTED-ASSET-NAME OF SPEND-REDEEMER)";
   assert_contains spec
-    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=";
   assert_contains spec
@@ -14569,7 +14628,8 @@ let test_generator_lowers_count_tx_at_script_function_theorem_operands _ =
   assert_contains rendered
     "TRANSACTION FEE IS LESS THAN FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT)";
   assert_contains spec
-    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolInteger_function_count_tx_inputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=\n  cabolInputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains spec
@@ -16461,7 +16521,8 @@ let test_generated_inputs_at_script_hash_count _ =
   assert_contains rendered
     "INPUTS AT SCRIPT-HASH MULTISIG-SCRIPT COUNT EXPECTED-COUNT OF TREASURY-REDEEMER";
   assert_contains spec
-    "def cabolScriptHash_multisig_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_multisig_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> Integer";
   assert_contains spec "input.txInInfoResolved";
@@ -16471,6 +16532,32 @@ let test_generated_inputs_at_script_hash_count _ =
     "cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_multisig_script ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_expected_count_of_treasury_redeemer ctx)";
   assert_not_contains spec
     "opaque cabolInteger_expected_count_of_treasury_redeemer"
+
+let test_generated_bounded_script_hash_counts _ =
+  let program = parse bounded_script_hash_count_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_bounded_script_hash_count.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-INPUTS FIELD-INDEX 0 OCCURS 2 TIMES";
+  assert_contains rendered
+    "SCR-OUTPUTS FIELD-INDEX 2 OCCURS 3 TIMES";
+  assert_contains spec
+    "def cabolInputsAtScriptHashCountBounded : Nat -> ScriptHash -> List TxInInfo -> Integer";
+  assert_contains spec
+    "def cabolOutputsAtScriptHashCountBounded : Nat -> ScriptHash -> List TxOut -> Integer";
+  assert_contains lean
+    "cabolIntegerEquals (cabolInputsAtScriptHashCountBounded 2 cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoInputs) (1)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashCountBounded 3 cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (2)";
+  assert_not_contains lean
+    "cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoInputs) (1)";
+  assert_not_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (2)"
 
 let test_generated_inputs_at_script_hash_datum_field _ =
   let program = parse inputs_at_script_hash_datum_field_contract in
@@ -16682,7 +16769,8 @@ let test_generated_reference_inputs_at_script_hash_predicates _ =
   assert_contains rendered
     "REFERENCE-INPUTS AT SCRIPT-HASH ORACLE-SCRIPT WITH LOVELACE TOTAL-QUANTITY EXPECTED-LOVELACE OF ORACLE-REDEEMER";
   assert_contains spec
-    "def cabolScriptHash_oracle_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_oracle_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolData_expected_price_of_oracle_redeemer (ctx : ScriptContext) : Data :=";
   assert_contains spec
@@ -17100,7 +17188,8 @@ let test_generated_selected_bindings_case_insensitive _ =
   assert_contains spec
     "def cabolPubKeyHash_signer_pkh (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains spec
-    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=";
   assert_contains spec
@@ -17272,7 +17361,8 @@ let test_generated_outputs_at_script_hash_selected_binding _ =
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1";
   assert_contains spec
-    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer";
   assert_contains spec
@@ -17447,11 +17537,15 @@ let test_generated_inputs_reference_outputs_at_selected_address_count _ =
   assert_contains spec
     "def cabolData_seller_address (ctx : ScriptContext) : Data :=";
   assert_contains spec
-    "Data.Constr 0 [Data.Constr 1 [Data.B \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"], Data.Constr 1 []]";
+    ("Data.Constr 0 [Data.Constr 1 [Data.B "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"
+     ^ "], Data.Constr 1 []]");
   assert_contains spec
     "def cabolData_buyer_address (ctx : ScriptContext) : Data :=";
   assert_contains spec
-    "Data.Constr 0 [Data.Constr 0 [Data.B \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34\"], Data.Constr 1 []]";
+    ("Data.Constr 0 [Data.Constr 0 [Data.B "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"
+     ^ "], Data.Constr 1 []]");
   assert_contains lean
     "cabolIntegerEquals (cabolInputsAtAddressCount (cabolData_seller_address ctx) ctx.scriptContextTxInfo.txInfoInputs) (cabolInteger_input_count_of_sale_redeemer ctx)";
   assert_contains lean
@@ -17957,7 +18051,8 @@ let test_generated_outputs_at_script_hash_datum_field_redeemer_value _ =
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER";
   assert_contains spec
-    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolData_expected_owner_of_pool_redeemer (ctx : ScriptContext) : Data :=";
   assert_contains spec "match cabolRedeemerPathField [0] ctx with";
@@ -18063,7 +18158,8 @@ let test_generated_outputs_at_script_hash_datum_field_constr_tag_redeemer_value 
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 CONSTR-TAG IS EXPECTED-OWNER-TAG OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER";
   assert_contains spec
-    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolInteger_expected_owner_tag_of_pool_redeemer (ctx : ScriptContext) : Integer :=";
   assert_contains spec "match cabolRedeemerIntegerPathField [0] ctx with";
@@ -18117,7 +18213,8 @@ let test_generated_outputs_at_script_hash_datum_hash_redeemer_value _ =
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER";
   assert_contains spec
-    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolDatumHash_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : DatumHash :=";
   assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
@@ -18227,7 +18324,8 @@ let test_generated_inputs_reference_inputs_at_script_hash_datum_hash _ =
   assert_contains rendered
     "REFERENCE-INPUTS AT SCRIPT-HASH POOL-SCRIPT WITH DATUM-HASH EXPECTED-DATUM-HASH OF POOL-REDEEMER COUNT EXPECTED-COUNT OF POOL-REDEEMER";
   assert_contains spec
-    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolDatumHash_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : DatumHash :=";
   assert_contains spec "match cabolRedeemerBytesPathField [0] ctx with";
@@ -18277,7 +18375,8 @@ let test_generated_outputs_at_script_hash_asset_total_selected_binding _ =
   assert_contains rendered
     "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT WITH LOVELACE AT LEAST 500000 COUNT 1";
   assert_contains spec
-    "def cabolScriptHash_pool_script : ScriptHash := \"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12\"";
+    ("def cabolScriptHash_pool_script : ScriptHash := "
+     ^ lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12");
   assert_contains spec
     "def cabolOutputsAtScriptHashAssetTotalQuantity";
   assert_contains spec
@@ -18547,7 +18646,7 @@ let test_generated_mint_selected_policy_asset_total _ =
   assert_contains spec
     "def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=";
   assert_contains spec
-    "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47\"";
+    (lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47");
   assert_contains spec
     "def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=";
   assert_contains spec "\"POOL\"";
@@ -19538,7 +19637,7 @@ let test_generated_current_voter_drep_script_hash_selected_binding _ =
   assert_contains spec
     "def cabolScriptHash_drep_script : ScriptHash :=";
   assert_contains spec
-    "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef44\"";
+    (lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef44");
   assert_contains lean
     "cabolCurrentVoterDRepScriptHashIs (cabolScriptHash_drep_script) ctx";
   assert_not_contains spec "opaque cabolScriptHash_drep_script"
@@ -19639,11 +19738,11 @@ let test_generated_current_voter_drep_key_hash_selected_binding _ =
   assert_contains spec
     "def cabolPubKeyHash_signer_pkh (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains spec
-    "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef46\"";
+    (lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef46");
   assert_contains spec
     "def cabolPubKeyHash_drep_pkh (ctx : ScriptContext) : PubKeyHash :=";
   assert_contains spec
-    "\"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef45\"";
+    (lean_test_bytes_from_hex "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef45");
   assert_contains lean
     "cabolTxSignedBy (cabolPubKeyHash_signer_pkh ctx) ctx";
   assert_contains lean
@@ -20409,6 +20508,8 @@ let suite =
       test_generator_rejects_input_utxo_ref_bytes_field;
     "generated_inputs_at_script_hash_count" >::
       test_generated_inputs_at_script_hash_count;
+    "generated_bounded_script_hash_counts" >::
+      test_generated_bounded_script_hash_counts;
     "generated_inputs_at_script_hash_datum_field" >::
       test_generated_inputs_at_script_hash_datum_field;
     "generated_inputs_at_script_hash_datum_field_constr_tag_literal" >::

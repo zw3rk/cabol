@@ -75,6 +75,11 @@ let lean_bytes_from_hex hex =
   in
   Printf.sprintf "{ data := String.mk [%s] }" byte_exprs
 
+let lean_selected_byte_constant kind value =
+  match kind with
+  | SelectAssetName -> lean_string value
+  | SelectPolicyId | SelectDatumHash -> lean_bytes_from_hex value
+
 let show_script_purpose = function
   | Spending -> "SPENDING"
   | Minting -> "MINTING"
@@ -1177,8 +1182,7 @@ let entry_paragraph_is_unconditional_accept program =
        | [{ node = AcceptStmt; _ }] -> true
        | _ -> false)
 
-let signatories_occurs_bound program =
-  let target = Cabol_common.Plutus_v3.TxInfo.signatories in
+let txinfo_occurs_bound program target =
   let rec search_entries entries =
     match entries with
     | [] -> None
@@ -1201,6 +1205,18 @@ let signatories_occurs_bound program =
          | None -> search_records rest)
   in
   search_records program.data.node.linkage_records
+
+let signatories_occurs_bound program =
+  txinfo_occurs_bound program Cabol_common.Plutus_v3.TxInfo.signatories
+
+let inputs_occurs_bound program =
+  txinfo_occurs_bound program Cabol_common.Plutus_v3.TxInfo.inputs
+
+let reference_inputs_occurs_bound program =
+  txinfo_occurs_bound program Cabol_common.Plutus_v3.TxInfo.reference_inputs
+
+let outputs_occurs_bound program =
+  txinfo_occurs_bound program Cabol_common.Plutus_v3.TxInfo.outputs
 
 type proof_preparation_profile = {
   recursive_uplc : bool;
@@ -2611,7 +2627,7 @@ let lean_selected_address_data kind hash =
   Printf.sprintf
     "Data.Constr 0 [Data.Constr %d [Data.B %s], Data.Constr 1 []]"
     credential_tag
-    (lean_string hash)
+    (lean_bytes_from_hex hash)
 
 let selected_utxo_operand_name program = function
   | OpIdentifier id when Option.is_some (find_selected_utxo program id) ->
@@ -7370,7 +7386,7 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : PubKeyHash :=\n  let _ctx := ctx\n  %s"
                (placeholder_pubkey_operand_name operand)
-               (lean_string hash)
+               (lean_bytes_from_hex hash)
          | Some _, _ -> assert false
          | None, _ ->
              match theorem_field_for_operand program operand with
@@ -7431,7 +7447,7 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  let _ctx := ctx\n  %s"
                (placeholder_bytes_operand_name operand)
-               (lean_string hash)
+               (lean_bytes_from_hex hash)
              |> Option.some
          | _, Some _, _, OpIdentifier id ->
              let hash =
@@ -7442,18 +7458,18 @@ let spec_source ~program =
              Printf.sprintf
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  let _ctx := ctx\n  %s"
                (placeholder_bytes_operand_name operand)
-               (lean_string hash)
+               (lean_bytes_from_hex hash)
              |> Option.some
          | _, _, Some _, OpIdentifier id ->
-             let value =
+             let kind, value =
                match find_selected_byte_constant program id with
-               | Some (_, _, value) -> value
+               | Some (_, kind, value) -> (kind, value)
                | None -> assert false
              in
              Printf.sprintf
                "def %s (ctx : ScriptContext) : CurrencySymbol :=\n  let _ctx := ctx\n  %s"
                (placeholder_bytes_operand_name operand)
-               (lean_string value)
+               (lean_selected_byte_constant kind value)
              |> Option.some
          | Some _, _, _, _ | _, Some _, _, _ | _, _, Some _, _ -> assert false
          | None, None, None, _ ->
@@ -7605,7 +7621,7 @@ let spec_source ~program =
              in
              Printf.sprintf "def %s : ScriptHash := %s"
                name
-               (lean_string hash)
+               (lean_bytes_from_hex hash)
          | _, OpFunctionCall (name, args) ->
              Printf.sprintf
                "def %s (ctx : ScriptContext) : ScriptHash :=\n  %s"
@@ -8223,11 +8239,25 @@ def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> In
       (if hasScriptAddress scriptHash input.txInInfoResolved then 1 else 0)
       + cabolInputsAtScriptHashCount scriptHash rest
 
+def cabolInputsAtScriptHashCountBounded : Nat -> ScriptHash -> List TxInInfo -> Integer
+  | 0, _, _ => 0
+  | Nat.succ _, _, [] => 0
+  | Nat.succ remaining, scriptHash, input :: rest =>
+      (if hasScriptAddress scriptHash input.txInInfoResolved then 1 else 0)
+      + cabolInputsAtScriptHashCountBounded remaining scriptHash rest
+
 def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
       (if hasScriptAddress scriptHash output then 1 else 0)
       + cabolOutputsAtScriptHashCount scriptHash rest
+
+def cabolOutputsAtScriptHashCountBounded : Nat -> ScriptHash -> List TxOut -> Integer
+  | 0, _, _ => 0
+  | Nat.succ _, _, [] => 0
+  | Nat.succ remaining, scriptHash, output :: rest =>
+      (if hasScriptAddress scriptHash output then 1 else 0)
+      + cabolOutputsAtScriptHashCountBounded remaining scriptHash rest
 
 def cabolOutputsAtScriptHashLovelaceTotalQuantity
     (scriptHash : ScriptHash) : List TxOut -> Integer
@@ -9402,16 +9432,30 @@ let predicate_expr ~program = function
            (lean_utxo_operand program target))
         (lean_integer_operand expected)
   | BlasterInputsAtScriptHashCount (script_hash, expected) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
       lean_integer_equals
-        (Printf.sprintf
-           "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoInputs"
-           (lean_script_hash_operand program script_hash))
+        (match inputs_occurs_bound program with
+         | Some limit ->
+             Printf.sprintf
+               "cabolInputsAtScriptHashCountBounded %d %s ctx.scriptContextTxInfo.txInfoInputs"
+               limit script_hash_expr
+         | None ->
+             Printf.sprintf
+               "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoInputs"
+               script_hash_expr)
         (lean_integer_operand expected)
   | BlasterReferenceInputsAtScriptHashCount (script_hash, expected) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
       lean_integer_equals
-        (Printf.sprintf
-           "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoReferenceInputs"
-           (lean_script_hash_operand program script_hash))
+        (match reference_inputs_occurs_bound program with
+         | Some limit ->
+             Printf.sprintf
+               "cabolInputsAtScriptHashCountBounded %d %s ctx.scriptContextTxInfo.txInfoReferenceInputs"
+               limit script_hash_expr
+         | None ->
+             Printf.sprintf
+               "cabolInputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoReferenceInputs"
+               script_hash_expr)
         (lean_integer_operand expected)
   | BlasterInputsAtScriptHashDatumFieldEqualsCount
       (script_hash, idx, expected, count) ->
@@ -9470,10 +9514,17 @@ let predicate_expr ~program = function
            (lean_integer_operand expected))
         (lean_integer_operand count)
   | BlasterOutputsAtScriptHashCount (script_hash, expected) ->
+      let script_hash_expr = lean_script_hash_operand program script_hash in
       lean_integer_equals
-        (Printf.sprintf
-           "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs"
-           (lean_script_hash_operand program script_hash))
+        (match outputs_occurs_bound program with
+         | Some limit ->
+             Printf.sprintf
+               "cabolOutputsAtScriptHashCountBounded %d %s ctx.scriptContextTxInfo.txInfoOutputs"
+               limit script_hash_expr
+         | None ->
+             Printf.sprintf
+               "cabolOutputsAtScriptHashCount %s ctx.scriptContextTxInfo.txInfoOutputs"
+               script_hash_expr)
         (lean_integer_operand expected)
   | BlasterInputsAtScriptHashAssetCount
       (script_hash, policy_id, asset_name, expected) ->

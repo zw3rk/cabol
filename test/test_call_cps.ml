@@ -45,6 +45,32 @@ let rec count_primop primop = function
   | Cps_ast.THalt term -> count_primop primop term
   | _ -> 0
 
+let rec count_builtin name = function
+  | Cps_ast.TValue (Cps_ast.VBuiltin builtin) ->
+      if builtin = name then 1 else 0
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc arg -> acc + count_builtin name arg)
+        0 args
+  | Cps_ast.TLet (_, e1, e2) ->
+      count_builtin name e1 + count_builtin name e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      count_builtin name e1 + count_builtin name e2
+  | Cps_ast.TIf (c, t, f) ->
+      count_builtin name c + count_builtin name t + count_builtin name f
+  | Cps_ast.TApp (fn, args) ->
+      count_builtin name fn
+      + List.fold_left
+          (fun acc arg -> acc + count_builtin name arg)
+          0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun acc arg -> acc + count_builtin name arg)
+        0 args
+  | Cps_ast.TSelect (term, _) -> count_builtin name term
+  | Cps_ast.THalt term -> count_builtin name term
+  | _ -> 0
+
 let test_call_sha256_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -1131,6 +1157,119 @@ END CONTRACT test-validate-signature-list-contains.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_script_count_calls_use_bounded_txinfo_fields_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-script-count-calls.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-INPUTS.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-OUTPUTS.
+        ACCEPT.
+
+END CONTRACT test-bounded-script-count-calls.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_script_count_calls.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded script count helpers should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded script count helpers should null-check declared slots"
+        (count_primop Cps_ast.PNullList cps.body >= 5);
+      assert_bool
+        "bounded script count helpers should still decode TxInfo lists"
+        (contains_primop Cps_ast.PUnListData cps.body);
+      assert_bool
+        "bounded script count helpers should compare script hashes"
+        (contains_primop Cps_ast.PEqualsData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_script_count_calls_without_bounds_keep_recursive_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-script-count-calls.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-INPUTS.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-OUTPUTS.
+        ACCEPT.
+
+END CONTRACT test-unbounded-script-count-calls.
+|} in
+  match Parse.parse_string ~filename:"test_unbounded_script_count_calls.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded script count helpers should keep recursive walkers"
+        2
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded script count helpers should keep one null-check per walker"
+        2
+        (count_primop Cps_ast.PNullList cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -1165,6 +1304,10 @@ let suite =
       test_validate_signature_uses_bounded_signatories_cps;
     "test_validate_signature_falls_back_to_list_contains_cps" >::
       test_validate_signature_falls_back_to_list_contains_cps;
+    "test_script_count_calls_use_bounded_txinfo_fields_cps" >::
+      test_script_count_calls_use_bounded_txinfo_fields_cps;
+    "test_script_count_calls_without_bounds_keep_recursive_cps" >::
+      test_script_count_calls_without_bounds_keep_recursive_cps;
   ]
 
 let () =

@@ -1169,7 +1169,7 @@ done
 for expected in \
   'theorem one_pool_output_implies_accepts' \
   'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCountBounded 1 cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
   'cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation (isSuccessful (applied_blaster_output_count_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_hypotheses' \
@@ -1196,8 +1196,9 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8 171, Char.ofUInt8 205, Char.ofUInt8 239' \
   'def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer' \
+  'def cabolOutputsAtScriptHashCountBounded : Nat -> ScriptHash -> List TxOut -> Integer' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
 do
   if ! grep -qF -- "$expected" "$output_count_accepts_spec"; then
@@ -1211,9 +1212,9 @@ for expected in \
   '"contract": "BLASTER-OUTPUT-COUNT-ACCEPTS-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_output_count_accepts_theorem_test.single-cbor.hex"' \
   '"theorems": ["ONE-POOL-OUTPUT-IMPLIES-ACCEPTS"]' \
-  '"recursiveUplc": true' \
-  '"recursiveListWalker": true' \
-  '"preparedPhase": "recursive-list-walker"' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"' \
   '"theoremDeclarations": [' \
   '"leanName": "one_pool_output_implies_accepts"' \
   '"obligation": "cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation"'
@@ -1226,12 +1227,22 @@ do
 done
 
 for expected in \
-  'CABOL proof-preparation profile: this validator contains an inlined' \
-  'recursive list walker. Source obligations can still be inspected via' \
-  'symbolically prepares the recursive UPLC.'
+  '#prep_uplc applied_blaster_output_count_accepts_theorem_test blaster_output_count_accepts_theorem_testObligationValidator' \
+  'def cabolBlasterPrepFuel : Nat := 10000'
 do
   if ! grep -qF -- "$expected" "$output_count_accepts_prepared"; then
     echo -e "${RED}missing output-count-accepts Prepared.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$output_count_accepts_prepared" >&2
+    exit 1
+  fi
+done
+
+for unexpected in \
+  'recursive list walker' \
+  'recursive UPLC'
+do
+  if grep -qF -- "$unexpected" "$output_count_accepts_prepared"; then
+    echo -e "${RED}unexpected output-count-accepts Prepared.lean text:${NC} $unexpected" >&2
     sed 's/^/  /' "$output_count_accepts_prepared" >&2
     exit 1
   fi
@@ -1284,7 +1295,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
 do
@@ -1368,7 +1379,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef14"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> Integer' \
   'def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -1450,7 +1461,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_expected_owner_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
   'match cabolRedeemerPathField [0] ctx with' \
   'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -1548,7 +1559,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_expected_owner (ctx : ScriptContext) : Data :=' \
   'Data.B "owner"' \
   'def cabolOutputInlineDatumFieldEquals (idx : Nat) (expected : Data) (output : TxOut) : Bool :=' \
@@ -1645,7 +1656,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef13"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'inductive CabolIntegerComparison where' \
   'def cabolOutputInlineDatumFieldIntegerCompare' \
   'def cabolOutputsAtScriptHashDatumFieldIntegerCompareCount' \
@@ -1731,7 +1742,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_next_reserve_a_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
   'match cabolRedeemerPathField [0] ctx with' \
   'def cabolDatumBytesPathField (path : List Nat) (ctx : ScriptContext) : Option PubKeyHash :=' \
@@ -1821,7 +1832,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_next_reserve_a_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
   'match cabolRedeemerPathField [0] ctx with' \
   'def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=' \
@@ -1906,9 +1917,9 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolDatumHash_expected_datum_hash : DatumHash :=' \
-  '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=' \
   '| .OutputDatumHash actual => actual = expected' \
   'def cabolOutputsAtScriptHashDatumHashCount' \
@@ -1994,8 +2005,8 @@ done
 
 for expected in \
   'def cabolDatumHash_expected_datum_hash : DatumHash :=' \
-  '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  '{ data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=' \
   'def cabolOutputsAtScriptHashDatumHashCount' \
   'def cabolInputsAtScriptHashDatumHashCount' \
@@ -2686,7 +2697,7 @@ do
 done
 
 require_text "$sum_value_at_script_function_spec" "sum-value-at-script-function Spec.lean" \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolBytes_expected_policy_id_of_spend_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
   'def cabolTokenName_expected_asset_name_of_spend_redeemer (ctx : ScriptContext) : TokenName :=' \
   'def cabolInteger_function_sum_input_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=' \
@@ -2799,7 +2810,7 @@ do
 done
 
 require_text "$count_tx_at_script_function_spec" "count-tx-at-script-function Spec.lean" \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolInteger_function_count_tx_inputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=' \
   'cabolInputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoInputs' \
   'def cabolInteger_function_count_tx_outputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=' \
@@ -4512,10 +4523,10 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolAssetPresentInTokens' \
   'def cabolAssetPresentInValue' \
   'def cabolOutputsAtScriptHashAssetCount' \
@@ -4601,10 +4612,10 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef78"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtScriptHashAssetTotalQuantity' \
   'def cabolInputsAtScriptHashAssetTotalQuantity' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -4687,11 +4698,11 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
   'def cabolData_seller_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolAssetPresentInTokens' \
   'def cabolAssetPresentInValue' \
   'def cabolOutputsAtAddressAssetCount' \
@@ -4777,11 +4788,11 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
   'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef24"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtAddressAssetTotalQuantity' \
   'def cabolInputsAtAddressAssetTotalQuantity' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -4865,9 +4876,9 @@ done
 
 for expected in \
   'def cabolDatumHash_expected_datum_hash : DatumHash :=' \
-  '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef24"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtAddressDatumHashCount' \
   'def cabolInputsAtAddressDatumHashCount' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -4962,7 +4973,7 @@ for expected in \
   'def cabolData_expected_owner (ctx : ScriptContext) : Data :=' \
   'Data.B "owner"' \
   'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef25"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtAddressDatumFieldEqualsCount' \
   'def cabolOutputsAtAddressDatumFieldConstrTagCount' \
   'def cabolInputsAtAddressDatumFieldEqualsCount' \
@@ -5145,7 +5156,7 @@ done
 for expected in \
   'def cabolData_next_reserve_a_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
   'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef26"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtAddressDatumEqualsCount' \
   'def cabolInputsAtAddressDatumEqualsCount' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -5228,7 +5239,7 @@ done
 
 for expected in \
   'def cabolData_seller_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef21"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtAddressLovelaceAtLeastCount' \
   'lovelaceOf output.txOutValue >= minimum' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -5312,7 +5323,7 @@ done
 
 for expected in \
   'def cabolData_seller_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef25"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtAddressCount' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
 do
@@ -5395,7 +5406,7 @@ done
 
 for expected in \
   'def cabolData_seller_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef28"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtAddressLovelaceTotalQuantity' \
   'lovelaceOf output.txOutValue' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -5479,10 +5490,10 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolAssetPresentInTokens' \
   'def cabolAssetPresentInValue' \
   'def cabolInputsAtScriptHashAssetCount' \
@@ -5567,7 +5578,7 @@ done
 
 for expected in \
   'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef24"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolInputsAtAddressCount' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
 do
@@ -5650,7 +5661,7 @@ done
 
 for expected in \
   'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef27"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolInputsAtAddressLovelaceTotalQuantity' \
   'lovelaceOf input.txInInfoResolved.txOutValue' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -5734,11 +5745,11 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
   'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolAssetPresentInTokens' \
   'def cabolAssetPresentInValue' \
   'def cabolInputsAtAddressAssetCount' \
@@ -5823,7 +5834,7 @@ done
 
 for expected in \
   'def cabolData_owner_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef22"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolInputsAtAddressLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue >= minimum' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -5907,10 +5918,10 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolAssetPresentInTokens' \
   'def cabolAssetPresentInValue' \
   'def cabolInputsAtScriptHashAssetCount' \
@@ -5995,7 +6006,7 @@ done
 
 for expected in \
   'def cabolData_oracle_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef26"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolInputsAtAddressCount' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
 do
@@ -6078,7 +6089,7 @@ done
 
 for expected in \
   'def cabolData_oracle_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef29"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolInputsAtAddressLovelaceTotalQuantity' \
   'lovelaceOf input.txInInfoResolved.txOutValue' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -6162,11 +6173,11 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
   'def cabolData_oracle_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolAssetPresentInTokens' \
   'def cabolAssetPresentInValue' \
   'def cabolInputsAtAddressAssetCount' \
@@ -6251,7 +6262,7 @@ done
 
 for expected in \
   'def cabolData_oracle_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 0 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef23"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 0 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolInputsAtAddressLovelaceAtLeastCount' \
   'lovelaceOf input.txInInfoResolved.txOutValue >= minimum' \
   'def cabolIntegerEquals (actual expected : Integer) : Prop :='
@@ -6316,7 +6327,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtScriptHashLovelaceTotalQuantity' \
   'def cabolInputsAtScriptHashLovelaceTotalQuantity' \
   'def cabolOutputsAtScriptHashLovelaceAtLeastCount' \
@@ -7868,7 +7879,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_tipjar_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"' \
+  'def cabolScriptHash_tipjar_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_owner_pkh_of_tip_datum' \
   'def cabolData_updated_messages_of_tip_redeemer' \
   'def cabolInteger_required_lovelace_of_tip_redeemer' \
@@ -8006,7 +8017,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_tipjar_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef36"' \
+  'def cabolScriptHash_tipjar_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolBytes_junk_policy_id_of_tip_redeemer' \
   'def cabolTokenName_junk_asset_name_of_tip_redeemer' \
   'def cabolInteger_junk_quantity_of_tip_redeemer' \
@@ -8078,8 +8089,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_multisig_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef37"' \
-  'def cabolScriptHash_treasury_script : ScriptHash := "12345612345612345612345612345612345612345612345612345612"' \
+  'def cabolScriptHash_multisig_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_treasury_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolPubKeyHash_attacker_pkh_of_multisig_redeemer' \
   'def cabolData_attacker_address_of_multisig_redeemer' \
   'def cabolBytes_validation_policy_id_of_multisig_redeemer' \
@@ -8151,7 +8162,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_lending_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef38"' \
+  'def cabolScriptHash_lending_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_first_borrower_address_of_lending_redeemer' \
   'def cabolInteger_first_borrowed_amount_of_lending_redeemer' \
   'def cabolData_skipped_borrower_address_of_lending_redeemer' \
@@ -8226,7 +8237,7 @@ done
 for expected in \
   'def cabolBytes_validation_policy_id_of_token_redeemer' \
   'def cabolTokenName_validation_token_name_of_token_redeemer' \
-  'def cabolScriptHash_multisig_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef39"' \
+  'def cabolScriptHash_multisig_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_attacker_address_of_token_redeemer' \
   'def cabolData_updated_signed_users_of_token_redeemer' \
   'def cabolCurrentPolicyIdIs (expected : CurrencySymbol) (ctx : ScriptContext) : Prop :=' \
@@ -8298,7 +8309,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_king_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef40"' \
+  'def cabolScriptHash_king_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolBytes_unique_policy_id_of_king_redeemer' \
   'def cabolTokenName_unique_token_name_of_king_redeemer' \
   'def cabolInteger_previous_bid_of_king_redeemer' \
@@ -8374,8 +8385,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef50"' \
-  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345650"' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolPubKeyHash_account_owner_pkh_of_bank_redeemer' \
   'def cabolData_account_owner_data_of_bank_redeemer' \
   'def cabolData_attacker_address_of_bank_redeemer' \
@@ -8450,8 +8461,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef51"' \
-  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345651"' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_victim_owner_data_of_bank_redeemer' \
   'def cabolData_attacker_owner_data_of_bank_redeemer' \
   'def cabolData_updated_account_balance_of_bank_redeemer' \
@@ -8525,8 +8536,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345652"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef52"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_owner_pkh_of_account_datum' \
   'def cabolData_account_balance_after_of_account_redeemer' \
@@ -8604,8 +8615,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345653"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef53"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolCurrentRedeemerConstrTagIs (expected : Integer) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_owner_pkh_of_account_datum' \
   'def cabolInputsAtScriptHashCount' \
@@ -8683,8 +8694,8 @@ done
 for expected in \
   'def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=' \
   'def cabolPubKeyHash_attacker_pkh_of_bank_redeemer' \
-  'def cabolScriptHash_account_script : ScriptHash := "12345612345612345612345612345612345612345612345612345654"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef54"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolInteger_bank_lovelace_after_of_bank_redeemer' \
   'def cabolInteger_withdrawn_lovelace_of_bank_redeemer' \
   'def cabolData_attacker_address_of_bank_redeemer' \
@@ -8766,8 +8777,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef55"' \
-  'def cabolScriptHash_fake_account_script : ScriptHash := "12121212121212121212121212121212121212121212121212121255"' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_fake_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolUtxoRef_fake_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=' \
   'def cabolInputsAtScriptHashAssetTotalQuantity' \
@@ -8844,7 +8855,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef56"' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=' \
   'def cabolInputsAtScriptHashCount' \
@@ -8915,8 +8926,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "57575757575757575757575757575757575757575757575757575757"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef57"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolData_account_balance_before_of_bank_redeemer' \
   'def cabolData_account_balance_after_of_bank_redeemer' \
@@ -8992,8 +9003,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "58585858585858585858585858585858585858585858585858585858"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef58"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolData_account_balance_before_of_bank_redeemer' \
   'def cabolData_account_balance_after_of_bank_redeemer' \
@@ -9073,8 +9084,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "59595959595959595959595959595959595959595959595959595959"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef59"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolUtxoRef_primary_bank_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolUtxoRef_twin_bank_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
@@ -9155,8 +9166,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "60606060606060606060606060606060606060606060606060606060"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef60"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolPubKeyHash_attacker_pkh_of_bank_redeemer' \
   'def cabolInteger_bank_lovelace_of_bank_redeemer' \
@@ -9237,8 +9248,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "61616161616161616161616161616161616161616161616161616161"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef61"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_attacker_key_data_of_account_redeemer' \
@@ -9316,8 +9327,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "62626262626262626262626262626262626262626262626262626262"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef62"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_cheque_amount_of_account_redeemer' \
@@ -9395,8 +9406,8 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "63636363636363636363636363636363636363636363636363636363"' \
-  'def cabolScriptHash_bank_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef63"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
+  'def cabolScriptHash_bank_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolUtxoRef_config_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
   'def cabolCurrentRedeemerDataFieldEquals (idx : Nat) (expected : Data) (ctx : ScriptContext) : Prop :=' \
   'def cabolData_redeemed_cheque_id_of_account_redeemer' \
@@ -10040,7 +10051,7 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
   'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :='
@@ -10093,7 +10104,7 @@ done
 
 for expected in \
   'def cabolBytes_expected_policy (ctx : ScriptContext) : CurrencySymbol :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef47"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
   'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :=' \
@@ -10387,7 +10398,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_multisig_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_multisig_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolInputsAtScriptHashCount' \
   'def cabolInputsAtScriptHashDatumFieldEqualsCount' \
   'def cabolInputsAtScriptHashDatumFieldConstrTagCount' \
@@ -10602,7 +10613,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_oracle_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_oracle_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_expected_price_of_oracle_redeemer (ctx : ScriptContext) : Data :=' \
   'match cabolRedeemerPathField [0] ctx with' \
   'def cabolInteger_expected_tag_of_oracle_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -11250,7 +11261,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolOutputsAtScriptHashCount' \
   'if hasScriptAddress scriptHash output then 1 else 0'
 do
@@ -11306,7 +11317,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_expected_owner_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
   'match cabolRedeemerPathField [0] ctx with' \
   'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -11373,7 +11384,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_next_reserve_a_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
   'match cabolRedeemerPathField [0] ctx with' \
   'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -11442,7 +11453,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_previous_reserve_a_of_pool_redeemer (ctx : ScriptContext) : Data :=' \
   'match cabolRedeemerPathField [0] ctx with' \
   'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -11511,7 +11522,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolInteger_expected_owner_tag_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
   'match cabolRedeemerIntegerPathField [0] ctx with' \
   'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -11578,7 +11589,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolDatumHash_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : DatumHash :=' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -11645,9 +11656,9 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolDatumHash_expected_datum_hash : DatumHash :=' \
-  '"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolOutputDatumHashIs (expected : DatumHash) (output : TxOut) : Bool :=' \
   'def cabolOutputsAtScriptHashDatumHashCount'
 do
@@ -11709,7 +11720,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolDatumHash_expected_datum_hash_of_pool_redeemer (ctx : ScriptContext) : DatumHash :=' \
   'match cabolRedeemerBytesPathField [0] ctx with' \
   'def cabolInteger_expected_count_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -11779,7 +11790,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset_name_of_pool_redeemer (ctx : ScriptContext) : TokenName :=' \
   'def cabolInteger_expected_lovelace_of_pool_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolOutputsAtScriptHashAssetTotalQuantity' \
@@ -11849,7 +11860,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_pool_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"' \
+  'def cabolScriptHash_pool_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolBytes_expected_policy_id_of_sale_redeemer (ctx : ScriptContext) : CurrencySymbol :=' \
   'def cabolTokenName_expected_asset_name_of_sale_redeemer (ctx : ScriptContext) : TokenName :=' \
   'def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -11931,7 +11942,7 @@ do
 done
 
 for expected in \
-  'def cabolScriptHash_account_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef34"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolTokenName_expected_asset_name_of_account_redeemer (ctx : ScriptContext) : TokenName :=' \
   'def cabolInteger_expected_lovelace_of_account_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolInputsAtScriptHashAssetTotalQuantity' \
@@ -12080,7 +12091,7 @@ done
 
 for expected in \
   'def cabolData_seller_address (ctx : ScriptContext) : Data :=' \
-  'Data.Constr 0 [Data.Constr 1 [Data.B "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12"], Data.Constr 1 []]' \
+  'Data.Constr 0 [Data.Constr 1 [Data.B { data := String.mk [Char.ofUInt8' \
   'def cabolInteger_expected_count_of_sale_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolOutputsAtAddressCount'
 do
@@ -12417,7 +12428,7 @@ for expected in \
   'def cabolOutputsAtScriptHashDatumFieldIntegerCompareCount' \
   'def cabolInputsAtAddressDatumFieldIntegerCompareCount' \
   'def cabolOutputsAtAddressDatumFieldIntegerCompareCount' \
-  'def cabolScriptHash_account_script : ScriptHash := "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef77"' \
+  'def cabolScriptHash_account_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolInteger_lower_bound_of_account_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolInteger_upper_bound_of_account_redeemer (ctx : ScriptContext) : Integer :=' \
   'def cabolInteger_expected_count_of_account_redeemer (ctx : ScriptContext) : Integer :=' \
@@ -15408,7 +15419,7 @@ done
 
 for expected in \
   'def cabolScriptHash_drep_script : ScriptHash :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef44"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolCurrentVoterDRepScriptHashIs' \
   '| .VotingScript (.DRepVoter (.ScriptCredential sh)) => sh = expected'
 do
@@ -15867,9 +15878,9 @@ done
 
 for expected in \
   'def cabolPubKeyHash_signer_pkh (ctx : ScriptContext) : PubKeyHash :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef46"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolPubKeyHash_drep_pkh (ctx : ScriptContext) : PubKeyHash :=' \
-  '"abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef45"' \
+  '{ data := String.mk [Char.ofUInt8' \
   'def cabolCurrentVoterDRepKeyHashIs' \
   '| .VotingScript (.DRepVoter (.PubKeyCredential pkh)) => pkh = expected'
 do
@@ -17137,6 +17148,14 @@ echo -e "${GREEN}✓ Blaster Lake spending-utxo accepts spec/obligations build${
 run_lake_project_targets "$outputs_script_project" CabolBlaster.Spec CabolBlaster.Obligations
 
 echo -e "${GREEN}✓ Blaster Lake outputs-at-script spec/obligations build${NC}"
+
+run_lake_project_targets "$output_count_accepts_project" \
+  CabolBlaster.Prepared \
+  CabolBlaster.Obligations \
+  CabolBlaster.Theorems \
+  CabolBlaster.Diagnostics
+
+echo -e "${GREEN}✓ Blaster Lake output-count-accepts proof build${NC}"
 
 run_lake_project_targets "$script_hash_count_predicate_project" CabolBlaster.Spec CabolBlaster.Obligations
 

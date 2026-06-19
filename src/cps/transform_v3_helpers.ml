@@ -150,6 +150,31 @@ let find_field_index linkage_records name =
   in
   List.find_map (fun (_, _, entries) -> scan_entries entries) linkage_records
 
+let txinfo_occurs_bound linkage_records idx =
+  let rec scan_entries entries =
+    match entries with
+    | [] -> None
+    | entry :: rest ->
+        (match entry.node with
+         | DataDescription desc ->
+             let here =
+               match desc.field_index, desc.occurs with
+               | Some field_idx, Some (count, _) when field_idx = idx ->
+                   Some count
+               | _ -> scan_entries desc.subordinates
+             in
+             (match here with Some _ -> here | None -> scan_entries rest)
+         | ConditionName _ -> scan_entries rest)
+  in
+  let rec scan_records = function
+    | [] -> None
+    | (_, _, entries) :: rest ->
+        (match scan_entries entries with
+         | Some _ as found -> found
+         | None -> scan_records rest)
+  in
+  scan_records linkage_records
+
 (** Bind a term that evaluates to the actual UPLC list iterated by
     an INSPECT / LENGTH-OF on [target]. When [target] is a
     FIELD-INDEX subordinate (e.g. SCR-INPUTS over txInfo.inputs),
@@ -440,6 +465,87 @@ let value_paid_to_pubkey_lookup ctx
                 TApp (TVar walker_fn,
                   [TVar outputs_l; TVar zero_v]))))))))
 
+let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d = fresh_var "cti_bound_ins_d" in
+  let inputs_l = fresh_var "cti_bound_ins_l" in
+  let zero_v = fresh_var "cti_bound_zero" in
+  let one_v = fresh_var "cti_bound_one" in
+  let hash_var = fresh_var "cti_bound_hash_b" in
+
+  let rec scan current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let head_in = fresh_var "cti_bound_head" in
+      let in_flds = fresh_var "cti_bound_iflds" in
+      let txout_d = fresh_var "cti_bound_txout" in
+      let to_flds = fresh_var "cti_bound_toflds" in
+      let addr_d = fresh_var "cti_bound_addr" in
+      let addr_flds = fresh_var "cti_bound_aflds" in
+      let cred_d = fresh_var "cti_bound_cred" in
+      let cred_pair = fresh_var "cti_bound_cpair" in
+      let cred_tag = fresh_var "cti_bound_ctag" in
+      let cred_flds = fresh_var "cti_bound_cflds" in
+      let actual_hash = fresh_var "cti_bound_hash" in
+      let new_acc = fresh_var "cti_bound_acc1" in
+      let tail_lst = fresh_var "cti_bound_tail" in
+      let is_empty = fresh_var "cti_bound_empty" in
+      let is_script = fresh_var "cti_bound_isscr" in
+      let hash_eq = fresh_var "cti_bound_hashe" in
+      let one_int = fresh_var "cti_bound_scrone" in
+
+      let k_empty = fresh_cont "cti_bound_empk" in
+      let k_isscr = fresh_cont "cti_bound_iscr" in
+      let k_match = fresh_cont "cti_bound_mtk" in
+      let k_add = fresh_cont "cti_bound_addk" in
+
+      let continue_with next_acc =
+        bind_primop PTailList [TVar current_list] tail_lst
+          (scan tail_lst (remaining - 1) next_acc)
+      in
+      let on_hash_match =
+        TLetCont (k_add, [new_acc],
+          continue_with (TVar new_acc),
+          TPrimApp (PAdd, [acc_term; TVar one_v], k_add))
+      in
+      let check_hash =
+        bind_primop PSndPair [TVar cred_pair] cred_flds
+          (bind_primop PHeadList [TVar cred_flds] actual_hash
+            (TLetCont (k_match, [hash_eq],
+              TIf (TVar hash_eq, on_hash_match, continue_with acc_term),
+              TPrimApp (PEqualsData,
+                [TVar actual_hash; TVar hash_var], k_match))))
+      in
+      let inspect_head =
+        bind_primop PHeadList [TVar current_list] head_in
+          (unpack_constr_fields head_in in_flds
+            (access_field_at in_flds 1 txout_d
+              (unpack_constr_fields txout_d to_flds
+                (access_field_at to_flds 0 addr_d
+                  (unpack_constr_fields addr_d addr_flds
+                    (access_field_at addr_flds 0 cred_d
+                      (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                        (bind_primop PFstPair [TVar cred_pair] cred_tag
+                          (TLet (one_int, mk_value (VInt 1),
+                            TLetCont (k_isscr, [is_script],
+                              TIf (TVar is_script, check_hash,
+                                   continue_with acc_term),
+                              TPrimApp (PEq,
+                                [TVar cred_tag; TVar one_int],
+                                k_isscr))))))))))))
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty, acc_term, inspect_head),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  TLet (hash_var, hash_data_term,
+    TLet (one_v, mk_value (VInt 1),
+      extract_txinfo_field txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        (bind_primop PUnListData [TVar inputs_d] inputs_l
+          (TLet (zero_v, mk_value (VInt 0),
+            scan inputs_l limit (TVar zero_v))))))
+
 (** {2 count-tx-inputs-at-script lookup}
 
     Folds over [txInfo.inputs] counting entries whose
@@ -452,6 +558,11 @@ let value_paid_to_pubkey_lookup ctx
     a different per-iteration check (Script credential
     instead of PubKey credential, with hash equality). *)
 let count_inputs_at_script_lookup ctx ~hash_data_term =
+  match txinfo_occurs_bound ctx.linkage_records
+          Cabol_common.Plutus_v3.TxInfo.inputs with
+  | Some limit ->
+      bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit
+  | None ->
   let txinfo_var = find_txinfo_var ctx.linkage_param_names in
   let inputs_d   = fresh_var "cti_ins_d"   in
   let inputs_l   = fresh_var "cti_ins_l"   in
@@ -1113,7 +1224,90 @@ let read_reference_input_datum_field_lookup ctx
 
 (** count-tx-outputs-at-script: int count of outputs whose
     address has a ScriptCredential matching [hash_data_term]. *)
+let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d = fresh_var "cto_bound_outs_d" in
+  let outs_l = fresh_var "cto_bound_outs_l" in
+  let zero_v = fresh_var "cto_bound_zero" in
+  let one_v = fresh_var "cto_bound_one" in
+  let hash_var = fresh_var "cto_bound_hash_b" in
+
+  let rec scan current_list remaining acc_term =
+    if remaining <= 0 then acc_term
+    else
+      let head_out = fresh_var "cto_bound_head" in
+      let to_flds = fresh_var "cto_bound_toflds" in
+      let addr_d = fresh_var "cto_bound_addr" in
+      let addr_flds = fresh_var "cto_bound_aflds" in
+      let cred_d = fresh_var "cto_bound_cred" in
+      let cred_pair = fresh_var "cto_bound_cpair" in
+      let cred_tag = fresh_var "cto_bound_ctag" in
+      let cred_flds = fresh_var "cto_bound_cflds" in
+      let actual_hash = fresh_var "cto_bound_hash" in
+      let new_acc = fresh_var "cto_bound_acc1" in
+      let tail_lst = fresh_var "cto_bound_tail" in
+      let is_empty = fresh_var "cto_bound_empty" in
+      let is_script = fresh_var "cto_bound_isscr" in
+      let hash_eq = fresh_var "cto_bound_hashe" in
+      let one_int = fresh_var "cto_bound_scrone" in
+
+      let k_empty = fresh_cont "cto_bound_empk" in
+      let k_isscr = fresh_cont "cto_bound_iscr" in
+      let k_match = fresh_cont "cto_bound_mtk" in
+      let k_add = fresh_cont "cto_bound_addk" in
+
+      let continue_with next_acc =
+        bind_primop PTailList [TVar current_list] tail_lst
+          (scan tail_lst (remaining - 1) next_acc)
+      in
+      let on_hash_match =
+        TLetCont (k_add, [new_acc],
+          continue_with (TVar new_acc),
+          TPrimApp (PAdd, [acc_term; TVar one_v], k_add))
+      in
+      let check_hash =
+        bind_primop PSndPair [TVar cred_pair] cred_flds
+          (bind_primop PHeadList [TVar cred_flds] actual_hash
+            (TLetCont (k_match, [hash_eq],
+              TIf (TVar hash_eq, on_hash_match, continue_with acc_term),
+              TPrimApp (PEqualsData,
+                [TVar actual_hash; TVar hash_var], k_match))))
+      in
+      let inspect_head =
+        bind_primop PHeadList [TVar current_list] head_out
+          (unpack_constr_fields head_out to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+              (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                  (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                    (bind_primop PFstPair [TVar cred_pair] cred_tag
+                      (TLet (one_int, mk_value (VInt 1),
+                        TLetCont (k_isscr, [is_script],
+                          TIf (TVar is_script, check_hash,
+                               continue_with acc_term),
+                          TPrimApp (PEq,
+                            [TVar cred_tag; TVar one_int],
+                            k_isscr))))))))))
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty, acc_term, inspect_head),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  TLet (hash_var, hash_data_term,
+    TLet (one_v, mk_value (VInt 1),
+      extract_txinfo_field txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+        (bind_primop PUnListData [TVar outs_d] outs_l
+          (TLet (zero_v, mk_value (VInt 0),
+            scan outs_l limit (TVar zero_v))))))
+
 let count_outputs_at_script_lookup ctx ~hash_data_term =
+  match txinfo_occurs_bound ctx.linkage_records
+          Cabol_common.Plutus_v3.TxInfo.outputs with
+  | Some limit ->
+      bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit
+  | None ->
   let txinfo_var = find_txinfo_var ctx.linkage_param_names in
   let outs_d     = fresh_var "cto_outs_d"  in
   let outs_l     = fresh_var "cto_outs_l"  in

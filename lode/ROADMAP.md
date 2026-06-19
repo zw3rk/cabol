@@ -1061,12 +1061,16 @@ validator-backed proof-promotion fixture for output cardinality: the
 validator calls `count-tx-outputs-at-script`, rejects unless the
 selected script hash has exactly one output, and states
 `OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS`.
-Artifact checks validate that this lowers through
-`cabolIntegerEquals (cabolOutputsAtScriptHashCount ...) (1)` and
-records theorem diagnostics in the generated manifest. A 2026-06-07
-post-split Lake run built its source obligations quickly, but the full
-`CabolBlaster` build sat in `CabolBlaster.Prepared`; it is not yet a
-strict proof target.
+After the 2026-06-19 bounded `OUTPUTS OCCURS n` lowering and decoded
+selected-hash Blaster constants, this fixture generates a nonrecursive
+prepared profile, lowers through
+`cabolOutputsAtScriptHashCountBounded`, and is promoted to the strict
+smoke proof selector `output-count-accepts`; the Nix-backed proof gate
+builds `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`, with the
+theorem build reporting `Valid`. Unbounded contracts still keep the
+recursive fallback, and `blaster_output_count_predicate_accepts_theorem_test`
+remains strict coverage for the predicate-only path.
 `blaster_output_count_predicate_accepts_theorem_test` is the strict
 proof target for the output-count predicate itself: the validator
 accepts unconditionally, the theorem states

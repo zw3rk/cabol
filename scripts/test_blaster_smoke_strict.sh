@@ -323,6 +323,12 @@ build_smoke \
   "$TMPDIR/blaster-output-count-predicate-accepts-smoke"
 
 build_smoke \
+  "output-count-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_output_count_accepts_theorem_test.cabol" \
+  "blaster_output_count_accepts_theorem_test" \
+  "$TMPDIR/blaster-output-count-accepts-smoke"
+
+build_smoke \
   "script-hash-count-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_script_hash_count_predicate_accepts_theorem_test.cabol" \
   "blaster_script_hash_count_predicate_accepts_theorem_test" \
