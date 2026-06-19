@@ -12415,6 +12415,14 @@ let test_generated_spending_theorem_uses_v3_context _ =
   assert_contains spec
     "ctx.scriptContextTxInfo.txInfoSignatories";
   assert_contains spec
+    "@[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :";
+  assert_contains spec
+    "cabolTxInfoDataField 7 ctx = some ctx.scriptContextTxInfo.txInfoValidRange";
+  assert_contains spec
+    "@[simp] theorem cabolTxInfoDataField_signatories (ctx : ScriptContext) :";
+  assert_contains spec
+    "cabolTxInfoDataField 8 ctx =";
+  assert_contains spec
     "def cabolValidTxRange (ctx : ScriptContext) : Prop :=";
   assert_contains spec
     "cabolBoolHolds (validTxRange ctx.scriptContextTxInfo.txInfoValidRange)";

@@ -727,6 +727,8 @@ for expected in \
   'if equalsData head needle then true else cabolDataListContains needle tail' \
   '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
+  '@[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :' \
+  '@[simp] theorem cabolTxInfoDataField_signatories (ctx : ScriptContext) :' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
   'CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData' \
   'ctx.scriptContextTxInfo.txInfoSignatories' \
@@ -969,6 +971,8 @@ for expected in \
   'if equalsData head needle then true else cabolDataListContains needle tail' \
   '@[simp] theorem cabolDataListContains_nil (needle : Data) :' \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
+  '@[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :' \
+  '@[simp] theorem cabolTxInfoDataField_signatories (ctx : ScriptContext) :' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
   'CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData' \
   'ctx.scriptContextTxInfo.txInfoSignatories'

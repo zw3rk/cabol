@@ -1032,9 +1032,11 @@ where possible: `TRANSACTION SIGNED BY ...` now applies the recursive
 and validity-range predicates / `FUNCTION TX-VALID-FROM/TO()` read
 `ctx.scriptContextTxInfo.txInfoValidRange` directly. Generated
 `Spec.lean` also includes nil/cons simp lemmas for the CABOL Data
-membership helper and signatory Data-list encoding. The membership helper
-uses Plutus `equalsData`, matching the runtime `PListContains` lowering
-used by single-signer `VALIDATE SIGNATURE`. This is a semantics-alignment
+membership helper and signatory Data-list encoding, plus TxInfo field
+projection lemmas that identify field 7 with `txInfoValidRange` and
+field 8 with serialized `txInfoSignatories`. The membership helper uses
+Plutus `equalsData`, matching the runtime `PListContains` lowering used
+by single-signer `VALIDATE SIGNATURE`. This is a semantics-alignment
 cleanup only; CTF-02 still needs a reusable bridge from source-level
 recursive membership hypotheses to the prepared validator path. A generated
 `blaster_outputs_at_script_theorem_test` obligations project was

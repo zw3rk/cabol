@@ -8993,6 +8993,17 @@ def cabolDataListContains (needle : Data) : List Data -> Bool
   CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData (head :: tail) =
     Data.B head :: CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData tail := rfl
 
+@[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :
+  cabolTxInfoDataField 7 ctx = some ctx.scriptContextTxInfo.txInfoValidRange := by
+  rfl
+
+@[simp] theorem cabolTxInfoDataField_signatories (ctx : ScriptContext) :
+  cabolTxInfoDataField 8 ctx =
+    some (Data.List
+      (CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData
+        ctx.scriptContextTxInfo.txInfoSignatories)) := by
+  rfl
+
 def cabolIntegerAtLeast (actual minimum : Integer) : Prop :=
   cabolBoolHolds (PlutusCore.Integer.lessThanEqualsInteger minimum actual)
 
