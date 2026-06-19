@@ -2583,6 +2583,15 @@ dependencies.
   `CabolBlaster.Theorems` still failed with unsolved proof goals; the
   remaining blocker is deriving the prepared validator path from the
   source-level recursive membership/range hypotheses.
+  A follow-up 2026-06-19 pass generated projection lemmas in
+  `CabolBlaster.Obligations` for bundled theorem hypotheses, individual
+  valid-context assumptions, and individual source predicates. The
+  CTF-02 generated `CabolBlaster.Obligations` target typechecks under
+  the Nix-backed Blaster toolchain with those lemmas, so manual proof
+  work can now cite named theorem hypotheses directly. This does not
+  discharge the strict CTF-02 theorem; the remaining gap is still the
+  prepared UPLC data-walker/interval proof bridge, not theorem
+  hypothesis bundling.
   The runtime single-signer `VALIDATE SIGNATURE` lowering now delegates
   membership to the shared `PListContains` CPS primitive instead of
   hand-emitting its own fix-combinator walker, so ordinary list

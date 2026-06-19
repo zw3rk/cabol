@@ -10234,6 +10234,126 @@ let diagnostic_definition_body body =
   else
     body
 
+let conjunction_projection base count index =
+  if count <= 1 then
+    base
+  else if index = 0 then
+    base ^ ".left"
+  else
+    let rights =
+      List.init index (fun _ -> ".right") |> String.concat ""
+    in
+    let tail = if index = count - 1 then "" else ".left" in
+    base ^ rights ^ tail
+
+let projection_theorem_params theorem =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies _ -> "(scriptAccepts : Prop) (ctx : ScriptContext)"
+  | BlasterPredicatesImplyAccepts _ -> "(ctx : ScriptContext)"
+
+let source_hypotheses_call theorem =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies _ ->
+      Printf.sprintf "%s scriptAccepts ctx"
+        (diagnostic_theorem_name theorem.theorem_name "source_hypotheses")
+  | BlasterPredicatesImplyAccepts _ ->
+      Printf.sprintf "%s ctx"
+        (diagnostic_theorem_name theorem.theorem_name "source_hypotheses")
+
+let hypotheses_call theorem =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies _ ->
+      Printf.sprintf "%s scriptAccepts ctx"
+        (diagnostic_theorem_name theorem.theorem_name "hypotheses")
+  | BlasterPredicatesImplyAccepts _ ->
+      Printf.sprintf "%s ctx"
+        (diagnostic_theorem_name theorem.theorem_name "hypotheses")
+
+let source_hypotheses_exprs ~program theorem =
+  match theorem.conclusion with
+  | BlasterAcceptsImplies _ -> ["scriptAccepts"]
+  | BlasterPredicatesImplyAccepts predicates ->
+      List.map (predicate_expr ~program) predicates
+
+let indexed_projection_lemma ~name ~params ~source ~unfold_name ~target
+    ~projection =
+  Printf.sprintf
+    {|theorem %s %s :
+  %s -> %s := by
+  intro h
+  unfold %s at h
+  exact %s
+|}
+    name
+    params
+    source
+    target
+    unfold_name
+    projection
+
+let diagnostic_hypothesis_projection_defs ~program theorem valid_context =
+  let valid_context_name =
+    diagnostic_theorem_name theorem.theorem_name "valid_context"
+  in
+  let source_hypotheses_name =
+    diagnostic_theorem_name theorem.theorem_name "source_hypotheses"
+  in
+  let hypotheses_name =
+    diagnostic_theorem_name theorem.theorem_name "hypotheses"
+  in
+  let source_hypotheses = source_hypotheses_exprs ~program theorem in
+  let source_params = projection_theorem_params theorem in
+  let source_call = source_hypotheses_call theorem in
+  let hypotheses_call = hypotheses_call theorem in
+  let bundle_projection suffix target projection =
+    indexed_projection_lemma
+      ~name:(diagnostic_theorem_name theorem.theorem_name suffix)
+      ~params:source_params
+      ~source:hypotheses_call
+      ~unfold_name:hypotheses_name
+      ~target
+      ~projection
+  in
+  let bundle_lemmas =
+    [ bundle_projection "hypotheses_valid_context"
+        (Printf.sprintf "%s ctx" valid_context_name)
+        "h.left";
+      bundle_projection "hypotheses_source_hypotheses"
+        source_call
+        "h.right" ]
+  in
+  let valid_context_lemmas =
+    valid_context
+    |> List.mapi (fun index guard ->
+         indexed_projection_lemma
+           ~name:
+             (diagnostic_theorem_name theorem.theorem_name
+                (Printf.sprintf "valid_context_hypothesis_%d" (index + 1)))
+           ~params:"(ctx : ScriptContext)"
+           ~source:(Printf.sprintf "%s ctx" valid_context_name)
+           ~unfold_name:valid_context_name
+           ~target:guard
+           ~projection:
+             (conjunction_projection "h" (List.length valid_context) index))
+  in
+  let source_lemmas =
+    source_hypotheses
+    |> List.mapi (fun index hypothesis ->
+         indexed_projection_lemma
+           ~name:
+             (diagnostic_theorem_name theorem.theorem_name
+                (Printf.sprintf "source_hypothesis_%d" (index + 1)))
+           ~params:source_params
+           ~source:source_call
+           ~unfold_name:source_hypotheses_name
+           ~target:hypothesis
+           ~projection:
+             (conjunction_projection "h" (List.length source_hypotheses)
+                index))
+  in
+  bundle_lemmas @ valid_context_lemmas @ source_lemmas
+  |> String.concat "\n\n"
+
 let diagnostic_theorem_defs ~program theorem =
   let valid_context = valid_context_guards ~program theorem in
   let source_hypotheses, goal =
@@ -10251,15 +10371,7 @@ let diagnostic_theorem_defs ~program theorem =
     | BlasterPredicatesImplyAccepts _ -> ""
   in
   let source_hypothesis_call =
-    match theorem.conclusion with
-    | BlasterAcceptsImplies _ ->
-        Printf.sprintf "%s scriptAccepts ctx"
-          (diagnostic_theorem_name theorem.theorem_name
-             "source_hypotheses")
-    | BlasterPredicatesImplyAccepts _ ->
-        Printf.sprintf "%s ctx"
-          (diagnostic_theorem_name theorem.theorem_name
-             "source_hypotheses")
+    source_hypotheses_call theorem
   in
   let valid_context_call =
     Printf.sprintf "%s ctx"
@@ -10267,13 +10379,7 @@ let diagnostic_theorem_defs ~program theorem =
   in
   let hypotheses = [valid_context_call; source_hypothesis_call] in
   let hypotheses_call =
-    match theorem.conclusion with
-    | BlasterAcceptsImplies _ ->
-        Printf.sprintf "%s scriptAccepts ctx"
-          (diagnostic_theorem_name theorem.theorem_name "hypotheses")
-    | BlasterPredicatesImplyAccepts _ ->
-        Printf.sprintf "%s ctx"
-          (diagnostic_theorem_name theorem.theorem_name "hypotheses")
+    hypotheses_call theorem
   in
   let goal_params =
     match theorem.conclusion with
@@ -10288,6 +10394,9 @@ let diagnostic_theorem_defs ~program theorem =
     | BlasterPredicatesImplyAccepts _ ->
         Printf.sprintf "%s scriptAccepts ctx"
           (diagnostic_theorem_name theorem.theorem_name "goal")
+  in
+  let hypothesis_projections =
+    diagnostic_hypothesis_projection_defs ~program theorem valid_context
   in
   Printf.sprintf
     {|/-- Valid ledger and script-context assumptions for CABOL theorem `%s`. -/
@@ -10309,6 +10418,8 @@ def %s %s(ctx : ScriptContext) : Prop :=
 /-- Full CABOL theorem `%s`, lowered without invoking Blaster. -/
 def %s (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=
   %s -> %s
+
+%s
 |}
     theorem.theorem_name
     (diagnostic_theorem_name theorem.theorem_name "valid_context")
@@ -10329,6 +10440,7 @@ def %s (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=
     (diagnostic_theorem_name theorem.theorem_name "obligation")
     hypotheses_call
     goal_call
+    hypothesis_projections
 
 let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   let theorem_name = lower_lean_name theorem.theorem_name in

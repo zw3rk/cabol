@@ -12597,6 +12597,22 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_source_hypotheses scriptAccepts ctx";
   assert_contains obligations
     "def cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=";
+  assert_contains obligations
+    "theorem cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses_valid_context (scriptAccepts : Prop) (ctx : ScriptContext) :";
+  assert_contains obligations
+    "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses scriptAccepts ctx -> cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_valid_context ctx := by";
+  assert_contains obligations
+    "theorem cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses_source_hypotheses (scriptAccepts : Prop) (ctx : ScriptContext) :";
+  assert_contains obligations
+    "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_hypotheses scriptAccepts ctx -> cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_source_hypotheses scriptAccepts ctx := by";
+  assert_contains obligations
+    "theorem cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_source_hypothesis_1 (scriptAccepts : Prop) (ctx : ScriptContext) :";
+  assert_contains obligations
+    "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_source_hypotheses scriptAccepts ctx -> scriptAccepts := by";
+  assert_contains obligations
+    "theorem cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_valid_context_hypothesis_";
+  assert_contains obligations
+    "cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_valid_context ctx -> cabolValidSignatories ctx := by";
   assert_contains lean "  blaster (timeout: 10)"
 
 let test_generated_true_theorem _ =
@@ -12856,6 +12872,22 @@ let test_generated_diagnostics_module _ =
     "def cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation (scriptAccepts : Prop) (ctx : ScriptContext) : Prop :=";
   assert_contains obligations
     "cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses ctx -> cabolBlasterDiagnostic_unlock_context_implies_accepts_goal scriptAccepts ctx";
+  assert_contains obligations
+    "theorem cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses_valid_context (ctx : ScriptContext) :";
+  assert_contains obligations
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses ctx -> cabolBlasterDiagnostic_unlock_context_implies_accepts_valid_context ctx := by";
+  assert_contains obligations
+    "theorem cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses_source_hypotheses (ctx : ScriptContext) :";
+  assert_contains obligations
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_hypotheses ctx -> cabolBlasterDiagnostic_unlock_context_implies_accepts_source_hypotheses ctx := by";
+  assert_contains obligations
+    "theorem cabolBlasterDiagnostic_unlock_context_implies_accepts_source_hypothesis_1 (ctx : ScriptContext) :";
+  assert_contains obligations
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_source_hypotheses ctx -> cabolTxSignedBy (cabolPubKeyHash_beneficiary_pkh ctx) ctx := by";
+  assert_contains obligations
+    "theorem cabolBlasterDiagnostic_unlock_context_implies_accepts_valid_context_hypothesis_";
+  assert_contains obligations
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_valid_context ctx -> cabolValidTxRange ctx := by";
   assert_contains lean
     "-- returns `State.Error` for a context accepted by `pluc`, increase"
 
