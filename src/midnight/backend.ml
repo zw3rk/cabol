@@ -935,6 +935,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
         Direct_zkir_plan.eligibility_json
           ~plan_artifact:"contract.direct-zkir-plan.json"
           ~draft_artifact:"contract.direct-zkir-draft.json"
+          ~wire_program_artifact:"contract.direct-zkir-wire-program.json"
           ~comparison_artifact:"contract.direct-zkir-comparison.json" ir );
       ("abi", abi_manifest_json ir);
       ("outputDir", `String output_dir);
@@ -945,6 +946,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
             ("compact", artifact "contract.compact");
             ("directZkirPlan", artifact "contract.direct-zkir-plan.json");
             ("directZkirDraft", artifact "contract.direct-zkir-draft.json");
+            ( "directZkirWireProgram",
+              artifact "contract.direct-zkir-wire-program.json" );
             ( "directZkirComparison",
               artifact "contract.direct-zkir-comparison.json" );
             ("proofArtifactIndex", artifact "contract.proof-artifacts.json");
@@ -1012,6 +1015,9 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   let direct_zkir_draft_file =
     Filename.concat output_dir "contract.direct-zkir-draft.json"
   in
+  let direct_zkir_wire_program_file =
+    Filename.concat output_dir "contract.direct-zkir-wire-program.json"
+  in
   let direct_zkir_comparison_file =
     Filename.concat output_dir "contract.direct-zkir-comparison.json"
   in
@@ -1026,6 +1032,8 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   write_file compact_file compact_source;
   write_file direct_zkir_plan_file (Direct_zkir_plan.render ir);
   write_file direct_zkir_draft_file (Direct_zkir_draft.render ir);
+  write_file direct_zkir_wire_program_file
+    (Direct_zkir_wire_program.render ir);
   let proof_circuits = proof_circuits ir in
   let contract_info_names = contract_info_expected_names ir in
   let toolchain =

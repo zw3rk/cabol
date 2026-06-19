@@ -28,6 +28,7 @@ type midnight_ok = {
   midnight_ir : string;
   direct_zkir_plan : string;
   direct_zkir_draft : string;
+  direct_zkir_wire_program : string;
   direct_zkir_comparison : string;
   diagnostics : Cabol_midnight.Midnight_ir.diagnostic list;
   diagnostics_json : string;
@@ -157,6 +158,9 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
         in
         let direct_zkir_plan = Cabol_midnight.Direct_zkir_plan.render ir in
         let direct_zkir_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+        let direct_zkir_wire_program =
+          Cabol_midnight.Direct_zkir_wire_program.render ir
+        in
         let direct_zkir_comparison =
           Cabol_midnight.Direct_zkir_comparison.render
             ~output_dir:midnight_preview_output_dir
@@ -173,6 +177,7 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             midnight_ir;
             direct_zkir_plan;
             direct_zkir_draft;
+            direct_zkir_wire_program;
             direct_zkir_comparison;
             diagnostics = ir.diagnostics;
             diagnostics_json;

@@ -97,6 +97,7 @@ let midnight_preview_compiles _ =
         midnight_ir;
         direct_zkir_plan;
         direct_zkir_draft;
+        direct_zkir_wire_program;
         direct_zkir_comparison;
         diagnostics;
         diagnostics_json;
@@ -108,6 +109,8 @@ let midnight_preview_compiles _ =
       (String.length direct_zkir_plan > 0);
     assert_bool "direct ZKIR draft non-empty"
       (String.length direct_zkir_draft > 0);
+    assert_bool "direct ZKIR wire program non-empty"
+      (String.length direct_zkir_wire_program > 0);
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
@@ -129,6 +132,14 @@ let midnight_preview_compiles _ =
       (contains direct_zkir_draft {|"rawZkirEmitted": false|});
     assert_bool "ledger preview is skipped from direct draft"
       (contains direct_zkir_draft {|"skippedCircuits": [|});
+    assert_bool "wire program has expected format"
+      (contains direct_zkir_wire_program
+         {|"format": "cabol-direct-zkir-wire-program"|});
+    assert_bool "ledger preview has no wire-program circuit"
+      (contains direct_zkir_wire_program
+         {|"status": "no-wire-program-circuits"|});
+    assert_bool "wire program does not claim official ZKIR"
+      (contains direct_zkir_wire_program {|"officialZkir": false|});
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});
@@ -179,6 +190,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
       {
         direct_zkir_plan;
         direct_zkir_draft;
+        direct_zkir_wire_program;
         direct_zkir_comparison;
         diagnostics;
         _;
@@ -277,6 +289,25 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_draft {|"outputWireIds": [ "wire-0003" ]|});
     assert_bool "direct draft resolves all wire refs"
       (not (contains direct_zkir_draft "wire-unknown:"));
+    assert_bool "wire program has expected format"
+      (contains direct_zkir_wire_program
+         {|"format": "cabol-direct-zkir-wire-program"|});
+    assert_bool "wire program records ready pure circuit"
+      (contains direct_zkir_wire_program {|"status": "wire-program-ready"|});
+    assert_bool "wire program records emitted circuit"
+      (contains direct_zkir_wire_program
+         {|"wireProgramCircuits": [ "commit" ]|});
+    assert_bool "wire program records persistent hash opcode"
+      (contains direct_zkir_wire_program
+         {|"wireOpcode": "wire.expr.persistent-hash"|});
+    assert_bool "wire program records assign opcode"
+      (contains direct_zkir_wire_program {|"wireOpcode": "wire.assign"|});
+    assert_bool "wire program records return opcode"
+      (contains direct_zkir_wire_program {|"wireOpcode": "wire.return"|});
+    assert_bool "wire program keeps official ZKIR disabled"
+      (contains direct_zkir_wire_program {|"officialZkir": false|});
+    assert_bool "wire program keeps raw emitter disabled"
+      (contains direct_zkir_wire_program {|"rawZkirEmitted": false|});
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});

@@ -307,6 +307,9 @@ let test_midnight_artifacts_are_written _ =
     (Sys.file_exists (Filename.concat dir "contract.direct-zkir-plan.json"));
   assert_bool "direct ZKIR draft artifact exists"
     (Sys.file_exists (Filename.concat dir "contract.direct-zkir-draft.json"));
+  assert_bool "direct ZKIR wire program artifact exists"
+    (Sys.file_exists
+       (Filename.concat dir "contract.direct-zkir-wire-program.json"));
   assert_bool "direct ZKIR comparison artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-comparison.json"));
@@ -388,6 +391,9 @@ let test_midnight_artifacts_are_written _ =
     {|"directZkirPlan": "contract.direct-zkir-plan.json"|} manifest;
   assert_contains "manifest direct ZKIR draft artifact"
     {|"directZkirDraft": "contract.direct-zkir-draft.json"|} manifest;
+  assert_contains "manifest direct ZKIR wire program artifact"
+    {|"directZkirWireProgram": "contract.direct-zkir-wire-program.json"|}
+    manifest;
   assert_contains "manifest direct ZKIR comparison artifact"
     {|"directZkirComparison": "contract.direct-zkir-comparison.json"|}
     manifest;
@@ -446,6 +452,21 @@ let test_midnight_artifacts_are_written _ =
     {|"opcode": "draft.unsupported.reject"|} direct_draft;
   assert_contains "direct draft records blocked disclosure reason"
     {|"disclosure-boundary"|} direct_draft;
+  let direct_wire_program =
+    read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
+  in
+  assert_contains "direct wire program format"
+    {|"format": "cabol-direct-zkir-wire-program"|} direct_wire_program;
+  assert_contains "direct wire program records no eligible bulletin circuits"
+    {|"status": "no-wire-program-circuits"|} direct_wire_program;
+  assert_contains "direct wire program records internal artifact kind"
+    {|"artifactKind": "cabol-internal-wire-program"|} direct_wire_program;
+  assert_contains "direct wire program does not claim official zkir"
+    {|"officialZkir": false|} direct_wire_program;
+  assert_contains "direct wire program does not emit raw zkir"
+    {|"rawZkirEmitted": false|} direct_wire_program;
+  assert_contains "direct wire program skips bulletin circuits"
+    {|"skippedCircuits": [|} direct_wire_program;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -558,6 +579,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"planArtifact": "contract.direct-zkir-plan.json"|} manifest;
   assert_contains "manifest records direct draft artifact name"
     {|"draftArtifact": "contract.direct-zkir-draft.json"|} manifest;
+  assert_contains "manifest records direct wire program artifact name"
+    {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|}
+    manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
   let direct_plan =
@@ -754,6 +778,35 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"outputWireIds": []|} direct_draft;
   assert_not_contains "direct draft resolves all wire refs" "wire-unknown:"
     direct_draft;
+  let direct_wire_program =
+    read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
+  in
+  assert_contains "direct wire program format"
+    {|"format": "cabol-direct-zkir-wire-program"|} direct_wire_program;
+  assert_contains "direct wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
+  assert_contains "direct wire program records emitted circuit"
+    {|"wireProgramCircuits": [ "commit" ]|} direct_wire_program;
+  assert_contains "direct wire program records public input wires"
+    {|"publicInputWires": [|} direct_wire_program;
+  assert_contains "direct wire program records constant wires"
+    {|"constantWires": [|} direct_wire_program;
+  assert_contains "direct wire program records return wire ids"
+    {|"returnWireIds": [ "wire-0007" ]|} direct_wire_program;
+  assert_contains "direct wire program records aggregate wire order"
+    {|"wireInstructionOrder": [|} direct_wire_program;
+  assert_contains "direct wire program records hash wire opcode"
+    {|"wireOpcode": "wire.expr.persistent-hash"|} direct_wire_program;
+  assert_contains "direct wire program records assign wire opcode"
+    {|"wireOpcode": "wire.assign"|} direct_wire_program;
+  assert_contains "direct wire program records return wire opcode"
+    {|"wireOpcode": "wire.return"|} direct_wire_program;
+  assert_contains "direct wire program keeps official zkir disabled"
+    {|"officialZkir": false|} direct_wire_program;
+  assert_contains "direct wire program keeps raw zkir disabled"
+    {|"rawZkirEmitted": false|} direct_wire_program;
+  assert_not_contains "direct wire program resolves all wire refs"
+    "wire-unknown:" direct_wire_program;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in

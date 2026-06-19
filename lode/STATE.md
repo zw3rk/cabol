@@ -509,6 +509,7 @@ backend-sized representations.
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, `contract.direct-zkir-plan.json`,
 `contract.direct-zkir-draft.json`,
+`contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-comparison.json`, and
 `contract.proof-artifacts.json`, and
 `diagnostics.json`; the proof artifact index records the compact
@@ -522,7 +523,8 @@ for public arguments, witness callbacks, ledger reads/writes, and return
 types, a CABOL-owned `directZkirEligibility` analysis for the
 `pure-deterministic-circuit` subset with `directEmitterAvailable: false`,
 `planAvailable`, `planArtifact`, `draftArtifact`,
-`comparisonArtifact`, eligible/ineligible circuit lists, and reasons
+`wireProgramArtifact`, `comparisonArtifact`, eligible/ineligible circuit
+lists, and reasons
 such as `ledger-state`, `witness-callback`, `disclosure-boundary`,
 `map-operation`, `contract-rejection`, `display-diagnostic`, and
 `witness-storage`, a versioned `abi` object
@@ -589,9 +591,10 @@ The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,
 the direct-ZKIR plan JSON, the direct-ZKIR draft instruction JSON, the
-direct-ZKIR comparison JSON, and Midnight diagnostics in memory without
-invoking Compact or writing ZKIR/key artifacts. Code lenses choose the
-preview command from `COMPILER-TARGET`.
+direct-ZKIR wire-program JSON, the direct-ZKIR comparison JSON, and
+Midnight diagnostics in memory without invoking Compact or writing
+ZKIR/key artifacts. Code lenses choose the preview command from
+`COMPILER-TARGET`.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer
@@ -701,10 +704,21 @@ IDs. Skipped circuits stay in `skippedCircuits`, but now include a
 wire/instruction tables, and unsupported draft opcodes such as
 `draft.unsupported.host-call` and `draft.unsupported.reject`. This is an
 emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
+also writes `contract.direct-zkir-wire-program.json`, an internal
+wire-program artifact derived from draft-ready pure circuits. It records
+`artifactKind: cabol-internal-wire-program`, `officialZkir: false`,
+`rawZkirEmitted: false`, emitted `wireProgramCircuits`, skipped
+circuits, each ready circuit's typed `wireTable`, public-input /
+constant / working wire groups, return wire IDs, expression and
+operation instruction orders, and normalized wire opcodes such as
+`wire.expr.persistent-hash`, `wire.assign`, and `wire.return` while
+retaining each source draft instruction. This moves CABOL closer to a
+direct emitter without claiming official Midnight ZKIR or replacing
+Compact-generated `.zkir` / `.bzkir` artifacts. CABOL
 also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
-that connects each direct-eligible circuit's plan/draft readiness to
-Compact-managed reference artifacts with presence, byte-length,
+that connects each direct-eligible circuit's plan/draft/wire-program
+readiness to Compact-managed reference artifacts with presence, byte-length,
 non-empty, content-digest, and digest-algorithm status. Proof-requiring
 circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,

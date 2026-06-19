@@ -1448,6 +1448,7 @@ out/
   contract.compact
   contract.direct-zkir-plan.json
   contract.direct-zkir-draft.json
+  contract.direct-zkir-wire-program.json
   contract.direct-zkir-comparison.json
   contract.proof-artifacts.json
   diagnostics.json
@@ -1565,8 +1566,9 @@ The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the
 `pure-deterministic-circuit` subset: it records
 `directEmitterAvailable: false`, `planAvailable`, `planArtifact`,
-`draftArtifact`, `comparisonArtifact`, `eligibleCircuits`, and
-`ineligibleCircuits`, and gives per-circuit ineligibility reasons such as
+`draftArtifact`, `wireProgramArtifact`, `comparisonArtifact`,
+`eligibleCircuits`, and `ineligibleCircuits`, and gives per-circuit
+ineligibility reasons such as
 `ledger-state`, `witness-callback`, `disclosure-boundary`,
 `map-operation`, `contract-rejection`, `display-diagnostic`, and
 `witness-storage`. A circuit with no reasons is a candidate for the
@@ -1693,10 +1695,28 @@ assignments keep the assignment opcode but remain blocked through their
 `emitterReadiness` reasons. This lets the future raw emitter see the
 exact missing operation families without changing eligibility.
 
-`contract.direct-zkir-comparison.json` is the third direct-ZKIR-owned
+`contract.direct-zkir-wire-program.json` is the third
+direct-ZKIR-owned artifact. It is an internal wire-program view derived
+from `contract.direct-zkir-draft.json` for circuits whose draft is ready.
+It records `format: cabol-direct-zkir-wire-program`,
+`artifactKind: cabol-internal-wire-program`, `officialZkir: false`,
+`rawZkirEmitted: false`, the source plan/draft filenames, emitted
+`wireProgramCircuits`, skipped circuits, each ready circuit's typed
+`wireTable`, public-input / constant / working wire groups, return wire
+IDs, expression and operation instruction orders, and normalized
+`wireOpcode` rows such as `wire.expr.persistent-hash`, `wire.assign`,
+and `wire.return` while retaining the source draft instruction beside
+each row. This is the first emitter-owned lowering artifact after the
+draft. It is useful for property replay, direct-emitter experiments, and
+future encoding work, but it is still not official Midnight ZKIR and
+must not be submitted or used in place of Compact-generated
+`.zkir` / `.bzkir` files.
+
+`contract.direct-zkir-comparison.json` is the fourth direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
-plan/draft for each eligible circuit to the managed Compact reference
-artifacts produced by the current Compact-backed pipeline. The artifact records
+plan/draft/wire-program for each eligible circuit to the managed Compact
+reference artifacts produced by the current Compact-backed pipeline. The
+artifact records
 `format: cabol-direct-zkir-comparison`, `rawZkirEmitted: false`, the
 plan/draft filenames, the Compact-managed backend mode, the Compact
 toolchain state, eligible and skipped circuits, per-circuit draft
@@ -1753,11 +1773,13 @@ Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`
 document, then returns rendered Compact, Midnight IR JSON, the
 CABOL-owned direct-ZKIR plan JSON, the CABOL-owned direct-ZKIR draft
-instruction JSON, the CABOL-owned direct-ZKIR comparison JSON, and
-diagnostics without invoking Compact and without writing `zkir/` or
-`keys/` artifacts. The direct plan, draft, and comparison returned by
-the LSP are the same JSON shapes as `contract.direct-zkir-plan.json`,
-`contract.direct-zkir-draft.json`, and
+instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON, the
+CABOL-owned direct-ZKIR comparison JSON, and diagnostics without
+invoking Compact and without writing `zkir/` or `keys/` artifacts. The
+direct plan, draft, wire program, and comparison returned by the LSP are
+the same JSON shapes as `contract.direct-zkir-plan.json`,
+`contract.direct-zkir-draft.json`,
+`contract.direct-zkir-wire-program.json`, and
 `contract.direct-zkir-comparison.json`; they still record
 `rawZkirEmitted: false` and must not be treated as official `.zkir`
 artifacts. The comparison payload uses the same
@@ -1908,11 +1930,12 @@ emitter because its circuit behavior is deterministic and does not
 depend on ledger state encoding or Compact-managed witness plumbing. Its
 artifact manifest now marks the `commit` circuit as eligible under
 `directZkirEligibility`, while still reporting
-`directEmitterAvailable: false`. The companion
-`contract.direct-zkir-plan.json` file records the `commit` circuit's
-public `passing_secret` input, `domain_separator` constant,
+`directEmitterAvailable: false`. The companion direct-ZKIR artifacts
+record the `commit` circuit's public `passing_secret` input,
+`domain_separator` constant,
 `persistentHash<[Bytes<10>, Bytes<32>]>` assignment to `derived_key`,
-the corresponding structured `persistent-hash` expression node, and the
+the corresponding structured `persistent-hash` expression node,
+deterministic wire IDs, a ready internal wire program, and the
 `Bytes<32>` return operation.
 
 ## Implementation Stages
