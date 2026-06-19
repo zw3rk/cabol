@@ -104,6 +104,14 @@ let read_file path =
     ~finally:(fun () -> close_in_noerr ic)
     (fun () -> really_input_string ic (in_channel_length ic))
 
+let parse_midnight_golden name source_file =
+  let dir = midnight_golden_dir name in
+  let source_path = Filename.concat dir source_file in
+  parse_source ~filename:source_path (read_file (project_file source_path))
+
+let parse_pure_hash_commitment () =
+  parse_midnight_golden "pure_hash_commitment" "pure_hash_commitment.cabol"
+
 let write_executable path content =
   let oc = open_out path in
   Fun.protect
@@ -228,6 +236,8 @@ let test_midnight_artifacts_are_written _ =
     {|"mode": "compact-managed-zkir"|} manifest;
   assert_contains "manifest does not claim direct ZKIR"
     {|"directZkir": false|} manifest;
+  assert_contains "manifest requires proof artifacts"
+    {|"proofArtifactsRequired": true|} manifest;
   assert_contains "manifest compact artifact"
     {|"compact": "contract.compact"|} manifest;
   assert_contains "manifest zkir directory" {|"zkirDirectory": "zkir/"|}
@@ -238,10 +248,7 @@ let test_midnight_artifacts_are_written _ =
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
-  let source_path = Filename.concat dir source_file in
-  let program =
-    parse_source ~filename:source_path (read_file (project_file source_path))
-  in
+  let program = parse_midnight_golden name source_file in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_equal [] ir.diagnostics;
   let actual_ir =
@@ -304,6 +311,8 @@ exit 0
     manifest;
   assert_contains "manifest records backend mode"
     {|"mode": "compact-managed-zkir"|} manifest;
+  assert_contains "manifest records proof artifacts are required"
+    {|"proofArtifactsRequired": true|} manifest;
   assert_contains "manifest records compact tool" {|"tool": "compact"|} manifest;
   assert_contains "manifest records zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;
@@ -313,6 +322,51 @@ exit 0
     {|"zkir/post_message.bzkir"|} manifest;
   assert_contains "manifest records generated key file" {|"keys/proving.key"|}
     manifest
+
+let test_midnight_pure_compact_toolchain_success_without_proof_artifacts _ =
+  let program = parse_pure_hash_commitment () in
+  let root =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_toolchain_pure_"
+      ^ string_of_int (Random.bits ()))
+  in
+  let tool = Filename.concat root "fake-compact" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+out="$3"
+mkdir -p "$out/compiler" "$out/contract"
+printf '{}\n' > "$out/compiler/contract-info.json"
+printf 'export {}\n' > "$out/contract/index.js"
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compact_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool "pure Compact toolchain success should not require proof artifacts"
+    (not (Cabol_midnight.Backend.has_errors result));
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-COMPACT" result.diagnostics;
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records pure toolchain success"
+    {|"status": "success"|} manifest;
+  assert_contains "manifest records proof artifacts are not required"
+    {|"proofArtifactsRequired": false|} manifest;
+  assert_contains "manifest explains no proof artifacts required"
+    "no ZKIR/key artifacts were required" manifest;
+  assert_contains "manifest records generated compiler file"
+    {|"compiler/contract-info.json"|} manifest;
+  assert_contains "manifest records generated contract file"
+    {|"contract/index.js"|} manifest
 
 let test_midnight_compact_toolchain_requires_zkir_circuit_artifact _ =
   let program = parse_bulletin_board () in
@@ -11772,6 +11826,8 @@ let suite =
          >:: test_midnight_pure_hash_commitment_matches_golden;
          "configured compact toolchain success manifest"
          >:: test_midnight_configured_compact_toolchain_success_manifest;
+         "pure compact toolchain success without proof artifacts"
+         >:: test_midnight_pure_compact_toolchain_success_without_proof_artifacts;
          "compact toolchain requires zkir circuit artifact"
          >:: test_midnight_compact_toolchain_requires_zkir_circuit_artifact;
          "compact toolchain success without artifacts is error"

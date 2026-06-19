@@ -486,10 +486,11 @@ and shrinkers must preserve failure phase, for example shrinking a
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, and `diagnostics.json`; the manifest records fixed
 artifact filenames, the current backend mode (`compact-managed-zkir`),
-expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
-directories, generated file lists under those directories, diagnostic
-counts, and whether the Compact toolchain was not requested, skipped,
-missing, successful, or failed. Midnight compile
+whether proof artifacts are required, expected Compact-managed
+`compiler/`, `contract/`, `keys/`, and `zkir/` directories, generated
+file lists under those directories, diagnostic counts, and whether the
+Compact toolchain was not requested, skipped, missing, successful, or
+failed. Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
 Toolchain invocation can now use explicit backend parameters for tests/embedding,
@@ -497,11 +498,14 @@ Toolchain invocation can now use explicit backend parameters for tests/embedding
 `CABOL_MIDNIGHT_COMPACTC` for a `compactc` style command, or automatic
 `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT` still skips invocation
 before command discovery. A zero exit code from Compact is not enough
-for success: CABOL verifies that a generated circuit IR file (`.bzkir`,
-with `.zkir` accepted for older wrappers) exists under `zkir/` and that
-generated key files exist under `keys/`, records those paths in
-`generatedArtifacts`, and reports `MIDNIGHT-TOOLCHAIN-FAILED` if a
-wrapper exits successfully without producing those required artifacts.
+for success when proof artifacts are required: CABOL verifies that a
+generated circuit IR file (`.bzkir`, with `.zkir` accepted for older
+wrappers) exists under `zkir/` and that generated key files exist under
+`keys/`, records those paths in `generatedArtifacts`, and reports
+`MIDNIGHT-TOOLCHAIN-FAILED` if a wrapper exits successfully without
+producing those required artifacts. Pure exported circuits that do not
+touch ledger state set `proofArtifactsRequired` to `false` and may
+compile successfully without `zkir/` or `keys/` outputs.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,
