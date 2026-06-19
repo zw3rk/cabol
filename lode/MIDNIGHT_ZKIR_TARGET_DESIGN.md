@@ -1252,6 +1252,11 @@ Logging policy:
   `MIDNIGHT-SIZE-001` or the exact local input diagnostic, not as a
   transaction rejection, not as a `REJECT-TRANSACTION`, and not as a
   verifier failure.
+- duplicate supplied boundary names are local input errors. The adapter
+  must not use "first wins" or "last wins" host-list order for
+  entry-point arguments or ledger snapshots; aliases such as
+  `PASSING-MESSAGE` and `passing_message` still identify the same ABI
+  field and therefore collide.
 
 ## Fixed-Width and Truncation Policy
 
@@ -1284,6 +1289,7 @@ The phase matters:
 | Literal wider than declared storage | compile-time validation | `05 M PIC X(64) VALUE "...100 bytes..."` |
 | Statically known overwide source moved into fixed storage | compile-time validation when provable, otherwise `input-adapter` or `proof-setup` | `MOVE TOO-LONG TO CURRENT-MESSAGE WITH DISCLOSURE` |
 | External entry-point argument wider than its declared linkage field | `input-adapter` | caller supplies 100 bytes for `PIC X(64)` |
+| Duplicate supplied entry-point argument or ledger state field | `input-adapter` | caller supplies both `PASSING-MESSAGE` and `passing_message` |
 | Witness callback returns an overwide value | `proof-setup` | witness server returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
 | Public proof or public input fails verifier checks | on-chain rejection | malformed public transaction/proof artifact |
 
@@ -1304,6 +1310,10 @@ values and `OCTET-VECTOR LENGTH N` values require exactly `N` bytes.
 Witness returns use the same target declaration rule, so an overwide
 `GET-LOCAL-WITNESS` result fails during local proof setup before the
 Compact or ZKIR proof path sees the value.
+The adapter also rejects duplicate supplied entry-point arguments and
+duplicate ledger snapshot fields with `MIDNIGHT-INPUT-004`, after
+normalizing COBOL and Compact naming conventions, so a proof boundary is
+not affected by host-side ordering.
 
 Example:
 

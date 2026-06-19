@@ -1388,6 +1388,12 @@ For generated properties:
   overwide value and classified as a local ZK circuit generation
   diagnostic in the `input-adapter` phase, never silently truncated by
   the generator and never reclassified as a contract rejection;
+- invalid-profile generated runtime inputs may deliberately duplicate
+  an entry-point argument or ledger snapshot field, including normalized
+  aliases such as `PASSING-MESSAGE` and `passing_message`. These are
+  `MIDNIGHT-INPUT-004` local input-adapter diagnostics; generators and
+  shrinkers must not hide the defect by keeping only the first or last
+  value;
 - for `MIDNIGHT-ZKIR-V1`, an external entry-point argument wider than
   the declared field is an `input-adapter` error before proof
   construction, while an overwide witness value is a `proof-setup`

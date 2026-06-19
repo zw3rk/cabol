@@ -4870,6 +4870,22 @@ let test_midnight_input_adapter_checks_integer_and_field_types _ =
   in
   assert_has_diagnostic "MIDNIGHT-INPUT-003" empty_field
 
+let test_midnight_input_adapter_rejects_duplicate_entry_arguments _ =
+  let ir =
+    parse_input_adapter_boundary_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let diagnostics =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"RUN"
+      [
+        ("AMOUNT", Cabol_midnight.Input_adapter.Integer 7);
+        ("amount", Cabol_midnight.Input_adapter.Integer 8);
+        ("SCALAR", Cabol_midnight.Input_adapter.Field "123");
+        ("RAW-VALUE", Cabol_midnight.Input_adapter.Field "Constr 0 []");
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-004" diagnostics
+
 let test_midnight_input_adapter_checks_ledger_state_and_maps _ =
   let ir =
     parse_ledger_adapter_program () |> Cabol_midnight.Midnight_ir.lower_program
@@ -4932,6 +4948,22 @@ let test_midnight_input_adapter_checks_ledger_state_and_maps _ =
       ]
   in
   assert_has_diagnostic "MIDNIGHT-INPUT-003" negative_map_value
+
+let test_midnight_input_adapter_rejects_duplicate_ledger_state _ =
+  let ir =
+    parse_ledger_adapter_program () |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let diagnostics =
+    Cabol_midnight.Input_adapter.validate_ledger_state ir
+      [
+        ("BOARD-STATUS", Cabol_midnight.Input_adapter.Integer 1);
+        ("board_status", Cabol_midnight.Input_adapter.Integer 0);
+        ( "AUTHOR-PUBLIC-KEY",
+          Cabol_midnight.Input_adapter.Bytes (String.make 32 'a') );
+        ("BALANCES", Cabol_midnight.Input_adapter.MapEntries []);
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-004" diagnostics
 
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
@@ -16618,8 +16650,12 @@ let suite =
          >:: test_midnight_input_adapter_rejects_overwide_witness_return;
          "input adapter checks integer and field types"
          >:: test_midnight_input_adapter_checks_integer_and_field_types;
+         "input adapter rejects duplicate entry arguments"
+         >:: test_midnight_input_adapter_rejects_duplicate_entry_arguments;
          "input adapter checks ledger state and maps"
          >:: test_midnight_input_adapter_checks_ledger_state_and_maps;
+         "input adapter rejects duplicate ledger state"
+         >:: test_midnight_input_adapter_rejects_duplicate_ledger_state;
          "pure compact toolchain requires managed artifacts"
          >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"

@@ -180,6 +180,28 @@ let unexpected_ledger_state_error ir name =
        "Local Midnight ledger state %s does not match any LEDGER-STORAGE item of contract %s."
        name ir.Midnight_ir.contract_name)
 
+let duplicate_argument_error (entry : Midnight_ir.circuit)
+    (decl : Midnight_ir.declaration) names =
+  diagnostic decl.loc "MIDNIGHT-INPUT-004"
+    (Printf.sprintf
+       "Entry-point %s input %s was supplied more than once to the local Midnight input adapter (%s). Boundary inputs must be unique before proof construction."
+       entry.source_name decl.source_name (String.concat ", " names))
+
+let duplicate_ledger_state_error (decl : Midnight_ir.declaration) names =
+  diagnostic decl.loc "MIDNIGHT-INPUT-004"
+    (Printf.sprintf
+       "Ledger state %s was supplied more than once to the local Midnight input adapter (%s). Boundary inputs must be unique before proof construction."
+       decl.source_name (String.concat ", " names))
+
+let duplicate_supplied_for_decl supplied (decl : Midnight_ir.declaration) =
+  supplied
+  |> List.filter_map (fun (name, _value) ->
+         if name_matches name decl.source_name decl.compact_name then Some name
+         else None)
+  |> function
+  | _ :: _ :: _ as names -> Some names
+  | _ -> None
+
 let validate_entry_arguments ir ~entry_name supplied =
   match find_entry ir entry_name with
   | None -> [ missing_entry_error entry_name ]
@@ -191,6 +213,12 @@ let validate_entry_arguments ir ~entry_name supplied =
                match supplied_lookup supplied decl with
                | None -> [ missing_argument_error entry decl ]
                | Some (_name, value) -> validate_decl_value decl value)
+      in
+      let duplicates =
+        expected
+        |> List.filter_map (fun decl ->
+               duplicate_supplied_for_decl supplied decl
+               |> Option.map (duplicate_argument_error entry decl))
       in
       let unexpected =
         supplied
@@ -204,7 +232,7 @@ let validate_entry_arguments ir ~entry_name supplied =
                then None
                else Some (unexpected_argument_error entry name))
       in
-      missing_or_invalid @ unexpected
+      missing_or_invalid @ duplicates @ unexpected
 
 let validate_ledger_state ir supplied =
   let expected =
@@ -219,6 +247,12 @@ let validate_ledger_state ir supplied =
            | None -> [ missing_ledger_state_error decl ]
            | Some (_name, value) -> validate_decl_value decl value)
   in
+  let duplicates =
+    expected
+    |> List.filter_map (fun decl ->
+           duplicate_supplied_for_decl supplied decl
+           |> Option.map (fun names -> duplicate_ledger_state_error decl names))
+  in
   let unexpected =
     supplied
     |> List.filter_map (fun (name, _value) ->
@@ -231,7 +265,7 @@ let validate_ledger_state ir supplied =
            then None
            else Some (unexpected_ledger_state_error ir name))
   in
-  missing_or_invalid @ unexpected
+  missing_or_invalid @ duplicates @ unexpected
 
 let find_decl_by_compact declarations compact =
   declarations
