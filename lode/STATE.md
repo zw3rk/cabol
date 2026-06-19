@@ -1175,7 +1175,11 @@ those same counts across circuits with
 `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,
 `directRawArtifactPayloadDigestCompleteCircuitCount`, and
-`directRawArtifactPayloadDigestsComplete`. The final map sidecar
+`directRawArtifactPayloadDigestsComplete`. It also aggregates whether
+the final candidate-map payload digest sequence still matches the source
+raw-encoder rows with
+`directRawArtifactPayloadDigestRawEncoderMatchCircuitCount` and
+`directRawArtifactPayloadDigestsMatchRawEncoder`. The final map sidecar
 preserves the raw-text candidate map's `lineMappings`, including
 instruction rows, source preview lines, opcodes, wire IDs, payload
 summaries, and payload digest metadata; direct raw-artifact validation
@@ -1206,7 +1210,13 @@ wire-program `sourceInstruction` fingerprints before
 `sourceRawTextCandidateSourceInstructionRefCount`,
 `wireProgramSourceInstructionRefCount`,
 `sourceRawTextCandidateSourceInstructionRefsMatchWireProgram`, and both
-fingerprint sequences in `directRawArtifactValidation`.
+fingerprint sequences in `directRawArtifactValidation`. The same
+generated path requires the candidate-map payload digest sequence to
+match the source raw-encoder program's payload digest sequence, exposing
+`rawEncoderPayloadDigestsRequired`, `rawEncoderPayloadDigestsComplete`,
+`rawEncoderPayloadDigestCount`,
+`sourceRawTextCandidatePayloadDigestsMatchRawEncoder`, and
+`rawEncoderPayloadDigestSequence`.
 It keeps `officialZkir: false` and
 `rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather

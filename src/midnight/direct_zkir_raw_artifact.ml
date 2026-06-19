@@ -357,11 +357,12 @@ let source_instruction_ref_sequence_json fingerprints =
            ])
        fingerprints)
 
-let raw_artifact_validation_json_with_source_refs
+let raw_artifact_validation_json_with_handoff_refs
     ~require_wire_program_source_instruction_refs
-    ~wire_program_source_instruction_refs ~boundary_metadata_present
-    ~raw_text_candidate_ready ~candidate_digest ~artifact_digest ~text
-    ~candidate_map_present ~candidate_line_mappings =
+    ~wire_program_source_instruction_refs
+    ~require_raw_encoder_payload_digests ~raw_encoder_payload_digests
+    ~boundary_metadata_present ~raw_text_candidate_ready ~candidate_digest
+    ~artifact_digest ~text ~candidate_map_present ~candidate_line_mappings =
   let text_nonempty = text <> "" in
   let artifact_line_count = line_count text in
   let candidate_line_mapping_count = List.length candidate_line_mappings in
@@ -399,6 +400,15 @@ let raw_artifact_validation_json_with_source_refs
   let payload_digests_complete =
     payload_digests_complete instruction_mapping_rows
   in
+  let raw_encoder_payload_digests_complete =
+    (not require_raw_encoder_payload_digests)
+    || raw_encoder_payload_digests <> []
+  in
+  let payload_digests_match_raw_encoder =
+    (not require_raw_encoder_payload_digests)
+    || (payload_digest_sequence <> []
+       && payload_digest_sequence = raw_encoder_payload_digests)
+  in
   let line_mapping_fields_complete = missing_line_mapping_fields = [] in
   let line_mapping_kinds_complete = mismatched_line_mapping_kinds = [] in
   let instruction_mappings_complete =
@@ -428,6 +438,8 @@ let raw_artifact_validation_json_with_source_refs
          && line_mappings_cover_artifact && line_mapping_fields_complete
          && line_mapping_kinds_complete && instruction_mappings_complete
          && source_instruction_refs_complete && payload_digests_complete
+         && raw_encoder_payload_digests_complete
+         && payload_digests_match_raw_encoder
          && wire_program_source_instruction_refs_complete
          && source_instruction_refs_match_wire_program
          && boundary_metadata_present) );
@@ -478,6 +490,16 @@ let raw_artifact_validation_json_with_source_refs
         `Bool payload_digests_complete );
       ( "directRawArtifactPayloadDigestSequence",
         payload_digest_sequence_json payload_digest_sequence );
+      ( "rawEncoderPayloadDigestsRequired",
+        `Bool require_raw_encoder_payload_digests );
+      ( "rawEncoderPayloadDigestsComplete",
+        `Bool raw_encoder_payload_digests_complete );
+      ( "rawEncoderPayloadDigestCount",
+        `Int (List.length raw_encoder_payload_digests) );
+      ( "sourceRawTextCandidatePayloadDigestsMatchRawEncoder",
+        `Bool payload_digests_match_raw_encoder );
+      ( "rawEncoderPayloadDigestSequence",
+        payload_digest_sequence_json raw_encoder_payload_digests );
       ( "missingSourceRawTextCandidateLineMappingFields",
         `List missing_line_mapping_fields );
       ( "mismatchedSourceRawTextCandidateLineMappingKinds",
@@ -491,9 +513,11 @@ let raw_artifact_validation_json_with_source_refs
 let raw_artifact_validation_json ~boundary_metadata_present
     ~raw_text_candidate_ready ~candidate_digest ~artifact_digest ~text
     ~candidate_map_present ~candidate_line_mappings =
-  raw_artifact_validation_json_with_source_refs
+  raw_artifact_validation_json_with_handoff_refs
     ~require_wire_program_source_instruction_refs:false
-    ~wire_program_source_instruction_refs:[] ~boundary_metadata_present
+    ~wire_program_source_instruction_refs:[]
+    ~require_raw_encoder_payload_digests:false
+    ~raw_encoder_payload_digests:[] ~boundary_metadata_present
     ~raw_text_candidate_ready ~candidate_digest ~artifact_digest ~text
     ~candidate_map_present ~candidate_line_mappings
 
@@ -545,7 +569,10 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
     | None -> (None, [], None)
   in
   let payload_rows = instruction_mapping_rows candidate_line_mappings in
-  let payload_digest_sequence = payload_digest_sequence payload_rows in
+  let candidate_payload_digest_sequence = payload_digest_sequence payload_rows in
+  let raw_encoder_payload_digests =
+    assoc_list "sourceRawEncoderProgram" row |> payload_digest_sequence
+  in
   let boundary_metadata_present =
     has_field "publicInputWireIds" row && has_field "returnWireIds" row
     && has_field "publicInputWires" row && has_field "returnWires" row
@@ -553,9 +580,11 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
     && boundary_has_return_metadata boundary
   in
   let validation =
-    raw_artifact_validation_json_with_source_refs
+    raw_artifact_validation_json_with_handoff_refs
       ~require_wire_program_source_instruction_refs:true
-      ~wire_program_source_instruction_refs ~boundary_metadata_present
+      ~wire_program_source_instruction_refs
+      ~require_raw_encoder_payload_digests:true
+      ~raw_encoder_payload_digests ~boundary_metadata_present
       ~raw_text_candidate_ready ~candidate_digest
       ~artifact_digest:artifact_digest_string ~text
       ~candidate_map_present:(candidate_map_info <> None)
@@ -612,11 +641,11 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
       ( "directRawArtifactPayloadDigestExpectedCount",
         `Int (List.length payload_rows) );
       ( "directRawArtifactPayloadDigestCount",
-        `Int (List.length payload_digest_sequence) );
+        `Int (List.length candidate_payload_digest_sequence) );
       ( "directRawArtifactPayloadDigestsComplete",
         `Bool (payload_digests_complete payload_rows) );
       ( "directRawArtifactPayloadDigestSequence",
-        payload_digest_sequence_json payload_digest_sequence );
+        payload_digest_sequence_json candidate_payload_digest_sequence );
       ( "sourceRawTextCandidateValidation",
         Option.value (assoc "rawTextCandidateValidation" row) ~default:`Null );
       ("directRawArtifactText", if ready then `String text else `Null);
@@ -715,8 +744,22 @@ let validation_json rows =
     rows
     |> List.filter (bool_field "directRawArtifactPayloadDigestsComplete")
   in
+  let payload_match_rows =
+    rows
+    |> List.filter
+         (fun row ->
+           match assoc "directRawArtifactValidation" row with
+           | Some validation ->
+               validation_bool
+                 "sourceRawTextCandidatePayloadDigestsMatchRawEncoder"
+                 validation
+           | None -> false)
+  in
   let payload_digests_complete =
     rows <> [] && List.length payload_complete_rows = List.length rows
+  in
+  let payload_digests_match_raw_encoder =
+    rows <> [] && List.length payload_match_rows = List.length rows
   in
   `Assoc
     [
@@ -732,6 +775,10 @@ let validation_json rows =
         `Int (List.length payload_complete_rows) );
       ( "directRawArtifactPayloadDigestsComplete",
         `Bool payload_digests_complete );
+      ( "directRawArtifactPayloadDigestRawEncoderMatchCircuitCount",
+        `Int (List.length payload_match_rows) );
+      ( "directRawArtifactPayloadDigestsMatchRawEncoder",
+        `Bool payload_digests_match_raw_encoder );
     ]
 
 let raw_artifact_file_json (_circuit, path, _content) = `String path

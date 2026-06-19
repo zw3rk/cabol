@@ -2402,6 +2402,14 @@ false` and are reported through
 `wireProgramSourceInstructionRefCount`,
 `sourceRawTextCandidateSourceInstructionRefsMatchWireProgram`, and the
 two fingerprint-sequence fields in `directRawArtifactValidation`.
+Generated raw-artifact rows must also compare the candidate-map payload
+digest sequence with the source raw-encoder program's payload digest
+sequence; stale or mismatched payload rows keep
+`readyForDirectRawArtifact: false` and are reported through
+`rawEncoderPayloadDigestsRequired`, `rawEncoderPayloadDigestsComplete`,
+`rawEncoderPayloadDigestCount`,
+`sourceRawTextCandidatePayloadDigestsMatchRawEncoder`, and
+`rawEncoderPayloadDigestSequence`.
 The final raw-artifact map
 sidecar carries those line mappings forward under `lineMappings` with
 `lineMappingCount` plus the compact payload-digest sequence, so the final

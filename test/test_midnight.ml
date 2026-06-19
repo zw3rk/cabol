@@ -2294,6 +2294,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact validation aggregates payload completeness"
     {|"directRawArtifactPayloadDigestsComplete": true|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact validation counts raw encoder payload matches"
+    {|"directRawArtifactPayloadDigestRawEncoderMatchCircuitCount": 1|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation aggregates raw encoder payload matches"
+    {|"directRawArtifactPayloadDigestsMatchRawEncoder": true|}
+    direct_raw_artifact;
   assert_contains "direct raw artifact records emitted circuit"
     {|"directRawArtifactCircuits": [ "commit" ]|} direct_raw_artifact;
   assert_contains "direct raw artifact records sidecar path"
@@ -2394,6 +2400,17 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     direct_raw_artifact;
   assert_contains "direct raw artifact records payload digest sequence"
     {|"directRawArtifactPayloadDigestSequence": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact requires raw encoder payload digests"
+    {|"rawEncoderPayloadDigestsRequired": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact validates raw encoder payload digests"
+    {|"rawEncoderPayloadDigestsComplete": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact counts raw encoder payload digests"
+    {|"rawEncoderPayloadDigestCount": 6|} direct_raw_artifact;
+  assert_contains "direct raw artifact matches payload digests to raw encoder"
+    {|"sourceRawTextCandidatePayloadDigestsMatchRawEncoder": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records raw encoder payload digest sequence"
+    {|"rawEncoderPayloadDigestSequence": [|} direct_raw_artifact;
   assert_contains "direct raw artifact records no missing mapping fields"
     {|"missingSourceRawTextCandidateLineMappingFields": []|}
     direct_raw_artifact;
@@ -5109,10 +5126,12 @@ let test_midnight_direct_raw_artifact_rejects_source_ref_wire_mismatch _ =
   in
   let module Raw_artifact = Cabol_midnight.Direct_zkir_raw_artifact in
   let validation =
-    Raw_artifact.raw_artifact_validation_json_with_source_refs
+    Raw_artifact.raw_artifact_validation_json_with_handoff_refs
       ~require_wire_program_source_instruction_refs:true
       ~wire_program_source_instruction_refs:
         [ (source_artifact, "instr-0001", "wire-digest", "md5") ]
+      ~require_raw_encoder_payload_digests:true
+      ~raw_encoder_payload_digests:[ ("payload-digest", "md5") ]
       ~boundary_metadata_present:true ~raw_text_candidate_ready:true
       ~candidate_digest:(Some digest) ~artifact_digest:(Some digest) ~text
       ~candidate_map_present:true ~candidate_line_mappings
@@ -5132,6 +5151,94 @@ let test_midnight_direct_raw_artifact_rejects_source_ref_wire_mismatch _ =
     {|"wireProgramSourceInstructionRefCount": 1|} validation;
   assert_contains "stale source refs report wire mismatch"
     {|"sourceRawTextCandidateSourceInstructionRefsMatchWireProgram": false|}
+    validation
+
+let test_midnight_direct_raw_artifact_rejects_payload_digest_mismatch _ =
+  let text =
+    String.concat "\n"
+      [
+        "h1";
+        "h2";
+        "h3";
+        "h4";
+        "source";
+        "contract";
+        "circuit";
+        "instruction";
+        "close";
+      ]
+    ^ "\n"
+  in
+  let digest = Digest.string text |> Digest.to_hex in
+  let mapping line kind = `Assoc [ ("line", `Int line); ("kind", `String kind) ] in
+  let source_artifact = "contract.direct-zkir-wire-program.json" in
+  let source_ref = (source_artifact, "instr-0001", "source-digest", "md5") in
+  let instruction_mapping =
+    `Assoc
+      [
+        ("line", `Int 8);
+        ("kind", `String "instruction");
+        ("sequence", `Int 1);
+        ("sourcePreviewLine", `Int 12);
+        ("instructionId", `String "instr-0001");
+        ("wireOpcode", `String "wire.return");
+        ("previewOpcode", `String "return");
+        ("encoderOpcode", `String "encode.return");
+        ("inputWireIds", `List [ `String "wire-0001" ]);
+        ("outputWireIds", `List [ `String "wire-0002" ]);
+        ( "sourceInstructionRef",
+          `Assoc
+            [
+              ("sourceArtifact", `String source_artifact);
+              ("sourceInstructionId", `String "instr-0001");
+              ("sourceInstructionDigest", `String "source-digest");
+              ("sourceInstructionDigestAlgorithm", `String "md5");
+            ] );
+        ("payloadSummary", `String "return wire-0002");
+        ("encoderPayloadDigest", `String "candidate-payload-digest");
+        ("encoderPayloadDigestAlgorithm", `String "md5");
+      ]
+  in
+  let candidate_line_mappings =
+    [
+      mapping 1 "header";
+      mapping 2 "header";
+      mapping 3 "header";
+      mapping 4 "header";
+      mapping 5 "source-raw-encoder";
+      mapping 6 "contract";
+      mapping 7 "circuit";
+      instruction_mapping;
+      mapping 9 "circuit-close";
+    ]
+  in
+  let module Raw_artifact = Cabol_midnight.Direct_zkir_raw_artifact in
+  let validation =
+    Raw_artifact.raw_artifact_validation_json_with_handoff_refs
+      ~require_wire_program_source_instruction_refs:true
+      ~wire_program_source_instruction_refs:[ source_ref ]
+      ~require_raw_encoder_payload_digests:true
+      ~raw_encoder_payload_digests:[ ("raw-encoder-payload-digest", "md5") ]
+      ~boundary_metadata_present:true ~raw_text_candidate_ready:true
+      ~candidate_digest:(Some digest) ~artifact_digest:(Some digest) ~text
+      ~candidate_map_present:true ~candidate_line_mappings
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "stale payload digests block raw artifact readiness"
+    {|"readyForDirectRawArtifact": false|} validation;
+  assert_contains "stale payload digests keep candidate payloads complete"
+    {|"directRawArtifactPayloadDigestsComplete": true|} validation;
+  assert_contains "stale payload digests keep raw encoder payloads complete"
+    {|"rawEncoderPayloadDigestsComplete": true|} validation;
+  assert_contains "stale payload digests keep source refs matched"
+    {|"sourceRawTextCandidateSourceInstructionRefsMatchWireProgram": true|}
+    validation;
+  assert_contains "stale payload digests count candidate payloads"
+    {|"directRawArtifactPayloadDigestCount": 1|} validation;
+  assert_contains "stale payload digests count raw encoder payloads"
+    {|"rawEncoderPayloadDigestCount": 1|} validation;
+  assert_contains "stale payload digests report raw encoder mismatch"
+    {|"sourceRawTextCandidatePayloadDigestsMatchRawEncoder": false|}
     validation
 
 let test_midnight_direct_comparison_requires_proof_keys_for_reference _ =
@@ -17972,6 +18079,8 @@ let suite =
          >:: test_midnight_direct_raw_artifact_requires_boundary_metadata;
          "direct zkir raw artifact rejects source ref wire mismatch"
          >:: test_midnight_direct_raw_artifact_rejects_source_ref_wire_mismatch;
+         "direct zkir raw artifact rejects payload digest mismatch"
+         >:: test_midnight_direct_raw_artifact_rejects_payload_digest_mismatch;
          "direct zkir comparison requires proof keys for reference"
          >:: test_midnight_direct_comparison_requires_proof_keys_for_reference;
          "direct zkir comparison compares direct artifact to text zkir"
