@@ -10463,6 +10463,7 @@ import CabolBlaster.Prepared
 import CabolBlaster.Obligations
 import CabolBlaster.Theorems
 import CabolBlaster.Diagnostics
+import CabolBlaster.Optimize
 |}
 
 let prepared_source_with_prep_fuel_with_profile
@@ -10589,6 +10590,58 @@ open PlutusCore.UPLC.Utils
 let lean_source ~program ~artifact_hex =
   lean_source_with_prep_fuel ~prep_fuel:10000 ~solver_timeout:10
     ~program ~artifact_hex
+
+let optimize_command_source ~program:_ applied_name theorem =
+  let obligation_name =
+    diagnostic_theorem_name theorem.theorem_name "obligation"
+  in
+  Printf.sprintf
+    {|-- Optimized Blaster shape for CABOL theorem `%s`.
+-- This command intentionally stops after Blaster's Lean optimization pass. It
+-- is for inspecting the symbolic theorem shape when the full solver-backed
+-- theorem does not close.
+#blaster (only-optimize: 1)
+  [ forall (ctx : ScriptContext),
+      %s (isSuccessful (%s.prop ctx)) ctx ]
+|}
+    theorem.theorem_name
+    obligation_name
+    applied_name
+
+let optimize_source_with_prep_fuel ~prep_fuel:_ ~program ~artifact_hex:_ =
+  validate_theorem_generation program;
+  let contract_id = program.identification.node.contract_id in
+  let applied_name = "applied_" ^ lower_lean_name contract_id in
+  let commands =
+    program.verification.node.blaster_theorems
+    |> List.map (fun theorem ->
+         optimize_command_source ~program applied_name theorem.node)
+    |> String.concat "\n"
+  in
+  Printf.sprintf
+    {|import Lean
+import Blaster
+import PlutusCore.Data
+import PlutusCore.UPLC.Utils
+import CardanoLedgerApi.V3
+import CabolBlaster.Prepared
+import CabolBlaster.Obligations
+
+open CardanoLedgerApi.V3
+open PlutusCore.Data (Data)
+open PlutusCore.Data (equalsData)
+open PlutusCore.UPLC.Utils
+
+-- Build this module when `CabolBlaster.Theorems` fails and the optimized
+-- Blaster proof shape is needed without requiring solver success.
+
+%s
+|}
+    commands
+
+let optimize_source ~program ~artifact_hex =
+  optimize_source_with_prep_fuel ~prep_fuel:10000 ~program
+    ~artifact_hex
 
 let diagnostics_source_with_prep_fuel ~prep_fuel:_ ~program ~artifact_hex:_ =
   validate_theorem_generation program;
@@ -10818,12 +10871,14 @@ let manifest_json_with_prep_fuel_with_profile
     "obligations": "CabolBlaster/Obligations.lean",
     "theorems": "CabolBlaster/Theorems.lean",
     "diagnostics": "CabolBlaster/Diagnostics.lean",
+    "optimize": "CabolBlaster/Optimize.lean",
     "buildTargets": [
       "CabolBlaster.Spec",
       "CabolBlaster.Prepared",
       "CabolBlaster.Obligations",
       "CabolBlaster.Theorems",
-      "CabolBlaster.Diagnostics"
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
     ],
     "prepFuel": %d,
     "solverTimeoutSeconds": %d
@@ -10986,6 +11041,7 @@ This directory was generated from in-source CABOL `VERIFICATION DIVISION`
 - `CabolBlaster/Obligations.lean`
 - `CabolBlaster/Theorems.lean`
 - `CabolBlaster/Diagnostics.lean`
+- `CabolBlaster/Optimize.lean`
 
 ## Commands
 
@@ -11013,6 +11069,7 @@ lake build CabolBlaster.Spec
 lake build CabolBlaster.Obligations
 lake build CabolBlaster.Theorems
 lake build CabolBlaster.Diagnostics
+lake build CabolBlaster.Optimize
 ```
 
 To build the package root that imports every generated module:
@@ -11119,6 +11176,10 @@ let generate_with_prep_fuel
     write_text_file
       (Filename.concat lean_dir "Diagnostics.lean")
       (diagnostics_source_with_prep_fuel ~program
+         ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
+    write_text_file
+      (Filename.concat lean_dir "Optimize.lean")
+      (optimize_source_with_prep_fuel ~program
          ~artifact_hex:("artifacts/" ^ cbor_name) ~prep_fuel);
     write_text_file
       (Filename.concat output_dir "manifest.json")

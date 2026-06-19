@@ -2503,11 +2503,17 @@ dependencies.
   gate for CTF defect theorems, while continuing to tune
   `BLASTER_CTF_PREP_FUEL`, `BLASTER_CTF_SOLVER_TIMEOUT`, and
   `BLASTER_LAKE_TIMEOUT_SECONDS` as Blaster preparation performance
-  improves. For lowerer/proof-shape triage, the driver also accepts
+  improves. Generated Blaster projects now also include
+  `CabolBlaster.Optimize`, a non-proof diagnostic module that runs
+  each theorem through Blaster's `only-optimize` pass so the prepared
+  proof shape can be inspected without requiring solver closure. For
+  lowerer/proof-shape triage, the driver also accepts
   `BLASTER_CTF_TARGETS` as a comma-separated Lake target override;
   for example, `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   checks generated source obligations without requiring the slower
-  prepared UPLC theorem target. `make test-blaster-ctf-obligations`
+  prepared UPLC theorem target, and
+  `BLASTER_CTF_TARGETS=CabolBlaster.Optimize` builds only the
+  optimization diagnostic target. `make test-blaster-ctf-obligations`
   is the named gate for that source-obligation subset; set
   `BLASTER_CTF_CASES=...` for focused runs and
   `BLASTER_CTF_WORKDIR=...` when warming or reusing a generated Lake
@@ -2590,6 +2596,13 @@ dependencies.
   with unsolved goals and `proofPreparation:
   phase=recursive-list-walker, recursiveUplc=True,
   recursiveListWalker=True`.
+  A 2026-06-19 regenerated CTF-02 Blaster project also built the new
+  `CabolBlaster.Optimize` target through the Nix-backed dependency
+  closure. The target completed successfully and reported Blaster's
+  expected `Undetermined` optimization diagnostic for
+  `EARLY-WINDOW-CAN-UNLOCK`; use it to inspect the prepared theorem
+  shape while treating `CabolBlaster.Theorems` as the authoritative
+  proof gate.
   A later 2026-06-19 generator cleanup made source-level Blaster
   predicates read typed `TxInfo` fields directly where possible:
   `TRANSACTION SIGNED BY ...` now applies the recursive

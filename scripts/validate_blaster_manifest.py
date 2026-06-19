@@ -219,6 +219,7 @@ def validate_build_metadata(manifest):
         "CabolBlaster.Obligations",
         "CabolBlaster.Theorems",
         "CabolBlaster.Diagnostics",
+        "CabolBlaster.Optimize",
     }
     missing_targets = expected_targets - set(build_targets)
     if missing_targets:

@@ -214,7 +214,8 @@ validate_all_manifest_json() {
       'lake build CabolBlaster.Spec' \
       'lake build CabolBlaster.Obligations' \
       'lake build CabolBlaster.Theorems' \
-      'lake build CabolBlaster.Diagnostics'
+      'lake build CabolBlaster.Diagnostics' \
+      'lake build CabolBlaster.Optimize'
     do
       if ! grep -qF -- "$expected" "$readme"; then
         echo -e "${RED}missing Blaster README text:${NC} $expected" >&2
@@ -304,6 +305,7 @@ prepared="$project/CabolBlaster/Prepared.lean"
 obligations="$project/CabolBlaster/Obligations.lean"
 theorems="$project/CabolBlaster/Theorems.lean"
 diagnostics="$project/CabolBlaster/Diagnostics.lean"
+optimize="$project/CabolBlaster/Optimize.lean"
 manifest="$project/manifest.json"
 
 "$CABOL" compile "$src" -o "$uplc" --blaster "$project" >/dev/null
@@ -320,6 +322,7 @@ for path in \
   "$obligations" \
   "$theorems" \
   "$diagnostics" \
+  "$optimize" \
   "$manifest"
 do
   if [ ! -s "$path" ]; then
@@ -333,7 +336,8 @@ for expected in \
   'import CabolBlaster.Prepared' \
   'import CabolBlaster.Obligations' \
   'import CabolBlaster.Theorems' \
-  'import CabolBlaster.Diagnostics'
+  'import CabolBlaster.Diagnostics' \
+  'import CabolBlaster.Optimize'
 do
   if ! grep -qF -- "$expected" "$project/CabolBlaster.lean"; then
     echo -e "${RED}missing CabolBlaster.lean text:${NC} $expected" >&2
@@ -459,10 +463,28 @@ do
 done
 
 for expected in \
+  'import Lean' \
+  'import Blaster' \
+  'import CabolBlaster.Prepared' \
+  'import CabolBlaster.Obligations' \
+  '-- Optimized Blaster shape for CABOL theorem `VESTING-SUCCESS-IMPLIES-UNLOCK-CONDITIONS`.' \
+  '#blaster (only-optimize: 1)' \
+  'cabolBlasterDiagnostic_vesting_success_implies_unlock_conditions_obligation' \
+  'isSuccessful (applied_blaster_theorem_test.prop ctx)'
+do
+  if ! grep -qF -- "$expected" "$optimize"; then
+    echo -e "${RED}missing Optimize.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$optimize" >&2
+    exit 1
+  fi
+done
+
+for expected in \
   '"root": "CabolBlaster.lean"' \
   '"singleCborHex": "artifacts/blaster_theorem_test.single-cbor.hex"' \
   '"toolchain": "leanprover/lean4:v4.24.0"' \
   '"diagnostics": "CabolBlaster/Diagnostics.lean"' \
+  '"optimize": "CabolBlaster/Optimize.lean"' \
   '"prepared": "CabolBlaster/Prepared.lean"' \
   '"obligations": "CabolBlaster/Obligations.lean"' \
   '"PlutusCoreBlaster": {' \
@@ -758,6 +780,7 @@ for expected in \
   '"CabolBlaster.Obligations"' \
   '"CabolBlaster.Theorems"' \
   '"CabolBlaster.Diagnostics"' \
+  '"CabolBlaster.Optimize"' \
   '"sourceTheorems": [' \
   '"forPurpose": "SPENDING"' \
   '"forPurposeSource": "explicit"' \

@@ -12872,6 +12872,27 @@ let test_generated_true_diagnostics_uses_context _ =
   assert_contains obligations
     "let _ := ctx; True"
 
+let test_generated_optimize_module _ =
+  let program = parse (base_contract accepts_from_predicates_theorem) in
+  let lean =
+    Cabol_blaster.Blaster_gen.optimize_source_with_prep_fuel
+      ~program
+      ~artifact_hex:"artifacts/blaster_accepts_from_predicates.single-cbor.hex"
+      ~prep_fuel:200
+  in
+  assert_contains lean "import Lean";
+  assert_contains lean "import Blaster";
+  assert_contains lean "import CabolBlaster.Prepared";
+  assert_contains lean "import CabolBlaster.Obligations";
+  assert_contains lean
+    "-- Optimized Blaster shape for CABOL theorem `UNLOCK-CONTEXT-IMPLIES-ACCEPTS`.";
+  assert_contains lean "#blaster (only-optimize: 1)";
+  assert_contains lean
+    "cabolBlasterDiagnostic_unlock_context_implies_accepts_obligation";
+  assert_contains lean
+    "isSuccessful (applied_blaster_theorem_test.prop ctx)";
+  assert_not_contains lean "/--"
+
 let test_generated_accepts_from_predicates_theorem _ =
   let program = parse (base_contract accepts_from_predicates_theorem) in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -15895,7 +15916,9 @@ let test_generated_root_module _ =
   assert_contains Cabol_blaster.Blaster_gen.root_source
     "import CabolBlaster.Theorems";
   assert_contains Cabol_blaster.Blaster_gen.root_source
-    "import CabolBlaster.Diagnostics"
+    "import CabolBlaster.Diagnostics";
+  assert_contains Cabol_blaster.Blaster_gen.root_source
+    "import CabolBlaster.Optimize"
 
 let test_generated_lakefile_pins_blaster_dependencies _ =
   let lakefile = Cabol_blaster.Blaster_gen.lakefile in
@@ -15941,12 +15964,14 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"preparedPhase": "nonrecursive"|};
   assert_contains manifest {|"obligations": "CabolBlaster/Obligations.lean"|};
   assert_contains manifest {|"diagnostics": "CabolBlaster/Diagnostics.lean"|};
+  assert_contains manifest {|"optimize": "CabolBlaster/Optimize.lean"|};
   assert_contains manifest {|"buildTargets": [|};
   assert_contains manifest {|"CabolBlaster.Spec"|};
   assert_contains manifest {|"CabolBlaster.Prepared"|};
   assert_contains manifest {|"CabolBlaster.Obligations"|};
   assert_contains manifest {|"CabolBlaster.Theorems"|};
   assert_contains manifest {|"CabolBlaster.Diagnostics"|};
+  assert_contains manifest {|"CabolBlaster.Optimize"|};
   assert_contains manifest {|"PlutusCoreBlaster": {|};
   assert_contains manifest
     {|"rev": "0cc9b4604afc33eb3df9c1d44faeeadf63044869"|};
@@ -16194,6 +16219,7 @@ let test_generated_readme_records_runbook _ =
   assert_contains readme "lake build CabolBlaster";
   assert_contains readme "lake build CabolBlaster.Obligations";
   assert_contains readme "lake build CabolBlaster.Diagnostics";
+  assert_contains readme "lake build CabolBlaster.Optimize";
   assert_contains readme "Default `#prep_uplc` fuel: `10000`";
   assert_contains readme "Default `blaster` solver timeout: `10` seconds";
   assert_contains readme
@@ -19866,6 +19892,7 @@ let suite =
     "generated_diagnostics_module" >:: test_generated_diagnostics_module;
     "generated_true_diagnostics_uses_context" >::
       test_generated_true_diagnostics_uses_context;
+    "generated_optimize_module" >:: test_generated_optimize_module;
     "generated_accepts_from_predicates_theorem" >::
       test_generated_accepts_from_predicates_theorem;
     "generated_lowercase_linkage_fields" >::

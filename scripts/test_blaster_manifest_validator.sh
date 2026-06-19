@@ -54,7 +54,8 @@ cat > "$valid_manifest" <<'JSON'
       "CabolBlaster.Prepared",
       "CabolBlaster.Obligations",
       "CabolBlaster.Theorems",
-      "CabolBlaster.Diagnostics"
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
     ]
   },
   "requirements": {
@@ -214,7 +215,7 @@ import sys
 source, target = sys.argv[1:3]
 with open(source, encoding="utf-8") as handle:
     manifest = json.load(handle)
-manifest["lean"]["buildTargets"].remove("CabolBlaster.Diagnostics")
+manifest["lean"]["buildTargets"].remove("CabolBlaster.Optimize")
 with open(target, "w", encoding="utf-8") as handle:
     json.dump(manifest, handle)
 PY

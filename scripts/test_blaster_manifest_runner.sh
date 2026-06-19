@@ -40,7 +40,8 @@ cat > "$project/manifest.json" <<'JSON'
       "CabolBlaster.Spec",
       "CabolBlaster.Obligations",
       "CabolBlaster.Theorems",
-      "CabolBlaster.Diagnostics"
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
     ]
   }
 }
@@ -51,6 +52,7 @@ assert_contains "$output" "DRY-RUN update: lake update"
 assert_contains "$output" "DRY-RUN build CabolBlaster.Spec: lake build CabolBlaster.Spec"
 assert_contains "$output" "DRY-RUN build CabolBlaster.Obligations: lake build CabolBlaster.Obligations"
 assert_contains "$output" "DRY-RUN build CabolBlaster.Theorems: lake build CabolBlaster.Theorems"
+assert_contains "$output" "DRY-RUN build CabolBlaster.Optimize: lake build CabolBlaster.Optimize"
 
 override_output=$("$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics)
 assert_contains "$override_output" "DRY-RUN update: lake update"
@@ -94,7 +96,7 @@ fi
 unknown_output=$(cat "$tmpdir/unknown.out")
 assert_contains "$unknown_output" "Blaster Lake target is not declared by manifest:"
 assert_contains "$unknown_output" "CabolBlaster.Unknown"
-assert_contains "$unknown_output" "allowed targets: CabolBlaster.Spec CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics CabolBlaster"
+assert_contains "$unknown_output" "allowed targets: CabolBlaster.Spec CabolBlaster.Obligations CabolBlaster.Theorems CabolBlaster.Diagnostics CabolBlaster.Optimize CabolBlaster"
 
 extra_output=$(BLASTER_ALLOW_EXTRA_TARGETS=1 "$RUNNER" --dry-run "$project" CabolBlaster.Unknown)
 assert_contains "$extra_output" "DRY-RUN build CabolBlaster.Unknown: lake build CabolBlaster.Unknown"
