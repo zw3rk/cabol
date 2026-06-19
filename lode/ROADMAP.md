@@ -2428,7 +2428,17 @@ dependencies.
   is the named gate for that source-obligation subset; set
   `BLASTER_CTF_CASES=...` for focused runs and
   `BLASTER_CTF_WORKDIR=...` when warming or reusing a generated Lake
-  project. The default target list remains the full strict proof gate.
+  project. `make test-blaster-ctf-nix` and
+  `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
+  gates when using the flake-built Lean dependency closure: they build
+  `.#blaster-lean-deps` and `.#blaster-lean-toolchain`, then pass
+  `BLASTER_NIX_DEPS` and the pinned `lake` path to the same CTF driver.
+  The default target list remains the full strict proof gate.
+  A 2026-06-19 focused run of
+  `BLASTER_CTF_CASES=ctf-02-vesting BLASTER_LAKE_TIMEOUT_SECONDS=300
+  make test-blaster-ctf-obligations-nix` realized the Nix dependency
+  closure, generated the CABOL Blaster project, and built both
+  `CabolBlaster.Spec` and `CabolBlaster.Obligations`.
   A 2026-06-15 focused run of `ctf-01-sell-nft` with the default
   strict target list reached `CabolBlaster.Spec` and then timed out
   while preparing/proving the UPLC path at a 240-second Lake timeout.
