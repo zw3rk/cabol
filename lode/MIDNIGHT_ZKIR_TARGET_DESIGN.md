@@ -17,117 +17,62 @@ source. Positive examples should be rewritten to the v1 forms in this
 document; the old spellings belong only in invalid-profile tests with
 explicit diagnostics.
 
-Review lock, 2026-06-20: the current design intentionally chooses one
-positive spelling per privacy-critical concept. `PERSISTENT-HASH` is a
-COBOL-85 intrinsic `FUNCTION`, not a `CALL`; a hash preimage is byte
-storage (`PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N`),
-not a field scalar by default; ledger disclosure preserves
-source-before-target order (`MOVE source TO target WITH DISCLOSURE`, or
-alias `DISCLOSE source TO target`); and overwide target-boundary values
-are local ZK circuit generation errors, classified more specifically as
-`input-adapter` or `proof-setup`, never silent truncations. These choices
-are semantic boundaries for the compiler, not house-style preferences.
-
-Author-facing shorthand:
-
-- pure deterministic circuit computation is `FUNCTION`;
-- host or witness interaction is explicit `CALL ... RETURNING`;
-- byte transport data is `OCTET-VECTOR` / `PIC X(N) USAGE IS
-  OCTET-VECTOR`;
-- backend scalar arithmetic is `ZK-FIELD-ELEMENT` /
-  `PIC 9(78) USAGE IS COMPUTATIONAL-X`;
-- ledger publication is `MOVE source TO target WITH DISCLOSURE`, with
-  `DISCLOSE source TO target` as the only disclosure alias;
-- overwide entry-point and witness values fail before circuit execution
-  as local ZK circuit generation errors.
-
-Read every example below using three categories:
-
-- **canonical source** is the spelling generated examples should use;
-- **accepted alias** is valid source that lowers to the same checked AST
-  node as the canonical spelling;
-- **invalid-profile fixture** is source used only to test diagnostics.
-  The compiler may suggest a fix-it for it, but must not silently accept
-  or normalize it as legacy compatibility.
-
-That distinction matters at the ZK boundary. `FUNCTION
-PERSISTENT-HASH(...)` and `CALL "PERSISTENT-HASH"` are not two spellings
-for one operation; byte-vector declarations and field-scalar declarations
-are not interchangeable storage optimizations; and a 100-byte caller
-value for `PIC X(64)` is not a 64-byte value plus warning metadata.
-
-The type decision is PIC-first, not backend-first. The front end keeps a
-canonical triple for every storage declaration: `(PIC shape, USAGE
-interpretation, semantic domain)`. Syntax sugar is allowed only when it
-fills in that triple without changing the domain:
-
-| Source spelling | Canonical PIC / USAGE | Domain | v1 note |
-| --- | --- | --- | --- |
-| `PIC X(N)` | `PIC X(N)` | ordinary fixed byte/text field | Legal, but not enough to mark a cryptographic byte vector. |
-| `PIC X(N) USAGE IS OCTET-VECTOR` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector | Use for hash preimages, digests, public keys, and Compact `Bytes<N>`. |
-| `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector | Convenience sugar only; never `PIC 9(78)`. |
-| `PIC 9(78) USAGE IS COMPUTATIONAL-X` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element | Use for backend field arithmetic values. |
-| `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element | Convenience sugar for the scalar row. |
-| `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element | Accepted usage alias on the exact field-sized numeric PIC. |
-
-The bulletin-board `SECRET-KEY` is a byte-vector hash preimage, so its
-positive v1 declaration is the byte-vector row, not the scalar row. A
-future source program may convert bytes to a field element only through
-an explicit conversion intrinsic with visible range checks; declaration
-sugar must not perform that conversion implicitly. The mixed spelling
-`OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` remains a diagnostic
-because it asks for byte transport and scalar arithmetic in the same
-declaration.
-
-For the exact review questions that prompted this pass, v1 answers are:
-
-| Question | CABOL v1 answer |
-| --- | --- |
-| Hash as `CALL` or intrinsic? | Use COBOL-85 intrinsic syntax: `MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY) TO DERIVED-KEY.` The string-named `CALL "PERSISTENT-HASH" ... RETURNING ...` form is a diagnostic fixture only. |
-| Secret key as bytes or scalar field? | The bulletin-board secret key is a byte-vector hash preimage: `OCTET-VECTOR LENGTH 32`, desugaring to `PIC X(32) USAGE IS OCTET-VECTOR`. Scalar field storage is separate: `ZK-FIELD-ELEMENT`, desugaring to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
-| Does `OCTET-VECTOR LENGTH 32` mean `PIC 9(78)`? | No. That would silently reinterpret bytes as a scalar. Any bytes-to-field operation must be an explicit future intrinsic with visible range-checking behavior. |
-| Disclosure verb order? | Canonical source is `MOVE source TO ledger-target WITH DISCLOSURE`; accepted alias is `DISCLOSE source TO ledger-target`. The reversed `DISCLOSE ledger-target FROM source` sketch is rejected. |
-| Overwide `PIC X(64)` boundary input? | Raise a local ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001`, with phase `input-adapter` for public entry arguments or `proof-setup` for witness/ledger snapshots. Do not truncate, do not run contract logic, and do not report it as an on-chain rejection. |
-| Current UPLC target name? | `CARDANO-UPLC-V3`, alongside `MIDNIGHT-ZKIR-V1`. `PLUTUS-UPLC-V3` is not an alias because UPLC already means Untyped Plutus Core; `CARDANO` names the host ledger and script-context semantics. |
-
-Example consistency rule: every positive Midnight example in this
-document must use the same v1 surface that the compiler is expected to
-accept. If an older sketch form appears, it must be fenced as
-`cobol-invalid`, described as a diagnostic fixture, or shown in a
-rejected-column table. In particular, positive snippets must not mix
-`CALL "PERSISTENT-HASH"` with `FUNCTION PERSISTENT-HASH(...)`, must not
-spell a bulletin-board byte preimage as scalar-field storage, must not
-write `DISCLOSE target FROM source`, and must not model a boundary-size
-failure as a successful truncating move.
-
 ## Normative Syntax Contract
 
-These decisions are normative for positive examples, compiler
-diagnostics, generated properties, golden fixtures, and fix-it
-rewrites. If an older exploratory sketch conflicts with this section,
-this section wins.
+This section is the single source of truth for the review decisions that
+settled the early bulletin-board syntax sketches. CABOL is unreleased, so
+these are v1 language choices rather than compatibility deprecations. If
+an older sketch conflicts with this table, the table wins.
 
-| Concern | CABOL v1 rule |
-| --- | --- |
-| required target | Every source must declare `COMPILER-TARGET`. The canonical spellings are `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`; there is no default target and no `PLUTUS-UPLC-V3` alias. |
-| deterministic Midnight hash | Use COBOL-85 intrinsic syntax: `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. It is a pure expression valid in `MOVE`, `IF`, `COMPUTE`, and property `EXPECT` clauses. `CALL "PERSISTENT-HASH" ... RETURNING ...` is an invalid-profile fixture, not an accepted alias. |
-| call taxonomy | New deterministic source-level operations that behave like expressions use `FUNCTION`. `CALL` remains for host/witness operations, plus the already-shipped deterministic `data-constr-*` accessor family. That Data accessor exception is compatibility surface, not a precedent for spelling `PERSISTENT-HASH` as a `CALL`. |
-| witness fetch | Use explicit host-call result syntax: `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY`. Do not use `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` as an implicit by-reference output in positive Midnight examples. |
-| byte-vector values | A hash preimage, digest, public key, or Compact `Bytes<N>` value is byte transport data: `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N`. Bare `PIC X(N)` is ordinary fixed-width byte/text storage. `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage and is not the bulletin-board secret-key type unless an explicit bytes-to-field conversion exists in source. |
-| type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`, never to `PIC 9(78)`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `USAGE IS ZK-FIELD-ELEMENT` is accepted only as a scalar-field usage alias on explicit `PIC 9(78)`. These forms are not interchangeable, and `OCTET-ECTOR` is a typo with a diagnostic suggestion, not a compatibility spelling. The tempting shortcut `OCTET-VECTOR LENGTH 32 => PIC 9(78)` is explicitly rejected because it changes a byte-vector value into a field scalar. The canonical compiler type is the pair `(PIC shape, USAGE interpretation)`, not a backend-looking scalar bucket. |
-| disclosure write | Use `MOVE source TO ledger-target WITH DISCLOSURE` as the house style. `DISCLOSE source TO ledger-target` is an accepted alias for the same checked disclosure move. `DISCLOSE ledger-target FROM source` is rejected; the compiler must not guess or swap operands at a privacy boundary. |
-| overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit generation error, normally `MIDNIGHT-SIZE-001`. Public entry arguments use phase `input-adapter`; witness returns and ledger snapshots use phase `proof-setup`. The adapter validates the supplied value as-is; it is not silently truncated, not converted into `REJECT-TRANSACTION`, not catchable by contract code, and not submitted as an on-chain transaction. |
+| Concern | Positive v1 source | Rejected or invalid-profile source |
+| --- | --- | --- |
+| required target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target, unknown target, or `PLUTUS-UPLC-V3` |
+| deterministic Midnight hash | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` anywhere an expression is valid | `CALL "PERSISTENT-HASH" ... RETURNING ...` or `CALL PERSISTENT-HASH ...` |
+| host / witness call | `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` | implicit-output `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` until by-reference host-call ABI semantics are specified |
+| byte-vector value | `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N` | treating `OCTET-VECTOR LENGTH N` as `PIC 9(78)` |
+| scalar field value | `PIC 9(78) USAGE IS COMPUTATIONAL-X`, `ZK-FIELD-ELEMENT`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT`, wrong-width numeric PICs, or byte-shaped PICs with scalar usage |
+| disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE`; accepted alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` |
+| fixed-width ZK boundary | overwide entry arguments, witnesses, or ledger snapshots are local diagnostics such as `MIDNIGHT-SIZE-001` | silent truncation, contract-level `REJECT-TRANSACTION`, or on-chain rejection for the same input-shape failure |
 
-The point of the stricter rule is semantic, not aesthetic: truncating or
-coercing a boundary value would make the generated proof attest to a
-different statement than the caller supplied.
+`CARDANO-UPLC-V3` is the current UPLC backend name. `PLUTUS-UPLC-V3` is
+not an alias: UPLC already names Untyped Plutus Core, while `CARDANO`
+names the host ledger and Plutus V3 script-context semantics.
 
-The canonical bulletin-board fragment is therefore:
+The type rule is PIC-first, not backend-first. The compiler keeps a
+canonical `(PIC shape, USAGE interpretation, semantic domain)` triple for
+every storage item. Sugar may fill in that triple, but it must not change
+the domain:
+
+| Source spelling | Canonical PIC / USAGE | Domain |
+| --- | --- | --- |
+| `PIC X(N)` | `PIC X(N)` | ordinary fixed byte/text field |
+| `PIC X(N) USAGE IS OCTET-VECTOR` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector |
+| `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector |
+| `PIC 9(78) USAGE IS COMPUTATIONAL-X` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element |
+| `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element |
+| `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element |
+
+The bulletin-board `SECRET-KEY` is a byte-vector hash preimage, so its
+positive declaration is:
 
 ```cobol
 05 SECRET-KEY OCTET-VECTOR LENGTH 32.
-05 DERIVED-KEY OCTET-VECTOR LENGTH 32.
+```
 
+or the explicit PIC form:
+
+```cobol
+05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR.
+```
+
+It is not `PIC 9(78) USAGE IS COMPUTATIONAL-X` unless the source program
+first performs an explicit, future bytes-to-field conversion with visible
+range-checking semantics. Likewise, the misspelling `OCTET-ECTOR` may get
+a diagnostic suggestion, but it is not a compatibility spelling.
+
+The canonical bulletin-board procedure fragment is:
+
+```cobol
 CALL "GET-LOCAL-WITNESS"
     RETURNING SECRET-KEY.
 
@@ -140,541 +85,54 @@ MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
 The matching invalid-profile fragment is:
 
 ```cobol-invalid
-      * Legal scalar storage in general, but invalid for this hash
-      * preimage unless source performs an explicit bytes-to-field
-      * conversion first.
-05 SECRET-KEY PIC 9(78) USAGE IS COMPUTATIONAL-X.
-
-      * Invalid-profile fixture: pure deterministic hash is a FUNCTION,
-      * not a host CALL.
 CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
     RETURNING DERIVED-KEY.
 
-      * Invalid-profile fixture until by-reference witness outputs are
-      * specified. Positive examples use RETURNING.
 CALL "GET-LOCAL-WITNESS" USING SECRET-KEY.
-
-      * Invalid-profile fixture: CABOL keeps source-before-target order.
-DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
-```
-
-The first declaration above is invalid only as a bulletin-board secret
-key, not as a scalar-field declaration in general. The issue is semantic:
-hash preimages are byte vectors; backend field elements are scalars.
-Property generators, ABI manifests, and direct-ZKIR handoff artifacts
-must preserve that distinction instead of choosing the most
-backend-looking storage bucket.
-
-Critical review outcome: these are not interchangeable style choices.
-`FUNCTION PERSISTENT-HASH(...)` is chosen because COBOL-85 intrinsic
-functions are expressions; using `CALL` would incorrectly classify a
-pure circuit operation as a host callback. PIC remains the canonical
-source type layer, but PIC-first does not mean every ZK-friendly value
-collapses to `PIC 9(78)`: `OCTET-VECTOR LENGTH N` is byte storage,
-while `ZK-FIELD-ELEMENT` is scalar-field storage. Disclosure keeps
-COBOL source-before-target order, and fixed-width boundary failures
-are proof-input failures before the contract procedure executes.
-
-Implementation-facing corollaries:
-
-- the parser must produce a distinct intrinsic-function expression for
-  `FUNCTION PERSISTENT-HASH(...)`; it must not accept
-  `CALL "PERSISTENT-HASH"` and silently rewrite it into that expression;
-- the existing deterministic `CALL "data-constr-*"` surface is a
-  special case inherited from the current Data accessor API. It should
-  be modeled explicitly rather than generalized into "all deterministic
-  primitives are CALLs";
-- the declaration model should retain both post-desugaring facts:
-  `PIC` shape and `USAGE` interpretation. Source sugar may fill those
-  facts in, but it must not collapse byte vectors and field scalars into
-  one backend-looking bucket;
-- `OCTET-VECTOR LENGTH N` is byte storage sugar only. If a future CABOL
-  program wants to interpret bytes as a field element, that conversion
-  must be a named intrinsic with range-checking behavior visible in
-  source; it must not be hidden inside a declaration spelling;
-- `MOVE source TO target WITH DISCLOSURE` and
-  `DISCLOSE source TO target` normalize to the same checked disclosure
-  move. `DISCLOSE target FROM source` is not a compatibility spelling;
-- external entry-point arguments and witness callback returns are
-  validated by the local Midnight adapter before procedure execution.
-  A width failure there is not represented as a truncating COBOL move,
-  a caught `REJECT-TRANSACTION`, or an on-chain verifier rejection.
-
-Phase-by-phase implementation contract:
-
-| Phase | Required behavior |
-| --- | --- |
-| parser | Accept `FUNCTION PERSISTENT-HASH(...)` as an intrinsic expression and reject `CALL "PERSISTENT-HASH"` under `MIDNIGHT-ZKIR-V1` with a fix-it diagnostic. |
-| witness-call validation | Accept explicit `RETURNING` witness results and reject implicit-output `USING` witness fetches until CABOL specifies by-reference host-call ABI semantics. |
-| declaration desugaring | Expand `OCTET-VECTOR LENGTH N` to `PIC X(N) USAGE IS OCTET-VECTOR`; expand `ZK-FIELD-ELEMENT` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`; never use one expansion to repair the other. |
-| privacy lowering | Normalize `MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target` to the same checked disclosure move; reject `DISCLOSE target FROM source` without swapping operands. |
-| ABI / adapter | Validate supplied linkage arguments, witness returns, and ledger snapshots against the original value and the canonical PIC/USAGE metadata before proof construction. |
-| diagnostics | Report overwide target-boundary values as local ZK circuit generation errors such as `MIDNIGHT-SIZE-001`, with phase `input-adapter` or `proof-setup`; do not report them as contract `REJECT-TRANSACTION` branches or on-chain rejections. |
-
-The compiler-facing normalization is deliberately small:
-
-```text
-FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
-  -> IntrinsicExpression(name = PERSISTENT-HASH, arguments = [...])
-
-CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY
-  -> HostWitnessCall(name = GET-LOCAL-WITNESS, returning = SECRET-KEY)
-
-MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE
-DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE
-  -> DisclosureMove(source = PASSING-MESSAGE, target = CURRENT-MESSAGE)
-
-05 SECRET-KEY OCTET-VECTOR LENGTH 32
-  -> PicShape = X(32), Usage = OCTET-VECTOR, Domain = bytes
-
-05 SECRET-SCALAR ZK-FIELD-ELEMENT
-  -> PicShape = 9(78), Usage = COMPUTATIONAL-X, Domain = field-scalar
-```
-
-There is no normalization rule for `CALL "PERSISTENT-HASH"`, no
-operand-swapping rule for `DISCLOSE target FROM source`, and no
-byte-vector-to-field coercion rule for `OCTET-VECTOR LENGTH N`.
-
-The reporting contract is equally strict. Local CABOL tooling may print
-verbose, COBOL-style reports, but every diagnostic must retain the
-machine-readable phase:
-
-| Phase | Contract meaning | Example |
-| --- | --- | --- |
-| `compile` | source is invalid before artifact generation | `CALL "PERSISTENT-HASH"` under `MIDNIGHT-ZKIR-V1` |
-| `input-adapter` | public scenario input does not match ABI metadata | caller supplies 100 bytes for `PIC X(64)` |
-| `proof-setup` | witness or ledger snapshot does not match ABI metadata | witness returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
-| `contract-reject` | CABOL procedure reached `REJECT-TRANSACTION CODE ...` | authorization hash mismatch |
-| `verifier-reject` | generated public proof/input fails verifier checks | malformed submitted proof artifact |
-
-The first three phases are local ZK circuit-input or proof-setup
-failures. They stop proof construction and cannot be caught with
-`REJECT-TRANSACTION`. A diagnostic report should include the stable
-code, source span, declaration name, canonical `PIC` shape, canonical
-`USAGE`, semantic domain, expected width or range, supplied width or
-kind, and whether the payload is redacted. It should not print private
-witness data unless a future local-only debug mode explicitly opts in.
-
-Review lock-in for implementers:
-
-- The `PERSISTENT-HASH` decision is a grammar decision: it is a
-  COBOL-85-style intrinsic `FUNCTION`, so properties and executable
-  statements share the same expression node. A parser fix-it may point
-  from `CALL "PERSISTENT-HASH"` to `FUNCTION PERSISTENT-HASH(...)`, but
-  accepting the `CALL` form would make a deterministic circuit operation
-  look like a host callback.
-- The PIC-first decision does not make every ZK-friendly type a
-  `PIC 9(78)` field scalar. `OCTET-VECTOR LENGTH 32` means exactly
-  32 bytes; `ZK-FIELD-ELEMENT` means a range-checked backend scalar.
-  Crossing those domains requires an explicit future conversion
-  intrinsic, not declaration sugar.
-- The disclosure decision preserves COBOL source-before-target order.
-  `MOVE source TO target WITH DISCLOSURE` is canonical, and
-  `DISCLOSE source TO target` is only an alias for that same checked
-  move. The reversed draft form is invalid even if the intended operands
-  look obvious from names.
-- The truncation decision is part of the proof statement. A 100-byte
-  scenario value for `PIC X(64)` is the value the user supplied, so the
-  local adapter must reject that value before proof construction instead
-  of proving a statement about its first 64 bytes.
-
-## Design Decisions From Review
-
-The current direction intentionally resolves several early sketch
-inconsistencies:
-
-- `COMPILER-TARGET` is required. There is no default target.
-- The canonical target names are `CARDANO-UPLC-V3` and
-  `MIDNIGHT-ZKIR-V1`.
-- `CARDANO-UPLC-V3` is the current UPLC backend name. Do not use
-  `PLUTUS-UPLC-V3`: UPLC already names Untyped Plutus Core, while
-  `CARDANO` names the host ledger and V3 script-context semantics.
-- Deterministic circuit operations such as `PERSISTENT-HASH` are
-  COBOL-85 style intrinsic `FUNCTION`s, not string-named `CALL`s. This
-  is a grammar decision, not just a style preference: a deterministic
-  circuit computation is an expression and may appear anywhere an
-  expression is valid, including `MOVE`, `COMPUTE`, `IF`, and property
-  `EXPECT` clauses.
-- PIC/USAGE remains the canonical type layer. Convenience forms such as
-  `OCTET-VECTOR LENGTH 32` and `ZK-FIELD-ELEMENT` are syntax sugar that
-  expands before type checking.
-- Read storage declarations as two separate facts: the `PIC` shape
-  defines the source-level representation, and `USAGE` defines the
-  backend interpretation. Sugar may fill in one or both facts, but it
-  must not erase that distinction.
-- The deliberately verbose PIC form remains first-class. Sugar is for
-  readability and generated examples, not a replacement for the
-  canonical storage model used by validation, lowering, properties, and
-  diagnostics.
-- Bare `PIC X(N)` remains ordinary fixed-width byte/text storage. Use
-  `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N` when the
-  value is a cryptographic byte vector, hash preimage, digest, public
-  key, or Compact byte-vector ABI value that the compiler, generator,
-  and shrinker must distinguish from generic text.
-- The sugar is type-preserving. It is a source shorthand for the
-  canonical CABOL storage class, not permission to reinterpret bytes as
-  scalars or scalars as bytes.
-- If a program needs to interpret bytes as a field element, that must be
-  an explicit conversion intrinsic with visible range-checking behavior,
-  not a declaration-time side effect of `OCTET-VECTOR` sugar.
-- `OCTET-VECTOR LENGTH 32` is a fixed byte vector. It must not desugar
-  to `PIC 9(78)` or otherwise become a field element by accident.
-  Misspellings such as `OCTET-ECTOR` should be parser errors with a
-  fuzzy suggestion, not additional compatibility spellings.
-- `ZK-FIELD-ELEMENT` is scalar-field sugar for
-  `PIC 9(78) USAGE IS COMPUTATIONAL-X`. As a `USAGE` spelling after an
-  explicit numeric `PIC`, it is an alias for `COMPUTATIONAL-X`; it is
-  not a byte-vector length declaration and it must not be combined with
-  `OCTET-VECTOR LENGTH N` in v1.
-- The canonical disclosure spelling is `MOVE source TO target WITH
-  DISCLOSURE`; `DISCLOSE source TO target` is an accepted alias.
-- The old sketch spelling `DISCLOSE target FROM source` is rejected.
-  CABOL should keep the ordinary COBOL source-before-target movement
-  order everywhere.
-- Classic COBOL silent truncation is not used at the ZK boundary.
-  Oversized literals, entry-point arguments, and witness values fail
-  with diagnostics before proof construction. For a Midnight entry
-  point, this is a local ZK circuit generation error in the
-  `input-adapter` phase, not an on-chain rejection and not a
-  contract-level `REJECT-TRANSACTION`.
-
-### Canonical v1 Spellings
-
-Positive examples, generated contracts, property expectations, and
-fix-it diagnostics should converge on the same spellings:
-
-- Pure deterministic circuit computations use COBOL-85 style intrinsic
-  functions. For the bulletin-board hash, the valid source form is
-  `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. The old
-  `CALL "PERSISTENT-HASH" ... RETURNING ...` sketch belongs only in
-  negative tests.
-- Byte preimages, digests, public keys, and message bytes use byte
-  storage: `PIC X(N) USAGE IS OCTET-VECTOR` or the exact sugar
-  `OCTET-VECTOR LENGTH N`.
-- Backend field scalars use scalar storage:
-  `PIC 9(78) USAGE IS COMPUTATIONAL-X`, `ZK-FIELD-ELEMENT`, or
-  `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT`.
-- `OCTET-VECTOR LENGTH N` and `ZK-FIELD-ELEMENT` are not two spellings
-  for the same domain. The former desugars to byte storage; the latter
-  desugars to scalar-field storage. A conversion between those domains
-  must be an explicit intrinsic if CABOL adds one later.
-- Ledger disclosure writes use source-before-target ordering:
-  `MOVE source TO target WITH DISCLOSURE` as the house style, or
-  `DISCLOSE source TO target` as the accepted alias. The reversed
-  `DISCLOSE target FROM source` form is invalid.
-- Property setup clauses may still use their own
-  `INITIAL ... FROM expression` syntax. That `FROM` belongs to the
-  property-testing DSL and accepts ordinary CABOL expressions such as
-  `FUNCTION PERSISTENT-HASH(...)`; it is not a disclosure statement and
-  does not make `DISCLOSE target FROM source` a valid executable form.
-- Fixed-width failures are checked failures. A 100-byte argument for
-  `PIC X(64)` fails locally during ZK circuit generation, in the
-  `input-adapter` phase, with a size diagnostic such as
-  `MIDNIGHT-SIZE-001`; the compiler and harness must not first truncate
-  it to 64 bytes and must not report it as an on-chain rejection.
-
-These rules are intentionally stricter than classic COBOL where a
-silent move truncation might be expected. At a ZK boundary, truncation
-changes the statement being proven, so the failure phase is part of the
-source semantics.
-
-Failure-phase vocabulary is therefore normative:
-
-- parser, validation, and static size failures are compile diagnostics;
-- malformed scenario inputs and bad witness shapes are local ZK circuit
-  generation errors;
-- `REJECT-TRANSACTION` is contract logic reached during circuit
-  execution;
-- on-chain verifier rejection is reserved for public proof or public
-  input verification failure after artifact generation.
-
-This is also the rule for compiler diagnostics and examples: do not use
-"rejection" as a catch-all for every failure. A 100-byte value supplied
-to a `PIC X(64)` entry-point argument is not a failed branch in
-`PROCEDURE DIVISION`; it is an invalid circuit input and must be reported
-before proof construction. Conversely, `REJECT-TRANSACTION CODE
-"BB-AUTH-001"` is contract behavior and may be asserted by properties as
-`EXPECT REJECTS CODE "BB-AUTH-001"`.
-Witness-tainted conditions may guard a literal `REJECT-TRANSACTION`;
-that is the intended assertion shape for checks such as "the local
-secret key hashes to the recorded author key." The rejection code and
-reason remain public diagnostics and must not be built from private
-data.
-
-Normative bulletin-board style:
-
-```cobol
-05 SECRET-KEY OCTET-VECTOR LENGTH 32.
-
-MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
-    TO DERIVED-KEY.
-
-MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
-```
-
-Equivalent explicit storage spelling for the secret-key declaration:
-
-```cobol
-05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR.
-```
-
-Plain `PIC X(32)` is still legal fixed-width storage, but it does not
-carry the cryptographic byte-vector intent needed by `PERSISTENT-HASH`
-arguments, public-key commitments, or property shrinkers. For those
-values, use `USAGE IS OCTET-VECTOR` or the `OCTET-VECTOR LENGTH N`
-sugar.
-
-Scalar field storage is a different declaration family. Either of these
-forms may be used for a scalar:
-
-```cobol
-05 SECRET-SCALAR PIC 9(78) USAGE IS COMPUTATIONAL-X.
-```
-
-```cobol
-05 SECRET-SCALAR ZK-FIELD-ELEMENT.
-```
-
-Those two scalar spellings are equivalent to each other. They are not
-equivalent to the byte-vector secret-key declaration above.
-
-The following draft forms are invalid v1 examples. They belong in
-negative tests only; they are not legacy aliases and must not appear in
-positive examples:
-
-```cobol-invalid
-CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY
-    RETURNING DERIVED-KEY.
 
 DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
 
 05 SECRET-KEY OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
 ```
 
-The type rule is the critical one: CABOL keeps PIC/USAGE canonical and
-allows precise sugar, but byte-vector sugar and field-scalar sugar
-expand to different canonical storage classes. `OCTET-VECTOR LENGTH N`
-means `PIC X(N) USAGE IS OCTET-VECTOR`; it never means
-`PIC 9(78) USAGE IS COMPUTATIONAL-X`.
+Those invalid forms are useful for parser, target, and fix-it tests. The
+compiler must not silently rewrite them and continue as if the source had
+used the positive v1 spelling.
 
-## Review Resolutions
+Failure-phase vocabulary is also normative:
 
-The design review resolved the draft inconsistencies as follows:
-
-| Draft question | CABOL v1 decision |
-| --- | --- |
-| `CALL "PERSISTENT-HASH" ... RETURNING DERIVED-KEY` vs `FUNCTION PERSISTENT-HASH(...)` | Use `FUNCTION PERSISTENT-HASH(...)` everywhere. It is a deterministic intrinsic in the COBOL-85 sense. `CALL` remains for witness callbacks and host/context operations. |
-| `PIC X(32)` vs `PIC 9(78) USAGE IS COMPUTATIONAL-X` for a secret key | Pick the type from the value semantics. The bulletin-board secret key is a hash preimage, so it is a cryptographic byte vector: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Bare `PIC X(32)` is ordinary fixed-width byte/text storage; it is not scalar storage. Use `PIC 9(78) USAGE IS COMPUTATIONAL-X` only for scalar-field arithmetic values. This is not cosmetic: it changes accepted inputs, generated values, shrinking, and exact-size checks. |
-| `OCTET-VECTOR LENGTH 32` as shorthand for `PIC 9(78)` | Reject this shorthand. `OCTET-VECTOR LENGTH 32` expands to `PIC X(32) USAGE IS OCTET-VECTOR`. Only `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
-| `OCTET-ECTOR LENGTH 32` | Treat as a spelling error. The parser may suggest `OCTET-VECTOR`, but must not silently accept another sugar name. |
-| `USAGE IS ZK-FIELD-ELEMENT` | Allow it only as scalar-field sugar equivalent to `USAGE IS COMPUTATIONAL-X` on a numeric field. Standalone `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
-| `OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` | Reserve/reject in v1. It attempts to declare both byte transport and scalar arithmetic without an explicit conversion. |
-| `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | Reject. Use `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` or alias `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE`. |
-| 100-byte input passed to `PIC X(64)` | Local ZK circuit generation error in the `input-adapter` phase, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, no contract-level `REJECT-TRANSACTION`, and no on-chain rejection. |
-
-Canonical rewrite of the original bulletin-board sketch:
-
-| Sketch form | Canonical v1 form | Reason |
+| Phase | Meaning | Example |
 | --- | --- | --- |
-| `CALL "PERSISTENT-HASH" USING DOMAIN-SEPARATOR SECRET-KEY RETURNING DERIVED-KEY` | `MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY) TO DERIVED-KEY` | COBOL-85 intrinsic functions give pure circuit computations expression syntax; `CALL` is reserved for host/context operations and witness callbacks. |
-| `05 SECRET-KEY PIC X(32)` | `05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR` or `05 SECRET-KEY OCTET-VECTOR LENGTH 32` | A hash preimage is byte-vector data with exact-width generation and shrinking rules, not generic display text and not a field scalar. |
-| `05 SECRET-KEY PIC 9(78) USAGE IS COMPUTATIONAL-X` | Use only for scalar-field values, or spell it as `05 SECRET-SCALAR ZK-FIELD-ELEMENT` | `COMPUTATIONAL-X`/`ZK-FIELD-ELEMENT` means backend scalar arithmetic. It is not the right storage class for the bulletin-board secret key unless the program explicitly converts bytes to a field element. |
-| `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` | CABOL keeps source-before-target movement order. The `DISCLOSE source TO target` alias is valid, but the reversed `FROM` form is not. |
-| Runtime 100-byte value for `PASSING-MESSAGE PIC X(64)` | `MIDNIGHT-SIZE-001` during local circuit-input/proof setup | The supplied value is invalid before the circuit executes. Truncating it would prove a different statement. |
+| `compile` | source is invalid before artifact generation | `CALL "PERSISTENT-HASH"` under `MIDNIGHT-ZKIR-V1` |
+| `input-adapter` | public scenario input does not match ABI metadata | caller supplies 100 bytes for `PASSING-MESSAGE PIC X(64)` |
+| `proof-setup` | witness value or ledger snapshot does not match ABI metadata | witness returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
+| `contract-reject` | CABOL procedure reached `REJECT-TRANSACTION CODE ...` | author hash mismatch |
+| `verifier-reject` | submitted public proof/input fails verifier checks | malformed public proof artifact |
 
-The practical rule for authors and generators is simple: positive
-Midnight examples get one canonical spelling per concept. Use
-`FUNCTION PERSISTENT-HASH(...)` for pure hash computation, `MOVE source
-TO target WITH DISCLOSURE` for public ledger writes, and byte-vector
-storage for byte preimages and public commitments. Keep the accepted
-`DISCLOSE source TO target` alias for compatibility tests and examples
-where the disclosure operation itself is the subject, but do not mix it
-into ordinary examples as a second house style.
+A 100-byte value supplied for `PIC X(64)` is the value the caller
+supplied. The local adapter must reject that original value before proof
+construction; it must not prove a statement about the first 64 bytes. The
+diagnostic should include a stable code, source span, declaration name,
+canonical `PIC` / `USAGE`, semantic domain, expected width or range,
+supplied width or kind, failure phase, and redaction status. Private
+witness payloads stay redacted unless a future local-only debug mode opts
+in.
 
-These rows are normative for examples in this document: if an old form
-appears later, it must be in a rejected-example block or an invalid-test
-case. Positive Midnight examples should use `FUNCTION
-PERSISTENT-HASH(...)`, byte-vector declarations for hash preimages, and
-`MOVE ... WITH DISCLOSURE` for ledger writes.
+Implementation artifacts must preserve the same distinctions:
 
-Critical review note: keeping PIC/USAGE canonical does not mean every
-ZK-friendly spelling collapses to the same `PIC 9(78)` field
-representation. `OCTET-VECTOR LENGTH N` is byte storage and expands to
-`PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` is scalar storage
-and expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. A compiler, oracle,
-or shrinker that treats those as interchangeable would be accepting a
-different program than the author wrote.
-
-### Compiler Acceptance Checklist
-
-The early bulletin-board sketch intentionally mixed several possible
-spellings. The v1 compiler should treat those as resolved language
-decisions, not as aliases to be normalized opportunistically.
-This checklist is normative for parser work, compiler diagnostics,
-examples, property generators, shrinkers, and replay fixtures: a source
-form listed as rejected below may appear only in an invalid-profile test
-whose expected result is the corresponding diagnostic.
-
-Accepted positive source:
-
-- `MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY) TO
-  DERIVED-KEY.`
-- `EXPECT ... EQUAL TO FUNCTION PERSISTENT-HASH(...)`.
-- `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY.`
-- `05 SECRET-KEY OCTET-VECTOR LENGTH 32.`
-- `05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR.`
-- `05 SECRET-SCALAR PIC 9(78) USAGE IS COMPUTATIONAL-X.`
-- `05 SECRET-SCALAR ZK-FIELD-ELEMENT.`
-- `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.`
-- `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE.`
-
-Rejected positive source:
-
-- `CALL "PERSISTENT-HASH" USING ... RETURNING ...`.
-- `CALL PERSISTENT-HASH USING ... RETURNING ...`.
-- `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` as an implicit output
-  parameter. CABOL may add an explicit by-reference host-call ABI later,
-  but v1 witness fetch examples should use `RETURNING` so the data flow
-  is visible to the privacy taint checker.
-- `OCTET-VECTOR LENGTH N` desugared to `PIC 9(78)`.
-- `OCTET-ECTOR LENGTH N`.
-- `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT`.
-- `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE`.
-- any overwide boundary value silently truncated into a fixed-width
-  entry-point, witness, or disclosed ledger field.
-
-This checklist deliberately separates byte-vector secrets from field
-scalars. A 32-byte secret key used as a hash preimage is byte transport
-data and should be declared as `OCTET-VECTOR LENGTH 32` or
-`PIC X(32) USAGE IS OCTET-VECTOR`. A backend scalar used for arithmetic
-is field data and should be declared as `ZK-FIELD-ELEMENT` or
-`PIC 9(78) USAGE IS COMPUTATIONAL-X`. If a program needs to cross that
-boundary, it needs an explicit conversion intrinsic with visible range
-and failure behavior.
-
-For fixed-width inputs, the compiler and generated local adapter must
-validate the value that was actually supplied. A 100-byte
-`PASSING-MESSAGE` passed to a `PIC X(64)` linkage field raises a local
-ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001` in the
-`input-adapter` phase; it is not truncated to 64 bytes, not run through
-`PROCEDURE DIVISION`, not represented as `REJECT-TRANSACTION`, and not
-submitted as a transaction that can fail on chain.
-
-The rejected expansion is therefore written as an invalid rule, not as
-an alternate lowering:
-
-```text
-INVALID: do not map OCTET-VECTOR LENGTH N to PIC 9(78) USAGE IS COMPUTATIONAL-X.
-```
-
-That would reinterpret a fixed-length byte string as a scalar. If a
-program needs that conversion later, it must use an explicit conversion
-intrinsic whose range checks and failure behavior are visible in source.
-
-Conformance checks from this review:
-
-- `MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY) TO
-  DERIVED-KEY` is valid procedure syntax.
-- `EXPECT ... EQUAL TO FUNCTION PERSISTENT-HASH(...)` is valid property
-  syntax because `FUNCTION PERSISTENT-HASH(...)` is an ordinary
-  COBOL-85-style expression, not because properties have a separate hash
-  assertion form.
-- `CALL "PERSISTENT-HASH" ... RETURNING ...` and bare
-  `CALL PERSISTENT-HASH ... RETURNING ...` are invalid under
-  `MIDNIGHT-ZKIR-V1`.
-- `MOVE source TO ledger-field WITH DISCLOSURE` and `DISCLOSE source TO
-  ledger-field` are the only positive disclosure forms in v1.
-- `DISCLOSE ledger-field FROM source` is invalid and should appear only
-  in negative tests.
-- An overwide fixed-width input is a local ZK circuit generation error,
-  specifically `input-adapter` for entry arguments and `proof-setup` for
-  witness or ledger setup. It must not be represented as a truncating
-  move and must not be reported as an on-chain rejection.
-
-Each accepted/rejected pair above needs a regression fixture at the
-compiler boundary, not only a property-generator check:
-
-| Fixture | Boundary being tested |
-| --- | --- |
-| valid `FUNCTION PERSISTENT-HASH(...)` in `MOVE`, `IF`, and `EXPECT` | parser expression grammar and deterministic intrinsic lowering |
-| invalid `CALL "PERSISTENT-HASH" ... RETURNING ...` | target diagnostic and fix-it without silent recovery |
-| valid `OCTET-VECTOR LENGTH N` and `ZK-FIELD-ELEMENT` declarations | declaration desugaring preserves byte-vector and scalar-field domains |
-| invalid `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` and `OCTET-ECTOR LENGTH N` | type/parse diagnostics distinguish semantic conflict from typo recovery |
-| valid `MOVE source TO target WITH DISCLOSURE` plus alias `DISCLOSE source TO target` | privacy lowering preserves source-before-target order |
-| invalid `DISCLOSE target FROM source` | privacy boundary diagnostics do not guess or swap operands |
-| overwide linkage or witness value | local ZK circuit generation reports `MIDNIGHT-SIZE-001` with phase `input-adapter` or `proof-setup` before proof construction and before any on-chain submission |
-
-Implementation consequence: examples, generators, and diagnostics should
-not carry both draft spellings forward as if they were alternatives.
-The compiler may accept multiple positive surface forms only when they
-normalize to the same unambiguous AST node. For v1, that means
-`MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target`
-normalize to a checked disclosure move. It does not mean
-`CALL "PERSISTENT-HASH"` normalizes to `FUNCTION PERSISTENT-HASH(...)`,
-and it does not mean `DISCLOSE target FROM source` is a tolerated
-legacy spelling. Those older forms are negative-test inputs with
-actionable fix-it diagnostics.
-
-The same boundary applies to type sugar. Desugaring is a source
-canonicalization step, not a semantic coercion step. `OCTET-VECTOR
-LENGTH N` canonicalizes to `PIC X(N) USAGE IS OCTET-VECTOR`;
-`ZK-FIELD-ELEMENT` canonicalizes to `PIC 9(78) USAGE IS
-COMPUTATIONAL-X`. No compiler pass, generator, or shrinker may repair a
-type mismatch by changing a byte vector into a scalar field element
-unless the source contains an explicit conversion intrinsic with defined
-range-checking behavior.
-
-Conformance diagnostics should also distinguish typo recovery from
-language compatibility. `OCTET-ECTOR LENGTH 32` may receive a fuzzy
-suggestion for `OCTET-VECTOR LENGTH 32`, but accepting the misspelling
-would create a hidden third spelling for byte vectors. Likewise, a
-compiler diagnostic may say that `CALL "PERSISTENT-HASH"` should be
-rewritten as `FUNCTION PERSISTENT-HASH(...)`, but the compiler should
-not silently rewrite it and proceed under `MIDNIGHT-ZKIR-V1`.
-
-Because CABOL is unreleased, these are intentional v1 breaking choices,
-not deprecation warnings. The parser, validator, property generator, and
-artifact emitters should not preserve `PLUTUS-UPLC-V3`, old
-`CALL "PERSISTENT-HASH"` hashing, `DISCLOSE target FROM source`,
-byte-vector-to-field declaration coercion, or truncating ZK-boundary
-moves as compatibility modes. Those forms are useful as invalid-profile
-fixtures only when the expected diagnostic is part of the test.
-
-### Implementation Artifacts To Keep In Sync
-
-The syntax decisions above must be visible in the compiler artifacts,
-not just accepted by the parser:
-
-- the AST should distinguish intrinsic `FUNCTION PERSISTENT-HASH(...)`
-  expressions from host `CALL` statements. Lowering may then route the
-  former to deterministic circuit operations and the latter through
-  witness / host-call plumbing;
-- declaration metadata should preserve source spelling, canonical `PIC`
-  shape, canonical `USAGE`, semantic domain, and exact-width policy.
-  For example, `OCTET-VECTOR LENGTH 32` should lower to
-  `PIC X(32) USAGE IS OCTET-VECTOR` with an exact 32-byte policy, while
-  `ZK-FIELD-ELEMENT` should lower to
-  `PIC 9(78) USAGE IS COMPUTATIONAL-X` with scalar-field range checks;
-- the ABI manifest should expose those same facts so entry-point
-  adapters and witness callback adapters can reject bad values before
-  proof construction;
-- disclosure lowering should record the normalized source and target of
-  the checked disclosure move. Accepted spellings may share one IR node,
-  but the rejected `DISCLOSE target FROM source` form must not produce an
-  IR node by swapping operands;
-- source maps and diagnostics should report the original supplied source
-  form. A fix-it may suggest `FUNCTION PERSISTENT-HASH(...)` or `MOVE ...
-  WITH DISCLOSURE`, but the compiler should not silently compile the
-  repaired program;
-- property replay and direct-ZKIR plans should consume the canonical
-  artifact metadata rather than inferring byte/scalar domains from names
-  such as `SECRET-KEY` or from backend-sized representations.
-
-This is the guardrail against two easy mistakes: treating a pure hash as
-an effectful host call, and treating a 32-byte vector as equivalent to a
-field scalar because both fit naturally in a ZK backend. CABOL source
-must keep those distinctions explicit until an intentional conversion
-intrinsic is added.
+- the AST separates intrinsic `FUNCTION PERSISTENT-HASH(...)` expressions
+  from host `CALL` statements;
+- declaration metadata carries source spelling, canonical `PIC`, canonical
+  `USAGE`, semantic domain, and exact-width policy;
+- ABI manifests expose that metadata so input adapters and witness
+  adapters reject bad values before proof construction;
+- disclosure lowering records `DisclosureMove(source, target)` and never
+  repairs `DISCLOSE target FROM source` by swapping operands;
+- source maps and diagnostics point at the supplied source form while
+  offering fix-its such as `FUNCTION PERSISTENT-HASH(...)` or
+  `MOVE source TO target WITH DISCLOSURE`;
+- property replay and direct-ZKIR plans consume canonical metadata rather
+  than inferring byte/scalar domains from names or backend-sized encodings.
 
 ## Target Names
 

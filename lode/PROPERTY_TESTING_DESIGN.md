@@ -52,233 +52,50 @@ change generated UPLC, Compact, ZKIR, keys, or on-chain semantics.
 The property framework must use the same source language as the normal
 compiler. It does not get alternate spellings for deterministic hashes,
 disclosure, or ZK-oriented storage types.
-This is a conformance requirement, not merely a pretty-printing
-preference: the typed generator, source printer, shrinker, replay
-harness, and oracle all need to preserve the same syntactic category,
-storage domain, and failure phase that the compiler would see from
-hand-written CABOL.
+This is a conformance requirement, not a pretty-printer preference. The
+typed generator, shrinker, replay harness, and oracle must preserve the
+same syntactic category, storage domain, and failure phase that the real
+compiler sees from hand-written CABOL.
 
 `MIDNIGHT_ZKIR_TARGET_DESIGN.md` is the source of truth for Midnight
-syntax. This document consumes that contract rather than inventing a
-property-only dialect. In particular:
-
-- canonical generated hash expressions use `FUNCTION
-  PERSISTENT-HASH(...)`;
-- `CALL "PERSISTENT-HASH" ... RETURNING ...` is only an
-  invalid-profile fixture for diagnostics;
-- `OCTET-VECTOR LENGTH N` is byte-vector sugar for
-  `PIC X(N) USAGE IS OCTET-VECTOR`, not a shorthand for
-  `PIC 9(78)`;
-- `ZK-FIELD-ELEMENT` is scalar-field sugar for
-  `PIC 9(78) USAGE IS COMPUTATIONAL-X`;
-- canonical generated disclosure uses `MOVE source TO target WITH
-  DISCLOSURE`, with `DISCLOSE source TO target` as an accepted alias;
-- `DISCLOSE target FROM source` is only an invalid-profile fixture;
-- overwide entry-point and witness values remain local ZK circuit
-  generation failures such as `MIDNIGHT-SIZE-001`, specifically
-  `input-adapter` for entry arguments and `proof-setup` for witness
-  values. Property assertions for these cases carry the phase explicitly,
-  for example:
-  `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`.
-  They are never shrinker truncations and never `EXPECT REJECTS` cases.
-
-The reviewed Midnight forms are therefore part of the generator model,
-not late pretty-printer choices. Generators must carry whether a value is
-a byte vector, scalar field element, ordinary text field, witness value,
-or target-boundary input before choosing syntax. That is what prevents a
-failing replay from changing `FUNCTION PERSISTENT-HASH(...)` into a
-host `CALL`, printing an `OCTET-VECTOR LENGTH 32` secret as
-`PIC 9(78) USAGE IS COMPUTATIONAL-X`, swapping disclosure operands, or
-shrinking an overwide boundary value into a silently accepted prefix.
-
-The generator stores the same canonical triple as the compiler:
-post-desugaring `PIC` shape, `USAGE` interpretation, and semantic
-domain. `GENERATE SK AS OCTET-VECTOR LENGTH 32` records
-`PIC X(32) USAGE IS OCTET-VECTOR` in the byte-vector domain.
-`GENERATE F AS ZK-FIELD-ELEMENT` records
-`PIC 9(78) USAGE IS COMPUTATIONAL-X` in the scalar-field domain.
-Shrinking may reduce values inside one domain; it must not repair a
-failing case by moving it to the other domain or by dropping the
-source-level spelling that triggered the diagnostic.
-
-The generator also needs to distinguish the three CABOL call categories
-instead of flattening them into one string-named form. New pure
-expression-like operations such as `PERSISTENT-HASH` are generated as
-`FUNCTION` expressions. Host or witness effects such as
-`GET-LOCAL-WITNESS` are generated as `CALL`s with explicit `RETURNING`
-targets. The existing deterministic `data-constr-*` accessor calls are a
-compatibility exception in the current language surface; generators may
-emit them only as that named family, and must not use them as precedent
-for rewriting pure intrinsics into host-style `CALL`s.
-
-The property framework therefore inherits the Midnight syntax lock:
+syntax. Property generators consume that contract instead of inventing a
+property-only dialect:
 
 | Generated concept | Positive generated form | Invalid-profile form |
 | --- | --- | --- |
-| compiler target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target or non-canonical aliases such as `PLUTUS-UPLC-V3` expect a target diagnostic |
-| deterministic hash | `FUNCTION PERSISTENT-HASH(...)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` expects an intrinsic/target diagnostic |
-| witness fetch | `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` | `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` expects a witness-call ABI diagnostic until by-reference host-call outputs are specified |
-| byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | mapping the value to `PIC 9(78) USAGE IS COMPUTATIONAL-X` is a generator bug unless the test is explicitly invalid |
-| field scalar | `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X` | combining it with `OCTET-VECTOR LENGTH N` expects a type diagnostic until explicit bytes-to-field conversion exists |
-| disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` expects a syntax/target diagnostic |
-| overwide boundary value | positive profiles generate values that satisfy the declared boundary width | preserve the original overwide adapter/witness value and expect `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"` or `PHASE "proof-setup"` as appropriate |
+| compiler target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target or aliases such as `PLUTUS-UPLC-V3` |
+| deterministic hash | `FUNCTION PERSISTENT-HASH(...)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` |
+| witness fetch | `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` | `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` until by-reference host-call outputs are specified |
+| byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | replaying the same value as `PIC 9(78) USAGE IS COMPUTATIONAL-X` |
+| field scalar | `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | combining scalar usage with `OCTET-VECTOR LENGTH N` |
+| disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` |
+| overwide boundary value | positive profiles generate values that satisfy the boundary width | preserve the original overwide value and expect `EXPECT INPUT-ERROR ... PHASE "input-adapter"` or `PHASE "proof-setup"` |
 
-This is also the replay contract for minimized failures. A property
-counterexample must not be "simplified" by crossing one of these
-boundaries: `FUNCTION PERSISTENT-HASH(...)` must not become a host
-`CALL`, `OCTET-VECTOR LENGTH 32` must not become `PIC 9(78) USAGE IS
-COMPUTATIONAL-X`, `DISCLOSE target FROM source` must not be rewritten
-by swapping operands into valid source, and a 65-byte failing
-`PIC X(64)` scenario input must not be shortened to its accepted 64-byte
-prefix. Those edits would change the failure being tested.
+The generator must carry this as typed intent, not as text patched in at
+the end. At minimum, each generated value records:
 
-The generator should carry this as typed intent, not just as text to
-print at the end. A generated value first chooses its semantic domain
-and failure phase, then prints source:
+- source spelling, so replay can preserve `OCTET-VECTOR LENGTH N` or an
+  intentionally invalid `CALL "PERSISTENT-HASH"` fixture;
+- canonical post-desugaring `PIC` shape;
+- canonical post-desugaring `USAGE` interpretation;
+- semantic domain such as ordinary byte/text field, cryptographic byte
+  vector, scalar field element, integer, boolean, or Data;
+- boundary phase, distinguishing source/local values from entry-point
+  inputs, witness returns, and ledger snapshots;
+- expected failure class for negative profiles.
 
-```text
-byte hash preimage  -> OCTET-VECTOR LENGTH 32
-field scalar        -> ZK-FIELD-ELEMENT
-pure hash result    -> FUNCTION PERSISTENT-HASH(...)
-ledger disclosure   -> MOVE source TO target WITH DISCLOSURE
-boundary size error -> EXPECT INPUT-ERROR ... PHASE ..., not EXPECT REJECTS
-```
+That model prevents the review bugs from returning: a pure hash
+expression must not become a host `CALL`, an `OCTET-VECTOR LENGTH 32`
+secret must not shrink or replay as a `PIC 9(78)` field scalar, a
+rejected `DISCLOSE target FROM source` fixture must not be repaired by
+swapping operands, and an overwide `PIC X(64)` scenario input must not be
+truncated to its accepted prefix.
 
-The following are not alternate pretty-printer choices. They are either
-invalid-profile fixtures or generator bugs:
-
-```text
-CALL "PERSISTENT-HASH" ... RETURNING ...
-CALL "GET-LOCAL-WITNESS" USING SECRET-KEY
-OCTET-VECTOR LENGTH 32 => PIC 9(78) USAGE IS COMPUTATIONAL-X
-DISCLOSE target FROM source
-truncate a 100-byte PIC X(64) scenario input to 64 bytes
-```
-
-Property examples follow the same labeling rule as the target design:
-the positive profile prints accepted CABOL only, while the invalid
-profile preserves rejected spellings exactly to test diagnostics. A
-counterexample replay should therefore make the failure class obvious
-from the source: hash fixtures still contain `CALL "PERSISTENT-HASH"`,
-disclosure-direction fixtures still contain `DISCLOSE target FROM
-source`, and width fixtures still feed an overwide scenario value to the
-entry-point adapter instead of compiling a truncating assignment.
-
-The generator model should make those review decisions explicit before
-anything is pretty-printed. At minimum, each generated value needs:
-
-- a source spelling, so replay can preserve `OCTET-VECTOR LENGTH N`
-  rather than printing a misleading scalar form;
-- a canonical `PIC` shape after desugaring;
-- a canonical `USAGE` interpretation after desugaring;
-- a semantic domain such as ordinary text bytes, cryptographic byte
-  vector, backend field scalar, integer, boolean, or Data;
-- a boundary phase, distinguishing source expressions and local
-  variables from external entry-point inputs and witness returns.
-- an expected failure class for negative profiles, so a syntax
-  diagnostic, local `input-adapter` / `proof-setup` diagnostic, contract
-  `REJECT-TRANSACTION`, and on-chain verifier failure are not collapsed
-  into a generic "rejected" result.
-
-That model is what prevents the two main bugs from this review: rewriting
-a pure hash expression into a host `CALL`, and shrinking or replaying a
-byte-vector counterexample as a field scalar.
-The second bug includes the superficially attractive shorthand
-`OCTET-VECTOR LENGTH 32 => PIC 9(78)`: property generators must treat
-that as a byte/scalar domain error, not as a compact backend
-representation choice.
-The third review constraint is failure phase: a value that is too wide
-for an entry-point or witness boundary is not a generated contract state
-that can be rejected by `PROCEDURE DIVISION`. It is invalid scenario
-input, so properties must assert phase-qualified `EXPECT INPUT-ERROR` and
-shrink only to the shortest still-invalid boundary value.
-
-The property runner should treat the reviewed syntax decisions as part
-of the generated semantic model, not as final pretty-printer choices.
-That means a generator first chooses the domain and failure phase, then
-prints CABOL:
-
-| Model decision | Positive property source | Invalid-profile or bug case |
-| --- | --- | --- |
-| pure deterministic hash expression | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` only when expecting the intrinsic diagnostic |
-| byte-vector hash preimage | `GENERATE SK AS OCTET-VECTOR LENGTH 32` | a replay that prints the same value as `PIC 9(78) USAGE IS COMPUTATIONAL-X` is a generator/shrinker bug |
-| scalar-field value | `GENERATE F AS ZK-FIELD-ELEMENT` | mixing `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` expects a type diagnostic |
-| ledger disclosure behavior | contract body uses `MOVE source TO target WITH DISCLOSURE` or `DISCLOSE source TO target` | `DISCLOSE target FROM source` only when preserving the rejected syntax case |
-| overwide boundary input | positive profile does not generate it | `RUN ENTRY-POINT ... USING` preserves the original overwide value and expects `EXPECT INPUT-ERROR ... PHASE "input-adapter"`, not `EXPECT REJECTS` |
-
-In particular, the 100-byte message for a `PIC X(64)` entry argument is
-a scenario input to the local adapter. It must not be printed as a
-successful contract `MOVE`, shortened to 64 bytes by the shrinker, or
-reclassified as `EXPECT REJECTS`.
-It also must not be routed through property setup as if
-`INITIAL ... FROM` or `WITNESS ... FROM` were disclosure syntax. Those
-`FROM` clauses belong to the property-scenario DSL; executable ledger
-writes still use `MOVE source TO target WITH DISCLOSURE` or
+Property setup clauses may still use their own
+`INITIAL ... FROM expression` and `WITNESS ... FROM expression` syntax.
+Those `FROM` clauses belong to the property-scenario DSL; executable
+ledger writes still use `MOVE source TO target WITH DISCLOSURE` or
 `DISCLOSE source TO target`.
-
-Valid generated Midnight sources use these forms:
-
-- `FUNCTION PERSISTENT-HASH(...)` anywhere an expression is valid,
-  including `EXPECT` clauses;
-- `MOVE source TO target WITH DISCLOSURE` for the ordinary positive
-  disclosure style, with `DISCLOSE source TO target` only as the
-  accepted alias;
-- `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` for
-  byte-vector hash preimages, digests, public keys, and message bytes;
-- `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or
-  `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` for backend scalar-field
-  values.
-
-Invalid-profile generators may deliberately emit the old draft forms
-`CALL "PERSISTENT-HASH" ... RETURNING ...`, `DISCLOSE target FROM
-source`, `OCTET-ECTOR LENGTH N`, or mixed byte-vector/scalar
-declarations, but only when the expected result is a parser,
-validation, or target diagnostic. Shrinkers must preserve that failure
-category instead of "repairing" the source into a positive example.
-
-Fixed-width target-boundary failures have the same rule. An overwide
-entry-point argument or witness value under `MIDNIGHT-ZKIR-V1` is a
-local ZK circuit generation error, reported more specifically as a
-circuit-input or proof-setup diagnostic, not a contract rejection. The
-generator must keep the overwide value intact until the adapter
-classifies it, and the minimized failing case should shrink only to the
-shortest still-overwide value.
-
-The property model should therefore store generated values independently
-from CABOL storage declarations and remember whether the value is a
-source value or an external scenario value. A property generator value
-such as `PIC X(100)` may be intentionally fed to an entry point whose
-linkage field is `PIC X(64)` only in an input-negative property; that is
-a scenario-shape test, not a valid `MOVE` inside the contract. The
-harness must pass the original 100-byte payload to the entry-point
-adapter and expect phase-qualified `EXPECT INPUT-ERROR`, not truncate it,
-not synthesize `MOVE ... TO PASSING-MESSAGE`, and not reinterpret the
-failure as `EXPECT REJECTS`.
-
-Review conformance invariants:
-
-- executable code and property expectations share the same intrinsic
-  expression grammar: `FUNCTION PERSISTENT-HASH(...)`;
-- deterministic hash generation must not use `CALL "PERSISTENT-HASH"`
-  except in invalid-profile fixtures;
-- positive disclosure sources preserve source-before-target order:
-  `MOVE source TO target WITH DISCLOSURE` or
-  `DISCLOSE source TO target`;
-- byte-vector generators and field-scalar generators are distinct
-  domains, even when backend artifacts may encode both compactly;
-- shrinkers preserve failure phase. They may shrink a 100-byte
-  `PIC X(64)` input to 65 bytes, but never to the accepted 64-byte
-  prefix.
-
-These invariants should become first-class property checks, not only
-documentation:
-
-| Invariant | Property failure to catch |
-| --- | --- |
-| deterministic hashes stay intrinsic expressions | a generator or shrinker rewrites `FUNCTION PERSISTENT-HASH(...)` into `CALL "PERSISTENT-HASH"` or requires witness callback plumbing for a pure hash |
-| byte vectors and field scalars stay separate | a generated `OCTET-VECTOR LENGTH N` value is replayed or shrunk as `PIC 9(78) USAGE IS COMPUTATIONAL-X` without an explicit bytes-to-field conversion |
-| disclosure preserves source-before-target order | a rejected `DISCLOSE target FROM source` fixture is repaired by swapping operands instead of preserving the expected syntax/target diagnostic |
-| overwide boundary values stay overwide | a 100-byte `PIC X(64)` scenario input is truncated to 64 bytes, turned into a successful `MOVE`, or reported as `EXPECT REJECTS` instead of phase-qualified `EXPECT INPUT-ERROR` |
 
 Initial regression properties should name these decisions directly:
 
