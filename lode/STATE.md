@@ -132,7 +132,9 @@ read model when they reference materialized `OCCURS` tables. The
 deterministic Data-destructuring CALL family
 (`CALL "data-constr-tag"` and `CALL "data-constr-field-*"` with
 `RETURNING`, and literal non-negative field indexes for the field forms)
-also lowers as active-guarded local assignments. Exact-width
+also lowers as active-guarded local assignments, and its data operands
+may read materialized local `OCCURS` tables through the same active-aware
+finite selection. Exact-width
 `STRING ... DELIMITED BY SIZE ... INTO local-field` bodies lower as
 active-guarded local byte assignments when the target already has a
 current local value for inactive iterations. Fixed-width runtime

@@ -979,7 +979,8 @@ Required IR concepts:
   read-modify-write inserts and materialized local `OCCURS` source
   reads, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
-  literal field indexes, exact-width `STRING ... DELIMITED BY SIZE`
+  literal field indexes, including materialized local `OCCURS` data
+  operands, exact-width `STRING ... DELIMITED BY SIZE`
   local byte assignments with current local fallback values, fixed-byte
   `INSPECT TALLYING` local counter assignments with current local
   fallback values, fixed-byte `INSPECT REPLACING` local byte
@@ -1010,7 +1011,8 @@ Required IR concepts:
   `MAP-OF ... TO INTEGER` read-modify-write inserts and materialized
   local `OCCURS` source reads, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
-  `RETURNING` targets and literal field indexes, exact-width
+  `RETURNING` targets and literal field indexes, including materialized
+  local `OCCURS` data operands, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
   local fallback values, fixed-byte `INSPECT TALLYING` local counter
   assignments with current local fallback values, fixed-byte
@@ -1117,7 +1119,8 @@ The IR validation pass must reject:
   reads, local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE` reads from
   materialized local `OCCURS` tables, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
-  `RETURNING` targets and literal field indexes, exact-width
+  `RETURNING` targets and literal field indexes, including materialized
+  local `OCCURS` data operands, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
   local fallback values, fixed-byte `INSPECT TALLYING` local counter
   assignments with current local fallback values, fixed-byte
@@ -1428,7 +1431,8 @@ Backend tests:
   materialized local `OCCURS` source reads, lower
   deterministic Data-destructuring `CALL "data-constr-*"` assignments
   with `RETURNING` targets and literal field indexes through active
-  guards, lower exact-width `STRING ... DELIMITED BY SIZE` local byte
+  guards, including materialized local `OCCURS` data operands, lower
+  exact-width `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
   lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE`, disclosed
@@ -1456,7 +1460,8 @@ Backend tests:
   `OCCURS` source reads, lower deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes through active guards,
-  lower exact-width `STRING ... DELIMITED BY SIZE` local byte
+  including materialized local `OCCURS` data operands, lower exact-width
+  `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
   lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE`, disclosed

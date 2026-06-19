@@ -206,7 +206,8 @@ The first generated subset should be deliberately small:
   read-modify-write inserts and materialized local `OCCURS` source
   reads, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
-  literal field indexes, exact-width
+  literal field indexes, including materialized local `OCCURS` data
+  operands, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
   a current local fallback value, fixed-width runtime
   `STRING DELIMITED BY operand` local byte assignments whose finite
@@ -246,7 +247,8 @@ The first generated subset should be deliberately small:
   `MAP-OF ... TO INTEGER` read-modify-write inserts and materialized
   local `OCCURS` source reads, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
-  `RETURNING` targets and literal field indexes, exact-width
+  `RETURNING` targets and literal field indexes, including materialized
+  local `OCCURS` data operands, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
   a current local fallback value, fixed-width runtime
   `STRING DELIMITED BY operand` local byte assignments whose finite
@@ -507,7 +509,8 @@ Invalid generators should deliberately produce:
   source reads from materialized local `OCCURS` tables, deterministic
   Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
-  literal field indexes, exact-width
+  literal field indexes, including materialized local `OCCURS` data
+  operands, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
   local fallback values, fixed-byte `INSPECT TALLYING` local counter
   assignments with current local fallback values, fixed-byte
@@ -527,7 +530,8 @@ Invalid generators should deliberately produce:
   source reads from materialized local `OCCURS` tables, deterministic
   Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
-  literal field indexes, exact-width
+  literal field indexes, including materialized local `OCCURS` data
+  operands, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
   local fallback values, fixed-byte `INSPECT TALLYING` local counter
   assignments with current local fallback values, fixed-byte
@@ -559,7 +563,8 @@ Invalid generators should deliberately produce:
   represented as a finite materialized value set;
 - malformed direct Data-destructuring calls under `MIDNIGHT-ZKIR-V1`,
   including missing `RETURNING`, wrong arity, dynamic field indexes, and
-  negative field indexes;
+  negative field indexes, or `OCCURS` data operands whose values cannot
+  be represented as a finite materialized value set;
 - witness-tainted values moved to ledger state without disclosure;
 - witness-tainted `IF` or `EVALUATE` conditions that guard ledger writes;
 - `DISPLAY` of witness-tainted values;

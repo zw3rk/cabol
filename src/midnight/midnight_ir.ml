@@ -3119,9 +3119,35 @@ let lower_dynamic_loop_display _loop_diagnostic env declarations loc active op =
 let lower_dynamic_loop_data_constr_call loop_diagnostic env declarations loc active
     target using_params returning =
   let source = OpFunctionCall (target, using_params) in
+  let guarded_params =
+    using_params
+    |> List.map
+         (dynamic_loop_guarded_operand_expression env declarations loc active)
+  in
+  let source_expr =
+    expression
+      (Cabol_common.Ast_pp.show_operand source)
+      (compact_of_function_call declarations target using_params
+         (List.map
+            (fun param -> param.dynamic_operand_expr.compact)
+            guarded_params))
+  in
+  let source_guards =
+    List.concat_map
+      (fun param -> param.dynamic_operand_guards)
+      guarded_params
+  in
+  let source_private =
+    List.exists
+      (fun param -> param.dynamic_operand_private)
+      guarded_params
+  in
   let diagnostics =
     List.concat_map (validate_operand_intrinsics loc) using_params
     @ List.concat_map (validate_operand_maps declarations loc) using_params
+    @ List.concat_map
+        (fun param -> param.dynamic_operand_diags)
+        guarded_params
     @ data_constr_call_diagnostics loc target using_params returning
     @
     match returning with
@@ -3135,8 +3161,14 @@ let lower_dynamic_loop_data_constr_call loop_diagnostic env declarations loc act
   in
   match returning with
   | Some returning when diagnostics = [] ->
-      dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
-        (OpIdentifier returning) (expression_of_operand declarations source)
+      (if source_private then
+        mark_dynamic_loop_private_assignment env
+          (decl_of_operand declarations (OpIdentifier returning)));
+      let assign_stmts, assign_diags =
+        dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
+          (OpIdentifier returning) source_expr
+      in
+      (source_guards @ assign_stmts, assign_diags)
   | _ -> ([], diagnostics)
 
 let dynamic_loop_string_piece loop_diagnostic env declarations loc

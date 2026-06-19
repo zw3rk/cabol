@@ -7262,6 +7262,61 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-DATA-CONSTR-CALL.
   assert_contains "dynamic data-constr CALL disclosure uses final binding"
     "out_value = disclose(field_tag__512);" compact
 
+let test_midnight_perform_varying_dynamic_data_constr_call_occurs_read_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-DATA-CONSTR-CALL-OCCURS-READ.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 DATUMS USAGE DATA OCCURS 3 TIMES.
+01 FIELD-TAG PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        CALL "data-constr-tag" USING DATUMS(POS)
+            RETURNING FIELD-TAG
+    END-PERFORM.
+    MOVE FIELD-TAG TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-DATA-CONSTR-CALL-OCCURS-READ.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_data_constr_call_occurs_read.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool
+    "dynamic PERFORM VARYING data-constr CALL OCCURS read should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic data-constr CALL OCCURS range guard is active-aware"
+    "__perform_active_1 && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic data-constr CALL OCCURS read uses finite conditional"
+    "pos == 2 ? 0" compact;
+  assert_contains "dynamic data-constr CALL OCCURS argument is guarded"
+    "data_constr_tag((pos == 1 ? 0" compact;
+  assert_not_contains "dynamic data-constr CALL OCCURS avoids raw array access"
+    "datums[" compact
+
 let test_midnight_perform_varying_dynamic_data_constr_call_bad_index_is_diagnostic
     _ =
   let source =
@@ -10761,6 +10816,8 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_display_witness_is_diagnostic;
          "perform varying dynamic data constr call lowers"
          >:: test_midnight_perform_varying_dynamic_data_constr_call_lowers;
+         "perform varying dynamic data constr call occurs read lowers"
+         >:: test_midnight_perform_varying_dynamic_data_constr_call_occurs_read_lowers;
          "perform varying dynamic data constr bad index is diagnostic"
          >:: test_midnight_perform_varying_dynamic_data_constr_call_bad_index_is_diagnostic;
          "perform varying dynamic string lowers"
