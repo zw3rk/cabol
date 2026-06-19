@@ -56,6 +56,21 @@ preference: the typed generator, source printer, shrinker, replay
 harness, and oracle all need to preserve the same syntactic category and
 failure phase that the compiler would see from hand-written CABOL.
 
+The property framework therefore inherits the Midnight syntax lock:
+
+| Generated concept | Positive generated form | Invalid-profile form |
+| --- | --- | --- |
+| deterministic hash | `FUNCTION PERSISTENT-HASH(...)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` expects an intrinsic/target diagnostic |
+| byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | mapping the value to `PIC 9(78) USAGE IS COMPUTATIONAL-X` is a generator bug unless the test is explicitly invalid |
+| field scalar | `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X` | combining it with `OCTET-VECTOR LENGTH N` expects a type diagnostic until explicit bytes-to-field conversion exists |
+| disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` expects a syntax/target diagnostic |
+| overwide boundary value | not generated in positive profiles | preserve the original overwide value and expect `EXPECT INPUT-ERROR`, normally `MIDNIGHT-SIZE-001` |
+
+In particular, the 100-byte message for a `PIC X(64)` entry argument is
+a scenario input to the local adapter. It must not be printed as a
+successful contract `MOVE`, shortened to 64 bytes by the shrinker, or
+reclassified as `EXPECT REJECTS`.
+
 Valid generated Midnight sources use these forms:
 
 - `FUNCTION PERSISTENT-HASH(...)` anywhere an expression is valid,

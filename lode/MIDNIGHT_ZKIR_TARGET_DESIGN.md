@@ -11,6 +11,23 @@ state for the backend. Some pieces are already implemented; `STATE.md`
 is authoritative for the exact subset accepted by the current parser and
 lowerer.
 
+## Review Syntax Lock
+
+These decisions are normative for positive examples, compiler
+diagnostics, generated properties, and golden fixtures:
+
+| Concern | CABOL v1 rule |
+| --- | --- |
+| deterministic Midnight hash | Use COBOL-85 intrinsic syntax: `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. Do not use `CALL "PERSISTENT-HASH" ... RETURNING ...` outside negative tests. |
+| byte-vector secret key | A hash preimage is byte transport data: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Bare `PIC X(32)` is ordinary fixed-width byte/text storage; `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage. |
+| type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. They are not interchangeable, and `OCTET-ECTOR` is just a typo. |
+| disclosure write | Use `MOVE source TO ledger-target WITH DISCLOSURE` as the house style. `DISCLOSE source TO ledger-target` is an accepted alias. `DISCLOSE ledger-target FROM source` is rejected. |
+| overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. It is not silently truncated, not converted into `REJECT-TRANSACTION`, and not submitted as an on-chain transaction. |
+
+The point of the stricter rule is semantic, not aesthetic: truncating or
+coercing a boundary value would make the generated proof attest to a
+different statement than the caller supplied.
+
 ## Design Decisions From Review
 
 The current direction intentionally resolves several early sketch
