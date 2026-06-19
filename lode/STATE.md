@@ -1077,7 +1077,17 @@ ignoring missing proof keys. Pure direct-eligible circuits use
 `contract/index.js`, `contract/index.d.ts`, and
 `contract/index.js.map`. The content digest pins the exact
 Compact-managed reference bytes available for comparison/replay while
-`rawZkirEmitted` remains `false`. Its states are
+`rawZkirEmitted` remains `false`. Comparison rows now also identify the
+comparison surface with `comparisonKind`, `directArtifactKind`,
+`managedReferenceKind`, `requiredForProof`,
+`byteComparisonAvailable`, and `runtimeComparisonAvailable`. When both
+an experimental direct raw artifact and a Compact-managed text `.zkir`
+reference are available for a proof-reference row, CABOL records
+`directRawArtifactDigestForComparison`,
+`managedTextZkirDigestForComparison`, and
+`directRawArtifactMatchesManagedTextZkir`; pure runtime rows report
+runtime comparison availability without claiming byte equality against
+JavaScript runtime output. Its states are
 `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,

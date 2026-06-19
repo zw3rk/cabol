@@ -763,6 +763,12 @@ Every failing property should print enough information to reproduce it:
   `directRawPreviewSidecar`, `directRawPreviewMapSidecar`,
   `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`,
   `directRawTextCandidateSidecar`,
+  `comparisonKind`, `directArtifactKind`, `managedReferenceKind`,
+  `requiredForProof`, `byteComparisonAvailable`,
+  `runtimeComparisonAvailable`,
+  `directRawArtifactDigestForComparison`,
+  `managedTextZkirDigestForComparison`, and
+  `directRawArtifactMatchesManagedTextZkir`,
   top-level `rawPreviewFiles`, top-level `rawPreviewMapFiles`,
   top-level `rawPreviewProgramFiles`, top-level `rawEncoderFiles`,
   top-level `rawTextCandidateFiles`, `rawPreviewReady`,

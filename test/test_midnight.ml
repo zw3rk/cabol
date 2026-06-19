@@ -804,6 +804,14 @@ let test_midnight_artifacts_are_written _ =
     {|"status": "no-direct-eligible-circuits"|} direct_comparison;
   assert_contains "direct comparison skips ineligible bulletin circuits"
     {|"comparisonState": "skipped-ineligible"|} direct_comparison;
+  assert_contains "direct comparison marks skipped comparison kind"
+    {|"comparisonKind": "skipped-ineligible"|} direct_comparison;
+  assert_contains "direct comparison records skipped proof reference kind"
+    {|"managedReferenceKind": "proof-zkir"|} direct_comparison;
+  assert_contains "direct comparison records skipped proof requirement"
+    {|"requiredForProof": true|} direct_comparison;
+  assert_contains "direct comparison blocks skipped byte comparison"
+    {|"byteComparisonAvailable": false|} direct_comparison;
   assert_contains "direct comparison records blocked plan availability"
     {|"blockedPlanAvailable": true|} direct_comparison;
   assert_contains "direct comparison carries skipped circuit boundary"
@@ -4297,6 +4305,60 @@ let test_midnight_direct_comparison_requires_proof_keys_for_reference _ =
   assert_contains_content_digest "proof reference records prover digest"
     "fake-key\n" with_keys
 
+let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
+  let program = parse_pure_hash_commitment () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let root = make_temp_dir "cabol_midnight_direct_byte_comparison" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:out_dir program
+  |> ignore;
+  let direct_artifact_path =
+    Filename.concat out_dir "direct-zkir/raw-artifact/commit.zkir.experimental"
+  in
+  let direct_artifact_text = read_file direct_artifact_path in
+  Unix.mkdir (Filename.concat out_dir "zkir") 0o755;
+  Unix.mkdir (Filename.concat out_dir "keys") 0o755;
+  write_text_file (Filename.concat out_dir "zkir/commit.zkir")
+    direct_artifact_text;
+  write_text_file (Filename.concat out_dir "zkir/commit.bzkir")
+    "fake-binary-zkir\n";
+  write_text_file (Filename.concat out_dir "keys/commit.prover")
+    "fake-prover-key\n";
+  write_text_file (Filename.concat out_dir "keys/commit.verifier")
+    "fake-verifier-key\n";
+  let comparison =
+    Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
+      ~proof_circuits:[ "commit" ] ir
+  in
+  assert_contains "comparison reaches proof byte comparison state"
+    {|"status": "ready-for-byte-comparison"|} comparison;
+  assert_contains "comparison records per-circuit byte state"
+    {|"comparisonState": "ready-for-byte-comparison"|} comparison;
+  assert_contains "comparison records proof comparison kind"
+    {|"comparisonKind": "proof-zkir-byte-reference"|} comparison;
+  assert_contains "comparison records proof reference kind"
+    {|"managedReferenceKind": "proof-zkir"|} comparison;
+  assert_contains "comparison records proof requirement"
+    {|"requiredForProof": true|} comparison;
+  assert_contains "comparison records byte availability"
+    {|"byteComparisonAvailable": true|} comparison;
+  assert_contains "comparison does not call proof comparison runtime"
+    {|"runtimeComparisonAvailable": false|} comparison;
+  assert_contains "comparison records direct artifact kind"
+    {|"directArtifactKind": "experimental-direct-raw-zkir"|} comparison;
+  assert_contains "comparison records managed text digest"
+    {|"managedTextZkirDigestForComparison": "|} comparison;
+  assert_contains "comparison records direct artifact digest"
+    {|"directRawArtifactDigestForComparison": "|} comparison;
+  assert_contains "comparison reports matching text ZKIR digest"
+    {|"directRawArtifactMatchesManagedTextZkir": true|} comparison;
+  assert_contains_content_digest
+    "comparison pins direct artifact and managed zkir digest"
+    direct_artifact_text comparison
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -4594,8 +4656,16 @@ exit 0
     {|"comparisonState": "ready-for-runtime-comparison"|} direct_comparison;
   assert_contains "direct comparison records pure runtime reference kind"
     {|"referenceKind": "pure-runtime"|} direct_comparison;
+  assert_contains "direct comparison records pure comparison kind"
+    {|"comparisonKind": "pure-runtime-reference"|} direct_comparison;
+  assert_contains "direct comparison records managed runtime kind"
+    {|"managedReferenceKind": "pure-runtime"|} direct_comparison;
   assert_contains "direct comparison records available runtime reference"
     {|"available": true|} direct_comparison;
+  assert_contains "direct comparison marks runtime comparison available"
+    {|"runtimeComparisonAvailable": true|} direct_comparison;
+  assert_contains "direct comparison does not mark byte comparison available"
+    {|"byteComparisonAvailable": false|} direct_comparison;
   assert_contains "direct comparison records compiler metadata path"
     {|"path": "compiler/contract-info.json"|} direct_comparison;
   assert_contains "direct comparison records contract runtime path"
@@ -16463,6 +16533,8 @@ let suite =
          >:: test_midnight_direct_raw_artifact_rejects_malformed_instruction_mappings;
          "direct zkir comparison requires proof keys for reference"
          >:: test_midnight_direct_comparison_requires_proof_keys_for_reference;
+         "direct zkir comparison compares direct artifact to text zkir"
+         >:: test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

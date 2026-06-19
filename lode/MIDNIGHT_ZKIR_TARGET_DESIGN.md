@@ -2300,10 +2300,18 @@ sidecar integrity fields (`rawPreviewExpectedDigest`,
 `rawArtifactSidecarDigest`, `rawArtifactSidecarMatchesDigest`,
 `rawArtifactMapExpectedDigest`, `rawArtifactMapSidecarDigest`,
 `rawArtifactMapSidecarMatchesDigest`, and
-`directSidecarsMatchDigests`). Backend output should report true matches
-after the preview, preview map, preview program, raw-encoder,
-candidate, candidate map, raw-artifact, and raw-artifact map sidecars
-are written.
+`directSidecarsMatchDigests`). Per-circuit rows also identify the
+comparison surface (`comparisonKind`, `directArtifactKind`,
+`managedReferenceKind`, `requiredForProof`,
+`byteComparisonAvailable`, and `runtimeComparisonAvailable`). When a
+proof-reference row has both a direct raw artifact sidecar and a
+Compact-managed text `.zkir` reference, it records
+`directRawArtifactDigestForComparison`,
+`managedTextZkirDigestForComparison`, and
+`directRawArtifactMatchesManagedTextZkir`. Backend output should report
+true direct-sidecar matches after the preview, preview map, preview
+program, raw-encoder, candidate, candidate map, raw-artifact, and
+raw-artifact map sidecars are written.
 LSP-style in-memory previews may report `present: false` and false
 matches because they do not write sidecars to disk; those rows stop at
 `blocked-by-direct-sidecar-integrity` rather than advancing to managed
@@ -2332,6 +2340,14 @@ runtime exposure. The digest fields let property replay, direct-emitter
 experiments, and CI compare the exact managed reference bytes that were
 available when the CABOL plan/draft was produced; they do not make the
 current `rawZkirEmitted: false` artifact an official ZKIR emitter.
+For pure runtime rows, `runtimeComparisonAvailable` means the direct
+experimental artifact family and the Compact-managed runtime references
+are both present and internally digest-checked; it is not a byte equality
+claim because the managed artifact is JavaScript runtime output rather
+than text ZKIR. For proof-reference rows, `byteComparisonAvailable`
+means CABOL can compare the experimental direct raw artifact bytes
+against the managed text `.zkir` bytes and report
+`directRawArtifactMatchesManagedTextZkir`.
 Its top-level status is `no-direct-eligible-circuits`,
 `waiting-for-managed-runtime-reference`,
 `waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,

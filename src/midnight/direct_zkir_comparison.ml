@@ -274,6 +274,19 @@ let opt_assoc_string name = function
 
 let json_or_null = function Some value -> `String value | None -> `Null
 
+let bool_json_or_null = function Some value -> `Bool value | None -> `Null
+
+let assoc_obj name json =
+  match assoc name json with Some (`Assoc _ as value) -> Some value | _ -> None
+
+let reference_kind json =
+  Option.value (assoc_string "referenceKind" json) ~default:"unknown"
+
+let nested_content_digest object_name json =
+  match assoc_obj object_name json with
+  | Some obj -> assoc_string "contentDigest" obj
+  | None -> None
+
 let sidecar_matches_digest ~digest_field artifact sidecar =
   match
     ( opt_assoc_string digest_field artifact,
@@ -470,12 +483,50 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     List.exists (String.equal compact_name) proof_circuits
   in
   let reference_available = reference_available managed_reference in
+  let direct_artifact_ready_for_comparison =
+    raw_artifact_ready && direct_sidecars_match_digests
+  in
+  let byte_comparison_available =
+    required_for_proof && direct_artifact_ready_for_comparison
+    && reference_available
+  in
+  let runtime_comparison_available =
+    (not required_for_proof)
+    && direct_artifact_ready_for_comparison && reference_available
+  in
+  let managed_text_zkir_digest =
+    if required_for_proof then
+      nested_content_digest "zkir" managed_reference
+    else None
+  in
+  let direct_raw_artifact_matches_managed_text_zkir =
+    match (raw_artifact_sidecar_digest, managed_text_zkir_digest) with
+    | Some direct_digest, Some managed_digest when byte_comparison_available ->
+        Some (String.equal direct_digest managed_digest)
+    | _ -> None
+  in
   `Assoc
     ([
        ( "sourceName",
          Option.value (assoc "sourceName" circuit) ~default:`Null );
        ("compactName", `String compact_name);
        ("eligible", `Bool true);
+       ( "comparisonKind",
+         `String
+           (if required_for_proof then "proof-zkir-byte-reference"
+            else "pure-runtime-reference") );
+       ( "directArtifactKind",
+         `String "experimental-direct-raw-zkir" );
+       ("managedReferenceKind", `String (reference_kind managed_reference));
+       ("requiredForProof", `Bool required_for_proof);
+       ("byteComparisonAvailable", `Bool byte_comparison_available);
+       ("runtimeComparisonAvailable", `Bool runtime_comparison_available);
+       ( "managedTextZkirDigestForComparison",
+         json_or_null managed_text_zkir_digest );
+       ( "directRawArtifactDigestForComparison",
+         json_or_null raw_artifact_sidecar_digest );
+       ( "directRawArtifactMatchesManagedTextZkir",
+         bool_json_or_null direct_raw_artifact_matches_managed_text_zkir );
        ("draftReady", `Bool draft_ready);
        ("wireProgramReady", `Bool wire_program_ready);
        ("rawPreviewReady", `Bool raw_preview_ready);
@@ -559,11 +610,15 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     @ opt_json_field "directRawArtifactMapSidecar"
         raw_artifact_map_sidecar)
 
-let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup ~wire_skipped_lookup
-    ~encoder_skipped_lookup ~raw_preview_skipped_lookup ~raw_encoder_skipped_lookup
-    ~raw_text_candidate_skipped_lookup ~raw_artifact_skipped_lookup skipped =
+let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
+    ~wire_skipped_lookup ~encoder_skipped_lookup ~raw_preview_skipped_lookup
+    ~raw_encoder_skipped_lookup ~raw_text_candidate_skipped_lookup
+    ~raw_artifact_skipped_lookup skipped =
   let compact_name =
     Option.value (assoc_string "compactName" skipped) ~default:"<unknown>"
+  in
+  let required_for_proof =
+    List.exists (String.equal compact_name) proof_circuits
   in
   let boundary = find_lookup boundary_lookup compact_name in
   let blocked_plan = assoc "blockedPlan" skipped in
@@ -623,6 +678,17 @@ let skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup ~wire_skipped_lo
          Option.value (assoc "sourceName" skipped) ~default:`Null );
        ("compactName", `String compact_name);
        ("eligible", `Bool false);
+       ("comparisonKind", `String "skipped-ineligible");
+       ("directArtifactKind", `String "none");
+       ( "managedReferenceKind",
+         `String
+           (if required_for_proof then "proof-zkir" else "pure-runtime") );
+       ("requiredForProof", `Bool required_for_proof);
+       ("byteComparisonAvailable", `Bool false);
+       ("runtimeComparisonAvailable", `Bool false);
+       ("managedTextZkirDigestForComparison", `Null);
+       ("directRawArtifactDigestForComparison", `Null);
+       ("directRawArtifactMatchesManagedTextZkir", `Null);
        ("draftReady", `Bool false);
        ("comparisonState", `String "skipped-ineligible");
        ("reasons", `List (assoc_list "reasons" skipped));
@@ -816,7 +882,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
          ~raw_artifact_digest_lookup ~raw_artifact_map_digest_lookup)
       eligible_circuits
     @ List.map
-        (skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup
+        (skipped_circuit_json ~proof_circuits ~boundary_lookup
+           ~draft_skipped_lookup
            ~wire_skipped_lookup ~encoder_skipped_lookup
            ~raw_preview_skipped_lookup ~raw_encoder_skipped_lookup
            ~raw_text_candidate_skipped_lookup ~raw_artifact_skipped_lookup)
