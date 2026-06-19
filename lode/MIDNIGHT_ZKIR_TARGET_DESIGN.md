@@ -31,6 +31,23 @@ The point of the stricter rule is semantic, not aesthetic: truncating or
 coercing a boundary value would make the generated proof attest to a
 different statement than the caller supplied.
 
+Implementation-facing corollaries:
+
+- the parser must produce a distinct intrinsic-function expression for
+  `FUNCTION PERSISTENT-HASH(...)`; it must not accept
+  `CALL "PERSISTENT-HASH"` and silently rewrite it into that expression;
+- the declaration model should retain both post-desugaring facts:
+  `PIC` shape and `USAGE` interpretation. Source sugar may fill those
+  facts in, but it must not collapse byte vectors and field scalars into
+  one backend-looking bucket;
+- `MOVE source TO target WITH DISCLOSURE` and
+  `DISCLOSE source TO target` normalize to the same checked disclosure
+  move. `DISCLOSE target FROM source` is not a compatibility spelling;
+- external entry-point arguments and witness callback returns are
+  validated by the local Midnight adapter before procedure execution.
+  A width failure there is not represented as a truncating COBOL move,
+  a caught `REJECT-TRANSACTION`, or an on-chain verifier rejection.
+
 ## Design Decisions From Review
 
 The current direction intentionally resolves several early sketch
@@ -501,6 +518,14 @@ everywhere:
   `PIC 9(78) USAGE IS COMPUTATIONAL-X`.
 - `USAGE IS ZK-FIELD-ELEMENT` is only a scalar-field usage alias on an
   explicit numeric PIC; it is not a byte-vector usage.
+
+This is the critical "PIC-first" interpretation: the compiler's
+canonical type is a structured pair of shape and backend interpretation,
+not a single fallback numeric representation. `OCTET-VECTOR LENGTH N`
+fills in an alphanumeric byte shape, `PIC X(N)`, while
+`ZK-FIELD-ELEMENT` fills in a numeric field shape, `PIC 9(78)`. Treating
+the octet-vector sugar as shorthand for `PIC 9(78)` would be a
+byte-to-field coercion, not a declaration desugaring.
 
 Those are source-level type declarations, not conversion operations.
 Converting bytes to a field element, if CABOL later supports it, must be

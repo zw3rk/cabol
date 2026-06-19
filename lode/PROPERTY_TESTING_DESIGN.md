@@ -68,6 +68,22 @@ The property framework therefore inherits the Midnight syntax lock:
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` expects a syntax/target diagnostic |
 | overwide boundary value | positive profiles generate values that satisfy the declared boundary width | preserve the original overwide adapter/witness value and expect `EXPECT INPUT-ERROR`, normally `MIDNIGHT-SIZE-001` |
 
+The generator model should make those review decisions explicit before
+anything is pretty-printed. At minimum, each generated value needs:
+
+- a source spelling, so replay can preserve `OCTET-VECTOR LENGTH N`
+  rather than printing a misleading scalar form;
+- a canonical `PIC` shape after desugaring;
+- a canonical `USAGE` interpretation after desugaring;
+- a semantic domain such as ordinary text bytes, cryptographic byte
+  vector, backend field scalar, integer, boolean, or Data;
+- a boundary phase, distinguishing source expressions and local
+  variables from external entry-point inputs and witness returns.
+
+That model is what prevents the two main bugs from this review: rewriting
+a pure hash expression into a host `CALL`, and shrinking or replaying a
+byte-vector counterexample as a field scalar.
+
 In particular, the 100-byte message for a `PIC X(64)` entry argument is
 a scenario input to the local adapter. It must not be printed as a
 successful contract `MOVE`, shortened to 64 bytes by the shrinker, or

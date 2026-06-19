@@ -487,6 +487,16 @@ and shrinkers must preserve failure phase, for example shrinking a
 100-byte `PIC X(64)` argument only to the shortest still-overwide input.
 Such overwide values are scenario inputs to the local adapter, not
 successful source-level `MOVE`s that rely on COBOL truncation.
+The design docs now make the implementation contract explicit:
+`FUNCTION PERSISTENT-HASH(...)` is parsed as an intrinsic expression and
+is not silently recovered from a `CALL`; declarations retain both
+post-desugaring `PIC` shape and `USAGE` interpretation; `OCTET-VECTOR
+LENGTH N` fills in `PIC X(N) USAGE IS OCTET-VECTOR`, while
+`ZK-FIELD-ELEMENT` fills in `PIC 9(78) USAGE IS COMPUTATIONAL-X`; and
+the property generator must track source spelling, canonical shape,
+usage, semantic domain, and failure phase so shrink/replay does not turn
+byte-vector or adapter-error cases into scalar-field or contract-reject
+cases.
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, `contract.direct-zkir-plan.json`, and
