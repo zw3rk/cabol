@@ -88,6 +88,19 @@ The second bug includes the superficially attractive shorthand
 that as a byte/scalar domain error, not as a compact backend
 representation choice.
 
+The property runner should treat the reviewed syntax decisions as part
+of the generated semantic model, not as final pretty-printer choices.
+That means a generator first chooses the domain and failure phase, then
+prints CABOL:
+
+| Model decision | Positive property source | Invalid-profile or bug case |
+| --- | --- | --- |
+| pure deterministic hash expression | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` only when expecting the intrinsic diagnostic |
+| byte-vector hash preimage | `GENERATE SK AS OCTET-VECTOR LENGTH 32` | a replay that prints the same value as `PIC 9(78) USAGE IS COMPUTATIONAL-X` is a generator/shrinker bug |
+| scalar-field value | `GENERATE F AS ZK-FIELD-ELEMENT` | mixing `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` expects a type diagnostic |
+| ledger disclosure behavior | contract body uses `MOVE source TO target WITH DISCLOSURE` or `DISCLOSE source TO target` | `DISCLOSE target FROM source` only when preserving the rejected syntax case |
+| overwide boundary input | positive profile does not generate it | `RUN ENTRY-POINT ... USING` preserves the original overwide value and expects `EXPECT INPUT-ERROR`, not `EXPECT REJECTS` |
+
 In particular, the 100-byte message for a `PIC X(64)` entry argument is
 a scenario input to the local adapter. It must not be printed as a
 successful contract `MOVE`, shortened to 64 bytes by the shrinker, or

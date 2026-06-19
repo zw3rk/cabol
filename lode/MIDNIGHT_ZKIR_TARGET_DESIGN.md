@@ -31,6 +31,16 @@ The point of the stricter rule is semantic, not aesthetic: truncating or
 coercing a boundary value would make the generated proof attest to a
 different statement than the caller supplied.
 
+Critical review outcome: these are not interchangeable style choices.
+`FUNCTION PERSISTENT-HASH(...)` is chosen because COBOL-85 intrinsic
+functions are expressions; using `CALL` would incorrectly classify a
+pure circuit operation as a host callback. PIC remains the canonical
+source type layer, but PIC-first does not mean every ZK-friendly value
+collapses to `PIC 9(78)`: `OCTET-VECTOR LENGTH N` is byte storage,
+while `ZK-FIELD-ELEMENT` is scalar-field storage. Disclosure keeps
+COBOL source-before-target order, and fixed-width boundary failures
+are proof-input failures before the contract procedure executes.
+
 Implementation-facing corollaries:
 
 - the parser must produce a distinct intrinsic-function expression for
@@ -51,6 +61,16 @@ Implementation-facing corollaries:
   validated by the local Midnight adapter before procedure execution.
   A width failure there is not represented as a truncating COBOL move,
   a caught `REJECT-TRANSACTION`, or an on-chain verifier rejection.
+
+Phase-by-phase implementation contract:
+
+| Phase | Required behavior |
+| --- | --- |
+| parser | Accept `FUNCTION PERSISTENT-HASH(...)` as an intrinsic expression and reject `CALL "PERSISTENT-HASH"` under `MIDNIGHT-ZKIR-V1` with a fix-it diagnostic. |
+| declaration desugaring | Expand `OCTET-VECTOR LENGTH N` to `PIC X(N) USAGE IS OCTET-VECTOR`; expand `ZK-FIELD-ELEMENT` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`; never use one expansion to repair the other. |
+| privacy lowering | Normalize `MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target` to the same checked disclosure move; reject `DISCLOSE target FROM source` without swapping operands. |
+| ABI / adapter | Validate supplied linkage arguments, witness returns, and ledger snapshots against the original value and the canonical PIC/USAGE metadata before proof construction. |
+| diagnostics | Report overwide target-boundary values as local input/proof-setup errors such as `MIDNIGHT-SIZE-001`; do not report them as contract `REJECT-TRANSACTION` branches or on-chain rejections. |
 
 Review lock-in for implementers:
 
