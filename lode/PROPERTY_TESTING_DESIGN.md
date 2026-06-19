@@ -69,7 +69,7 @@ property-only dialect:
 | byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | replaying the same value as `PIC 9(78) USAGE IS COMPUTATIONAL-X` |
 | field scalar | `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | combining scalar usage with `OCTET-VECTOR LENGTH N` |
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` |
-| overwide boundary value | positive profiles generate values that satisfy the boundary width | preserve the original overwide value and expect `EXPECT INPUT-ERROR ... PHASE "input-adapter"` or `PHASE "proof-setup"` |
+| overwide boundary value | positive profiles generate values that satisfy the boundary width | preserve the original overwide value and expect `EXPECT INPUT-ERROR ... PHASE "input-adapter"` or `PHASE "proof-setup"`; never model it as a successful truncated `MOVE` |
 
 The generator must carry this as typed intent, not as text patched in at
 the end. At minimum, each generated value records:
@@ -137,6 +137,13 @@ does `MOVE TOO-LONG-MESSAGE TO PASSING-MESSAGE` and relies on classic
 COBOL truncation. The replayed counterexample must still show the
 overwide input that reached the adapter, because that is the value that
 must produce the local ZK circuit generation diagnostic.
+
+This is also the rule for the illustrative bulletin-board contract below:
+`PASSING-MESSAGE` is a `LINKAGE SECTION` field with `PIC X(64)`, while
+`TOO-LONG-MESSAGE` is generated as `PIC X(100)` only in the property
+scenario. The generated contract does not execute a truncating assignment;
+the property runner passes the 100-byte value through the entry-point
+adapter and expects the adapter to reject it before proof construction.
 
 The generator must not "helpfully" repair invalid-profile cases during
 shrinking. If the failure is about the invalid hash spelling, the shrunk
@@ -1252,7 +1259,7 @@ For generated properties:
   values as local proof-input diagnostics;
 - `MOVE source TO fixed-width-target`, including `MOVE ... WITH
   DISCLOSURE`, is modeled as a checked assignment, not a truncating
-  COBOL move.
+  COBOL move;
 - a property that expects an overwide boundary value to fail must use
   `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"` or
   the relevant local diagnostic and phase, not `EXPECT REJECTS`.
@@ -1464,9 +1471,10 @@ reported as a transaction rejection.
            EXPECT REJECTS CODE "BB-POST-001".
        END-PROPERTY.
 
-      * This property tests the entry-point input adapter. The 100-byte
-      * value is not silently moved into PIC X(64); local circuit-input
-      * generation fails before proof construction.
+      * This property tests the entry-point input adapter. PASSING-MESSAGE
+      * is PIC X(64), but the scenario supplies a 100-byte argument.
+      * The adapter rejects it before proof construction; the contract
+      * body never runs and no COBOL truncating MOVE is involved.
        PROPERTY OVERSIZED-POST-INPUT-FAILS-LOCALLY.
            GENERATE TOO-LONG-MESSAGE AS PIC X(100).
            GENERATE SK               AS OCTET-VECTOR LENGTH 32.

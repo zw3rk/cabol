@@ -32,7 +32,7 @@ an older sketch conflicts with this table, the table wins.
 | byte-vector value | `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N` | treating `OCTET-VECTOR LENGTH N` as `PIC 9(78)` |
 | scalar field value | `PIC 9(78) USAGE IS COMPUTATIONAL-X`, `ZK-FIELD-ELEMENT`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT`, wrong-width numeric PICs, or byte-shaped PICs with scalar usage |
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE`; accepted alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` |
-| fixed-width ZK boundary | overwide entry arguments, witnesses, or ledger snapshots are local diagnostics such as `MIDNIGHT-SIZE-001` | silent truncation, contract-level `REJECT-TRANSACTION`, or on-chain rejection for the same input-shape failure |
+| fixed-width ZK boundary | overwide entry arguments, witnesses, or ledger snapshots are local diagnostics such as `MIDNIGHT-SIZE-001` with phase `input-adapter` or `proof-setup` | silent truncation, contract-level `REJECT-TRANSACTION`, or on-chain rejection for the same input-shape failure |
 
 `CARDANO-UPLC-V3` is the current UPLC backend name. `PLUTUS-UPLC-V3` is
 not an alias: UPLC already names Untyped Plutus Core, while `CARDANO`
@@ -117,6 +117,14 @@ canonical `PIC` / `USAGE`, semantic domain, expected width or range,
 supplied width or kind, failure phase, and redaction status. Private
 witness payloads stay redacted unless a future local-only debug mode opts
 in.
+
+Do not describe this as classic COBOL `MOVE` behavior at runtime. For an
+entry-point argument, the failing value crosses the public ABI boundary
+before `PROCEDURE DIVISION` begins. For a witness value, it crosses the
+local proof setup boundary before the circuit receives the secret. In
+both cases the unchecked value is rejected in the adapter/proof setup
+layer, so CABOL contract code cannot catch, truncate, or reclassify it
+with `REJECT-TRANSACTION`.
 
 Implementation artifacts must preserve the same distinctions:
 
@@ -779,6 +787,16 @@ value after a COBOL-style move. If a caller supplies 100 bytes for a
 `PIC X(64)` argument, the adapter sees 100 bytes and raises a local
 error. It must not first truncate to 64 bytes and then present the
 truncated value to the circuit.
+
+The same rule applies to source-language assignments that cross a fixed
+width boundary inside the circuit. A `MOVE source TO target`, including
+`MOVE source TO target WITH DISCLOSURE`, is a checked assignment in the
+Midnight profile. When the compiler can prove the width mismatch from
+source literals or static local values, it should report a compile-time
+diagnostic. When the bad value is supplied by the caller, a witness
+server, or a ledger snapshot, the adapter reports the corresponding local
+phase before proof construction. None of these paths silently inherit
+COBOL truncation.
 
 CABOL exposes this rule through the Midnight input-adapter API. The
 adapter validates supplied entry-point arguments and witness callback
