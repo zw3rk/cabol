@@ -11153,7 +11153,72 @@ END CONTRACT EXIT-PERFORM-UNTIL.
           ignore
             (Str.search_forward (Str.regexp_string "const i__1") compact 0);
           true
-        with Not_found -> false))
+       with Not_found -> false))
+
+let test_midnight_circuit_exit_in_static_loop_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CIRCUIT-EXIT-STATIC-LOOP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > 3
+        ACCEPT
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT CIRCUIT-EXIT-STATIC-LOOP.
+|}
+  in
+  let program =
+    parse_source ~filename:"circuit_exit_static_loop.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-010" ir.diagnostics
+
+let test_midnight_circuit_exit_in_dynamic_loop_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. CIRCUIT-EXIT-DYNAMIC-LOOP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT.
+    PERFORM UNTIL I > LIMIT
+        EXIT-CIRCUIT
+        ADD 1 TO I
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT CIRCUIT-EXIT-DYNAMIC-LOOP.
+|}
+  in
+  let program =
+    parse_source ~filename:"circuit_exit_dynamic_loop.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-PERFORM-010" ir.diagnostics
 
 let test_midnight_nested_exit_perform_in_varying_static_if_stops_unroll _ =
   let source =
@@ -11925,6 +11990,10 @@ let suite =
          >:: test_midnight_exit_perform_in_varying_stops_unroll;
          "exit perform in until stops unroll"
          >:: test_midnight_exit_perform_in_until_stops_unroll;
+         "circuit exit in static loop is diagnostic"
+         >:: test_midnight_circuit_exit_in_static_loop_is_diagnostic;
+         "circuit exit in dynamic loop is diagnostic"
+         >:: test_midnight_circuit_exit_in_dynamic_loop_is_diagnostic;
          "nested exit perform in varying static if stops unroll"
          >:: test_midnight_nested_exit_perform_in_varying_static_if_stops_unroll;
          "nested exit perform in varying static evaluate stops unroll"

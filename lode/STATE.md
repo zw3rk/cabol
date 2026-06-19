@@ -240,7 +240,12 @@ entry inserts and disclosed arithmetic updates, only while active, and emits
 false after the configured unroll limit. A top-level
 `EXIT PERFORM` in statically unrolled or bounded dynamic loop bodies
 stops after the current iteration and drops subsequent statements in
-the same loop body. The static loop simulator accepts local integer
+the same loop body. Circuit-level terminal statements inside loop
+bodies (`ACCEPT`, `EXIT-CIRCUIT`, bare `GOBACK`, and
+`GOBACK RETURNING`) now report `MIDNIGHT-PERFORM-010` instead of being
+partially unrolled or falling through to a generic unsupported body
+diagnostic; use `EXIT PERFORM` for loop control and place circuit exits
+after the loop. The static loop simulator accepts local integer
 `MOVE`, `COMPUTE`, `ADD`, `SUBTRACT`, `SET`, valid local
 `SET condition-name TO TRUE`, and simple integer `MOVE ... WITH
 DISCLOSURE` effects. Integer 88-level condition names are resolved

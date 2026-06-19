@@ -1556,6 +1556,12 @@ let exit_perform_outside_loop_diagnostic loc =
   diagnostic Error loc "MIDNIGHT-PERFORM-009"
     "EXIT PERFORM under MIDNIGHT-ZKIR-V1 is only valid inside a statically unrolled or bounded dynamic PERFORM loop body."
 
+let circuit_exit_inside_loop_diagnostic loc construct =
+  diagnostic Error loc "MIDNIGHT-PERFORM-010"
+    (Printf.sprintf
+       "%s terminates the whole Midnight circuit and is not supported inside a PERFORM loop body under MIDNIGHT-ZKIR-V1. Use EXIT PERFORM for loop control, or move the circuit exit after the loop."
+       construct)
+
 let move_corresponding_group_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-CORRESPONDING-001"
     (Printf.sprintf
@@ -2262,6 +2268,16 @@ and plan_loop_statement ~statement_effect ~require_static_effects
     bindings stmt ~later_nested_exit =
   match stmt.node with
   | ExitPerformStmt -> LoopExits ([], bindings)
+  | AcceptStmt ->
+      LoopBodyDiagnostics [ circuit_exit_inside_loop_diagnostic stmt.loc "ACCEPT" ]
+  | ExitCircuitStmt ->
+      LoopBodyDiagnostics
+        [ circuit_exit_inside_loop_diagnostic stmt.loc "EXIT-CIRCUIT" ]
+  | GobackStmt None ->
+      LoopBodyDiagnostics [ circuit_exit_inside_loop_diagnostic stmt.loc "GOBACK" ]
+  | GobackStmt (Some _) ->
+      LoopBodyDiagnostics
+        [ circuit_exit_inside_loop_diagnostic stmt.loc "GOBACK RETURNING" ]
   | IfStmt { condition; then_stmts; else_stmts } ->
       let branch_has_exit =
         body_has_loop_scoped_exit_perform then_stmts
@@ -5593,6 +5609,22 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
   | ContinueStmt -> dynamic_loop_body_result [] [] active
   | ExitPerformStmt ->
       dynamic_loop_body_result ~hard_exit:true [] [] dynamic_loop_inactive
+  | AcceptStmt ->
+      dynamic_loop_body_result []
+        [ circuit_exit_inside_loop_diagnostic stmt.loc "ACCEPT" ]
+        active
+  | ExitCircuitStmt ->
+      dynamic_loop_body_result []
+        [ circuit_exit_inside_loop_diagnostic stmt.loc "EXIT-CIRCUIT" ]
+        active
+  | GobackStmt None ->
+      dynamic_loop_body_result []
+        [ circuit_exit_inside_loop_diagnostic stmt.loc "GOBACK" ]
+        active
+  | GobackStmt (Some _) ->
+      dynamic_loop_body_result []
+        [ circuit_exit_inside_loop_diagnostic stmt.loc "GOBACK RETURNING" ]
+        active
   | IfStmt { condition; then_stmts; else_stmts } ->
       let condition_read =
         dynamic_loop_guarded_condition_expression env declarations conditions

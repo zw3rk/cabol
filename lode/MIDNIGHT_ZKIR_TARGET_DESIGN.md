@@ -1634,6 +1634,12 @@ Backend tests:
 - standalone `EXIT PERFORM` outside a loop body is rejected with
   `MIDNIGHT-PERFORM-009` rather than falling through to a generic
   lowerer unsupported diagnostic;
+- circuit-level terminal statements inside a loop body are rejected with
+  `MIDNIGHT-PERFORM-010`: `ACCEPT`, `EXIT-CIRCUIT`, bare `GOBACK`, and
+  `GOBACK RETURNING` terminate the whole entry circuit, not just the
+  loop. Use `EXIT PERFORM` for loop control, or move the circuit exit
+  after the loop until CABOL has explicit path-level circuit termination
+  semantics inside unrolled loops;
 - simple integer `MOVE ... WITH DISCLOSURE` statements may appear inside
   static loop bodies when they are statically interpretable; ledger
   disclosure moves may also appear inside bounded dynamic loop bodies,
