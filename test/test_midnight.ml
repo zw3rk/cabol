@@ -1423,6 +1423,113 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
   assert_contains "direct draft records data-constr argument wires"
     {|"argumentExpressionInputWireIds": [|} direct_draft
 
+let test_midnight_direct_plan_structures_map_lookup_expression _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let map_decl : Cabol_common.Ast.map_decl =
+    { key_type = Cabol_common.Ast.MapBytestring;
+      value_type = Cabol_common.Ast.MapInteger }
+  in
+  let balances_decl =
+    { M.source_name = "BALANCES";
+      compact_name = "balances";
+      group_path = [];
+      storage = M.Linkage;
+      value_type = value_type "Map<Bytes<32>, Uint<64>>";
+      map_of = Some map_decl;
+      value = None;
+      loc }
+  in
+  let key_decl =
+    { M.source_name = "ACCOUNT-KEY";
+      compact_name = "account_key";
+      group_path = [];
+      storage = M.Linkage;
+      value_type =
+        { M.picture = Some "X(32)";
+          usage = Some Cabol_common.Ast.OctetVector;
+          compact_type = "Bytes<32>" };
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let value_decl =
+    { M.source_name = "BALANCE";
+      compact_name = "balance";
+      group_path = [];
+      storage = M.Working;
+      value_type = value_type "Uint<64>";
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let lookup_expr =
+    { M.source = "BALANCES(ACCOUNT-KEY)";
+      compact = "balances.lookup(account_key)" }
+  in
+  let target_expr = { M.source = "BALANCE"; compact = "balance" } in
+  let ir =
+    { M.contract_name = "DIRECT-MAP-LOOKUP-PLAN";
+      compact_name = "direct_map_lookup_plan";
+      declarations = [ balances_decl; key_decl; value_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "LOOKUP-BALANCE";
+            compact_name = "lookup_balance";
+            public_args = [ balances_decl; key_decl ];
+            return_type = "Uint<64>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = lookup_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Uint<64>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "direct plan records eligible map lookup circuit"
+    {|"eligibleCircuits": [ "lookup_balance" ]|} direct_plan;
+  assert_contains "direct plan exposes map lookup node"
+    {|"kind": "map-lookup"|} direct_plan;
+  assert_contains "direct plan exposes map lookup support"
+    {|"emitterKind": "map-lookup"|} direct_plan;
+  assert_contains "direct plan records map lookup compact text"
+    {|"compact": "balances.lookup(account_key)"|} direct_plan;
+  assert_contains "direct plan records map lookup result type"
+    {|"resultType": "Uint<64>"|} direct_plan;
+  assert_contains "direct plan records map expression id"
+    {|"mapExpressionId": "|} direct_plan;
+  assert_contains "direct plan records key expression id"
+    {|"keyExpressionId": "|} direct_plan;
+  assert_contains "direct plan records map expression" {|"map": {|}
+    direct_plan;
+  assert_contains "direct plan records key expression" {|"key": {|}
+    direct_plan;
+  assert_contains "direct plan reports map lookup expressions supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_not_contains "direct plan does not fall back for map lookup"
+    "compact-expression-fallback" direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "direct draft records map lookup opcode"
+    {|"opcode": "draft.expr.map-lookup"|} direct_draft;
+  assert_contains "direct draft records map expression id"
+    {|"mapExpressionId": "|} direct_draft;
+  assert_contains "direct draft records key expression id"
+    {|"keyExpressionId": "|} direct_draft;
+  assert_contains "direct draft records map input wire"
+    {|"mapInputWireId": "|} direct_draft;
+  assert_contains "direct draft records key input wire"
+    {|"keyInputWireId": "|} direct_draft
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -13567,6 +13674,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_unary_not_expression;
          "direct zkir plan structures data-constr call expression"
          >:: test_midnight_direct_plan_structures_data_constr_call_expression;
+         "direct zkir plan structures map lookup expression"
+         >:: test_midnight_direct_plan_structures_map_lookup_expression;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

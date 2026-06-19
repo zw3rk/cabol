@@ -1596,7 +1596,7 @@ references, boolean / unsigned integer / byte literals, fixed-width
 including empty `Bytes[]`, bounded `slice<N>(expr, offset)` byte
 slices, finite conditional `condition ? then : else` expressions,
 unary boolean negation `!(expr)`, deterministic `data_constr_*` helper
-calls, and `persistent-hash` nodes with
+calls, `map.lookup(key)` expressions, and `persistent-hash` nodes with
 explicit result type, type arguments, argument expression IDs, argument
 expressions, and dependencies. The
 direct plan also structures top-level Compact infix expressions emitted
@@ -1622,8 +1622,8 @@ topological `expressionEvaluationOrder`, `expressionInstructionOrder`,
 and normalized expression instructions for references, literals,
 fixed-width padded byte literals, typed byte concatenations, bounded
 byte slices, finite conditionals, unary boolean negation,
-deterministic `data_constr_*` helper calls, binary operators, and
-`persistent-hash` expressions. Expression
+deterministic `data_constr_*` helper calls, map lookups, binary
+operators, and `persistent-hash` expressions. Expression
 instructions record child expression input wires, transitive value
 dependency wires, and output expression wires so a later raw emitter
 does not need to infer expression data flow from Compact text. The same

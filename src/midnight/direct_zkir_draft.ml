@@ -136,6 +136,7 @@ let expression_kind expr =
 let opcode_for_expression_kind = function
   | "reference" -> "draft.expr.reference"
   | "persistent-hash" -> "draft.expr.persistent-hash"
+  | "map-lookup" -> "draft.expr.map-lookup"
   | "data-constr-call" -> "draft.expr.data-constr-call"
   | "unary-op" -> "draft.expr.unary-op"
   | "conditional" -> "draft.expr.conditional"
@@ -287,6 +288,11 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
             ( "argumentExpressionInputWireIds",
               string_list_json child_expression_input_wires );
           ]
+    | "map-lookup" ->
+        opt_string_field "mapExpressionId" (node_string "mapExpressionId")
+        @ opt_string_field "mapInputWireId" first_child_wire
+        @ opt_string_field "keyExpressionId" (node_string "keyExpressionId")
+        @ opt_string_field "keyInputWireId" second_child_wire
     | "bytes-concat" ->
         opt_json_field "componentExpressionIds"
           (node_json "componentExpressionIds")

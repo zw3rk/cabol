@@ -659,10 +659,11 @@ typed `Bytes[...]` concatenations including empty `Bytes[]`, bounded
 `slice<N>(expr, offset)` byte slices, finite conditional
 `condition ? then : else` expressions,
 unary boolean negation `!(expr)`, deterministic `data_constr_*` helper
-calls, `persistent-hash`, top-level `binary-op` nodes for arithmetic,
-comparison, and boolean operators emitted by CABOL, node-specific
-argument / component / source / condition / then / else / operand /
-left / right expression IDs, and skipped ineligible circuits. The plan sets
+calls, `map.lookup(key)` expressions, `persistent-hash`, top-level
+`binary-op` nodes for arithmetic, comparison, and boolean operators
+emitted by CABOL, node-specific argument / component / source /
+condition / then / else / operand / map / key / left / right expression
+IDs, and skipped ineligible circuits. The plan sets
 `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
 artifacts. CABOL also writes `contract.direct-zkir-draft.json`, a
@@ -673,7 +674,7 @@ the source plan name, topological `expressionEvaluationOrder`,
 references/literals/fixed-width padded byte literals/binary
 ops/typed byte concatenations including empty vectors/bounded byte
 slices/finite conditionals/unary boolean negation/deterministic
-`data_constr_*` helper calls/`persistent-hash`, operation
+`data_constr_*` helper calls/map lookups/`persistent-hash`, operation
 `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a

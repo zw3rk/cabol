@@ -378,6 +378,27 @@ let parse_data_constr_call compact =
       | None -> None)
   | None -> None
 
+let parse_map_lookup compact =
+  let suffix = ".lookup" in
+  let suffix_len = String.length suffix in
+  match parse_compact_call compact with
+  | Some (name, [ key ]) ->
+      let name_len = String.length name in
+      if
+        name_len > suffix_len
+        && String.sub name (name_len - suffix_len) suffix_len = suffix
+      then
+        let receiver = String.sub name 0 (name_len - suffix_len) |> trim in
+        if receiver = "" then None else Some (receiver, key)
+      else None
+  | _ -> None
+
+let map_lookup_result_type ir receiver =
+  match find_decl_by_compact ir receiver with
+  | Some { map_of = Some map_decl; _ } ->
+      compact_type_of_map_type map_decl.value_type
+  | _ -> "Field"
+
 let parse_slice compact =
   let compact = trim compact in
   let prefix = "slice<" in
@@ -593,6 +614,9 @@ let rec expression_type ir expr =
           match parse_pad_bytes compact with
           | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
           | None -> (
+              match parse_map_lookup compact with
+              | Some (receiver, _key) -> map_lookup_result_type ir receiver
+              | None -> (
               match parse_data_constr_call compact with
               | Some (_name, result_type, _args) -> result_type
               | None -> (
@@ -636,7 +660,7 @@ let rec expression_type ir expr =
                       | None -> (
                           match int_of_string_opt compact with
                           | Some _ -> "Uint<64>"
-                          | None -> "Field"))))))))
+                          | None -> "Field")))))))))
 
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
@@ -676,6 +700,9 @@ let expression_emitter_kind ctx expr =
           match find_decl_by_compact ctx.ir compact with
           | Some _ -> ("reference", [])
           | None -> (
+              match parse_map_lookup compact with
+              | Some _ -> ("map-lookup", [])
+              | None -> (
               match parse_data_constr_call compact with
               | Some _ -> ("data-constr-call", [])
               | None -> (
@@ -705,7 +732,7 @@ let expression_emitter_kind ctx expr =
                                   | Some _ -> ("uint-literal", [])
                                   | None ->
                                       ( "compact-expression",
-                                        [ "compact-expression-fallback" ] )))))))))))
+                                        [ "compact-expression-fallback" ] ))))))))))))
 
 let expression_emitter_support_json ctx expr =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in
@@ -776,6 +803,22 @@ let rec expression_node_json ctx expr =
                   ("storage", `String (storage_to_string decl.storage));
                 ]
           | None -> (
+              match parse_map_lookup compact with
+              | Some (receiver, key) ->
+                  let receiver_expr = { source = receiver; compact = receiver } in
+                  let key_expr = { source = key; compact = key } in
+                  let receiver_id = expression_id ctx receiver_expr in
+                  let key_id = expression_id ctx key_expr in
+                  `Assoc
+                    [
+                      ("kind", `String "map-lookup");
+                      ("resultType", `String (map_lookup_result_type ctx.ir receiver));
+                      ("mapExpressionId", `String receiver_id);
+                      ("keyExpressionId", `String key_id);
+                      ("map", expression_json ctx receiver_expr);
+                      ("key", expression_json ctx key_expr);
+                    ]
+              | None -> (
               match parse_data_constr_call compact with
               | Some (name, result_type, args) ->
                   let arg_exprs =
@@ -921,7 +964,7 @@ let rec expression_node_json ctx expr =
                                       ( "type",
                                         `String
                                           (expression_type ctx.ir expr) );
-                                    ])))))))))
+                                    ]))))))))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
@@ -932,6 +975,13 @@ and expression_json ctx expr =
         |> List.map (fun arg -> { source = arg; compact = arg })
         |> List.map (expression_id ctx)
     | None -> (
+        match parse_map_lookup expr.compact with
+        | Some (receiver, key) ->
+            [
+              expression_id ctx { source = receiver; compact = receiver };
+              expression_id ctx { source = key; compact = key };
+            ]
+        | None -> (
         match parse_data_constr_call expr.compact with
         | Some (_name, _result_type, args) ->
             args
@@ -967,6 +1017,7 @@ and expression_json ctx expr =
                       expression_id ctx { source = right; compact = right };
                     ]
                 | None -> []))))
+        )
         )
         )
   in
