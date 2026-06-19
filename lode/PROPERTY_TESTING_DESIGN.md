@@ -241,6 +241,11 @@ case to replay the same language decision that was generated:
 - original scenario values, especially overwide entry-point arguments
   and witness returns. Replays should pass the value that reached the
   adapter, not a COBOL-truncated prefix.
+- boundary diagnostics metadata: declared field name, canonical `PIC` /
+  `USAGE`, expected width or range, supplied width or kind, stable
+  diagnostic code, and failure phase. Replays may persist a digest or
+  length for private payloads, but should not print raw witness values
+  or undisclosed secrets in minimized failure reports.
 
 These obligations are deliberately stricter than a string-only
 generator. A minimized counterexample that changes

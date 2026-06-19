@@ -1070,10 +1070,20 @@ Logging policy:
   source-level names when they are not witness-tainted;
 - local failures must not include private witness values, raw secrets,
   or hashes that were not intentionally disclosed;
+- size and shape diagnostics should report the declared field, canonical
+  `PIC` / `USAGE`, expected width or range, supplied width or kind,
+  failure phase, stable diagnostic code, and source span. They should
+  not print the offending payload unless the value is already public and
+  the user explicitly enables a local debug mode;
 - a local failure must stop proof construction and transaction
   submission;
 - on-chain artifacts should carry stable codes and source-map references
   only. Human-readable private diagnostic text stays local.
+- an input-adapter or proof-setup failure is not an on-chain rejection.
+  Tooling should render a 100-byte `PIC X(64)` entry argument as
+  `MIDNIGHT-SIZE-001` or the exact local input diagnostic, not as a
+  transaction rejection, not as a `REJECT-TRANSACTION`, and not as a
+  verifier failure.
 
 ## Fixed-Width and Truncation Policy
 
