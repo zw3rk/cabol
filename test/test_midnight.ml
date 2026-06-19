@@ -3039,7 +3039,7 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
   assert_contains "direct encoder input validates map lookup payloads"
     {|"payloadsComplete": true|} direct_encoder_input
 
-let test_midnight_direct_plan_structures_unsupported_function_call _ =
+let test_midnight_direct_plan_structures_known_crypto_function_call _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
   let value_type ?picture ?usage compact_type =
@@ -3104,17 +3104,17 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"arguments": [|} direct_plan;
   assert_contains "function-call plan marks emitter kind"
     {|"emitterKind": "function-call"|} direct_plan;
-  assert_contains "function-call plan blocks raw emitter"
-    {|"unsupported-function-call"|} direct_plan;
-  assert_contains "function-call plan is not expression-ready"
-    {|"allExpressionsSupported": false|} direct_plan;
+  assert_not_contains "function-call plan does not block known crypto"
+    "unsupported-function-call" direct_plan;
+  assert_contains "function-call plan is expression-ready"
+    {|"allExpressionsSupported": true|} direct_plan;
   assert_not_contains "function-call plan avoids opaque Compact fallback"
     "compact-expression-fallback" direct_plan;
   let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
   assert_contains "function-call draft records opcode"
     {|"opcode": "draft.expr.function-call"|} direct_draft;
-  assert_contains "function-call draft is not ready"
-    {|"draftReady": false|} direct_draft;
+  assert_contains "function-call draft is ready"
+    {|"draftReady": true|} direct_draft;
   assert_contains "function-call draft preserves function name"
     {|"functionName": "sha_256"|} direct_draft;
   assert_contains "function-call draft preserves known crypto result type"
@@ -3128,23 +3128,19 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
   let direct_wire_program =
     Cabol_midnight.Direct_zkir_wire_program.render ir
   in
-  assert_contains "function-call wire program has no ready circuits"
-    {|"status": "no-wire-program-circuits"|} direct_wire_program;
-  assert_contains "function-call wire program records blocked handoff"
-    {|"blockedWireProgramAvailable": true|} direct_wire_program;
+  assert_contains "function-call wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
   assert_contains "function-call wire program preserves opcode"
     {|"wireOpcode": "wire.expr.function-call"|} direct_wire_program;
   assert_contains "function-call wire program preserves known crypto type"
     {|"expressionType": "Bytes<32>"|} direct_wire_program;
-  assert_contains "function-call wire program keeps unsupported reason"
-    {|"unsupported-function-call"|} direct_wire_program;
+  assert_not_contains "function-call wire program does not keep unsupported reason"
+    "unsupported-function-call" direct_wire_program;
   let direct_encoder_input =
     Cabol_midnight.Direct_zkir_encoder_input.render ir
   in
-  assert_contains "function-call encoder input has no ready circuits"
-    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
-  assert_contains "function-call encoder input records blocked handoff"
-    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains "function-call encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
   assert_contains "function-call encoder input preserves opcode"
     {|"wireOpcode": "wire.expr.function-call"|} direct_encoder_input;
   assert_contains "function-call encoder input preserves payload name"
@@ -3153,13 +3149,13 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
     {|"expressionType": "Bytes<32>"|} direct_encoder_input;
   assert_contains "function-call encoder input preserves argument types"
     {|"argumentTypes": [ "Bytes<32>" ]|} direct_encoder_input;
-  assert_contains "function-call encoder input validates blocked payload"
+  assert_contains "function-call encoder input validates payload"
     {|"payloadsComplete": true|} direct_encoder_input;
   let direct_raw_preview =
     Cabol_midnight.Direct_zkir_raw_preview.render ir
   in
-  assert_contains "function-call raw preview records blocked handoff"
-    {|"blockedRawPreviewAvailable": true|} direct_raw_preview;
+  assert_contains "function-call raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
   assert_contains "function-call raw preview preserves preview opcode"
     {|"previewOpcode": "expr.function-call"|} direct_raw_preview;
   assert_contains "function-call raw preview preserves argument types"
@@ -3169,19 +3165,95 @@ let test_midnight_direct_plan_structures_unsupported_function_call _ =
   let direct_raw_encoder =
     Cabol_midnight.Direct_zkir_raw_encoder.render ir
   in
-  assert_contains "function-call raw encoder records blocked handoff"
-    {|"blockedRawEncoderAvailable": true|} direct_raw_encoder;
+  assert_contains "function-call raw encoder is ready"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
   assert_contains "function-call raw encoder preserves encoder opcode"
     {|"encoderOpcode": "encode.expr.function-call"|} direct_raw_encoder;
   assert_contains "function-call raw encoder preserves argument types"
     {|"argumentTypes": [ "Bytes<32>" ]|} direct_raw_encoder;
-  assert_contains "function-call raw encoder validates blocked payload"
+  assert_contains "function-call raw encoder validates payload"
     {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
   let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
-  assert_contains "function-call raw text records blocked handoff"
-    {|"blockedRawTextCandidateAvailable": true|} direct_raw_text;
+  assert_contains "function-call raw text is ready"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
   assert_contains "function-call raw text preserves encoder opcode"
-    "encode.expr.function-call" direct_raw_text
+    "encode.expr.function-call" direct_raw_text;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "function-call raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "function-call raw artifact preserves encoder opcode"
+    "encode.expr.function-call" direct_raw_artifact
+
+let test_midnight_direct_plan_blocks_unknown_function_call _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let source_value =
+    decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 32)
+  in
+  let digest = decl M.Working "DIGEST" "digest" (bytes 32) in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-UNKNOWN-FUNCTION-CALL-HANDOFF";
+      compact_name = "direct_unknown_function_call_handoff";
+      declarations = [ source_value; digest ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "HASH-ONCE";
+            compact_name = "hash_once";
+            public_args = [ source_value ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                assign "digest" "opaque_hash(source_value)";
+                M.Return { value = expr "digest"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "unknown function-call plan structures generic call"
+    {|"kind": "function-call"|} direct_plan;
+  assert_contains "unknown function-call plan records function name"
+    {|"functionName": "opaque_hash"|} direct_plan;
+  assert_contains "unknown function-call plan blocks raw emitter"
+    {|"unsupported-function-call"|} direct_plan;
+  assert_contains "unknown function-call plan is not expression-ready"
+    {|"allExpressionsSupported": false|} direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "unknown function-call encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "unknown function-call encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains "unknown function-call encoder input preserves payload name"
+    {|"functionName": "opaque_hash"|} direct_encoder_input;
+  assert_contains "unknown function-call encoder input keeps unsupported reason"
+    {|"unsupported-function-call"|} direct_encoder_input
 
 let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -16371,8 +16443,10 @@ let suite =
          >:: test_midnight_direct_plan_structures_data_constr_call_expression;
          "direct zkir plan structures map lookup expression"
          >:: test_midnight_direct_plan_structures_map_lookup_expression;
-         "direct zkir plan structures unsupported function call"
-         >:: test_midnight_direct_plan_structures_unsupported_function_call;
+         "direct zkir plan structures known crypto function call"
+         >:: test_midnight_direct_plan_structures_known_crypto_function_call;
+         "direct zkir plan blocks unknown function call"
+         >:: test_midnight_direct_plan_blocks_unknown_function_call;
          "direct zkir raw artifact covers non-hash expression opcodes"
          >:: test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes;
          "direct zkir raw artifact covers return-unit circuit"

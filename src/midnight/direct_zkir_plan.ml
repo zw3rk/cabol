@@ -473,6 +473,9 @@ let function_call_result_type = function
       Some "Boolean"
   | _ -> None
 
+let function_call_supported_by_direct_handoff name =
+  Option.is_some (function_call_result_type name)
+
 let parse_index_access compact =
   let compact = strip_balanced_outer_parens compact in
   let len = String.length compact in
@@ -910,17 +913,20 @@ let expression_emitter_kind ctx expr =
   else if Option.is_some (parse_bytes_concat compact) then ("bytes-concat", [])
   else if Option.is_some (parse_top_level_binary compact) then ("binary-op", [])
   else if Option.is_some (parse_index_access compact) then ("index-access", [])
-  else if Option.is_some (parse_function_call compact) then
-    ("function-call", [ "unsupported-function-call" ])
   else
-    match compact with
-    | "true" | "false" -> ("boolean-literal", [])
-    | compact when String.length compact > 0 && compact.[0] = '"' ->
-        ("bytes-literal", [])
-    | compact -> (
-        match int_of_string_opt compact with
-        | Some _ -> ("uint-literal", [])
-        | None -> ("compact-expression", [ "compact-expression-fallback" ]))
+    match parse_function_call compact with
+    | Some (name, _args) ->
+        if function_call_supported_by_direct_handoff name then ("function-call", [])
+        else ("function-call", [ "unsupported-function-call" ])
+    | None -> (
+        match compact with
+        | "true" | "false" -> ("boolean-literal", [])
+        | compact when String.length compact > 0 && compact.[0] = '"' ->
+            ("bytes-literal", [])
+        | compact -> (
+            match int_of_string_opt compact with
+            | Some _ -> ("uint-literal", [])
+            | None -> ("compact-expression", [ "compact-expression-fallback" ])))
 
 let expression_emitter_support_json ctx expr =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in

@@ -802,9 +802,10 @@ slices/finite conditionals/unary boolean negation/deterministic
 `data_constr_*` helper calls/map lookups/`persistent-hash`, plus
 generic Compact-style `function-call` rows that preserve function names,
 argument expression IDs, argument types, and known cryptographic result
-types such as `sha_256(source_value : Bytes<32>) : Bytes<32>` while
-remaining blocked by
-`unsupported-function-call`, operation
+types such as `sha_256(source_value : Bytes<32>) : Bytes<32>`. Known
+typed cryptographic function calls now proceed through the supported
+direct handoff path, while arbitrary function calls remain blocked with
+`unsupported-function-call`. The draft also records operation
 `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a

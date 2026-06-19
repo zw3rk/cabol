@@ -1616,7 +1616,8 @@ The IR validation pass must reject:
   deterministic map-entry materialization model for Midnight;
 - dynamic ledger field selection;
 - Cardano-only builtins;
-- unsupported cryptographic operations;
+- unknown or untyped cryptographic operations outside the named
+  supported intrinsic/function-call set;
 - overwide compile-time literals;
 - `STRING` forms whose source widths do not add exactly to the target
   width, whose sources are not fixed-width bytes, or whose dynamic
@@ -1884,11 +1885,12 @@ supported intrinsic families are now preserved as `function-call` nodes
 with `functionName`, argument expression IDs, argument types, and nested
 argument expressions. Known cryptographic calls also preserve result
 shape, for example `sha_256(source_value : Bytes<32>)` is typed as
-`Bytes<32>` instead of an opaque `Field`. They remain raw-emitter
-blockers with the reason
-`unsupported-function-call`; this is a handoff shape for later targeted
-promotion of individual functions, not permission to treat arbitrary
-Compact calls as supported direct ZKIR.
+`Bytes<32>` instead of an opaque `Field`. Known typed cryptographic
+function calls now use the supported direct handoff path; arbitrary
+Compact-style calls still remain raw-emitter blockers with the reason
+`unsupported-function-call`. This is targeted promotion of named,
+typed functions, not permission to treat arbitrary Compact calls as
+supported direct ZKIR.
 
 Ineligible circuits are not raw-emitted, but they are no longer opaque.
 Each `skippedCircuits` entry carries a `blockedPlan` with the same value,
