@@ -1789,11 +1789,19 @@ direct-ZKIR-owned artifact. It is derived from the validated internal
 wire program and strips the debug-heavy source draft instruction bodies
 down to an encoder-facing handoff: ordered wires, public-input /
 constant / working wire IDs, return wire IDs, normalized wire opcodes,
-input/output wire IDs, and expression/operation identity metadata.
+input/output wire IDs, and expression/operation identity metadata. Its
+normalized instructions carry compact `encoderPayload` objects instead
+of full `sourceInstruction` bodies; those payloads preserve
+opcode-specific fields such as `typeArguments`, hash argument expression
+and input wires, reference source wires, assignment targets and target
+types, return expression/type metadata, literal values, operators, slice
+bounds, branch operation IDs, map-lookup inputs, data-constr call inputs,
+and common dependency/input/output wire IDs.
 It also records top-level and per-circuit `encoderInputValidation`
 objects with `readyForRawEncoder`, `knownWireReferences`,
-`supportedWireOpcodes`, instruction/wire counts, `unknownWireReferences`,
-and `unsupportedWireOpcodes`.
+`supportedWireOpcodes`, `payloadsComplete`, instruction/wire counts,
+`unknownWireReferences`, `unsupportedWireOpcodes`, and
+`missingPayloadFields`.
 Only circuits whose wire validation reports `readyForEncoder: true`
 and whose encoder-input validation reports `readyForRawEncoder: true`
 appear in `encoderInputCircuits`; ineligible or validation-blocked

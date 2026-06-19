@@ -26,6 +26,139 @@ let opt_json_field name = function
   | None -> []
   | Some value -> [ (name, value) ]
 
+let source_instruction = function
+  | `Assoc fields -> (
+      match List.assoc_opt "sourceInstruction" fields with
+      | Some (`Assoc _ as source) -> Some source
+      | _ -> None)
+  | _ -> None
+
+let unique_strings values =
+  let seen = Hashtbl.create 16 in
+  values
+  |> List.filter (fun value ->
+         if Hashtbl.mem seen value then false
+         else (
+           Hashtbl.add seen value ();
+           true))
+
+let required_payload_fields = function
+  | "wire.assign" -> [ "target"; "targetType"; "expressionId" ]
+  | "wire.branch" ->
+      [ "conditionExpressionId"; "thenOperationIds"; "elseOperationIds" ]
+  | "wire.return" -> [ "expressionId"; "returnType" ]
+  | "wire.return-unit" -> [ "returnType" ]
+  | "wire.expr.reference" -> [ "sourceValue"; "sourceValueWireId" ]
+  | "wire.expr.persistent-hash" ->
+      [
+        "typeArguments";
+        "argumentExpressionIds";
+        "argumentExpressionInputWireIds";
+      ]
+  | "wire.expr.map-lookup" ->
+      [
+        "mapExpressionId";
+        "mapInputWireId";
+        "keyExpressionId";
+        "keyInputWireId";
+      ]
+  | "wire.expr.data-constr-call" ->
+      [ "functionName"; "argumentExpressionIds"; "argumentExpressionInputWireIds" ]
+  | "wire.expr.unary-op" ->
+      [ "operator"; "operatorKind"; "operandExpressionId"; "operandInputWireId" ]
+  | "wire.expr.conditional" ->
+      [
+        "conditionExpressionId";
+        "conditionInputWireId";
+        "thenExpressionId";
+        "thenInputWireId";
+        "elseExpressionId";
+        "elseInputWireId";
+      ]
+  | "wire.expr.slice" ->
+      [
+        "sliceWidth";
+        "sliceOffset";
+        "sourceExpressionId";
+        "sourceExpressionInputWireId";
+      ]
+  | "wire.expr.bytes-concat" ->
+      [ "componentExpressionIds"; "componentExpressionInputWireIds" ]
+  | "wire.expr.binary-op" ->
+      [
+        "operator";
+        "operatorKind";
+        "leftExpressionId";
+        "leftInputWireId";
+        "rightExpressionId";
+        "rightInputWireId";
+      ]
+  | "wire.expr.boolean-literal"
+  | "wire.expr.bytes-literal"
+  | "wire.expr.uint-literal" ->
+      [ "literalValue" ]
+  | "wire.expr.pad-bytes-literal" -> [ "literalValue"; "literalWidth" ]
+  | _ -> []
+
+let payload_field_names opcode =
+  required_payload_fields opcode
+  @ [
+      "expressionType";
+      "childExpressionIds";
+      "childExpressionInputWireIds";
+      "valueDependencyWireIds";
+      "outputExpressionWireId";
+      "expressionReadIds";
+      "expressionInputWireIds";
+      "valueInputWireIds";
+      "valueOutputWireIds";
+    ]
+  |> unique_strings
+
+let payload_json instr =
+  match (assoc_string "wireOpcode" instr, source_instruction instr) with
+  | Some opcode, Some (`Assoc source_fields) ->
+      let fields =
+        payload_field_names opcode
+        |> List.filter_map (fun name ->
+               match List.assoc_opt name source_fields with
+               | Some value -> Some (name, value)
+               | None -> None)
+      in
+      Some (`Assoc fields)
+  | _ -> None
+
+let missing_payload_rows instructions =
+  instructions
+  |> List.concat_map (fun instr ->
+         let instruction_id =
+           Option.value (assoc_string "sourceInstructionId" instr)
+             ~default:"<unknown>"
+         in
+         let opcode = Option.value (assoc_string "wireOpcode" instr) ~default:"" in
+         match source_instruction instr with
+         | Some (`Assoc source_fields) ->
+             required_payload_fields opcode
+             |> List.filter_map (fun field ->
+                    if List.mem_assoc field source_fields then None
+                    else
+                      Some
+                        (`Assoc
+                          [
+                            ("instructionId", `String instruction_id);
+                            ("wireOpcode", `String opcode);
+                            ("field", `String field);
+                          ]))
+         | _ ->
+             required_payload_fields opcode
+             |> List.map (fun field ->
+                    `Assoc
+                      [
+                        ("instructionId", `String instruction_id);
+                        ("wireOpcode", `String opcode);
+                        ("field", `String field);
+                      ]))
+
 let wire_ids rows =
   rows |> List.filter_map (fun row -> assoc_string "wireId" row)
 
@@ -112,16 +245,21 @@ let unsupported_opcode_rows instructions =
 let encoder_input_validation_json wire_table instructions =
   let unknown_wires = unknown_wire_rows (known_wire_table wire_table) instructions in
   let unsupported_opcodes = unsupported_opcode_rows instructions in
+  let missing_payloads = missing_payload_rows instructions in
   `Assoc
     [
       ( "readyForRawEncoder",
-        `Bool (unknown_wires = [] && unsupported_opcodes = []) );
+        `Bool
+          (unknown_wires = [] && unsupported_opcodes = [] && missing_payloads = [])
+      );
       ("knownWireReferences", `Bool (unknown_wires = []));
       ("supportedWireOpcodes", `Bool (unsupported_opcodes = []));
+      ("payloadsComplete", `Bool (missing_payloads = []));
       ("wireCount", `Int (List.length wire_table));
       ("instructionCount", `Int (List.length instructions));
       ("unknownWireReferences", `List unknown_wires);
       ("unsupportedWireOpcodes", `List unsupported_opcodes);
+      ("missingPayloadFields", `List missing_payloads);
     ]
 
 let normalized_wire_json wire =
@@ -156,7 +294,8 @@ let normalized_instruction_json instr =
     @ opt_string_field "expressionId" (assoc_string "expressionId" instr)
     @ opt_string_field "expressionKind" (assoc_string "expressionKind" instr)
     @ opt_string_field "operationId" (assoc_string "operationId" instr)
-    @ opt_string_field "operationKind" (assoc_string "operationKind" instr))
+    @ opt_string_field "operationKind" (assoc_string "operationKind" instr)
+    @ opt_json_field "encoderPayload" (payload_json instr))
 
 let instruction_id instr =
   match assoc "sourceInstructionId" instr with

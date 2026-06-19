@@ -374,10 +374,14 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_encoder_input {|"knownWireReferences": true|});
     assert_bool "encoder input validates supported opcodes"
       (contains direct_zkir_encoder_input {|"supportedWireOpcodes": true|});
+    assert_bool "encoder input validates payload metadata"
+      (contains direct_zkir_encoder_input {|"payloadsComplete": true|});
     assert_bool "encoder input records no unknown wires"
       (contains direct_zkir_encoder_input {|"unknownWireReferences": []|});
     assert_bool "encoder input records no unsupported opcodes"
       (contains direct_zkir_encoder_input {|"unsupportedWireOpcodes": []|});
+    assert_bool "encoder input records no missing payload fields"
+      (contains direct_zkir_encoder_input {|"missingPayloadFields": []|});
     assert_bool "encoder input links source wire program"
       (contains direct_zkir_encoder_input
          {|"sourceWireProgram": "contract.direct-zkir-wire-program.json"|});
@@ -393,6 +397,20 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_encoder_input {|"wireOpcode": "wire.assign"|});
     assert_bool "encoder input records return opcode"
       (contains direct_zkir_encoder_input {|"wireOpcode": "wire.return"|});
+    assert_bool "encoder input records encoder payloads"
+      (contains direct_zkir_encoder_input {|"encoderPayload": {|});
+    assert_bool "encoder input records hash type arguments"
+      (contains direct_zkir_encoder_input
+         {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|});
+    assert_bool "encoder input records hash argument wires"
+      (contains direct_zkir_encoder_input
+         {|"argumentExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|});
+    assert_bool "encoder input records assign target"
+      (contains direct_zkir_encoder_input {|"target": "derived_key"|});
+    assert_bool "encoder input records assign target type"
+      (contains direct_zkir_encoder_input {|"targetType": "Bytes<32>"|});
+    assert_bool "encoder input records return type"
+      (contains direct_zkir_encoder_input {|"returnType": "Bytes<32>"|});
     assert_bool "encoder input strips source instruction bodies"
       (not (contains direct_zkir_encoder_input {|"sourceInstruction":|}));
     assert_bool "raw preview has expected format"

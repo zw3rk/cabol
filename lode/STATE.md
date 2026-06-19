@@ -760,11 +760,20 @@ also writes
 handoff derived from the validated internal wire program. It strips
 source draft instruction bodies and keeps ordered wires, public-input /
 constant / working wire IDs, return wire IDs, normalized wire opcodes,
-input/output wire IDs, and expression/operation identity metadata.
+input/output wire IDs, and expression/operation identity metadata. Each
+normalized instruction may now carry an `encoderPayload` object containing
+the opcode-specific data needed by a future raw encoder: hash type
+arguments and argument/input wires, reference source wires, assignment
+target/type metadata, return expression/type metadata, literal/operator
+payloads, slice bounds, branch operation IDs, data-constr call payloads,
+map-lookup payloads, and common expression/value dependency wire IDs.
+The handoff still does not re-embed the original `sourceInstruction`
+debug body.
 It also records top-level and per-circuit `encoderInputValidation`
 objects with `readyForRawEncoder`, known-wire and supported-opcode
-booleans, instruction/wire counts, and explicit unknown-wire /
-unsupported-opcode lists. Ready circuits appear in
+booleans, `payloadsComplete`, instruction/wire counts, and explicit
+unknown-wire / unsupported-opcode / `missingPayloadFields` lists. Ready
+circuits appear in
 `encoderInputCircuits`; the artifact remains non-official and keeps
 `officialZkir: false` and `rawZkirEmitted: false`.
 CABOL also writes

@@ -952,10 +952,14 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"knownWireReferences": true|} direct_encoder_input;
   assert_contains "direct encoder input validates supported opcodes"
     {|"supportedWireOpcodes": true|} direct_encoder_input;
+  assert_contains "direct encoder input validates payload metadata"
+    {|"payloadsComplete": true|} direct_encoder_input;
   assert_contains "direct encoder input records no unknown wires"
     {|"unknownWireReferences": []|} direct_encoder_input;
   assert_contains "direct encoder input records no unsupported opcodes"
     {|"unsupportedWireOpcodes": []|} direct_encoder_input;
+  assert_contains "direct encoder input records no missing payload fields"
+    {|"missingPayloadFields": []|} direct_encoder_input;
   assert_contains "direct encoder input links source wire program"
     {|"sourceWireProgram": "contract.direct-zkir-wire-program.json"|}
     direct_encoder_input;
@@ -973,6 +977,22 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"wireOpcode": "wire.assign"|} direct_encoder_input;
   assert_contains "direct encoder input records return opcode"
     {|"wireOpcode": "wire.return"|} direct_encoder_input;
+  assert_contains "direct encoder input records encoder payloads"
+    {|"encoderPayload": {|} direct_encoder_input;
+  assert_contains "direct encoder input records hash type arguments"
+    {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|}
+    direct_encoder_input;
+  assert_contains "direct encoder input records hash argument wires"
+    {|"argumentExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|}
+    direct_encoder_input;
+  assert_contains "direct encoder input records reference source wire"
+    {|"sourceValueWireId": "wire-0002"|} direct_encoder_input;
+  assert_contains "direct encoder input records assign target"
+    {|"target": "derived_key"|} direct_encoder_input;
+  assert_contains "direct encoder input records assign target type"
+    {|"targetType": "Bytes<32>"|} direct_encoder_input;
+  assert_contains "direct encoder input records return type"
+    {|"returnType": "Bytes<32>"|} direct_encoder_input;
   assert_not_contains "direct encoder input strips source instruction bodies"
     {|"sourceInstruction":|} direct_encoder_input;
   let direct_raw_preview =
