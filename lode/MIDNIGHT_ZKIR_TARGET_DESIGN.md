@@ -1323,7 +1323,8 @@ manifest, then report that ZKIR/key generation was skipped.
 build systems and property-test runners. It records the target, contract
 name, backend generation mode, output directory, fixed artifact
 filenames, whether proof artifacts are required, the exact
-proof-requiring circuit names, ABI metadata, expected
+proof-requiring circuit names, per-circuit proof-plan metadata, ABI
+metadata, expected
 Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
 directories, generated artifact file lists, diagnostic counts, and the
 Compact toolchain state. The current backend mode is
@@ -1377,6 +1378,15 @@ touch ledger state set `proofArtifactsRequired` to `false`; they may
 compile successfully without `zkir/` or `keys/` outputs, but still
 require the managed `compiler/` and `contract/` files above and record
 `proofCircuits: []`.
+
+The manifest's `proofPlan` object is CABOL-owned and derived from
+Midnight IR rather than Compact output. It records every exported
+circuit's public argument names, whether a proof is required, observed
+witness callbacks, ledger reads, ledger writes, and return type. This is
+the stable pre-proof handoff for local proof runners and a later raw-ZKIR
+emitter: it answers "what public state and private callbacks does this
+circuit need?" without re-parsing Compact or inferring dependencies from
+generated JavaScript.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public

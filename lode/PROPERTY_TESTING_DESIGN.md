@@ -455,7 +455,8 @@ Every failing property should print enough information to reproduce it:
 - generated artifact path when artifacts were kept.
 - for `MIDNIGHT-ZKIR-V1`, the kept
   `contract.midnight-artifacts.json` manifest, including the Compact
-  toolchain status plus generated `zkir/` and `keys/` file lists.
+  toolchain status, `proofPlan`, and generated `zkir/` and `keys/`
+  file lists.
 
 Environment controls:
 

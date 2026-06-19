@@ -334,6 +334,22 @@ let test_midnight_artifacts_are_written _ =
     {|"returnType": "Bytes<32>"|} manifest;
   assert_contains "manifest requires proof artifacts"
     {|"proofArtifactsRequired": true|} manifest;
+  assert_contains "manifest records proof plan"
+    {|"proofPlan": {|} manifest;
+  assert_contains "manifest records proof-required circuit"
+    {|"proofRequired": true|} manifest;
+  assert_contains "manifest records public proof argument"
+    {|"publicArgs": [ "passing_message" ]|} manifest;
+  assert_contains "manifest records proof witness callback"
+    {|"witnessCallbacks": [ "get_local_witness" ]|} manifest;
+  assert_contains "manifest records ledger proof writes"
+    {|"ledgerWrites": [|} manifest;
+  assert_contains "manifest records status ledger write"
+    {|"board_status"|} manifest;
+  assert_contains "manifest records message ledger write"
+    {|"current_message"|} manifest;
+  assert_contains "manifest records author ledger write"
+    {|"author_public_key"|} manifest;
   assert_contains "manifest compact artifact"
     {|"compact": "contract.compact"|} manifest;
   assert_contains "manifest zkir directory" {|"zkirDirectory": "zkir/"|}
@@ -365,6 +381,8 @@ let test_midnight_manifest_records_map_boundary_metadata _ =
     {|"compactType": "Map<Bytes<32>, Uint<64>>"|} manifest;
   assert_contains "manifest records map boundary object"
     {|"mapBoundary": {|} manifest;
+  assert_contains "manifest records map proof write"
+    {|"ledgerWrites": [ "balances" ]|} manifest;
   assert_contains "manifest records byte map key type"
     {|"mapType": "BYTESTRING"|} manifest;
   assert_contains "manifest records byte map key compact type"

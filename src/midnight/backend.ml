@@ -322,6 +322,11 @@ let expression_references_ledger ledger_names expr =
   identifiers_in_compact expr.Midnight_ir.compact
   |> List.exists (fun name -> Hashtbl.mem ledger_names name)
 
+let ledger_references_in_expression ledger_names expr =
+  identifiers_in_compact expr.Midnight_ir.compact
+  |> List.filter (fun name -> Hashtbl.mem ledger_names name)
+  |> unique_strings
+
 let rec statement_references_ledger ledger_names = function
   | Midnight_ir.Assign { target; source; _ } ->
       expression_references_ledger ledger_names target
@@ -364,6 +369,110 @@ let proof_circuits (ir : Midnight_ir.t) =
            else None)
 
 let requires_proof_artifacts ir = proof_circuits ir <> []
+
+type proof_io = {
+  ledger_reads : string list;
+  ledger_writes : string list;
+  witness_callbacks : string list;
+}
+
+let empty_proof_io =
+  { ledger_reads = []; ledger_writes = []; witness_callbacks = [] }
+
+let merge_proof_io left right =
+  {
+    ledger_reads = unique_strings (left.ledger_reads @ right.ledger_reads);
+    ledger_writes = unique_strings (left.ledger_writes @ right.ledger_writes);
+    witness_callbacks =
+      unique_strings (left.witness_callbacks @ right.witness_callbacks);
+  }
+
+let ledger_write_for_expr ledger_names expr =
+  if Hashtbl.mem ledger_names expr.Midnight_ir.compact then
+    [ expr.Midnight_ir.compact ]
+  else []
+
+let proof_io_of_expr ledger_names expr =
+  { empty_proof_io with ledger_reads = ledger_references_in_expression ledger_names expr }
+
+let rec proof_io_of_statement ledger_names = function
+  | Midnight_ir.Assign { target; source; _ } ->
+      merge_proof_io
+        { empty_proof_io with ledger_writes = ledger_write_for_expr ledger_names target }
+        (proof_io_of_expr ledger_names source)
+  | Midnight_ir.MapInsert { map_name; key; value; _ } ->
+      let writes = if Hashtbl.mem ledger_names map_name then [ map_name ] else [] in
+      [ proof_io_of_expr ledger_names key; proof_io_of_expr ledger_names value ]
+      |> List.fold_left merge_proof_io
+           { empty_proof_io with ledger_writes = writes }
+  | Midnight_ir.If { condition; then_body; else_body; _ } ->
+      List.concat [ [ proof_io_of_expr ledger_names condition ];
+                    List.map (proof_io_of_statement ledger_names) then_body;
+                    List.map (proof_io_of_statement ledger_names) else_body ]
+      |> List.fold_left merge_proof_io empty_proof_io
+  | Midnight_ir.HostCall { compact_target; args; returning; _ } ->
+      let arg_io =
+        args |> List.map (proof_io_of_expr ledger_names)
+        |> List.fold_left merge_proof_io empty_proof_io
+      in
+      let returning_writes =
+        match returning with
+        | None -> []
+        | Some expr -> ledger_write_for_expr ledger_names expr
+      in
+      merge_proof_io arg_io
+        {
+          empty_proof_io with
+          ledger_writes = returning_writes;
+          witness_callbacks = [ compact_target ];
+        }
+  | Midnight_ir.Display { message; _ } | Midnight_ir.Return { value = message; _ } ->
+      proof_io_of_expr ledger_names message
+  | Midnight_ir.Reject _ | Midnight_ir.ExitCircuit _ -> empty_proof_io
+
+let proof_io_of_body ledger_names body =
+  body |> List.map (proof_io_of_statement ledger_names)
+  |> List.fold_left merge_proof_io empty_proof_io
+
+let proof_plan_circuit_json ledger_names proof_circuit_names
+    (circuit : Midnight_ir.circuit) =
+  let io = proof_io_of_body ledger_names circuit.body in
+  let proof_required =
+    List.exists (String.equal circuit.compact_name) proof_circuit_names
+  in
+  `Assoc
+    [
+      ("sourceName", `String circuit.source_name);
+      ("compactName", `String circuit.compact_name);
+      ("proofRequired", `Bool proof_required);
+      ( "publicArgs",
+        string_list_json
+          (List.map
+             (fun (decl : Midnight_ir.declaration) -> decl.compact_name)
+             circuit.public_args) );
+      ("witnessCallbacks", string_list_json io.witness_callbacks);
+      ("ledgerReads", string_list_json io.ledger_reads);
+      ("ledgerWrites", string_list_json io.ledger_writes);
+      ("returnType", `String circuit.return_type);
+    ]
+
+let proof_plan_json (ir : Midnight_ir.t) =
+  let ledger_names = Hashtbl.create 16 in
+  ir.declarations
+  |> List.iter (fun (decl : Midnight_ir.declaration) ->
+         if decl.storage = Midnight_ir.Ledger then
+           Hashtbl.replace ledger_names decl.compact_name ());
+  let proof_circuit_names = proof_circuits ir in
+  `Assoc
+    [
+      ("version", `Int 1);
+      ("proofCircuits", string_list_json proof_circuit_names);
+      ( "circuits",
+        `List
+          (List.map
+             (proof_plan_circuit_json ledger_names proof_circuit_names)
+             ir.circuits) );
+    ]
 
 let declaration_abi_json (decl : Midnight_ir.declaration) =
   `Assoc
@@ -759,6 +868,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ("backend", backend_mode_to_yojson backend_mode);
       ("proofArtifactsRequired", `Bool (requires_proof_artifacts ir));
       ("proofCircuits", string_list_json (proof_circuits ir));
+      ("proofPlan", proof_plan_json ir);
       ("abi", abi_manifest_json ir);
       ("outputDir", `String output_dir);
       ( "artifacts",

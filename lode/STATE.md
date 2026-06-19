@@ -489,7 +489,9 @@ successful source-level `MOVE`s that rely on COBOL truncation.
 `contract.compact`, and `diagnostics.json`; the manifest records fixed
 artifact filenames, the current backend mode (`compact-managed-zkir`),
 whether proof artifacts are required, the exact proof-requiring Compact
-circuit names in `proofCircuits`, a versioned `abi` object for exported
+circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
+for public arguments, witness callbacks, ledger reads/writes, and return
+types, a versioned `abi` object for exported
 entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
 byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
