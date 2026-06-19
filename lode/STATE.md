@@ -657,10 +657,11 @@ child-expression IDs, structured expression nodes for references,
 literals, fixed-width `pad(N, "...")` byte literals, and
 typed `Bytes[...]` concatenations, bounded `slice<N>(expr, offset)`
 byte slices, finite conditional `condition ? then : else` expressions,
-`persistent-hash`, top-level `binary-op` nodes for arithmetic,
-comparison, and boolean operators emitted by CABOL, node-specific
-argument / component / source / condition / then / else / left / right
-expression IDs, and skipped ineligible circuits. The plan sets
+unary boolean negation `!(expr)`, `persistent-hash`, top-level
+`binary-op` nodes for arithmetic, comparison, and boolean operators
+emitted by CABOL, node-specific argument / component / source /
+condition / then / else / operand / left / right expression IDs, and
+skipped ineligible circuits. The plan sets
 `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
 artifacts. CABOL also writes `contract.direct-zkir-draft.json`, a
@@ -670,7 +671,7 @@ the source plan name, topological `expressionEvaluationOrder`,
 `expressionInstructionOrder`, normalized expression instructions for
 references/literals/fixed-width padded byte literals/binary
 ops/typed byte concatenations/bounded byte slices/finite
-conditionals/`persistent-hash`, operation
+conditionals/unary boolean negation/`persistent-hash`, operation
 `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a

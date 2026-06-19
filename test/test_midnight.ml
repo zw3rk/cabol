@@ -1154,6 +1154,95 @@ let test_midnight_direct_plan_structures_conditional_expression _ =
   assert_contains "direct draft records conditional else wire"
     {|"elseInputWireId": "|} direct_draft
 
+let test_midnight_direct_plan_structures_unary_not_expression _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let bool_type =
+    { M.picture = None; usage = None; compact_type = "Boolean" }
+  in
+  let flag_decl =
+    { M.source_name = "FLAG";
+      compact_name = "flag";
+      group_path = [];
+      storage = M.Linkage;
+      value_type = bool_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let negated_decl =
+    { M.source_name = "NEGATED-FLAG";
+      compact_name = "negated_flag";
+      group_path = [];
+      storage = M.Working;
+      value_type = bool_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let unary_expr = { M.source = "NOT FLAG"; compact = "!(flag)" } in
+  let target_expr =
+    { M.source = "NEGATED-FLAG"; compact = "negated_flag" }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-UNARY-NOT-PLAN";
+      compact_name = "direct_unary_not_plan";
+      declarations = [ flag_decl; negated_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "NEGATE-FLAG";
+            compact_name = "negate_flag";
+            public_args = [ flag_decl ];
+            return_type = "Boolean";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = unary_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Boolean"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "direct plan records eligible unary-not circuit"
+    {|"eligibleCircuits": [ "negate_flag" ]|} direct_plan;
+  assert_contains "direct plan exposes unary-op node" {|"kind": "unary-op"|}
+    direct_plan;
+  assert_contains "direct plan exposes unary-op support"
+    {|"emitterKind": "unary-op"|} direct_plan;
+  assert_contains "direct plan records unary compact text" {|"compact": "!(flag)"|}
+    direct_plan;
+  assert_contains "direct plan records unary operator" {|"operator": "!"|}
+    direct_plan;
+  assert_contains "direct plan records unary operator kind"
+    {|"operatorKind": "not"|} direct_plan;
+  assert_contains "direct plan records unary result type"
+    {|"resultType": "Boolean"|} direct_plan;
+  assert_contains "direct plan records unary operand id"
+    {|"operandExpressionId": "|} direct_plan;
+  assert_contains "direct plan records unary operand" {|"operand": {|}
+    direct_plan;
+  assert_contains "direct plan reports unary expressions supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_not_contains "direct plan does not fall back for unary not"
+    "compact-expression-fallback" direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "direct draft records unary opcode"
+    {|"opcode": "draft.expr.unary-op"|} direct_draft;
+  assert_contains "direct draft records unary operator"
+    {|"operator": "!"|} direct_draft;
+  assert_contains "direct draft records unary operator kind"
+    {|"operatorKind": "not"|} direct_draft;
+  assert_contains "direct draft records unary operand id"
+    {|"operandExpressionId": "|} direct_draft;
+  assert_contains "direct draft records unary operand wire"
+    {|"operandInputWireId": "|} direct_draft
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -13292,6 +13381,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_slice;
          "direct zkir plan structures conditional expression"
          >:: test_midnight_direct_plan_structures_conditional_expression;
+         "direct zkir plan structures unary not expression"
+         >:: test_midnight_direct_plan_structures_unary_not_expression;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

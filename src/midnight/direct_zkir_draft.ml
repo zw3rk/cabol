@@ -136,6 +136,7 @@ let expression_kind expr =
 let opcode_for_expression_kind = function
   | "reference" -> "draft.expr.reference"
   | "persistent-hash" -> "draft.expr.persistent-hash"
+  | "unary-op" -> "draft.expr.unary-op"
   | "conditional" -> "draft.expr.conditional"
   | "slice" -> "draft.expr.slice"
   | "bytes-concat" -> "draft.expr.bytes-concat"
@@ -290,6 +291,12 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         @ opt_string_field "sourceExpressionId"
             (node_string "sourceExpressionId")
         @ opt_string_field "sourceExpressionInputWireId" first_child_wire
+    | "unary-op" ->
+        opt_string_field "operator" (node_string "operator")
+        @ opt_string_field "operatorKind" (node_string "operatorKind")
+        @ opt_string_field "operandExpressionId"
+            (node_string "operandExpressionId")
+        @ opt_string_field "operandInputWireId" first_child_wire
     | "conditional" ->
         opt_string_field "conditionExpressionId"
           (node_string "conditionExpressionId")

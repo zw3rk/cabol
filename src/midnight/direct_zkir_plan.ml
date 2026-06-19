@@ -440,6 +440,16 @@ let parse_conditional compact =
       else Some (condition, then_branch, else_branch)
   | _ -> None
 
+let parse_unary_not compact =
+  let text = strip_balanced_outer_parens compact in
+  let len = String.length text in
+  if len > 1 && text.[0] = '!' then
+    let operand =
+      String.sub text 1 (len - 1) |> strip_balanced_outer_parens
+    in
+    if operand = "" then None else Some operand
+  else None
+
 let compact_binary_operators =
   [ "||"; "&&"; "=="; "!="; ">="; "<="; "+"; "-"; "*"; "/"; "<"; ">" ]
 
@@ -554,6 +564,9 @@ let rec expression_type ir expr =
           match parse_pad_bytes compact with
           | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
           | None -> (
+              match parse_unary_not compact with
+              | Some _operand -> "Boolean"
+              | None -> (
               match parse_conditional compact with
               | Some (_condition, then_branch, else_branch) ->
                   let then_type =
@@ -591,7 +604,7 @@ let rec expression_type ir expr =
                       | None -> (
                           match int_of_string_opt compact with
                           | Some _ -> "Uint<64>"
-                          | None -> "Field"))))))
+                          | None -> "Field")))))))
 
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
@@ -631,6 +644,9 @@ let expression_emitter_kind ctx expr =
           match find_decl_by_compact ctx.ir compact with
           | Some _ -> ("reference", [])
           | None -> (
+              match parse_unary_not compact with
+              | Some _ -> ("unary-op", [])
+              | None -> (
               match parse_conditional compact with
               | Some _ -> ("conditional", [])
               | None -> (
@@ -654,7 +670,7 @@ let expression_emitter_kind ctx expr =
                                   | Some _ -> ("uint-literal", [])
                                   | None ->
                                       ( "compact-expression",
-                                        [ "compact-expression-fallback" ] )))))))))
+                                        [ "compact-expression-fallback" ] ))))))))))
 
 let expression_emitter_support_json ctx expr =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in
@@ -725,6 +741,20 @@ let rec expression_node_json ctx expr =
                   ("storage", `String (storage_to_string decl.storage));
                 ]
           | None -> (
+              match parse_unary_not compact with
+              | Some operand ->
+                  let operand_expr = { source = operand; compact = operand } in
+                  let operand_id = expression_id ctx operand_expr in
+                  `Assoc
+                    [
+                      ("kind", `String "unary-op");
+                      ("operator", `String "!");
+                      ("operatorKind", `String "not");
+                      ("resultType", `String "Boolean");
+                      ("operandExpressionId", `String operand_id);
+                      ("operand", expression_json ctx operand_expr);
+                    ]
+              | None -> (
               match parse_conditional compact with
               | Some (condition, then_branch, else_branch) ->
                   let condition_expr =
@@ -841,7 +871,7 @@ let rec expression_node_json ctx expr =
                                       ( "type",
                                         `String
                                           (expression_type ctx.ir expr) );
-                                    ])))))))
+                                    ]))))))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
@@ -852,6 +882,10 @@ and expression_json ctx expr =
         |> List.map (fun arg -> { source = arg; compact = arg })
         |> List.map (expression_id ctx)
     | None -> (
+        match parse_unary_not expr.compact with
+        | Some operand ->
+            [ expression_id ctx { source = operand; compact = operand } ]
+        | None -> (
         match parse_conditional expr.compact with
         | Some (condition, then_branch, else_branch) ->
             [
@@ -877,6 +911,7 @@ and expression_json ctx expr =
                       expression_id ctx { source = right; compact = right };
                     ]
                 | None -> []))))
+        )
   in
   `Assoc
     [
