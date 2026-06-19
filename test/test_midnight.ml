@@ -1489,6 +1489,16 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"format": "cabol-direct-zkir-plan"|} direct_plan;
   assert_contains "direct plan records eligible circuit"
     {|"eligibleCircuits": [ "commit" ]|} direct_plan;
+  assert_contains "direct plan counts pure eligible circuit"
+    {|"eligibleCircuitCount": 1|} direct_plan;
+  assert_contains "direct plan records emitter-ready circuit"
+    {|"emitterReadyCircuits": [ "commit" ]|} direct_plan;
+  assert_contains "direct plan counts emitter-ready circuit"
+    {|"emitterReadyCircuitCount": 1|} direct_plan;
+  assert_contains "direct plan records no emitter-blocked circuits"
+    {|"emitterBlockedCircuits": []|} direct_plan;
+  assert_contains "direct plan counts no emitter-blocked circuits"
+    {|"emitterBlockedCircuitCount": 0|} direct_plan;
   let direct_boundary =
     read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
   in
@@ -3859,6 +3869,16 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
       diagnostics = [] }
   in
   let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "unknown function-call plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "hash_once" ]|} direct_plan;
+  assert_contains "unknown function-call plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "unknown function-call plan counts no emitter-ready circuits"
+    {|"emitterReadyCircuitCount": 0|} direct_plan;
+  assert_contains "unknown function-call plan records emitter-blocked circuit"
+    {|"emitterBlockedCircuits": [ "hash_once" ]|} direct_plan;
+  assert_contains "unknown function-call plan counts emitter-blocked circuit"
+    {|"emitterBlockedCircuitCount": 1|} direct_plan;
   assert_contains "unknown function-call plan structures generic call"
     {|"kind": "function-call"|} direct_plan;
   assert_contains "unknown function-call plan records function name"

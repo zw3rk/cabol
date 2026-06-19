@@ -885,6 +885,16 @@ circuit as direct-ZKIR eligible while the privacy bulletin-board
 circuits remain ineligible with explicit ledger/witness/disclosure
 reasons. CABOL also emits `contract.direct-zkir-plan.json`, a
 plan-only JSON operation graph for eligible pure circuits that records
+top-level pure-candidate and emitter-readiness aggregates:
+`eligibleCircuits` / `eligibleCircuitCount` retain the
+ledger/witness/disclosure eligibility result, while
+`emitterReadyCircuits`, `emitterReadyCircuitCount`,
+`emitterBlockedCircuits`, and `emitterBlockedCircuitCount` distinguish
+which pure candidates are actually ready for the current raw-emitter
+subset. This matters for pure but unsupported expressions such as unknown
+function calls: they remain eligible candidates, but are explicitly
+emitter-blocked before raw-preview or raw-encoder handoff.
+The plan also records
 public inputs, working constants, a per-circuit value table with
 public-input / constant / working roles, storage, Compact types, and
 constant payloads, assignment/return operations with stable operation

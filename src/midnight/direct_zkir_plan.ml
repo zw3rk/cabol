@@ -1548,6 +1548,23 @@ let assoc_string_list name = function
       | _ -> [])
   | _ -> []
 
+let assoc_bool name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with
+      | Some (`Bool value) -> value
+      | _ -> false)
+  | _ -> false
+
+let circuit_plan_compact_name row =
+  Option.value (assoc_string "compactName" row) ~default:"<unknown>"
+
+let circuit_plan_emitter_ready row =
+  match assoc_json "emitterReadiness" row with
+  | Some readiness ->
+      assoc_bool "allOperationsSupported" readiness
+      && assoc_bool "allExpressionsSupported" readiness
+  | None -> false
+
 let rec operation_order_json op =
   let current = match assoc_string "id" op with None -> [] | Some id -> [ id ] in
   let nested name =
@@ -1993,6 +2010,16 @@ let to_yojson ir =
     |> List.filter_map (fun (circuit, reasons) ->
            if reasons = [] then Some circuit else None)
   in
+  let eligible_plan_rows =
+    List.map (eligible_circuit_plan_json ir) eligible
+  in
+  let emitter_ready_plan_rows =
+    List.filter circuit_plan_emitter_ready eligible_plan_rows
+  in
+  let emitter_blocked_plan_rows =
+    eligible_plan_rows
+    |> List.filter (fun row -> not (circuit_plan_emitter_ready row))
+  in
   let skipped =
     rows
     |> List.filter_map (fun row ->
@@ -2009,8 +2036,18 @@ let to_yojson ir =
       ("analysisScope", `String "pure-deterministic-circuit");
       ("contract", `String ir.contract_name);
       ("eligibleCircuits", string_list_json (eligible_circuit_names rows));
+      ("eligibleCircuitCount", `Int (List.length eligible_plan_rows));
+      ( "emitterReadyCircuits",
+        string_list_json
+          (List.map circuit_plan_compact_name emitter_ready_plan_rows) );
+      ("emitterReadyCircuitCount", `Int (List.length emitter_ready_plan_rows));
+      ( "emitterBlockedCircuits",
+        string_list_json
+          (List.map circuit_plan_compact_name emitter_blocked_plan_rows) );
+      ( "emitterBlockedCircuitCount",
+        `Int (List.length emitter_blocked_plan_rows) );
       ("skippedCircuits", `List skipped);
-      ("circuits", `List (List.map (eligible_circuit_plan_json ir) eligible));
+      ("circuits", `List eligible_plan_rows);
     ]
 
 let render ir = pp_json (to_yojson ir)

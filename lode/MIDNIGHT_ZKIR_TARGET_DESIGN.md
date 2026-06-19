@@ -1928,7 +1928,13 @@ carry the ABI-boundary gate fields used by
 artifact. It is deliberately named a plan, not `.zkir`: it is a
 versioned JSON operation graph derived from Midnight IR for circuits
 that are eligible under the `pure-deterministic-circuit` analysis. It
-records public inputs, working constants, a per-circuit `values` table
+records top-level pure-candidate and emitter-readiness aggregates:
+`eligibleCircuits` / `eligibleCircuitCount` preserve the
+ledger/witness/disclosure eligibility result, while
+`emitterReadyCircuits`, `emitterReadyCircuitCount`,
+`emitterBlockedCircuits`, and `emitterBlockedCircuitCount` distinguish
+which pure candidates are ready for the current raw-emitter subset. It
+also records public inputs, working constants, a per-circuit `values` table
 that classifies public inputs, constants, and working values by role,
 storage, Compact type, and constant payload, assignment operations,
 conditions, returns, stable operation IDs, a flattened `operationOrder`
