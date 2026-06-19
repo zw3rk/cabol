@@ -1073,6 +1073,7 @@ class cabol_lsp_server =
                   direct_zkir_plan;
                   direct_zkir_draft;
                   direct_zkir_wire_program;
+                  direct_zkir_encoder_input;
                   direct_zkir_comparison;
                   diagnostics;
                   diagnostics_json;
@@ -1083,6 +1084,7 @@ class cabol_lsp_server =
                 "directZkirPlan", `String direct_zkir_plan;
                 "directZkirDraft", `String direct_zkir_draft;
                 "directZkirWireProgram", `String direct_zkir_wire_program;
+                "directZkirEncoderInput", `String direct_zkir_encoder_input;
                 "directZkirComparison", `String direct_zkir_comparison;
                 "diagnostics",
                 `List
@@ -1099,6 +1101,7 @@ class cabol_lsp_server =
                 "directZkirPlan", `String "";
                 "directZkirDraft", `String "";
                 "directZkirWireProgram", `String "";
+                "directZkirEncoderInput", `String "";
                 "directZkirComparison", `String "";
                 "diagnostics", `List [];
                 "diagnosticsJson", `String {|{"diagnostics":[]}|};

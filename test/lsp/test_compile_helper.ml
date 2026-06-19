@@ -98,6 +98,7 @@ let midnight_preview_compiles _ =
         direct_zkir_plan;
         direct_zkir_draft;
         direct_zkir_wire_program;
+        direct_zkir_encoder_input;
         direct_zkir_comparison;
         diagnostics;
         diagnostics_json;
@@ -111,6 +112,8 @@ let midnight_preview_compiles _ =
       (String.length direct_zkir_draft > 0);
     assert_bool "direct ZKIR wire program non-empty"
       (String.length direct_zkir_wire_program > 0);
+    assert_bool "direct ZKIR encoder input non-empty"
+      (String.length direct_zkir_encoder_input > 0);
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
@@ -140,6 +143,14 @@ let midnight_preview_compiles _ =
          {|"status": "no-wire-program-circuits"|});
     assert_bool "wire program does not claim official ZKIR"
       (contains direct_zkir_wire_program {|"officialZkir": false|});
+    assert_bool "encoder input has expected format"
+      (contains direct_zkir_encoder_input
+         {|"format": "cabol-direct-zkir-encoder-input"|});
+    assert_bool "ledger preview has no encoder-input circuit"
+      (contains direct_zkir_encoder_input
+         {|"status": "no-encoder-input-circuits"|});
+    assert_bool "encoder input does not claim official ZKIR"
+      (contains direct_zkir_encoder_input {|"officialZkir": false|});
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});
@@ -191,6 +202,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
         direct_zkir_plan;
         direct_zkir_draft;
         direct_zkir_wire_program;
+        direct_zkir_encoder_input;
         direct_zkir_comparison;
         diagnostics;
         _;
@@ -318,6 +330,33 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_wire_program {|"officialZkir": false|});
     assert_bool "wire program keeps raw emitter disabled"
       (contains direct_zkir_wire_program {|"rawZkirEmitted": false|});
+    assert_bool "encoder input has expected format"
+      (contains direct_zkir_encoder_input
+         {|"format": "cabol-direct-zkir-encoder-input"|});
+    assert_bool "encoder input records ready pure circuit"
+      (contains direct_zkir_encoder_input {|"status": "encoder-input-ready"|});
+    assert_bool "encoder input records emitted circuit"
+      (contains direct_zkir_encoder_input
+         {|"encoderInputCircuits": [ "commit" ]|});
+    assert_bool "encoder input is encoder-ready"
+      (contains direct_zkir_encoder_input {|"readyForEncoder": true|});
+    assert_bool "encoder input links source wire program"
+      (contains direct_zkir_encoder_input
+         {|"sourceWireProgram": "contract.direct-zkir-wire-program.json"|});
+    assert_bool "encoder input records public input wires"
+      (contains direct_zkir_encoder_input
+         {|"publicInputWireIds": [ "wire-0001" ]|});
+    assert_bool "encoder input records return wires"
+      (contains direct_zkir_encoder_input {|"returnWireIds": [ "wire-0007" ]|});
+    assert_bool "encoder input records persistent hash opcode"
+      (contains direct_zkir_encoder_input
+         {|"wireOpcode": "wire.expr.persistent-hash"|});
+    assert_bool "encoder input records assign opcode"
+      (contains direct_zkir_encoder_input {|"wireOpcode": "wire.assign"|});
+    assert_bool "encoder input records return opcode"
+      (contains direct_zkir_encoder_input {|"wireOpcode": "wire.return"|});
+    assert_bool "encoder input strips source instruction bodies"
+      (not (contains direct_zkir_encoder_input {|"sourceInstruction":|}));
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});
@@ -326,6 +365,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison links wire program artifact"
       (contains direct_zkir_comparison
          {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|});
+    assert_bool "direct comparison links encoder input artifact"
+      (contains direct_zkir_comparison
+         {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|});
     assert_bool "direct comparison records wire program readiness"
       (contains direct_zkir_comparison {|"wireProgramReady": true|});
     assert_bool "direct comparison carries direct wire program"

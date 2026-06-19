@@ -310,6 +310,9 @@ let test_midnight_artifacts_are_written _ =
   assert_bool "direct ZKIR wire program artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-wire-program.json"));
+  assert_bool "direct ZKIR encoder input artifact exists"
+    (Sys.file_exists
+       (Filename.concat dir "contract.direct-zkir-encoder-input.json"));
   assert_bool "direct ZKIR comparison artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-comparison.json"));
@@ -394,6 +397,9 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest direct ZKIR wire program artifact"
     {|"directZkirWireProgram": "contract.direct-zkir-wire-program.json"|}
     manifest;
+  assert_contains "manifest direct ZKIR encoder input artifact"
+    {|"directZkirEncoderInput": "contract.direct-zkir-encoder-input.json"|}
+    manifest;
   assert_contains "manifest direct ZKIR comparison artifact"
     {|"directZkirComparison": "contract.direct-zkir-comparison.json"|}
     manifest;
@@ -405,6 +411,8 @@ let test_midnight_artifacts_are_written _ =
     {|"path": "contract.direct-zkir-draft.json"|} manifest;
   assert_contains "manifest records direct wire-program status path"
     {|"path": "contract.direct-zkir-wire-program.json"|} manifest;
+  assert_contains "manifest records direct encoder-input status path"
+    {|"path": "contract.direct-zkir-encoder-input.json"|} manifest;
   assert_contains "manifest records direct comparison status path"
     {|"path": "contract.direct-zkir-comparison.json"|} manifest;
   assert_contains "manifest records non-empty direct artifacts"
@@ -481,6 +489,17 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_wire_program;
   assert_contains "direct wire program skips bulletin circuits"
     {|"skippedCircuits": [|} direct_wire_program;
+  let direct_encoder_input =
+    read_file (Filename.concat dir "contract.direct-zkir-encoder-input.json")
+  in
+  assert_contains "direct encoder input format"
+    {|"format": "cabol-direct-zkir-encoder-input"|} direct_encoder_input;
+  assert_contains "direct encoder input records no eligible bulletin circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "direct encoder input does not claim official zkir"
+    {|"officialZkir": false|} direct_encoder_input;
+  assert_contains "direct encoder input skips bulletin circuits"
+    {|"skippedCircuits": [|} direct_encoder_input;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -490,6 +509,9 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_comparison;
   assert_contains "direct comparison links wire program artifact"
     {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|}
+    direct_comparison;
+  assert_contains "direct comparison links encoder input artifact"
+    {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|}
     direct_comparison;
   assert_contains "direct comparison records no eligible bulletin circuits"
     {|"status": "no-direct-eligible-circuits"|} direct_comparison;
@@ -511,6 +533,8 @@ let test_midnight_artifacts_are_written _ =
     direct_draft manifest;
   assert_contains_content_digest "manifest records direct wire-program digest"
     direct_wire_program manifest;
+  assert_contains_content_digest "manifest records direct encoder-input digest"
+    direct_encoder_input manifest;
   assert_contains_content_digest "manifest records direct comparison digest"
     direct_comparison manifest;
   let proof_index =
@@ -606,6 +630,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"draftArtifact": "contract.direct-zkir-draft.json"|} manifest;
   assert_contains "manifest records direct wire program artifact name"
     {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|}
+    manifest;
+  assert_contains "manifest records direct encoder input artifact name"
+    {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|}
     manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
@@ -844,6 +871,36 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawZkirEmitted": false|} direct_wire_program;
   assert_not_contains "direct wire program resolves all wire refs"
     "wire-unknown:" direct_wire_program;
+  let direct_encoder_input =
+    read_file (Filename.concat dir "contract.direct-zkir-encoder-input.json")
+  in
+  assert_contains "direct encoder input format"
+    {|"format": "cabol-direct-zkir-encoder-input"|} direct_encoder_input;
+  assert_contains "direct encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "direct encoder input records emitted circuit"
+    {|"encoderInputCircuits": [ "commit" ]|} direct_encoder_input;
+  assert_contains "direct encoder input is encoder-ready"
+    {|"readyForEncoder": true|} direct_encoder_input;
+  assert_contains "direct encoder input links source wire program"
+    {|"sourceWireProgram": "contract.direct-zkir-wire-program.json"|}
+    direct_encoder_input;
+  assert_contains "direct encoder input records public input wire ids"
+    {|"publicInputWireIds": [ "wire-0001" ]|} direct_encoder_input;
+  assert_contains "direct encoder input records constant wire ids"
+    {|"constantWireIds": [ "wire-0002" ]|} direct_encoder_input;
+  assert_contains "direct encoder input records return wire ids"
+    {|"returnWireIds": [ "wire-0007" ]|} direct_encoder_input;
+  assert_contains "direct encoder input records normalized instructions"
+    {|"instructions": [|} direct_encoder_input;
+  assert_contains "direct encoder input records hash opcode"
+    {|"wireOpcode": "wire.expr.persistent-hash"|} direct_encoder_input;
+  assert_contains "direct encoder input records assign opcode"
+    {|"wireOpcode": "wire.assign"|} direct_encoder_input;
+  assert_contains "direct encoder input records return opcode"
+    {|"wireOpcode": "wire.return"|} direct_encoder_input;
+  assert_not_contains "direct encoder input strips source instruction bodies"
+    {|"sourceInstruction":|} direct_encoder_input;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -857,6 +914,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"wireProgramReady": true|} direct_comparison;
   assert_contains "direct comparison links wire program artifact"
     {|"wireProgramArtifact": "contract.direct-zkir-wire-program.json"|}
+    direct_comparison;
+  assert_contains "direct comparison links encoder input artifact"
+    {|"encoderInputArtifact": "contract.direct-zkir-encoder-input.json"|}
     direct_comparison;
   assert_contains "direct comparison carries direct wire program"
     {|"directWireProgram": {|} direct_comparison;

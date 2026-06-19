@@ -102,7 +102,7 @@ let circuit_eligibility_json (circuit, reasons) =
     ]
 
 let eligibility_json ?plan_artifact ?draft_artifact ?wire_program_artifact
-    ?comparison_artifact ir =
+    ?encoder_input_artifact ?comparison_artifact ir =
   let rows = eligibility_rows ir in
   let opt_string name = function
     | None -> []
@@ -120,6 +120,7 @@ let eligibility_json ?plan_artifact ?draft_artifact ?wire_program_artifact
     @ opt_string "planArtifact" plan_artifact
     @ opt_string "draftArtifact" draft_artifact
     @ opt_string "wireProgramArtifact" wire_program_artifact
+    @ opt_string "encoderInputArtifact" encoder_input_artifact
     @ opt_string "comparisonArtifact" comparison_artifact
     @ [ ("circuits", `List (List.map circuit_eligibility_json rows)) ])
 

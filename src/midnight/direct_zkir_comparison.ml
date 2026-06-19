@@ -277,6 +277,7 @@ let top_status circuit_rows eligible_names =
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_draft = "contract.direct-zkir-draft.json") ~output_dir
     ?(source_wire_program = "contract.direct-zkir-wire-program.json")
+    ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ~toolchain_manifest ~proof_circuits ir =
   let plan = Direct_zkir_plan.to_yojson ir in
   let draft = Direct_zkir_draft.to_yojson ~source_plan ir in
@@ -311,6 +312,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("planArtifact", `String source_plan);
       ("draftArtifact", `String source_draft);
       ("wireProgramArtifact", `String source_wire_program);
+      ("encoderInputArtifact", `String source_encoder_input);
       ("managedBackend", `String "compact-managed-zkir");
       ("eligibleCircuits", string_list_json eligible_names);
       ("skippedCircuits", `List skipped_circuits);
@@ -323,7 +325,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ]
 
 let render ?source_plan ?source_draft ~output_dir ~toolchain_manifest
-    ?source_wire_program ~proof_circuits ir =
-  to_yojson ?source_plan ?source_draft ?source_wire_program ~output_dir
-    ~toolchain_manifest ~proof_circuits ir
+    ?source_wire_program ?source_encoder_input ~proof_circuits ir =
+  to_yojson ?source_plan ?source_draft ?source_wire_program
+    ?source_encoder_input ~output_dir ~toolchain_manifest ~proof_circuits ir
   |> Midnight_ir.pp_json

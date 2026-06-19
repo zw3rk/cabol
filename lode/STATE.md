@@ -510,6 +510,7 @@ backend-sized representations.
 `contract.compact`, `contract.direct-zkir-plan.json`,
 `contract.direct-zkir-draft.json`,
 `contract.direct-zkir-wire-program.json`,
+`contract.direct-zkir-encoder-input.json`,
 `contract.direct-zkir-comparison.json`, and
 `contract.proof-artifacts.json`, and
 `diagnostics.json`; the proof artifact index records the compact
@@ -523,8 +524,8 @@ for public arguments, witness callbacks, ledger reads/writes, and return
 types, a CABOL-owned `directZkirEligibility` analysis for the
 `pure-deterministic-circuit` subset with `directEmitterAvailable: false`,
 `planAvailable`, `planArtifact`, `draftArtifact`,
-`wireProgramArtifact`, `comparisonArtifact`, eligible/ineligible circuit
-lists, and reasons
+`wireProgramArtifact`, `encoderInputArtifact`, `comparisonArtifact`,
+eligible/ineligible circuit lists, and reasons
 such as `ledger-state`, `witness-callback`, `disclosure-boundary`,
 `map-operation`, `contract-rejection`, `display-diagnostic`, and
 `witness-storage`, a versioned `abi` object
@@ -545,11 +546,12 @@ OCaml's standard `Digest` module; CABOL treats it as a reproducibility
 fingerprint for stale-output detection, not as cryptographic artifact
 attestation.
 The manifest now also records `directZkirArtifactStatus` entries for
-the CABOL-owned direct plan, draft, wire-program, and comparison JSON
-artifacts with the same presence, size, non-empty, digest, and digest
-algorithm fields. That lets property replay and direct-emitter
-experiments verify the exact intermediate lowering artifacts they are
-comparing against, while still keeping `rawZkirEmitted: false`.
+the CABOL-owned direct plan, draft, wire-program, encoder-input, and
+comparison JSON artifacts with the same presence, size, non-empty,
+digest, and digest algorithm fields. That lets property replay and
+direct-emitter experiments verify the exact intermediate lowering
+artifacts they are comparing against, while still keeping
+`rawZkirEmitted: false`.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
@@ -728,11 +730,21 @@ instruction counts, `unsupportedWireOpcodes`, and
 emitter without claiming official Midnight ZKIR or replacing
 Compact-generated `.zkir` / `.bzkir` artifacts. CABOL
 also writes
+`contract.direct-zkir-encoder-input.json`, a normalized encoder-facing
+handoff derived from the validated internal wire program. It strips
+source draft instruction bodies and keeps ordered wires, public-input /
+constant / working wire IDs, return wire IDs, normalized wire opcodes,
+input/output wire IDs, and expression/operation identity metadata.
+Ready circuits appear in `encoderInputCircuits`; the artifact remains
+non-official and keeps `officialZkir: false` and
+`rawZkirEmitted: false`.
+CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
-that connects each direct-eligible circuit's plan/draft/wire-program
-readiness to Compact-managed reference artifacts with presence, byte-length,
-non-empty, content-digest, and digest-algorithm status. It now carries
-the per-circuit `directWireProgram`, `wireProgramReady`, and
+that connects each direct-eligible circuit's plan/draft/wire-program /
+encoder-input readiness to Compact-managed reference artifacts with
+presence, byte-length, non-empty, content-digest, and digest-algorithm
+status. It now carries the per-circuit `directWireProgram`,
+`wireProgramReady`, and
 `readyForEncoder` validation fields and will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready. Proof-requiring
