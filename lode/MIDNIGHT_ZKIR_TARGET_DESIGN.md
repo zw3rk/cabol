@@ -1749,13 +1749,14 @@ The toolchain state must distinguish
 between a source/lowering problem, an optional-tooling skip, and a real
 Compact compiler failure. For artifact-verified successful runs, the
 toolchain state also records best-effort `versionProbes` for the
-Compact ledger and runtime versions. CABOL queries `compact` style
-commands with `compact compile --ledger-version` and
-`compact compile --runtime-version`; it queries `compactc` style
-commands with `compactc --ledger-version` and
-`compactc --runtime-version`. These probes are reproducibility metadata
-for the Compact-managed handoff. A probe result of `unavailable` does
-not by itself fail compilation.
+Compact compiler, language, ledger, and runtime versions. CABOL queries
+`compact` style commands with `compact compile --version`,
+`compact compile --language-version`, `compact compile --ledger-version`,
+and `compact compile --runtime-version`; it queries `compactc` style
+commands with `compactc --version`, `compactc --language-version`,
+`compactc --ledger-version`, and `compactc --runtime-version`. These
+probes are reproducibility metadata for the Compact-managed handoff. A
+probe result of `unavailable` does not by itself fail compilation.
 
 `success` is stronger than "the process returned exit code 0". CABOL
 must verify that the toolchain produced the managed compiler metadata

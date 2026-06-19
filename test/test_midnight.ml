@@ -4693,6 +4693,14 @@ let test_midnight_configured_compact_toolchain_success_manifest _ =
   write_executable tool
     {|
 #!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--version" ]; then
+  printf '0.31.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--language-version" ]; then
+  printf '0.23.0\n'
+  exit 0
+fi
 if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
   printf 'ledger-8.0.0\n'
   exit 0
@@ -4775,6 +4783,14 @@ exit 0
   assert_contains "manifest records compact tool" {|"tool": "compact"|} manifest;
   assert_contains "manifest records version probes"
     {|"versionProbes": {|} manifest;
+  assert_contains "manifest records compiler version probe"
+    {|"compilerVersion": {|} manifest;
+  assert_contains "manifest records compiler version value"
+    {|"value": "0.31.0"|} manifest;
+  assert_contains "manifest records language version probe"
+    {|"languageVersion": {|} manifest;
+  assert_contains "manifest records language version value"
+    {|"value": "0.23.0"|} manifest;
   assert_contains "manifest records ledger version probe"
     {|"ledgerVersion": {|} manifest;
   assert_contains "manifest records ledger version value"
@@ -4806,6 +4822,10 @@ exit 0
   in
   assert_contains "proof index records configured success"
     {|"status": "success"|} proof_index;
+  assert_contains "proof index records compiler version"
+    {|"value": "0.31.0"|} proof_index;
+  assert_contains "proof index records language version"
+    {|"value": "0.23.0"|} proof_index;
   assert_contains "proof index records ledger version"
     {|"value": "ledger-8.0.0"|} proof_index;
   assert_contains "proof index records runtime version"
@@ -4838,6 +4858,14 @@ let test_midnight_pure_compact_toolchain_success_without_proof_artifacts _ =
   write_executable tool
     {|
 #!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--version" ]; then
+  printf '0.31.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--language-version" ]; then
+  printf '0.23.0\n'
+  exit 0
+fi
 if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
   printf 'ledger-8.0.0\n'
   exit 0
@@ -4875,6 +4903,10 @@ exit 0
   in
   assert_contains "manifest records pure toolchain success"
     {|"status": "success"|} manifest;
+  assert_contains "manifest records pure compiler version"
+    {|"value": "0.31.0"|} manifest;
+  assert_contains "manifest records pure language version"
+    {|"value": "0.23.0"|} manifest;
   assert_contains "manifest records pure ledger version"
     {|"value": "ledger-8.0.0"|} manifest;
   assert_contains "manifest records pure runtime version"
@@ -4946,6 +4978,14 @@ let test_midnight_compactc_toolchain_records_version_probes _ =
   write_executable tool
     {|
 #!/bin/sh
+if [ "$1" = "--version" ]; then
+  printf '0.31.0\n'
+  exit 0
+fi
+if [ "$1" = "--language-version" ]; then
+  printf '0.23.0\n'
+  exit 0
+fi
 if [ "$1" = "--ledger-version" ]; then
   printf 'ledger-8.0.0\n'
   exit 0
@@ -4983,10 +5023,18 @@ exit 0
   in
   assert_contains "manifest records compactc tool"
     {|"tool": "compactc"|} manifest;
+  assert_contains "manifest records compactc compiler probe command"
+    "--version" manifest;
+  assert_contains "manifest records compactc language probe command"
+    "--language-version" manifest;
   assert_contains "manifest records compactc ledger probe command"
     "--ledger-version" manifest;
   assert_contains "manifest records compactc runtime probe command"
     "--runtime-version" manifest;
+  assert_contains "manifest records compactc compiler version"
+    {|"value": "0.31.0"|} manifest;
+  assert_contains "manifest records compactc language version"
+    {|"value": "0.23.0"|} manifest;
   assert_contains "manifest records compactc ledger version"
     {|"value": "ledger-8.0.0"|} manifest;
   assert_contains "manifest records compactc runtime version"
@@ -5005,6 +5053,14 @@ let test_midnight_pure_compact_toolchain_records_runtime_reference _ =
   write_executable tool
     {|
 #!/bin/sh
+if [ "$1" = "compile" ] && [ "$2" = "--version" ]; then
+  printf '0.31.0\n'
+  exit 0
+fi
+if [ "$1" = "compile" ] && [ "$2" = "--language-version" ]; then
+  printf '0.23.0\n'
+  exit 0
+fi
 if [ "$1" = "compile" ] && [ "$2" = "--ledger-version" ]; then
   printf 'ledger-8.0.0\n'
   exit 0

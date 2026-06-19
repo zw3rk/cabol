@@ -982,6 +982,8 @@ let toolchain_version_probes_json ~tool exe =
   in
   `Assoc
     [
+      ("compilerVersion", version_probe_json (probe_command "version"));
+      ("languageVersion", version_probe_json (probe_command "language-version"));
       ("ledgerVersion", version_probe_json (probe_command "ledger-version"));
       ("runtimeVersion", version_probe_json (probe_command "runtime-version"));
     ]

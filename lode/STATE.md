@@ -659,11 +659,13 @@ Toolchain invocation can now use explicit backend parameters for tests/embedding
 `PATH` discovery; `CABOL_MIDNIGHT_SKIP_COMPACT` still skips invocation
 before command discovery. After a successful artifact-verified run,
 the toolchain manifest records best-effort `versionProbes` for the
-Compact ledger/runtime version contract: `compact` commands are queried
-with `compact compile --ledger-version` and
-`compact compile --runtime-version`, while `compactc` commands are
-queried with `compactc --ledger-version` and
-`compactc --runtime-version`. Probe failures are recorded as
+Compact compiler/language/ledger/runtime version contract: `compact`
+commands are queried with `compact compile --version`,
+`compact compile --language-version`, `compact compile --ledger-version`,
+and `compact compile --runtime-version`, while `compactc` commands are
+queried with `compactc --version`, `compactc --language-version`,
+`compactc --ledger-version`, and `compactc --runtime-version`. Probe
+failures are recorded as
 `unavailable` metadata instead of turning an otherwise valid artifact
 generation into a CABOL failure. A zero exit code from Compact is not
 enough for success: CABOL always verifies that managed compiler metadata and
