@@ -2695,37 +2695,275 @@ let lower_dynamic_loop_set_condition loop_diagnostic env declarations conditions
     dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
       target (expression_of_operand declarations source)
 
-let lower_dynamic_loop_display loop_diagnostic env declarations loc active op =
-  let message = expression_of_operand declarations op in
-  let array_diags =
-    match op with
-    | OpArrayAccess _ | OpQualifiedArray _ ->
+let dynamic_loop_occurs_binding_for_decl env (decl : declaration) =
+  env.occurs_bindings
+  |> List.find_opt (fun binding ->
+       String.equal
+         (normalized_name binding.occurs_name)
+         (normalized_name decl.source_name)
+       && same_group_path binding.occurs_group_path decl.group_path)
+
+let dynamic_loop_static_array_override env (decl : declaration) index =
+  match Hashtbl.find_opt env.static_array_values decl.compact_name with
+  | None -> None
+  | Some values -> Hashtbl.find_opt values index
+
+let dynamic_loop_repeated_value_of_decl (decl : declaration) =
+  match decl.value with
+  | Some (OpInteger _ as op) -> Some op
+  | Some (OpBool _ as op) -> Some op
+  | Some (OpLiteral lit as op) -> (
+      match bytes_width decl.value_type.compact_type with
+      | Some width when String.length lit = width -> Some op
+      | None -> Some op
+      | _ -> None)
+  | Some _ -> None
+  | None -> (
+      match kind_of_compact_type decl.value_type.compact_type with
+      | KindUint -> Some (OpInteger 0)
+      | KindBytes _ -> Some (OpLiteral "")
+      | KindBool -> Some (OpBool false)
+      | KindField -> Some (OpInteger 0)
+      | KindUnknown -> None)
+
+let dynamic_loop_occurs_value env (decl : declaration) index =
+  match dynamic_loop_static_array_override env decl index with
+  | Some value -> Some value
+  | None -> dynamic_loop_repeated_value_of_decl decl
+
+let dynamic_loop_occurs_values env (decl : declaration) binding =
+  let rec collect index acc =
+    if index > binding.occurs_count then Some (List.rev acc)
+    else
+      match dynamic_loop_occurs_value env decl index with
+      | Some value -> collect (index + 1) ((index, value) :: acc)
+      | None -> None
+  in
+  collect 1 []
+
+let dynamic_loop_occurs_conditional_expression declarations decl display_name
+    index_expr values =
+  let value_expr value =
+    expression_of_operand_with_type declarations decl.value_type.compact_type
+      value
+  in
+  let rec compact_of_values = function
+    | [] -> None
+    | [ (_index, value) ] -> Some (value_expr value).compact
+    | (index, value) :: rest -> (
+        match compact_of_values rest with
+        | Some rest_compact ->
+            Some
+              (Printf.sprintf "(%s == %d ? %s : %s)" index_expr.compact
+                 index (value_expr value).compact rest_compact)
+        | None -> None)
+  in
+  Option.map
+    (fun compact ->
+      expression
+        (Printf.sprintf "%s(%s)" display_name index_expr.source)
+        compact)
+    (compact_of_values values)
+
+let dynamic_loop_occurs_range_guard loc active display_name index_expr occurs_count =
+  let reason =
+    Printf.sprintf "OCCURS index for %s must be between 1 and %d" display_name
+      occurs_count
+  in
+  If
+    {
+      condition =
+        expression "active OCCURS index range check"
+          (Printf.sprintf "(%s && (%s < 1 || %s > %d))" active.compact
+             index_expr.compact index_expr.compact occurs_count);
+      then_body =
+        [ Reject { code = "OCCURS-INDEX-RANGE"; reason = Some reason; loc } ];
+      else_body = [];
+      loc;
+    }
+
+type dynamic_loop_guarded_operand = {
+  dynamic_operand_expr : expression;
+  dynamic_operand_guards : statement list;
+  dynamic_operand_private : bool;
+  dynamic_operand_diags : diagnostic list;
+}
+
+let dynamic_loop_plain_guarded_operand env declarations op =
+  {
+    dynamic_operand_expr = expression_of_operand declarations op;
+    dynamic_operand_guards = [];
+    dynamic_operand_private = operand_is_private env declarations op;
+    dynamic_operand_diags = [];
+  }
+
+let dynamic_loop_occurs_guarded_operand env declarations loc active display_name
+    decl binding index =
+  let source_private =
+    operand_decl_is_private env decl || operand_is_private env declarations index
+  in
+  let storage_diags =
+    match decl.storage with
+    | Working -> []
+    | _ ->
         [
-          loop_diagnostic loc
-            (Printf.sprintf
-               "DISPLAY %s is not supported in a bounded dynamic loop body when it reads an OCCURS table; move the read into a local field first"
-               (Cabol_common.Ast_pp.show_operand op));
+          static_occurs_array_diagnostic loc display_name
+            (Printf.sprintf "%s is %s storage, not WORKING-STORAGE"
+               decl.source_name (storage_to_string decl.storage));
         ]
-    | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
-    | OpInteger _ | OpBool _ | OpFunctionCall _ ->
-        []
+  in
+  let index_expr = expression_of_operand declarations index in
+  match (storage_diags, dynamic_loop_occurs_values env decl binding) with
+  | [], Some values -> (
+      match
+        dynamic_loop_occurs_conditional_expression declarations decl
+          display_name index_expr values
+      with
+      | Some source ->
+          {
+            dynamic_operand_expr = source;
+            dynamic_operand_guards =
+              [
+                dynamic_loop_occurs_range_guard loc active display_name
+                  index_expr binding.occurs_count;
+              ];
+            dynamic_operand_private = source_private;
+            dynamic_operand_diags = [];
+          }
+      | None ->
+          {
+            dynamic_operand_expr = expression_of_operand declarations (OpInteger 0);
+            dynamic_operand_guards = [];
+            dynamic_operand_private = source_private;
+            dynamic_operand_diags =
+              [
+                static_occurs_array_diagnostic loc display_name
+                  "the table has no materializable occurrence values";
+              ];
+          })
+  | diags, Some _ ->
+      {
+        dynamic_operand_expr = expression_of_operand declarations (OpInteger 0);
+        dynamic_operand_guards = [];
+        dynamic_operand_private = source_private;
+        dynamic_operand_diags = diags;
+      }
+  | diags, None ->
+      {
+        dynamic_operand_expr = expression_of_operand declarations (OpInteger 0);
+        dynamic_operand_guards = [];
+        dynamic_operand_private = source_private;
+        dynamic_operand_diags =
+          diags
+          @ [
+              static_occurs_array_diagnostic loc display_name
+                "not every occurrence has a static local value";
+            ];
+      }
+
+let rec dynamic_loop_guarded_operand_expression env declarations loc active op =
+  match op with
+  | OpFunctionCall (fname, args) ->
+      let guarded_args =
+        args
+        |> List.map
+             (dynamic_loop_guarded_operand_expression env declarations loc active)
+      in
+      {
+        dynamic_operand_expr =
+          expression
+            (Cabol_common.Ast_pp.show_operand op)
+            (compact_of_function_call declarations fname args
+               (List.map
+                  (fun arg -> arg.dynamic_operand_expr.compact)
+                  guarded_args));
+        dynamic_operand_guards =
+          List.concat_map
+            (fun arg -> arg.dynamic_operand_guards)
+            guarded_args;
+        dynamic_operand_private =
+          List.exists
+            (fun arg -> arg.dynamic_operand_private)
+            guarded_args;
+        dynamic_operand_diags =
+          List.concat_map
+            (fun arg -> arg.dynamic_operand_diags)
+            guarded_args;
+      }
+  | OpArrayAccess (id, [ index ]) -> (
+      match find_decl declarations id with
+      | Some { map_of = Some _; _ } | None ->
+          dynamic_loop_plain_guarded_operand env declarations op
+      | Some decl -> (
+          match dynamic_loop_occurs_binding_for_decl env decl with
+          | Some binding ->
+              dynamic_loop_occurs_guarded_operand env declarations loc active id
+                decl binding index
+          | None -> dynamic_loop_plain_guarded_operand env declarations op))
+  | OpQualifiedArray (field, record, [ index ]) -> (
+      match decl_of_operand declarations (OpQualifiedArray (field, record, [ index ])) with
+      | Some decl -> (
+          match dynamic_loop_occurs_binding_for_decl env decl with
+          | Some binding ->
+              dynamic_loop_occurs_guarded_operand env declarations loc active
+                field decl binding index
+          | None -> dynamic_loop_plain_guarded_operand env declarations op)
+      | None -> dynamic_loop_plain_guarded_operand env declarations op)
+  | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
+  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ ->
+      dynamic_loop_plain_guarded_operand env declarations op
+
+let mark_dynamic_loop_private_assignment env target_decl =
+  Option.iter
+    (fun (decl : declaration) ->
+      Hashtbl.replace env.private_values decl.compact_name ())
+    target_decl
+
+let lower_dynamic_loop_move_statement loop_diagnostic env declarations loc active
+    source target =
+  let source_read =
+    dynamic_loop_guarded_operand_expression env declarations loc active source
+  in
+  let target_decl = decl_of_operand declarations target in
+  let diagnostics =
+    source_read.dynamic_operand_diags
+    @ validate_operand_intrinsics loc source
+    @ validate_operand_maps declarations loc source
+    @ validate_assignment_source declarations loc target_decl source
+    @ disclosure_diagnostics loc target_decl false
+  in
+  if diagnostics <> [] then ([], diagnostics)
+  else (
+    if source_read.dynamic_operand_private then
+      mark_dynamic_loop_private_assignment env target_decl;
+    let assign_stmts, assign_diags =
+      dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
+        target source_read.dynamic_operand_expr
+    in
+    (source_read.dynamic_operand_guards @ assign_stmts, assign_diags))
+
+let lower_dynamic_loop_display _loop_diagnostic env declarations loc active op =
+  let message =
+    dynamic_loop_guarded_operand_expression env declarations loc active op
   in
   let diagnostics =
     validate_operand_intrinsics loc op
     @ validate_operand_maps declarations loc op
-    @ array_diags
+    @ message.dynamic_operand_diags
     @
-    if operand_is_private env declarations op then
+    if message.dynamic_operand_private then
       [ display_privacy_diagnostic loc op ]
     else []
   in
   if diagnostics <> [] then ([], diagnostics)
   else
-    ( [
+    ( message.dynamic_operand_guards
+      @ [
         If
           {
             condition = active;
-            then_body = [ Display { message; loc } ];
+            then_body =
+              [ Display { message = message.dynamic_operand_expr; loc } ];
             else_body = [];
             loc;
           };
@@ -5093,10 +5331,9 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       in
       dynamic_loop_body_result stmts diags active
   | MoveStmt (source, target) ->
-      let rhs = expression_of_operand declarations source.node in
       let stmts, diags =
-        dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
-          active target rhs
+        lower_dynamic_loop_move_statement loop_diagnostic env declarations
+          stmt.loc active source.node target
       in
       dynamic_loop_body_result stmts diags active
   | SetStmt (SetIndex (id, value)) ->

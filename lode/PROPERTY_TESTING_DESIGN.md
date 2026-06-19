@@ -80,6 +80,31 @@ generator must keep the overwide value intact until the adapter
 classifies it, and the minimized failing case should shrink only to the
 shortest still-overwide value.
 
+The property model should therefore store generated values independently
+from CABOL storage declarations. A property generator value such as
+`PIC X(100)` may be intentionally fed to an entry point whose linkage
+field is `PIC X(64)` only in an input-negative property; that is a
+scenario-shape test, not a valid `MOVE` inside the contract. The harness
+must pass the original 100-byte payload to the entry-point adapter and
+expect `EXPECT INPUT-ERROR`, not truncate it, not synthesize
+`MOVE ... TO PASSING-MESSAGE`, and not reinterpret the failure as
+`EXPECT REJECTS`.
+
+Review conformance invariants:
+
+- executable code and property expectations share the same intrinsic
+  expression grammar: `FUNCTION PERSISTENT-HASH(...)`;
+- deterministic hash generation must not use `CALL "PERSISTENT-HASH"`
+  except in invalid-profile fixtures;
+- positive disclosure sources preserve source-before-target order:
+  `MOVE source TO target WITH DISCLOSURE` or
+  `DISCLOSE source TO target`;
+- byte-vector generators and field-scalar generators are distinct
+  domains, even when backend artifacts may encode both compactly;
+- shrinkers preserve failure phase. They may shrink a 100-byte
+  `PIC X(64)` input to 65 bytes, but never to the accepted 64-byte
+  prefix.
+
 ## Architecture
 
 The framework has four layers.
@@ -199,8 +224,10 @@ The first generated subset should be deliberately small:
   current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
-  match, or `REJECT-TRANSACTION` statements lowered behind active guards, plus
-  public non-OCCURS `DISPLAY`,
+  match, local `MOVE` and public `DISPLAY` reads from materialized local
+  `OCCURS` tables with active-guarded finite index selection, or
+  `REJECT-TRANSACTION` statements lowered behind active guards, plus
+  other public `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
@@ -234,9 +261,10 @@ The first generated subset should be deliberately small:
   current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
-  match, or
+  match, local `MOVE` and public `DISPLAY` reads from materialized local
+  `OCCURS` tables with active-guarded finite index selection, or
   `REJECT-TRANSACTION` statements lowered behind active guards, plus
-  public non-OCCURS `DISPLAY`,
+  other public `DISPLAY`,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
@@ -468,7 +496,9 @@ Invalid generators should deliberately produce:
   disclosed ledger arithmetic updates, local integer updates, valid
   local `SET condition-name TO TRUE` assignments, local or
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
-  non-OCCURS `DISPLAY`, deterministic Data-destructuring
+  `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`
+  reads from materialized local `OCCURS` tables, deterministic
+  Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
@@ -485,7 +515,9 @@ Invalid generators should deliberately produce:
   disclosure, disclosed ledger arithmetic updates, local integer updates,
   valid local `SET condition-name TO TRUE` assignments, local or
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
-  non-OCCURS `DISPLAY`, deterministic Data-destructuring
+  `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`
+  reads from materialized local `OCCURS` tables, deterministic
+  Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
@@ -513,6 +545,9 @@ Invalid generators should deliberately produce:
   public runtime, or captured local snapshot materialized values, and
   dynamic table-value array predicates/source reads/conditions when the
   table cannot be represented as a finite materialized value set;
+- bounded dynamic-loop `MOVE` or `DISPLAY` reads from `OCCURS` tables
+  whose occurrence values cannot be represented as a finite materialized
+  value set;
 - malformed direct Data-destructuring calls under `MIDNIGHT-ZKIR-V1`,
   including missing `RETURNING`, wrong arity, dynamic field indexes, and
   negative field indexes;

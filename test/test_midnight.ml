@@ -6838,6 +6838,115 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-DISPLAY.
   assert_contains "dynamic DISPLAY renders source comment"
     "// DISPLAY I" compact
 
+let test_midnight_perform_varying_dynamic_move_occurs_read_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-MOVE-OCCURS-READ.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 SELECTED PIC 9 VALUE 0.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        MOVE NUMS(POS) TO SELECTED
+    END-PERFORM.
+    MOVE SELECTED TO OUT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-MOVE-OCCURS-READ.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_move_occurs_read.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING MOVE OCCURS read should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic loop OCCURS read range guard is active-aware"
+    "__perform_active_1 && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic loop OCCURS read uses finite conditional"
+    "pos == 2 ? 8" compact;
+  assert_contains "dynamic loop OCCURS read assignment is active-guarded"
+    "const selected__1: Uint<64> = (__perform_active_1 ?" compact;
+  assert_contains "dynamic loop OCCURS read disclosure uses final binding"
+    "out_value = disclose(selected__512);" compact;
+  assert_not_contains "dynamic loop OCCURS read avoids raw array access"
+    "nums[" compact
+
+let test_midnight_perform_varying_dynamic_display_occurs_read_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-DISPLAY-OCCURS-READ.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    MOVE 1 TO NUMS(1).
+    MOVE 2 TO NUMS(2).
+    MOVE 3 TO NUMS(3).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        DISPLAY NUMS(POS)
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-DISPLAY-OCCURS-READ.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_display_occurs_read.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING DISPLAY OCCURS read should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic DISPLAY OCCURS range guard is active-aware"
+    "__perform_active_1 && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic DISPLAY OCCURS remains active-guarded"
+    "if (__perform_active_1) {" compact;
+  assert_contains "dynamic DISPLAY OCCURS renders source comment"
+    "// DISPLAY NUMS(POS)" compact;
+  assert_not_contains "dynamic DISPLAY OCCURS avoids raw array access"
+    "nums[" compact
+
 let test_midnight_perform_varying_dynamic_display_witness_is_diagnostic _ =
   let source =
     {|
@@ -10416,6 +10525,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_set_condition_false_is_diagnostic;
          "perform varying dynamic display lowers"
          >:: test_midnight_perform_varying_dynamic_display_lowers;
+         "perform varying dynamic move occurs read lowers"
+         >:: test_midnight_perform_varying_dynamic_move_occurs_read_lowers;
+         "perform varying dynamic display occurs read lowers"
+         >:: test_midnight_perform_varying_dynamic_display_occurs_read_lowers;
          "perform varying dynamic display witness is diagnostic"
          >:: test_midnight_perform_varying_dynamic_display_witness_is_diagnostic;
          "perform varying dynamic data constr call lowers"

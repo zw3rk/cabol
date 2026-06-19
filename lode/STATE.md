@@ -119,9 +119,14 @@ operands are snapshot before the loop, `BY = 0` emits a local
 `PERFORM-ZERO-STEP` rejection, and each iteration updates the varying
 field plus supported local integer body effects, including valid
 `SET condition-name TO TRUE` assignments to local fields, behind an
-active guard. Public `DISPLAY` operands without OCCURS reads lower under
-the same active guard; witness-tainted `DISPLAY` remains a privacy
-diagnostic. The deterministic Data-destructuring CALL family
+active guard. Public `DISPLAY` operands lower under the same active
+guard, including local materialized `OCCURS` element reads rendered as
+finite conditional expressions with active-guarded
+`OCCURS-INDEX-RANGE` checks; witness-tainted `DISPLAY` remains a
+privacy diagnostic. Local `MOVE` assignments in bounded dynamic loops
+use the same finite materialized `OCCURS` read model for runtime table
+indexes, so they do not emit raw Compact array access. The deterministic
+Data-destructuring CALL family
 (`CALL "data-constr-tag"` and `CALL "data-constr-field-*"` with
 `RETURNING`, and literal non-negative field indexes for the field forms)
 also lowers as active-guarded local assignments. Exact-width
@@ -186,7 +191,8 @@ static integer assignments. Public runtime `UNTIL` conditions lower as
 bounded dynamic unrolls when the body effects are local integer updates,
 valid `SET condition-name TO TRUE` assignments to local fields, guarded
 ledger disclosure moves, local or disclosed-ledger `MOVE CORRESPONDING`
-group leaf expansion, public non-OCCURS `DISPLAY`, deterministic
+group leaf expansion, public `DISPLAY` including materialized local
+`OCCURS` reads, deterministic
 Data-destructuring `CALL "data-constr-*"` assignments with `RETURNING`
 targets and literal field indexes, exact-width
 `STRING ... DELIMITED BY SIZE` local byte assignments, fixed-byte
@@ -430,7 +436,8 @@ bounded dynamic body set is public runtime `IF`, ordinary `EVALUATE`, or
 `EVALUATE MATCHING` branches containing guarded ledger disclosure,
 disclosed ledger arithmetic updates, local integer updates, valid local
 `SET condition-name TO TRUE` assignments, `MOVE CORRESPONDING` local or
-disclosed-ledger group expansion, public non-OCCURS `DISPLAY`,
+disclosed-ledger group expansion, public `DISPLAY` including
+materialized local `OCCURS` reads,
 deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 `RETURNING` targets and literal field indexes, exact-width
 `STRING ... DELIMITED BY SIZE` local byte assignments, fixed-byte
@@ -447,11 +454,11 @@ pointer combinations whose finite prefix/write widths cannot fit the
 target or whose target/pointer has no current local fallback value,
 bounded-dynamic-loop `UNSTRING` forms whose target/pointer/counter has
 no current local fallback value, unknown-width `UNSTRING`
-sources/delimiters, dynamic table-value array
-modeling for `SEARCH` when table values are not materializable as
-static/default, stable public runtime, or captured local snapshot
-expressions, and nested `EXIT PERFORM` with private or otherwise
-unsupported runtime exit control.
+sources/delimiters, dynamic table-value array modeling for `SEARCH` or
+bounded dynamic-loop `OCCURS` reads when table values are not
+materializable as static/default values, stable public runtime, or
+captured local snapshot expressions, and nested `EXIT PERFORM` with
+private or otherwise unsupported runtime exit control.
 Direct raw-ZKIR emission remains deferred behind Compact-generated
 reference artifacts.
 

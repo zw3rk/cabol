@@ -116,6 +116,14 @@ Failure-phase vocabulary is therefore normative:
 - on-chain verifier rejection is reserved for public proof or public
   input verification failure after artifact generation.
 
+This is also the rule for compiler diagnostics and examples: do not use
+"rejection" as a catch-all for every failure. A 100-byte value supplied
+to a `PIC X(64)` entry-point argument is not a failed branch in
+`PROCEDURE DIVISION`; it is an invalid circuit input and must be reported
+before proof construction. Conversely, `REJECT-TRANSACTION CODE
+"BB-AUTH-001"` is contract behavior and may be asserted by properties as
+`EXPECT REJECTS CODE "BB-AUTH-001"`.
+
 Normative bulletin-board style:
 
 ```cobol
@@ -977,7 +985,8 @@ Required IR concepts:
   assignments with current local fallback values and matching
   search/replacement widths, and active-guarded `REJECT-TRANSACTION`
   statements,
-  plus active-guarded public non-OCCURS `DISPLAY`, supporting
+  plus active-guarded public `DISPLAY`, including materialized local
+  `OCCURS` reads with active-guarded finite index selection, supporting
   public runtime `IF`, ordinary `EVALUATE`, and
   `EVALUATE MATCHING` branches over those same effects with snapshotted
   branch conditions, plus a final `PERFORM-UNROLL-LIMIT` rejection if the
@@ -1003,7 +1012,8 @@ Required IR concepts:
   `INSPECT REPLACING` local byte assignments with current local fallback
   values and matching search/replacement widths, or
   `REJECT-TRANSACTION` statements, plus active-guarded public
-  non-OCCURS `DISPLAY`, including public runtime `IF`,
+  `DISPLAY`, including materialized local `OCCURS` reads with
+  active-guarded finite index selection, and public runtime `IF`,
   ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
   effects, using active guards plus a final
   `PERFORM-UNTIL-UNROLL-LIMIT` rejection if the configured unroll limit
@@ -1094,7 +1104,8 @@ The IR validation pass must reject:
   containing guarded ledger disclosure, disclosed ledger arithmetic
   updates, local integer updates, valid local `SET condition-name TO
   TRUE` assignments, local or disclosed-ledger `MOVE CORRESPONDING`,
-  active-guarded public non-OCCURS `DISPLAY`, deterministic
+  active-guarded public `DISPLAY` including materialized local `OCCURS`
+  reads, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
@@ -1340,16 +1351,32 @@ Backend tests:
 
 - minimal Midnight contract lowers to Midnight IR;
 - bulletin board lowers to Midnight IR and generated Compact;
+- `FUNCTION PERSISTENT-HASH(...)` is accepted everywhere an expression
+  is accepted, including procedure `MOVE` sources and property
+  expectations;
 - missing disclosure is rejected;
 - `DISPLAY SECRET-KEY` is rejected;
 - witness-tainted `IF` guarding a ledger write is rejected;
 - local `SET` followed by explicit disclosure lowers to Compact;
+- `MOVE source TO target WITH DISCLOSURE` and
+  `DISCLOSE source TO target` normalize to the same disclosure move, and
+  `DISCLOSE target FROM source` is rejected rather than guessed;
 - `MOVE CORRESPONDING` lowers matching grouped leaf fields, disambiguates
   duplicate field names, reports missing groups, rejects bare ledger
   targets, and lowers `WITH DISCLOSURE` ledger targets to disclosed leaf
   writes;
 - `CALL "PERSISTENT-HASH"` and `CALL PERSISTENT-HASH` are rejected with
   a diagnostic that points users to `FUNCTION PERSISTENT-HASH(...)`;
+- `OCTET-VECTOR LENGTH N` desugars to
+  `PIC X(N) USAGE IS OCTET-VECTOR`, `ZK-FIELD-ELEMENT` desugars to
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and mixed byte/scalar
+  declarations such as `OCTET-VECTOR LENGTH N USAGE IS
+  ZK-FIELD-ELEMENT` are rejected until explicit conversion semantics
+  exist;
+- overwide entry-point arguments and witness values produce local
+  input/proof-setup diagnostics such as `MIDNIGHT-SIZE-001`; tests must
+  assert that no proof or transaction artifact is produced and that the
+  error is not surfaced as contract-level `REJECT-TRANSACTION`;
 - direct `CALL "data-constr-tag"` and `CALL "data-constr-field-*"`
   lower to deterministic Compact expressions rather than witness
   callbacks, and malformed calls report arity / index / `RETURNING`
@@ -1393,6 +1420,8 @@ Backend tests:
   guards, lower exact-width `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
+  lower local `MOVE` and public `DISPLAY` reads from materialized local
+  `OCCURS` tables through active-guarded finite index selection,
   lower
   fixed-byte `INSPECT TALLYING` local counter assignments through active
   guards, lower fixed-byte `INSPECT REPLACING` local byte assignments
@@ -1417,6 +1446,8 @@ Backend tests:
   lower exact-width `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
+  lower local `MOVE` and public `DISPLAY` reads from materialized local
+  `OCCURS` tables through active-guarded finite index selection,
   lower
   fixed-byte `INSPECT TALLYING` local counter assignments through active
   guards, lower fixed-byte `INSPECT REPLACING` local byte assignments
