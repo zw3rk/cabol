@@ -345,8 +345,11 @@ let circuit_raw_text_candidate_json ?(blocked_for_raw_text_candidate = false)
        ("contract", `String contract);
        ( "publicInputWireIds",
          Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
+       ( "publicInputWires",
+         Option.value (assoc "publicInputWires" row) ~default:(`List []) );
        ( "returnWireIds",
          Option.value (assoc "returnWireIds" row) ~default:(`List []) );
+       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
        ( "sourceRawEncoderPath",
          Option.value (assoc "rawEncoderPath" row) ~default:`Null );
        ( "sourceRawEncoderProgram",
@@ -462,8 +465,11 @@ let circuit_raw_text_candidate_map_json ~source_plan ~source_draft
       ("rawTextCandidateMapPath", `String map_path);
       ( "publicInputWireIds",
         Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
+      ( "publicInputWires",
+        Option.value (assoc "publicInputWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
+      ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
       ("sourcePlan", `String source_plan);
       ("sourceDraft", `String source_draft);
       ("sourceWireProgram", `String source_wire_program);

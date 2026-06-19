@@ -1730,10 +1730,16 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     direct_encoder_input;
   assert_contains "direct encoder input records public input wire ids"
     {|"publicInputWireIds": [ "wire-0001" ]|} direct_encoder_input;
+  assert_contains "direct encoder input records public input wire rows"
+    {|"publicInputWires": [|} direct_encoder_input;
+  assert_contains "direct encoder input public input row keeps value name"
+    {|"valueName": "passing_secret"|} direct_encoder_input;
   assert_contains "direct encoder input records constant wire ids"
     {|"constantWireIds": [ "wire-0002" ]|} direct_encoder_input;
   assert_contains "direct encoder input records return wire ids"
     {|"returnWireIds": [ "wire-0007" ]|} direct_encoder_input;
+  assert_contains "direct encoder input records return wire rows"
+    {|"returnWires": [|} direct_encoder_input;
   assert_contains "direct encoder input records normalized instructions"
     {|"instructions": [|} direct_encoder_input;
   assert_contains "direct encoder input records hash opcode"
@@ -1837,6 +1843,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawPreviewDigest": "|} direct_raw_preview;
   assert_contains "direct raw preview records digest algorithm"
     {|"digestAlgorithm": "md5"|} direct_raw_preview;
+  assert_contains "direct raw preview carries public input wire rows"
+    {|"publicInputWires": [|} direct_raw_preview;
+  assert_contains "direct raw preview carries return wire rows"
+    {|"returnWires": [|} direct_raw_preview;
   assert_contains "direct raw preview links encoder input"
     {|"sourceEncoderInput": "contract.direct-zkir-encoder-input.json"|}
     direct_raw_preview;
@@ -1984,8 +1994,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawEncoderProgram": [|} direct_raw_encoder;
   assert_contains "direct raw encoder carries public input wires"
     {|"publicInputWireIds": [ "wire-0001" ]|} direct_raw_encoder;
+  assert_contains "direct raw encoder carries public input wire rows"
+    {|"publicInputWires": [|} direct_raw_encoder;
   assert_contains "direct raw encoder carries return wires"
     {|"returnWireIds": [ "wire-0007" ]|} direct_raw_encoder;
+  assert_contains "direct raw encoder carries return wire rows"
+    {|"returnWires": [|} direct_raw_encoder;
   assert_contains "direct raw encoder records hash encoder opcode"
     {|"encoderOpcode": "encode.expr.persistent-hash"|}
     direct_raw_encoder;
@@ -2016,8 +2030,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawEncoderProgram": [|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries public input wires"
     {|"publicInputWireIds": [ "wire-0001" ]|} raw_encoder_sidecar_text;
+  assert_contains "direct raw encoder sidecar carries public input wire rows"
+    {|"publicInputWires": [|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries return wires"
     {|"returnWireIds": [ "wire-0007" ]|} raw_encoder_sidecar_text;
+  assert_contains "direct raw encoder sidecar carries return wire rows"
+    {|"returnWires": [|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar records hash encoder opcode"
     {|"encoderOpcode": "encode.expr.persistent-hash"|}
     raw_encoder_sidecar_text;
@@ -2087,8 +2105,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawZkirEmitted": false|} direct_raw_text;
   assert_contains "direct raw text candidate carries public input wires"
     {|"publicInputWireIds": [ "wire-0001" ]|} direct_raw_text;
+  assert_contains "direct raw text candidate carries public input wire rows"
+    {|"publicInputWires": [|} direct_raw_text;
   assert_contains "direct raw text candidate carries return wires"
     {|"returnWireIds": [ "wire-0007" ]|} direct_raw_text;
+  assert_contains "direct raw text candidate carries return wire rows"
+    {|"returnWires": [|} direct_raw_text;
   assert_contains "direct raw text candidate carries text"
     {|"rawTextCandidateText": "; cabol-direct-zkir-raw-text-candidate v1|}
     direct_raw_text;
@@ -2148,8 +2170,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map carries public input wires"
     {|"publicInputWireIds": [ "wire-0001" ]|} raw_text_map_sidecar_text;
+  assert_contains "direct raw text candidate map carries public input wire rows"
+    {|"publicInputWires": [|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map carries return wires"
     {|"returnWireIds": [ "wire-0007" ]|} raw_text_map_sidecar_text;
+  assert_contains "direct raw text candidate map carries return wire rows"
+    {|"returnWires": [|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map records mappings"
     {|"lineMappings": [|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map records instruction mappings"
@@ -2212,8 +2238,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     direct_raw_artifact;
   assert_contains "direct raw artifact carries public input wires"
     {|"publicInputWireIds": [ "wire-0001" ]|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries public input wire rows"
+    {|"publicInputWires": [|} direct_raw_artifact;
   assert_contains "direct raw artifact carries return wires"
     {|"returnWireIds": [ "wire-0007" ]|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries return wire rows"
+    {|"returnWires": [|} direct_raw_artifact;
   assert_contains "direct raw artifact validates source line mappings"
     {|"sourceRawTextCandidateLineMappingsPresent": true|}
     direct_raw_artifact;
@@ -2293,8 +2323,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries public input wires"
     {|"publicInputWireIds": [ "wire-0001" ]|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries public input wire rows"
+    {|"publicInputWires": [|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries return wires"
     {|"returnWireIds": [ "wire-0007" ]|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries return wire rows"
+    {|"returnWires": [|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records source candidate map digest"
     {|"sourceRawTextCandidateMapDigest": "|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries source candidate map digest"

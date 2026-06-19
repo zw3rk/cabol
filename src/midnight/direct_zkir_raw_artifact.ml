@@ -345,6 +345,7 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
   let payload_digest_sequence = payload_digest_sequence payload_rows in
   let boundary_metadata_present =
     has_field "publicInputWireIds" row && has_field "returnWireIds" row
+    && has_field "publicInputWires" row && has_field "returnWires" row
   in
   let validation =
     raw_artifact_validation_json ~boundary_metadata_present
@@ -375,8 +376,11 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
       ("digestAlgorithm", if ready then digest_algorithm else `Null);
       ( "publicInputWireIds",
         Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
+      ( "publicInputWires",
+        Option.value (assoc "publicInputWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
+      ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
       ( "sourceRawTextCandidatePath",
         Option.value (assoc "rawTextCandidatePath" row) ~default:`Null );
       ( "sourceRawTextCandidateMapPath",
@@ -550,8 +554,11 @@ let raw_artifact_map_json ~source_raw_text contract row =
       ("directRawArtifactMapPath", `String map_path);
       ( "publicInputWireIds",
         Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
+      ( "publicInputWires",
+        Option.value (assoc "publicInputWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
+      ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
       ("sourceRawTextCandidate", `String source_raw_text);
       ( "sourceRawTextCandidatePath",
         Option.value (assoc "sourceRawTextCandidatePath" row) ~default:`Null );

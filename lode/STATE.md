@@ -1067,11 +1067,14 @@ sidecar, and records `directRawArtifactValidation`,
 `directRawArtifactCircuits`, byte/line counts, digest metadata, and
 `directRawArtifactMatchesCandidateDigest`. The raw-encoder, raw-text
 candidate, and final raw-artifact rows now carry the circuit's
-`publicInputWireIds` and `returnWireIds`, and the final raw-artifact
-validation records `directRawArtifactBoundaryMetadataPresent`, so a
-consumer of the final experimental handoff can recover public-input and
-return boundary wires without reopening the raw-preview or encoder-input
-artifacts. Per-circuit rows and the final
+`publicInputWireIds`, `publicInputWires`, `returnWireIds`, and
+`returnWires`; the wire rows preserve source/Compact names, type,
+storage role, and expression metadata from the normalized wire table.
+The final raw-artifact validation records
+`directRawArtifactBoundaryMetadataPresent` and requires both IDs and
+wire rows, so a consumer of the final experimental handoff can recover
+public-input and return boundary wires without reopening the raw-preview
+or encoder-input artifacts. Per-circuit rows and the final
 map sidecar now also expose
 `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,

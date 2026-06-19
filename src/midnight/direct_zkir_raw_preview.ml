@@ -52,6 +52,15 @@ let digest_json text =
   if text = "" then (`Null, `Null)
   else (`String (Digest.string text |> Digest.to_hex), `String "md5")
 
+let wire_rows_by_ids wires ids =
+  ids
+  |> List.filter_map (fun id ->
+         wires
+         |> List.find_opt (fun wire ->
+                match assoc_string "wireId" wire with
+                | Some wire_id -> String.equal id wire_id
+                | None -> false))
+
 let ready_for_raw_encoder = function
   | `Assoc fields -> (
       let ready_for_encoder =
@@ -610,6 +619,8 @@ let circuit_preview_json ?(blocked_for_raw_preview = false) contract circuit =
   let compact_name = assoc_string "compactName" circuit in
   let wires = assoc_list "wires" circuit in
   let instructions = assoc_list "instructions" circuit in
+  let public_input_wire_ids = assoc_string_list "publicInputWireIds" circuit in
+  let return_wire_ids = assoc_string_list "returnWireIds" circuit in
   let preview_text = if ready then circuit_preview_text contract circuit else "" in
   let raw_preview_program =
     if ready then raw_preview_program_rows wires instructions else []
@@ -645,9 +656,11 @@ let circuit_preview_json ?(blocked_for_raw_preview = false) contract circuit =
        ( "instructionOrder",
          Option.value (assoc "instructionOrder" circuit) ~default:(`List []) );
        ( "publicInputWireIds",
-         Option.value (assoc "publicInputWireIds" circuit) ~default:(`List []) );
-       ( "returnWireIds",
-         Option.value (assoc "returnWireIds" circuit) ~default:(`List []) );
+         string_list_json public_input_wire_ids );
+       ( "publicInputWires",
+         `List (wire_rows_by_ids wires public_input_wire_ids) );
+       ("returnWireIds", string_list_json return_wire_ids);
+       ("returnWires", `List (wire_rows_by_ids wires return_wire_ids));
        ("rawPreviewLineCount", `Int (line_count preview_text));
        ("rawPreviewProgramInstructionCount", `Int (List.length raw_preview_program));
        ("rawPreviewProgramValidation", raw_preview_program_validation);

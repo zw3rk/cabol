@@ -360,6 +360,16 @@ let normalized_wire_json wire =
     @ opt_string_field "emitterKind" (assoc_string "emitterKind" wire)
     @ opt_json_field "constantValue" (assoc "constantValue" wire))
 
+let wire_rows_by_ids wire_table ids =
+  ids
+  |> List.filter_map (fun id ->
+         wire_table
+         |> List.find_opt (fun wire ->
+                match assoc_string "wireId" wire with
+                | Some wire_id -> String.equal id wire_id
+                | None -> false)
+         |> Option.map normalized_wire_json)
+
 let normalized_instruction_json instr =
   `Assoc
     ([
@@ -396,6 +406,7 @@ let encoder_circuit_json ?(blocked_for_raw_encoder = false) circuit =
   let public_input_wires = assoc_list "publicInputWires" circuit in
   let constant_wires = assoc_list "constantWires" circuit in
   let working_wires = assoc_list "workingWires" circuit in
+  let return_wire_ids = assoc_string_list "returnWireIds" circuit in
   let expression_program = assoc_list "expressionProgram" circuit in
   let operation_program = assoc_list "operationProgram" circuit in
   let instructions = expression_program @ operation_program in
@@ -417,10 +428,12 @@ let encoder_circuit_json ?(blocked_for_raw_encoder = false) circuit =
          Option.value (assoc "wireValidation" circuit) ~default:`Null );
        ("encoderInputValidation", encoder_input_validation);
        ("publicInputWireIds", string_list_json (wire_ids public_input_wires));
+       ( "publicInputWires",
+         `List (List.map normalized_wire_json public_input_wires) );
        ("constantWireIds", string_list_json (wire_ids constant_wires));
        ("workingWireIds", string_list_json (wire_ids working_wires));
-       ( "returnWireIds",
-         Option.value (assoc "returnWireIds" circuit) ~default:(`List []) );
+       ("returnWireIds", string_list_json return_wire_ids);
+       ("returnWires", `List (wire_rows_by_ids wire_table return_wire_ids));
        ( "instructionOrder",
          string_list_json (List.filter_map instruction_id instructions) );
        ("wires", `List (List.map normalized_wire_json wire_table));
