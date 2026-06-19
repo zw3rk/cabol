@@ -1459,9 +1459,10 @@ records public inputs, working constants, a per-circuit `values` table
 that classifies public inputs, constants, and working values by role,
 storage, Compact type, and constant payload, assignment operations,
 conditions, returns, stable operation IDs, a flattened `operationOrder`
-for deterministic emitter traversal, explicit branch child ID lists on
-`if` operations, explicit operation read/write edges, expression Compact
-text, inferred Compact types, value
+for deterministic emitter traversal, a flat `operationTable` keyed by
+those IDs, explicit branch child ID lists on `if` operations, explicit
+operation read/write edges, expression Compact text, inferred Compact
+types, value
 dependencies, a per-circuit `expressionOrder`, a complete
 `expressions` table with stable expression IDs and explicit
 `childExpressionIds`, and a structured expression `node` beside each
@@ -1472,7 +1473,10 @@ the expression table first. To avoid forcing future raw-ZKIR code to
 infer data flow from Compact syntax, operations also carry explicit
 `expressionReads`, `valueReads`, and `valueWrites`: expression reads
 name expression IDs, while value reads/writes name Compact value
-bindings. The first structured expression node set covers
+bindings. The flat `operationTable` removes recursive child arrays from
+each table entry; branch relationships are represented by operation ID
+lists, while the nested `operations` tree remains available for
+human-readable inspection. The first structured expression node set covers
 references, boolean / unsigned integer / byte literals, and
 `persistent-hash` nodes with explicit result type, type arguments,
 argument expression IDs, argument expressions, and dependencies. The

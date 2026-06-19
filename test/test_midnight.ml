@@ -487,6 +487,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"id": "op-0001"|} direct_plan;
   assert_contains "direct plan records operation order"
     {|"operationOrder": [ "op-0001", "op-0002" ]|} direct_plan;
+  assert_contains "direct plan records operation table"
+    {|"operationTable": [|} direct_plan;
   assert_contains "direct plan records assign read edge"
     {|"reads": [ "expr-0001" ]|} direct_plan;
   assert_contains "direct plan records assign write edge"
@@ -593,6 +595,8 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
   assert_contains "direct plan records flattened operation order"
     {|"operationOrder": [ "op-0001", "op-0002", "op-0003", "op-0004" ]|}
     direct_plan;
+  assert_contains "direct plan records flat operation table"
+    {|"operationTable": [|} direct_plan;
   assert_contains "direct plan records arithmetic expression order"
     {|"expressionOrder": [|} direct_plan;
   assert_contains "direct plan records arithmetic expression id sequence"

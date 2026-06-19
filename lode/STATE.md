@@ -625,15 +625,15 @@ plan-only JSON operation graph for eligible pure circuits that records
 public inputs, working constants, a per-circuit value table with
 public-input / constant / working roles, storage, Compact types, and
 constant payloads, assignment/return operations with stable operation
-IDs, flattened `operationOrder`, branch child IDs for `if` operations,
-expression-ID reads, explicit value read/write edges, expression
-dependencies, a per-circuit expression order, a complete expression
-table with stable expression IDs and explicit child-expression IDs,
-structured expression nodes for references, literals, and
-`persistent-hash`, top-level `binary-op` nodes for arithmetic,
-comparison, and boolean operators emitted by CABOL, node-specific
-argument / left / right expression IDs, and skipped ineligible circuits.
-The plan sets `rawZkirEmitted: false`; direct
+IDs, flattened `operationOrder`, a flat `operationTable`, branch child
+IDs for `if` operations, expression-ID reads, explicit value read/write
+edges, expression dependencies, a per-circuit expression order, a
+complete expression table with stable expression IDs and explicit
+child-expression IDs, structured expression nodes for references,
+literals, and `persistent-hash`, top-level `binary-op` nodes for
+arithmetic, comparison, and boolean operators emitted by CABOL,
+node-specific argument / left / right expression IDs, and skipped
+ineligible circuits. The plan sets `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
 artifacts.
 

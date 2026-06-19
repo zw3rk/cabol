@@ -578,6 +578,28 @@ let rec operation_order_json op =
 let operation_id_list_json ops =
   ops |> List.concat_map operation_order_json |> string_list_json
 
+let operation_table_entry_json = function
+  | `Assoc fields ->
+      `Assoc
+        (fields
+        |> List.filter (fun (name, _value) ->
+               not (String.equal name "then" || String.equal name "else")))
+  | value -> value
+
+let rec operation_table_rows op =
+  let nested name =
+    match op with
+    | `Assoc fields -> (
+        match List.assoc_opt name fields with
+        | Some (`List ops) -> List.concat_map operation_table_rows ops
+        | _ -> [])
+    | _ -> []
+  in
+  operation_table_entry_json op :: (nested "then" @ nested "else")
+
+let operation_table_json ops =
+  ops |> List.concat_map operation_table_rows
+
 let declaration_ref_json (decl : declaration) =
   `Assoc
     [
@@ -724,6 +746,7 @@ let eligible_circuit_plan_json ir (circuit : circuit) =
       ("expressionOrder", expression_order_json expression_rows);
       ("expressions", `List expressions);
       ("operationOrder", operation_id_list_json operations);
+      ("operationTable", `List (operation_table_json operations));
       ("operations", `List operations);
     ]
 
