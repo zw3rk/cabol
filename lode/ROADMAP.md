@@ -2510,6 +2510,15 @@ dependencies.
   unsolved Blaster/Lean proof goals. Treat that as a proof-shape or
   tactic-strength blocker, not an environment, source-lowering, or
   dependency-cache blocker.
+  Later 2026-06-19 signature theorem predicates were tightened from
+  generic Lean `List.contains` to an explicit recursive `equalsData`
+  list-membership helper so generated `TRANSACTION SIGNED BY ...`
+  hypotheses mirror the validator's `VALIDATE SIGNATURE` data-list
+  walk more closely. A focused CTF-02 scratch proof with that helper
+  built `CabolBlaster.Spec`, `Prepared`, and `Obligations`, but
+  `CabolBlaster.Theorems` still failed with unsolved proof goals; the
+  remaining blocker is deriving the prepared validator path from the
+  source-level recursive membership/range hypotheses.
   A 2026-06-19 focused run of `bank-06-free-mint` with the same full
   strict Nix gate built `CabolBlaster.Spec` and then timed out while
   building `CabolBlaster.Prepared` after a 300-second Lake target

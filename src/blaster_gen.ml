@@ -7912,6 +7912,7 @@ import PlutusCore.Bitwise
 open CardanoLedgerApi.IsData.Class
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
+open PlutusCore.Data (equalsData)
 open PlutusCore.Crypto.Hash
 open PlutusCore.Integer (Integer addInteger subtractInteger multiplyInteger divideInteger quotientInteger remainderInteger modInteger)
 open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)
@@ -9085,9 +9086,15 @@ def cabolSpendingInputDatumValid (ctx : ScriptContext) : Prop :=
       | none => False
   | _ => False
 
+def cabolDataListContains (needle : Data) : List Data -> Bool
+  | [] => false
+  | head :: tail =>
+      if equalsData head needle then true else cabolDataListContains needle tail
+
 def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=
   match cabolTxInfoDataField 8 ctx with
-  | some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))
+  | some (Data.List signatories) =>
+      cabolBoolHolds (cabolDataListContains (Data.B signer) signatories)
   | _ => False
 
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=

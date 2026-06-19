@@ -711,9 +711,11 @@ done
 for expected in \
   'def cabolPubKeyHash_beneficiary_pkh' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
+  'def cabolDataListContains (needle : Data) : List Data -> Bool' \
+  'if equalsData head needle then true else cabolDataListContains needle tail' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
   'match cabolTxInfoDataField 8 ctx with' \
-  '| some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))' \
+  'cabolBoolHolds (cabolDataListContains (Data.B signer) signatories)' \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolInteger_deadline_timestamp' \
   'match cabolDatumIntegerPathField [1] ctx with'
@@ -947,9 +949,11 @@ for expected in \
   'def cabolPubKeyHash_beneficiary_pkh' \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
+  'def cabolDataListContains (needle : Data) : List Data -> Bool' \
+  'if equalsData head needle then true else cabolDataListContains needle tail' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
   'match cabolTxInfoDataField 8 ctx with' \
-  '| some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))'
+  'cabolBoolHolds (cabolDataListContains (Data.B signer) signatories)'
 do
   if ! grep -qF -- "$expected" "$signature_spec"; then
     echo -e "${RED}missing signature-accepts Spec.lean text:${NC} $expected" >&2
@@ -1041,9 +1045,11 @@ for expected in \
   'def cabolPubKeyHash_beneficiary_pkh' \
   'match cabolDatumBytesPathField [0] ctx with' \
   'def cabolBoolHolds (b : Bool) : Prop :=' \
+  'def cabolDataListContains (needle : Data) : List Data -> Bool' \
+  'if equalsData head needle then true else cabolDataListContains needle tail' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
   'match cabolTxInfoDataField 8 ctx with' \
-  '| some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))'
+  'cabolBoolHolds (cabolDataListContains (Data.B signer) signatories)'
 do
   if ! grep -qF -- "$expected" "$signature_predicate_spec"; then
     echo -e "${RED}missing signature-predicate-accepts Spec.lean text:${NC} $expected" >&2

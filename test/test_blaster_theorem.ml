@@ -12401,12 +12401,17 @@ let test_generated_spending_theorem_uses_v3_context _ =
     "def cabolTxInfoDataField (idx : Nat) (ctx : ScriptContext) : Option Data :=";
   assert_contains spec
     "match IsData.toData ctx.scriptContextTxInfo with";
+  assert_contains spec "open PlutusCore.Data (equalsData)";
   assert_contains spec
     "def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=";
   assert_contains spec
+    "def cabolDataListContains (needle : Data) : List Data -> Bool";
+  assert_contains spec
+    "if equalsData head needle then true else cabolDataListContains needle tail";
+  assert_contains spec
     "match cabolTxInfoDataField 8 ctx with";
   assert_contains spec
-    "| some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))";
+    "cabolBoolHolds (cabolDataListContains (Data.B signer) signatories)";
   assert_contains spec
     "def cabolValidTxRange (ctx : ScriptContext) : Prop :=";
   assert_contains spec
