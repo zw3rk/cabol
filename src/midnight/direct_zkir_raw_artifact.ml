@@ -130,6 +130,9 @@ let find_boundary boundary_lookup compact_name =
 let public_input_boundaries boundary =
   match boundary with Some row -> assoc_list "publicInputs" row | None -> []
 
+let boundary_list name boundary =
+  match boundary with Some row -> assoc_list name row | None -> []
+
 let boundary_has_public_inputs_field = function
   | Some row -> has_field "publicInputs" row
   | None -> false
@@ -361,6 +364,8 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
   let boundary = find_boundary boundary_lookup compact_name in
   let public_input_boundaries = public_input_boundaries boundary in
   let return_boundary = return_boundary_json boundary in
+  let rejection_points = boundary_list "rejectionPoints" boundary in
+  let display_diagnostics = boundary_list "displayDiagnostics" boundary in
   let text =
     if raw_text_candidate_ready then
       Option.value (assoc_string "rawTextCandidateText" row) ~default:""
@@ -428,6 +433,10 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
       ("sourceBoundary", `String source_boundary);
       ("publicInputBoundaries", `List public_input_boundaries);
       ("returnBoundary", return_boundary);
+      ("rejectionPoints", `List rejection_points);
+      ("rejectionPointCount", `Int (List.length rejection_points));
+      ("displayDiagnostics", `List display_diagnostics);
+      ("displayDiagnosticCount", `Int (List.length display_diagnostics));
       ( "sourceRawTextCandidatePath",
         Option.value (assoc "rawTextCandidatePath" row) ~default:`Null );
       ( "sourceRawTextCandidateMapPath",
@@ -613,6 +622,14 @@ let raw_artifact_map_json ~source_raw_text ~source_boundary contract row =
         Option.value (assoc "publicInputBoundaries" row) ~default:(`List []) );
       ( "returnBoundary",
         Option.value (assoc "returnBoundary" row) ~default:`Null );
+      ( "rejectionPoints",
+        Option.value (assoc "rejectionPoints" row) ~default:(`List []) );
+      ( "rejectionPointCount",
+        Option.value (assoc "rejectionPointCount" row) ~default:(`Int 0) );
+      ( "displayDiagnostics",
+        Option.value (assoc "displayDiagnostics" row) ~default:(`List []) );
+      ( "displayDiagnosticCount",
+        Option.value (assoc "displayDiagnosticCount" row) ~default:(`Int 0) );
       ("sourceRawTextCandidate", `String source_raw_text);
       ( "sourceRawTextCandidatePath",
         Option.value (assoc "sourceRawTextCandidatePath" row) ~default:`Null );

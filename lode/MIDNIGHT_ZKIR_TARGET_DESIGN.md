@@ -2329,8 +2329,12 @@ preserve them. The final rows also copy `publicInputBoundaries` from
 `contract.direct-zkir-boundary.json` and synthesize `returnBoundary`
 from the same circuit boundary row, so consumers can recover both the
 wire-level handoff and the ABI declaration shape from the final
-experimental artifact. The wire rows retain source/Compact names,
-storage role, type, and expression metadata when available. Per-row
+experimental artifact. They also copy boundary `rejectionPoints`,
+`rejectionPointCount`, `displayDiagnostics`, and
+`displayDiagnosticCount`, so local proof failure reporting remains tied
+to the final experimental handoff artifact. The wire rows retain
+source/Compact names, storage role, type, and expression metadata when
+available. Per-row
 validation reports `directRawArtifactBoundaryMetadataPresent` and
 requires wire IDs, wire rows, public input boundary declarations, and
 return boundary metadata before setting `readyForDirectRawArtifact`, so

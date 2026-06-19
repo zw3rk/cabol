@@ -1098,7 +1098,11 @@ Final raw-artifact rows and their map sidecars also carry
 or derived from `contract.direct-zkir-boundary.json`, so a consumer of
 the final experimental handoff can recover both boundary wires and ABI
 declaration shape without reopening the boundary, raw-preview, or
-encoder-input artifacts. The final raw-artifact validation records
+encoder-input artifacts. They also carry boundary `rejectionPoints`,
+`rejectionPointCount`, `displayDiagnostics`, and
+`displayDiagnosticCount`, preserving local proof-failure and diagnostic
+metadata alongside the exact experimental handoff artifact. The final
+raw-artifact validation records
 `directRawArtifactBoundaryMetadataPresent` and requires wire IDs, wire
 rows, public-input boundary declarations, and return boundary metadata.
 Per-circuit rows and the final map sidecar now also expose

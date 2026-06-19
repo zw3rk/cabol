@@ -4562,6 +4562,12 @@ END CONTRACT PURE-REJECT-DIRECT-ARTIFACT.
   in
   assert_contains "reject direct raw artifact is ready"
     {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "reject direct raw artifact carries rejection points"
+    {|"rejectionPoints": [|} direct_raw_artifact;
+  assert_contains "reject direct raw artifact counts rejection points"
+    {|"rejectionPointCount": 1|} direct_raw_artifact;
+  assert_contains "reject direct raw artifact keeps rejection code"
+    {|"code": "PURE-REJECT-001"|} direct_raw_artifact;
   assert_contains "reject direct raw artifact validates source maps"
     {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
     direct_raw_artifact;
@@ -4597,7 +4603,11 @@ END CONTRACT PURE-REJECT-DIRECT-ARTIFACT.
   in
   assert_contains "reject raw artifact map records reject payload"
     {|"payloadSummary": "reject code=PURE-REJECT-001 reason=ZERO INPUT"|}
-    artifact_map_content
+    artifact_map_content;
+  assert_contains "reject raw artifact map carries rejection points"
+    {|"rejectionPoints": [|} artifact_map_content;
+  assert_contains "reject raw artifact map counts rejection points"
+    {|"rejectionPointCount": 1|} artifact_map_content
 
 let test_midnight_direct_raw_artifact_covers_display_operation _ =
   let source =
@@ -4698,6 +4708,12 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
   in
   assert_contains "display direct raw artifact is ready"
     {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "display direct raw artifact carries display diagnostics"
+    {|"displayDiagnostics": [|} direct_raw_artifact;
+  assert_contains "display direct raw artifact counts display diagnostics"
+    {|"displayDiagnosticCount": 1|} direct_raw_artifact;
+  assert_contains "display direct raw artifact keeps display message"
+    {|"compact": "input_value"|} direct_raw_artifact;
   assert_contains "display direct raw artifact validates source maps"
     {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
     direct_raw_artifact;
@@ -4733,7 +4749,11 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
   in
   assert_contains "display raw artifact map records display payload"
     {|"payloadSummary": "display expr-0001 expr-inputs=[wire-0002]"|}
-    artifact_map_content
+    artifact_map_content;
+  assert_contains "display raw artifact map carries display diagnostics"
+    {|"displayDiagnostics": [|} artifact_map_content;
+  assert_contains "display raw artifact map counts display diagnostics"
+    {|"displayDiagnosticCount": 1|} artifact_map_content
 
 let test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings _ =
   let text = "line-one\nline-two\n" in
