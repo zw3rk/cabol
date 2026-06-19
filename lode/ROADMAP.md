@@ -884,11 +884,15 @@ current-redeemer predicate-implies-accepts obligation.
 The function-token-name fixture is also in the strict smoke list and
 reaches Blaster `Valid` for the same four generated modules, covering
 `FUNCTION BLAKE2B-224(...)` as a token-name theorem operand in an
-asset-count predicate-implies-accepts obligation. A 2026-06-19 probe of
-the sibling function-datum-hash fixture built `CabolBlaster.Spec`,
-`CabolBlaster.Prepared`, and `CabolBlaster.Obligations` but remained in
-`CabolBlaster.Theorems`, so keep that datum-hash function proof at
-generated artifact / obligations coverage for now.
+asset-count predicate-implies-accepts obligation. The sibling
+function-datum-hash fixture is also in the strict smoke list and
+reaches Blaster `Valid` for the same four generated modules, covering
+`FUNCTION BLAKE2B-256(FUNCTION SERIALISE-DATA(...))` as a datum-hash
+operand in an output datum-hash predicate. A 2026-06-19 generator
+cleanup keeps the diagnostic source-hypothesis projections but clears
+those extracted facts before `blaster` when the validator entry
+paragraph is syntactically just `ACCEPT`; this prevents complex
+predicate antecedents from slowing unconditional-accept proof goals.
 The
 `cabol compile --blaster` CLI reports those generator
 failures with explicit `Blaster generation error: ...` diagnostics

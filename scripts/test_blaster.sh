@@ -17178,9 +17178,13 @@ run_lake_project_targets "$script_hash_datum_hash_predicate_project" CabolBlaste
 
 echo -e "${GREEN}✓ Blaster Lake script-hash-datum-hash-predicate-accepts spec/obligations build${NC}"
 
-run_lake_project_targets "$function_datum_hash_project" CabolBlaster.Spec CabolBlaster.Obligations
+run_lake_project_targets "$function_datum_hash_project" \
+  CabolBlaster.Prepared \
+  CabolBlaster.Obligations \
+  CabolBlaster.Theorems \
+  CabolBlaster.Diagnostics
 
-echo -e "${GREEN}✓ Blaster Lake function-datum-hash spec/obligations build${NC}"
+echo -e "${GREEN}✓ Blaster Lake function-datum-hash proof build${NC}"
 
 run_lake_project_targets "$function_token_name_project" CabolBlaster.Spec CabolBlaster.Obligations
 

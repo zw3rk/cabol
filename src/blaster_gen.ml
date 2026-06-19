@@ -1169,6 +1169,14 @@ let string_contains ~needle s =
     in
     loop 0
 
+let entry_paragraph_is_unconditional_accept program =
+  match program.procedure.node.paragraphs with
+  | [] -> false
+  | entry :: _ ->
+      (match List.concat entry.node.sentences with
+       | [{ node = AcceptStmt; _ }] -> true
+       | _ -> false)
+
 let signatories_occurs_bound program =
   let target = Cabol_common.Plutus_v3.TxInfo.signatories in
   let rec search_entries entries =
@@ -10455,6 +10463,12 @@ let theorem_have_line name typ expr =
     "  have %s :\n      %s :=\n    %s\n"
     name typ expr
 
+let theorem_can_clear_projection_facts ~program theorem =
+  match theorem.conclusion with
+  | BlasterPredicatesImplyAccepts _ ->
+      entry_paragraph_is_unconditional_accept program
+  | BlasterAcceptsImplies _ -> false
+
 let theorem_projection_fact_lines ~program ~applied_name theorem =
   let valid_context = valid_context_guards ~program theorem in
   let script_accepts =
@@ -10506,10 +10520,30 @@ let theorem_projection_fact_lines ~program ~applied_name theorem =
                  (Printf.sprintf "source_hypothesis_%d" (index + 1)))
               args))
   in
+  let clear_projection_facts =
+    if theorem_can_clear_projection_facts ~program theorem then
+      let valid_names =
+        List.init (List.length valid_context)
+          (fun index -> Printf.sprintf "hValidContext%d" (index + 1))
+      in
+      let source_names =
+        List.init (List.length source_hypotheses)
+          (fun index -> Printf.sprintf "hSource%d" (index + 1))
+      in
+      match valid_names @ source_names with
+      | [] -> ""
+      | names ->
+          Printf.sprintf
+            "  clear %s\n"
+            (String.concat " " names)
+    else
+      ""
+  in
   base_facts @ valid_facts @ source_facts
   |> String.concat ""
   |> fun facts ->
   facts ^ "  clear hHypotheses hValidContext hSourceHypotheses\n"
+  ^ clear_projection_facts
 
 let diagnostic_theorem_defs ~program theorem =
   let valid_context = valid_context_guards ~program theorem in

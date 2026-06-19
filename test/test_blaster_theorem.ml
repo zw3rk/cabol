@@ -852,6 +852,46 @@ END-THEOREM.
 
 |}
 
+let function_datum_hash_predicate_accepts_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-FUNCTION-DATUM-HASH-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 BENEFICIARY-PKH PIC X(28).
+01 POOL-REDEEMER.
+   05 FILLER PIC X(1).
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM FUNCTION-DATUM-HASH-PREDICATE-IMPLIES-ACCEPTS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+         WITH DATUM-HASH FUNCTION BLAKE2B-256(FUNCTION SERIALISE-DATA(BENEFICIARY-PKH))
+         COUNT 1
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-FUNCTION-DATUM-HASH-THEOREM-TEST.
+|}
+
 let integer_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -14057,6 +14097,23 @@ let test_generator_lowers_hash_function_theorem_operand _ =
   assert_not_contains spec
     "opaque cabolPubKeyHash_function_keccak_256_beneficiary_pkh_"
 
+let test_generator_clears_unconditional_accept_predicate_facts _ =
+  let program = parse function_datum_hash_predicate_accepts_contract in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_function_datum_hash_theorem_test.single-cbor.hex"
+  in
+  assert_contains lean
+    "cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_function_blake2b_256_function_serialise_data_beneficiary_pkh__ ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains lean
+    "have hSource1 :\n      cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_function_blake2b_256_function_serialise_data_beneficiary_pkh__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) :=";
+  assert_contains lean
+    "clear hHypotheses hValidContext hSourceHypotheses\n  clear hValidContext1";
+  assert_contains lean
+    "hValidContext21 hSource1"
+
 let test_generator_lowers_integer_function_theorem_operand _ =
   let program = parse integer_function_theorem_operand_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -20069,6 +20126,8 @@ let suite =
       test_generator_rejects_missing_theorem_operand;
     "generator_lowers_hash_function_theorem_operand" >::
       test_generator_lowers_hash_function_theorem_operand;
+    "generator_clears_unconditional_accept_predicate_facts" >::
+      test_generator_clears_unconditional_accept_predicate_facts;
     "generator_lowers_integer_function_theorem_operand" >::
       test_generator_lowers_integer_function_theorem_operand;
     "generator_lowers_integer_arithmetic_function_theorem_operands" >::
