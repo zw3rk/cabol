@@ -38,8 +38,9 @@ miss:
 - Cardano UPLC accept/reject regressions under `pluc`;
 - Midnight privacy-flow regressions around witnesses and disclosure;
 - target-boundary size failures, especially cases where classic COBOL
-  would silently truncate but CABOL must raise a local ZK
-  circuit-input/circuit-generation diagnostic;
+  would silently truncate but CABOL must raise a local ZK circuit
+  generation diagnostic, classified as `input-adapter` for public entry
+  arguments or `proof-setup` for witness/ledger setup;
 - cross-target drift for the pure source subset shared by Cardano and
   Midnight.
 
@@ -73,9 +74,10 @@ property-only dialect. In particular:
 - canonical generated disclosure uses `MOVE source TO target WITH
   DISCLOSURE`, with `DISCLOSE source TO target` as an accepted alias;
 - `DISCLOSE target FROM source` is only an invalid-profile fixture;
-- overwide entry-point and witness values remain local input/proof-setup
-  failures such as `MIDNIGHT-SIZE-001`, never shrinker truncations and
-  never `EXPECT REJECTS` cases.
+- overwide entry-point and witness values remain local ZK circuit
+  generation failures such as `MIDNIGHT-SIZE-001`, specifically
+  `input-adapter` for entry arguments and `proof-setup` for witness
+  values, never shrinker truncations and never `EXPECT REJECTS` cases.
 
 The reviewed Midnight forms are therefore part of the generator model,
 not late pretty-printer choices. Generators must carry whether a value is
@@ -152,7 +154,7 @@ anything is pretty-printed. At minimum, each generated value needs:
 - a boundary phase, distinguishing source expressions and local
   variables from external entry-point inputs and witness returns.
 - an expected failure class for negative profiles, so a syntax
-  diagnostic, local input/proof-setup diagnostic, contract
+  diagnostic, local `input-adapter` / `proof-setup` diagnostic, contract
   `REJECT-TRANSACTION`, and on-chain verifier failure are not collapsed
   into a generic "rejected" result.
 
@@ -326,7 +328,7 @@ case to replay the same language decision that was generated:
 - semantic domain, so the oracle knows whether to apply exact byte
   length checks, scalar-field range checks, ordinary fixed-width byte
   checks, or deterministic intrinsic evaluation;
-- failure phase, so local adapter/proof setup errors remain
+- failure phase, so local `input-adapter` / `proof-setup` errors remain
   `EXPECT INPUT-ERROR` cases and contract decisions remain
   `EXPECT REJECTS` cases;
 - original scenario values, especially overwide entry-point arguments
@@ -636,9 +638,9 @@ The generator must preserve these invariants:
   generated as an intentionally invalid privacy-flow case;
 - overwide invalid-profile inputs are kept overwide until the target
   input adapter or proof setup classifies them as local ZK
-  circuit-input/circuit-generation errors; they must not be
-  pre-truncated by the generator and must not be rewritten into
-  contract-level rejection cases.
+  circuit generation errors; they must not be pre-truncated by the
+  generator and must not be rewritten into contract-level rejection
+  cases.
 
 ## Shrinking and Replay
 
@@ -1347,12 +1349,12 @@ because that loses the diagnostic being tested.
 
 Target-boundary values must not be silently truncated. For
 `MIDNIGHT-ZKIR-V1`, oversized entry-point arguments and witness values
-are local ZK circuit-input/circuit-generation failures before circuit
-execution. In user-facing terms, this is a local ZK circuit generation
-error: no proof is created, no transaction is submitted, and no
-contract-level `REJECT-TRANSACTION` branch runs. Cardano profiles may
-opt into the same checked-assignment property, but the Midnight ZK
-boundary is the mandatory v1 rule.
+are local ZK circuit generation failures before circuit execution:
+entry-point arguments fail in the `input-adapter` phase, while witness
+values fail in `proof-setup`. No proof is created, no transaction is
+submitted, and no contract-level `REJECT-TRANSACTION` branch runs.
+Cardano profiles may opt into the same checked-assignment property, but
+the Midnight ZK boundary is the mandatory v1 rule.
 
 For generated properties:
 
@@ -1363,12 +1365,13 @@ For generated properties:
   when that policy is explicit in the lowered ABI;
 - an invalid-profile generated runtime input may deliberately be wider
   than its declared entry-point field, but it must be preserved as an
-  overwide value and classified as a local ZK
-  circuit-input/circuit-generation diagnostic, never silently truncated
-  by the generator and never reclassified as a contract rejection;
-- for `MIDNIGHT-ZKIR-V1`, an external entry-point argument or witness
-  wider than the declared field is a local circuit-input generation
-  error before proof construction;
+  overwide value and classified as a local ZK circuit generation
+  diagnostic in the `input-adapter` phase, never silently truncated by
+  the generator and never reclassified as a contract rejection;
+- for `MIDNIGHT-ZKIR-V1`, an external entry-point argument wider than
+  the declared field is an `input-adapter` error before proof
+  construction, while an overwide witness value is a `proof-setup`
+  error;
 - `OCTET-VECTOR LENGTH N` requires exact length unless an explicit
   padding or truncation intrinsic is used;
 - `PIC X(N)` may accept shorter values only where the lowered ABI or an
@@ -1424,7 +1427,7 @@ privacy_bulletin_board.cabol:42:16:
 ```
 
 In property terms, a 100-byte value passed to a `PIC X(64)` entry-point
-argument is an input-generation failure before proof construction. The
+argument is an `input-adapter` failure before proof construction. The
 harness should assert a local diagnostic such as `MIDNIGHT-SIZE-001`,
 not an on-chain rejection.
 
@@ -1449,7 +1452,7 @@ The property harness should classify size failures by phase:
 | Generated case | Expected property result |
 | --- | --- |
 | overwide source literal in the generated contract | compile diagnostic |
-| overwide scenario input for a linkage field | input-generation diagnostic |
+| overwide scenario input for a linkage field | `input-adapter` diagnostic |
 | overwide witness value returned by a witness binding | local proof-setup diagnostic |
 | explicit public verifier failure after proof generation | rejection diagnostic |
 
@@ -1459,7 +1462,7 @@ no on-chain verifier has run.
 This also constrains shrinking. For an oversized `PIC X(64)` entry-point
 argument, the minimal counterexample is the shortest still-overwide
 payload, such as 65 bytes. It is not the 64-byte prefix, because that
-would turn a local input-generation failure into a different successful
+would turn a local `input-adapter` failure into a different successful
 input.
 
 ## Illustrative Contract Property Example

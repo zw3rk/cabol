@@ -35,9 +35,12 @@ sugar for `PIC X(N) USAGE IS OCTET-VECTOR`, keep `ZK-FIELD-ELEMENT` and
 that maps `OCTET-VECTOR LENGTH N` to `PIC 9(78)`, reject mixed
 byte-vector / field-element declarations until explicit bytes-to-field
 conversion semantics exist, and reject overwide fixed-width inputs with
-local diagnostics before proof construction instead of preserving
-classic COBOL truncation or reporting those adapter failures as
-on-chain rejections. Mentions of the old hash-call, reversed
+local ZK circuit generation diagnostics before proof construction
+instead of preserving classic COBOL truncation or reporting those
+adapter failures as on-chain rejections. `PLUTUS-UPLC-V3` is not a
+target alias: UPLC already names the Plutus core artifact, while
+`CARDANO-UPLC-V3` names the host ledger semantics. Mentions of the old
+hash-call, reversed
 disclosure, byte/scalar conflation, or truncating behavior in those
 documents are negative-test fixtures, not compatibility aliases.
 

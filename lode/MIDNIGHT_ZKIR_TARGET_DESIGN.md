@@ -24,9 +24,22 @@ storage (`PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N`),
 not a field scalar by default; ledger disclosure preserves
 source-before-target order (`MOVE source TO target WITH DISCLOSURE`, or
 alias `DISCLOSE source TO target`); and overwide target-boundary values
-are local circuit-input/proof-setup errors, never silent truncations.
-These choices are semantic boundaries for the compiler, not house-style
-preferences.
+are local ZK circuit generation errors, classified more specifically as
+`input-adapter` or `proof-setup`, never silent truncations. These choices
+are semantic boundaries for the compiler, not house-style preferences.
+
+Author-facing shorthand:
+
+- pure deterministic circuit computation is `FUNCTION`;
+- host or witness interaction is explicit `CALL ... RETURNING`;
+- byte transport data is `OCTET-VECTOR` / `PIC X(N) USAGE IS
+  OCTET-VECTOR`;
+- backend scalar arithmetic is `ZK-FIELD-ELEMENT` /
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`;
+- ledger publication is `MOVE source TO target WITH DISCLOSURE`, with
+  `DISCLOSE source TO target` as the only disclosure alias;
+- overwide entry-point and witness values fail before circuit execution
+  as local ZK circuit generation errors.
 
 Read every example below using three categories:
 
@@ -51,7 +64,7 @@ For the exact review questions that prompted this pass, v1 answers are:
 | Secret key as bytes or scalar field? | The bulletin-board secret key is a byte-vector hash preimage: `OCTET-VECTOR LENGTH 32`, desugaring to `PIC X(32) USAGE IS OCTET-VECTOR`. Scalar field storage is separate: `ZK-FIELD-ELEMENT`, desugaring to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
 | Does `OCTET-VECTOR LENGTH 32` mean `PIC 9(78)`? | No. That would silently reinterpret bytes as a scalar. Any bytes-to-field operation must be an explicit future intrinsic with visible range-checking behavior. |
 | Disclosure verb order? | Canonical source is `MOVE source TO ledger-target WITH DISCLOSURE`; accepted alias is `DISCLOSE source TO ledger-target`. The reversed `DISCLOSE ledger-target FROM source` sketch is rejected. |
-| Overwide `PIC X(64)` boundary input? | Raise a local ZK circuit-input/proof-setup diagnostic such as `MIDNIGHT-SIZE-001`. Do not truncate, do not run contract logic, and do not report it as an on-chain rejection. |
+| Overwide `PIC X(64)` boundary input? | Raise a local ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001`, with phase `input-adapter` for public entry arguments or `proof-setup` for witness/ledger snapshots. Do not truncate, do not run contract logic, and do not report it as an on-chain rejection. |
 | Current UPLC target name? | `CARDANO-UPLC-V3`, alongside `MIDNIGHT-ZKIR-V1`. `PLUTUS-UPLC-V3` is not an alias because UPLC already includes the Plutus artifact name; `CARDANO` names the host ledger semantics. |
 
 ## Normative Syntax Contract
@@ -70,7 +83,7 @@ this section wins.
 | byte-vector values | A hash preimage, digest, public key, or Compact `Bytes<N>` value is byte transport data: `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N`. Bare `PIC X(N)` is ordinary fixed-width byte/text storage. `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage and is not the bulletin-board secret-key type unless an explicit bytes-to-field conversion exists in source. |
 | type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`, never to `PIC 9(78)`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `USAGE IS ZK-FIELD-ELEMENT` is accepted only as a scalar-field usage alias on explicit `PIC 9(78)`. These forms are not interchangeable, and `OCTET-ECTOR` is a typo with a diagnostic suggestion, not a compatibility spelling. The tempting shortcut `OCTET-VECTOR LENGTH 32 => PIC 9(78)` is explicitly rejected because it changes a byte-vector value into a field scalar. The canonical compiler type is the pair `(PIC shape, USAGE interpretation)`, not a backend-looking scalar bucket. |
 | disclosure write | Use `MOVE source TO ledger-target WITH DISCLOSURE` as the house style. `DISCLOSE source TO ledger-target` is an accepted alias for the same checked disclosure move. `DISCLOSE ledger-target FROM source` is rejected; the compiler must not guess or swap operands at a privacy boundary. |
-| overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. The adapter validates the supplied value as-is; it is not silently truncated, not converted into `REJECT-TRANSACTION`, not catchable by contract code, and not submitted as an on-chain transaction. |
+| overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit generation error, normally `MIDNIGHT-SIZE-001`. Public entry arguments use phase `input-adapter`; witness returns and ledger snapshots use phase `proof-setup`. The adapter validates the supplied value as-is; it is not silently truncated, not converted into `REJECT-TRANSACTION`, not catchable by contract code, and not submitted as an on-chain transaction. |
 
 The point of the stricter rule is semantic, not aesthetic: truncating or
 coercing a boundary value would make the generated proof attest to a
@@ -163,7 +176,7 @@ Phase-by-phase implementation contract:
 | declaration desugaring | Expand `OCTET-VECTOR LENGTH N` to `PIC X(N) USAGE IS OCTET-VECTOR`; expand `ZK-FIELD-ELEMENT` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`; never use one expansion to repair the other. |
 | privacy lowering | Normalize `MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target` to the same checked disclosure move; reject `DISCLOSE target FROM source` without swapping operands. |
 | ABI / adapter | Validate supplied linkage arguments, witness returns, and ledger snapshots against the original value and the canonical PIC/USAGE metadata before proof construction. |
-| diagnostics | Report overwide target-boundary values as local input/proof-setup errors such as `MIDNIGHT-SIZE-001`; do not report them as contract `REJECT-TRANSACTION` branches or on-chain rejections. |
+| diagnostics | Report overwide target-boundary values as local ZK circuit generation errors such as `MIDNIGHT-SIZE-001`, with phase `input-adapter` or `proof-setup`; do not report them as contract `REJECT-TRANSACTION` branches or on-chain rejections. |
 
 The compiler-facing normalization is deliberately small:
 
@@ -288,9 +301,9 @@ inconsistencies:
 - Classic COBOL silent truncation is not used at the ZK boundary.
   Oversized literals, entry-point arguments, and witness values fail
   with diagnostics before proof construction. For a Midnight entry
-  point, this is a local ZK circuit-input/circuit-generation error, not
-  an on-chain rejection and not a contract-level
-  `REJECT-TRANSACTION`.
+  point, this is a local ZK circuit generation error in the
+  `input-adapter` phase, not an on-chain rejection and not a
+  contract-level `REJECT-TRANSACTION`.
 
 ### Canonical v1 Spellings
 
@@ -322,10 +335,10 @@ fix-it diagnostics should converge on the same spellings:
   `FUNCTION PERSISTENT-HASH(...)`; it is not a disclosure statement and
   does not make `DISCLOSE target FROM source` a valid executable form.
 - Fixed-width failures are checked failures. A 100-byte argument for
-  `PIC X(64)` fails locally during ZK circuit-input/circuit-generation
-  setup with a size diagnostic such as `MIDNIGHT-SIZE-001`; the
-  compiler and harness must not first truncate it to 64 bytes and must
-  not report it as an on-chain rejection.
+  `PIC X(64)` fails locally during ZK circuit generation, in the
+  `input-adapter` phase, with a size diagnostic such as
+  `MIDNIGHT-SIZE-001`; the compiler and harness must not first truncate
+  it to 64 bytes and must not report it as an on-chain rejection.
 
 These rules are intentionally stricter than classic COBOL where a
 silent move truncation might be expected. At a ZK boundary, truncation
@@ -424,7 +437,7 @@ The design review resolved the draft inconsistencies as follows:
 | `USAGE IS ZK-FIELD-ELEMENT` | Allow it only as scalar-field sugar equivalent to `USAGE IS COMPUTATIONAL-X` on a numeric field. Standalone `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
 | `OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` | Reserve/reject in v1. It attempts to declare both byte transport and scalar arithmetic without an explicit conversion. |
 | `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` | Reject. Use `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE` or alias `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE`. |
-| 100-byte input passed to `PIC X(64)` | Local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, no contract-level `REJECT-TRANSACTION`, and no on-chain rejection. |
+| 100-byte input passed to `PIC X(64)` | Local ZK circuit generation error in the `input-adapter` phase, normally `MIDNIGHT-SIZE-001`. No silent truncation, no proof, no submitted transaction, no contract-level `REJECT-TRANSACTION`, and no on-chain rejection. |
 
 Canonical rewrite of the original bulletin-board sketch:
 
@@ -509,8 +522,8 @@ and failure behavior.
 For fixed-width inputs, the compiler and generated local adapter must
 validate the value that was actually supplied. A 100-byte
 `PASSING-MESSAGE` passed to a `PIC X(64)` linkage field raises a local
-ZK circuit-input/circuit-generation diagnostic such as
-`MIDNIGHT-SIZE-001`; it is not truncated to 64 bytes, not run through
+ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001` in the
+`input-adapter` phase; it is not truncated to 64 bytes, not run through
 `PROCEDURE DIVISION`, not represented as `REJECT-TRANSACTION`, and not
 submitted as a transaction that can fail on chain.
 
@@ -540,9 +553,10 @@ Conformance checks from this review:
   ledger-field` are the only positive disclosure forms in v1.
 - `DISCLOSE ledger-field FROM source` is invalid and should appear only
   in negative tests.
-- An overwide fixed-width input is a local adapter/proof setup error.
-  It must not be represented as a truncating move and must not be
-  reported as an on-chain rejection.
+- An overwide fixed-width input is a local ZK circuit generation error,
+  specifically `input-adapter` for entry arguments and `proof-setup` for
+  witness or ledger setup. It must not be represented as a truncating
+  move and must not be reported as an on-chain rejection.
 
 Each accepted/rejected pair above needs a regression fixture at the
 compiler boundary, not only a property-generator check:
@@ -555,7 +569,7 @@ compiler boundary, not only a property-generator check:
 | invalid `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` and `OCTET-ECTOR LENGTH N` | type/parse diagnostics distinguish semantic conflict from typo recovery |
 | valid `MOVE source TO target WITH DISCLOSURE` plus alias `DISCLOSE source TO target` | privacy lowering preserves source-before-target order |
 | invalid `DISCLOSE target FROM source` | privacy boundary diagnostics do not guess or swap operands |
-| overwide linkage or witness value | local adapter/proof setup reports `MIDNIGHT-SIZE-001` before proof construction and before any on-chain submission |
+| overwide linkage or witness value | local ZK circuit generation reports `MIDNIGHT-SIZE-001` with phase `input-adapter` or `proof-setup` before proof construction and before any on-chain submission |
 
 Implementation consequence: examples, generators, and diagnostics should
 not carry both draft spellings forward as if they were alternatives.
@@ -1185,7 +1199,7 @@ Failure classes:
 
    Unsupported constructs, unknown targets, or unsafe privacy flows.
 
-2. **Local proving/input-generation errors**
+2. **Local input-adapter/proof-setup errors**
 
    Failed assertions, bad witness shape, or oversized inputs before a
    transaction is submitted.
@@ -1222,8 +1236,9 @@ Logging policy:
 is intentionally not preserved at a blockchain or ZK circuit boundary.
 
 - overwide compile-time literals fail compilation;
-- overwide entry-point arguments fail local ZK circuit-input generation;
-- overwide witness values fail local proof setup;
+- overwide entry-point arguments fail in the local `input-adapter`
+  phase;
+- overwide witness values fail in local `proof-setup`;
 - `OCTET-VECTOR LENGTH N` requires exact length unless an explicit
   padding or truncation intrinsic is used;
 - shorter `PIC X(N)` values are accepted only where the lowered ABI
@@ -1244,9 +1259,9 @@ The phase matters:
 | Case | Failure phase | Example code |
 | --- | --- | --- |
 | Literal wider than declared storage | compile-time validation | `05 M PIC X(64) VALUE "...100 bytes..."` |
-| Statically known overwide source moved into fixed storage | compile-time validation when provable, otherwise local adapter/proof setup | `MOVE TOO-LONG TO CURRENT-MESSAGE WITH DISCLOSURE` |
-| External entry-point argument wider than its declared linkage field | local circuit-input generation | caller supplies 100 bytes for `PIC X(64)` |
-| Witness callback returns an overwide value | local proof setup | witness server returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
+| Statically known overwide source moved into fixed storage | compile-time validation when provable, otherwise `input-adapter` or `proof-setup` | `MOVE TOO-LONG TO CURRENT-MESSAGE WITH DISCLOSURE` |
+| External entry-point argument wider than its declared linkage field | `input-adapter` | caller supplies 100 bytes for `PIC X(64)` |
+| Witness callback returns an overwide value | `proof-setup` | witness server returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
 | Public proof or public input fails verifier checks | on-chain rejection | malformed public transaction/proof artifact |
 
 Only the last case is an on-chain rejection. The first four are local

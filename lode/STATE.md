@@ -474,8 +474,8 @@ subset and report `MIDNIGHT-ARITH-001`, including inside statically
 planned and bounded dynamic loop bodies, instead of falling through to a
 generic lowerer or `PERFORM` body diagnostic.
 Fixed-width handling treats overwide inputs as local
-compile/input/proof-setup errors, not classic COBOL truncation and not
-on-chain verifier rejections; an overwide `PIC X(64)` entry-point
+compile/input-adapter/proof-setup errors, not classic COBOL truncation
+and not on-chain verifier rejections; an overwide `PIC X(64)` entry-point
 argument must fail before proof construction with the supplied value
 validated as-is, not enter contract logic as a truncated value or a
 contract-level `REJECT-TRANSACTION`.
@@ -536,11 +536,12 @@ backend-sized representations.
 `PROPERTY_TESTING_DESIGN.md` names the planned regression properties for
 these review decisions: intrinsic hash expressions, byte-vector domain
 preservation, disclosure-direction preservation, and overwide-input
-classification as local input/proof setup errors.
+classification as local ZK circuit generation errors with phase
+`input-adapter` or `proof-setup`.
 The short conformance matrix is the current policy for positive examples
 and generated properties. The right-hand column may appear in negative
 fixtures only, where the expected result is a parser, target, type, or
-local input/proof-setup diagnostic:
+local `input-adapter` / `proof-setup` diagnostic:
 
 | Concern | Positive source | Rejected or negative-profile source |
 | --- | --- | --- |
@@ -548,7 +549,7 @@ local input/proof-setup diagnostic:
 | byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | treating the value as `PIC 9(78) USAGE IS COMPUTATIONAL-X` without an explicit conversion |
 | scalar field element | `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X` | combining scalar usage with `OCTET-VECTOR LENGTH N` |
 | ledger disclosure | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | `DISCLOSE target FROM source` |
-| overwide boundary input | local adapter/proof setup diagnostic such as `MIDNIGHT-SIZE-001` | silent truncation, `EXPECT REJECTS`, or on-chain rejection |
+| overwide boundary input | local ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001` with phase `input-adapter` or `proof-setup` | silent truncation, `EXPECT REJECTS`, or on-chain rejection |
 
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
