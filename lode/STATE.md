@@ -674,12 +674,18 @@ IDs. This is an emitter-shaped comparison artifact, not official
 Midnight ZKIR. CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft readiness to
-optional Compact-managed `zkir/<circuit>.zkir` and
-`zkir/<circuit>.bzkir` reference artifacts with presence, byte-length,
-and non-empty status. Its states are `no-direct-eligible-circuits`,
-`waiting-for-managed-reference`, `blocked-by-draft-readiness`, and
-`ready-for-byte-comparison`; missing references for pure circuits block
-future byte comparison but do not make Compact-managed compilation fail.
+Compact-managed reference artifacts with presence, byte-length, and
+non-empty status. Proof-requiring circuits use
+`referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,
+`zkir/<circuit>.bzkir`, and keys. Pure direct-eligible circuits use
+`referenceKind: pure-runtime` and track `compiler/contract-info.json`,
+`contract/index.js`, `contract/index.d.ts`, and
+`contract/index.js.map`. Its states are `no-direct-eligible-circuits`,
+`waiting-for-managed-runtime-reference`,
+`waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
+`ready-for-runtime-comparison`, and `ready-for-byte-comparison`;
+missing runtime references for pure circuits block runtime comparison
+but do not make Compact-managed compilation fail.
 
 
 ## Feature Status Legend

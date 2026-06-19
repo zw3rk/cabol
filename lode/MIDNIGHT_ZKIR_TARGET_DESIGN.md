@@ -1635,20 +1635,31 @@ Compact-generated `.zkir` / `.bzkir` files.
 `contract.direct-zkir-comparison.json` is the third direct-ZKIR-owned
 artifact and the first reference-comparison handoff. It ties the direct
 plan/draft for each eligible circuit to the managed Compact reference
-artifacts observed under `zkir/`. The artifact records
+artifacts produced by the current Compact-backed pipeline. The artifact records
 `format: cabol-direct-zkir-comparison`, `rawZkirEmitted: false`, the
 plan/draft filenames, the Compact-managed backend mode, the Compact
 toolchain state, eligible and skipped circuits, per-circuit draft
 readiness, direct plan operation/expression counts, and expected
-managed reference paths such as `zkir/commit.zkir` and
-`zkir/commit.bzkir` with `present`, `byteLength`, and `nonEmpty` flags.
+managed reference paths with `present`, `byteLength`, and `nonEmpty`
+flags. Proof-requiring circuits use `referenceKind: proof-zkir` and
+track `zkir/<circuit>.zkir`, `zkir/<circuit>.bzkir`, and the associated
+prover/verifier keys. Pure direct-eligible circuits use
+`referenceKind: pure-runtime` and track the generated runtime artifacts
+`compiler/contract-info.json`, `contract/index.js`,
+`contract/index.d.ts`, and `contract/index.js.map` instead of waiting
+for per-circuit proof artifacts that Compact does not need for pure
+runtime exposure.
 Its top-level status is `no-direct-eligible-circuits`,
-`waiting-for-managed-reference`, `blocked-by-draft-readiness`, or
-`ready-for-byte-comparison`. Missing managed references for pure
-direct-eligible circuits are not compile failures: pure circuits may
-successfully produce only managed `compiler/` and `contract/` artifacts.
-The missing references only mean CABOL cannot yet compare a future raw
-emitter against Compact output for that circuit.
+`waiting-for-managed-runtime-reference`,
+`waiting-for-managed-zkir-reference`, `blocked-by-draft-readiness`,
+`ready-for-runtime-comparison`, or `ready-for-byte-comparison`.
+Missing managed references for pure direct-eligible circuits are not
+compile failures: before the Compact toolchain is invoked, CABOL has the
+direct plan/draft but no generated runtime reference to compare against.
+After a successful pure Compact compile, the comparison moves to
+`ready-for-runtime-comparison`; proof-byte comparison remains reserved
+for circuits that actually produce managed `.zkir` / `.bzkir` proof
+artifacts.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public
@@ -1685,9 +1696,9 @@ the LSP are the same JSON shapes as `contract.direct-zkir-plan.json`,
 `contract.direct-zkir-comparison.json`; they still record
 `rawZkirEmitted: false` and must not be treated as official `.zkir`
 artifacts. The comparison payload uses the same
-`waiting-for-managed-reference` state for pure direct-eligible circuits
-that a filesystem compile reports before Compact reference artifacts
-exist. The existing `cabol.compileToUplc` command remains
+`waiting-for-managed-runtime-reference` state for pure direct-eligible
+circuits that a filesystem compile reports before Compact runtime
+reference artifacts exist. The existing `cabol.compileToUplc` command remains
 Cardano-only and returns a target error for Midnight documents, so editor
 previews cannot accidentally run the CABOL source through the Cardano
 UPLC pipeline.

@@ -57,25 +57,55 @@ let circuit_path circuit suffix =
     (if suffix = "prover" || suffix = "verifier" then "keys" else "zkir")
     circuit suffix
 
-let managed_reference_json ~output_dir ~proof_circuits circuit =
+let runtime_reference_paths =
+  [
+    "compiler/contract-info.json";
+    "contract/index.js";
+    "contract/index.d.ts";
+    "contract/index.js.map";
+  ]
+
+let runtime_references_available ~output_dir =
+  List.for_all (artifact_nonempty ~output_dir) runtime_reference_paths
+
+let proof_reference_json ~output_dir circuit =
   let text_zkir = circuit_path circuit "zkir" in
   let binary_zkir = circuit_path circuit "bzkir" in
   let prover_key = circuit_path circuit "prover" in
   let verifier_key = circuit_path circuit "verifier" in
   let text_available = artifact_nonempty ~output_dir text_zkir in
   let binary_available = artifact_nonempty ~output_dir binary_zkir in
-  let required_for_proof =
-    List.exists (String.equal circuit) proof_circuits
-  in
   `Assoc
     [
-      ("requiredForProof", `Bool required_for_proof);
+      ("referenceKind", `String "proof-zkir");
+      ("requiredForProof", `Bool true);
       ("available", `Bool (text_available && binary_available));
       ("zkir", artifact_status_json ~output_dir text_zkir);
       ("bzkir", artifact_status_json ~output_dir binary_zkir);
       ("proverKey", artifact_status_json ~output_dir prover_key);
       ("verifierKey", artifact_status_json ~output_dir verifier_key);
     ]
+
+let runtime_reference_json ~output_dir =
+  `Assoc
+    [
+      ("referenceKind", `String "pure-runtime");
+      ("requiredForProof", `Bool false);
+      ("available", `Bool (runtime_references_available ~output_dir));
+      ( "contractInfo",
+        artifact_status_json ~output_dir "compiler/contract-info.json" );
+      ("indexJs", artifact_status_json ~output_dir "contract/index.js");
+      ("indexDts", artifact_status_json ~output_dir "contract/index.d.ts");
+      ( "indexSourceMap",
+        artifact_status_json ~output_dir "contract/index.js.map" );
+    ]
+
+let managed_reference_json ~output_dir ~proof_circuits circuit =
+  let required_for_proof =
+    List.exists (String.equal circuit) proof_circuits
+  in
+  if required_for_proof then proof_reference_json ~output_dir circuit
+  else runtime_reference_json ~output_dir
 
 let build_lookup values =
   let lookup = Hashtbl.create 16 in
@@ -125,11 +155,15 @@ let reference_available = function
       | _ -> false)
   | _ -> false
 
-let comparison_state ~eligible ~draft_ready ~reference_available =
+let comparison_state ~eligible ~draft_ready ~reference_available
+    ~required_for_proof =
   if not eligible then "skipped-ineligible"
   else if not draft_ready then "blocked-by-draft-readiness"
-  else if reference_available then "ready-for-byte-comparison"
-  else "waiting-for-managed-reference"
+  else if reference_available then
+    if required_for_proof then "ready-for-byte-comparison"
+    else "ready-for-runtime-comparison"
+  else if required_for_proof then "waiting-for-managed-zkir-reference"
+  else "waiting-for-managed-runtime-reference"
 
 let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup circuit =
   let compact_name =
@@ -139,6 +173,9 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup circuit =
   let draft_ready = draft_ready draft in
   let managed_reference =
     managed_reference_json ~output_dir ~proof_circuits compact_name
+  in
+  let required_for_proof =
+    List.exists (String.equal compact_name) proof_circuits
   in
   let reference_available = reference_available managed_reference in
   `Assoc
@@ -150,7 +187,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup circuit =
        ("draftReady", `Bool draft_ready);
        ( "comparisonState",
          `String
-           (comparison_state ~eligible:true ~draft_ready ~reference_available)
+           (comparison_state ~eligible:true ~draft_ready ~reference_available
+              ~required_for_proof)
        );
        ("directPlan", readiness_json circuit);
        ("managedReference", managed_reference);
@@ -185,9 +223,14 @@ let top_status circuit_rows eligible_names =
   if eligible_names = [] then "no-direct-eligible-circuits"
   else if List.exists (String.equal "ready-for-byte-comparison") states then
     "ready-for-byte-comparison"
+  else if List.exists (String.equal "ready-for-runtime-comparison") states then
+    "ready-for-runtime-comparison"
   else if List.exists (String.equal "blocked-by-draft-readiness") states then
     "blocked-by-draft-readiness"
-  else "waiting-for-managed-reference"
+  else if
+    List.exists (String.equal "waiting-for-managed-zkir-reference") states
+  then "waiting-for-managed-zkir-reference"
+  else "waiting-for-managed-runtime-reference"
 
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_draft = "contract.direct-zkir-draft.json") ~output_dir
@@ -220,7 +263,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("proofCircuits", string_list_json proof_circuits);
       ( "referenceArtifactPolicy",
         `String
-          "Managed .zkir/.bzkir references are optional for pure direct-eligible circuits; missing references block byte comparison but do not make the Compact-managed compile fail." );
+          "Proof circuits compare against Compact-managed .zkir/.bzkir references. Pure direct-eligible circuits compare against generated Compact runtime artifacts under compiler/ and contract/; they do not require per-circuit .zkir/.bzkir proof artifacts." );
       ("toolchain", toolchain_manifest);
       ("circuits", `List circuit_rows);
     ]

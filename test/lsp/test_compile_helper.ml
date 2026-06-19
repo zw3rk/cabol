@@ -284,11 +284,13 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"eligibleCircuits": [ "commit" ]|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});
-    assert_bool "direct comparison waits for managed reference"
+    assert_bool "direct comparison waits for managed runtime reference"
       (contains direct_zkir_comparison
-         {|"comparisonState": "waiting-for-managed-reference"|});
-    assert_bool "direct comparison records expected reference path"
-      (contains direct_zkir_comparison {|"path": "zkir/commit.zkir"|});
+         {|"comparisonState": "waiting-for-managed-runtime-reference"|});
+    assert_bool "direct comparison records runtime reference kind"
+      (contains direct_zkir_comparison {|"referenceKind": "pure-runtime"|});
+    assert_bool "direct comparison records expected runtime path"
+      (contains direct_zkir_comparison {|"path": "contract/index.js"|});
     assert_bool "direct comparison keeps raw emitter disabled"
       (contains direct_zkir_comparison {|"rawZkirEmitted": false|})
   | Error _ -> assert_failure "expected pure Midnight preview Ok"

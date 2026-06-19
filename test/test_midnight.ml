@@ -716,16 +716,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   in
   assert_contains "direct comparison records eligible circuit"
     {|"eligibleCircuits": [ "commit" ]|} direct_comparison;
-  assert_contains "direct comparison waits for managed reference"
-    {|"status": "waiting-for-managed-reference"|} direct_comparison;
+  assert_contains "direct comparison waits for managed runtime reference"
+    {|"status": "waiting-for-managed-runtime-reference"|} direct_comparison;
   assert_contains "direct comparison records draft readiness"
     {|"draftReady": true|} direct_comparison;
-  assert_contains "direct comparison records missing reference state"
-    {|"comparisonState": "waiting-for-managed-reference"|}
+  assert_contains "direct comparison records missing runtime state"
+    {|"comparisonState": "waiting-for-managed-runtime-reference"|}
     direct_comparison;
-  assert_contains "direct comparison records expected reference path"
-    {|"path": "zkir/commit.zkir"|} direct_comparison;
-  assert_contains "direct comparison records missing reference"
+  assert_contains "direct comparison records pure runtime reference kind"
+    {|"referenceKind": "pure-runtime"|} direct_comparison;
+  assert_contains "direct comparison records expected runtime path"
+    {|"path": "contract/index.js"|} direct_comparison;
+  assert_contains "direct comparison records missing runtime reference"
     {|"present": false|} direct_comparison;
   assert_contains "direct comparison records not-requested toolchain"
     {|"status": "not-requested"|} direct_comparison
@@ -1039,19 +1041,23 @@ exit 0
   in
   assert_contains "pure direct comparison records toolchain success"
     {|"status": "success"|} direct_comparison;
-  assert_contains "pure direct comparison waits for optional reference"
-    {|"comparisonState": "waiting-for-managed-reference"|}
+  assert_contains "pure direct comparison is ready for runtime comparison"
+    {|"comparisonState": "ready-for-runtime-comparison"|}
     direct_comparison;
-  assert_contains "pure direct comparison records missing optional reference"
-    {|"path": "zkir/commit.bzkir"|} direct_comparison;
+  assert_contains "pure direct comparison records runtime reference"
+    {|"path": "contract/index.js"|} direct_comparison;
+  assert_contains "pure direct comparison records runtime reference kind"
+    {|"referenceKind": "pure-runtime"|} direct_comparison;
+  assert_contains "pure direct comparison records available runtime reference"
+    {|"available": true|} direct_comparison;
   assert_contains "pure direct comparison does not require proof artifacts"
     {|"requiredForProof": false|} direct_comparison
 
-let test_midnight_pure_compact_toolchain_records_direct_reference _ =
+let test_midnight_pure_compact_toolchain_records_runtime_reference _ =
   let program = parse_pure_hash_commitment () in
   let root =
     Filename.concat (Filename.get_temp_dir_name ())
-      ("cabol_midnight_toolchain_pure_reference_"
+      ("cabol_midnight_toolchain_pure_runtime_reference_"
       ^ string_of_int (Random.bits ()))
   in
   let tool = Filename.concat root "fake-compact" in
@@ -1066,7 +1072,7 @@ if [ "$1" != "compile" ]; then
   exit 17
 fi
 out="$3"
-mkdir -p "$out/compiler" "$out/contract" "$out/zkir"
+mkdir -p "$out/compiler" "$out/contract"
 cat > "$out/compiler/contract-info.json" <<'JSON'
 {
   "circuits": ["commit"],
@@ -1077,36 +1083,42 @@ JSON
 printf 'export {}\n' > "$out/contract/index.js"
 printf 'export {}\n' > "$out/contract/index.d.ts"
 printf '{}\n' > "$out/contract/index.js.map"
-printf 'reference-zkir\n' > "$out/zkir/commit.zkir"
-printf 'reference-bzkir\n' > "$out/zkir/commit.bzkir"
 exit 0
 |};
   let result =
     Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
       ~compact_tool:tool ~output_dir:out_dir program
   in
-  assert_bool "pure Compact toolchain with optional references should pass"
+  assert_bool "pure Compact toolchain with runtime references should pass"
     (not (Cabol_midnight.Backend.has_errors result));
   let manifest =
     read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
   in
   assert_contains "manifest still records no proof circuits"
     {|"proofCircuits": []|} manifest;
-  assert_contains "manifest records optional reference zkir"
-    {|"zkir/commit.zkir"|} manifest;
+  assert_contains "manifest records generated runtime file"
+    {|"contract/index.js"|} manifest;
   let direct_comparison =
     read_file (Filename.concat out_dir "contract.direct-zkir-comparison.json")
   in
-  assert_contains "direct comparison is ready when references exist"
-    {|"status": "ready-for-byte-comparison"|} direct_comparison;
+  assert_contains "direct comparison is ready when runtime references exist"
+    {|"status": "ready-for-runtime-comparison"|} direct_comparison;
   assert_contains "direct comparison records ready circuit state"
-    {|"comparisonState": "ready-for-byte-comparison"|} direct_comparison;
-  assert_contains "direct comparison records available reference"
+    {|"comparisonState": "ready-for-runtime-comparison"|} direct_comparison;
+  assert_contains "direct comparison records pure runtime reference kind"
+    {|"referenceKind": "pure-runtime"|} direct_comparison;
+  assert_contains "direct comparison records available runtime reference"
     {|"available": true|} direct_comparison;
-  assert_contains "direct comparison records text reference size"
-    {|"byteLength": 15|} direct_comparison;
-  assert_contains "direct comparison records binary reference size"
-    {|"byteLength": 16|} direct_comparison;
+  assert_contains "direct comparison records compiler metadata path"
+    {|"path": "compiler/contract-info.json"|} direct_comparison;
+  assert_contains "direct comparison records contract runtime path"
+    {|"path": "contract/index.js"|} direct_comparison;
+  assert_contains "direct comparison records source map path"
+    {|"path": "contract/index.js.map"|} direct_comparison;
+  assert_contains "direct comparison records runtime reference size"
+    {|"byteLength": 10|} direct_comparison;
+  assert_contains "direct comparison records source map size"
+    {|"byteLength": 3|} direct_comparison;
   assert_contains "direct comparison keeps raw emitter disabled"
     {|"rawZkirEmitted": false|} direct_comparison
 
@@ -12945,8 +12957,8 @@ let suite =
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"
          >:: test_midnight_pure_compact_toolchain_success_without_proof_artifacts;
-         "pure compact toolchain records direct reference"
-         >:: test_midnight_pure_compact_toolchain_records_direct_reference;
+         "pure compact toolchain records runtime reference"
+         >:: test_midnight_pure_compact_toolchain_records_runtime_reference;
          "input adapter rejects overwide entry argument"
          >:: test_midnight_input_adapter_rejects_overwide_entry_argument;
          "input adapter checks octet-vector exact width"
