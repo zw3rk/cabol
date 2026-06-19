@@ -185,7 +185,7 @@ let rec direct_ineligibility_reasons ledger_names witness_names = function
   | Display { message; _ } ->
       "display-diagnostic" :: expr_reasons ledger_names witness_names message
   | Return { value; _ } -> expr_reasons ledger_names witness_names value
-  | Reject _ -> [ "contract-rejection" ]
+  | Reject _ -> []
   | ExitCircuit _ -> []
 
 let circuit_ineligibility_reasons ledger_names witness_names circuit =

@@ -168,7 +168,8 @@ let supported_text_opcode = function
   | "encode.assign"
   | "encode.branch"
   | "encode.return"
-  | "encode.return-unit" ->
+  | "encode.return-unit"
+  | "encode.reject" ->
       true
   | _ -> false
 

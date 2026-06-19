@@ -1719,11 +1719,13 @@ derived from Midnight IR. Version 1 is an analysis-only gate for the
 gives per-circuit
 ineligibility reasons such as
 `ledger-state`, `witness-callback`, `disclosure-boundary`,
-`map-operation`, `contract-rejection`, `display-diagnostic`, and
-`witness-storage`. A circuit with no reasons is a candidate for the
+`map-operation`, `display-diagnostic`, and `witness-storage`. A circuit
+with no reasons is a candidate for the
 later raw-ZKIR comparison spike; it is not yet emitted as raw ZKIR by
 CABOL. The privacy bulletin board is ineligible because it touches
-ledger state, uses a witness callback, discloses values, and has
+ledger state, uses a witness callback, and discloses values. Its
+rejection points remain proof-boundary metadata but are no longer a
+direct-emitter blocker for otherwise pure circuits.
 contract rejection branches. The pure hash commitment circuit is
 eligible because it is a deterministic public-input to public-output
 circuit with no ledger, witness, disclosure, map, display, or rejection
@@ -1873,12 +1875,14 @@ Skipped circuits remain skipped in this artifact, but their rows now
 include `blockedDraftAvailable` and a `blockedDraft` generated from the
 plan's `blockedPlan`. A blocked draft has `draftReady: false` and keeps
 the same expression instructions, operation instructions, and wire table
-shape as a ready draft. Unsupported operations use explicit draft opcodes
-such as `draft.unsupported.host-call`, `draft.unsupported.map-insert`,
-`draft.unsupported.display`, and `draft.unsupported.reject`; disclosure
-assignments keep the assignment opcode but remain blocked through their
-`emitterReadiness` reasons. This lets the future raw emitter see the
-exact missing operation families without changing eligibility.
+shape as a ready draft. Supported pure rejection assertions use
+`draft.reject` with code/reason payloads. Unsupported operations use
+explicit draft opcodes such as `draft.unsupported.host-call`,
+`draft.unsupported.map-insert`, and `draft.unsupported.display`;
+disclosure assignments keep the assignment opcode but remain blocked
+through their `emitterReadiness` reasons. This lets the future raw
+emitter see the exact missing operation families without changing
+eligibility.
 
 `contract.direct-zkir-wire-program.json` is the fourth
 direct-ZKIR-owned artifact. It is an internal wire-program view derived

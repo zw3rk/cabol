@@ -59,6 +59,7 @@ let opcode_for_operation = function
   | "if" -> "draft.branch"
   | "return" -> "draft.return-expression"
   | "return-unit" -> "draft.return-unit"
+  | "reject" -> "draft.reject"
   | op -> "draft.unsupported." ^ op
 
 let operation_lookup operation_table =

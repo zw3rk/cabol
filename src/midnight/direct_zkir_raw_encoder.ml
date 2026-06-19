@@ -65,7 +65,8 @@ let supported_preview_opcode = function
   | "assign"
   | "branch"
   | "return"
-  | "return-unit" ->
+  | "return-unit"
+  | "reject" ->
       true
   | _ -> false
 

@@ -579,8 +579,8 @@ types, a CABOL-owned `directZkirEligibility` analysis for the
 `rawEncoderArtifact`, `comparisonArtifact`, eligible/ineligible circuit
 lists, and reasons
 such as `ledger-state`, `witness-callback`, `disclosure-boundary`,
-`map-operation`, `contract-rejection`, `display-diagnostic`, and
-`witness-storage`, a versioned `abi` object
+`map-operation`, `display-diagnostic`, and `witness-storage`, a
+versioned `abi` object
 for exported
 entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
@@ -752,11 +752,13 @@ structured `blockedPlan` instead of only a reason list: the blocked plan
 keeps the same values, expression table, operation table, value-flow
 edges, and `emitterReadiness` summary, but marks the circuit ineligible
 and records stable blocker reasons. Unsupported effect operations are
-represented explicitly as typed `host-call`, `map-insert`, `display`,
-`reject`, or disclosure assignment rows with blocker reasons such as
-`witness-callback`, `map-operation`, `display-diagnostic`,
-`contract-rejection`, and `disclosure-boundary`, so future raw-ZKIR work
-can target concrete missing operations rather than opaque skipped names.
+represented explicitly as typed `host-call`, `map-insert`, `display`, or
+disclosure assignment rows with blocker reasons such as
+`witness-callback`, `map-operation`, `display-diagnostic`, and
+`disclosure-boundary`, so future raw-ZKIR work can target concrete
+missing operations rather than opaque skipped names. Pure
+`REJECT-TRANSACTION CODE` statements are represented as supported direct
+`reject` operations with code/reason payloads.
 The plan sets
 `rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
@@ -790,8 +792,9 @@ dependency wires, per-instruction expression/value input wire IDs,
 per-instruction value output wire IDs, and aggregate input/output wire
 IDs. Skipped circuits stay in `skippedCircuits`, but now include a
 `blockedDraft` object with `draftReady: false`, the same deterministic
-wire/instruction tables, and unsupported draft opcodes such as
-`draft.unsupported.host-call` and `draft.unsupported.reject`. This is an
+wire/instruction tables, direct `draft.reject` rows for supported pure
+rejection assertions, and unsupported draft opcodes such as
+`draft.unsupported.host-call`. This is an
 emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
 also writes `contract.direct-zkir-wire-program.json`, an internal
 wire-program artifact derived from draft-ready pure circuits. It records
@@ -943,6 +946,9 @@ encoder-input payload validation, raw preview, raw encoder, raw text
 candidate sidecars, and the final raw-artifact sidecar. Source-level
 pure `IF` branches now also run through the final raw-artifact sidecar
 as `branch` rows with condition and child-operation payload metadata.
+Pure `REJECT-TRANSACTION CODE` statements run through the same path as
+`reject` rows, preserving structured code and reason payloads in
+encoder input, raw preview, raw text, and final raw-artifact maps.
 The same direct artifact path covers pure `EXIT-CIRCUIT` / bare
 `GOBACK` unit returns through `return-unit` draft, wire, encoder,
 raw-text, and final experimental raw-artifact rows, including source

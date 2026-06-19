@@ -60,7 +60,7 @@ let rec statement_reasons ledger_names witness_names = function
   | Display { message; _ } ->
       "display-diagnostic" :: expr_reasons ledger_names witness_names message
   | Return { value; _ } -> expr_reasons ledger_names witness_names value
-  | Reject _ -> [ "contract-rejection" ]
+  | Reject _ -> []
   | ExitCircuit _ -> []
 
 let reasons_for_circuit ledger_names witness_names (circuit : circuit) =
@@ -1296,9 +1296,7 @@ let rec operation_json ctx = function
             ("code", `String code);
             ( "reason",
               match reason with None -> `Null | Some text -> `String text );
-            ( "emitterSupport",
-              operation_emitter_support_json "reject"
-                [ "contract-rejection" ] );
+            ("emitterSupport", operation_emitter_support_json "reject" []);
           ])
 
 let working_constant_json ir (decl : declaration) =
@@ -1403,7 +1401,8 @@ let value_flow_json lookup operation_table =
 let operation_emitter_status op =
   let fallback =
     match assoc_string "op" op with
-    | Some ("assign" | "if" | "return" | "return-unit" as kind) -> (kind, [])
+    | Some ("assign" | "if" | "return" | "return-unit" | "reject" as kind) ->
+        (kind, [])
     | Some kind -> (kind, [ "unsupported-operation" ])
     | None -> ("<missing>", [ "missing-operation-kind" ])
   in

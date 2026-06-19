@@ -566,8 +566,8 @@ let test_midnight_artifacts_are_written _ =
     {|"opcode": "draft.unsupported.host-call"|} direct_draft;
   assert_contains "direct draft records blocked host call target"
     {|"compactTarget": "get_local_witness"|} direct_draft;
-  assert_contains "direct draft records blocked reject opcode"
-    {|"opcode": "draft.unsupported.reject"|} direct_draft;
+  assert_contains "direct draft records direct reject opcode in blocked draft"
+    {|"opcode": "draft.reject"|} direct_draft;
   assert_contains "direct draft records blocked disclosure reason"
     {|"disclosure-boundary"|} direct_draft;
   let direct_wire_program =
@@ -3269,6 +3269,151 @@ END CONTRACT PURE-BRANCH-DIRECT-ARTIFACT.
   in
   assert_contains "branch raw artifact map records branch payload"
     {|"payloadSummary": "branch expr-0001 then=[op-0002] else=[op-0003]"|}
+    artifact_map_content
+
+let test_midnight_direct_raw_artifact_covers_reject_operation _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-REJECT-DIRECT-ARTIFACT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01  INPUTS.
+    05  INPUT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT CHECK USING INPUT-VALUE.
+    IF INPUT-VALUE EQUAL 0
+        REJECT-TRANSACTION
+            BECAUSE "ZERO INPUT"
+            CODE "PURE-REJECT-001"
+    END-IF.
+
+    GOBACK RETURNING INPUT-VALUE.
+
+END CONTRACT PURE-REJECT-DIRECT-ARTIFACT.
+|}
+  in
+  let program =
+    parse_source ~filename:"pure_reject_direct_artifact.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "pure reject Compact circuit is marked pure"
+    "export pure circuit check(input_value: Uint<64>): Uint<64> {" compact;
+  assert_contains "pure reject Compact circuit keeps assertion"
+    "assert(false, \"PURE-REJECT-001: ZERO INPUT\");" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "reject direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "check" ]|} direct_plan;
+  assert_contains "reject direct plan records reject operation"
+    {|"op": "reject"|} direct_plan;
+  assert_contains "reject direct plan records reject code"
+    {|"code": "PURE-REJECT-001"|} direct_plan;
+  assert_contains "reject direct plan has no unsupported reasons"
+    {|"unsupportedReasons": []|} direct_plan;
+  assert_contains "reject direct plan marks operations supported"
+    {|"allOperationsSupported": true|} direct_plan;
+  let direct_boundary =
+    Cabol_midnight.Direct_zkir_boundary.render ir
+  in
+  assert_contains "reject direct boundary remains pure-ready"
+    {|"status": "pure-boundary-ready"|} direct_boundary;
+  assert_contains "reject direct boundary records rejection point"
+    {|"rejectionPoints": [|} direct_boundary;
+  assert_contains "reject direct boundary records eligible circuit"
+    {|"directEligibleCircuits": [ "check" ]|} direct_boundary;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "reject direct draft records reject opcode"
+    {|"opcode": "draft.reject"|} direct_draft;
+  assert_contains "reject direct draft records reject reason"
+    {|"reason": "ZERO INPUT"|} direct_draft;
+  assert_not_contains "reject direct draft avoids unsupported reject"
+    "draft.unsupported.reject" direct_draft;
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "reject direct wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
+  assert_contains "reject direct wire program records reject opcode"
+    {|"wireOpcode": "wire.reject"|} direct_wire_program;
+  assert_contains "reject direct wire program has no unsupported opcodes"
+    {|"unsupportedWireOpcodes": []|} direct_wire_program;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "reject direct encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "reject direct encoder input validates payloads"
+    {|"payloadsComplete": true|} direct_encoder_input;
+  assert_contains "reject direct encoder input records reject code"
+    {|"code": "PURE-REJECT-001"|} direct_encoder_input;
+  let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
+  assert_contains "reject direct raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "reject direct raw preview records reject opcode"
+    {|"previewOpcode": "reject"|} direct_raw_preview;
+  assert_contains "reject direct raw preview summarizes reject payload"
+    "reject code=PURE-REJECT-001 reason=ZERO INPUT" direct_raw_preview;
+  let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
+  assert_contains "reject direct raw encoder is ready"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
+  assert_contains "reject direct raw encoder records reject opcode"
+    {|"encoderOpcode": "encode.reject"|} direct_raw_encoder;
+  assert_contains "reject direct raw encoder validates payloads"
+    {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
+  let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
+  assert_contains "reject direct raw text is ready"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
+  assert_contains "reject direct raw text records reject opcode"
+    "encode.reject" direct_raw_text;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "reject direct raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "reject direct raw artifact validates source maps"
+    {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
+    direct_raw_artifact;
+  let artifact_files =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
+  in
+  let artifact_maps =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_map_files ir
+  in
+  let artifact_path, artifact_content =
+    match artifact_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one reject raw artifact sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/raw-artifact/check.zkir.experimental"
+    artifact_path;
+  assert_contains "reject raw artifact sidecar carries reject opcode"
+    "encode.reject" artifact_content;
+  let _artifact_map_path, artifact_map_content =
+    match artifact_maps with
+    | [ (_circuit, path, content) ] ->
+        assert_equal
+          "direct-zkir/raw-artifact/check.zkir.experimental.map.json"
+          path;
+        (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one reject raw artifact map sidecar, got %d"
+             (List.length rows))
+  in
+  assert_contains "reject raw artifact map records reject payload"
+    {|"payloadSummary": "reject code=PURE-REJECT-001 reason=ZERO INPUT"|}
     artifact_map_content
 
 let test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings _ =
@@ -15530,6 +15675,8 @@ let suite =
          >:: test_midnight_direct_raw_artifact_covers_return_unit_circuit;
          "direct zkir raw artifact covers branch operation"
          >:: test_midnight_direct_raw_artifact_covers_branch_operation;
+         "direct zkir raw artifact covers reject operation"
+         >:: test_midnight_direct_raw_artifact_covers_reject_operation;
          "direct zkir raw artifact rejects incomplete line mappings"
          >:: test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings;
          "direct zkir raw artifact rejects malformed instruction mappings"

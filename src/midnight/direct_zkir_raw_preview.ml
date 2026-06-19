@@ -215,6 +215,10 @@ let instruction_payload_summary instr opcode =
               (payload_wire_list payload "expressionInputWireIds")
         | "wire.return-unit" ->
             Printf.sprintf "return-unit %s" (payload_scalar payload "returnType")
+        | "wire.reject" ->
+            Printf.sprintf "reject code=%s reason=%s"
+              (payload_scalar payload "code")
+              (payload_scalar payload "reason")
         | _ -> ""
       in
       if summary = "" then None else Some summary)
@@ -242,6 +246,7 @@ let preview_opcode = function
   | "wire.branch" -> "branch"
   | "wire.return" -> "return"
   | "wire.return-unit" -> "return-unit"
+  | "wire.reject" -> "reject"
   | opcode -> opcode
 
 let instruction_line instr =
