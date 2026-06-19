@@ -357,6 +357,16 @@ let direct_handoff_circuit_summary row =
             `Bool (assoc_bool "directSidecarsMatchDigests" row) );
           ( "directPayloadDigestIntegrity",
             `Bool (assoc_bool "directPayloadDigestIntegrity" row) );
+          ( "rawPreviewPayloadDigestsMatchPayloads",
+            `Bool (assoc_bool "rawPreviewPayloadDigestsMatchPayloads" row) );
+          ( "rawEncoderPayloadDigestsMatchPayloads",
+            `Bool (assoc_bool "rawEncoderPayloadDigestsMatchPayloads" row) );
+          ( "rawTextCandidatePayloadDigestsMatchPayloads",
+            `Bool
+              (assoc_bool "rawTextCandidatePayloadDigestsMatchPayloads" row)
+          );
+          ( "rawArtifactPayloadDigestsMatchPayloads",
+            `Bool (assoc_bool "rawArtifactPayloadDigestsMatchPayloads" row) );
           ( "directPayloadDigestsMatchPayloads",
             `Bool (assoc_bool "directPayloadDigestsMatchPayloads" row) );
           ( "wireProgramSourceInstructionRefsComplete",
@@ -457,6 +467,26 @@ let direct_zkir_handoff_manifest_summary_json comparison =
           (count_json_rows
              (assoc_bool "directPayloadDigestsMatchPayloads")
              eligible_rows) );
+      ( "rawPreviewPayloadDigestPayloadMatchReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "rawPreviewPayloadDigestsMatchPayloads")
+             eligible_rows) );
+      ( "rawEncoderPayloadDigestPayloadMatchReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "rawEncoderPayloadDigestsMatchPayloads")
+             eligible_rows) );
+      ( "rawTextCandidatePayloadDigestPayloadMatchReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "rawTextCandidatePayloadDigestsMatchPayloads")
+             eligible_rows) );
+      ( "rawArtifactPayloadDigestPayloadMatchReadyCircuitCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "rawArtifactPayloadDigestsMatchPayloads")
+             eligible_rows) );
       ( "wireProgramSourceInstructionRefReadyCircuitCount",
         `Int
           (count_json_rows
@@ -498,6 +528,10 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "runtimeComparisonAvailable";
                   "directPayloadDigestsComplete";
                   "directPayloadDigestsMatch";
+                  "rawPreviewPayloadDigestsMatchPayloads";
+                  "rawEncoderPayloadDigestsMatchPayloads";
+                  "rawTextCandidatePayloadDigestsMatchPayloads";
+                  "rawArtifactPayloadDigestsMatchPayloads";
                   "directPayloadDigestsMatchPayloads";
                   "directPayloadDigestIntegrity";
                   "directSourceInstructionRefsComplete";

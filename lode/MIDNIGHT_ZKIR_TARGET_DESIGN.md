@@ -1967,15 +1967,24 @@ mappings. Per circuit this appears as
 `rawTextCandidatePayloadDigestCount`,
 `rawTextCandidatePayloadDigestsComplete`,
 `rawTextCandidatePayloadDigestSequence`,
-	`rawArtifactPayloadDigestExpectedCount`, `rawArtifactPayloadDigestCount`,
-	`rawArtifactPayloadDigestsComplete`, `rawArtifactPayloadDigestSequence`,
-	`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
-	`directPayloadDigestsMatchPayloads`, and `directPayloadDigestIntegrity`.
-	The raw-preview and raw-encoder rows carry structured `encoderPayload`
-	objects, and the raw-text and raw-artifact line mappings now preserve
-	those bodies as well, so comparison recomputes md5 digests from payload
-	objects across the full direct handoff chain and requires them to match
-	`encoderPayloadDigest`. The
+`rawArtifactPayloadDigestExpectedCount`, `rawArtifactPayloadDigestCount`,
+`rawArtifactPayloadDigestsComplete`, `rawArtifactPayloadDigestSequence`,
+`rawPreviewPayloadDigestsMatchPayloads`,
+`rawEncoderPayloadDigestsMatchPayloads`,
+`rawTextCandidatePayloadDigestsMatchPayloads`,
+`rawArtifactPayloadDigestsMatchPayloads`,
+`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
+`directPayloadDigestsMatchPayloads`, and `directPayloadDigestIntegrity`.
+The raw-preview and raw-encoder rows carry structured `encoderPayload`
+objects, and the raw-text and raw-artifact line mappings now preserve
+those bodies as well, so comparison recomputes md5 digests from payload
+objects across the full direct handoff chain and requires them to match
+`encoderPayloadDigest`. The compact manifest comparison summary also
+projects the stage-level payload-body booleans and the comparison summary
+counts them as `rawPreviewPayloadDigestPayloadMatchCount`,
+`rawEncoderPayloadDigestPayloadMatchCount`,
+`rawTextCandidatePayloadDigestPayloadMatchCount`, and
+`rawArtifactPayloadDigestPayloadMatchCount`. The
 same comparison row also checks the
 source-instruction reference fingerprints carried by those rows and
 recomputes the authoritative expected fingerprints from the wire-program
@@ -2054,7 +2063,13 @@ stage readiness booleans, `rawArtifactBoundaryMetadataPresent`,
 `rawArtifactPublicInputBoundaryCount`,
 `rawArtifactReturnBoundaryPresent`, `rawArtifactRejectionPointCount`,
 `rawArtifactDisplayDiagnosticCount`, sidecar digest integrity, and
-payload digest plus source-instruction reference integrity. This summary is intentionally separate from
+payload digest plus source-instruction reference integrity. It also
+counts the stage-specific payload-body digest checks as
+`rawPreviewPayloadDigestPayloadMatchReadyCircuitCount`,
+`rawEncoderPayloadDigestPayloadMatchReadyCircuitCount`,
+`rawTextCandidatePayloadDigestPayloadMatchReadyCircuitCount`, and
+`rawArtifactPayloadDigestPayloadMatchReadyCircuitCount`. This summary is
+intentionally separate from
 `directZkirComparisonStatus`: a pure circuit may be ready for the
 experimental raw-artifact handoff while comparison remains
 `waiting-for-managed-runtime-reference`, because runtime/reference

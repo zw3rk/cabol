@@ -6254,6 +6254,34 @@ exit 0
     {|"directPayloadDigestsMatchPayloads": true|} manifest;
   assert_contains "manifest direct handoff records payload object match count"
     {|"payloadDigestPayloadMatchReadyCircuitCount": 1|} manifest;
+  assert_contains
+    "manifest direct handoff records raw preview payload object match count"
+    {|"rawPreviewPayloadDigestPayloadMatchReadyCircuitCount": 1|}
+    manifest;
+  assert_contains
+    "manifest direct handoff records raw encoder payload object match count"
+    {|"rawEncoderPayloadDigestPayloadMatchReadyCircuitCount": 1|}
+    manifest;
+  assert_contains
+    "manifest direct handoff records raw text payload object match count"
+    {|"rawTextCandidatePayloadDigestPayloadMatchReadyCircuitCount": 1|}
+    manifest;
+  assert_contains
+    "manifest direct handoff records raw artifact payload object match count"
+    {|"rawArtifactPayloadDigestPayloadMatchReadyCircuitCount": 1|}
+    manifest;
+  assert_contains
+    "manifest direct comparison records raw preview payload object match"
+    {|"rawPreviewPayloadDigestsMatchPayloads": true|} manifest;
+  assert_contains
+    "manifest direct comparison records raw encoder payload object match"
+    {|"rawEncoderPayloadDigestsMatchPayloads": true|} manifest;
+  assert_contains
+    "manifest direct comparison records raw text payload object match"
+    {|"rawTextCandidatePayloadDigestsMatchPayloads": true|} manifest;
+  assert_contains
+    "manifest direct comparison records raw artifact payload object match"
+    {|"rawArtifactPayloadDigestsMatchPayloads": true|} manifest;
   assert_contains "manifest direct comparison summarizes source ref integrity"
     {|"directSourceInstructionRefIntegrityCount": 1|} manifest;
   assert_contains "manifest direct comparison records source ref integrity"
@@ -6312,6 +6340,22 @@ exit 0
     {|"directPayloadDigestIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts payload object matches"
     {|"directPayloadDigestPayloadMatchCount": 1|} direct_comparison;
+  assert_contains
+    "direct comparison summary counts raw preview payload object matches"
+    {|"rawPreviewPayloadDigestPayloadMatchCount": 1|}
+    direct_comparison;
+  assert_contains
+    "direct comparison summary counts raw encoder payload object matches"
+    {|"rawEncoderPayloadDigestPayloadMatchCount": 1|}
+    direct_comparison;
+  assert_contains
+    "direct comparison summary counts raw text payload object matches"
+    {|"rawTextCandidatePayloadDigestPayloadMatchCount": 1|}
+    direct_comparison;
+  assert_contains
+    "direct comparison summary counts raw artifact payload object matches"
+    {|"rawArtifactPayloadDigestPayloadMatchCount": 1|}
+    direct_comparison;
   assert_contains "direct comparison summary counts source ref integrity"
     {|"directSourceInstructionRefIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts wire source ref match"

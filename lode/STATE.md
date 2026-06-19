@@ -16,7 +16,8 @@
 > docs now also pin explicit `RETURNING` witness fetches and local
 > input/proof-setup classification for overwide boundary values; direct
 > ZKIR now emits an experimental raw text candidate and line-map sidecar
-> after the raw encoder for encoder-ready pure circuits; the first
+> after the raw encoder for encoder-ready pure circuits and summarizes
+> stage-level payload-body digest checks in the manifest; the first
 > Midnight golden pins privacy-bulletin-board IR and Compact output; LSP
 > preview now dispatches `cabol.compileToUplc` only for
 > `CARDANO-UPLC-V3` and `cabol.compileToMidnight` for in-memory
@@ -1288,13 +1289,21 @@ per-instruction payload digest chain across the raw-preview program,
 raw-encoder program, raw-text candidate source rows, and final
 raw-artifact instruction mappings, reporting per-stage
 expected/count/complete/sequence fields plus
-	`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
-	`directPayloadDigestsMatchPayloads`, and
-	`directPayloadDigestIntegrity`. The raw-preview and raw-encoder rows
-	still carry the structured `encoderPayload`, and the raw-text and
-	raw-artifact line mappings now preserve it as well, so the comparison
-	recomputes those payload digests across the full direct handoff chain.
-	The comparison now performs the same
+`rawPreviewPayloadDigestsMatchPayloads`,
+`rawEncoderPayloadDigestsMatchPayloads`,
+`rawTextCandidatePayloadDigestsMatchPayloads`,
+`rawArtifactPayloadDigestsMatchPayloads`,
+`directPayloadDigestsComplete`, `directPayloadDigestsMatch`,
+`directPayloadDigestsMatchPayloads`, and
+`directPayloadDigestIntegrity`. The raw-preview and raw-encoder rows
+still carry the structured `encoderPayload`, and the raw-text and
+raw-artifact line mappings now preserve it as well, so the comparison
+recomputes those payload digests across the full direct handoff chain.
+The comparison summary and the primary manifest's compact
+`directZkirComparisonStatus` / `directZkirHandoffStatus` summaries also
+carry per-stage payload-body match booleans and counts, so LSP clients
+and replay tools can identify the exact failing handoff stage without
+opening the full comparison artifact. The comparison now performs the same
 cross-stage check for `sourceInstructionRef` fingerprints and recomputes
 the authoritative expected sequence from the wire-program artifact's full
 `sourceInstruction` bodies. It reports per-stage

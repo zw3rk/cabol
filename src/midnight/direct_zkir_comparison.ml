@@ -1284,6 +1284,26 @@ let comparison_summary_json circuit_rows =
           (count_rows
              (row_bool_field "directPayloadDigestsMatch")
              circuit_rows) );
+      ( "rawPreviewPayloadDigestPayloadMatchCount",
+        `Int
+          (count_rows
+             (row_bool_field "rawPreviewPayloadDigestsMatchPayloads")
+             circuit_rows) );
+      ( "rawEncoderPayloadDigestPayloadMatchCount",
+        `Int
+          (count_rows
+             (row_bool_field "rawEncoderPayloadDigestsMatchPayloads")
+             circuit_rows) );
+      ( "rawTextCandidatePayloadDigestPayloadMatchCount",
+        `Int
+          (count_rows
+             (row_bool_field "rawTextCandidatePayloadDigestsMatchPayloads")
+             circuit_rows) );
+      ( "rawArtifactPayloadDigestPayloadMatchCount",
+        `Int
+          (count_rows
+             (row_bool_field "rawArtifactPayloadDigestsMatchPayloads")
+             circuit_rows) );
       ( "directPayloadDigestPayloadMatchCount",
         `Int
           (count_rows
