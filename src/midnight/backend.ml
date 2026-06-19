@@ -460,103 +460,6 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
       ("returnType", `String circuit.return_type);
     ]
 
-let expression_references_names names expr =
-  identifiers_in_compact expr.Midnight_ir.compact
-  |> List.filter (fun name -> Hashtbl.mem names name)
-  |> unique_strings
-
-let direct_zkir_expr_reasons ledger_names witness_names expr =
-  let ledger_refs = expression_references_names ledger_names expr in
-  let witness_refs = expression_references_names witness_names expr in
-  (if ledger_refs = [] then [] else [ "ledger-state" ])
-  @ (if witness_refs = [] then [] else [ "witness-storage" ])
-
-let rec direct_zkir_statement_reasons ledger_names witness_names = function
-  | Midnight_ir.Assign { target; source; disclosure; _ } ->
-      (if disclosure then [ "disclosure-boundary" ] else [])
-      @ direct_zkir_expr_reasons ledger_names witness_names target
-      @ direct_zkir_expr_reasons ledger_names witness_names source
-  | Midnight_ir.MapInsert { map_name; key; value; disclosure; _ } ->
-      [ "map-operation" ]
-      @ (if disclosure then [ "disclosure-boundary" ] else [])
-      @ (if Hashtbl.mem ledger_names map_name then [ "ledger-state" ] else [])
-      @ direct_zkir_expr_reasons ledger_names witness_names key
-      @ direct_zkir_expr_reasons ledger_names witness_names value
-  | Midnight_ir.If { condition; then_body; else_body; _ } ->
-      direct_zkir_expr_reasons ledger_names witness_names condition
-      @ (then_body
-        |> List.concat_map
-             (direct_zkir_statement_reasons ledger_names witness_names))
-      @ (else_body
-        |> List.concat_map
-             (direct_zkir_statement_reasons ledger_names witness_names))
-  | Midnight_ir.HostCall { args; returning; _ } ->
-      [ "witness-callback" ]
-      @ (args
-        |> List.concat_map
-             (direct_zkir_expr_reasons ledger_names witness_names))
-      @ Option.value
-          (Option.map
-             (direct_zkir_expr_reasons ledger_names witness_names)
-             returning)
-          ~default:[]
-  | Midnight_ir.Display { message; _ } ->
-      "display-diagnostic"
-      :: direct_zkir_expr_reasons ledger_names witness_names message
-  | Midnight_ir.Return { value; _ } ->
-      direct_zkir_expr_reasons ledger_names witness_names value
-  | Midnight_ir.Reject _ -> [ "contract-rejection" ]
-  | Midnight_ir.ExitCircuit _ -> []
-
-let direct_zkir_reasons ledger_names witness_names
-    (circuit : Midnight_ir.circuit) =
-  circuit.body
-  |> List.concat_map
-       (direct_zkir_statement_reasons ledger_names witness_names)
-  |> unique_strings
-
-let direct_zkir_circuit_json ledger_names witness_names
-    (circuit : Midnight_ir.circuit) =
-  let reasons = direct_zkir_reasons ledger_names witness_names circuit in
-  `Assoc
-    [
-      ("sourceName", `String circuit.source_name);
-      ("compactName", `String circuit.compact_name);
-      ("eligible", `Bool (reasons = []));
-      ("reasons", string_list_json reasons);
-      ( "publicArgs",
-        string_list_json
-          (List.map
-             (fun (decl : Midnight_ir.declaration) -> decl.compact_name)
-             circuit.public_args) );
-      ("returnType", `String circuit.return_type);
-    ]
-
-let direct_zkir_eligibility_json (ir : Midnight_ir.t) =
-  let ledger_names = names_for_storage Midnight_ir.Ledger ir in
-  let witness_names = names_for_storage Midnight_ir.Witness ir in
-  let eligible_names, ineligible_names =
-    List.fold_right
-      (fun (circuit : Midnight_ir.circuit) (eligible, ineligible) ->
-        let reasons = direct_zkir_reasons ledger_names witness_names circuit in
-        if reasons = [] then (circuit.compact_name :: eligible, ineligible)
-        else (eligible, circuit.compact_name :: ineligible))
-      ir.circuits ([], [])
-  in
-  `Assoc
-    [
-      ("version", `Int 1);
-      ("analysisScope", `String "pure-deterministic-circuit");
-      ("directEmitterAvailable", `Bool false);
-      ("eligibleCircuits", string_list_json eligible_names);
-      ("ineligibleCircuits", string_list_json ineligible_names);
-      ( "circuits",
-        `List
-          (List.map
-             (direct_zkir_circuit_json ledger_names witness_names)
-             ir.circuits) );
-    ]
-
 let proof_plan_json (ir : Midnight_ir.t) =
   let ledger_names = names_for_storage Midnight_ir.Ledger ir in
   let proof_circuit_names = proof_circuits ir in
@@ -966,7 +869,9 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ("proofArtifactsRequired", `Bool (requires_proof_artifacts ir));
       ("proofCircuits", string_list_json (proof_circuits ir));
       ("proofPlan", proof_plan_json ir);
-      ("directZkirEligibility", direct_zkir_eligibility_json ir);
+      ( "directZkirEligibility",
+        Direct_zkir_plan.eligibility_json
+          ~plan_artifact:"contract.direct-zkir-plan.json" ir );
       ("abi", abi_manifest_json ir);
       ("outputDir", `String output_dir);
       ( "artifacts",
@@ -974,6 +879,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
           [
             ("midnightIr", artifact "contract.midnight-ir.json");
             ("compact", artifact "contract.compact");
+            ("directZkirPlan", artifact "contract.direct-zkir-plan.json");
             ("diagnostics", artifact "diagnostics.json");
             ("manifest", artifact "contract.midnight-artifacts.json");
             ("compilerDirectory", artifact "compiler/");
@@ -1009,12 +915,16 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   let compact_source = Compact_gen.render ir in
   let ir_file = Filename.concat output_dir "contract.midnight-ir.json" in
   let compact_file = Filename.concat output_dir "contract.compact" in
+  let direct_zkir_plan_file =
+    Filename.concat output_dir "contract.direct-zkir-plan.json"
+  in
   let diagnostics_file = Filename.concat output_dir "diagnostics.json" in
   let manifest_file =
     Filename.concat output_dir "contract.midnight-artifacts.json"
   in
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson ir));
   write_file compact_file compact_source;
+  write_file direct_zkir_plan_file (Direct_zkir_plan.render ir);
   let proof_circuits = proof_circuits ir in
   let contract_info_names = contract_info_expected_names ir in
   let toolchain =

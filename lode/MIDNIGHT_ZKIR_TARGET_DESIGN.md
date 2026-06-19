@@ -1315,6 +1315,7 @@ The IR validation pass must reject:
 out/
   contract.midnight-ir.json
   contract.compact
+  contract.direct-zkir-plan.json
   diagnostics.json
   contract.midnight-artifacts.json
   compiler/
@@ -1333,8 +1334,9 @@ directory.
 The `compiler/`, `contract/`, `keys/`, and `zkir/` directories are
 created by the Compact toolchain when available. If the Compact
 toolchain is unavailable, CABOL should still be able to emit the
-Midnight IR, generated Compact source, diagnostics, and artifact
-manifest, then report that ZKIR/key generation was skipped.
+Midnight IR, generated Compact source, the direct-ZKIR lowering plan,
+diagnostics, and artifact manifest, then report that ZKIR/key generation
+was skipped.
 
 `contract.midnight-artifacts.json` is the machine-readable handoff for
 build systems and property-test runners. It records the target, contract
@@ -1408,18 +1410,31 @@ generated JavaScript.
 The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the
 `pure-deterministic-circuit` subset: it records
-`directEmitterAvailable: false`, lists `eligibleCircuits` and
-`ineligibleCircuits`, and gives per-circuit ineligibility reasons such
-as `ledger-state`, `witness-callback`, `disclosure-boundary`,
-`map-operation`, `contract-rejection`, `display-diagnostic`, and
-`witness-storage`. A circuit with no reasons is a candidate for the
-later raw-ZKIR comparison spike; it is not yet emitted as raw ZKIR by
-CABOL. The privacy bulletin board is ineligible because it touches
-ledger state, uses a witness callback, discloses values, and has
-contract rejection branches. The pure hash commitment circuit is
-eligible because it is a deterministic public-input to public-output
-circuit with no ledger, witness, disclosure, map, display, or rejection
-behavior.
+`directEmitterAvailable: false`, `planAvailable`, `planArtifact`,
+`eligibleCircuits`, and `ineligibleCircuits`, and gives per-circuit
+ineligibility reasons such as `ledger-state`, `witness-callback`,
+`disclosure-boundary`, `map-operation`, `contract-rejection`,
+`display-diagnostic`, and `witness-storage`. A circuit with no reasons
+is a candidate for the later raw-ZKIR comparison spike; it is not yet
+emitted as raw ZKIR by CABOL. The privacy bulletin board is ineligible
+because it touches ledger state, uses a witness callback, discloses
+values, and has contract rejection branches. The pure hash commitment
+circuit is eligible because it is a deterministic public-input to
+public-output circuit with no ledger, witness, disclosure, map, display,
+or rejection behavior.
+
+`contract.direct-zkir-plan.json` is the first direct-ZKIR-owned
+artifact. It is deliberately named a plan, not `.zkir`: it is a
+versioned JSON operation graph derived from Midnight IR for circuits
+that are eligible under the `pure-deterministic-circuit` analysis. It
+records public inputs, working constants, assignment operations,
+conditions, returns, expression Compact text, inferred Compact types,
+and value dependencies. It also records skipped ineligible circuits with
+their reason codes. The plan sets `rawZkirEmitted: false`; downstream
+tools must not treat it as an official Midnight ZKIR binary or as a
+replacement for Compact-generated `.zkir` / `.bzkir` artifacts. Its
+purpose is to make the later raw emitter's input contract explicit and
+testable before CABOL claims production raw-ZKIR emission.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public
@@ -1593,7 +1608,11 @@ emitter because its circuit behavior is deterministic and does not
 depend on ledger state encoding or Compact-managed witness plumbing. Its
 artifact manifest now marks the `commit` circuit as eligible under
 `directZkirEligibility`, while still reporting
-`directEmitterAvailable: false`.
+`directEmitterAvailable: false`. The companion
+`contract.direct-zkir-plan.json` file records the `commit` circuit's
+public `passing_secret` input, `domain_separator` constant,
+`persistentHash<[Bytes<10>, Bytes<32>]>` assignment to `derived_key`,
+and `Bytes<32>` return operation.
 
 ## Implementation Stages
 

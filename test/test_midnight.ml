@@ -296,6 +296,8 @@ let test_midnight_artifacts_are_written _ =
     (Sys.file_exists (Filename.concat dir "contract.midnight-ir.json"));
   assert_bool "Compact artifact exists"
     (Sys.file_exists (Filename.concat dir "contract.compact"));
+  assert_bool "direct ZKIR plan artifact exists"
+    (Sys.file_exists (Filename.concat dir "contract.direct-zkir-plan.json"));
   assert_bool "diagnostics artifact exists"
     (Sys.file_exists (Filename.concat dir "diagnostics.json"));
   let manifest_path = Filename.concat dir "contract.midnight-artifacts.json" in
@@ -368,11 +370,24 @@ let test_midnight_artifacts_are_written _ =
     {|"author_public_key"|} manifest;
   assert_contains "manifest compact artifact"
     {|"compact": "contract.compact"|} manifest;
+  assert_contains "manifest direct ZKIR plan artifact"
+    {|"directZkirPlan": "contract.direct-zkir-plan.json"|} manifest;
   assert_contains "manifest zkir directory" {|"zkirDirectory": "zkir/"|}
     manifest;
   assert_contains "manifest not-requested toolchain status"
     {|"status": "not-requested"|} manifest;
-  assert_contains "manifest has no errors" {|"errors": 0|} manifest
+  assert_contains "manifest has no errors" {|"errors": 0|} manifest;
+  let direct_plan =
+    read_file (Filename.concat dir "contract.direct-zkir-plan.json")
+  in
+  assert_contains "direct plan is plan-only"
+    {|"status": "plan-only"|} direct_plan;
+  assert_contains "direct plan does not emit raw ZKIR"
+    {|"rawZkirEmitted": false|} direct_plan;
+  assert_contains "direct plan skips post circuit"
+    {|"compactName": "post_message"|} direct_plan;
+  assert_contains "direct plan records skipped witness reason"
+    {|"witness-callback"|} direct_plan
 
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
@@ -440,7 +455,32 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "manifest records pure circuit eligibility"
     {|"eligible": true|} manifest;
   assert_contains "manifest records no pure ineligibility reasons"
-    {|"reasons": []|} manifest
+    {|"reasons": []|} manifest;
+  assert_contains "manifest records direct plan availability"
+    {|"planAvailable": true|} manifest;
+  assert_contains "manifest records direct plan artifact name"
+    {|"planArtifact": "contract.direct-zkir-plan.json"|} manifest;
+  let direct_plan =
+    read_file (Filename.concat dir "contract.direct-zkir-plan.json")
+  in
+  assert_contains "direct plan format"
+    {|"format": "cabol-direct-zkir-plan"|} direct_plan;
+  assert_contains "direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "commit" ]|} direct_plan;
+  assert_contains "direct plan records public input"
+    {|"compactName": "passing_secret"|} direct_plan;
+  assert_contains "direct plan records working constant"
+    {|"compactName": "domain_separator"|} direct_plan;
+  assert_contains "direct plan records hash assignment"
+    {|"target": "derived_key"|} direct_plan;
+  assert_contains "direct plan records hash expression"
+    {|persistentHash<[Bytes<10>, Bytes<32>]|} direct_plan;
+  assert_contains "direct plan records hash dependencies"
+    {|"dependencies": [ "domain_separator", "passing_secret" ]|} direct_plan;
+  assert_contains "direct plan records return operation"
+    {|"op": "return"|} direct_plan;
+  assert_contains "direct plan records return value"
+    {|"compact": "derived_key"|} direct_plan
 
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in

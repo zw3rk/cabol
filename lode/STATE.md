@@ -486,17 +486,19 @@ Such overwide values are scenario inputs to the local adapter, not
 successful source-level `MOVE`s that rely on COBOL truncation.
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
-`contract.compact`, and `diagnostics.json`; the manifest records fixed
+`contract.compact`, `contract.direct-zkir-plan.json`, and
+`diagnostics.json`; the manifest records fixed
 artifact filenames, the current backend mode (`compact-managed-zkir`),
 whether proof artifacts are required, the exact proof-requiring Compact
 circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
 for public arguments, witness callbacks, ledger reads/writes, and return
 types, a CABOL-owned `directZkirEligibility` analysis for the
 `pure-deterministic-circuit` subset with `directEmitterAvailable: false`,
-eligible/ineligible circuit lists, and reasons such as `ledger-state`,
-`witness-callback`, `disclosure-boundary`, `map-operation`,
-`contract-rejection`, `display-diagnostic`, and `witness-storage`, a
-versioned `abi` object for exported
+`planAvailable`, `planArtifact`, eligible/ineligible circuit lists, and
+reasons such as `ledger-state`, `witness-callback`,
+`disclosure-boundary`, `map-operation`, `contract-rejection`,
+`display-diagnostic`, and `witness-storage`, a versioned `abi` object
+for exported
 entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
 byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
@@ -605,8 +607,12 @@ disclosure write, so it is the first stable comparison fixture for a
 later direct raw-ZKIR emitter. The manifest now marks its `commit`
 circuit as direct-ZKIR eligible while the privacy bulletin-board
 circuits remain ineligible with explicit ledger/witness/disclosure
-reasons. Direct raw-ZKIR emission remains deferred behind
-Compact-generated reference artifacts.
+reasons. CABOL also emits `contract.direct-zkir-plan.json`, a
+plan-only JSON operation graph for eligible pure circuits that records
+public inputs, working constants, assignment/return operations,
+expression dependencies, and skipped ineligible circuits. The plan
+sets `rawZkirEmitted: false`; direct raw-ZKIR emission remains deferred
+behind Compact-generated reference artifacts.
 
 
 ## Feature Status Legend
