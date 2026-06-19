@@ -218,6 +218,57 @@ and expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. A compiler, oracle,
 or shrinker that treats those as interchangeable would be accepting a
 different program than the author wrote.
 
+### Compiler Acceptance Checklist
+
+The early bulletin-board sketch intentionally mixed several possible
+spellings. The v1 compiler should treat those as resolved language
+decisions, not as aliases to be normalized opportunistically.
+
+Accepted positive source:
+
+- `MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY) TO
+  DERIVED-KEY.`
+- `EXPECT ... EQUAL TO FUNCTION PERSISTENT-HASH(...)`.
+- `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY.`
+- `05 SECRET-KEY OCTET-VECTOR LENGTH 32.`
+- `05 SECRET-KEY PIC X(32) USAGE IS OCTET-VECTOR.`
+- `05 SECRET-SCALAR PIC 9(78) USAGE IS COMPUTATIONAL-X.`
+- `05 SECRET-SCALAR ZK-FIELD-ELEMENT.`
+- `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.`
+- `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE.`
+
+Rejected positive source:
+
+- `CALL "PERSISTENT-HASH" USING ... RETURNING ...`.
+- `CALL PERSISTENT-HASH USING ... RETURNING ...`.
+- `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` as an implicit output
+  parameter. CABOL may add an explicit by-reference host-call ABI later,
+  but v1 witness fetch examples should use `RETURNING` so the data flow
+  is visible to the privacy taint checker.
+- `OCTET-VECTOR LENGTH N` desugared to `PIC 9(78)`.
+- `OCTET-ECTOR LENGTH N`.
+- `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT`.
+- `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE`.
+- any overwide boundary value silently truncated into a fixed-width
+  entry-point, witness, or disclosed ledger field.
+
+This checklist deliberately separates byte-vector secrets from field
+scalars. A 32-byte secret key used as a hash preimage is byte transport
+data and should be declared as `OCTET-VECTOR LENGTH 32` or
+`PIC X(32) USAGE IS OCTET-VECTOR`. A backend scalar used for arithmetic
+is field data and should be declared as `ZK-FIELD-ELEMENT` or
+`PIC 9(78) USAGE IS COMPUTATIONAL-X`. If a program needs to cross that
+boundary, it needs an explicit conversion intrinsic with visible range
+and failure behavior.
+
+For fixed-width inputs, the compiler and generated local adapter must
+validate the value that was actually supplied. A 100-byte
+`PASSING-MESSAGE` passed to a `PIC X(64)` linkage field raises a local
+ZK circuit-input/circuit-generation diagnostic such as
+`MIDNIGHT-SIZE-001`; it is not truncated to 64 bytes, not run through
+`PROCEDURE DIVISION`, not represented as `REJECT-TRANSACTION`, and not
+submitted as a transaction that can fail on chain.
+
 The rejected expansion is therefore written as an invalid rule, not as
 an alternate lowering:
 

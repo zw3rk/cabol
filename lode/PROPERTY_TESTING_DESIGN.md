@@ -105,6 +105,26 @@ Review conformance invariants:
   `PIC X(64)` input to 65 bytes, but never to the accepted 64-byte
   prefix.
 
+Property generators should classify the review cases before printing
+source. The classification controls both the generated syntax and the
+expected failure phase:
+
+| Generated case | Positive-profile form | Invalid-profile expectation |
+| --- | --- | --- |
+| deterministic hash | `FUNCTION PERSISTENT-HASH(...)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` expects `MIDNIGHT-INTRINSIC-001` or the target diagnostic |
+| witness fetch | `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` | implicit-output `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` expects a host-call ABI diagnostic until by-reference witness calls are specified |
+| byte-vector secret, digest, public key, or message fragment | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | `OCTET-ECTOR LENGTH N` expects a parser diagnostic; mapping byte vectors to `PIC 9(78)` is a generator bug unless the test is explicitly invalid |
+| field scalar | `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` expects a type diagnostic until explicit bytes-to-field conversion exists |
+| disclosure write | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | `DISCLOSE target FROM source` expects a syntax or target diagnostic, not operand swapping |
+| overwide `PIC X(64)` boundary value | do not generate in a positive profile | `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` or the exact local input/proof setup diagnostic; never `EXPECT REJECTS` |
+
+The generator must not "helpfully" repair invalid-profile cases during
+shrinking. If the failure is about the invalid hash spelling, the shrunk
+case must still contain `CALL "PERSISTENT-HASH"`. If the failure is
+about an oversized entry-point argument, the shrunk payload must still
+be wider than the declared field. Repairing those into valid source
+changes the property being tested.
+
 ## Architecture
 
 The framework has four layers.
