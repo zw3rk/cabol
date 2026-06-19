@@ -940,7 +940,11 @@ families supported by this path -- bounded byte slices,
 negation, binary operators, map lookups, and deterministic
 `data_constr_*` calls -- through wire-program validation,
 encoder-input payload validation, raw preview, raw encoder, raw text
-candidate sidecars, and the final raw-artifact sidecar.
+candidate sidecars, and the final raw-artifact sidecar. The same direct
+artifact path now covers pure `EXIT-CIRCUIT` / bare `GOBACK` unit
+returns through `return-unit` draft, wire, encoder, raw-text, and final
+experimental raw-artifact rows, including source line-map payload
+summaries.
 CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /

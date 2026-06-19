@@ -3022,6 +3022,121 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
     ]
     artifact_map_content
 
+let test_midnight_direct_raw_artifact_covers_return_unit_circuit _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-UNIT-DIRECT-ARTIFACT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT PURE-UNIT-DIRECT-ARTIFACT.
+|}
+  in
+  let program =
+    parse_source ~filename:"pure_unit_direct_artifact.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "pure unit Compact circuit is marked pure"
+    "export pure circuit run(): [] {" compact;
+  assert_contains "pure unit Compact circuit returns unit" "return [];" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "unit direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "unit direct plan records return-unit operation"
+    {|"op": "return-unit"|} direct_plan;
+  assert_contains "unit direct plan has no unsupported reasons"
+    {|"unsupportedReasons": []|} direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "unit direct draft records return-unit opcode"
+    {|"opcode": "draft.return-unit"|} direct_draft;
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "unit direct wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
+  assert_contains "unit direct wire program records return-unit opcode"
+    {|"wireOpcode": "wire.return-unit"|} direct_wire_program;
+  assert_contains "unit direct wire program has no unknown wires"
+    {|"unknownWireReferences": []|} direct_wire_program;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "unit direct encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "unit direct encoder input validates payloads"
+    {|"payloadsComplete": true|} direct_encoder_input;
+  let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
+  assert_contains "unit direct raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "unit direct raw preview records return-unit opcode"
+    {|"previewOpcode": "return-unit"|} direct_raw_preview;
+  assert_contains "unit direct raw preview summarizes return-unit"
+    "return-unit []" direct_raw_preview;
+  let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
+  assert_contains "unit direct raw encoder is ready"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
+  assert_contains "unit direct raw encoder records return-unit opcode"
+    {|"encoderOpcode": "encode.return-unit"|} direct_raw_encoder;
+  assert_contains "unit direct raw encoder validates payloads"
+    {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
+  let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
+  assert_contains "unit direct raw text is ready"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
+  assert_contains "unit direct raw text records return-unit opcode"
+    "encode.return-unit" direct_raw_text;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "unit direct raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "unit direct raw artifact validates source maps"
+    {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
+    direct_raw_artifact;
+  let artifact_files =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
+  in
+  let artifact_maps =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_map_files ir
+  in
+  let artifact_path, artifact_content =
+    match artifact_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one unit raw artifact sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/raw-artifact/run.zkir.experimental"
+    artifact_path;
+  assert_contains "unit raw artifact sidecar carries return-unit opcode"
+    "encode.return-unit" artifact_content;
+  let _artifact_map_path, artifact_map_content =
+    match artifact_maps with
+    | [ (_circuit, path, content) ] ->
+        assert_equal
+          "direct-zkir/raw-artifact/run.zkir.experimental.map.json"
+          path;
+        (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one unit raw artifact map sidecar, got %d"
+             (List.length rows))
+  in
+  assert_contains "unit raw artifact map records return-unit payload"
+    {|"payloadSummary": "return-unit []"|} artifact_map_content
+
 let test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings _ =
   let text = "line-one\nline-two\n" in
   let digest = Digest.string text |> Digest.to_hex in
@@ -15277,6 +15392,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_map_lookup_expression;
          "direct zkir raw artifact covers non-hash expression opcodes"
          >:: test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes;
+         "direct zkir raw artifact covers return-unit circuit"
+         >:: test_midnight_direct_raw_artifact_covers_return_unit_circuit;
          "direct zkir raw artifact rejects incomplete line mappings"
          >:: test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings;
          "direct zkir raw artifact rejects malformed instruction mappings"
