@@ -2326,7 +2326,22 @@ sidecar integrity fields (`rawPreviewExpectedDigest`,
 `rawArtifactSidecarDigest`, `rawArtifactSidecarMatchesDigest`,
 `rawArtifactMapExpectedDigest`, `rawArtifactMapSidecarDigest`,
 `rawArtifactMapSidecarMatchesDigest`, and
-`directSidecarsMatchDigests`). Per-circuit rows also identify the
+`directSidecarsMatchDigests`). It also validates the per-instruction
+payload digest chain carried by the raw-preview program rows, raw-encoder
+rows, raw-text candidate source rows, and final raw-artifact instruction
+mappings. Per circuit this appears as
+`rawPreviewPayloadDigestExpectedCount`, `rawPreviewPayloadDigestCount`,
+`rawPreviewPayloadDigestsComplete`, `rawPreviewPayloadDigestSequence`,
+`rawEncoderPayloadDigestExpectedCount`, `rawEncoderPayloadDigestCount`,
+`rawEncoderPayloadDigestsComplete`, `rawEncoderPayloadDigestSequence`,
+`rawTextCandidatePayloadDigestExpectedCount`,
+`rawTextCandidatePayloadDigestCount`,
+`rawTextCandidatePayloadDigestsComplete`,
+`rawTextCandidatePayloadDigestSequence`,
+`rawArtifactPayloadDigestExpectedCount`, `rawArtifactPayloadDigestCount`,
+`rawArtifactPayloadDigestsComplete`, `rawArtifactPayloadDigestSequence`,
+`directPayloadDigestsComplete`, `directPayloadDigestsMatch`, and
+`directPayloadDigestIntegrity`. Per-circuit rows also identify the
 comparison surface (`comparisonKind`, `directArtifactKind`,
 `managedReferenceKind`, `requiredForProof`,
 `byteComparisonAvailable`, and `runtimeComparisonAvailable`). When a
@@ -2392,6 +2407,7 @@ Its top-level status is `no-direct-eligible-circuits`,
 `blocked-by-raw-text-candidate-readiness`,
 `blocked-by-direct-raw-artifact-readiness`,
 `blocked-by-direct-sidecar-integrity`,
+`blocked-by-direct-payload-digest-integrity`,
 `ready-for-runtime-comparison`, or
 `ready-for-byte-comparison`.
 Missing managed references for pure direct-eligible circuits are not
@@ -2404,9 +2420,10 @@ successful pure Compact compile, and only if the wire program reports
 `readyForRawEncoder: true`, and the raw-text row reports
 `readyForRawTextCandidate: true`, the raw-artifact row reports
 `readyForDirectRawArtifact: true`, and `directSidecarsMatchDigests` is
-true, the comparison moves to `ready-for-runtime-comparison`;
-proof-byte comparison remains reserved for circuits that actually
-produce managed `.zkir` / `.bzkir` proof artifacts.
+true, and `directPayloadDigestIntegrity` is true, the comparison moves to
+`ready-for-runtime-comparison`; proof-byte comparison remains reserved for
+circuits that actually produce managed `.zkir` / `.bzkir` proof
+artifacts.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public

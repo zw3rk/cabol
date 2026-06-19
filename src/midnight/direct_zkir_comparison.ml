@@ -319,10 +319,40 @@ let reference_available = function
       | _ -> false)
   | _ -> false
 
+let instruction_mapping_rows rows =
+  rows
+  |> List.filter (fun row ->
+         match assoc_string "kind" row with
+         | Some "instruction" -> true
+         | _ -> false)
+
+let payload_digest_pair row =
+  match
+    ( assoc_string "encoderPayloadDigest" row,
+      assoc_string "encoderPayloadDigestAlgorithm" row )
+  with
+  | Some digest, Some algorithm
+    when digest <> "" && String.equal algorithm "md5" ->
+      Some (digest, algorithm)
+  | _ -> None
+
+let payload_digest_sequence rows = List.filter_map payload_digest_pair rows
+
+let payload_digest_sequence_json pairs =
+  `List (List.map (fun (digest, _algorithm) -> `String digest) pairs)
+
+let payload_digests_complete rows =
+  rows <> [] && List.length (payload_digest_sequence rows) = List.length rows
+
+let payload_digest_sequences_match sequences =
+  match sequences with
+  | [] -> false
+  | first :: rest -> first <> [] && List.for_all (( = ) first) rest
+
 let comparison_state ~eligible ~draft_ready ~wire_program_ready
     ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
-    ~raw_artifact_ready ~direct_sidecars_match_digests ~reference_available
-    ~required_for_proof =
+    ~raw_artifact_ready ~direct_sidecars_match_digests
+    ~direct_payload_digest_integrity ~reference_available ~required_for_proof =
   if not eligible then "skipped-ineligible"
   else if not draft_ready then "blocked-by-draft-readiness"
   else if not wire_program_ready then "blocked-by-wire-validation"
@@ -333,6 +363,8 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
   else if not raw_artifact_ready then "blocked-by-direct-raw-artifact-readiness"
   else if not direct_sidecars_match_digests then
     "blocked-by-direct-sidecar-integrity"
+  else if not direct_payload_digest_integrity then
+    "blocked-by-direct-payload-digest-integrity"
   else if reference_available then
     if required_for_proof then "ready-for-byte-comparison"
     else "ready-for-runtime-comparison"
@@ -488,6 +520,70 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     && raw_artifact_sidecar_matches_digest
     && raw_artifact_map_sidecar_matches_digest
   in
+  let raw_preview_payload_rows =
+    match raw_preview with
+    | Some json -> assoc_list "rawPreviewProgram" json
+    | None -> []
+  in
+  let raw_encoder_payload_rows =
+    match raw_encoder with
+    | Some json -> assoc_list "rawEncoderProgram" json
+    | None -> []
+  in
+  let raw_text_candidate_payload_rows =
+    match raw_text_candidate with
+    | Some json -> assoc_list "sourceRawEncoderProgram" json
+    | None -> []
+  in
+  let raw_artifact_payload_rows =
+    match raw_artifact with
+    | Some json ->
+        assoc_list "sourceRawTextCandidateLineMappings" json
+        |> instruction_mapping_rows
+    | None -> []
+  in
+  let raw_preview_payload_digest_sequence =
+    payload_digest_sequence raw_preview_payload_rows
+  in
+  let raw_encoder_payload_digest_sequence =
+    payload_digest_sequence raw_encoder_payload_rows
+  in
+  let raw_text_candidate_payload_digest_sequence =
+    payload_digest_sequence raw_text_candidate_payload_rows
+  in
+  let raw_artifact_payload_digest_sequence =
+    payload_digest_sequence raw_artifact_payload_rows
+  in
+  let raw_preview_payload_digests_complete =
+    payload_digests_complete raw_preview_payload_rows
+  in
+  let raw_encoder_payload_digests_complete =
+    payload_digests_complete raw_encoder_payload_rows
+  in
+  let raw_text_candidate_payload_digests_complete =
+    payload_digests_complete raw_text_candidate_payload_rows
+  in
+  let raw_artifact_payload_digests_complete =
+    payload_digests_complete raw_artifact_payload_rows
+  in
+  let direct_payload_digests_complete =
+    raw_preview_payload_digests_complete
+    && raw_encoder_payload_digests_complete
+    && raw_text_candidate_payload_digests_complete
+    && raw_artifact_payload_digests_complete
+  in
+  let direct_payload_digests_match =
+    payload_digest_sequences_match
+      [
+        raw_preview_payload_digest_sequence;
+        raw_encoder_payload_digest_sequence;
+        raw_text_candidate_payload_digest_sequence;
+        raw_artifact_payload_digest_sequence;
+      ]
+  in
+  let direct_payload_digest_integrity =
+    direct_payload_digests_complete && direct_payload_digests_match
+  in
   let managed_reference =
     managed_reference_json ~output_dir ~proof_circuits compact_name
   in
@@ -497,6 +593,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let reference_available = reference_available managed_reference in
   let direct_artifact_ready_for_comparison =
     raw_artifact_ready && direct_sidecars_match_digests
+    && direct_payload_digest_integrity
   in
   let byte_comparison_available =
     required_for_proof && direct_artifact_ready_for_comparison
@@ -598,11 +695,49 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
          `Bool raw_artifact_map_sidecar_matches_digest );
        ( "directSidecarsMatchDigests",
          `Bool direct_sidecars_match_digests );
+       ( "rawPreviewPayloadDigestExpectedCount",
+         `Int (List.length raw_preview_payload_rows) );
+       ( "rawPreviewPayloadDigestCount",
+         `Int (List.length raw_preview_payload_digest_sequence) );
+       ( "rawPreviewPayloadDigestsComplete",
+         `Bool raw_preview_payload_digests_complete );
+       ( "rawPreviewPayloadDigestSequence",
+         payload_digest_sequence_json raw_preview_payload_digest_sequence );
+       ( "rawEncoderPayloadDigestExpectedCount",
+         `Int (List.length raw_encoder_payload_rows) );
+       ( "rawEncoderPayloadDigestCount",
+         `Int (List.length raw_encoder_payload_digest_sequence) );
+       ( "rawEncoderPayloadDigestsComplete",
+         `Bool raw_encoder_payload_digests_complete );
+       ( "rawEncoderPayloadDigestSequence",
+         payload_digest_sequence_json raw_encoder_payload_digest_sequence );
+       ( "rawTextCandidatePayloadDigestExpectedCount",
+         `Int (List.length raw_text_candidate_payload_rows) );
+       ( "rawTextCandidatePayloadDigestCount",
+         `Int (List.length raw_text_candidate_payload_digest_sequence) );
+       ( "rawTextCandidatePayloadDigestsComplete",
+         `Bool raw_text_candidate_payload_digests_complete );
+       ( "rawTextCandidatePayloadDigestSequence",
+         payload_digest_sequence_json
+           raw_text_candidate_payload_digest_sequence );
+       ( "rawArtifactPayloadDigestExpectedCount",
+         `Int (List.length raw_artifact_payload_rows) );
+       ( "rawArtifactPayloadDigestCount",
+         `Int (List.length raw_artifact_payload_digest_sequence) );
+       ( "rawArtifactPayloadDigestsComplete",
+         `Bool raw_artifact_payload_digests_complete );
+       ( "rawArtifactPayloadDigestSequence",
+         payload_digest_sequence_json raw_artifact_payload_digest_sequence );
+       ( "directPayloadDigestsComplete",
+         `Bool direct_payload_digests_complete );
+       ("directPayloadDigestsMatch", `Bool direct_payload_digests_match);
+       ("directPayloadDigestIntegrity", `Bool direct_payload_digest_integrity);
        ( "comparisonState",
          `String
            (comparison_state ~eligible:true ~draft_ready ~wire_program_ready
               ~raw_preview_ready ~raw_encoder_ready ~raw_text_candidate_ready
               ~raw_artifact_ready ~direct_sidecars_match_digests
+              ~direct_payload_digest_integrity
               ~reference_available ~required_for_proof)
        );
        ("directPlan", readiness_json circuit);
@@ -771,6 +906,11 @@ let top_status circuit_rows eligible_names =
     List.exists (String.equal "blocked-by-direct-sidecar-integrity") states
   then "blocked-by-direct-sidecar-integrity"
   else if
+    List.exists
+      (String.equal "blocked-by-direct-payload-digest-integrity")
+      states
+  then "blocked-by-direct-payload-digest-integrity"
+  else if
     List.exists (String.equal "waiting-for-managed-zkir-reference") states
   then "waiting-for-managed-zkir-reference"
   else "waiting-for-managed-runtime-reference"
@@ -822,6 +962,21 @@ let comparison_summary_json circuit_rows =
         `Int
           (count_rows
              (result_is "runtime-reference-ready")
+             circuit_rows) );
+      ( "directPayloadDigestCompleteCount",
+        `Int
+          (count_rows
+             (row_bool_field "directPayloadDigestsComplete")
+             circuit_rows) );
+      ( "directPayloadDigestMatchCount",
+        `Int
+          (count_rows
+             (row_bool_field "directPayloadDigestsMatch")
+             circuit_rows) );
+      ( "directPayloadDigestIntegrityCount",
+        `Int
+          (count_rows
+             (row_bool_field "directPayloadDigestIntegrity")
              circuit_rows) );
     ]
 

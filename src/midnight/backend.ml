@@ -282,6 +282,9 @@ let direct_zkir_comparison_manifest_summary_json ~output_dir ~toolchain_manifest
                   "requiredForProof";
                   "byteComparisonAvailable";
                   "runtimeComparisonAvailable";
+                  "directPayloadDigestsComplete";
+                  "directPayloadDigestsMatch";
+                  "directPayloadDigestIntegrity";
                   "directRawArtifactMatchesManagedTextZkir";
                 ])
     | _ -> []

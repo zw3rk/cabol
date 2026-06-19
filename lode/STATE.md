@@ -1067,7 +1067,13 @@ non-empty, content-digest, and digest-algorithm status. It now carries
 `rawTextCandidateMapSidecarMatchesDigest`, `rawArtifactReady`,
 `rawArtifactSidecarMatchesDigest`, `rawArtifactMapSidecarMatchesDigest`,
 plus aggregate `directSidecarsMatchDigests`
-validation fields and will report
+validation fields. It now also checks the per-instruction payload digest
+chain across the raw-preview program, raw-encoder program, raw-text
+candidate source rows, and final raw-artifact instruction mappings,
+reporting per-stage expected/count/complete/sequence fields plus
+`directPayloadDigestsComplete`, `directPayloadDigestsMatch`, and
+`directPayloadDigestIntegrity`; the top-level summary counts digest
+completeness, match, and integrity rows. It will report
 `blocked-by-wire-validation` before comparing managed references if the
 wire program is not encoder-ready, or
 `blocked-by-raw-preview-readiness` if the validated encoder input cannot
@@ -1078,7 +1084,10 @@ rendered into the deterministic text candidate, or
 `blocked-by-direct-raw-artifact-readiness` if the text candidate cannot
 be packaged as the final experimental direct raw artifact, or
 `blocked-by-direct-sidecar-integrity` if any ready direct sidecar on
-disk is missing or its digest differs from the generated content.
+disk is missing or its digest differs from the generated content, or
+`blocked-by-direct-payload-digest-integrity` if those sidecars are
+present but the per-instruction payload digests do not remain complete
+and identical through the direct handoff chain.
 Proof-requiring
 circuits use
 `referenceKind: proof-zkir` and track `zkir/<circuit>.zkir`,
@@ -1112,8 +1121,9 @@ claiming byte equality against JavaScript runtime output. Its states are
 `blocked-by-raw-encoder-readiness`,
 `blocked-by-raw-text-candidate-readiness`,
 `blocked-by-direct-raw-artifact-readiness`,
-`blocked-by-direct-sidecar-integrity`, `ready-for-runtime-comparison`,
-and `ready-for-byte-comparison`;
+`blocked-by-direct-sidecar-integrity`,
+`blocked-by-direct-payload-digest-integrity`,
+`ready-for-runtime-comparison`, and `ready-for-byte-comparison`;
 missing runtime references for pure circuits block runtime comparison
 but do not make Compact-managed compilation fail. Skipped comparison
 rows now also report whether a blocked direct plan is present and expose

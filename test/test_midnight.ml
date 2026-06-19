@@ -2074,6 +2074,24 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactMapSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison verifies all direct sidecar digests"
     {|"directSidecarsMatchDigests": true|} direct_comparison;
+  assert_contains "direct comparison records raw preview payload digest count"
+    {|"rawPreviewPayloadDigestExpectedCount": 6|} direct_comparison;
+  assert_contains "direct comparison records raw preview payload digest coverage"
+    {|"rawPreviewPayloadDigestCount": 6|} direct_comparison;
+  assert_contains "direct comparison records raw encoder payload digest count"
+    {|"rawEncoderPayloadDigestExpectedCount": 6|} direct_comparison;
+  assert_contains "direct comparison records raw text payload digest count"
+    {|"rawTextCandidatePayloadDigestExpectedCount": 6|} direct_comparison;
+  assert_contains "direct comparison records raw artifact payload digest count"
+    {|"rawArtifactPayloadDigestExpectedCount": 6|} direct_comparison;
+  assert_contains "direct comparison records complete payload digests"
+    {|"directPayloadDigestsComplete": true|} direct_comparison;
+  assert_contains "direct comparison records matching payload digests"
+    {|"directPayloadDigestsMatch": true|} direct_comparison;
+  assert_contains "direct comparison records payload digest integrity"
+    {|"directPayloadDigestIntegrity": true|} direct_comparison;
+  assert_contains "direct comparison summarizes payload digest integrity"
+    {|"directPayloadDigestIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison carries direct raw preview"
     {|"directRawPreview": {|} direct_comparison;
   assert_contains "direct comparison carries direct raw encoder"
@@ -4726,6 +4744,10 @@ exit 0
     {|"runtimeComparisonAvailableCount": 1|} manifest;
   assert_contains "manifest direct comparison summarizes runtime ready result"
     {|"runtimeReferenceReadyCount": 1|} manifest;
+  assert_contains "manifest direct comparison summarizes payload digest integrity"
+    {|"directPayloadDigestIntegrityCount": 1|} manifest;
+  assert_contains "manifest direct comparison records payload digest integrity"
+    {|"directPayloadDigestIntegrity": true|} manifest;
   let direct_comparison =
     read_file (Filename.concat out_dir "contract.direct-zkir-comparison.json")
   in
@@ -4747,10 +4769,18 @@ exit 0
     {|"byteComparisonAvailable": false|} direct_comparison;
   assert_contains "direct comparison records runtime-ready result"
     {|"comparisonResult": "runtime-reference-ready"|} direct_comparison;
+  assert_contains "direct comparison records complete payload digests"
+    {|"directPayloadDigestsComplete": true|} direct_comparison;
+  assert_contains "direct comparison records matching payload digests"
+    {|"directPayloadDigestsMatch": true|} direct_comparison;
+  assert_contains "direct comparison records payload digest integrity"
+    {|"directPayloadDigestIntegrity": true|} direct_comparison;
   assert_contains "direct comparison summary counts runtime readiness"
     {|"runtimeComparisonAvailableCount": 1|} direct_comparison;
   assert_contains "direct comparison summary counts runtime ready result"
     {|"runtimeReferenceReadyCount": 1|} direct_comparison;
+  assert_contains "direct comparison summary counts payload digest integrity"
+    {|"directPayloadDigestIntegrityCount": 1|} direct_comparison;
   assert_contains "direct comparison records compiler metadata path"
     {|"path": "compiler/contract-info.json"|} direct_comparison;
   assert_contains "direct comparison records contract runtime path"
