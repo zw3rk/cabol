@@ -1485,10 +1485,11 @@ and component types for `Bytes[...]` concatenation.
 Deterministic `data_constr_*` helper calls are direct-handoff ready only
 for the validated CABOL lowering shapes: `data_constr_tag(value)` has
 one argument, and `data_constr_field_{int,bytes,data}(value, index)` has
-two arguments with a literal non-negative field index. Malformed helper
-calls remain structured `data-constr-call` nodes for diagnostics and
-replay, but block direct emission with
-`unsupported-data-constr-call-arity` or
+two arguments with a `Field` subject and a literal non-negative field
+index. Malformed helper calls remain structured `data-constr-call` nodes
+for diagnostics and replay, but block direct emission with
+`unsupported-data-constr-call-arity`,
+`unsupported-data-constr-argument-type`, or
 `unsupported-data-constr-field-index`.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes
@@ -1500,9 +1501,11 @@ function calls now use the supported direct handoff path only when their
 arity matches the known signature. A malformed known call such as
 `sha_256(a, b)` remains a structured `function-call` node for diagnostics
 and replay, but it blocks direct emission with
-`unsupported-function-call-arity`; arbitrary Compact-style calls still
-remain raw-emitter blockers with `unsupported-function-call`. This is
-targeted promotion of named, typed functions, not permission to treat
+`unsupported-function-call-arity`; a known call with non-byte arguments,
+such as `sha_256(count : Uint<64>)`, blocks with
+`unsupported-function-call-argument-type`; arbitrary Compact-style calls
+still remain raw-emitter blockers with `unsupported-function-call`. This
+is targeted promotion of named, typed functions, not permission to treat
 arbitrary Compact calls as supported direct ZKIR.
 
 Ineligible circuits are not raw-emitted, but they are no longer opaque.

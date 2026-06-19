@@ -3637,6 +3637,7 @@ let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
   let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
   let offset_decl = decl M.Linkage "OFFSET" "offset" "Uint<64>" in
   let field_num_decl = decl M.Working "FIELD-NUM" "field_num" "Uint<64>" in
+  let field_tag_decl = decl M.Working "FIELD-TAG" "field_tag" "Uint<64>" in
   let field_bytes_decl =
     decl M.Working "FIELD-BYTES" "field_bytes" "Bytes<32>"
   in
@@ -3647,7 +3648,8 @@ let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-DATA-CONSTR-PLAN";
       compact_name = "direct_bad_data_constr_plan";
-      declarations = [ raw_decl; offset_decl; field_num_decl; field_bytes_decl ];
+      declarations =
+        [ raw_decl; offset_decl; field_num_decl; field_tag_decl; field_bytes_decl ];
       conditions = [];
       circuits =
         [
@@ -3658,6 +3660,7 @@ let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
             body =
               [
                 assign "field_num" "data_constr_field_int(raw_datum)";
+                assign "field_tag" "data_constr_tag(offset)";
                 assign "field_bytes" "data_constr_field_bytes(raw_datum, offset)";
                 M.Return
                   { value = expr "field_num"; value_type = "Uint<64>"; loc };
@@ -3677,14 +3680,20 @@ let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
     {|"kind": "data-constr-call"|} direct_plan;
   assert_contains "bad data-constr plan preserves int helper name"
     {|"functionName": "data_constr_field_int"|} direct_plan;
+  assert_contains "bad data-constr plan preserves tag helper name"
+    {|"functionName": "data_constr_tag"|} direct_plan;
   assert_contains "bad data-constr plan preserves bytes helper name"
     {|"functionName": "data_constr_field_bytes"|} direct_plan;
   assert_contains "bad data-constr plan records wrong-arity argument types"
     {|"argumentTypes": [ "Field" ]|} direct_plan;
   assert_contains "bad data-constr plan records dynamic-index argument types"
     {|"argumentTypes": [ "Field", "Uint<64>" ]|} direct_plan;
+  assert_contains "bad data-constr plan records wrong-subject argument types"
+    {|"argumentTypes": [ "Uint<64>" ]|} direct_plan;
   assert_contains "bad data-constr plan reports arity blocker"
     {|"unsupported-data-constr-call-arity"|} direct_plan;
+  assert_contains "bad data-constr plan reports argument-type blocker"
+    {|"unsupported-data-constr-argument-type"|} direct_plan;
   assert_contains "bad data-constr plan reports field-index blocker"
     {|"unsupported-data-constr-field-index"|} direct_plan;
   assert_contains "bad data-constr plan marks expressions unsupported"
@@ -3698,6 +3707,8 @@ let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
     {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
   assert_contains "bad data-constr encoder input keeps arity reason"
     {|"unsupported-data-constr-call-arity"|} direct_encoder_input;
+  assert_contains "bad data-constr encoder input keeps argument-type reason"
+    {|"unsupported-data-constr-argument-type"|} direct_encoder_input;
   assert_contains "bad data-constr encoder input keeps field-index reason"
     {|"unsupported-data-constr-field-index"|} direct_encoder_input
 
@@ -4046,6 +4057,79 @@ let test_midnight_direct_plan_blocks_bad_known_function_call_arity _ =
     {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
   assert_contains "bad-arity function-call encoder input keeps arity reason"
     {|"unsupported-function-call-arity"|} direct_encoder_input
+
+let test_midnight_direct_plan_blocks_bad_known_function_call_argument_type _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let count =
+    decl M.Linkage "COUNT" "count" (value_type ~picture:"9(18)" "Uint<64>")
+  in
+  let digest =
+    decl M.Working "DIGEST" "digest" (value_type ~picture:"X(32)" "Bytes<32>")
+  in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-FUNCTION-TYPE-HANDOFF";
+      compact_name = "direct_bad_function_type_handoff";
+      declarations = [ count; digest ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "HASH-COUNT";
+            compact_name = "hash_count";
+            public_args = [ count ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                assign "digest" "sha_256(count)";
+                M.Return { value = expr "digest"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad-type function-call plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "hash_count" ]|} direct_plan;
+  assert_contains "bad-type function-call plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad-type function-call plan records emitter-blocked circuit"
+    {|"emitterBlockedCircuits": [ "hash_count" ]|} direct_plan;
+  assert_contains "bad-type function-call plan structures generic call"
+    {|"kind": "function-call"|} direct_plan;
+  assert_contains "bad-type function-call plan preserves function name"
+    {|"functionName": "sha_256"|} direct_plan;
+  assert_contains "bad-type function-call plan preserves argument type"
+    {|"argumentTypes": [ "Uint<64>" ]|} direct_plan;
+  assert_contains "bad-type function-call plan reports type blocker"
+    {|"unsupported-function-call-argument-type"|} direct_plan;
+  assert_contains "bad-type function-call plan is not expression-ready"
+    {|"allExpressionsSupported": false|} direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad-type function-call encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad-type function-call encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains "bad-type function-call encoder input keeps type reason"
+    {|"unsupported-function-call-argument-type"|} direct_encoder_input
 
 let test_midnight_direct_plan_blocks_unknown_function_call _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -18430,6 +18514,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_known_crypto_function_call;
          "direct zkir plan blocks bad known function call arity"
          >:: test_midnight_direct_plan_blocks_bad_known_function_call_arity;
+         "direct zkir plan blocks bad known function call argument type"
+         >:: test_midnight_direct_plan_blocks_bad_known_function_call_argument_type;
          "direct zkir plan blocks unknown function call"
          >:: test_midnight_direct_plan_blocks_unknown_function_call;
          "direct zkir raw artifact covers non-hash expression opcodes"

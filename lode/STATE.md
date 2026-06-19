@@ -973,12 +973,14 @@ types such as `sha_256(source_value : Bytes<32>) : Bytes<32>`. Known
 typed cryptographic function calls now proceed through the supported
 direct handoff path only when their arity matches the known signature;
 malformed known calls such as `sha_256(a, b)` stay structured but block
-with `unsupported-function-call-arity`, while arbitrary function calls
-remain blocked with `unsupported-function-call`. Deterministic
-`data_constr_*` helper calls are direct-ready only for
+with `unsupported-function-call-arity`; known calls with non-byte
+arguments block with `unsupported-function-call-argument-type`, while
+arbitrary function calls remain blocked with `unsupported-function-call`.
+Deterministic `data_constr_*` helper calls are direct-ready only for
 their validated source-lowering shapes; wrong arity blocks with
-`unsupported-data-constr-call-arity`, and nonliteral or negative field
-indexes block with `unsupported-data-constr-field-index`.
+`unsupported-data-constr-call-arity`, wrong subject/index types block
+with `unsupported-data-constr-argument-type`, and nonliteral or negative
+field indexes block with `unsupported-data-constr-field-index`.
 The draft also records operation `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a

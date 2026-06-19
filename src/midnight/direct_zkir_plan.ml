@@ -430,17 +430,18 @@ let parse_compact_call compact =
           if name = "" then None else Some (name, args)
       | _ -> None)
 
+type argument_type_policy = Exact_type of string | Bytes_type
 type data_constr_index_policy = No_index | Literal_non_negative_index
 
 let data_constr_signature = function
   | "data_constr_tag" ->
-      Some ("Uint<64>", [ 1 ], No_index)
+      Some ("Uint<64>", [ Exact_type "Field" ], No_index)
   | "data_constr_field_int" ->
-      Some ("Uint<64>", [ 2 ], Literal_non_negative_index)
+      Some ("Uint<64>", [ Exact_type "Field"; Exact_type "Uint<64>" ], Literal_non_negative_index)
   | "data_constr_field_bytes" ->
-      Some ("Bytes<32>", [ 2 ], Literal_non_negative_index)
+      Some ("Bytes<32>", [ Exact_type "Field"; Exact_type "Uint<64>" ], Literal_non_negative_index)
   | "data_constr_field_data" ->
-      Some ("Field", [ 2 ], Literal_non_negative_index)
+      Some ("Field", [ Exact_type "Field"; Exact_type "Uint<64>" ], Literal_non_negative_index)
   | _ -> None
 
 let data_constr_result_type name =
@@ -454,12 +455,30 @@ let parse_data_constr_call compact =
       | None -> None)
   | None -> None
 
-let data_constr_call_unsupported_reasons name args =
+let compact_type_is_bytes type_name =
+  let prefix = "Bytes<" in
+  let prefix_len = String.length prefix in
+  String.length type_name > prefix_len
+  && String.sub type_name 0 prefix_len = prefix
+  && type_name.[String.length type_name - 1] = '>'
+
+let argument_type_matches policy actual =
+  match policy with
+  | Exact_type expected -> String.equal expected actual
+  | Bytes_type -> compact_type_is_bytes actual
+
+let argument_types_match policies actuals =
+  List.length policies = List.length actuals
+  && List.for_all2 argument_type_matches policies actuals
+
+let data_constr_call_unsupported_reasons name args arg_types =
   match data_constr_signature name with
   | None -> [ "unsupported-data-constr-call" ]
-  | Some (_result_type, arities, index_policy) ->
-      if not (List.mem (List.length args) arities) then
+  | Some (_result_type, arg_policies, index_policy) ->
+      if List.length args <> List.length arg_policies then
         [ "unsupported-data-constr-call-arity" ]
+      else if not (argument_types_match arg_policies arg_types) then
+        [ "unsupported-data-constr-argument-type" ]
       else
         match index_policy with
         | No_index -> []
@@ -524,23 +543,25 @@ let parse_function_call compact =
 let function_call_signature = function
   | "sha256" | "sha_256" | "sha2_256" | "sha3_256" | "blake2b_256"
   | "keccak_256" ->
-      Some ("Bytes<32>", [ 1 ])
-  | "blake2b_224" -> Some ("Bytes<28>", [ 1 ])
+      Some ("Bytes<32>", [ Bytes_type ])
+  | "blake2b_224" -> Some ("Bytes<28>", [ Bytes_type ])
   | "verify_ed25519" | "verify_ed25519_signature"
   | "verify_ecdsa_secp256k1" | "verify_ecdsa_secp256k1_signature"
   | "verify_schnorr_secp256k1" | "verify_schnorr_secp256k1_signature" ->
-      Some ("Boolean", [ 3 ])
+      Some ("Boolean", [ Bytes_type; Bytes_type; Bytes_type ])
   | _ -> None
 
 let function_call_result_type name =
   function_call_signature name |> Option.map fst
 
-let function_call_unsupported_reasons name args =
+let function_call_unsupported_reasons name args arg_types =
   match function_call_signature name with
   | None -> [ "unsupported-function-call" ]
-  | Some (_result_type, arities) ->
-      if List.mem (List.length args) arities then []
-      else [ "unsupported-function-call-arity" ]
+  | Some (_result_type, arg_policies) ->
+      if List.length args <> List.length arg_policies then
+        [ "unsupported-function-call-arity" ]
+      else if argument_types_match arg_policies arg_types then []
+      else [ "unsupported-function-call-argument-type" ]
 
 let parse_index_access compact =
   let compact = strip_balanced_outer_parens compact in
@@ -974,7 +995,12 @@ let expression_emitter_kind ctx expr =
   else
     match parse_data_constr_call compact with
     | Some (name, _result_type, args) ->
-        ("data-constr-call", data_constr_call_unsupported_reasons name args)
+        let arg_types =
+          args
+          |> List.map (fun compact ->
+                 expression_type ctx.ir { source = compact; compact })
+        in
+        ("data-constr-call", data_constr_call_unsupported_reasons name args arg_types)
     | None when Option.is_some (parse_unary_not compact) -> ("unary-op", [])
     | None when Option.is_some (parse_conditional compact) -> ("conditional", [])
     | None when Option.is_some (parse_slice compact) -> ("slice", [])
@@ -986,7 +1012,12 @@ let expression_emitter_kind ctx expr =
     | None -> (
         match parse_function_call compact with
         | Some (name, args) ->
-            ("function-call", function_call_unsupported_reasons name args)
+            let arg_types =
+              args
+              |> List.map (fun compact ->
+                     expression_type ctx.ir { source = compact; compact })
+            in
+            ("function-call", function_call_unsupported_reasons name args arg_types)
         | None -> (
             match compact with
             | "true" | "false" -> ("boolean-literal", [])
