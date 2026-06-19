@@ -139,10 +139,15 @@ if isinstance(prep, dict):
     phase = prep.get("preparedPhase", "unknown")
     recursive = prep.get("recursiveUplc", "unknown")
     walker = prep.get("recursiveListWalker", "unknown")
+    bytes_ = prep.get("uplcTextBytes", "unknown")
+    lines = prep.get("uplcTextLines", "unknown")
+    builtins = prep.get("uplcBuiltinCount", "unknown")
     print(
         "  proofPreparation: "
         f"phase={phase}, recursiveUplc={recursive}, "
-        f"recursiveListWalker={walker}"
+        f"recursiveListWalker={walker}, "
+        f"uplcTextBytes={bytes_}, uplcTextLines={lines}, "
+        f"uplcBuiltinCount={builtins}"
     )
 
 theorems = manifest.get("sourceTheorems")

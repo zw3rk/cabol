@@ -105,7 +105,10 @@ cat > "$project/manifest.json" <<'JSON'
   "proofPreparation": {
     "preparedPhase": "recursive-list-walker",
     "recursiveUplc": true,
-    "recursiveListWalker": true
+    "recursiveListWalker": true,
+    "uplcTextBytes": 1234,
+    "uplcTextLines": 56,
+    "uplcBuiltinCount": 7
   },
   "sourceTheorems": [
     {
@@ -191,7 +194,7 @@ assert_contains "$failure_output" "simulated manifest runner failure"
 assert_contains "$failure_output" "Cardano CTF Blaster target failed:"
 assert_contains "$failure_output" "ctf-01-sell-nft"
 assert_contains "$failure_output" "project: $failure_workdir/ctf-01-sell-nft.blaster"
-assert_contains "$failure_output" "proofPreparation: phase=recursive-list-walker, recursiveUplc=True, recursiveListWalker=True"
+assert_contains "$failure_output" "proofPreparation: phase=recursive-list-walker, recursiveUplc=True, recursiveListWalker=True, uplcTextBytes=1234, uplcTextLines=56, uplcBuiltinCount=7"
 assert_contains "$failure_output" "FAKE-CTF-DEFECT [predicates-imply-accepts] at test/contracts/fake_ctf.cabol:12"
 assert_contains "$failure_output" "FAKE PREDICATE THEN SCRIPT ACCEPTS"
 

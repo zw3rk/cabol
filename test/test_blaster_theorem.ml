@@ -16166,6 +16166,7 @@ let test_generated_manifest_records_blaster_pins _ =
       ~cbor_file:"artifacts/blaster_theorem_test.single-cbor.hex"
   in
   let json = parse_json manifest in
+  let proof_preparation = json_member "proofPreparation" json in
   let source_theorem = single_source_theorem json in
   let source_location = json_member "sourceLocation" source_theorem in
   let theorem_declaration = single_theorem_declaration json in
@@ -16186,6 +16187,9 @@ let test_generated_manifest_records_blaster_pins _ =
   assert_contains manifest {|"recursiveUplc": false|};
   assert_contains manifest {|"recursiveListWalker": false|};
   assert_contains manifest {|"preparedPhase": "nonrecursive"|};
+  assert_equal 0 (json_int_member "uplcTextBytes" proof_preparation);
+  assert_equal 0 (json_int_member "uplcTextLines" proof_preparation);
+  assert_equal 0 (json_int_member "uplcBuiltinCount" proof_preparation);
   assert_contains manifest {|"obligations": "CabolBlaster/Obligations.lean"|};
   assert_contains manifest {|"diagnostics": "CabolBlaster/Diagnostics.lean"|};
   assert_contains manifest {|"optimize": "CabolBlaster/Optimize.lean"|};
@@ -16405,10 +16409,22 @@ let test_generated_manifest_records_recursive_preparation_profile _ =
       ~prep_fuel:10000
       ~solver_timeout:10
   in
+  let json = parse_json manifest in
+  let proof_preparation = json_member "proofPreparation" json in
   assert_valid_json manifest;
   assert_contains manifest {|"recursiveUplc": true|};
   assert_contains manifest {|"recursiveListWalker": true|};
-  assert_contains manifest {|"preparedPhase": "recursive-list-walker"|}
+  assert_contains manifest {|"preparedPhase": "recursive-list-walker"|};
+  assert_equal
+    ~printer:string_of_int
+    (String.length recursive_list_walker_uplc_text)
+    (json_int_member "uplcTextBytes" proof_preparation);
+  assert_bool
+    "recursive profile should report UPLC text lines"
+    (json_int_member "uplcTextLines" proof_preparation > 0);
+  assert_bool
+    "recursive profile should report builtin occurrences"
+    (json_int_member "uplcBuiltinCount" proof_preparation > 0)
 
 let test_generated_readme_records_runbook _ =
   let program = parse (base_contract true_theorem) in
@@ -16447,7 +16463,9 @@ let test_generated_readme_records_runbook _ =
   assert_contains readme "Default `#prep_uplc` fuel: `10000`";
   assert_contains readme "Default `blaster` solver timeout: `10` seconds";
   assert_contains readme
-    "The prepared validator is nonrecursive under the current CABOL proof-preparation profile."
+    "The prepared validator is nonrecursive under the current CABOL proof-preparation profile.";
+  assert_contains readme
+    "UPLC text profile: `0` bytes, `0` lines, `0` builtin occurrences."
 
 let test_generated_readme_warns_for_recursive_list_walker _ =
   let program = parse (base_contract true_theorem) in
@@ -16468,7 +16486,8 @@ let test_generated_readme_warns_for_recursive_list_walker _ =
   assert_contains readme "Default `#prep_uplc` fuel: `200`";
   assert_contains readme "Default `blaster` solver timeout: `3` seconds";
   assert_contains readme
-    "This validator contains recursive CABOL list-walker UPLC; `CabolBlaster/Prepared.lean` records the preparation warning."
+    "This validator contains recursive CABOL list-walker UPLC; `CabolBlaster/Prepared.lean` records the preparation warning.";
+  assert_contains readme "UPLC text profile: `"
 
 let test_generated_prepared_source_warns_for_recursive_list_walker _ =
   let program = parse (base_contract true_theorem) in

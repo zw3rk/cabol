@@ -1174,6 +1174,31 @@ let string_contains ~needle s =
     in
     loop 0
 
+let count_substring ~needle s =
+  let needle_len = String.length needle in
+  let len = String.length s in
+  if needle_len = 0 || needle_len > len then 0
+  else
+    let rec loop i acc =
+      if i + needle_len > len then acc
+      else if String.sub s i needle_len = needle then
+        loop (i + needle_len) (acc + 1)
+      else
+        loop (i + 1) acc
+    in
+    loop 0 0
+
+let count_lines s =
+  let len = String.length s in
+  if len = 0 then 0
+  else
+    let rec loop i acc =
+      if i >= len then acc
+      else
+        loop (i + 1) (if s.[i] = '\n' then acc + 1 else acc)
+    in
+    loop 0 1
+
 let entry_paragraph_is_unconditional_accept program =
   match program.procedure.node.paragraphs with
   | [] -> false
@@ -1221,10 +1246,19 @@ let outputs_occurs_bound program =
 type proof_preparation_profile = {
   recursive_uplc : bool;
   recursive_list_walker : bool;
+  uplc_text_bytes : int;
+  uplc_text_lines : int;
+  uplc_builtin_count : int;
 }
 
 let nonrecursive_proof_preparation_profile =
-  { recursive_uplc = false; recursive_list_walker = false }
+  {
+    recursive_uplc = false;
+    recursive_list_walker = false;
+    uplc_text_bytes = 0;
+    uplc_text_lines = 0;
+    uplc_builtin_count = 0;
+  }
 
 let proof_preparation_profile_of_uplc_text uplc_text =
   let recursive_uplc =
@@ -1237,7 +1271,13 @@ let proof_preparation_profile_of_uplc_text uplc_text =
     && string_contains ~needle:"builtin headList" uplc_text
     && string_contains ~needle:"builtin tailList" uplc_text
   in
-  { recursive_uplc; recursive_list_walker }
+  {
+    recursive_uplc;
+    recursive_list_walker;
+    uplc_text_bytes = String.length uplc_text;
+    uplc_text_lines = count_lines uplc_text;
+    uplc_builtin_count = count_substring ~needle:"builtin " uplc_text;
+  }
 
 let same_identifier a b =
   String.uppercase_ascii a = String.uppercase_ascii b
@@ -11271,7 +11311,10 @@ let manifest_json_with_prep_fuel_with_profile
   "proofPreparation": {
     "recursiveUplc": %s,
     "recursiveListWalker": %s,
-    "preparedPhase": %s
+    "preparedPhase": %s,
+    "uplcTextBytes": %d,
+    "uplcTextLines": %d,
+    "uplcBuiltinCount": %d
   },
   "blasterDependencies": {
     "PlutusCoreBlaster": {
@@ -11312,6 +11355,9 @@ let manifest_json_with_prep_fuel_with_profile
           "recursive-uplc"
         else
           "nonrecursive"))
+    proof_profile.uplc_text_bytes
+    proof_profile.uplc_text_lines
+    proof_profile.uplc_builtin_count
     (json_string plutus_core_blaster_rev)
     (json_string cardano_ledger_api_blaster_rev)
     (json_string lean_blaster_rev)
@@ -11461,6 +11507,7 @@ Default `#prep_uplc` fuel: `%d`
 Default `blaster` solver timeout: `%d` seconds
 
 %s
+UPLC text profile: `%d` bytes, `%d` lines, `%d` builtin occurrences.
 |}
     program.identification.node.contract_id
     (show_script_purpose purpose)
@@ -11476,6 +11523,9 @@ Default `blaster` solver timeout: `%d` seconds
     prep_fuel
     solver_timeout
     preparation_note
+    proof_profile.uplc_text_bytes
+    proof_profile.uplc_text_lines
+    proof_profile.uplc_builtin_count
 
 let readme_source_with_prep_fuel ~prep_fuel ~solver_timeout ~program
       ~uplc_file ~flat_file ~cbor_file =

@@ -67,7 +67,10 @@ cat > "$valid_manifest" <<'JSON'
   "proofPreparation": {
     "recursiveUplc": false,
     "recursiveListWalker": false,
-    "preparedPhase": "nonrecursive"
+    "preparedPhase": "nonrecursive",
+    "uplcTextBytes": 123,
+    "uplcTextLines": 4,
+    "uplcBuiltinCount": 9
   },
   "blasterDependencies": {
     "PlutusCoreBlaster": {
@@ -278,6 +281,24 @@ if "$PYTHON3" "$VALIDATOR" "$bad_proof" >"$tmpdir/bad-proof.out" 2>&1; then
 fi
 bad_proof_output=$(cat "$tmpdir/bad-proof.out")
 assert_contains "$bad_proof_output" "recursiveListWalker requires recursiveUplc"
+
+bad_proof_metric="$tmpdir/bad-proof-metric.json"
+"$PYTHON3" - "$valid_manifest" "$bad_proof_metric" <<'PY'
+import json
+import sys
+
+source, target = sys.argv[1:3]
+with open(source, encoding="utf-8") as handle:
+    manifest = json.load(handle)
+manifest["proofPreparation"]["uplcTextBytes"] = -1
+with open(target, "w", encoding="utf-8") as handle:
+    json.dump(manifest, handle)
+PY
+if "$PYTHON3" "$VALIDATOR" "$bad_proof_metric" >"$tmpdir/bad-proof-metric.out" 2>&1; then
+  fail "validator accepted invalid proof-preparation metric"
+fi
+bad_proof_metric_output=$(cat "$tmpdir/bad-proof-metric.out")
+assert_contains "$bad_proof_metric_output" "uplcTextBytes must be a non-negative integer"
 
 bad_dependency="$tmpdir/bad-dependency.json"
 "$PYTHON3" - "$valid_manifest" "$bad_dependency" <<'PY'

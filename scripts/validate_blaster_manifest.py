@@ -34,6 +34,13 @@ def string_member(parent, key, label="manifest"):
     return value
 
 
+def nonnegative_integer_member(parent, key, label="manifest"):
+    value = parent.get(key)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        fail(f"{label} {key} must be a non-negative integer")
+    return value
+
+
 def string_list_member(parent, key, label="manifest"):
     values = parent.get(key)
     if not isinstance(values, list):
@@ -178,6 +185,8 @@ def validate_proof_preparation(manifest):
             "manifest proofPreparation preparedPhase does not match "
             "recursive flags"
         )
+    for key in ("uplcTextBytes", "uplcTextLines", "uplcBuiltinCount"):
+        nonnegative_integer_member(proof, key, "manifest proofPreparation")
 
 
 def validate_blaster_dependencies(manifest):
