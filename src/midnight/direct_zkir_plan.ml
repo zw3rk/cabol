@@ -139,6 +139,113 @@ let expression_type ir expr =
           | Some _ -> "Uint<64>"
           | None -> "Field"))
 
+let trim = String.trim
+
+let strip_wrapping left right text =
+  let text = trim text in
+  let len = String.length text in
+  if len >= 2 && text.[0] = left && text.[len - 1] = right then
+    Some (String.sub text 1 (len - 2))
+  else None
+
+let split_top_level_commas text =
+  let len = String.length text in
+  let pieces = ref [] in
+  let start = ref 0 in
+  let paren_depth = ref 0 in
+  let bracket_depth = ref 0 in
+  let angle_depth = ref 0 in
+  let in_string = ref false in
+  let escaped = ref false in
+  let push_piece end_idx =
+    let piece = String.sub text !start (end_idx - !start) |> trim in
+    if piece <> "" then pieces := piece :: !pieces;
+    start := end_idx + 1
+  in
+  for i = 0 to len - 1 do
+    let ch = text.[i] in
+    if !in_string then
+      if !escaped then escaped := false
+      else if ch = '\\' then escaped := true
+      else if ch = '"' then in_string := false
+    else
+      match ch with
+      | '"' -> in_string := true
+      | '(' -> incr paren_depth
+      | ')' -> decr paren_depth
+      | '[' -> incr bracket_depth
+      | ']' -> decr bracket_depth
+      | '<' -> incr angle_depth
+      | '>' -> decr angle_depth
+      | ','
+        when !paren_depth = 0 && !bracket_depth = 0 && !angle_depth = 0 ->
+          push_piece i
+      | _ -> ()
+  done;
+  push_piece len;
+  List.rev !pieces
+
+let split_compact_vector_items text =
+  match split_top_level_commas text with
+  | [ single ] when String.contains single ',' ->
+      single |> String.split_on_char ',' |> List.map trim
+      |> List.filter (fun item -> item <> "")
+  | items -> items
+
+let find_matching_angle text open_idx =
+  let len = String.length text in
+  let depth = ref 0 in
+  let result = ref None in
+  let i = ref open_idx in
+  while !i < len && !result = None do
+    (match text.[!i] with
+    | '<' -> incr depth
+    | '>' ->
+        decr depth;
+        if !depth = 0 then result := Some !i
+    | _ -> ());
+    incr i
+  done;
+  !result
+
+let parse_persistent_hash compact =
+  let prefix = "persistentHash<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact > prefix_len
+    && String.sub compact 0 prefix_len = prefix
+  then
+    match find_matching_angle compact (prefix_len - 1) with
+    | None -> None
+    | Some close_angle ->
+        let type_text =
+          String.sub compact prefix_len (close_angle - prefix_len)
+        in
+        let rest_start = close_angle + 1 in
+        if
+          rest_start >= String.length compact
+          || compact.[rest_start] <> '('
+          || compact.[String.length compact - 1] <> ')'
+        then None
+        else
+          let args_text =
+            String.sub compact (rest_start + 1)
+              (String.length compact - rest_start - 2)
+            |> trim
+          in
+          let type_args =
+            match strip_wrapping '[' ']' type_text with
+            | Some inner -> split_compact_vector_items inner
+            | None -> [ trim type_text ]
+          in
+          let arg_values =
+            match strip_wrapping '[' ']' args_text with
+            | Some inner -> split_compact_vector_items inner
+            | None -> [ args_text ]
+          in
+          Some (type_args, arg_values)
+  else None
+
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
   ir.declarations
@@ -154,6 +261,74 @@ let dependencies_for_expr known_names expr =
   |> List.filter (fun name -> Hashtbl.mem known_names name)
   |> unique_strings
 
+let rec expression_node_json ir known_names expr =
+  let compact = expr.compact in
+  match parse_persistent_hash compact with
+  | Some (type_args, args) ->
+      `Assoc
+        [
+          ("kind", `String "persistent-hash");
+          ("resultType", `String "Bytes<32>");
+          ("typeArguments", string_list_json type_args);
+          ( "arguments",
+            `List
+              (List.map
+                 (fun arg ->
+                   let arg_expr = { source = arg; compact = arg } in
+                   `Assoc
+                     [
+                       ("compact", `String arg);
+                       ("type", `String (expression_type ir arg_expr));
+                       ( "dependencies",
+                         string_list_json
+                           (dependencies_for_expr known_names arg_expr) );
+                       ("node", expression_node_json ir known_names arg_expr);
+                     ])
+                 args) );
+        ]
+  | None -> (
+      match find_decl_by_compact ir compact with
+      | Some decl ->
+          `Assoc
+            [
+              ("kind", `String "reference");
+              ("name", `String decl.compact_name);
+              ("sourceName", `String decl.source_name);
+              ("type", `String decl.value_type.compact_type);
+              ("storage", `String (storage_to_string decl.storage));
+            ]
+      | None -> (
+          match compact with
+          | "true" | "false" ->
+              `Assoc
+                [
+                  ("kind", `String "boolean-literal");
+                  ("value", `Bool (String.equal compact "true"));
+                ]
+          | compact when String.length compact > 0 && compact.[0] = '"' ->
+              `Assoc
+                [
+                  ("kind", `String "bytes-literal");
+                  ("value", `String compact);
+                  ("type", `String (expression_type ir expr));
+                ]
+          | compact -> (
+              match int_of_string_opt compact with
+              | Some value ->
+                  `Assoc
+                    [
+                      ("kind", `String "uint-literal");
+                      ("value", `Int value);
+                      ("type", `String "Uint<64>");
+                    ]
+              | None ->
+                  `Assoc
+                    [
+                      ("kind", `String "compact-expression");
+                      ("compact", `String compact);
+                      ("type", `String (expression_type ir expr));
+                    ])))
+
 let expression_json ir known_names expr =
   `Assoc
     [
@@ -161,6 +336,7 @@ let expression_json ir known_names expr =
       ("compact", `String expr.compact);
       ("type", `String (expression_type ir expr));
       ("dependencies", string_list_json (dependencies_for_expr known_names expr));
+      ("node", expression_node_json ir known_names expr);
     ]
 
 let declaration_ref_json (decl : declaration) =

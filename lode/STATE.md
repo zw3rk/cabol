@@ -82,7 +82,10 @@ The in-progress Midnight/ZKIR path now has required `COMPILER-TARGET`
 dispatch, `CARDANO-UPLC-V3` corpus migration, `MIDNIGHT-ZKIR-V1`
 parsing/validation, a CABOL-owned Midnight IR, Compact source
 generation, a machine-readable artifact manifest, and optional Compact
-toolchain invocation. The first
+toolchain invocation. Target names are intentionally canonical:
+`CARDANO-UPLC-V3` names the current Cardano/UPLC backend,
+`MIDNIGHT-ZKIR-V1` names the Midnight backend, and
+`PLUTUS-UPLC-V3` is not a compatibility alias. The first
 supported Midnight contract shape includes `LEDGER-STORAGE`,
 `WITNESS-STORAGE`, `ENTRY-POINT`, structured `REJECT-TRANSACTION CODE`,
 `FUNCTION PERSISTENT-HASH(...)`, explicit `MOVE ... WITH DISCLOSURE`,
@@ -553,9 +556,9 @@ their declared byte/integer/data domains before proof construction.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,
-and Midnight diagnostics in memory without invoking Compact or writing
-ZKIR/key artifacts. Code lenses choose the preview command from
-`COMPILER-TARGET`.
+the direct-ZKIR plan JSON, and Midnight diagnostics in memory without
+invoking Compact or writing ZKIR/key artifacts. Code lenses choose the
+preview command from `COMPILER-TARGET`.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer
@@ -610,9 +613,10 @@ circuits remain ineligible with explicit ledger/witness/disclosure
 reasons. CABOL also emits `contract.direct-zkir-plan.json`, a
 plan-only JSON operation graph for eligible pure circuits that records
 public inputs, working constants, assignment/return operations,
-expression dependencies, and skipped ineligible circuits. The plan
-sets `rawZkirEmitted: false`; direct raw-ZKIR emission remains deferred
-behind Compact-generated reference artifacts.
+expression dependencies, structured expression nodes for references,
+literals, and `persistent-hash`, and skipped ineligible circuits. The
+plan sets `rawZkirEmitted: false`; direct raw-ZKIR emission remains
+deferred behind Compact-generated reference artifacts.
 
 
 ## Feature Status Legend

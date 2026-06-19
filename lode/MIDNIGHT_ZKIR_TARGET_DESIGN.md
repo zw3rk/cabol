@@ -11,18 +11,21 @@ state for the backend. Some pieces are already implemented; `STATE.md`
 is authoritative for the exact subset accepted by the current parser and
 lowerer.
 
-## Review Syntax Lock
+## Normative Syntax Contract
 
 These decisions are normative for positive examples, compiler
-diagnostics, generated properties, and golden fixtures:
+diagnostics, generated properties, golden fixtures, and fix-it
+rewrites. If an older exploratory sketch conflicts with this section,
+this section wins.
 
 | Concern | CABOL v1 rule |
 | --- | --- |
-| deterministic Midnight hash | Use COBOL-85 intrinsic syntax: `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. Do not use `CALL "PERSISTENT-HASH" ... RETURNING ...` outside negative tests. |
-| byte-vector secret key | A hash preimage is byte transport data: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Bare `PIC X(32)` is ordinary fixed-width byte/text storage; `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage. |
-| type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. They are not interchangeable, and `OCTET-ECTOR` is just a typo. |
-| disclosure write | Use `MOVE source TO ledger-target WITH DISCLOSURE` as the house style. `DISCLOSE source TO ledger-target` is an accepted alias. `DISCLOSE ledger-target FROM source` is rejected. |
-| overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. It is not silently truncated, not converted into `REJECT-TRANSACTION`, and not submitted as an on-chain transaction. |
+| required target | Every source must declare `COMPILER-TARGET`. The canonical spellings are `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`; there is no default target and no `PLUTUS-UPLC-V3` alias. |
+| deterministic Midnight hash | Use COBOL-85 intrinsic syntax: `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. It is a pure expression valid in `MOVE`, `IF`, `COMPUTE`, and property `EXPECT` clauses. Do not use `CALL "PERSISTENT-HASH" ... RETURNING ...` outside negative tests. |
+| byte-vector secret key | A hash preimage is byte transport data: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Bare `PIC X(32)` is ordinary fixed-width byte/text storage. `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage and is not the bulletin-board secret-key type unless an explicit bytes-to-field conversion exists in source. |
+| type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `USAGE IS ZK-FIELD-ELEMENT` is accepted only as a scalar-field usage alias on explicit `PIC 9(78)`. These forms are not interchangeable, and `OCTET-ECTOR` is a typo with a diagnostic suggestion, not a compatibility spelling. |
+| disclosure write | Use `MOVE source TO ledger-target WITH DISCLOSURE` as the house style. `DISCLOSE source TO ledger-target` is an accepted alias for the same checked disclosure move. `DISCLOSE ledger-target FROM source` is rejected; the compiler must not guess or swap operands at a privacy boundary. |
+| overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. It is not silently truncated, not converted into `REJECT-TRANSACTION`, not catchable by contract code, and not submitted as an on-chain transaction. |
 
 The point of the stricter rule is semantic, not aesthetic: truncating or
 coercing a boundary value would make the generated proof attest to a
@@ -1429,12 +1432,17 @@ versioned JSON operation graph derived from Midnight IR for circuits
 that are eligible under the `pure-deterministic-circuit` analysis. It
 records public inputs, working constants, assignment operations,
 conditions, returns, expression Compact text, inferred Compact types,
-and value dependencies. It also records skipped ineligible circuits with
-their reason codes. The plan sets `rawZkirEmitted: false`; downstream
-tools must not treat it as an official Midnight ZKIR binary or as a
-replacement for Compact-generated `.zkir` / `.bzkir` artifacts. Its
-purpose is to make the later raw emitter's input contract explicit and
-testable before CABOL claims production raw-ZKIR emission.
+value dependencies, and a structured expression `node` beside each
+expression string. The first structured expression node set covers
+references, boolean / unsigned integer / byte literals, and
+`persistent-hash` nodes with explicit result type, type arguments,
+argument expressions, and dependencies. It also records skipped
+ineligible circuits with their reason codes. The plan sets
+`rawZkirEmitted: false`; downstream tools must not treat it as an
+official Midnight ZKIR binary or as a replacement for Compact-generated
+`.zkir` / `.bzkir` artifacts. Its purpose is to make the later raw
+emitter's input contract explicit and testable before CABOL claims
+production raw-ZKIR emission.
 
 The manifest also includes a versioned `abi` object derived from the
 lowered Midnight IR. It lists exported entry circuits with public
@@ -1461,12 +1469,15 @@ ordinary bytes, field scalar, map, witness return, or public argument.
 
 Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`
-document, then returns rendered Compact, Midnight IR JSON, and
-diagnostics without invoking Compact and without writing `zkir/` or
-`keys/` artifacts. The existing `cabol.compileToUplc` command remains
-Cardano-only and returns a target error for Midnight documents, so editor
-previews cannot accidentally run the CABOL source through the Cardano
-UPLC pipeline.
+document, then returns rendered Compact, Midnight IR JSON, the
+CABOL-owned direct-ZKIR plan JSON, and diagnostics without invoking
+Compact and without writing `zkir/` or `keys/` artifacts. The direct plan
+returned by the LSP is the same plan-only JSON shape as
+`contract.direct-zkir-plan.json`; it still records `rawZkirEmitted:
+false` and must not be treated as an official `.zkir` artifact. The
+existing `cabol.compileToUplc` command remains Cardano-only and returns
+a target error for Midnight documents, so editor previews cannot
+accidentally run the CABOL source through the Cardano UPLC pipeline.
 
 CABOL locates the Compact toolchain in this order:
 
@@ -1612,7 +1623,8 @@ artifact manifest now marks the `commit` circuit as eligible under
 `contract.direct-zkir-plan.json` file records the `commit` circuit's
 public `passing_secret` input, `domain_separator` constant,
 `persistentHash<[Bytes<10>, Bytes<32>]>` assignment to `derived_key`,
-and `Bytes<32>` return operation.
+the corresponding structured `persistent-hash` expression node, and the
+`Bytes<32>` return operation.
 
 ## Implementation Stages
 

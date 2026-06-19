@@ -53,18 +53,20 @@ compiler. It does not get alternate spellings for deterministic hashes,
 disclosure, or ZK-oriented storage types.
 This is a conformance requirement, not merely a pretty-printing
 preference: the typed generator, source printer, shrinker, replay
-harness, and oracle all need to preserve the same syntactic category and
-failure phase that the compiler would see from hand-written CABOL.
+harness, and oracle all need to preserve the same syntactic category,
+storage domain, and failure phase that the compiler would see from
+hand-written CABOL.
 
 The property framework therefore inherits the Midnight syntax lock:
 
 | Generated concept | Positive generated form | Invalid-profile form |
 | --- | --- | --- |
+| compiler target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target or non-canonical aliases such as `PLUTUS-UPLC-V3` expect a target diagnostic |
 | deterministic hash | `FUNCTION PERSISTENT-HASH(...)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` expects an intrinsic/target diagnostic |
 | byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | mapping the value to `PIC 9(78) USAGE IS COMPUTATIONAL-X` is a generator bug unless the test is explicitly invalid |
 | field scalar | `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X` | combining it with `OCTET-VECTOR LENGTH N` expects a type diagnostic until explicit bytes-to-field conversion exists |
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` expects a syntax/target diagnostic |
-| overwide boundary value | not generated in positive profiles | preserve the original overwide value and expect `EXPECT INPUT-ERROR`, normally `MIDNIGHT-SIZE-001` |
+| overwide boundary value | positive profiles generate values that satisfy the declared boundary width | preserve the original overwide adapter/witness value and expect `EXPECT INPUT-ERROR`, normally `MIDNIGHT-SIZE-001` |
 
 In particular, the 100-byte message for a `PIC X(64)` entry argument is
 a scenario input to the local adapter. It must not be printed as a
@@ -100,12 +102,13 @@ classifies it, and the minimized failing case should shrink only to the
 shortest still-overwide value.
 
 The property model should therefore store generated values independently
-from CABOL storage declarations. A property generator value such as
-`PIC X(100)` may be intentionally fed to an entry point whose linkage
-field is `PIC X(64)` only in an input-negative property; that is a
-scenario-shape test, not a valid `MOVE` inside the contract. The harness
-must pass the original 100-byte payload to the entry-point adapter and
-expect `EXPECT INPUT-ERROR`, not truncate it, not synthesize
+from CABOL storage declarations and remember whether the value is a
+source value or an external scenario value. A property generator value
+such as `PIC X(100)` may be intentionally fed to an entry point whose
+linkage field is `PIC X(64)` only in an input-negative property; that is
+a scenario-shape test, not a valid `MOVE` inside the contract. The
+harness must pass the original 100-byte payload to the entry-point
+adapter and expect `EXPECT INPUT-ERROR`, not truncate it, not synthesize
 `MOVE ... TO PASSING-MESSAGE`, and not reinterpret the failure as
 `EXPECT REJECTS`.
 
@@ -471,8 +474,8 @@ Every failing property should print enough information to reproduce it:
 - for `MIDNIGHT-ZKIR-V1`, the kept
   `contract.midnight-artifacts.json` manifest, including the Compact
   toolchain status, `proofPlan`, `directZkirEligibility`, the
-  `contract.direct-zkir-plan.json` operation graph, and generated
-  `zkir/` and `keys/` file lists.
+  `contract.direct-zkir-plan.json` operation graph with structured
+  expression nodes, and generated `zkir/` and `keys/` file lists.
 
 Environment controls:
 

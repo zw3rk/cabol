@@ -1066,10 +1066,18 @@ class cabol_lsp_server =
           in
           let json : Yojson.Safe.t =
             match Compile_helper.compile_to_midnight ~filename content with
-            | Ok { compact; midnight_ir; diagnostics; diagnostics_json } ->
+            | Ok
+                {
+                  compact;
+                  midnight_ir;
+                  direct_zkir_plan;
+                  diagnostics;
+                  diagnostics_json;
+                } ->
               `Assoc [
                 "compact", `String compact;
                 "midnightIr", `String midnight_ir;
+                "directZkirPlan", `String direct_zkir_plan;
                 "diagnostics",
                 `List
                   (List.map
@@ -1082,6 +1090,7 @@ class cabol_lsp_server =
               `Assoc [
                 "compact", `String "";
                 "midnightIr", `String "";
+                "directZkirPlan", `String "";
                 "diagnostics", `List [];
                 "diagnosticsJson", `String {|{"diagnostics":[]}|};
                 "errors", `List [compile_error_json err];

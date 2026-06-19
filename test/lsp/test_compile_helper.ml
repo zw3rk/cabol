@@ -12,6 +12,12 @@ let compile path =
 let compile_midnight_source ~filename source =
   Cabol_lsp.Compile_helper.compile_to_midnight ~filename source
 
+let contains haystack needle =
+  try
+    ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+    true
+  with Not_found -> false
+
 let well_formed_compiles _ =
   match compile "test/contracts/arithmetic_proper.cabol" with
   | Ok { uplc; sourcemap } ->
@@ -85,28 +91,75 @@ let midnight_preview_compiles _ =
     compile_midnight_source ~filename:"lsp_midnight_preview.cabol"
       midnight_source
   with
-  | Ok { compact; midnight_ir; diagnostics; diagnostics_json } ->
+  | Ok
+      { compact; midnight_ir; direct_zkir_plan; diagnostics; diagnostics_json } ->
     assert_equal [] diagnostics;
     assert_bool "compact non-empty" (String.length compact > 0);
     assert_bool "midnight IR non-empty" (String.length midnight_ir > 0);
+    assert_bool "direct ZKIR plan non-empty"
+      (String.length direct_zkir_plan > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
     assert_bool "compact contains disclosed ledger write"
-      (try
-         ignore
-           (Str.search_forward
-              (Str.regexp_string "counter = disclose(1);")
-              compact 0);
-         true
-       with Not_found -> false);
+      (contains compact "counter = disclose(1);");
     assert_bool "IR names contract"
-      (try
-         ignore
-           (Str.search_forward
-              (Str.regexp_string "LSP-MIDNIGHT-PREVIEW")
-              midnight_ir 0);
-         true
-       with Not_found -> false)
+      (contains midnight_ir "LSP-MIDNIGHT-PREVIEW");
+    assert_bool "direct plan has expected format"
+      (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
+    assert_bool "ledger preview is skipped from direct plan"
+      (contains direct_zkir_plan {|"skippedCircuits": [|});
+    assert_bool "ledger-state reason is exposed"
+      (contains direct_zkir_plan {|"ledger-state"|})
   | Error _ -> assert_failure "expected Midnight preview Ok"
+
+let pure_hash_midnight_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LSP-PURE-HASH-PREVIEW.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01  DOMAIN-SEPARATOR      OCTET-VECTOR LENGTH 10
+                           VALUE "cabol:zk:v".
+01  DERIVED-KEY           OCTET-VECTOR LENGTH 32.
+
+LINKAGE SECTION.
+01  COMMIT-INPUTS.
+    05  PASSING-SECRET    OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT COMMIT USING PASSING-SECRET.
+    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, PASSING-SECRET)
+        TO DERIVED-KEY.
+
+    GOBACK RETURNING DERIVED-KEY.
+
+END CONTRACT LSP-PURE-HASH-PREVIEW.
+|}
+
+let midnight_preview_includes_direct_zkir_plan _ =
+  match
+    compile_midnight_source ~filename:"lsp_pure_hash_preview.cabol"
+      pure_hash_midnight_source
+  with
+  | Ok { direct_zkir_plan; diagnostics; _ } ->
+    assert_equal [] diagnostics;
+    assert_bool "direct plan has expected format"
+      (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
+    assert_bool "pure circuit is eligible"
+      (contains direct_zkir_plan {|"eligibleCircuits": [ "commit" ]|});
+    assert_bool "persistent hash node is exposed"
+      (contains direct_zkir_plan {|"kind": "persistent-hash"|});
+    assert_bool "persistent hash type arguments are exposed"
+      (contains direct_zkir_plan
+         {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|});
+    assert_bool "public argument reference node is exposed"
+      (contains direct_zkir_plan {|"name": "passing_secret"|})
+  | Error _ -> assert_failure "expected pure Midnight preview Ok"
 
 let cardano_rejected_by_midnight_preview _ =
   let source =
@@ -136,6 +189,8 @@ let suite =
     >:: midnight_rejected_by_uplc_preview;
     "Midnight preview returns Compact and IR"
     >:: midnight_preview_compiles;
+    "Midnight preview returns direct-ZKIR plan"
+    >:: midnight_preview_includes_direct_zkir_plan;
     "Cardano target is rejected by Midnight preview"
     >:: cardano_rejected_by_midnight_preview;
   ]

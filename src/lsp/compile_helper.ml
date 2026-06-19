@@ -26,6 +26,7 @@ type ok = {
 type midnight_ok = {
   compact : string;
   midnight_ir : string;
+  direct_zkir_plan : string;
   diagnostics : Cabol_midnight.Midnight_ir.diagnostic list;
   diagnostics_json : string;
 }
@@ -139,11 +140,18 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
           Cabol_midnight.Midnight_ir.pp_json
             (Cabol_midnight.Midnight_ir.to_yojson ir)
         in
+        let direct_zkir_plan = Cabol_midnight.Direct_zkir_plan.render ir in
         let diagnostics_json =
           Cabol_midnight.Backend.diagnostics_json ir.diagnostics
         in
         Ok
-          { compact; midnight_ir; diagnostics = ir.diagnostics; diagnostics_json }
+          {
+            compact;
+            midnight_ir;
+            direct_zkir_plan;
+            diagnostics = ir.diagnostics;
+            diagnostics_json;
+          }
       with
       | Failure msg -> Error (Codegen_error msg)
       | exn -> Error (Codegen_error (Printexc.to_string exn))

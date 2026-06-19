@@ -475,8 +475,16 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"target": "derived_key"|} direct_plan;
   assert_contains "direct plan records hash expression"
     {|persistentHash<[Bytes<10>, Bytes<32>]|} direct_plan;
+  assert_contains "direct plan records structured hash node"
+    {|"kind": "persistent-hash"|} direct_plan;
+  assert_contains "direct plan records hash type arguments"
+    {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|} direct_plan;
   assert_contains "direct plan records hash dependencies"
     {|"dependencies": [ "domain_separator", "passing_secret" ]|} direct_plan;
+  assert_contains "direct plan records reference node"
+    {|"kind": "reference"|} direct_plan;
+  assert_contains "direct plan records public input reference"
+    {|"name": "passing_secret"|} direct_plan;
   assert_contains "direct plan records return operation"
     {|"op": "return"|} direct_plan;
   assert_contains "direct plan records return value"
