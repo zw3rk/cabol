@@ -155,6 +155,15 @@ DISCLOSE target FROM source
 truncate a 100-byte PIC X(64) scenario input to 64 bytes
 ```
 
+Property examples follow the same labeling rule as the target design:
+the positive profile prints accepted CABOL only, while the invalid
+profile preserves rejected spellings exactly to test diagnostics. A
+counterexample replay should therefore make the failure class obvious
+from the source: hash fixtures still contain `CALL "PERSISTENT-HASH"`,
+disclosure-direction fixtures still contain `DISCLOSE target FROM
+source`, and width fixtures still feed an overwide scenario value to the
+entry-point adapter instead of compiling a truncating assignment.
+
 The generator model should make those review decisions explicit before
 anything is pretty-printed. At minimum, each generated value needs:
 

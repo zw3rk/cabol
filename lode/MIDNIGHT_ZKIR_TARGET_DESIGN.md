@@ -90,6 +90,16 @@ For the exact review questions that prompted this pass, v1 answers are:
 | Overwide `PIC X(64)` boundary input? | Raise a local ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001`, with phase `input-adapter` for public entry arguments or `proof-setup` for witness/ledger snapshots. Do not truncate, do not run contract logic, and do not report it as an on-chain rejection. |
 | Current UPLC target name? | `CARDANO-UPLC-V3`, alongside `MIDNIGHT-ZKIR-V1`. `PLUTUS-UPLC-V3` is not an alias because UPLC already means Untyped Plutus Core; `CARDANO` names the host ledger and script-context semantics. |
 
+Example consistency rule: every positive Midnight example in this
+document must use the same v1 surface that the compiler is expected to
+accept. If an older sketch form appears, it must be fenced as
+`cobol-invalid`, described as a diagnostic fixture, or shown in a
+rejected-column table. In particular, positive snippets must not mix
+`CALL "PERSISTENT-HASH"` with `FUNCTION PERSISTENT-HASH(...)`, must not
+spell a bulletin-board byte preimage as scalar-field storage, must not
+write `DISCLOSE target FROM source`, and must not model a boundary-size
+failure as a successful truncating move.
+
 ## Normative Syntax Contract
 
 These decisions are normative for positive examples, compiler
