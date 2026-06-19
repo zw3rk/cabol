@@ -2675,6 +2675,21 @@ dependencies.
   `ctf-01-sell-nft` builds `CabolBlaster.Prepared`,
   `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
   `CabolBlaster.Diagnostics`; the theorem build reports `Valid`.
+  A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
+  2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
+  to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
+  runtime script-count checks and output-address lovelace check now
+  share the existing bounded lowerings, and generated Blaster
+  predicates use `cabolInputsAtScriptHashCountBounded 2`,
+  `cabolOutputsAtScriptHashCountBounded 2`, and
+  `cabolOutputsAtAddressLovelaceAtLeastCountBounded 2`. Regenerating
+  `ctf-08-lending` now records a nonrecursive proof-preparation
+  profile, and the Nix-backed source-obligation gate builds
+  `CabolBlaster.Spec` and `CabolBlaster.Obligations`. The full strict
+  Nix gate still times out in `CabolBlaster.Prepared` after 300
+  seconds despite `recursiveUplc=False`, so keep CTF-08 on the proof
+  preparation scale track rather than the recursive-list lowering
+  track.
   With `CARDANO_CTF_DIR=/path/to/cardano-ctf`, it also compares local
   mappings against an upstream checkout. `make audit-cardano-ctf-upstream`
   clones the public upstream repository into a temporary directory and

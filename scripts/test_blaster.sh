@@ -8152,6 +8152,7 @@ ctf_lending_src="test/contracts/ctf_08_lending_missing_borrower_payment_defect.c
 ctf_lending_uplc="$TMPDIR/ctf_08_lending_missing_borrower_payment_defect.uplc"
 ctf_lending_project="$TMPDIR/blaster-ctf-08-lending"
 ctf_lending_spec="$ctf_lending_project/CabolBlaster/Spec.lean"
+ctf_lending_prepared="$ctf_lending_project/CabolBlaster/Prepared.lean"
 ctf_lending_theorems="$ctf_lending_project/CabolBlaster/Theorems.lean"
 ctf_lending_manifest="$ctf_lending_project/manifest.json"
 
@@ -8165,6 +8166,7 @@ for path in \
   "$ctf_lending_project/artifacts/ctf_08_lending_missing_borrower_payment_defect.flat" \
   "$ctf_lending_project/artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex" \
   "$ctf_lending_spec" \
+  "$ctf_lending_prepared" \
   "$ctf_lending_theorems" \
   "$ctf_lending_manifest"
 do
@@ -8176,10 +8178,10 @@ done
 
 for expected in \
   'theorem non_first_lend_input_can_skip_borrower_payment' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
-  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_first_borrower_address_of_lending_redeemer ctx) (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_skipped_borrower_address_of_lending_redeemer ctx) (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (0) ->' \
+  'cabolIntegerEquals (cabolInputsAtScriptHashCountBounded 2 cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoInputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtScriptHashCountBounded 2 cabolScriptHash_lending_script ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCountBounded 2 (cabolData_first_borrower_address_of_lending_redeemer ctx) (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCountBounded 2 (cabolData_skipped_borrower_address_of_lending_redeemer ctx) (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (0) ->' \
   'isSuccessful (applied_ctf_08_lending_missing_borrower_payment_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_lending_theorems"; then
@@ -8196,8 +8198,11 @@ for expected in \
   'def cabolData_skipped_borrower_address_of_lending_redeemer' \
   'def cabolInteger_skipped_borrowed_amount_of_lending_redeemer' \
   'def cabolInputsAtScriptHashCount' \
+  'def cabolInputsAtScriptHashCountBounded' \
   'def cabolOutputsAtScriptHashCount' \
-  'def cabolOutputsAtAddressLovelaceAtLeastCount'
+  'def cabolOutputsAtScriptHashCountBounded' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCount' \
+  'def cabolOutputsAtAddressLovelaceAtLeastCountBounded'
 do
   if ! grep -qF -- "$expected" "$ctf_lending_spec"; then
     echo -e "${RED}missing CTF lending Spec.lean text:${NC} $expected" >&2
@@ -8209,11 +8214,36 @@ done
 for expected in \
   '"contract": "CTF-08-LENDING-MISSING-BORROWER-PAYMENT-DEFECT"' \
   '"singleCborHex": "artifacts/ctf_08_lending_missing_borrower_payment_defect.single-cbor.hex"' \
-  '"theorems": ["NON-FIRST-LEND-INPUT-CAN-SKIP-BORROWER-PAYMENT"]'
+  '"theorems": ["NON-FIRST-LEND-INPUT-CAN-SKIP-BORROWER-PAYMENT"]' \
+  '"recursiveUplc": false' \
+  '"recursiveListWalker": false' \
+  '"preparedPhase": "nonrecursive"'
 do
   if ! grep -qF -- "$expected" "$ctf_lending_manifest"; then
     echo -e "${RED}missing CTF lending manifest field:${NC} $expected" >&2
     sed 's/^/  /' "$ctf_lending_manifest" >&2
+    exit 1
+  fi
+done
+
+for expected in \
+  '#prep_uplc applied_ctf_08_lending_missing_borrower_payment_defect ctf_08_lending_missing_borrower_payment_defectObligationValidator' \
+  'def cabolBlasterPrepFuel : Nat := 10000'
+do
+  if ! grep -qF -- "$expected" "$ctf_lending_prepared"; then
+    echo -e "${RED}missing CTF lending Prepared.lean text:${NC} $expected" >&2
+    sed 's/^/  /' "$ctf_lending_prepared" >&2
+    exit 1
+  fi
+done
+
+for unexpected in \
+  'recursive list walker' \
+  'recursive UPLC'
+do
+  if grep -qF -- "$unexpected" "$ctf_lending_prepared"; then
+    echo -e "${RED}unexpected CTF lending Prepared.lean text:${NC} $unexpected" >&2
+    sed 's/^/  /' "$ctf_lending_prepared" >&2
     exit 1
   fi
 done
