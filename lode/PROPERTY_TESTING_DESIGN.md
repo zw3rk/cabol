@@ -1701,7 +1701,18 @@ The framework is complete enough for v1 when:
 - Cardano properties can compare against `pluc`;
 - Midnight properties can check privacy-flow success and failure;
 - source-level property declarations can be ignored by normal compile
-  and consumed by the property harness.
+  and consumed by the property harness;
+- the Midnight generator has explicit conformance properties for the
+  reviewed syntax decisions: pure hashes stay as `FUNCTION
+  PERSISTENT-HASH(...)`, byte-vector values do not shrink or replay as
+  `PIC 9(78)` field scalars, disclosure moves preserve source-before-
+  target ordering, and overwide boundary inputs remain phase-qualified
+  local input/proof-setup errors instead of truncating or becoming
+  `EXPECT REJECTS` cases;
+- invalid-profile generators can still emit old sketch forms such as
+  `CALL "PERSISTENT-HASH"` or `DISCLOSE target FROM source`, but only
+  when the expected result is the corresponding parser, target, type, or
+  local adapter diagnostic.
 
 ## References
 

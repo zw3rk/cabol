@@ -622,6 +622,14 @@ compiler diagnostic may say that `CALL "PERSISTENT-HASH"` should be
 rewritten as `FUNCTION PERSISTENT-HASH(...)`, but the compiler should
 not silently rewrite it and proceed under `MIDNIGHT-ZKIR-V1`.
 
+Because CABOL is unreleased, these are intentional v1 breaking choices,
+not deprecation warnings. The parser, validator, property generator, and
+artifact emitters should not preserve `PLUTUS-UPLC-V3`, old
+`CALL "PERSISTENT-HASH"` hashing, `DISCLOSE target FROM source`,
+byte-vector-to-field declaration coercion, or truncating ZK-boundary
+moves as compatibility modes. Those forms are useful as invalid-profile
+fixtures only when the expected diagnostic is part of the test.
+
 ### Implementation Artifacts To Keep In Sync
 
 The syntax decisions above must be visible in the compiler artifacts,
