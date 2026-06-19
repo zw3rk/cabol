@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-19 (Midnight bounded dynamic loops now cover
+> Last updated: 2026-06-20 (Midnight bounded dynamic loops now cover
 > deterministic data-constr CALL, fixed-width STRING including
 > active-aware runtime delimiter scans and STRING WITH POINTER, fixed-byte
 > UNSTRING including top-level bounded runtime POINTER starts plus
@@ -516,6 +516,12 @@ and shrinkers must preserve failure phase, for example shrinking a
 100-byte `PIC X(64)` argument only to the shortest still-overwide input.
 Such overwide values are scenario inputs to the local adapter, not
 successful source-level `MOVE`s that rely on COBOL truncation.
+The clarified design rule is that the compiler, property generator,
+replay harness, diagnostics, source maps, ABI metadata, and direct-ZKIR
+handoff artifacts preserve a canonical `(PIC shape, USAGE
+interpretation, semantic domain)` triple. `OCTET-VECTOR LENGTH N` and
+`ZK-FIELD-ELEMENT` are sugar for different triples, not two ways to name
+one backend-sized storage bucket.
 This byte/scalar split is aligned with Compact's `Bytes<N>` / `Field`
 distinction: `PERSISTENT-HASH` lowers to a Compact `persistentHash`
 operation returning bytes, and any future bytes-to-field path must be an

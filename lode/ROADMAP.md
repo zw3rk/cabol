@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-19
+> Last updated: 2026-06-20
 
 ## Status
 
@@ -34,8 +34,10 @@ sugar for `PIC X(N) USAGE IS OCTET-VECTOR`, keep `ZK-FIELD-ELEMENT` and
 `PIC 9(78) USAGE IS COMPUTATIONAL-X`, explicitly reject the false rule
 that maps `OCTET-VECTOR LENGTH N` to `PIC 9(78)`, reject mixed
 byte-vector / field-element declarations until explicit bytes-to-field
-conversion semantics exist, and reject overwide fixed-width inputs with
-local ZK circuit generation diagnostics before proof construction
+conversion semantics exist, preserve the canonical `(PIC shape, USAGE
+interpretation, semantic domain)` triple through generation and
+diagnostics, and reject overwide fixed-width inputs with local ZK
+circuit generation diagnostics before proof construction
 instead of preserving classic COBOL truncation or reporting those
 adapter failures as on-chain rejections. `PLUTUS-UPLC-V3` is not a
 target alias: UPLC already names the Plutus core artifact, while

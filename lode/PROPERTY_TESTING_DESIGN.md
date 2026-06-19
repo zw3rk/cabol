@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-06-19
+> Last updated: 2026-06-20
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -87,6 +87,16 @@ failing replay from changing `FUNCTION PERSISTENT-HASH(...)` into a
 host `CALL`, printing an `OCTET-VECTOR LENGTH 32` secret as
 `PIC 9(78) USAGE IS COMPUTATIONAL-X`, swapping disclosure operands, or
 shrinking an overwide boundary value into a silently accepted prefix.
+
+The generator stores the same canonical triple as the compiler:
+post-desugaring `PIC` shape, `USAGE` interpretation, and semantic
+domain. `GENERATE SK AS OCTET-VECTOR LENGTH 32` records
+`PIC X(32) USAGE IS OCTET-VECTOR` in the byte-vector domain.
+`GENERATE F AS ZK-FIELD-ELEMENT` records
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` in the scalar-field domain.
+Shrinking may reduce values inside one domain; it must not repair a
+failing case by moving it to the other domain or by dropping the
+source-level spelling that triggered the diagnostic.
 
 The generator also needs to distinguish the three CABOL call categories
 instead of flattening them into one string-named form. New pure

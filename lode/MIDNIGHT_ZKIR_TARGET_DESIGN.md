@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-06-19
+> Last updated: 2026-06-20
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -17,7 +17,7 @@ source. Positive examples should be rewritten to the v1 forms in this
 document; the old spellings belong only in invalid-profile tests with
 explicit diagnostics.
 
-Review lock, 2026-06-19: the current design intentionally chooses one
+Review lock, 2026-06-20: the current design intentionally chooses one
 positive spelling per privacy-critical concept. `PERSISTENT-HASH` is a
 COBOL-85 intrinsic `FUNCTION`, not a `CALL`; a hash preimage is byte
 storage (`PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N`),
@@ -55,6 +55,29 @@ PERSISTENT-HASH(...)` and `CALL "PERSISTENT-HASH"` are not two spellings
 for one operation; byte-vector declarations and field-scalar declarations
 are not interchangeable storage optimizations; and a 100-byte caller
 value for `PIC X(64)` is not a 64-byte value plus warning metadata.
+
+The type decision is PIC-first, not backend-first. The front end keeps a
+canonical triple for every storage declaration: `(PIC shape, USAGE
+interpretation, semantic domain)`. Syntax sugar is allowed only when it
+fills in that triple without changing the domain:
+
+| Source spelling | Canonical PIC / USAGE | Domain | v1 note |
+| --- | --- | --- | --- |
+| `PIC X(N)` | `PIC X(N)` | ordinary fixed byte/text field | Legal, but not enough to mark a cryptographic byte vector. |
+| `PIC X(N) USAGE IS OCTET-VECTOR` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector | Use for hash preimages, digests, public keys, and Compact `Bytes<N>`. |
+| `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector | Convenience sugar only; never `PIC 9(78)`. |
+| `PIC 9(78) USAGE IS COMPUTATIONAL-X` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element | Use for backend field arithmetic values. |
+| `ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element | Convenience sugar for the scalar row. |
+| `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element | Accepted usage alias on the exact field-sized numeric PIC. |
+
+The bulletin-board `SECRET-KEY` is a byte-vector hash preimage, so its
+positive v1 declaration is the byte-vector row, not the scalar row. A
+future source program may convert bytes to a field element only through
+an explicit conversion intrinsic with visible range checks; declaration
+sugar must not perform that conversion implicitly. The mixed spelling
+`OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` remains a diagnostic
+because it asks for byte transport and scalar arithmetic in the same
+declaration.
 
 For the exact review questions that prompted this pass, v1 answers are:
 
