@@ -612,7 +612,37 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct draft records typed target value"
     {|"targetValue": {|} direct_draft;
   assert_contains "direct draft records typed read"
-    {|"compactName": "domain_separator"|} direct_draft
+    {|"compactName": "domain_separator"|} direct_draft;
+  assert_contains "direct draft records wire table" {|"wireTable": [|}
+    direct_draft;
+  assert_contains "direct draft records first value wire"
+    {|"wireId": "wire-0001"|} direct_draft;
+  assert_contains "direct draft records public-input wire source"
+    {|"valueName": "passing_secret"|} direct_draft;
+  assert_contains "direct draft records expression wire kind"
+    {|"sourceKind": "expression"|} direct_draft;
+  assert_contains "direct draft records hash expression wire"
+    {|"expressionId": "expr-0001"|} direct_draft;
+  assert_contains "direct draft records assign expression input wire"
+    {|"expressionInputWireIds": [ "wire-0004" ]|} direct_draft;
+  assert_contains "direct draft records assign value input wires"
+    {|"valueInputWireIds": [ "wire-0002", "wire-0001" ]|}
+    direct_draft;
+  assert_contains "direct draft records assign output wire"
+    {|"valueOutputWireIds": [ "wire-0003" ]|} direct_draft;
+  assert_contains "direct draft records aggregate assign inputs"
+    {|"inputWireIds": [ "wire-0004", "wire-0002", "wire-0001" ]|}
+    direct_draft;
+  assert_contains "direct draft records aggregate assign output"
+    {|"outputWireIds": [ "wire-0003" ]|} direct_draft;
+  assert_contains "direct draft records return expression input wire"
+    {|"expressionInputWireIds": [ "wire-0007" ]|} direct_draft;
+  assert_contains "direct draft records aggregate return inputs"
+    {|"inputWireIds": [ "wire-0007", "wire-0003" ]|} direct_draft;
+  assert_contains "direct draft records empty return outputs"
+    {|"outputWireIds": []|} direct_draft;
+  assert_not_contains "direct draft resolves all wire refs" "wire-unknown:"
+    direct_draft
 
 let test_midnight_direct_plan_structures_binary_nodes _ =
   let source =

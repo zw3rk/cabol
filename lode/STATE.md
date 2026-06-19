@@ -650,8 +650,11 @@ draft-only instruction artifact derived from the direct plan for eligible
 pure circuits. It records `draftOnly: true`, `rawZkirEmitted: false`,
 the source plan name, `instructionOrder`, normalized draft opcodes such
 as `draft.assign-expression` and `draft.return-expression`, source
-operation IDs, expression-read IDs, and typed value reads/writes. This
-is an emitter-shaped comparison artifact, not official Midnight ZKIR.
+operation IDs, expression-read IDs, typed value reads/writes, a
+deterministic `wireTable`, per-instruction expression/value input wire
+IDs, per-instruction value output wire IDs, and aggregate input/output
+wire IDs. This is an emitter-shaped comparison artifact, not official
+Midnight ZKIR.
 
 
 ## Feature Status Legend

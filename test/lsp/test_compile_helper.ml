@@ -219,7 +219,28 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct draft exposes assign opcode"
       (contains direct_zkir_draft {|"opcode": "draft.assign-expression"|});
     assert_bool "direct draft exposes return opcode"
-      (contains direct_zkir_draft {|"opcode": "draft.return-expression"|})
+      (contains direct_zkir_draft {|"opcode": "draft.return-expression"|});
+    assert_bool "direct draft exposes wire table"
+      (contains direct_zkir_draft {|"wireTable": [|});
+    assert_bool "direct draft exposes value wire"
+      (contains direct_zkir_draft {|"wireId": "wire-0001"|});
+    assert_bool "direct draft exposes expression wire"
+      (contains direct_zkir_draft {|"sourceKind": "expression"|});
+    assert_bool "direct draft exposes assign expression input wire"
+      (contains direct_zkir_draft
+         {|"expressionInputWireIds": [ "wire-0004" ]|});
+    assert_bool "direct draft exposes assign value input wires"
+      (contains direct_zkir_draft
+         {|"valueInputWireIds": [ "wire-0002", "wire-0001" ]|});
+    assert_bool "direct draft exposes assign output wire"
+      (contains direct_zkir_draft {|"valueOutputWireIds": [ "wire-0003" ]|});
+    assert_bool "direct draft exposes aggregate assign input wires"
+      (contains direct_zkir_draft
+         {|"inputWireIds": [ "wire-0004", "wire-0002", "wire-0001" ]|});
+    assert_bool "direct draft exposes aggregate assign output wire"
+      (contains direct_zkir_draft {|"outputWireIds": [ "wire-0003" ]|});
+    assert_bool "direct draft resolves all wire refs"
+      (not (contains direct_zkir_draft "wire-unknown:"))
   | Error _ -> assert_failure "expected pure Midnight preview Ok"
 
 let cardano_rejected_by_midnight_preview _ =

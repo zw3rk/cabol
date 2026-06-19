@@ -1576,7 +1576,13 @@ stable `instructionOrder` plus normalized instructions such as
 `draft.return-unit`, and `draft.branch`. Each instruction keeps the
 source operation ID, expression-read IDs, typed value reads/writes, and
 operation-specific fields such as assignment target values, return type,
-or branch child operation IDs. This is the first direct-emitter-shaped
+or branch child operation IDs. The draft also allocates a deterministic
+per-circuit `wireTable`: value wires are assigned first in value-table
+order, expression wires follow in expression-table order, and each
+instruction records `expressionInputWireIds`, `valueInputWireIds`,
+`valueOutputWireIds`, aggregate `inputWireIds`, and aggregate
+`outputWireIds`. Those wire IDs are still CABOL draft IDs, not official
+Midnight wire encodings. This is the first direct-emitter-shaped
 artifact CABOL writes, but it remains a JSON draft for comparison,
 property replay, and raw-emitter development; downstream tools must not
 treat it as official Midnight ZKIR or submit it in place of

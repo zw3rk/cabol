@@ -540,6 +540,8 @@ Every failing property should print enough information to reproduce it:
   arithmetic/comparison `binary-op` nodes, the
   `contract.direct-zkir-draft.json` draft-only instruction stream with
   `instructionOrder`, normalized draft opcodes, typed value reads/writes,
+  deterministic `wireTable` entries, per-instruction expression/value
+  input wire IDs, value output wire IDs, aggregate input/output wire IDs,
   and generated `zkir/` and `keys/` file lists.
 
 Environment controls:
