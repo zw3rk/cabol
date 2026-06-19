@@ -136,6 +136,7 @@ let expression_kind expr =
 let opcode_for_expression_kind = function
   | "reference" -> "draft.expr.reference"
   | "persistent-hash" -> "draft.expr.persistent-hash"
+  | "bytes-concat" -> "draft.expr.bytes-concat"
   | "binary-op" -> "draft.expr.binary-op"
   | "boolean-literal" -> "draft.expr.boolean-literal"
   | "bytes-literal" -> "draft.expr.bytes-literal"
@@ -267,6 +268,13 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
             (node_json "argumentExpressionIds")
         @ [
             ( "argumentExpressionInputWireIds",
+              string_list_json child_expression_input_wires );
+          ]
+    | "bytes-concat" ->
+        opt_json_field "componentExpressionIds"
+          (node_json "componentExpressionIds")
+        @ [
+            ( "componentExpressionInputWireIds",
               string_list_json child_expression_input_wires );
           ]
     | "binary-op" ->

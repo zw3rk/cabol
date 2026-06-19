@@ -875,6 +875,70 @@ END CONTRACT PURE-PAD-DIRECT-PLAN.
   assert_contains "direct draft records pad literal width"
     {|"literalWidth": 2|} direct_draft
 
+let test_midnight_direct_plan_structures_bytes_concat _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-CONCAT-DIRECT-PLAN.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01  PART-A PIC X(2) VALUE "AB".
+01  PART-B PIC X(3) VALUE "CDE".
+01  JOINED PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT JOIN-VALUES.
+    STRING PART-A DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT PURE-CONCAT-DIRECT-PLAN.
+|}
+  in
+  let program =
+    parse_source ~filename:"pure_concat_direct_plan.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "direct plan records eligible concat circuit"
+    {|"eligibleCircuits": [ "join_values" ]|} direct_plan;
+  assert_contains "direct plan exposes bytes concat node"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "direct plan exposes bytes concat support"
+    {|"emitterKind": "bytes-concat"|} direct_plan;
+  assert_contains "direct plan records concat compact text"
+    {|"compact": "Bytes[...pad(2, \"AB\"), ...pad(3, \"CDE\")]"|}
+    direct_plan;
+  assert_contains "direct plan records concat result type"
+    {|"resultType": "Bytes<5>"|} direct_plan;
+  assert_contains "direct plan records concat first padded component"
+    {|"compact": "pad(2, \"AB\")"|} direct_plan;
+  assert_contains "direct plan records concat second padded component"
+    {|"compact": "pad(3, \"CDE\")"|} direct_plan;
+  assert_contains "direct plan records concat component ids"
+    {|"componentExpressionIds": [|} direct_plan;
+  assert_contains "direct plan records concat component expressions"
+    {|"components": [|} direct_plan;
+  assert_contains "direct plan reports concat expressions supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_not_contains "direct plan does not fall back for concat"
+    "compact-expression-fallback" direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "direct draft records bytes concat opcode"
+    {|"opcode": "draft.expr.bytes-concat"|} direct_draft;
+  assert_contains "direct draft records concat component ids"
+    {|"componentExpressionIds": [|} direct_draft;
+  assert_contains "direct draft records concat component input wires"
+    {|"componentExpressionInputWireIds": [|} direct_draft
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -13007,6 +13071,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_binary_nodes;
          "direct zkir plan structures pad byte literals"
          >:: test_midnight_direct_plan_structures_pad_byte_literals;
+         "direct zkir plan structures bytes concat"
+         >:: test_midnight_direct_plan_structures_bytes_concat;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

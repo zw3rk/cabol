@@ -25,7 +25,7 @@ this section wins.
 | byte-vector secret key | A hash preimage is byte transport data: `PIC X(32) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH 32`. Bare `PIC X(32)` is ordinary fixed-width byte/text storage. `PIC 9(78) USAGE IS COMPUTATIONAL-X` is scalar-field storage and is not the bulletin-board secret-key type unless an explicit bytes-to-field conversion exists in source. |
 | type sugar | `OCTET-VECTOR LENGTH N` desugars to `PIC X(N) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `USAGE IS ZK-FIELD-ELEMENT` is accepted only as a scalar-field usage alias on explicit `PIC 9(78)`. These forms are not interchangeable, and `OCTET-ECTOR` is a typo with a diagnostic suggestion, not a compatibility spelling. The canonical compiler type is the pair `(PIC shape, USAGE interpretation)`, not a backend-looking scalar bucket. |
 | disclosure write | Use `MOVE source TO ledger-target WITH DISCLOSURE` as the house style. `DISCLOSE source TO ledger-target` is an accepted alias for the same checked disclosure move. `DISCLOSE ledger-target FROM source` is rejected; the compiler must not guess or swap operands at a privacy boundary. |
-| overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. It is not silently truncated, not converted into `REJECT-TRANSACTION`, not catchable by contract code, and not submitted as an on-chain transaction. |
+| overwide fixed-width input | A 100-byte value supplied for `PIC X(64)` is a local ZK circuit-input/circuit-generation error, normally `MIDNIGHT-SIZE-001`. The adapter validates the supplied value as-is; it is not silently truncated, not converted into `REJECT-TRANSACTION`, not catchable by contract code, and not submitted as an on-chain transaction. |
 
 The point of the stricter rule is semantic, not aesthetic: truncating or
 coercing a boundary value would make the generated proof attest to a
@@ -1042,8 +1042,9 @@ is intentionally not preserved at a blockchain or ZK circuit boundary.
 - overwide witness values fail local proof setup;
 - `OCTET-VECTOR LENGTH N` requires exact length unless an explicit
   padding or truncation intrinsic is used;
-- shorter `PIC X(N)` values may be padded only where the type defines
-  that behavior;
+- shorter `PIC X(N)` values are accepted only where the lowered ABI
+  defines the field as max-width or the source uses an explicit padding
+  operation. The adapter must not invent padding for exact-width values;
 - `MOVE source TO fixed-width-target`, including `MOVE ... WITH
   DISCLOSURE`, emits a size/range check before assignment rather than
   compiling to a truncating move.
@@ -1088,7 +1089,7 @@ Example:
 privacy_bulletin_board.cabol:42:16:
   error [MIDNIGHT-SIZE-001]:
   PASSING-MESSAGE is PIC X(64), but caller supplied 100 bytes.
-  MIDNIGHT-ZKIR-V1 does not silently truncate fixed-width values.
+  MIDNIGHT-ZKIR-V1 does not silently truncate or pad fixed-width values before proof construction.
 ```
 
 Classic COBOL truncation is not appropriate for a ZK circuit boundary:
@@ -1587,9 +1588,9 @@ branch relationships are represented by operation ID lists, while the
 nested `operations` tree remains available for human-readable
 inspection. The first structured expression node set covers
 references, boolean / unsigned integer / byte literals, fixed-width
-`pad(N, "...")` byte literals, and `persistent-hash` nodes with explicit
-result type, type arguments, argument expression IDs, argument
-expressions, and dependencies. The
+`pad(N, "...")` byte literals, typed `Bytes[...]` concatenations, and
+`persistent-hash` nodes with explicit result type, type arguments,
+argument expression IDs, argument expressions, and dependencies. The
 direct plan also structures top-level Compact infix expressions emitted
 by CABOL as `binary-op` nodes for arithmetic, comparison, and boolean
 operators, with raw operator text, normalized operator kind, result
@@ -1611,8 +1612,8 @@ same eligible pure circuits. It records
 eligible/skipped circuit lists, and for each draft-ready circuit a
 topological `expressionEvaluationOrder`, `expressionInstructionOrder`,
 and normalized expression instructions for references, literals,
-fixed-width padded byte literals, binary operators, and
-`persistent-hash` expressions. Expression
+fixed-width padded byte literals, typed byte concatenations, binary
+operators, and `persistent-hash` expressions. Expression
 instructions record child expression input wires, transitive value
 dependency wires, and output expression wires so a later raw emitter
 does not need to infer expression data flow from Compact text. The same

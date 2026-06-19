@@ -456,8 +456,9 @@ generic lowerer or `PERFORM` body diagnostic.
 Fixed-width handling treats overwide inputs as local
 compile/input/proof-setup errors, not classic COBOL truncation and not
 on-chain verifier rejections; an overwide `PIC X(64)` entry-point
-argument must fail before proof construction, not enter contract logic
-as a truncated value or a contract-level `REJECT-TRANSACTION`.
+argument must fail before proof construction with the supplied value
+validated as-is, not enter contract logic as a truncated value or a
+contract-level `REJECT-TRANSACTION`.
 `FUNCTION PERSISTENT-HASH(...)` is an ordinary COBOL-85-style
 intrinsic expression in contracts and property expectations; the
 string-named `CALL "PERSISTENT-HASH"` sketch form remains a negative
@@ -654,10 +655,11 @@ dependencies, a per-circuit expression order, a
 complete expression table with stable expression IDs and explicit
 child-expression IDs, structured expression nodes for references,
 literals, fixed-width `pad(N, "...")` byte literals, and
-`persistent-hash`, top-level `binary-op` nodes for arithmetic,
-comparison, and boolean operators emitted by CABOL, node-specific
-argument / left / right expression IDs, and skipped ineligible circuits.
-The plan sets `rawZkirEmitted: false`; direct
+typed `Bytes[...]` concatenations, `persistent-hash`, top-level
+`binary-op` nodes for arithmetic, comparison, and boolean operators
+emitted by CABOL, node-specific argument / component / left / right
+expression IDs, and skipped ineligible circuits. The plan sets
+`rawZkirEmitted: false`; direct
 raw-ZKIR emission remains deferred behind Compact-generated reference
 artifacts. CABOL also writes `contract.direct-zkir-draft.json`, a
 draft-only instruction artifact derived from the direct plan for eligible
@@ -665,7 +667,7 @@ pure circuits. It records `draftOnly: true`, `rawZkirEmitted: false`,
 the source plan name, topological `expressionEvaluationOrder`,
 `expressionInstructionOrder`, normalized expression instructions for
 references/literals/fixed-width padded byte literals/binary
-ops/`persistent-hash`, operation
+ops/typed byte concatenations/`persistent-hash`, operation
 `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a

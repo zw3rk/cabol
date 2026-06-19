@@ -1134,7 +1134,8 @@ For generated properties:
 - a compile-time literal wider than its declared field is a compile
   error;
 - a positive-profile generated runtime input must fit its declared
-  field exactly or by the field's explicit padding rule;
+  field exactly, or fit the field's declared max-width/padding policy
+  when that policy is explicit in the lowered ABI;
 - an invalid-profile generated runtime input may deliberately be wider
   than its declared entry-point field, but it must be preserved as an
   overwide value and classified as a local ZK
@@ -1145,8 +1146,9 @@ For generated properties:
   error before proof construction;
 - `OCTET-VECTOR LENGTH N` requires exact length unless an explicit
   padding or truncation intrinsic is used;
-- `PIC X(N)` may define padding for shorter values, but never silent
-  truncation for longer values;
+- `PIC X(N)` may accept shorter values only where the lowered ABI or an
+  explicit source operation defines that behavior, but it never silently
+  truncates longer values;
 - `Uint<N>` boundary values are generated as non-negative integers;
   negative integers are invalid-profile local input errors;
 - `Field` boundary values, including lowered `ZK-FIELD-ELEMENT` and
@@ -1173,7 +1175,7 @@ Example diagnostic:
 privacy_bulletin_board.cabol:42:16:
   error [MIDNIGHT-SIZE-001]:
   PASSING-MESSAGE is PIC X(64), but caller supplied 100 bytes.
-  MIDNIGHT-ZKIR-V1 does not silently truncate fixed-width values.
+  MIDNIGHT-ZKIR-V1 does not silently truncate or pad fixed-width values before proof construction.
 ```
 
 In property terms, a 100-byte value passed to a `PIC X(64)` entry-point
