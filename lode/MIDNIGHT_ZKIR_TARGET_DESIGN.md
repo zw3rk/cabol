@@ -976,7 +976,8 @@ Required IR concepts:
   group leaf assignments or active-guarded disclosed ledger group leaf
   writes, supporting active-guarded disclosed ledger `ADD` /
   `SUBTRACT` updates, including `MAP-OF ... TO INTEGER`
-  read-modify-write inserts, deterministic Data-destructuring
+  read-modify-write inserts and materialized local `OCCURS` source
+  reads, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width `STRING ... DELIMITED BY SIZE`
   local byte assignments with current local fallback values, fixed-byte
@@ -985,8 +986,9 @@ Required IR concepts:
   assignments with current local fallback values and matching
   search/replacement widths, local `MOVE`, `ADD`, `SUBTRACT`, and
   `COMPUTE` reads from materialized local `OCCURS` tables through
-  active-guarded finite index selection, and active-guarded
-  `REJECT-TRANSACTION` statements,
+  active-guarded finite index selection, guarded ledger disclosure
+  source reads from materialized local `OCCURS` tables, and
+  active-guarded `REJECT-TRANSACTION` statements,
   plus active-guarded public `DISPLAY`, including materialized local
   `OCCURS` reads with active-guarded finite index selection, supporting
   public runtime `IF`, ordinary `EVALUATE`, and
@@ -1005,17 +1007,20 @@ Required IR concepts:
   lowered as active-guarded `map.insert(...)` statements, local or
   disclosed-ledger `MOVE CORRESPONDING` group leaf expansion,
   disclosed ledger `ADD` / `SUBTRACT` updates, including
-  `MAP-OF ... TO INTEGER` read-modify-write inserts, deterministic
+  `MAP-OF ... TO INTEGER` read-modify-write inserts and materialized
+  local `OCCURS` source reads, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
   local fallback values, fixed-byte `INSPECT TALLYING` local counter
   assignments with current local fallback values, fixed-byte
   `INSPECT REPLACING` local byte assignments with current local fallback
-  values and matching search/replacement widths, or
+  values and matching search/replacement widths,
   local `MOVE`, `ADD`, `SUBTRACT`, and `COMPUTE` reads from
   materialized local `OCCURS` tables through active-guarded finite index
-  selection, or `REJECT-TRANSACTION` statements, plus active-guarded public
+  selection, guarded ledger disclosure source reads from materialized
+  local `OCCURS` tables, or `REJECT-TRANSACTION` statements, plus
+  active-guarded public
   `DISPLAY`, including materialized local `OCCURS` reads with
   active-guarded finite index selection, and public runtime `IF`,
   ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
@@ -1419,15 +1424,16 @@ Backend tests:
   `FROM` / `BY` once before the loop, emit a local `PERFORM-ZERO-STEP`
   rejection for runtime `BY = 0`, lower supported local integer body
   effects, ledger `MOVE ... WITH DISCLOSURE` writes, and disclosed
-  ledger `ADD` / `SUBTRACT` updates through active guards, lower
+  ledger `ADD` / `SUBTRACT` updates through active guards, including
+  materialized local `OCCURS` source reads, lower
   deterministic Data-destructuring `CALL "data-constr-*"` assignments
   with `RETURNING` targets and literal field indexes through active
   guards, lower exact-width `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
-  lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE` and public
-  `DISPLAY` reads from materialized local `OCCURS` tables through
-  active-guarded finite index selection,
+  lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE`, disclosed
+  ledger source operands, and public `DISPLAY` reads from materialized
+  local `OCCURS` tables through active-guarded finite index selection,
   lower
   fixed-byte `INSPECT TALLYING` local counter assignments through active
   guards, lower fixed-byte `INSPECT REPLACING` local byte assignments
@@ -1446,15 +1452,16 @@ Backend tests:
 - bounded dynamic integer `PERFORM UNTIL` loops accept public runtime
   conditions, lower local integer body effects and ledger
   `MOVE ... WITH DISCLOSURE` writes plus disclosed ledger `ADD` /
-  `SUBTRACT` updates through active guards, lower deterministic
+  `SUBTRACT` updates through active guards, including materialized local
+  `OCCURS` source reads, lower deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes through active guards,
   lower exact-width `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
-  lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE` and public
-  `DISPLAY` reads from materialized local `OCCURS` tables through
-  active-guarded finite index selection,
+  lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE`, disclosed
+  ledger source operands, and public `DISPLAY` reads from materialized
+  local `OCCURS` tables through active-guarded finite index selection,
   lower
   fixed-byte `INSPECT TALLYING` local counter assignments through active
   guards, lower fixed-byte `INSPECT REPLACING` local byte assignments

@@ -203,7 +203,8 @@ The first generated subset should be deliberately small:
   fields or `MAP-OF` entries, local or disclosed-ledger
   `MOVE CORRESPONDING` group leaf copies, disclosed ledger `ADD` /
   `SUBTRACT` updates including `MAP-OF ... TO INTEGER`
-  read-modify-write inserts, deterministic Data-destructuring
+  read-modify-write inserts and materialized local `OCCURS` source
+  reads, deterministic Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
@@ -226,9 +227,10 @@ The first generated subset should be deliberately small:
   a current local fallback value and whose search/replacement widths
   match, local `MOVE`, `ADD`, `SUBTRACT`, and `COMPUTE` reads from
   materialized local `OCCURS` tables with active-guarded finite index
-  selection, or `REJECT-TRANSACTION` statements lowered behind active
-  guards, plus other public `DISPLAY` including materialized local
-  `OCCURS` reads,
+  selection, guarded ledger disclosure source reads from materialized
+  local `OCCURS` tables, or `REJECT-TRANSACTION` statements lowered
+  behind active guards, plus other public `DISPLAY` including
+  materialized local `OCCURS` reads,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
@@ -241,7 +243,8 @@ The first generated subset should be deliberately small:
   `MOVE ... WITH DISCLOSURE` writes to ordinary fields or `MAP-OF`
   entries, local or disclosed-ledger `MOVE CORRESPONDING` group leaf
   copies, disclosed ledger `ADD` / `SUBTRACT` updates including
-  `MAP-OF ... TO INTEGER` read-modify-write inserts, deterministic
+  `MAP-OF ... TO INTEGER` read-modify-write inserts and materialized
+  local `OCCURS` source reads, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments whose target has
@@ -264,9 +267,10 @@ The first generated subset should be deliberately small:
   a current local fallback value and whose search/replacement widths
   match, local `MOVE`, `ADD`, `SUBTRACT`, and `COMPUTE` reads from
   materialized local `OCCURS` tables with active-guarded finite index
-  selection, or `REJECT-TRANSACTION` statements lowered behind active
-  guards, plus other public `DISPLAY` including materialized local
-  `OCCURS` reads,
+  selection, guarded ledger disclosure source reads from materialized
+  local `OCCURS` tables, or `REJECT-TRANSACTION` statements lowered
+  behind active guards, plus other public `DISPLAY` including
+  materialized local `OCCURS` reads,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
@@ -499,8 +503,8 @@ Invalid generators should deliberately produce:
   local `SET condition-name TO TRUE` assignments, local or
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
   `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`,
-  `ADD`, `SUBTRACT`, and `COMPUTE` reads from materialized local
-  `OCCURS` tables, deterministic
+  `ADD`, `SUBTRACT`, and `COMPUTE` reads plus guarded ledger disclosure
+  source reads from materialized local `OCCURS` tables, deterministic
   Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
@@ -519,8 +523,8 @@ Invalid generators should deliberately produce:
   valid local `SET condition-name TO TRUE` assignments, local or
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
   `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`,
-  `ADD`, `SUBTRACT`, and `COMPUTE` reads from materialized local
-  `OCCURS` tables, deterministic
+  `ADD`, `SUBTRACT`, and `COMPUTE` reads plus guarded ledger disclosure
+  source reads from materialized local `OCCURS` tables, deterministic
   Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
@@ -549,7 +553,8 @@ Invalid generators should deliberately produce:
   public runtime, or captured local snapshot materialized values, and
   dynamic table-value array predicates/source reads/conditions when the
   table cannot be represented as a finite materialized value set;
-- bounded dynamic-loop `MOVE`, `ADD`, `SUBTRACT`, `COMPUTE`, or
+- bounded dynamic-loop `MOVE`, `ADD`, `SUBTRACT`, `COMPUTE`,
+  `MOVE ... WITH DISCLOSURE`, disclosed `ADD` / `SUBTRACT`, or
   `DISPLAY` reads from `OCCURS` tables whose occurrence values cannot be
   represented as a finite materialized value set;
 - malformed direct Data-destructuring calls under `MIDNIGHT-ZKIR-V1`,

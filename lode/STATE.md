@@ -167,15 +167,19 @@ Guarded `MOVE ... WITH DISCLOSURE` writes to `LEDGER-STORAGE` and
 active-guarded `REJECT-TRANSACTION` statements may also appear in those
 bodies; the lowerer emits public active-guarded ledger assignments for
 ordinary fields and active-guarded `map.insert(disclose(KEY),
-disclose(value))` operations for ledger `MAP-OF` entry targets.
+disclose(value))` operations for ledger `MAP-OF` entry targets, with
+source operands allowed to use the same active-aware finite
+materialized `OCCURS` read model.
 `MOVE CORRESPONDING` in bounded dynamic bodies expands matching group
 leaf fields into active-guarded local assignments, and
 `MOVE CORRESPONDING source TO ledger-target WITH DISCLOSURE` expands
 matching ledger leaf fields into active-guarded disclosed writes.
 Disclosed `ADD` / `SUBTRACT` ledger updates in bounded dynamic loops
 lower through the same active guard, including map read-modify-write
-inserts for `MAP-OF ... TO INTEGER`, without feeding the ledger target
-back into static loop analysis. Public runtime `IF`, ordinary `EVALUATE`, and
+inserts for `MAP-OF ... TO INTEGER`; their source operands may also read
+from materialized local `OCCURS` tables without emitting raw Compact
+array access. The ledger target is not fed back into static loop
+analysis. Public runtime `IF`, ordinary `EVALUATE`, and
 `EVALUATE MATCHING` branches may guard those same supported body
 effects and may contain `EXIT PERFORM`; branch conditions are
 snapshotted before branch assignments so following statements and later
@@ -437,7 +441,8 @@ outside the supported set, static non-termination, or
 private/unsupported runtime-controlled exit branches. The supported
 bounded dynamic body set is public runtime `IF`, ordinary `EVALUATE`, or
 `EVALUATE MATCHING` branches containing guarded ledger disclosure,
-disclosed ledger arithmetic updates, local integer updates, valid local
+disclosed ledger arithmetic updates, including materialized local
+`OCCURS` source reads, local integer updates, valid local
 `SET condition-name TO TRUE` assignments, `MOVE CORRESPONDING` local or
 disclosed-ledger group expansion, public `DISPLAY` including
 materialized local `OCCURS` reads, local `MOVE` / `ADD` /

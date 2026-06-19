@@ -2475,205 +2475,6 @@ let dynamic_loop_zero_step_check loc step =
       };
   ]
 
-let lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations loc
-    active source target =
-  let target_decl = decl_of_operand declarations target in
-  let target_storage_diags =
-    match target_decl with
-    | Some decl when decl.storage = Ledger -> []
-    | Some decl ->
-        [
-          loop_diagnostic loc
-            (Printf.sprintf
-               "MOVE ... WITH DISCLOSURE in a bounded dynamic loop may only write to LEDGER-STORAGE, but %s is %s storage"
-               decl.source_name (storage_to_string decl.storage));
-        ]
-    | None ->
-        [
-          loop_diagnostic loc
-            "MOVE ... WITH DISCLOSURE target is not a declared LEDGER-STORAGE item";
-        ]
-  in
-  let source_expr = expression_of_operand declarations source in
-  let diagnostics =
-    target_storage_diags
-    @ validate_operand_intrinsics loc source
-    @ validate_assignment_source declarations loc target_decl source
-    @ map_assignment_diagnostics declarations loc target source
-    @ disclosure_diagnostics loc target_decl true
-  in
-  let guarded_then then_body =
-    [
-      If
-        {
-          condition = active;
-          then_body;
-          else_body = [];
-          loc;
-        };
-    ]
-  in
-  let lower_plain_assignment () =
-    if diagnostics <> [] then ([], diagnostics)
-    else (
-      mark_dynamic_disclosure_assignment env target_decl;
-      ( guarded_then
-          [
-            Assign
-              {
-                target = expression_of_operand declarations target;
-                source = source_expr;
-                disclosure = true;
-                loc;
-              };
-          ],
-        [] ))
-  in
-  match target with
-  | OpArrayAccess (map_name, [ key ]) -> (
-      match find_decl declarations map_name with
-      | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } ->
-          if diagnostics <> [] then ([], diagnostics)
-          else (
-            mark_dynamic_disclosure_assignment env target_decl;
-            ( guarded_then
-                [
-                  MapInsert
-                    {
-                      map_name = compact_name;
-                      key =
-                        expression_of_operand_with_type declarations
-                          (compact_type_of_map_type map_decl.key_type)
-                          key;
-                      value =
-                        expression_of_operand_with_type declarations
-                          (compact_type_of_map_type map_decl.value_type)
-                          source;
-                      disclosure = true;
-                      loc;
-                    };
-                ],
-              [] ))
-      | _ -> lower_plain_assignment ())
-  | _ -> lower_plain_assignment ()
-
-let lower_dynamic_loop_arithmetic_disclosure env declarations loc active operator
-    (source_operand : operand node) target =
-  let target_decl = decl_of_operand declarations target in
-  let target_expr = expression_of_operand declarations target in
-  let source_expr = expression_of_operand declarations source_operand.node in
-  let target_kind = kind_of_operand declarations target in
-  let source_kind = kind_of_operand declarations source_operand.node in
-  let result_kind = arithmetic_result_kind target_kind source_kind in
-  let assignment_source =
-    expression
-      (Printf.sprintf "%s %s %s" target_expr.source operator source_expr.source)
-      (Printf.sprintf "(%s %s %s)" target_expr.compact operator
-         source_expr.compact)
-  in
-  let diagnostics =
-    validate_operand_intrinsics source_operand.loc source_operand.node
-    @ validate_operand_maps declarations source_operand.loc source_operand.node
-    @ validate_operand_maps declarations loc target
-    @ map_arithmetic_target_diagnostics declarations loc true target
-    @ validate_arithmetic_operand_kind loc target_kind
-    @ validate_arithmetic_operand_kind loc source_kind
-    @ validate_assignment_kind loc target_decl result_kind
-    @ disclosure_diagnostics loc target_decl true
-  in
-  let guarded_then then_body =
-    [
-      If
-        {
-          condition = active;
-          then_body;
-          else_body = [];
-          loc;
-        };
-    ]
-  in
-  let lower_plain_assignment () =
-    if diagnostics <> [] then ([], diagnostics)
-    else (
-      mark_dynamic_disclosure_assignment env target_decl;
-      ( guarded_then
-          [
-            Assign
-              {
-                target = target_expr;
-                source = assignment_source;
-                disclosure = true;
-                loc;
-              };
-          ],
-        [] ))
-  in
-  match target with
-  | OpArrayAccess (map_name, [ key ]) -> (
-      match find_decl declarations map_name with
-      | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } ->
-          if diagnostics <> [] then ([], diagnostics)
-          else (
-            mark_dynamic_disclosure_assignment env target_decl;
-            ( guarded_then
-                [
-                  MapInsert
-                    {
-                      map_name = compact_name;
-                      key =
-                        expression_of_operand_with_type declarations
-                          (compact_type_of_map_type map_decl.key_type)
-                          key;
-                      value = assignment_source;
-                      disclosure = true;
-                      loc;
-                    };
-                ],
-              [] ))
-      | _ -> lower_plain_assignment ())
-  | _ -> lower_plain_assignment ()
-
-let lower_dynamic_loop_move_corresponding loop_diagnostic env declarations loc
-    active src_record dest_record disclosure =
-  let src_fields = declarations_under_group declarations src_record in
-  let dest_fields = declarations_under_group declarations dest_record in
-  let group_diags =
-    (if src_fields = [] then [ move_corresponding_group_diagnostic loc src_record ]
-     else [])
-    @
-    if dest_fields = [] then [ move_corresponding_group_diagnostic loc dest_record ]
-    else []
-  in
-  let dest_by_name =
-    dest_fields
-    |> List.map (fun (d : declaration) -> (normalized_name d.source_name, d))
-  in
-  let matching_pairs =
-    src_fields
-    |> List.filter_map (fun (src : declaration) ->
-         dest_by_name
-         |> List.find_opt (fun (name, _dest) ->
-              String.equal name (normalized_name src.source_name))
-         |> Option.map (fun (_name, dest) -> (src, dest)))
-  in
-  let lower_pair (src, dest) =
-    let source = operand_of_declaration src in
-    let target = operand_of_declaration dest in
-    if disclosure then
-      lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
-        loc active source target
-    else
-      match disclosure_diagnostics loc (Some dest) false with
-      | [] ->
-          dynamic_loop_conditional_assign loop_diagnostic env declarations loc
-            active target (expression_of_operand declarations source)
-      | diags -> ([], diags)
-  in
-  let stmts, diags =
-    matching_pairs |> List.map lower_pair |> List.split
-  in
-  (List.concat stmts, group_diags @ List.concat diags)
-
 let lower_dynamic_loop_set_condition loop_diagnostic env declarations conditions
     loc active condition_name bool_val =
   let source, target =
@@ -3077,6 +2878,215 @@ let lower_dynamic_loop_compute_statement loop_diagnostic env declarations loc
     let assign_stmts, assign_diags = List.split assign_results in
     ( source_read.dynamic_operand_guards @ List.concat assign_stmts,
       List.concat assign_diags ))
+
+let dynamic_loop_guarded_then loc active then_body =
+  [
+    If
+      {
+        condition = active;
+        then_body;
+        else_body = [];
+        loc;
+      };
+  ]
+
+let dynamic_loop_map_value_expression declarations source_read
+    (map_decl : map_decl) source =
+  match source_read.dynamic_operand_guards with
+  | [] ->
+      expression_of_operand_with_type declarations
+        (compact_type_of_map_type map_decl.value_type)
+        source
+  | _ -> source_read.dynamic_operand_expr
+
+let lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations loc
+    active source target =
+  let source_read =
+    dynamic_loop_guarded_operand_expression env declarations loc active source
+  in
+  let target_decl = decl_of_operand declarations target in
+  let target_storage_diags =
+    match target_decl with
+    | Some decl when decl.storage = Ledger -> []
+    | Some decl ->
+        [
+          loop_diagnostic loc
+            (Printf.sprintf
+               "MOVE ... WITH DISCLOSURE in a bounded dynamic loop may only write to LEDGER-STORAGE, but %s is %s storage"
+               decl.source_name (storage_to_string decl.storage));
+        ]
+    | None ->
+        [
+          loop_diagnostic loc
+            "MOVE ... WITH DISCLOSURE target is not a declared LEDGER-STORAGE item";
+        ]
+  in
+  let diagnostics =
+    target_storage_diags
+    @ validate_operand_intrinsics loc source
+    @ validate_operand_maps declarations loc source
+    @ source_read.dynamic_operand_diags
+    @ validate_assignment_source declarations loc target_decl source
+    @ map_assignment_diagnostics declarations loc target source
+    @ disclosure_diagnostics loc target_decl true
+  in
+  let lower_plain_assignment () =
+    if diagnostics <> [] then ([], diagnostics)
+    else (
+      mark_dynamic_disclosure_assignment env target_decl;
+      ( source_read.dynamic_operand_guards
+        @ dynamic_loop_guarded_then loc active
+            [
+              Assign
+                {
+                  target = expression_of_operand declarations target;
+                  source = source_read.dynamic_operand_expr;
+                  disclosure = true;
+                  loc;
+                };
+            ],
+        [] ))
+  in
+  match target with
+  | OpArrayAccess (map_name, [ key ]) -> (
+      match find_decl declarations map_name with
+      | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } ->
+          if diagnostics <> [] then ([], diagnostics)
+          else (
+            mark_dynamic_disclosure_assignment env target_decl;
+            ( source_read.dynamic_operand_guards
+              @ dynamic_loop_guarded_then loc active
+                  [
+                    MapInsert
+                      {
+                        map_name = compact_name;
+                        key =
+                          expression_of_operand_with_type declarations
+                            (compact_type_of_map_type map_decl.key_type)
+                            key;
+                        value =
+                          dynamic_loop_map_value_expression declarations
+                            source_read map_decl source;
+                        disclosure = true;
+                        loc;
+                      };
+                  ],
+              [] ))
+      | _ -> lower_plain_assignment ())
+  | _ -> lower_plain_assignment ()
+
+let lower_dynamic_loop_arithmetic_disclosure env declarations loc active operator
+    (source_operand : operand node) target =
+  let source_read =
+    dynamic_loop_guarded_operand_expression env declarations loc active
+      source_operand.node
+  in
+  let target_decl = decl_of_operand declarations target in
+  let target_expr = expression_of_operand declarations target in
+  let target_kind = kind_of_operand declarations target in
+  let source_kind = kind_of_operand declarations source_operand.node in
+  let result_kind = arithmetic_result_kind target_kind source_kind in
+  let assignment_source =
+    expression
+      (Printf.sprintf "%s %s %s" target_expr.source operator
+         source_read.dynamic_operand_expr.source)
+      (Printf.sprintf "(%s %s %s)" target_expr.compact operator
+         source_read.dynamic_operand_expr.compact)
+  in
+  let diagnostics =
+    validate_operand_intrinsics source_operand.loc source_operand.node
+    @ validate_operand_maps declarations source_operand.loc source_operand.node
+    @ source_read.dynamic_operand_diags
+    @ validate_operand_maps declarations loc target
+    @ map_arithmetic_target_diagnostics declarations loc true target
+    @ validate_arithmetic_operand_kind loc target_kind
+    @ validate_arithmetic_operand_kind loc source_kind
+    @ validate_assignment_kind loc target_decl result_kind
+    @ disclosure_diagnostics loc target_decl true
+  in
+  let lower_plain_assignment () =
+    if diagnostics <> [] then ([], diagnostics)
+    else (
+      mark_dynamic_disclosure_assignment env target_decl;
+      ( source_read.dynamic_operand_guards
+        @ dynamic_loop_guarded_then loc active
+            [
+              Assign
+                {
+                  target = target_expr;
+                  source = assignment_source;
+                  disclosure = true;
+                  loc;
+                };
+            ],
+        [] ))
+  in
+  match target with
+  | OpArrayAccess (map_name, [ key ]) -> (
+      match find_decl declarations map_name with
+      | Some { map_of = Some map_decl; storage = Ledger; compact_name; _ } ->
+          if diagnostics <> [] then ([], diagnostics)
+          else (
+            mark_dynamic_disclosure_assignment env target_decl;
+            ( source_read.dynamic_operand_guards
+              @ dynamic_loop_guarded_then loc active
+                  [
+                    MapInsert
+                      {
+                        map_name = compact_name;
+                        key =
+                          expression_of_operand_with_type declarations
+                            (compact_type_of_map_type map_decl.key_type)
+                            key;
+                        value = assignment_source;
+                        disclosure = true;
+                        loc;
+                      };
+                  ],
+              [] ))
+      | _ -> lower_plain_assignment ())
+  | _ -> lower_plain_assignment ()
+
+let lower_dynamic_loop_move_corresponding loop_diagnostic env declarations loc
+    active src_record dest_record disclosure =
+  let src_fields = declarations_under_group declarations src_record in
+  let dest_fields = declarations_under_group declarations dest_record in
+  let group_diags =
+    (if src_fields = [] then [ move_corresponding_group_diagnostic loc src_record ]
+     else [])
+    @
+    if dest_fields = [] then [ move_corresponding_group_diagnostic loc dest_record ]
+    else []
+  in
+  let dest_by_name =
+    dest_fields
+    |> List.map (fun (d : declaration) -> (normalized_name d.source_name, d))
+  in
+  let matching_pairs =
+    src_fields
+    |> List.filter_map (fun (src : declaration) ->
+         dest_by_name
+         |> List.find_opt (fun (name, _dest) ->
+              String.equal name (normalized_name src.source_name))
+         |> Option.map (fun (_name, dest) -> (src, dest)))
+  in
+  let lower_pair (src, dest) =
+    let source = operand_of_declaration src in
+    let target = operand_of_declaration dest in
+    if disclosure then
+      lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations
+        loc active source target
+    else
+      match disclosure_diagnostics loc (Some dest) false with
+      | [] ->
+          dynamic_loop_conditional_assign loop_diagnostic env declarations loc
+            active target (expression_of_operand declarations source)
+      | diags -> ([], diags)
+  in
+  let stmts, diags =
+    matching_pairs |> List.map lower_pair |> List.split
+  in
+  (List.concat stmts, group_diags @ List.concat diags)
 
 let lower_dynamic_loop_display _loop_diagnostic env declarations loc active op =
   let message =

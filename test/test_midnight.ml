@@ -7059,6 +7059,114 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-COMPUTE-OCCURS-READ.
   assert_not_contains "dynamic COMPUTE OCCURS avoids raw array access"
     "nums[" compact
 
+let test_midnight_perform_varying_dynamic_disclosure_occurs_read_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-DISCLOSURE-OCCURS-READ.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        MOVE NUMS(POS) TO OUT-VALUE WITH DISCLOSURE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-DISCLOSURE-OCCURS-READ.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_disclosure_occurs_read.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING disclosure OCCURS read should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic disclosure OCCURS range guard is active-aware"
+    "__perform_active_1 && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic disclosure OCCURS read uses finite conditional"
+    "pos == 2 ? 8" compact;
+  assert_contains "dynamic disclosure OCCURS writes disclosed finite value"
+    "out_value = disclose((pos == 1 ? 5" compact;
+  assert_not_contains "dynamic disclosure OCCURS avoids raw array access"
+    "nums[" compact
+
+let test_midnight_perform_varying_dynamic_add_disclosure_occurs_read_lowers _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PERFORM-VARYING-DYNAMIC-ADD-DISCLOSURE-OCCURS-READ.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 0.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LEDGER-STORAGE SECTION.
+01 OUT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 LIMIT PIC 9.
+   05 POS PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING LIMIT POS.
+    MOVE 4 TO NUMS(1).
+    MOVE 6 TO NUMS(2).
+    MOVE 9 TO NUMS(3).
+    PERFORM VARYING I FROM 1 BY 1 UNTIL I > LIMIT
+        ADD NUMS(POS) TO OUT-VALUE WITH DISCLOSURE
+    END-PERFORM.
+    EXIT-CIRCUIT.
+
+END CONTRACT PERFORM-VARYING-DYNAMIC-ADD-DISCLOSURE-OCCURS-READ.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"perform_varying_dynamic_add_disclosure_occurs_read.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_bool "dynamic PERFORM VARYING ADD disclosure OCCURS read should lower"
+    (ir.diagnostics = []);
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "dynamic ADD disclosure OCCURS range guard is active-aware"
+    "__perform_active_1 && (pos < 1 || pos > 3)" compact;
+  assert_contains "dynamic ADD disclosure OCCURS read uses finite conditional"
+    "pos == 2 ? 6" compact;
+  assert_contains "dynamic ADD disclosure OCCURS writes disclosed sum"
+    "out_value = disclose((out_value + (pos == 1 ? 4" compact;
+  assert_not_contains "dynamic ADD disclosure OCCURS avoids raw array access"
+    "nums[" compact
+
 let test_midnight_perform_varying_dynamic_display_witness_is_diagnostic _ =
   let source =
     {|
@@ -10645,6 +10753,10 @@ let suite =
          >:: test_midnight_perform_varying_dynamic_add_occurs_read_lowers;
          "perform varying dynamic compute occurs read lowers"
          >:: test_midnight_perform_varying_dynamic_compute_occurs_read_lowers;
+         "perform varying dynamic disclosure occurs read lowers"
+         >:: test_midnight_perform_varying_dynamic_disclosure_occurs_read_lowers;
+         "perform varying dynamic add disclosure occurs read lowers"
+         >:: test_midnight_perform_varying_dynamic_add_disclosure_occurs_read_lowers;
          "perform varying dynamic display witness is diagnostic"
          >:: test_midnight_perform_varying_dynamic_display_witness_is_diagnostic;
          "perform varying dynamic data constr call lowers"
