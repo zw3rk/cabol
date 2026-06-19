@@ -2466,6 +2466,11 @@ dependencies.
   unsolved Blaster/Lean proof goals. Treat that as a proof-shape or
   tactic-strength blocker, not an environment, source-lowering, or
   dependency-cache blocker.
+  A 2026-06-19 focused run of `bank-06-free-mint` with the same full
+  strict Nix gate built `CabolBlaster.Spec` and then timed out while
+  building `CabolBlaster.Prepared` after a 300-second Lake target
+  window. Treat that as another recursive-list preparation blocker,
+  not a CTF source-lowering failure.
   A 2026-06-15 focused run of `ctf-01-sell-nft` with the default
   strict target list reached `CabolBlaster.Spec` and then timed out
   while preparing/proving the UPLC path at a 240-second Lake timeout.
