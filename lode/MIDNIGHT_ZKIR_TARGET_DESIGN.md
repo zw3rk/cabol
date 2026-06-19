@@ -1181,6 +1181,23 @@ and DApp runtime conventions immediately. The Compact route lets CABOL
 stabilize source syntax and IR semantics while using the official
 artifact generator as an executable reference.
 
+This is a staging decision, not a claim that CABOL cannot compile
+straight to ZKIR. CABOL should eventually be able to lower its Midnight
+IR directly once the project can state and test the same ABI and proof
+artifact contract that the Compact toolchain currently owns. Until then,
+the direct-ZKIR plan, draft instruction stream, wire-program artifact,
+and comparison handoff are compiler-development artifacts: they make the
+future raw emitter's input and readiness checks reproducible without
+pretending to be official `.zkir` / `.bzkir` output.
+
+The first direct raw-ZKIR milestone should therefore be limited to
+circuits whose semantics are already closed over public deterministic
+expressions: no ledger storage, no witness callbacks, no disclosure
+boundary, no contract rejection branch, and no toolchain-owned key
+generation requirements. Ledger-touching circuits such as the bulletin
+board should stay Compact-backed until CABOL owns the public-state ABI,
+local input adapter, and proof/key lifecycle end to end.
+
 Direct ZKIR should be revisited after:
 
 - the Midnight IR has golden tests;

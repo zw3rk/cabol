@@ -1259,6 +1259,13 @@ rather than a field scalar, ledger writes use `MOVE ... WITH
 DISCLOSURE`, and an overwide `PIC X(64)` entry argument is asserted with
 `EXPECT INPUT-ERROR`, not `EXPECT REJECTS`.
 
+The property runner must preserve those categories during generation,
+shrinking, and replay. In particular, the overwide-input property below
+is a scenario-adapter test: the 100-byte value is passed to the
+entry-point adapter exactly as generated. It must not be rewritten as a
+contract-body `MOVE`, shortened to the accepted 64-byte prefix, or
+reported as a transaction rejection.
+
 ```cobol
        IDENTIFICATION DIVISION.
        PROGRAM-ID.            PRIVACY-BULLETIN-BOARD.
