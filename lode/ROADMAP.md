@@ -943,7 +943,18 @@ through `cabolBoolHolds` / `cabolTxSignedBy`. It also removed direct
 Lean Prop equality from theorem-level integer count and total
 predicates by routing them through `cabolIntegerEquals`, a generated
 paired-`lessThanEqualsInteger` wrapper, and routes signer threshold
-counts through `cabolIntegerAtLeast`. A generated
+counts through `cabolIntegerAtLeast`. A 2026-06-19 follow-up made
+source-level Blaster predicates read typed `TxInfo` fields directly
+where possible: `TRANSACTION SIGNED BY ...` now applies the recursive
+`cabolDataListContains` helper to
+`txInfoSignatoriesToListData ctx.scriptContextTxInfo.txInfoSignatories`,
+and validity-range predicates / `FUNCTION TX-VALID-FROM/TO()` read
+`ctx.scriptContextTxInfo.txInfoValidRange` directly. Generated
+`Spec.lean` also includes nil/cons simp lemmas for the CABOL Data
+membership helper and signatory Data-list encoding. This is a field
+extraction cleanup only; CTF-02 still needs a reusable bridge from
+source-level recursive membership hypotheses to the prepared validator
+path. A generated
 `blaster_outputs_at_script_theorem_test` obligations project was
 checked under Lake on 2026-06-07 to confirm equality-heavy emitted
 obligations compile. A focused

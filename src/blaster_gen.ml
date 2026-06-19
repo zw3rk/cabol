@@ -2896,14 +2896,14 @@ let lean_integer_function_expr program name args =
            "Blaster theorem FUNCTION %s expects 2 arguments when used as an integer theorem operand"
            name)
   | false, false, false, false, false, true, _, _, _, [] ->
-      "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteLowerBoundStartFromData range with\n     | some start => start\n     | none => 0\n   | none => 0)"
+      "(match cabolFiniteLowerBoundStartFromData ctx.scriptContextTxInfo.txInfoValidRange with\n   | some start => start\n   | none => 0)"
   | false, false, false, false, false, true, _, _, _, _ ->
       failwith
         (Printf.sprintf
            "Blaster theorem FUNCTION %s expects 0 arguments when used as an integer theorem operand"
            name)
   | false, false, false, false, false, false, true, _, _, [] ->
-      "(match cabolTxInfoDataField 7 ctx with\n   | some range =>\n     match cabolFiniteUpperBoundEndFromData range with\n     | some finish => finish\n     | none => 0\n   | none => 0)"
+      "(match cabolFiniteUpperBoundEndFromData ctx.scriptContextTxInfo.txInfoValidRange with\n   | some finish => finish\n   | none => 0)"
   | false, false, false, false, false, false, true, _, _, _ ->
       failwith
         (Printf.sprintf
@@ -8956,6 +8956,27 @@ def cabolCurrentVoterStakePoolKeyHashIs (expected : PubKeyHash) (ctx : ScriptCon
 def cabolBoolHolds (b : Bool) : Prop :=
   if b then True else False
 
+def cabolDataListContains (needle : Data) : List Data -> Bool
+  | [] => false
+  | head :: tail =>
+      if head == needle then true else cabolDataListContains needle tail
+
+@[simp] theorem cabolDataListContains_nil (needle : Data) :
+  cabolDataListContains needle [] = false := rfl
+
+@[simp] theorem cabolDataListContains_cons (needle head : Data) (tail : List Data) :
+  cabolDataListContains needle (head :: tail) =
+    (if head == needle then true else cabolDataListContains needle tail) := rfl
+
+@[simp] theorem cabolTxInfoSignatoriesToListData_nil :
+  CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData [] = [] := rfl
+
+@[simp] theorem cabolTxInfoSignatoriesToListData_cons
+    (head : PubKeyHash)
+    (tail : List PubKeyHash) :
+  CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData (head :: tail) =
+    Data.B head :: CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData tail := rfl
+
 def cabolIntegerAtLeast (actual minimum : Integer) : Prop :=
   cabolBoolHolds (PlutusCore.Integer.lessThanEqualsInteger minimum actual)
 
@@ -9070,40 +9091,29 @@ def cabolSpendingInputDatumValid (ctx : ScriptContext) : Prop :=
   | _ => False
 
 def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=
-  match cabolTxInfoDataField 8 ctx with
-  | some (Data.List signatories) => cabolBoolHolds (signatories.contains (Data.B signer))
-  | _ => False
+  cabolBoolHolds
+    (cabolDataListContains (Data.B signer)
+      (CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData
+        ctx.scriptContextTxInfo.txInfoSignatories))
 
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
-  match cabolTxInfoDataField 7 ctx with
-  | some range =>
-      match cabolFiniteLowerBoundStartFromData range with
-      | some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)
-      | none => False
+  match cabolFiniteLowerBoundStartFromData ctx.scriptContextTxInfo.txInfoValidRange with
+  | some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)
   | none => False
 
 def cabolValidityRangeStartBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
-  match cabolTxInfoDataField 7 ctx with
-  | some range =>
-      match cabolFiniteLowerBoundStartFromData range with
-      | some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger start deadline)
-      | none => False
+  match cabolFiniteLowerBoundStartFromData ctx.scriptContextTxInfo.txInfoValidRange with
+  | some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger start deadline)
   | none => False
 
 def cabolValidityRangeEndAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
-  match cabolTxInfoDataField 7 ctx with
-  | some range =>
-      match cabolFiniteUpperBoundEndFromData range with
-      | some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline finish)
-      | none => False
+  match cabolFiniteUpperBoundEndFromData ctx.scriptContextTxInfo.txInfoValidRange with
+  | some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline finish)
   | none => False
 
 def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Prop :=
-  match cabolTxInfoDataField 7 ctx with
-  | some range =>
-      match cabolFiniteUpperBoundEndFromData range with
-      | some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger finish deadline)
-      | none => False
+  match cabolFiniteUpperBoundEndFromData ctx.scriptContextTxInfo.txInfoValidRange with
+  | some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger finish deadline)
   | none => False
 
 def cabolTransactionSignedByCount
