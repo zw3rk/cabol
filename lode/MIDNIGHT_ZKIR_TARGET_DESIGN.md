@@ -2116,6 +2116,13 @@ complete, text opcodes are supported, and the candidate text is
 non-empty. It also carries `missingEncoderPayloadFields` through from
 the source raw-encoder validation so downstream comparison tools can
 distinguish a malformed encoder payload from a text rendering failure.
+Skipped circuits with `blockedRawEncoder` rows also get
+`blockedRawTextCandidate` diagnostics marked
+`blockedForRawTextCandidate: true`. Those diagnostics preserve the
+deterministic candidate text and source raw-encoder rows for inspection,
+but `rawTextCandidatePath` and `rawTextCandidateMapPath` stay null, the
+rows do not enter `rawTextCandidateCircuits`, and no raw-text candidate
+or map sidecar is written for skipped proof-boundary circuits.
 This is the closest current CABOL-owned text handoff before a real raw
 emitter, but it is still not official Midnight ZKIR and still does not
 set `rawZkirEmitted`.
@@ -2210,6 +2217,10 @@ reference comparison. The same comparison rows record expected managed
 reference paths with
 `present`, `byteLength`, `nonEmpty`, `contentDigest`, and
 `digestAlgorithm` fields.
+Skipped comparison rows also report
+`blockedRawTextCandidateAvailable` and carry the skipped row's
+`directRawTextCandidate` payload when the raw-text layer could render a
+blocked raw encoder without emitting sidecars.
 Proof-requiring circuits use `referenceKind: proof-zkir` and
 track `zkir/<circuit>.zkir`, `zkir/<circuit>.bzkir`, and the associated
 prover/verifier keys. A proof reference is `available: true` only when

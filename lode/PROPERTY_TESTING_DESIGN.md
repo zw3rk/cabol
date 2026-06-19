@@ -707,7 +707,10 @@ Every failing property should print enough information to reproduce it:
   with `rawTextCandidateValidation`, `rawTextCandidateFiles`,
   `rawTextCandidateCircuits`, per-circuit text, line/byte counts, md5
   digest metadata, source raw-encoder validation, and source
-  `rawEncoderProgram` rows, plus matching
+  `rawEncoderProgram` rows, plus skipped-row
+  `blockedRawTextCandidate` diagnostics marked
+  `blockedForRawTextCandidate: true` when a blocked raw encoder can be
+  rendered without sidecar emission, plus matching
   `direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars and manifest
   `directZkirRawTextCandidateFileStatus` rows while still keeping
   `officialZkir: false` and `rawZkirEmitted: false`, the
@@ -723,6 +726,8 @@ Every failing property should print enough information to reproduce it:
   top-level `rawPreviewProgramFiles`, top-level `rawEncoderFiles`,
   top-level `rawTextCandidateFiles`, `rawPreviewReady`,
   `rawEncoderReady`, `rawTextCandidateReady`,
+  `blockedRawTextCandidateAvailable` and skipped-row
+  `directRawTextCandidate` diagnostics,
   `blocked-by-wire-validation` state when the internal
   wire program is not encoder-ready, and
   `blocked-by-raw-preview-readiness` state when the encoder input cannot

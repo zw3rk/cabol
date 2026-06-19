@@ -697,6 +697,16 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_raw_text;
   assert_contains "direct raw text candidate skips bulletin circuits"
     {|"skippedCircuits": [|} direct_raw_text;
+  assert_contains "direct raw text candidate records blocked availability"
+    {|"blockedRawTextCandidateAvailable": true|} direct_raw_text;
+  assert_contains "direct raw text candidate carries blocked candidate"
+    {|"blockedRawTextCandidate": {|} direct_raw_text;
+  assert_contains "direct raw text candidate marks blocked candidate"
+    {|"blockedForRawTextCandidate": true|} direct_raw_text;
+  assert_contains "direct raw text candidate keeps blocked sidecar path null"
+    {|"rawTextCandidatePath": null|} direct_raw_text;
+  assert_contains "direct raw text candidate carries typed blocked host call"
+    {|"encoderOpcode": "encode.host-call"|} direct_raw_text;
   let direct_raw_artifact =
     read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
   in
@@ -801,6 +811,10 @@ let test_midnight_artifacts_are_written _ =
     {|"blockedRawEncoderAvailable": true|} direct_comparison;
   assert_contains "direct comparison carries blocked raw encoder"
     {|"directRawEncoder": {|} direct_comparison;
+  assert_contains "direct comparison records blocked raw text availability"
+    {|"blockedRawTextCandidateAvailable": true|} direct_comparison;
+  assert_contains "direct comparison carries blocked raw text candidate"
+    {|"directRawTextCandidate": {|} direct_comparison;
   assert_contains "direct comparison records blocked readiness"
     {|"allOperationsSupported": false|} direct_comparison;
   assert_contains "direct comparison carries blocked draft instructions"
@@ -953,6 +967,19 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"encoderOpcode": "encode.map-insert"|} direct_raw_encoder;
   assert_contains "direct raw encoder keeps blocked map encoder path null"
     {|"rawEncoderPath": null|} direct_raw_encoder;
+  let direct_raw_text =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-text.json")
+  in
+  assert_contains "direct raw text records blocked map candidate availability"
+    {|"blockedRawTextCandidateAvailable": true|} direct_raw_text;
+  assert_contains "direct raw text carries blocked map candidate"
+    {|"blockedRawTextCandidate": {|} direct_raw_text;
+  assert_contains "direct raw text marks blocked map candidate"
+    {|"blockedForRawTextCandidate": true|} direct_raw_text;
+  assert_contains "direct raw text records typed map-insert candidate opcode"
+    {|"encoderOpcode": "encode.map-insert"|} direct_raw_text;
+  assert_contains "direct raw text keeps blocked map candidate path null"
+    {|"rawTextCandidatePath": null|} direct_raw_text;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -964,6 +991,8 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"directRawPreview": {|} direct_comparison;
   assert_contains "direct comparison carries blocked map raw encoder"
     {|"directRawEncoder": {|} direct_comparison;
+  assert_contains "direct comparison carries blocked map raw text candidate"
+    {|"directRawTextCandidate": {|} direct_comparison;
   assert_contains "direct comparison records typed map-insert wire opcode"
     {|"wireOpcode": "wire.map-insert"|} direct_comparison
 

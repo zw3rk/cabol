@@ -283,7 +283,8 @@ let raw_encoder_row_ready row =
   | Some validation -> validation_bool "readyForRawEncoding" validation
   | None -> Option.value (assoc_bool "readyForRawEncoder" row) ~default:false
 
-let circuit_raw_text_candidate_json ~source_raw_encoder contract row =
+let circuit_raw_text_candidate_json ?(blocked_for_raw_text_candidate = false)
+    ~source_raw_encoder contract row =
   let raw_encoder_ready = raw_encoder_row_ready row in
   let raw_encoder_rows_complete = raw_encoder_rows_complete row in
   let raw_encoder_payloads_complete = raw_encoder_payloads_complete row in
@@ -314,11 +315,11 @@ let circuit_raw_text_candidate_json ~source_raw_encoder contract row =
        ("returnType", Option.value (assoc "returnType" row) ~default:`Null);
        ("readyForRawTextCandidate", `Bool ready);
        ( "rawTextCandidatePath",
-         match (ready, compact_name) with
+         match (ready && not blocked_for_raw_text_candidate, compact_name) with
          | true, Some name -> `String (raw_text_candidate_path name)
          | _ -> `Null );
        ( "rawTextCandidateMapPath",
-         match (ready, compact_name) with
+         match (ready && not blocked_for_raw_text_candidate, compact_name) with
          | true, Some name -> `String (raw_text_candidate_map_path name)
          | _ -> `Null );
        ("rawTextCandidateValidation", validation);
@@ -335,8 +336,51 @@ let circuit_raw_text_candidate_json ~source_raw_encoder contract row =
          Option.value (assoc "rawEncoderValidation" row) ~default:`Null );
      ]
     @
+    (if blocked_for_raw_text_candidate then
+       [ ("blockedForRawTextCandidate", `Bool true) ]
+     else [])
+    @
     if ready then [ ("rawTextCandidateText", `String text) ]
     else [ ("rawTextCandidateText", `Null) ])
+
+let skipped_circuit_summary contract source_raw_encoder skipped =
+  let blocked_raw_encoder =
+    match assoc "blockedRawEncoder" skipped with
+    | Some (`Assoc _ as raw_encoder) -> Some raw_encoder
+    | _ -> None
+  in
+  `Assoc
+    ([
+       ("sourceName", Option.value (assoc "sourceName" skipped) ~default:`Null);
+       ("compactName", Option.value (assoc "compactName" skipped) ~default:`Null);
+       ("draftReady", Option.value (assoc "draftReady" skipped) ~default:`Null);
+       ("reasons", `List (assoc_list "reasons" skipped));
+       ( "blockedWireProgramAvailable",
+         Option.value (assoc "blockedWireProgramAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedEncoderInputAvailable",
+         Option.value (assoc "blockedEncoderInputAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedRawPreviewAvailable",
+         Option.value (assoc "blockedRawPreviewAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedRawEncoderAvailable",
+         Option.value (assoc "blockedRawEncoderAvailable" skipped)
+           ~default:(`Bool false) );
+       ( "blockedRawTextCandidateAvailable",
+         `Bool (blocked_raw_encoder <> None) );
+     ]
+    @ opt_json_field "blockedWireProgram" (assoc "blockedWireProgram" skipped)
+    @ opt_json_field "blockedEncoderInput" (assoc "blockedEncoderInput" skipped)
+    @ opt_json_field "blockedRawPreview" (assoc "blockedRawPreview" skipped)
+    @ opt_json_field "blockedRawEncoder" blocked_raw_encoder
+    @ opt_json_field "blockedRawTextCandidate"
+        (Option.map
+           (fun raw_encoder ->
+             circuit_raw_text_candidate_json
+               ~blocked_for_raw_text_candidate:true ~source_raw_encoder
+               contract raw_encoder)
+           blocked_raw_encoder))
 
 let raw_text_candidate_row_ready row =
   match assoc "rawTextCandidateValidation" row with
@@ -493,7 +537,10 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       );
       ("rawTextCandidateCircuits", string_list_json ready_names);
       ( "skippedCircuits",
-        Option.value (assoc "skippedCircuits" raw_encoder) ~default:(`List [])
+        `List
+          (List.map
+             (skipped_circuit_summary contract source_raw_encoder)
+             (assoc_list "skippedCircuits" raw_encoder))
       );
       ("circuits", `List rows);
       ( "message",

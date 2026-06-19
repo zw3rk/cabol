@@ -934,9 +934,15 @@ line/byte counts, md5 digest metadata, and the candidate text for ready
 circuits. Its validation requires the source raw-encoder payloads to be
 complete and carries `missingEncoderPayloadFields` forward so raw-text
 readiness failures can distinguish malformed encoder payloads from text
-rendering failures. This is a compiler-development text candidate only;
-it keeps `officialZkir: false` and `rawZkirEmitted: false` and is not
-submitted or treated as Compact/Midnight `.zkir`.
+rendering failures. Skipped circuits with `blockedRawEncoder` rows now
+also carry `blockedRawTextCandidate` rows marked
+`blockedForRawTextCandidate: true`; these rows preserve the deterministic
+text candidate and raw-encoder source rows for comparison/replay, but
+their candidate/map paths remain null, they do not enter
+`rawTextCandidateCircuits`, and they do not create raw-text sidecars.
+This is a compiler-development text candidate only; it keeps
+`officialZkir: false` and `rawZkirEmitted: false` and is not submitted
+or treated as Compact/Midnight `.zkir`.
 CABOL also writes
 `contract.direct-zkir-raw-artifact.json`, an experimental final
 direct-emitter handoff for ready pure circuits. It copies each validated
@@ -1046,8 +1052,9 @@ and `ready-for-byte-comparison`;
 missing runtime references for pure circuits block runtime comparison
 but do not make Compact-managed compilation fail. Skipped comparison
 rows now also report whether a blocked direct plan is present and expose
-the blocked plan's readiness counts plus blocked draft instructions,
-while remaining
+the blocked plan's readiness counts plus blocked draft, wire-program,
+encoder-input, raw-preview, raw-encoder, and raw-text-candidate
+diagnostics, while remaining
 `comparisonState: skipped-ineligible`.
 
 
