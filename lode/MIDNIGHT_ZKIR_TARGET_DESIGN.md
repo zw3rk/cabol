@@ -2040,13 +2040,14 @@ raw-preview, raw-encoder, and raw-text-candidate payloads, top-level
 `directRawPreviewProgramSidecar`, `directRawEncoderSidecar`, and
 `directRawTextCandidateSidecar` plus
 `directRawTextCandidateMapSidecar` status for ready direct sidecars, and
-raw-text candidate sidecar integrity fields
-(`rawTextCandidateExpectedDigest`, `rawTextCandidateSidecarDigest`, and
-`rawTextCandidateSidecarMatchesDigest`). Backend output should report a
-true match after the candidate sidecar is written; LSP-style in-memory
-previews may report `present: false` and a false match because they do
-not write sidecars to disk. The same comparison rows record expected
-managed reference paths with
+sidecar integrity fields (`rawPreviewExpectedDigest`,
+`rawPreviewSidecarDigest`, `rawPreviewSidecarMatchesDigest`,
+`rawTextCandidateExpectedDigest`, `rawTextCandidateSidecarDigest`, and
+`rawTextCandidateSidecarMatchesDigest`). Backend output should report
+true matches after the preview and candidate sidecars are written;
+LSP-style in-memory previews may report `present: false` and false
+matches because they do not write sidecars to disk. The same comparison
+rows record expected managed reference paths with
 `present`, `byteLength`, `nonEmpty`, `contentDigest`, and
 `digestAlgorithm` fields.
 Proof-requiring circuits use `referenceKind: proof-zkir` and

@@ -239,9 +239,9 @@ let opt_assoc_string name = function
 
 let json_or_null = function Some value -> `String value | None -> `Null
 
-let raw_text_candidate_sidecar_matches_digest raw_text_candidate sidecar =
+let sidecar_matches_digest ~digest_field artifact sidecar =
   match
-    ( opt_assoc_string "rawTextCandidateDigest" raw_text_candidate,
+    ( opt_assoc_string digest_field artifact,
       opt_assoc_string "contentDigest" sidecar )
   with
   | Some expected, Some actual -> String.equal expected actual
@@ -297,6 +297,16 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let raw_preview_sidecar =
     raw_preview_sidecar_status ~output_dir raw_preview
   in
+  let raw_preview_expected_digest =
+    opt_assoc_string "rawPreviewDigest" raw_preview
+  in
+  let raw_preview_sidecar_digest =
+    opt_assoc_string "contentDigest" raw_preview_sidecar
+  in
+  let raw_preview_sidecar_matches_digest =
+    sidecar_matches_digest ~digest_field:"rawPreviewDigest" raw_preview
+      raw_preview_sidecar
+  in
   let raw_preview_map_sidecar =
     raw_preview_map_sidecar_status ~output_dir raw_preview
   in
@@ -316,8 +326,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     opt_assoc_string "contentDigest" raw_text_candidate_sidecar
   in
   let raw_text_candidate_sidecar_matches_digest =
-    raw_text_candidate_sidecar_matches_digest raw_text_candidate
-      raw_text_candidate_sidecar
+    sidecar_matches_digest ~digest_field:"rawTextCandidateDigest"
+      raw_text_candidate raw_text_candidate_sidecar
   in
   let raw_text_candidate_map_sidecar =
     raw_text_candidate_map_sidecar_status ~output_dir raw_text_candidate
@@ -338,6 +348,10 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
        ("draftReady", `Bool draft_ready);
        ("wireProgramReady", `Bool wire_program_ready);
        ("rawPreviewReady", `Bool raw_preview_ready);
+       ("rawPreviewExpectedDigest", json_or_null raw_preview_expected_digest);
+       ("rawPreviewSidecarDigest", json_or_null raw_preview_sidecar_digest);
+       ( "rawPreviewSidecarMatchesDigest",
+         `Bool raw_preview_sidecar_matches_digest );
        ("rawEncoderReady", `Bool raw_encoder_ready);
        ("rawEncoderPayloadsComplete", `Bool raw_encoder_payloads_complete);
        ("rawTextCandidateReady", `Bool raw_text_candidate_ready);
