@@ -1443,6 +1443,23 @@ domain-separated user salt if unlinkability between boards or epochs is
 required. The minimal golden above proves target mechanics, not a full
 privacy product.
 
+## Pure-Circuit Golden
+
+`test/golden/midnight/pure_hash_commitment/` pins a smaller
+Compact-backed reference for direct-ZKIR research. Unlike the bulletin
+board, it has no ledger storage, witness callback, disclosure write, or
+constructor state. It covers:
+
+- `MIDNIGHT-ZKIR-V1` target dispatch;
+- public `OCTET-VECTOR LENGTH 32` entry-point argument lowering;
+- `FUNCTION PERSISTENT-HASH(...)` over fixed byte-vector inputs;
+- local byte-vector assignment;
+- typed `GOBACK RETURNING` with a `Bytes<32>` circuit return.
+
+This fixture is the first direct comparison target for a later raw-ZKIR
+emitter because its circuit behavior is deterministic and does not
+depend on ledger state encoding or Compact-managed witness plumbing.
+
 ## Implementation Stages
 
 1. **Target directive**

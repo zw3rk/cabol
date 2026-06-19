@@ -236,9 +236,9 @@ let test_midnight_artifacts_are_written _ =
     {|"status": "not-requested"|} manifest;
   assert_contains "manifest has no errors" {|"errors": 0|} manifest
 
-let test_midnight_bulletin_board_matches_golden _ =
-  let dir = midnight_golden_dir "privacy_bulletin_board" in
-  let source_path = Filename.concat dir "privacy_bulletin_board.cabol" in
+let assert_midnight_golden_matches name source_file =
+  let dir = midnight_golden_dir name in
+  let source_path = Filename.concat dir source_file in
   let program =
     parse_source ~filename:source_path (read_file (project_file source_path))
   in
@@ -256,6 +256,14 @@ let test_midnight_bulletin_board_matches_golden _ =
   assert_equal
     (read_file (project_file (Filename.concat dir "contract.compact.golden")))
     actual_compact
+
+let test_midnight_bulletin_board_matches_golden _ =
+  assert_midnight_golden_matches "privacy_bulletin_board"
+    "privacy_bulletin_board.cabol"
+
+let test_midnight_pure_hash_commitment_matches_golden _ =
+  assert_midnight_golden_matches "pure_hash_commitment"
+    "pure_hash_commitment.cabol"
 
 let test_midnight_configured_compact_toolchain_success_manifest _ =
   let program = parse_bulletin_board () in
@@ -11760,6 +11768,8 @@ let suite =
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
+         "pure hash commitment matches golden"
+         >:: test_midnight_pure_hash_commitment_matches_golden;
          "configured compact toolchain success manifest"
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "compact toolchain requires zkir circuit artifact"

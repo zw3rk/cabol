@@ -1,0 +1,135 @@
+{
+  "target": "MIDNIGHT-ZKIR-V1",
+  "contract_name": "PURE-HASH-COMMITMENT",
+  "compact_name": "pure_hash_commitment",
+  "declarations": [
+    {
+      "source_name": "DOMAIN-SEPARATOR",
+      "compact_name": "domain_separator",
+      "group_path": [],
+      "storage": "working",
+      "type": {
+        "picture": "X(10)",
+        "usage": "OCTET-VECTOR",
+        "compact_type": "Bytes<10>"
+      },
+      "map_of": null,
+      "value": "\"cabol:zk:v\"",
+      "location": {
+        "filename": "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol",
+        "line_start": 10,
+        "line_end": 11,
+        "col_start": 4,
+        "col_end": 46
+      }
+    },
+    {
+      "source_name": "DERIVED-KEY",
+      "compact_name": "derived_key",
+      "group_path": [],
+      "storage": "working",
+      "type": {
+        "picture": "X(32)",
+        "usage": "OCTET-VECTOR",
+        "compact_type": "Bytes<32>"
+      },
+      "map_of": null,
+      "value": null,
+      "location": {
+        "filename": "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol",
+        "line_start": 12,
+        "line_end": 12,
+        "col_start": 4,
+        "col_end": 49
+      }
+    },
+    {
+      "source_name": "PASSING-SECRET",
+      "compact_name": "passing_secret",
+      "group_path": [],
+      "storage": "linkage",
+      "type": {
+        "picture": "X(32)",
+        "usage": "OCTET-VECTOR",
+        "compact_type": "Bytes<32>"
+      },
+      "map_of": null,
+      "value": null,
+      "location": {
+        "filename": "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol",
+        "line_start": 16,
+        "line_end": 16,
+        "col_start": 8,
+        "col_end": 49
+      }
+    }
+  ],
+  "conditions": [],
+  "circuits": [
+    {
+      "source_name": "COMMIT",
+      "compact_name": "commit",
+      "public_args": [
+        {
+          "source_name": "PASSING-SECRET",
+          "compact_name": "passing_secret",
+          "group_path": [],
+          "storage": "linkage",
+          "type": {
+            "picture": "X(32)",
+            "usage": "OCTET-VECTOR",
+            "compact_type": "Bytes<32>"
+          },
+          "map_of": null,
+          "value": null,
+          "location": {
+            "filename": "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol",
+            "line_start": 16,
+            "line_end": 16,
+            "col_start": 8,
+            "col_end": 49
+          }
+        }
+      ],
+      "return_type": "Bytes<32>",
+      "body": [
+        {
+          "kind": "assign",
+          "target": { "source": "DERIVED-KEY", "compact": "derived_key" },
+          "source": {
+            "source": "FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, PASSING-SECRET)",
+            "compact": "persistentHash<[Bytes<10>, Bytes<32>]>([domain_separator, passing_secret])"
+          },
+          "disclosure": false,
+          "location": {
+            "filename": "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol",
+            "line_start": 21,
+            "line_end": 22,
+            "col_start": 4,
+            "col_end": 22
+          }
+        },
+        {
+          "kind": "return",
+          "value": { "source": "DERIVED-KEY", "compact": "derived_key" },
+          "return_type": "Bytes<32>",
+          "location": {
+            "filename": "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol",
+            "line_start": 24,
+            "line_end": 24,
+            "col_start": 4,
+            "col_end": 32
+          }
+        }
+      ],
+      "location": {
+        "filename": "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol",
+        "line_start": 20,
+        "line_end": 24,
+        "col_start": 0,
+        "col_end": 33
+      }
+    }
+  ],
+  "diagnostics": []
+}

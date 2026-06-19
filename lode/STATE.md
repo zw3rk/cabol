@@ -550,10 +550,14 @@ bounded dynamic-loop `OCCURS` reads when table values are not
 materializable as static/default values, stable public runtime, or
 captured local snapshot expressions, and nested `EXIT PERFORM` with
 private or otherwise unsupported runtime exit control.
-The first checked-in Midnight golden now pins the privacy bulletin
-board's CABOL source, Midnight IR JSON, and generated Compact source
-under `test/golden/midnight/privacy_bulletin_board/`. Direct raw-ZKIR
-emission remains deferred behind Compact-generated reference artifacts.
+Checked-in Midnight goldens now pin the privacy bulletin board's CABOL
+source, Midnight IR JSON, and generated Compact source under
+`test/golden/midnight/privacy_bulletin_board/`, plus a pure deterministic
+hash commitment circuit under `test/golden/midnight/pure_hash_commitment/`.
+The pure-circuit golden has no ledger storage, witness callback, or
+disclosure write, so it is the first stable comparison fixture for a
+later direct raw-ZKIR emitter. Direct raw-ZKIR emission remains deferred
+behind Compact-generated reference artifacts.
 
 
 ## Feature Status Legend
