@@ -108,6 +108,15 @@ The property framework therefore inherits the Midnight syntax lock:
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` expects a syntax/target diagnostic |
 | overwide boundary value | positive profiles generate values that satisfy the declared boundary width | preserve the original overwide adapter/witness value and expect `EXPECT INPUT-ERROR`, normally `MIDNIGHT-SIZE-001` |
 
+This is also the replay contract for minimized failures. A property
+counterexample must not be "simplified" by crossing one of these
+boundaries: `FUNCTION PERSISTENT-HASH(...)` must not become a host
+`CALL`, `OCTET-VECTOR LENGTH 32` must not become `PIC 9(78) USAGE IS
+COMPUTATIONAL-X`, `DISCLOSE target FROM source` must not be rewritten
+by swapping operands into valid source, and a 65-byte failing
+`PIC X(64)` scenario input must not be shortened to its accepted 64-byte
+prefix. Those edits would change the failure being tested.
+
 The generator should carry this as typed intent, not just as text to
 print at the end. A generated value first chooses its semantic domain
 and failure phase, then prints source:

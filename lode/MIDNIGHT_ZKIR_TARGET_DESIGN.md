@@ -43,6 +43,17 @@ for one operation; byte-vector declarations and field-scalar declarations
 are not interchangeable storage optimizations; and a 100-byte caller
 value for `PIC X(64)` is not a 64-byte value plus warning metadata.
 
+For the exact review questions that prompted this pass, v1 answers are:
+
+| Question | CABOL v1 answer |
+| --- | --- |
+| Hash as `CALL` or intrinsic? | Use COBOL-85 intrinsic syntax: `MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY) TO DERIVED-KEY.` The string-named `CALL "PERSISTENT-HASH" ... RETURNING ...` form is a diagnostic fixture only. |
+| Secret key as bytes or scalar field? | The bulletin-board secret key is a byte-vector hash preimage: `OCTET-VECTOR LENGTH 32`, desugaring to `PIC X(32) USAGE IS OCTET-VECTOR`. Scalar field storage is separate: `ZK-FIELD-ELEMENT`, desugaring to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. |
+| Does `OCTET-VECTOR LENGTH 32` mean `PIC 9(78)`? | No. That would silently reinterpret bytes as a scalar. Any bytes-to-field operation must be an explicit future intrinsic with visible range-checking behavior. |
+| Disclosure verb order? | Canonical source is `MOVE source TO ledger-target WITH DISCLOSURE`; accepted alias is `DISCLOSE source TO ledger-target`. The reversed `DISCLOSE ledger-target FROM source` sketch is rejected. |
+| Overwide `PIC X(64)` boundary input? | Raise a local ZK circuit-input/proof-setup diagnostic such as `MIDNIGHT-SIZE-001`. Do not truncate, do not run contract logic, and do not report it as an on-chain rejection. |
+| Current UPLC target name? | `CARDANO-UPLC-V3`, alongside `MIDNIGHT-ZKIR-V1`. `PLUTUS-UPLC-V3` is not an alias because UPLC already includes the Plutus artifact name; `CARDANO` names the host ledger semantics. |
+
 ## Normative Syntax Contract
 
 These decisions are normative for positive examples, compiler

@@ -537,7 +537,10 @@ backend-sized representations.
 these review decisions: intrinsic hash expressions, byte-vector domain
 preservation, disclosure-direction preservation, and overwide-input
 classification as local input/proof setup errors.
-The short conformance matrix is:
+The short conformance matrix is the current policy for positive examples
+and generated properties. The right-hand column may appear in negative
+fixtures only, where the expected result is a parser, target, type, or
+local input/proof-setup diagnostic:
 
 | Concern | Positive source | Rejected or negative-profile source |
 | --- | --- | --- |
