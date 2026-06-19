@@ -218,6 +218,26 @@ let instruction_payload_detail instr opcode =
   | Some summary -> " :: " ^ summary
   | None -> ""
 
+let preview_opcode = function
+  | "wire.expr.reference" -> "expr.reference"
+  | "wire.expr.persistent-hash" -> "expr.persistent-hash"
+  | "wire.expr.map-lookup" -> "expr.map-lookup"
+  | "wire.expr.data-constr-call" -> "expr.data-constr-call"
+  | "wire.expr.unary-op" -> "expr.unary-op"
+  | "wire.expr.conditional" -> "expr.conditional"
+  | "wire.expr.slice" -> "expr.slice"
+  | "wire.expr.bytes-concat" -> "expr.bytes-concat"
+  | "wire.expr.binary-op" -> "expr.binary-op"
+  | "wire.expr.boolean-literal" -> "expr.boolean-literal"
+  | "wire.expr.bytes-literal" -> "expr.bytes-literal"
+  | "wire.expr.uint-literal" -> "expr.uint-literal"
+  | "wire.expr.pad-bytes-literal" -> "expr.pad-bytes-literal"
+  | "wire.assign" -> "assign"
+  | "wire.branch" -> "branch"
+  | "wire.return" -> "return"
+  | "wire.return-unit" -> "return-unit"
+  | opcode -> opcode
+
 let instruction_line instr =
   let instruction_id =
     Option.value (assoc_string "instructionId" instr) ~default:"<missing>"
@@ -274,6 +294,37 @@ let map_row line kind fields = `Assoc (("line", `Int line) :: ("kind", `String k
 let opt_string_map_field name = function
   | None -> []
   | Some value -> [ (name, `String value) ]
+
+let instruction_start_line wire_count = 11 + wire_count
+
+let raw_preview_program_row line instr =
+  let opcode =
+    Option.value (assoc_string "wireOpcode" instr) ~default:"wire.<missing>"
+  in
+  `Assoc
+    ([
+       ("line", `Int line);
+       ( "instructionId",
+         Option.value (assoc "instructionId" instr) ~default:`Null );
+       ("wireOpcode", `String opcode);
+       ("previewOpcode", `String (preview_opcode opcode));
+       ( "inputWireIds",
+         Option.value (assoc "inputWireIds" instr) ~default:(`List []) );
+       ( "outputWireIds",
+         Option.value (assoc "outputWireIds" instr) ~default:(`List []) );
+     ]
+    @ opt_string_map_field "draftOpcode" (assoc_string "draftOpcode" instr)
+    @ opt_string_map_field "expressionId" (assoc_string "expressionId" instr)
+    @ opt_string_map_field "operationId" (assoc_string "operationId" instr)
+    @ opt_string_map_field "payloadSummary"
+        (instruction_payload_summary instr opcode)
+    @ opt_json_field "encoderPayload" (payload_json instr))
+
+let raw_preview_program_rows wires instructions =
+  let first_line = instruction_start_line (List.length wires) in
+  instructions
+  |> List.mapi (fun index instr ->
+         raw_preview_program_row (first_line + index) instr)
 
 let wire_map_row line wire =
   map_row line "wire"
@@ -336,7 +387,7 @@ let circuit_preview_map_json ~source_plan ~source_draft ~source_wire_program
     wires |> List.mapi (fun index wire -> wire_map_row (9 + index) wire)
   in
   let after_wires_line = 9 + List.length wires in
-  let instruction_start_line = after_wires_line + 2 in
+  let instruction_start_line = instruction_start_line (List.length wires) in
   let instruction_rows =
     instructions
     |> List.mapi (fun index instr ->
@@ -381,6 +432,9 @@ let circuit_preview_json contract circuit =
   let wires = assoc_list "wires" circuit in
   let instructions = assoc_list "instructions" circuit in
   let preview_text = if ready then circuit_preview_text contract circuit else "" in
+  let raw_preview_program =
+    if ready then raw_preview_program_rows wires instructions else []
+  in
   let raw_preview_digest, digest_algorithm = digest_json preview_text in
   `Assoc
     ([
@@ -409,6 +463,8 @@ let circuit_preview_json contract circuit =
        ( "returnWireIds",
          Option.value (assoc "returnWireIds" circuit) ~default:(`List []) );
        ("rawPreviewLineCount", `Int (line_count preview_text));
+       ("rawPreviewProgramInstructionCount", `Int (List.length raw_preview_program));
+       ("rawPreviewProgram", `List raw_preview_program);
        ("rawPreviewDigest", raw_preview_digest);
        ("digestAlgorithm", digest_algorithm);
      ]

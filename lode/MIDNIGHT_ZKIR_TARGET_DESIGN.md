@@ -1820,12 +1820,17 @@ cabol-experimental-raw-zkir-preview`, `rawPreviewEmitted`,
 `rawPreviewCircuits`, the encoder-input filename, per-circuit
 wire/instruction counts, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
 `rawPreviewDigest`, `digestAlgorithm`, `rawPreviewPath`, and
-`rawPreviewText` for ready circuits. Its top-level `rawPreviewFiles`
-array lists the preview text sidecar paths written for ready circuits.
-Instruction lines in the preview text include summaries derived from the
-encoder-input `encoderPayload`, for example persistent-hash argument
+`rawPreviewProgram` plus `rawPreviewText` for ready circuits. The
+structured `rawPreviewProgram` is the machine-readable companion to the
+text preview: each row records the preview line number, source
+instruction ID, wire opcode, normalized `previewOpcode`, input/output
+wire IDs, payload summary, and the compact `encoderPayload`.
+Instruction lines in the preview text include summaries derived from
+that same encoder-input payload, for example persistent-hash argument
 wires and output wire, assignment target/type, and return type/expression
-metadata. Ready circuits also carry `rawPreviewMapPath`, and the
+metadata. Its top-level `rawPreviewFiles` array lists the preview text
+sidecar paths written for ready circuits. Ready circuits also carry
+`rawPreviewMapPath`, and the
 top-level `rawPreviewMapFiles` array lists JSON line-map sidecars. Each
 line-map sidecar records the preview path, source direct-artifact names,
 line count, and line mappings for headers, wire rows, instruction rows,

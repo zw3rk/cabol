@@ -1026,6 +1026,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"readyForComparison": true|} direct_raw_preview;
   assert_contains "direct raw preview records one preview circuit"
     {|"rawPreviewCircuitCount": 1|} direct_raw_preview;
+  assert_contains "direct raw preview records structured program count"
+    {|"rawPreviewProgramInstructionCount": 6|} direct_raw_preview;
+  assert_contains "direct raw preview records structured program"
+    {|"rawPreviewProgram": [|} direct_raw_preview;
+  assert_contains "direct raw preview program records hash preview opcode"
+    {|"previewOpcode": "expr.persistent-hash"|} direct_raw_preview;
+  assert_contains "direct raw preview program records assign preview opcode"
+    {|"previewOpcode": "assign"|} direct_raw_preview;
+  assert_contains "direct raw preview program records return preview opcode"
+    {|"previewOpcode": "return"|} direct_raw_preview;
+  assert_contains "direct raw preview program carries encoder payload"
+    {|"encoderPayload": {|} direct_raw_preview;
   assert_contains "direct raw preview records non-empty text"
     {|"rawPreviewNonEmpty": true|} direct_raw_preview;
   assert_contains "direct raw preview records byte length"
@@ -1149,6 +1161,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct comparison carries raw preview text"
     {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|}
     direct_comparison;
+  assert_contains "direct comparison carries structured raw preview program"
+    {|"rawPreviewProgram": [|} direct_comparison;
+  assert_contains "direct comparison carries structured hash preview opcode"
+    {|"previewOpcode": "expr.persistent-hash"|} direct_comparison;
   assert_contains "direct comparison carries raw preview digest"
     {|"rawPreviewDigest": "|} direct_comparison;
   assert_contains "direct comparison carries raw preview digest algorithm"

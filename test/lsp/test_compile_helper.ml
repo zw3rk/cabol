@@ -462,6 +462,20 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
+    assert_bool "raw preview records structured program count"
+      (contains direct_zkir_raw_preview
+         {|"rawPreviewProgramInstructionCount": 6|});
+    assert_bool "raw preview records structured program"
+      (contains direct_zkir_raw_preview {|"rawPreviewProgram": [|});
+    assert_bool "raw preview program records hash preview opcode"
+      (contains direct_zkir_raw_preview
+         {|"previewOpcode": "expr.persistent-hash"|});
+    assert_bool "raw preview program records assign preview opcode"
+      (contains direct_zkir_raw_preview {|"previewOpcode": "assign"|});
+    assert_bool "raw preview program records return preview opcode"
+      (contains direct_zkir_raw_preview {|"previewOpcode": "return"|});
+    assert_bool "raw preview program carries encoder payload"
+      (contains direct_zkir_raw_preview {|"encoderPayload": {|});
     assert_bool "raw preview records non-empty text"
       (contains direct_zkir_raw_preview {|"rawPreviewNonEmpty": true|});
     assert_bool "raw preview records digest"
@@ -525,6 +539,11 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison carries raw preview text"
       (contains direct_zkir_comparison
          {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|});
+    assert_bool "direct comparison carries structured raw preview program"
+      (contains direct_zkir_comparison {|"rawPreviewProgram": [|});
+    assert_bool "direct comparison carries structured hash preview opcode"
+      (contains direct_zkir_comparison
+         {|"previewOpcode": "expr.persistent-hash"|});
     assert_bool "direct comparison carries hash payload summary"
       (contains direct_zkir_comparison
          {|persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004|});

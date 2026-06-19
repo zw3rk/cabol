@@ -785,9 +785,12 @@ the bulletin board report `no-raw-preview-circuits` and no preview text.
 The artifact records `rawPreviewEmitted`, `rawPreviewCircuits`,
 top-level `rawPreviewValidation`, per-circuit wire/instruction counts,
 `rawPreviewPath`, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
-`rawPreviewDigest`, `digestAlgorithm`, and the preview text for ready
-pure circuits. Preview instruction lines now use the encoder-input
-`encoderPayload` to append deterministic operation summaries such as
+`rawPreviewDigest`, `digestAlgorithm`, `rawPreviewProgram`, and the
+preview text for ready pure circuits. `rawPreviewProgram` is a
+machine-readable per-instruction stream with line numbers,
+`previewOpcode`, input/output wire IDs, payload summaries, and the
+compact `encoderPayload`. Preview instruction lines use that same
+encoder-input payload to append deterministic operation summaries such as
 `persistent-hash<...>(...) -> wire`, `assign target:type = expr`, and
 `return type expr`, so the sidecar is closer to a raw-encoder stream than
 a generic wire dump while still remaining non-official. The top-level
