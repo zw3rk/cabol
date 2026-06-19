@@ -505,6 +505,10 @@ cases. The design docs also now require AST, ABI manifest, source-map,
 diagnostic, property replay, and direct-ZKIR plan metadata to preserve
 those distinctions instead of inferring byte/scalar intent from names or
 backend-sized representations.
+`PROPERTY_TESTING_DESIGN.md` names the planned regression properties for
+these review decisions: intrinsic hash expressions, byte-vector domain
+preservation, disclosure-direction preservation, and overwide-input
+classification as local input/proof setup errors.
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
 `contract.compact`, `contract.direct-zkir-plan.json`,

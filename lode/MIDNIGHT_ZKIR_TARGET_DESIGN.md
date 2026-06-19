@@ -407,6 +407,19 @@ Conformance checks from this review:
   It must not be represented as a truncating move and must not be
   reported as an on-chain rejection.
 
+Each accepted/rejected pair above needs a regression fixture at the
+compiler boundary, not only a property-generator check:
+
+| Fixture | Boundary being tested |
+| --- | --- |
+| valid `FUNCTION PERSISTENT-HASH(...)` in `MOVE`, `IF`, and `EXPECT` | parser expression grammar and deterministic intrinsic lowering |
+| invalid `CALL "PERSISTENT-HASH" ... RETURNING ...` | target diagnostic and fix-it without silent recovery |
+| valid `OCTET-VECTOR LENGTH N` and `ZK-FIELD-ELEMENT` declarations | declaration desugaring preserves byte-vector and scalar-field domains |
+| invalid `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` and `OCTET-ECTOR LENGTH N` | type/parse diagnostics distinguish semantic conflict from typo recovery |
+| valid `MOVE source TO target WITH DISCLOSURE` plus alias `DISCLOSE source TO target` | privacy lowering preserves source-before-target order |
+| invalid `DISCLOSE target FROM source` | privacy boundary diagnostics do not guess or swap operands |
+| overwide linkage or witness value | local adapter/proof setup reports `MIDNIGHT-SIZE-001` before proof construction and before any on-chain submission |
+
 Implementation consequence: examples, generators, and diagnostics should
 not carry both draft spellings forward as if they were alternatives.
 The compiler may accept multiple positive surface forms only when they

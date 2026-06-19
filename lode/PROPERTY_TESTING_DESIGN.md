@@ -170,6 +170,15 @@ documentation:
 | disclosure preserves source-before-target order | a rejected `DISCLOSE target FROM source` fixture is repaired by swapping operands instead of preserving the expected syntax/target diagnostic |
 | overwide boundary values stay overwide | a 100-byte `PIC X(64)` scenario input is truncated to 64 bytes, turned into a successful `MOVE`, or reported as `EXPECT REJECTS` instead of `EXPECT INPUT-ERROR` |
 
+Initial regression properties should name these decisions directly:
+
+| Property | Required behavior |
+| --- | --- |
+| `prop_midnight_hash_is_intrinsic_expression` | positive generated sources print `FUNCTION PERSISTENT-HASH(...)`; invalid-profile `CALL "PERSISTENT-HASH" ... RETURNING ...` sources keep that spelling through shrinking and expect the intrinsic diagnostic |
+| `prop_midnight_octet_vector_stays_byte_domain` | `OCTET-VECTOR LENGTH N` replays as byte-vector storage, desugars to `PIC X(N) USAGE IS OCTET-VECTOR`, and never shrinks or pretty-prints as `PIC 9(78) USAGE IS COMPUTATIONAL-X` |
+| `prop_midnight_disclosure_direction_is_not_repaired` | `MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target` normalize to the same disclosure move, while `DISCLOSE target FROM source` stays an invalid-profile fixture instead of being operand-swapped |
+| `prop_midnight_overwide_inputs_are_input_errors` | a scenario value wider than its declared boundary field shrinks only to the shortest still-overwide value and expects `EXPECT INPUT-ERROR`, normally `MIDNIGHT-SIZE-001`, never `EXPECT REJECTS` |
+
 Property generators should classify the review cases before printing
 source. The classification controls both the generated syntax and the
 expected failure phase:
