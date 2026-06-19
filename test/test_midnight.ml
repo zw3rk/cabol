@@ -3618,6 +3618,89 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
   assert_contains "direct encoder input validates data-constr payloads"
     {|"payloadsComplete": true|} direct_encoder_input
 
+let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let decl storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
+  let offset_decl = decl M.Linkage "OFFSET" "offset" "Uint<64>" in
+  let field_num_decl = decl M.Working "FIELD-NUM" "field_num" "Uint<64>" in
+  let field_bytes_decl =
+    decl M.Working "FIELD-BYTES" "field_bytes" "Bytes<32>"
+  in
+  let expr compact = { M.source = compact; compact } in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-BAD-DATA-CONSTR-PLAN";
+      compact_name = "direct_bad_data_constr_plan";
+      declarations = [ raw_decl; offset_decl; field_num_decl; field_bytes_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "INSPECT-DATA";
+            compact_name = "inspect_data";
+            public_args = [ raw_decl; offset_decl ];
+            return_type = "Uint<64>";
+            body =
+              [
+                assign "field_num" "data_constr_field_int(raw_datum)";
+                assign "field_bytes" "data_constr_field_bytes(raw_datum, offset)";
+                M.Return
+                  { value = expr "field_num"; value_type = "Uint<64>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "bad data-constr plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "inspect_data" ]|} direct_plan;
+  assert_contains "bad data-constr plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "bad data-constr plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "inspect_data" ]|} direct_plan;
+  assert_contains "bad data-constr plan keeps helper nodes structured"
+    {|"kind": "data-constr-call"|} direct_plan;
+  assert_contains "bad data-constr plan preserves int helper name"
+    {|"functionName": "data_constr_field_int"|} direct_plan;
+  assert_contains "bad data-constr plan preserves bytes helper name"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "bad data-constr plan records wrong-arity argument types"
+    {|"argumentTypes": [ "Field" ]|} direct_plan;
+  assert_contains "bad data-constr plan records dynamic-index argument types"
+    {|"argumentTypes": [ "Field", "Uint<64>" ]|} direct_plan;
+  assert_contains "bad data-constr plan reports arity blocker"
+    {|"unsupported-data-constr-call-arity"|} direct_plan;
+  assert_contains "bad data-constr plan reports field-index blocker"
+    {|"unsupported-data-constr-field-index"|} direct_plan;
+  assert_contains "bad data-constr plan marks expressions unsupported"
+    {|"allExpressionsSupported": false|} direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "bad data-constr encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "bad data-constr encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains "bad data-constr encoder input keeps arity reason"
+    {|"unsupported-data-constr-call-arity"|} direct_encoder_input;
+  assert_contains "bad data-constr encoder input keeps field-index reason"
+    {|"unsupported-data-constr-field-index"|} direct_encoder_input
+
 let test_midnight_direct_plan_structures_map_lookup_expression _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -18339,6 +18422,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_unary_not_expression;
          "direct zkir plan structures data-constr call expression"
          >:: test_midnight_direct_plan_structures_data_constr_call_expression;
+         "direct zkir plan blocks malformed data-constr calls"
+         >:: test_midnight_direct_plan_blocks_malformed_data_constr_calls;
          "direct zkir plan structures map lookup expression"
          >:: test_midnight_direct_plan_structures_map_lookup_expression;
          "direct zkir plan structures known crypto function call"

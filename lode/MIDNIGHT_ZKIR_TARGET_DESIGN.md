@@ -1482,6 +1482,14 @@ operand type metadata needed by later raw lowering: map/key types for
 `map.lookup`, receiver/needle types for `.length`, `.includes`, and
 indexed reads, source type for bounded `slice<N>(expr, offset)` calls,
 and component types for `Bytes[...]` concatenation.
+Deterministic `data_constr_*` helper calls are direct-handoff ready only
+for the validated CABOL lowering shapes: `data_constr_tag(value)` has
+one argument, and `data_constr_field_{int,bytes,data}(value, index)` has
+two arguments with a literal non-negative field index. Malformed helper
+calls remain structured `data-constr-call` nodes for diagnostics and
+replay, but block direct emission with
+`unsupported-data-constr-call-arity` or
+`unsupported-data-constr-field-index`.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes
 with `functionName`, argument expression IDs, argument types, and nested

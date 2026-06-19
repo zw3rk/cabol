@@ -430,11 +430,21 @@ let parse_compact_call compact =
           if name = "" then None else Some (name, args)
       | _ -> None)
 
-let data_constr_result_type = function
-  | "data_constr_tag" | "data_constr_field_int" -> Some "Uint<64>"
-  | "data_constr_field_bytes" -> Some "Bytes<32>"
-  | "data_constr_field_data" -> Some "Field"
+type data_constr_index_policy = No_index | Literal_non_negative_index
+
+let data_constr_signature = function
+  | "data_constr_tag" ->
+      Some ("Uint<64>", [ 1 ], No_index)
+  | "data_constr_field_int" ->
+      Some ("Uint<64>", [ 2 ], Literal_non_negative_index)
+  | "data_constr_field_bytes" ->
+      Some ("Bytes<32>", [ 2 ], Literal_non_negative_index)
+  | "data_constr_field_data" ->
+      Some ("Field", [ 2 ], Literal_non_negative_index)
   | _ -> None
+
+let data_constr_result_type name =
+  data_constr_signature name |> Option.map (fun (result_type, _, _) -> result_type)
 
 let parse_data_constr_call compact =
   match parse_compact_call compact with
@@ -443,6 +453,23 @@ let parse_data_constr_call compact =
       | Some result_type -> Some (name, result_type, args)
       | None -> None)
   | None -> None
+
+let data_constr_call_unsupported_reasons name args =
+  match data_constr_signature name with
+  | None -> [ "unsupported-data-constr-call" ]
+  | Some (_result_type, arities, index_policy) ->
+      if not (List.mem (List.length args) arities) then
+        [ "unsupported-data-constr-call-arity" ]
+      else
+        match index_policy with
+        | No_index -> []
+        | Literal_non_negative_index -> (
+            match args with
+            | [ _data; index ] -> (
+                match int_of_string_opt (trim index) with
+                | Some index when index >= 0 -> []
+                | _ -> [ "unsupported-data-constr-field-index" ])
+            | _ -> [ "unsupported-data-constr-call-arity" ])
 
 let parse_map_lookup compact =
   let suffix = ".lookup" in
@@ -944,27 +971,31 @@ let expression_emitter_kind ctx expr =
     ("length-property", [])
   else if Option.is_some (parse_includes_call compact) then
     ("includes-call", [])
-  else if Option.is_some (parse_data_constr_call compact) then
-    ("data-constr-call", [])
-  else if Option.is_some (parse_unary_not compact) then ("unary-op", [])
-  else if Option.is_some (parse_conditional compact) then ("conditional", [])
-  else if Option.is_some (parse_slice compact) then ("slice", [])
-  else if Option.is_some (parse_bytes_concat compact) then ("bytes-concat", [])
-  else if Option.is_some (parse_top_level_binary compact) then ("binary-op", [])
-  else if Option.is_some (parse_index_access compact) then ("index-access", [])
   else
-    match parse_function_call compact with
-    | Some (name, args) ->
-        ("function-call", function_call_unsupported_reasons name args)
+    match parse_data_constr_call compact with
+    | Some (name, _result_type, args) ->
+        ("data-constr-call", data_constr_call_unsupported_reasons name args)
+    | None when Option.is_some (parse_unary_not compact) -> ("unary-op", [])
+    | None when Option.is_some (parse_conditional compact) -> ("conditional", [])
+    | None when Option.is_some (parse_slice compact) -> ("slice", [])
+    | None when Option.is_some (parse_bytes_concat compact) ->
+        ("bytes-concat", [])
+    | None when Option.is_some (parse_top_level_binary compact) ->
+        ("binary-op", [])
+    | None when Option.is_some (parse_index_access compact) -> ("index-access", [])
     | None -> (
-        match compact with
-        | "true" | "false" -> ("boolean-literal", [])
-        | compact when String.length compact > 0 && compact.[0] = '"' ->
-            ("bytes-literal", [])
-        | compact -> (
-            match int_of_string_opt compact with
-            | Some _ -> ("uint-literal", [])
-            | None -> ("compact-expression", [ "compact-expression-fallback" ])))
+        match parse_function_call compact with
+        | Some (name, args) ->
+            ("function-call", function_call_unsupported_reasons name args)
+        | None -> (
+            match compact with
+            | "true" | "false" -> ("boolean-literal", [])
+            | compact when String.length compact > 0 && compact.[0] = '"' ->
+                ("bytes-literal", [])
+            | compact -> (
+                match int_of_string_opt compact with
+                | Some _ -> ("uint-literal", [])
+                | None -> ("compact-expression", [ "compact-expression-fallback" ]))))
 
 let expression_emitter_support_json ctx expr =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in
