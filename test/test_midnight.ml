@@ -519,6 +519,12 @@ let test_midnight_artifacts_are_written _ =
     {|"status": "no-raw-preview-circuits"|} direct_raw_preview;
   assert_contains "direct raw preview emits no preview text for bulletin"
     {|"rawPreviewEmitted": false|} direct_raw_preview;
+  assert_contains "direct raw preview validation is present"
+    {|"rawPreviewValidation": {|} direct_raw_preview;
+  assert_contains "direct raw preview is not comparison-ready without circuits"
+    {|"readyForComparison": false|} direct_raw_preview;
+  assert_contains "direct raw preview records zero preview circuits"
+    {|"rawPreviewCircuitCount": 0|} direct_raw_preview;
   assert_contains "direct raw preview does not claim official zkir"
     {|"officialZkir": false|} direct_raw_preview;
   assert_contains "direct raw preview does not emit raw zkir"
@@ -957,6 +963,20 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawPreviewCircuits": [ "commit" ]|} direct_raw_preview;
   assert_contains "direct raw preview emits text"
     {|"rawPreviewEmitted": true|} direct_raw_preview;
+  assert_contains "direct raw preview validation is present"
+    {|"rawPreviewValidation": {|} direct_raw_preview;
+  assert_contains "direct raw preview is comparison-ready"
+    {|"readyForComparison": true|} direct_raw_preview;
+  assert_contains "direct raw preview records one preview circuit"
+    {|"rawPreviewCircuitCount": 1|} direct_raw_preview;
+  assert_contains "direct raw preview records non-empty text"
+    {|"rawPreviewNonEmpty": true|} direct_raw_preview;
+  assert_contains "direct raw preview records byte length"
+    {|"rawPreviewByteLength":|} direct_raw_preview;
+  assert_contains "direct raw preview records digest"
+    {|"rawPreviewDigest": "|} direct_raw_preview;
+  assert_contains "direct raw preview records digest algorithm"
+    {|"digestAlgorithm": "md5"|} direct_raw_preview;
   assert_contains "direct raw preview links encoder input"
     {|"sourceEncoderInput": "contract.direct-zkir-encoder-input.json"|}
     direct_raw_preview;
@@ -1009,6 +1029,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct comparison carries raw preview text"
     {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|}
     direct_comparison;
+  assert_contains "direct comparison carries raw preview digest"
+    {|"rawPreviewDigest": "|} direct_comparison;
+  assert_contains "direct comparison carries raw preview digest algorithm"
+    {|"digestAlgorithm": "md5"|} direct_comparison;
   assert_contains "direct comparison records missing runtime state"
     {|"comparisonState": "waiting-for-managed-runtime-reference"|}
     direct_comparison;

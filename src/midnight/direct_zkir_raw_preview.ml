@@ -35,6 +35,12 @@ let line_count text =
     |> List.filter (fun line -> String.trim line <> "")
     |> List.length
 
+let byte_length text = String.length text
+
+let digest_json text =
+  if text = "" then (`Null, `Null)
+  else (`String (Digest.string text |> Digest.to_hex), `String "md5")
+
 let ready_for_raw_encoder = function
   | `Assoc fields -> (
       let ready_for_encoder =
@@ -125,12 +131,15 @@ let circuit_preview_json contract circuit =
   let wires = assoc_list "wires" circuit in
   let instructions = assoc_list "instructions" circuit in
   let preview_text = if ready then circuit_preview_text contract circuit else "" in
+  let raw_preview_digest, digest_algorithm = digest_json preview_text in
   `Assoc
     ([
        ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
        ("compactName", Option.value (assoc "compactName" circuit) ~default:`Null);
        ("returnType", Option.value (assoc "returnType" circuit) ~default:`Null);
        ("readyForRawPreview", `Bool ready);
+       ("rawPreviewNonEmpty", `Bool (preview_text <> ""));
+       ("rawPreviewByteLength", `Int (byte_length preview_text));
        ( "encoderInputValidation",
          Option.value (assoc "encoderInputValidation" circuit) ~default:`Null );
        ("wireCount", `Int (List.length wires));
@@ -142,6 +151,8 @@ let circuit_preview_json contract circuit =
        ( "returnWireIds",
          Option.value (assoc "returnWireIds" circuit) ~default:(`List []) );
        ("rawPreviewLineCount", `Int (line_count preview_text));
+       ("rawPreviewDigest", raw_preview_digest);
+       ("digestAlgorithm", digest_algorithm);
      ]
     @
     if ready then
@@ -153,19 +164,52 @@ let circuit_preview_json contract circuit =
       ]
     else [ ("rawPreviewText", `Null) ])
 
-let ready_circuit_names circuit_rows =
-  circuit_rows
-  |> List.filter ready_for_raw_encoder
+let preview_row_ready = function
+  | `Assoc fields -> (
+      match List.assoc_opt "readyForRawPreview" fields with
+      | Some (`Bool value) -> value
+      | _ -> false)
+  | _ -> false
+
+let preview_row_nonempty = function
+  | `Assoc fields -> (
+      match List.assoc_opt "rawPreviewNonEmpty" fields with
+      | Some (`Bool value) -> value
+      | _ -> false)
+  | _ -> false
+
+let ready_circuit_names preview_rows =
+  preview_rows
+  |> List.filter preview_row_ready
   |> List.filter_map (assoc_string "compactName")
 
-let status_of circuit_rows =
-  let ready_count =
-    circuit_rows |> List.filter ready_for_raw_encoder |> List.length
-  in
-  if circuit_rows = [] then "no-raw-preview-circuits"
-  else if ready_count = List.length circuit_rows then "raw-preview-ready"
+let status_of preview_rows =
+  let ready_count = preview_rows |> List.filter preview_row_ready |> List.length in
+  if preview_rows = [] then "no-raw-preview-circuits"
+  else if ready_count = List.length preview_rows then "raw-preview-ready"
   else if ready_count = 0 then "blocked-by-encoder-input-validation"
   else "partial-raw-preview-ready"
+
+let validation_json preview_rows =
+  let ready_rows = List.filter preview_row_ready preview_rows in
+  let ready_and_nonempty =
+    preview_rows <> []
+    && List.length ready_rows = List.length preview_rows
+    && List.for_all preview_row_nonempty ready_rows
+  in
+  `Assoc
+    [
+      ("readyForComparison", `Bool ready_and_nonempty);
+      ("validatedCircuitCount", `Int (List.length preview_rows));
+      ("rawPreviewCircuitCount", `Int (List.length ready_rows));
+      ( "blockedCircuitCount",
+        `Int (List.length preview_rows - List.length ready_rows) );
+      ( "rawPreviewTextNonEmpty",
+        `Bool (ready_rows <> [] && List.for_all preview_row_nonempty ready_rows)
+      );
+      ( "digestAlgorithm",
+        if ready_rows = [] then `Null else `String "md5" );
+    ]
 
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_draft = "contract.direct-zkir-draft.json")
@@ -179,18 +223,20 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let contract =
     Option.value (assoc_string "contract" encoder_input) ~default:"<unknown>"
   in
-  let ready_names = ready_circuit_names circuit_rows in
+  let preview_rows = List.map (circuit_preview_json contract) circuit_rows in
+  let ready_names = ready_circuit_names preview_rows in
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-raw-preview");
       ("version", `Int 1);
       ("target", `String "MIDNIGHT-ZKIR-V1");
-      ("status", `String (status_of circuit_rows));
+      ("status", `String (status_of preview_rows));
       ("artifactKind", `String "cabol-experimental-raw-zkir-preview");
       ("emitterScope", `String "pure-deterministic-circuit");
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("rawPreviewEmitted", `Bool (ready_names <> []));
+      ("rawPreviewValidation", validation_json preview_rows);
       ("sourcePlan", `String source_plan);
       ("sourceDraft", `String source_draft);
       ("sourceWireProgram", `String source_wire_program);
@@ -203,7 +249,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ( "skippedCircuits",
         Option.value (assoc "skippedCircuits" encoder_input) ~default:(`List [])
       );
-      ("circuits", `List (List.map (circuit_preview_json contract) circuit_rows));
+      ("circuits", `List preview_rows);
       ( "message",
         `String
           "CABOL emitted experimental direct-ZKIR preview text for encoder-ready pure circuits. This is not official Midnight ZKIR and cannot replace Compact-generated .zkir/.bzkir artifacts." );

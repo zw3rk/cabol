@@ -164,6 +164,10 @@ let midnight_preview_compiles _ =
          {|"status": "no-raw-preview-circuits"|});
     assert_bool "ledger preview emits no raw preview"
       (contains direct_zkir_raw_preview {|"rawPreviewEmitted": false|});
+    assert_bool "ledger preview has raw preview validation"
+      (contains direct_zkir_raw_preview {|"rawPreviewValidation": {|});
+    assert_bool "ledger preview is not comparison-ready"
+      (contains direct_zkir_raw_preview {|"readyForComparison": false|});
     assert_bool "raw preview does not claim official ZKIR"
       (contains direct_zkir_raw_preview {|"officialZkir": false|});
     assert_bool "raw preview does not emit raw ZKIR"
@@ -395,6 +399,14 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"rawPreviewCircuits": [ "commit" ]|});
     assert_bool "raw preview emits text"
       (contains direct_zkir_raw_preview {|"rawPreviewEmitted": true|});
+    assert_bool "raw preview is comparison-ready"
+      (contains direct_zkir_raw_preview {|"readyForComparison": true|});
+    assert_bool "raw preview records non-empty text"
+      (contains direct_zkir_raw_preview {|"rawPreviewNonEmpty": true|});
+    assert_bool "raw preview records digest"
+      (contains direct_zkir_raw_preview {|"rawPreviewDigest": "|});
+    assert_bool "raw preview records digest algorithm"
+      (contains direct_zkir_raw_preview {|"digestAlgorithm": "md5"|});
     assert_bool "raw preview links encoder input"
       (contains direct_zkir_raw_preview
          {|"sourceEncoderInput": "contract.direct-zkir-encoder-input.json"|});
@@ -436,6 +448,10 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct comparison carries raw preview text"
       (contains direct_zkir_comparison
          {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|});
+    assert_bool "direct comparison carries raw preview digest"
+      (contains direct_zkir_comparison {|"rawPreviewDigest": "|});
+    assert_bool "direct comparison carries raw preview digest algorithm"
+      (contains direct_zkir_comparison {|"digestAlgorithm": "md5"|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});
     assert_bool "direct comparison waits for managed runtime reference"

@@ -754,10 +754,12 @@ preview text only for circuits whose encoder-input validation reports
 `readyForRawEncoder: true`; ledger/witness/disclosure circuits such as
 the bulletin board report `no-raw-preview-circuits` and no preview text.
 The artifact records `rawPreviewEmitted`, `rawPreviewCircuits`,
-per-circuit wire/instruction counts, and the preview text for ready pure
-circuits while still keeping `officialZkir: false` and
-`rawZkirEmitted: false`. This is a direct-emitter boundary for the pure
-subset, not an official Midnight `.zkir` replacement.
+top-level `rawPreviewValidation`, per-circuit wire/instruction counts,
+`rawPreviewNonEmpty`, `rawPreviewByteLength`, `rawPreviewDigest`,
+`digestAlgorithm`, and the preview text for ready pure circuits while
+still keeping `officialZkir: false` and `rawZkirEmitted: false`. This is
+a direct-emitter boundary for the pure subset, not an official Midnight
+`.zkir` replacement.
 CABOL also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff
 that connects each direct-eligible circuit's plan/draft/wire-program /

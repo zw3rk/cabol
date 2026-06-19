@@ -1790,7 +1790,12 @@ preview text for circuits whose encoder input reports
 `format: cabol-direct-zkir-raw-preview`, `artifactKind:
 cabol-experimental-raw-zkir-preview`, `rawPreviewEmitted`,
 `rawPreviewCircuits`, the encoder-input filename, per-circuit
-wire/instruction counts, and `rawPreviewText` for ready circuits.
+wire/instruction counts, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
+`rawPreviewDigest`, `digestAlgorithm`, and `rawPreviewText` for ready
+circuits. Its top-level `rawPreviewValidation` object records whether
+the preview output is ready for comparison, how many circuits were
+validated, how many emitted preview text, how many were blocked, and
+whether emitted preview text is non-empty.
 Circuits blocked before encoder input, or blocked by encoder-input
 validation, keep `rawPreviewText: null` and do not appear in
 `rawPreviewCircuits`.
