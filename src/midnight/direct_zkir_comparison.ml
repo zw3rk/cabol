@@ -136,6 +136,17 @@ let build_lookup values =
 
 let find_lookup lookup name = Hashtbl.find_opt lookup name
 
+let build_file_digest_lookup files =
+  let lookup = Hashtbl.create 16 in
+  files
+  |> List.iter (fun (_circuit, path, content) ->
+         Hashtbl.replace lookup path (Digest.string content |> Digest.to_hex));
+  lookup
+
+let find_file_digest lookup = function
+  | Some path -> Hashtbl.find_opt lookup path
+  | None -> None
+
 let operation_count circuit = List.length (assoc_list "operationTable" circuit)
 
 let expression_count circuit = List.length (assoc_list "expressions" circuit)
@@ -247,6 +258,11 @@ let sidecar_matches_digest ~digest_field artifact sidecar =
   | Some expected, Some actual -> String.equal expected actual
   | _ -> false
 
+let digest_matches_sidecar expected_digest sidecar =
+  match (expected_digest, opt_assoc_string "contentDigest" sidecar) with
+  | Some expected, Some actual -> String.equal expected actual
+  | _ -> false
+
 let reference_available = function
   | `Assoc fields -> (
       match List.assoc_opt "available" fields with
@@ -272,7 +288,7 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
 
 let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
     ~boundary_lookup ~wire_program_lookup ~raw_preview_lookup ~raw_encoder_lookup
-    ~raw_text_candidate_lookup circuit =
+    ~raw_text_candidate_lookup ~raw_encoder_digest_lookup circuit =
   let compact_name =
     Option.value (assoc_string "compactName" circuit) ~default:"<unknown>"
   in
@@ -316,6 +332,16 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   let raw_encoder_sidecar =
     raw_encoder_sidecar_status ~output_dir raw_encoder
   in
+  let raw_encoder_expected_digest =
+    find_file_digest raw_encoder_digest_lookup
+      (opt_assoc_string "rawEncoderPath" raw_encoder)
+  in
+  let raw_encoder_sidecar_digest =
+    opt_assoc_string "contentDigest" raw_encoder_sidecar
+  in
+  let raw_encoder_sidecar_matches_digest =
+    digest_matches_sidecar raw_encoder_expected_digest raw_encoder_sidecar
+  in
   let raw_text_candidate_sidecar =
     raw_text_candidate_sidecar_status ~output_dir raw_text_candidate
   in
@@ -353,6 +379,10 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
        ( "rawPreviewSidecarMatchesDigest",
          `Bool raw_preview_sidecar_matches_digest );
        ("rawEncoderReady", `Bool raw_encoder_ready);
+       ("rawEncoderExpectedDigest", json_or_null raw_encoder_expected_digest);
+       ("rawEncoderSidecarDigest", json_or_null raw_encoder_sidecar_digest);
+       ( "rawEncoderSidecarMatchesDigest",
+         `Bool raw_encoder_sidecar_matches_digest );
        ("rawEncoderPayloadsComplete", `Bool raw_encoder_payloads_complete);
        ("rawTextCandidateReady", `Bool raw_text_candidate_ready);
        ( "rawTextCandidateExpectedDigest",
@@ -471,6 +501,11 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     Direct_zkir_raw_encoder.to_yojson ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview ir
   in
+  let raw_encoder_digest_lookup =
+    Direct_zkir_raw_encoder.encoder_files ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ~source_raw_preview ir
+    |> build_file_digest_lookup
+  in
   let raw_text_candidate =
     Direct_zkir_raw_text.to_yojson ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview
@@ -500,7 +535,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     List.map
       (eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
          ~boundary_lookup ~wire_program_lookup ~raw_preview_lookup ~raw_encoder_lookup
-         ~raw_text_candidate_lookup)
+         ~raw_text_candidate_lookup ~raw_encoder_digest_lookup)
       eligible_circuits
     @ List.map
         (skipped_circuit_json ~boundary_lookup ~draft_skipped_lookup)
