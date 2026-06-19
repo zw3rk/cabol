@@ -1180,6 +1180,7 @@ class cabol_lsp_server =
                 "compact", `String "";
                 "midnightIr", `String "";
                 "directZkirPlan", `String "";
+                "directZkirBoundary", `String "";
                 "directZkirDraft", `String "";
                 "directZkirWireProgram", `String "";
                 "directZkirEncoderInput", `String "";

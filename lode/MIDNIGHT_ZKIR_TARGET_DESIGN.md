@@ -2320,12 +2320,16 @@ direct plan, proof-boundary JSON, draft instruction JSON, wire-program
 JSON, encoder-input JSON, raw-preview JSON, in-memory raw-preview map
 sidecars as path/content pairs plus in-memory raw-preview program
 sidecars as path/content pairs, raw-encoder JSON and sidecars,
-raw-text-candidate JSON and text/map sidecars, direct-ZKIR comparison
-JSON, and diagnostics without invoking Compact and without writing
-`zkir/` or `keys/` artifacts. The direct plan, boundary, draft, wire
-program, encoder input, raw preview, raw-preview maps/programs, raw
-encoder, raw-text candidate maps, and comparison returned by the LSP are
-the same JSON shapes as
+raw-text-candidate JSON and text/map sidecars, direct raw-artifact JSON
+and artifact/map sidecars, direct-ZKIR comparison JSON, and diagnostics
+without invoking Compact and without writing `zkir/` or `keys/`
+artifacts. The success and error response objects both include the same
+direct-ZKIR keys, including `directZkirBoundary`, so editor clients can
+preserve a stable schema while reporting parse or target errors. The
+direct plan, boundary, draft, wire program, encoder input, raw preview,
+raw-preview maps/programs, raw encoder, raw-text candidate text/maps,
+raw-artifact files/maps, and comparison returned by the LSP are the same
+JSON shapes as
 `contract.direct-zkir-plan.json`, `contract.direct-zkir-boundary.json`,
 `contract.direct-zkir-draft.json`,
 `contract.direct-zkir-wire-program.json`,
@@ -2335,7 +2339,11 @@ the same JSON shapes as
 `direct-zkir/raw-preview/*.zkir.preview.program.json` sidecars,
 `contract.direct-zkir-raw-encoder.json`,
 `contract.direct-zkir-raw-text.json`,
-`direct-zkir/raw-text/*.zkir.candidate.map.json` sidecars, and
+`direct-zkir/raw-text/*.zkir.candidate` text sidecars,
+`direct-zkir/raw-text/*.zkir.candidate.map.json` sidecars,
+`contract.direct-zkir-raw-artifact.json`,
+`direct-zkir/raw-artifact/*.zkir.experimental` sidecars,
+`direct-zkir/raw-artifact/*.zkir.experimental.map.json` sidecars, and
 `contract.direct-zkir-comparison.json`; they still record
 `rawZkirEmitted: false` and must not be treated as official `.zkir`
 artifacts. The raw-preview payload emits deterministic preview text only
