@@ -235,6 +235,13 @@ let content_digest_json content =
 let assert_contains_content_digest label content haystack =
   assert_contains label (content_digest_json content) haystack
 
+let expected_content_digest_json content =
+  Printf.sprintf {|"expectedContentDigest": "%s"|}
+    (Digest.to_hex (Digest.string content))
+
+let assert_contains_expected_content_digest label content haystack =
+  assert_contains label (expected_content_digest_json content) haystack
+
 let assert_has_diagnostic code diagnostics =
   assert_bool
     ("expected diagnostic " ^ code)
@@ -2419,6 +2426,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   in
   assert_contains "direct comparison records eligible circuit"
     {|"eligibleCircuits": [ "commit" ]|} direct_comparison;
+  assert_contains_expected_content_digest
+    "manifest records direct comparison expected digest" direct_comparison
+    manifest;
+  assert_contains "manifest records top-level direct artifact digest match"
+    {|"matchesExpectedContentDigest": true|} manifest;
   assert_contains "direct comparison waits for managed runtime reference"
     {|"status": "waiting-for-managed-runtime-reference"|} direct_comparison;
   assert_contains "direct comparison records draft readiness"

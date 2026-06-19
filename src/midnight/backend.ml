@@ -250,23 +250,30 @@ let artifact_status_with_expected_json ~output_dir ~content path =
           ])
   | status -> status
 
-let direct_zkir_artifact_paths =
+let direct_zkir_artifact_expected_contents ~direct_zkir_comparison ir =
   [
-    "contract.direct-zkir-plan.json";
-    "contract.direct-zkir-boundary.json";
-    "contract.direct-zkir-draft.json";
-    "contract.direct-zkir-wire-program.json";
-    "contract.direct-zkir-encoder-input.json";
-    "contract.direct-zkir-raw-preview.json";
-    "contract.direct-zkir-raw-encoder.json";
-    "contract.direct-zkir-raw-text.json";
-    "contract.direct-zkir-raw-artifact.json";
-    "contract.direct-zkir-comparison.json";
+    ("contract.direct-zkir-plan.json", Direct_zkir_plan.render ir);
+    ("contract.direct-zkir-boundary.json", Direct_zkir_boundary.render ir);
+    ("contract.direct-zkir-draft.json", Direct_zkir_draft.render ir);
+    ( "contract.direct-zkir-wire-program.json",
+      Direct_zkir_wire_program.render ir );
+    ( "contract.direct-zkir-encoder-input.json",
+      Direct_zkir_encoder_input.render ir );
+    ("contract.direct-zkir-raw-preview.json", Direct_zkir_raw_preview.render ir);
+    ("contract.direct-zkir-raw-encoder.json", Direct_zkir_raw_encoder.render ir);
+    ("contract.direct-zkir-raw-text.json", Direct_zkir_raw_text.render ir);
+    ( "contract.direct-zkir-raw-artifact.json",
+      Direct_zkir_raw_artifact.render ir );
+    ( "contract.direct-zkir-comparison.json",
+      Midnight_ir.pp_json direct_zkir_comparison );
   ]
 
-let direct_zkir_artifact_statuses_json ~output_dir =
+let direct_zkir_artifact_statuses_json ~output_dir expected_contents =
   `List
-    (List.map (artifact_status_json ~output_dir) direct_zkir_artifact_paths)
+    (List.map
+       (fun (path, content) ->
+         artifact_status_with_expected_json ~output_dir ~content path)
+       expected_contents)
 
 let assoc name = function
   | `Assoc fields -> List.assoc_opt name fields
@@ -1494,6 +1501,9 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ~toolchain_manifest:toolchain.manifest ~proof_circuits:proof_circuit_names
       ir
   in
+  let direct_zkir_expected_contents =
+    direct_zkir_artifact_expected_contents ~direct_zkir_comparison ir
+  in
   `Assoc
     [
       ("target", `String "MIDNIGHT-ZKIR-V1");
@@ -1518,7 +1528,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
           ~raw_artifact_artifact:"contract.direct-zkir-raw-artifact.json"
           ~comparison_artifact:"contract.direct-zkir-comparison.json" ir );
       ( "directZkirArtifactStatus",
-        direct_zkir_artifact_statuses_json ~output_dir );
+        direct_zkir_artifact_statuses_json ~output_dir
+          direct_zkir_expected_contents );
       ( "directZkirHandoffStatus",
         direct_zkir_handoff_manifest_summary_json direct_zkir_comparison );
       ( "directZkirComparisonStatus",

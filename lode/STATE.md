@@ -647,8 +647,9 @@ whereas ledger-touching circuits are `provable-zkir`.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison
-JSON artifacts with the same presence, size, non-empty, digest, and
-digest algorithm fields. That lets property
+JSON artifacts with presence, size, non-empty, disk content digest,
+generated-content digest, digest algorithms, and a
+`matchesExpectedContentDigest` boolean. That lets property
 replay and direct-emitter experiments verify the exact intermediate
 lowering artifacts they are comparing against, while still keeping
 `rawZkirEmitted: false`.

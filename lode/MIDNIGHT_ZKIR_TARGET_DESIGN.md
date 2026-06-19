@@ -1894,10 +1894,12 @@ raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison
 JSON files.
 Each entry includes `present`,
 `byteLength`, `nonEmpty`,
-`contentDigest`, and `digestAlgorithm`, so property replay and
-direct-emitter experiments can verify the exact intermediate artifacts
-they consumed instead of relying on filenames alone. These fingerprints
-are reproducibility metadata; they do not make the current
+`contentDigest`, `digestAlgorithm`, `expectedContentDigest`,
+`expectedDigestAlgorithm`, and `matchesExpectedContentDigest`, so
+property replay and direct-emitter experiments can verify the exact
+intermediate artifacts they consumed instead of relying on filenames
+alone or trusting stale files. These fingerprints are reproducibility
+metadata; they do not make the current
 `rawZkirEmitted: false` path an official raw-ZKIR emitter.
 The same manifest includes `directZkirComparisonStatus`, a compact
 summary of `contract.direct-zkir-comparison.json` with the comparison
