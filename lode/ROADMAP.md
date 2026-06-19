@@ -1047,21 +1047,19 @@ recursive membership hypotheses to the prepared validator path. A generated
 `blaster_outputs_at_script_theorem_test` obligations project was
 checked under Lake on 2026-06-07 to confirm equality-heavy emitted
 obligations compile. A focused
-`blaster_signature_accepts_theorem_test` fixture now records the next
-proof-promotion target: the validator performs
+`blaster_signature_accepts_theorem_test` fixture performs
 `VALIDATE SIGNATURE OF BENEFICIARY-PKH` and the source theorem states
 `TRANSACTION SIGNED BY BENEFICIARY-PKH THEN SCRIPT ACCEPTS`. Artifact
-checks validate its generated theorem, helper, and manifest text. After
-the `Prepared.lean` / `Obligations.lean` split, a 2026-06-07 Lake run
-built `CabolBlaster.Obligations` in a few seconds but spent several
-minutes in `CabolBlaster.Prepared`; keep it out of the strict proof
-gate until `#prep_uplc` preparation completes within the bounded Lake
-window or validator lowering is reduced. A 2026-06-14 rerun with
-`--blaster-prep-fuel 10000` and solver timeout 3 built
-`CabolBlaster.Spec`, then remained in `CabolBlaster.Prepared` for
-several minutes before the probe was stopped; this confirms the
-fixture is still a preparation bottleneck rather than a routine
-strict-smoke target.
+checks validate its generated theorem, helper, and manifest text.
+Earlier 2026-06-07 and 2026-06-14 Lake probes stalled in
+`CabolBlaster.Prepared` while the validator lowered through the
+recursive signatory list walker. After the 2026-06-19 bounded
+`SIGNATORIES OCCURS n` lowering, the fixture generates a nonrecursive
+prepared profile and is promoted to the strict smoke proof selector
+`signature-accepts`; the Nix-backed strict smoke gate builds
+`CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`, with the
+theorem build reporting `Valid`.
 `blaster_output_count_accepts_theorem_test` adds the analogous
 validator-backed proof-promotion fixture for output cardinality: the
 validator calls `count-tx-outputs-at-script`, rejects unless the

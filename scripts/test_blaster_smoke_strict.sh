@@ -137,6 +137,12 @@ build_smoke \
   "$TMPDIR/blaster-external-parameters-smoke"
 
 build_smoke \
+  "signature-accepts" \
+  "$REPO_ROOT/test/contracts/blaster_signature_accepts_theorem_test.cabol" \
+  "blaster_signature_accepts_theorem_test" \
+  "$TMPDIR/blaster-signature-accepts-smoke"
+
+build_smoke \
   "signature-predicate-accepts" \
   "$REPO_ROOT/test/contracts/blaster_signature_predicate_accepts_theorem_test.cabol" \
   "blaster_signature_predicate_accepts_theorem_test" \
