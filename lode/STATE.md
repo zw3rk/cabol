@@ -72,11 +72,14 @@ non-bare-identifier comparison LHS still use FUNCTION EQ/LT/LE-INTEGER.
 
 2026-06-19 — Blaster theorem count predicates gained lower-bound syntax:
 `COUNT AT LEAST ...` lowers to `cabolIntegerAtLeast`, while exact
-`COUNT ...` remains the cardinality form. CTF-08 now uses the lower-bound
-spelling for the first borrower payment assumption to mirror the runtime
+`COUNT ...` remains the cardinality form. Minting current-policy
+`ASSET-COUNT AT LEAST ...` uses the same lower-bound helper while
+`ASSET-COUNT ...` remains exact. CTF-08 now uses the lower-bound spelling
+for the first borrower payment assumption to mirror the runtime
 `WS-FIRST-PAYMENTS < 1` guard. The strict Blaster smoke selectors also
-include an output-address `COUNT AT LEAST` predicate theorem, so this path
-has proof-level coverage outside the heavier CTF corpus.
+include output-address `COUNT AT LEAST` and current-policy
+`ASSET-COUNT AT LEAST` predicate theorems, so these paths have
+proof-level coverage outside the heavier CTF corpus.
 
 High-level: as of the snapshot above the corpus compiles end-to-end, all
 six V3 script purposes are wired, Map/Constr/Data-destructuring language

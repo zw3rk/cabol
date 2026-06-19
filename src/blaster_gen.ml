@@ -909,7 +909,7 @@ let show_predicate = function
         (show_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT %s"
-        (show_operand expected)
+        (show_count_expectation expected)
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       Printf.sprintf "MINT CONTAINS CURRENT-POLICY-ID TOTAL-QUANTITY %s"
         (show_operand expected)
@@ -4381,7 +4381,9 @@ let placeholders_for_predicate ~program = function
       ([], [], [], [], [], script_hash_placeholders_of_operand expected, [])
   | BlasterCurrentVoterStakePoolKeyHashIs expected ->
       (pubkey_placeholders_of_operand expected, [], [], [], [], [], [])
-  | BlasterMintCurrentPolicyAssetCount expected
+  | BlasterMintCurrentPolicyAssetCount expected ->
+      ([], [], [], integer_placeholders_of_count_expectation expected, [], [],
+       [])
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       ([], [], [], integer_placeholders_of_operand expected, [], [], [])
   | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
@@ -10447,9 +10449,9 @@ let predicate_expr ~program = function
         "cabolCurrentVoterStakePoolKeyHashIs (%s) ctx"
         (lean_pubkey_operand expected)
   | BlasterMintCurrentPolicyAssetCount expected ->
-      lean_integer_equals
+      lean_count_expectation
         "cabolMintCurrentPolicyAssetCount ctx"
-        (lean_integer_operand expected)
+        expected
   | BlasterMintCurrentPolicyTotalQuantity expected ->
       lean_integer_equals
         "cabolMintCurrentPolicyTotalQuantity ctx"

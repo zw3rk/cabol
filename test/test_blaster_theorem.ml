@@ -3570,6 +3570,71 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-THEOREM-TEST.
 |}
 
+let minting_asset_count_at_least_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-ASSET-COUNT-AT-LEAST-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-COUNT PIC S9(18) USAGE COMP-5.
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-HAS-ASSET-COUNT-LOWER-BOUND.
+   FOR MINTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINS CURRENT-POLICY-ID
+              ASSET-COUNT AT LEAST EXPECTED-COUNT OF MINT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-ASSET-COUNT-AT-LEAST-THEOREM-TEST.
+|}
+
+let minting_asset_count_at_least_bad_count_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-ASSET-COUNT-AT-LEAST-BAD-COUNT-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-COUNT PIC X(8).
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-HAS-BAD-ASSET-COUNT-LOWER-BOUND.
+   FOR MINTING.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINS CURRENT-POLICY-ID
+              ASSET-COUNT AT LEAST EXPECTED-COUNT OF MINT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-ASSET-COUNT-AT-LEAST-BAD-COUNT-THEOREM-TEST.
+|}
+
 let minting_policy_id_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-POLICY-ID-THEOREM-TEST.
@@ -16604,6 +16669,26 @@ let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
   assert_contains lean "cabolIntegerEquals (cabolMintCurrentPolicyAssetCount ctx) (1)";
   assert_contains lean "cabolIntegerEquals (cabolMintCurrentPolicyTotalQuantity ctx) (1)"
 
+let test_generated_mint_asset_count_at_least _ =
+  let program = parse minting_asset_count_at_least_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_mint_asset_count_at_least.single-cbor.hex"
+  in
+  assert_contains rendered
+    "MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT AT LEAST EXPECTED-COUNT OF MINT-REDEEMER";
+  assert_contains lean
+    "cabolIntegerAtLeast (cabolMintCurrentPolicyAssetCount ctx) (cabolInteger_expected_count_of_mint_redeemer ctx)"
+
+let test_generator_rejects_mint_asset_count_at_least_bytes_count _ =
+  let program = parse minting_asset_count_at_least_bad_count_contract in
+  assert_failure_contains
+    "Blaster theorem field EXPECTED-COUNT OF MINT-REDEEMER is used as Integer, but field is bytes"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_spec_lowers_redeemer_utxo_ref_field _ =
   let program = parse input_utxo_redeemer_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -20730,6 +20815,10 @@ let suite =
       test_generated_prepared_source_warns_for_recursive_list_walker;
     "generated_spec_lowers_selected_utxo_and_placeholders" >::
       test_generated_spec_lowers_selected_utxo_and_placeholders;
+    "generated_mint_asset_count_at_least" >::
+      test_generated_mint_asset_count_at_least;
+    "generator_rejects_mint_asset_count_at_least_bytes_count" >::
+      test_generator_rejects_mint_asset_count_at_least_bytes_count;
     "generated_spec_lowers_redeemer_utxo_ref_field" >::
       test_generated_spec_lowers_redeemer_utxo_ref_field;
     "generator_rejects_input_utxo_ref_bytes_field" >::

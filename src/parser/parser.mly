@@ -1352,10 +1352,16 @@ blaster_count_operand:
 blaster_contains_tail:
   | expected = blaster_count_expr
     { `Inputs expected }
-  | ASSET_COUNT expected = blaster_int_expr
+  | ASSET_COUNT expected = blaster_metric_count_expr
     { `MintAssetCount expected }
   | TOTAL_QUANTITY expected = blaster_int_expr
     { `MintTotalQuantity expected }
+
+blaster_metric_count_expr:
+  | expected = blaster_int_expr
+    { BlasterCountExactly expected }
+  | AT LEAST expected = blaster_int_expr
+    { BlasterCountAtLeast expected }
 
 valid_kw:
   | id = IDENTIFIER { expect_keyword "VALID" id }

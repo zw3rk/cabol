@@ -720,7 +720,7 @@ and blaster_predicate =
   | BlasterCurrentVoterDRepKeyHashIs of operand
   | BlasterCurrentVoterDRepScriptHashIs of operand
   | BlasterCurrentVoterStakePoolKeyHashIs of operand
-  | BlasterMintCurrentPolicyAssetCount of operand
+  | BlasterMintCurrentPolicyAssetCount of blaster_count_expectation
   | BlasterMintCurrentPolicyTotalQuantity of operand
   | BlasterMintCurrentPolicyAssetTotalQuantity of operand * operand
   | BlasterMintAssetTotalQuantity of operand * operand * operand

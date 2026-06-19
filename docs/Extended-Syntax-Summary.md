@@ -145,7 +145,9 @@ This document summarizes the extended CABOL syntax features that have been imple
   qualification to disambiguate datum/redeemer fields and can state
   validity-window lower and upper bounds, selected UTxO membership,
   current-policy mint assertions such as `MINT CONTAINING ASSET
-  CURRENT-POLICY-ID "POOL" TOTAL-QUANTITY 1`, arbitrary-policy mint
+  CURRENT-POLICY-ID "POOL" TOTAL-QUANTITY 1` and
+  `MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT AT LEAST 1`,
+  arbitrary-policy mint
   asset assertions such as `MINT CONTAINING ASSET "abcd" "POOL"
   TOTAL-QUANTITY 1`, output datum assertions such as `OUTPUTS AT
   SCRIPT-HASH POOL-SCRIPT WITH DATUM-FIELD 0 EQUAL TO 42 COUNT 1`,

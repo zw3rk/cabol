@@ -188,6 +188,11 @@ make test-blaster-smoke-strict` built `CabolBlaster.Prepared`,
 Minting theorem predicates can
 also assert `CURRENT-POLICY-ID IS ...`; field operands are decoded
 from redeemer bytes fields instead of emitted as opaque placeholders.
+Current-policy `MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT ...`
+predicates support exact counts and
+`MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT AT LEAST ...`
+lower-bound counts, lowering the lower-bound form through
+`cabolIntegerAtLeast`.
 They can also assert
 `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` against exact
 token-name quantities in `txInfoMint`, with literal or
@@ -1774,6 +1779,8 @@ antecedent lowering for `txInfoMint`.
 strict proof target for current-policy mint predicates: the minting
 validator accepts unconditionally, the theorems state
 `MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT 1 THEN SCRIPT ACCEPTS`,
+`MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT AT LEAST 1 THEN SCRIPT
+ACCEPTS`,
 `MINT CONTAINS CURRENT-POLICY-ID TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS`,
 and `MINT CONTAINING ASSET CURRENT-POLICY-ID EXPECTED-ASSET
 TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS`, the generated UPLC is
@@ -2175,12 +2182,13 @@ built all four generated Lean modules for
 `blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test`;
 the theorem build reported `✅ Valid` for the selected-policy mint
 asset-total predicate acceptance theorem.
-Evidence recorded 2026-06-14: the same focused command with
-`BLASTER_SMOKE_CASES=mint-current-policy-predicate-accepts` built all
-four generated Lean modules for
+Evidence recorded 2026-06-14 and extended 2026-06-19: the same focused
+command with `BLASTER_SMOKE_CASES=mint-current-policy-predicate-accepts`
+built all four generated Lean modules for
 `blaster_mint_current_policy_predicate_accepts_theorem_test`; the
 theorem build reported `✅ Valid` for current-policy mint asset-count,
-total-quantity, and asset-total predicate acceptance theorems.
+asset-count lower-bound, total-quantity, and asset-total predicate
+acceptance theorems.
 Evidence recorded 2026-06-08: the same focused command with
 `BLASTER_SMOKE_CASES=spending-utxo-accepts` built all four generated
 Lean modules for `blaster_spending_utxo_accepts_theorem_test`; the
@@ -2766,7 +2774,9 @@ dependencies.
   `CabolBlaster.Spec,CabolBlaster.Obligations` gate typechecks with the
   new premise shape, and the strict smoke suite now includes a focused
   output-address `COUNT AT LEAST` predicate theorem that proves through
-  `CabolBlaster.Theorems`; the full CTF-08 `CabolBlaster.Theorems`
+  `CabolBlaster.Theorems`; a later follow-up added the same lower-bound
+  support and strict proof coverage for current-policy mint
+  `ASSET-COUNT AT LEAST ...`; the full CTF-08 `CabolBlaster.Theorems`
   target still timed out after 180 seconds, so this narrows the source
   premise but does not close the remaining CTF-08 proof-search blocker.
   A later 2026-06-19 compiler pass made
@@ -2813,7 +2823,9 @@ dependencies.
   Decision recorded 2026-06-19: for theorem count predicates, use
   exact `COUNT ...` when proving exact cardinality and use
   `COUNT AT LEAST ...` when mirroring validator lower-bound checks; do
-  not reopen this spelling without new evidence.
+  not reopen this spelling without new evidence. The same exact versus
+  lower-bound distinction now applies to current-policy mint
+  `ASSET-COUNT ...` / `ASSET-COUNT AT LEAST ...`.
   Script-hash-shaped
   current-object predicates such as
   `CURRENT-VOTER DREP SCRIPT-HASH IS ...` now use `ScriptHash`
