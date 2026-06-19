@@ -2601,10 +2601,16 @@ let test_midnight_direct_plan_structures_conditional_expression _ =
     {|"resultType": "Bytes<2>"|} direct_plan;
   assert_contains "direct plan records conditional condition id"
     {|"conditionExpressionId": "|} direct_plan;
+  assert_contains "direct plan records conditional condition type"
+    {|"conditionType": "Boolean"|} direct_plan;
   assert_contains "direct plan records conditional then id"
     {|"thenExpressionId": "|} direct_plan;
+  assert_contains "direct plan records conditional then type"
+    {|"thenType": "Bytes<2>"|} direct_plan;
   assert_contains "direct plan records conditional else id"
     {|"elseExpressionId": "|} direct_plan;
+  assert_contains "direct plan records conditional else type"
+    {|"elseType": "Bytes<2>"|} direct_plan;
   assert_contains "direct plan records conditional condition"
     {|"condition": {|} direct_plan;
   assert_contains "direct plan records conditional then branch"
@@ -2620,16 +2626,35 @@ let test_midnight_direct_plan_structures_conditional_expression _ =
     {|"opcode": "draft.expr.conditional"|} direct_draft;
   assert_contains "direct draft records conditional condition id"
     {|"conditionExpressionId": "|} direct_draft;
+  assert_contains "direct draft records conditional condition type"
+    {|"conditionType": "Boolean"|} direct_draft;
   assert_contains "direct draft records conditional then id"
     {|"thenExpressionId": "|} direct_draft;
+  assert_contains "direct draft records conditional then type"
+    {|"thenType": "Bytes<2>"|} direct_draft;
   assert_contains "direct draft records conditional else id"
     {|"elseExpressionId": "|} direct_draft;
+  assert_contains "direct draft records conditional else type"
+    {|"elseType": "Bytes<2>"|} direct_draft;
   assert_contains "direct draft records conditional condition wire"
     {|"conditionInputWireId": "|} direct_draft;
   assert_contains "direct draft records conditional then wire"
     {|"thenInputWireId": "|} direct_draft;
   assert_contains "direct draft records conditional else wire"
-    {|"elseInputWireId": "|} direct_draft
+    {|"elseInputWireId": "|} direct_draft;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "direct encoder input records conditional opcode"
+    {|"wireOpcode": "wire.expr.conditional"|} direct_encoder_input;
+  assert_contains "direct encoder input records conditional condition type"
+    {|"conditionType": "Boolean"|} direct_encoder_input;
+  assert_contains "direct encoder input records conditional branch type"
+    {|"thenType": "Bytes<2>"|} direct_encoder_input;
+  assert_contains "direct encoder input records conditional else type"
+    {|"elseType": "Bytes<2>"|} direct_encoder_input;
+  assert_contains "direct encoder input validates conditional payloads"
+    {|"payloadsComplete": true|} direct_encoder_input
 
 let test_midnight_direct_plan_structures_unary_not_expression _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -2702,6 +2727,8 @@ let test_midnight_direct_plan_structures_unary_not_expression _ =
     {|"resultType": "Boolean"|} direct_plan;
   assert_contains "direct plan records unary operand id"
     {|"operandExpressionId": "|} direct_plan;
+  assert_contains "direct plan records unary operand type"
+    {|"operandType": "Boolean"|} direct_plan;
   assert_contains "direct plan records unary operand" {|"operand": {|}
     direct_plan;
   assert_contains "direct plan reports unary expressions supported"
@@ -2717,8 +2744,19 @@ let test_midnight_direct_plan_structures_unary_not_expression _ =
     {|"operatorKind": "not"|} direct_draft;
   assert_contains "direct draft records unary operand id"
     {|"operandExpressionId": "|} direct_draft;
+  assert_contains "direct draft records unary operand type"
+    {|"operandType": "Boolean"|} direct_draft;
   assert_contains "direct draft records unary operand wire"
-    {|"operandInputWireId": "|} direct_draft
+    {|"operandInputWireId": "|} direct_draft;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "direct encoder input records unary opcode"
+    {|"wireOpcode": "wire.expr.unary-op"|} direct_encoder_input;
+  assert_contains "direct encoder input records unary operand type"
+    {|"operandType": "Boolean"|} direct_encoder_input;
+  assert_contains "direct encoder input validates unary payloads"
+    {|"payloadsComplete": true|} direct_encoder_input
 
 let test_midnight_direct_plan_structures_data_constr_call_expression _ =
   let module M = Cabol_midnight.Midnight_ir in

@@ -1849,7 +1849,8 @@ slices, finite conditional `condition ? then : else` expressions,
 unary boolean negation `!(expr)`, deterministic `data_constr_*` helper
 calls, `map.lookup(key)` expressions, and `persistent-hash` nodes with
 explicit result type, type arguments, argument expression IDs, argument
-expressions, and dependencies. The
+expressions, unary operand types, conditional child types, and
+dependencies. The
 direct plan also structures top-level Compact infix expressions emitted
 by CABOL as `binary-op` nodes for arithmetic, comparison, and boolean
 operators, with raw operator text, normalized operator kind, result
@@ -2000,9 +2001,10 @@ objects instead of full `sourceInstruction` bodies; those payloads
 preserve opcode-specific fields such as `typeArguments`, hash argument
 expression and input wires, reference source wires, assignment targets
 and target types, return expression/type metadata, literal values,
-operators, binary operand types, slice bounds, branch operation IDs,
-map-lookup inputs, property receivers, method-call receiver/needle inputs, indexed
-receiver/index inputs, data-constr call argument types and input wires,
+operators, binary operand types, unary operand types, conditional child
+types, slice bounds, branch operation IDs, map-lookup inputs, property
+receivers, method-call receiver/needle inputs, indexed receiver/index
+inputs, data-constr call argument types and input wires,
 map-insert key/value expression IDs and disclosure flags,
 host-call targets, arguments, argument types, returning metadata, and
 common dependency/input/output wire IDs.

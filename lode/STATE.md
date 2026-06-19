@@ -758,7 +758,8 @@ calls, `map.lookup(key)` expressions, `persistent-hash`, top-level
 `binary-op` nodes for arithmetic, comparison, and boolean operators
 emitted by CABOL, including left/right operand types, node-specific
 argument / component / source / condition / then / else / operand / map
-/ key / left / right expression IDs, and skipped ineligible circuits.
+/ key / left / right expression IDs, unary operand types, and
+conditional condition/branch types, and skipped ineligible circuits.
 Skipped circuits now include a
 structured `blockedPlan` instead of only a reason list: the blocked plan
 keeps the same values, expression table, operation table, value-flow
@@ -856,8 +857,8 @@ future raw encoder: hash type arguments and argument/input wires,
 reference source wires, assignment target/type metadata, return
 expression/type metadata, literal/operator payloads, slice bounds,
 branch operation IDs, data-constr call argument types/payloads,
-map-lookup payloads, binary operand types,
-indexed receiver/index payloads, generic function-call names and
+map-lookup payloads, binary operand types, unary operand types,
+conditional child types, indexed receiver/index payloads, generic function-call names and
 argument types/wires,
 host-call targets/arguments/returns, map-insert key/value/disclosure
 metadata, and common expression/value dependency wire IDs.

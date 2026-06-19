@@ -112,14 +112,23 @@ let required_payload_fields = function
         "argumentExpressionInputWireIds";
       ]
   | "wire.expr.unary-op" ->
-      [ "operator"; "operatorKind"; "operandExpressionId"; "operandInputWireId" ]
+      [
+        "operator";
+        "operatorKind";
+        "operandExpressionId";
+        "operandType";
+        "operandInputWireId";
+      ]
   | "wire.expr.conditional" ->
       [
         "conditionExpressionId";
+        "conditionType";
         "conditionInputWireId";
         "thenExpressionId";
+        "thenType";
         "thenInputWireId";
         "elseExpressionId";
+        "elseType";
         "elseInputWireId";
       ]
   | "wire.expr.slice" ->

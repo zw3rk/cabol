@@ -1062,6 +1062,9 @@ let rec expression_node_json ctx expr =
                               | Some operand ->
                                   let operand_expr = compact_expr operand in
                                   let operand_id = expression_id ctx operand_expr in
+                                  let operand_type =
+                                    expression_type ctx.ir operand_expr
+                                  in
                                   `Assoc
                                     [
                                       ("kind", `String "unary-op");
@@ -1069,6 +1072,7 @@ let rec expression_node_json ctx expr =
                                       ("operatorKind", `String "not");
                                       ("resultType", `String "Boolean");
                                       ("operandExpressionId", `String operand_id);
+                                      ("operandType", `String operand_type);
                                       ("operand", expression_json ctx operand_expr);
                                     ]
                               | None -> (
@@ -1082,6 +1086,15 @@ let rec expression_node_json ctx expr =
                                       in
                                       let then_id = expression_id ctx then_expr in
                                       let else_id = expression_id ctx else_expr in
+                                      let condition_type =
+                                        expression_type ctx.ir condition_expr
+                                      in
+                                      let then_type =
+                                        expression_type ctx.ir then_expr
+                                      in
+                                      let else_type =
+                                        expression_type ctx.ir else_expr
+                                      in
                                       `Assoc
                                         [
                                           ("kind", `String "conditional");
@@ -1090,10 +1103,14 @@ let rec expression_node_json ctx expr =
                                           );
                                           ( "conditionExpressionId",
                                             `String condition_id );
+                                          ( "conditionType",
+                                            `String condition_type );
                                           ( "thenExpressionId",
                                             `String then_id );
+                                          ("thenType", `String then_type);
                                           ( "elseExpressionId",
                                             `String else_id );
+                                          ("elseType", `String else_type);
                                           ( "condition",
                                             expression_json ctx condition_expr );
                                           ( "thenBranch",

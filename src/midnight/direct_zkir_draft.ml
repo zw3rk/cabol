@@ -348,14 +348,18 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         @ opt_string_field "operatorKind" (node_string "operatorKind")
         @ opt_string_field "operandExpressionId"
             (node_string "operandExpressionId")
+        @ opt_string_field "operandType" (node_string "operandType")
         @ opt_string_field "operandInputWireId" first_child_wire
     | "conditional" ->
         opt_string_field "conditionExpressionId"
           (node_string "conditionExpressionId")
+        @ opt_string_field "conditionType" (node_string "conditionType")
         @ opt_string_field "conditionInputWireId" first_child_wire
         @ opt_string_field "thenExpressionId" (node_string "thenExpressionId")
+        @ opt_string_field "thenType" (node_string "thenType")
         @ opt_string_field "thenInputWireId" second_child_wire
         @ opt_string_field "elseExpressionId" (node_string "elseExpressionId")
+        @ opt_string_field "elseType" (node_string "elseType")
         @ opt_string_field "elseInputWireId" third_child_wire
     | "binary-op" ->
         opt_string_field "operator" (node_string "operator")
