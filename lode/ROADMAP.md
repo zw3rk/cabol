@@ -2538,6 +2538,24 @@ dependencies.
   failed with unsolved goals. Treat CTF-02 as blocked on the
   signature/list-membership prepared-proof bridge or preparation cost,
   not on the end-after validity-range predicate.
+  A later 2026-06-19 focused current-HEAD run, after the landed theorem
+  syntax/cache work, generated `/tmp/cabol-ctf02-current.blaster` and
+  built `CabolBlaster.Spec`, `CabolBlaster.Prepared`, and
+  `CabolBlaster.Obligations` through the Nix-backed dependency closure;
+  `CabolBlaster.Theorems` still failed with an unsolved Blaster goal.
+  Temporary proof-shape experiments split the combined source/valid
+  context hypothesis before invoking Blaster and added local definitional
+  facts for TxInfo field 7 (`txInfoValidRange`) and field 8
+  (`txInfoSignatories` serialized via `txInfoSignatoriesToListData`);
+  neither discharged the prepared-program proof. Clearing
+  `cabolValidSignatories` and `cabolValidTxRange` made Blaster falsify
+  the reduced theorem, confirming those ledger-validity predicates are
+  necessary bridge assumptions rather than removable context noise. The
+  remaining CTF-02 gap is therefore a deeper bridge between the
+  source-level signature/range predicates and Blaster's prepared UPLC
+  data-walker/interval encoding, not a stale environment, missing Nix
+  dependency, missing theorem arithmetic syntax, or simple theorem-script
+  unfolding issue.
   A 2026-06-19 focused run of `bank-06-free-mint` with the same full
   strict Nix gate built `CabolBlaster.Spec` and then timed out while
   building `CabolBlaster.Prepared` after a 300-second Lake target
