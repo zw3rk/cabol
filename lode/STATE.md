@@ -487,6 +487,10 @@ and shrinkers must preserve failure phase, for example shrinking a
 100-byte `PIC X(64)` argument only to the shortest still-overwide input.
 Such overwide values are scenario inputs to the local adapter, not
 successful source-level `MOVE`s that rely on COBOL truncation.
+This byte/scalar split is aligned with Compact's `Bytes<N>` / `Field`
+distinction: `PERSISTENT-HASH` lowers to a Compact `persistentHash`
+operation returning bytes, and any future bytes-to-field path must be an
+explicit conversion rather than declaration sugar.
 The design docs now make the implementation contract explicit:
 `FUNCTION PERSISTENT-HASH(...)` is parsed as an intrinsic expression and
 is not silently recovered from a `CALL`; declarations retain both

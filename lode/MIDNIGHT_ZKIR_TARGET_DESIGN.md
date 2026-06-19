@@ -689,6 +689,18 @@ field arithmetic. It would also make length checks and field-modulus
 checks ambiguous. The only shorthand that expands to
 `PIC 9(78) USAGE IS COMPUTATIONAL-X` is `ZK-FIELD-ELEMENT`.
 
+This matches Compact's own type split. `Bytes<N>` is an exact-length byte
+vector type, `Field` is a scalar field type, and `persistentHash<T>`
+returns `Bytes<32>`. When Compact code needs to move from a persistent
+hash result to a field value, it uses an explicit conversion such as
+`degradeToTransient(x: Bytes<32>): Field`; CABOL should follow the same
+discipline instead of hiding a bytes-to-field conversion inside
+declaration sugar. See the current Compact reference and standard
+library documentation:
+
+- <https://docs.midnight.network/compact/reference/compact-reference>
+- <https://docs.midnight.network/compact/standard-library/exports>
+
 The bulletin-board `SECRET-KEY` is a hash preimage carried as bytes, so
 it should be declared as an octet vector:
 
@@ -813,6 +825,13 @@ Initial intrinsic signature:
 | Intrinsic | Kind | Input policy | Result |
 | --- | --- | --- | --- |
 | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` | pure deterministic expression | byte-vector domain separator plus byte-vector preimage; exact widths are checked before proof construction when inputs come from linkage or witnesses | `OCTET-VECTOR LENGTH 32` |
+
+The CABOL intrinsic is intentionally source-friendly and may take the
+domain separator and preimage as separate expression arguments. The
+Midnight backend lowers that expression by packing the arguments into a
+Compact value suitable for `persistentHash<T>(value)`, not by emitting a
+host callback. This keeps the source form COBOL-native while preserving
+Compact's typed hash API.
 
 The exact hash algorithm and Compact lowering are backend concerns, but
 the source contract sees an ordinary expression. That is what makes both

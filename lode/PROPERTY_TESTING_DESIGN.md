@@ -920,6 +920,13 @@ Initial property-oracle signature:
 | --- | --- | --- |
 | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` | pure deterministic expression, evaluated without witness callback plumbing | `OCTET-VECTOR LENGTH 32` |
 
+The property oracle should model this as CABOL expression syntax, not as
+a Compact spelling pasted into properties. The Midnight backend may pack
+the arguments into the single typed value expected by Compact's
+`persistentHash<T>(value)`, but the generated CABOL source remains
+`FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`. Replays and
+shrinks must preserve that expression category.
+
 This is also the shrinker rule: a failing property may simplify the
 arguments to the intrinsic, but it must keep the source as a
 `FUNCTION PERSISTENT-HASH(...)` expression. Rewriting it to a `CALL`
@@ -954,6 +961,13 @@ The generator must not treat `OCTET-VECTOR LENGTH 32` as a field
 element. A byte vector and a field scalar have different shrinking,
 range-checking, and equality semantics even when both are commonly
 serialized as 32 bytes.
+
+This is not only a CABOL convention. Compact's `Bytes<N>` and `Field`
+are distinct source types, and the standard `persistentHash<T>` returns
+`Bytes<32>`. A property that needs a field value derived from bytes must
+generate an explicit conversion once CABOL defines one; it must not
+obtain that field value by printing the byte vector as
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` or `ZK-FIELD-ELEMENT`.
 
 When the generator emits `USAGE IS OCTET-VECTOR`, the surrounding `PIC`
 must be byte-shaped: `PIC X(N)` or `PIC X`. Numeric PIC shapes and
