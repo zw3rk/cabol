@@ -8,6 +8,8 @@
 # Set BLASTER_CTF_OPTIMIZATION_LEVEL to override the CABOL compile
 # optimization level used for generated proof artifacts; default 3 keeps
 # large bounded-helper contracts small enough for proof preparation.
+# Set BLASTER_CTF_SOLVER_TIMEOUT to override the Blaster theorem solver
+# timeout; default 10 matches the CABOL compiler CLI.
 # Set BLASTER_CTF_WORKDIR to keep generated projects in a stable
 # directory across runs; otherwise a temporary directory is removed on
 # success/failure unless BLASTER_CTF_KEEP_WORKDIR=1 is set.
@@ -29,7 +31,7 @@ BLASTER_MANIFEST_RUNNER=${BLASTER_MANIFEST_RUNNER:-"$REPO_ROOT/scripts/run_blast
 BLASTER_CTF_CASES=${BLASTER_CTF_CASES:-all}
 BLASTER_CTF_OPTIMIZATION_LEVEL=${BLASTER_CTF_OPTIMIZATION_LEVEL:-3}
 BLASTER_CTF_PREP_FUEL=${BLASTER_CTF_PREP_FUEL:-10000}
-BLASTER_CTF_SOLVER_TIMEOUT=${BLASTER_CTF_SOLVER_TIMEOUT:-3}
+BLASTER_CTF_SOLVER_TIMEOUT=${BLASTER_CTF_SOLVER_TIMEOUT:-10}
 BLASTER_CTF_TARGETS=${BLASTER_CTF_TARGETS:-CabolBlaster.Prepared,CabolBlaster.Obligations,CabolBlaster.Theorems,CabolBlaster.Diagnostics}
 BLASTER_CTF_WORKDIR=${BLASTER_CTF_WORKDIR:-}
 BLASTER_CTF_KEEP_WORKDIR=${BLASTER_CTF_KEEP_WORKDIR:-0}

@@ -94,8 +94,14 @@ done
   echo "unexpected optimization: $optimization" >&2
   exit 2
 }
-[ "$prep_fuel" = "77" ] || { echo "unexpected prep fuel: $prep_fuel" >&2; exit 2; }
-[ "$solver_timeout" = "5" ] || { echo "unexpected solver timeout: $solver_timeout" >&2; exit 2; }
+[ "$prep_fuel" = "${EXPECTED_PREP_FUEL:-77}" ] || {
+  echo "unexpected prep fuel: $prep_fuel" >&2
+  exit 2
+}
+[ "$solver_timeout" = "${EXPECTED_SOLVER_TIMEOUT:-5}" ] || {
+  echo "unexpected solver timeout: $solver_timeout" >&2
+  exit 2
+}
 
 mkdir -p "$(dirname "$uplc")" "$project"
 printf 'fake uplc for %s\n' "$src" > "$uplc"
@@ -154,6 +160,21 @@ assert_contains "$output" "strict Cardano CTF Blaster Lake targets complete:"
 assert_contains "$output" "preserved Cardano CTF Blaster workdir: $workdir"
 assert_file "$workdir/ctf_01_sell_nft_shared_payment_defect.uplc"
 assert_file "$workdir/ctf-01-sell-nft.blaster/manifest.json"
+
+default_workdir="$tmpdir/ctf-default-work"
+default_output=$(
+  CABOL="$fake_cabol" \
+  EXPECTED_PREP_FUEL=10000 \
+  EXPECTED_SOLVER_TIMEOUT=10 \
+  BLASTER_RUN_DRY_RUN=1 \
+  BLASTER_CTF_CASES=ctf-01-sell-nft \
+  BLASTER_CTF_TARGETS=CabolBlaster.Spec \
+  BLASTER_CTF_WORKDIR="$default_workdir" \
+  "$DRIVER" 2>&1
+)
+assert_contains "$default_output" "DRY-RUN build CabolBlaster.Spec: lake build CabolBlaster.Spec"
+assert_contains "$default_output" "strict Cardano CTF Blaster Lake targets complete:"
+assert_contains "$default_output" "preserved Cardano CTF Blaster workdir: $default_workdir"
 
 optimize_workdir="$tmpdir/ctf-optimize-work"
 optimize_output=$(

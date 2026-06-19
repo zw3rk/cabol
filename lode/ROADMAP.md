@@ -540,9 +540,14 @@ profile initially dropped from roughly 120 KB / 337 builtins at O1 to
 roughly 60 KB / 116 builtins at O3, and later bounded-scan sharing cut
 that O3 profile again to roughly 33 KB / 70 builtins; use
 `BLASTER_CTF_OPTIMIZATION_LEVEL=0|1|2|3` for focused comparisons.
+Decision recorded 2026-06-20: the CTF strict proof driver defaults
+`BLASTER_CTF_SOLVER_TIMEOUT` to 10 seconds, matching the CABOL compiler
+CLI default. Lower budgets such as 3 seconds can still leave CTF-08
+theorem search unsolved even when the generated proof shape is valid.
 `make test-blaster-ctf-driver` exercises
-those controls with a fake CABOL compiler and manifest-runner dry-run,
-so the workflow stays covered without requiring Lake.
+those controls and the default prep-fuel / solver-timeout values with a
+fake CABOL compiler and manifest-runner dry-run, so the workflow stays
+covered without requiring Lake.
 A 2026-06-19 focused run of
 `BLASTER_SMOKE_CASES=true-theorem BLASTER_LAKE_TIMEOUT_SECONDS=300
 make test-blaster-smoke-strict-nix` used the flake-built Lean
@@ -2882,6 +2887,12 @@ dependencies.
   CTF-08 gate now builds `CabolBlaster.Prepared`,
   `CabolBlaster.Obligations`, `CabolBlaster.Theorems`, and
   `CabolBlaster.Diagnostics`; the theorem build reports `Valid`.
+  Follow-up 2026-06-20: rerunning the same focused CTF-08 strict Nix
+  gate with the current typed TxInfo script-count predicates and solver
+  timeout 10 also builds all four default targets and reports `Valid`.
+  Treat the previous `blaster (timeout: 3)` failure as an insufficient
+  solver budget for this theorem, not evidence to reopen the
+  typed-versus-serialized predicate decision.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded
