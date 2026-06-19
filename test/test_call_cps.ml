@@ -1369,6 +1369,111 @@ END CONTRACT test-unbounded-output-address-lovelace-call.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_read_output_datum_field_uses_bounded_outputs_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-read-output-datum-field.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTPUT-BALANCE PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "read-output-datum-field-int"
+             USING POOL-SCRIPT 0
+             RETURNING WS-OUTPUT-BALANCE.
+        ACCEPT.
+
+END CONTRACT test-bounded-read-output-datum-field.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_read_output_datum_field.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output datum reader should not emit a fix walker"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded output datum reader should null-check declared output slots"
+        (count_primop Cps_ast.PNullList cps.body >= 2);
+      assert_bool
+        "bounded output datum reader should compare script hashes"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded output datum reader should inspect OutputDatum constructors"
+        (contains_primop Cps_ast.PUnConstrData cps.body);
+      assert_bool
+        "bounded output datum reader should unwrap integer datum fields"
+        (contains_primop Cps_ast.PUnIData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_read_output_datum_field_without_bounds_keeps_recursive_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-read-output-datum-field.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTPUT-BALANCE PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "read-output-datum-field-int"
+             USING POOL-SCRIPT 0
+             RETURNING WS-OUTPUT-BALANCE.
+        ACCEPT.
+
+END CONTRACT test-unbounded-read-output-datum-field.
+|} in
+  match Parse.parse_string ~filename:"test_unbounded_read_output_datum_field.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded output datum reader should keep recursive walker"
+        1
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "unbounded output datum reader should still decode datum fields"
+        (contains_primop Cps_ast.PUnIData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let suite =
   "CALL Statement CPS Tests" >::: [
     "test_call_sha256_cps" >:: test_call_sha256_cps;
@@ -1411,6 +1516,10 @@ let suite =
       test_output_address_lovelace_call_uses_bounded_outputs_cps;
     "test_output_address_lovelace_call_without_bounds_keeps_recursive_cps" >::
       test_output_address_lovelace_call_without_bounds_keeps_recursive_cps;
+    "test_read_output_datum_field_uses_bounded_outputs_cps" >::
+      test_read_output_datum_field_uses_bounded_outputs_cps;
+    "test_read_output_datum_field_without_bounds_keeps_recursive_cps" >::
+      test_read_output_datum_field_without_bounds_keeps_recursive_cps;
   ]
 
 let () =

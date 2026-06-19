@@ -2038,8 +2038,124 @@ let sum_output_value_at_script_lookup ctx
     PUnBData), or returned as raw Data when [unwrap_op] is [None].
     Aborts via TError if no output matches or the datum isn't
     inline. *)
+let bounded_read_output_datum_field_lookup ctx
+    ~hash_data_term ~field_idx ~unwrap_op limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let outs_d     = fresh_var "rod_bound_outs_d" in
+  let outs_l     = fresh_var "rod_bound_outs_l" in
+  let hash_var   = fresh_var "rod_bound_hash_b" in
+  let one_int    = fresh_var "rod_bound_one_t" in
+  let two_int    = fresh_var "rod_bound_two_t" in
+
+  let rec scan current_list remaining =
+    if remaining <= 0 then
+      mk_error "no output found at expected script-hash"
+    else
+      let head_out    = fresh_var "rod_bound_head" in
+      let to_flds     = fresh_var "rod_bound_toflds" in
+      let addr_d      = fresh_var "rod_bound_addr" in
+      let addr_flds   = fresh_var "rod_bound_aflds" in
+      let cred_d      = fresh_var "rod_bound_cred" in
+      let cred_pair   = fresh_var "rod_bound_cpair" in
+      let cred_tag    = fresh_var "rod_bound_ctag" in
+      let cred_flds   = fresh_var "rod_bound_cflds" in
+      let actual_hash = fresh_var "rod_bound_ahash" in
+      let datum_d     = fresh_var "rod_bound_dat_d" in
+      let datum_pair  = fresh_var "rod_bound_dat_p" in
+      let datum_tag   = fresh_var "rod_bound_dat_t" in
+      let datum_flds  = fresh_var "rod_bound_dat_f" in
+      let inline_d    = fresh_var "rod_bound_inl_d" in
+      let inline_pair = fresh_var "rod_bound_inl_p" in
+      let inline_flds = fresh_var "rod_bound_inl_f" in
+      let target_d    = fresh_var "rod_bound_tgt_d" in
+      let tail_lst    = fresh_var "rod_bound_tail" in
+      let is_empty    = fresh_var "rod_bound_empty" in
+      let is_script   = fresh_var "rod_bound_isscr" in
+      let hash_eq     = fresh_var "rod_bound_hashe" in
+      let is_inline   = fresh_var "rod_bound_isinl" in
+
+      let k_empty = fresh_cont "rod_bound_empk" in
+      let k_isscr = fresh_cont "rod_bound_iscr" in
+      let k_match = fresh_cont "rod_bound_mtk" in
+      let k_isinl = fresh_cont "rod_bound_inlk" in
+
+      let continue =
+        bind_primop PTailList [TVar current_list] tail_lst
+          (scan tail_lst (remaining - 1))
+      in
+      let on_match =
+        let return_target =
+          match unwrap_op with
+          | Some op ->
+              let result_var = fresh_var "rod_bound_result" in
+              bind_primop op [TVar target_d] result_var (TVar result_var)
+          | None ->
+              TVar target_d
+        in
+        access_field_at to_flds Cabol_common.Plutus_v3.TxOut.datum datum_d
+          (bind_primop PUnConstrData [TVar datum_d] datum_pair
+            (bind_primop PFstPair [TVar datum_pair] datum_tag
+              (TLetCont (k_isinl, [is_inline],
+                TIf (TVar is_inline,
+                  bind_primop PSndPair [TVar datum_pair] datum_flds
+                    (bind_primop PHeadList [TVar datum_flds] inline_d
+                      (bind_primop PUnConstrData [TVar inline_d] inline_pair
+                        (bind_primop PSndPair [TVar inline_pair] inline_flds
+                          (access_field_at inline_flds field_idx target_d
+                            return_target)))),
+                  mk_error "matched output lacks inline datum"),
+                TPrimApp (PEq,
+                  [TVar datum_tag; TVar two_int], k_isinl)))))
+      in
+      let check_hash =
+        bind_primop PSndPair [TVar cred_pair] cred_flds
+          (bind_primop PHeadList [TVar cred_flds] actual_hash
+            (TLetCont (k_match, [hash_eq],
+              TIf (TVar hash_eq, on_match, continue),
+              TPrimApp (PEqualsData,
+                [TVar actual_hash; TVar hash_var], k_match))))
+      in
+      let inspect_credential =
+        bind_primop PUnConstrData [TVar cred_d] cred_pair
+          (bind_primop PFstPair [TVar cred_pair] cred_tag
+            (TLetCont (k_isscr, [is_script],
+              TIf (TVar is_script, check_hash, continue),
+              TPrimApp (PEq,
+                [TVar cred_tag; TVar one_int], k_isscr))))
+      in
+      let inspect_address =
+        unpack_constr_fields addr_d addr_flds
+          (access_field_at addr_flds 0 cred_d inspect_credential)
+      in
+      let inspect_head =
+        bind_primop PHeadList [TVar current_list] head_out
+          (unpack_constr_fields head_out to_flds
+            (access_field_at to_flds
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+               inspect_address))
+      in
+      TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty,
+             mk_error "no output found at expected script-hash",
+             inspect_head),
+        TPrimApp (PNullList, [TVar current_list], k_empty))
+  in
+  TLet (hash_var, hash_data_term,
+    TLet (one_int, mk_value (VInt 1),
+      TLet (two_int, mk_value (VInt 2),
+        extract_txinfo_field txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+          (bind_primop PUnListData [TVar outs_d] outs_l
+            (scan outs_l limit)))))
+
 let read_output_datum_field_lookup ctx
     ~hash_data_term ~field_idx ~unwrap_op =
+  match txinfo_occurs_bound ctx.linkage_records
+          Cabol_common.Plutus_v3.TxInfo.outputs with
+  | Some limit ->
+      bounded_read_output_datum_field_lookup ctx
+        ~hash_data_term ~field_idx ~unwrap_op limit
+  | None ->
   let txinfo_var = find_txinfo_var ctx.linkage_param_names in
   let outs_d     = fresh_var "rod_outs_d"  in
   let outs_l     = fresh_var "rod_outs_l"  in
