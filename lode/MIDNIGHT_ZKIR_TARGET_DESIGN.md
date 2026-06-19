@@ -1469,7 +1469,9 @@ Backend tests:
   `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and mixed byte/scalar
   declarations such as `OCTET-VECTOR LENGTH N USAGE IS
   ZK-FIELD-ELEMENT` are rejected until explicit conversion semantics
-  exist;
+  exist; explicit `PIC ... USAGE IS COMPUTATIONAL-X` /
+  `PIC ... USAGE IS ZK-FIELD-ELEMENT` declarations must use
+  `PIC 9(78)`, otherwise report `MIDNIGHT-TYPE-004`;
 - overwide entry-point arguments and witness values produce local
   input/proof-setup diagnostics such as `MIDNIGHT-SIZE-001`; tests must
   assert that no proof or transaction artifact is produced and that the

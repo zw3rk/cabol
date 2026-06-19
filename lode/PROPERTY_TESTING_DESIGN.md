@@ -859,8 +859,11 @@ is checked for exact length. `ZK-FIELD-ELEMENT` shrinks as a scalar and
 is checked against the backend field modulus.
 
 When the generator emits `USAGE IS ZK-FIELD-ELEMENT`, the surrounding
-`PIC` must still be numeric and field-sized. The invalid mixed spelling
-below must stay in the invalid-profile corpus because it combines byte
+`PIC` must still be numeric and field-sized: exactly `PIC 9(78)`.
+`PIC X(32) USAGE IS ZK-FIELD-ELEMENT` and wrong-width numeric forms such
+as `PIC 9(32) USAGE IS COMPUTATIONAL-X` must stay in the invalid-profile
+corpus and expect `MIDNIGHT-TYPE-004`. The invalid mixed spelling below
+must also stay in the invalid-profile corpus because it combines byte
 transport and scalar arithmetic without an explicit conversion.
 
 Generator conformance tests should guard against both accidental

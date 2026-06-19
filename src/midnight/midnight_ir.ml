@@ -1270,6 +1270,28 @@ let validate_declaration_initializers declarations =
        | _ -> None)
   |> List.concat
 
+let normalized_picture pic =
+  pic |> String.uppercase_ascii |> String.to_seq
+  |> Seq.filter (fun ch -> ch <> ' ')
+  |> String.of_seq
+
+let field_scalar_picture pic = String.equal (normalized_picture pic) "9(78)"
+
+let field_scalar_usage_diagnostic loc (decl : declaration) =
+  diagnostic Error loc "MIDNIGHT-TYPE-004"
+    (Printf.sprintf
+       "COMPUTATIONAL-X / ZK-FIELD-ELEMENT usage for %s requires PIC 9(78) under MIDNIGHT-ZKIR-V1. Use ZK-FIELD-ELEMENT sugar, PIC 9(78) USAGE IS COMPUTATIONAL-X, or PIC 9(78) USAGE IS ZK-FIELD-ELEMENT."
+       decl.source_name)
+
+let validate_declaration_types declarations =
+  declarations
+  |> List.filter_map (fun (decl : declaration) ->
+       match (decl.value_type.picture, decl.value_type.usage) with
+       | Some pic, Some ComputationalX when field_scalar_picture pic -> None
+       | _, Some ComputationalX ->
+           Some (field_scalar_usage_diagnostic decl.loc decl)
+       | _ -> None)
+
 let validate_map_declarations declarations =
   declarations
   |> List.filter_map (fun (decl : declaration) ->
@@ -11827,6 +11849,7 @@ let lower_program program =
   in
   let diagnostics =
     validate_declaration_initializers declarations
+    @ validate_declaration_types declarations
     @ validate_map_declarations declarations
     @ validate_witness_signatures declarations circuits
     @ List.concat diagnostics

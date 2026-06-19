@@ -440,7 +440,11 @@ that intent. `ZK-FIELD-ELEMENT` and
 `USAGE IS ZK-FIELD-ELEMENT` are scalar-field sugar for
 `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and the mixed
 `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` spelling remains
-reserved until explicit bytes-to-field conversion semantics exist. The
+reserved until explicit bytes-to-field conversion semantics exist.
+Explicit `PIC ... USAGE IS COMPUTATIONAL-X` /
+`PIC ... USAGE IS ZK-FIELD-ELEMENT` declarations must use exactly
+`PIC 9(78)`; byte or wrong-width numeric PIC shapes report
+`MIDNIGHT-TYPE-004`. The
 property-testing design follows the same split: deterministic hashes are
 ordinary `FUNCTION PERSISTENT-HASH(...)` expressions in contracts and
 expectations, disclosure aliases lower to the same checked assignment,

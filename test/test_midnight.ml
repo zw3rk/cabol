@@ -2380,6 +2380,32 @@ END CONTRACT BYTES-TO-INTEGER.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-TYPE-002" ir.diagnostics
 
+let test_midnight_field_usage_requires_field_pic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. FIELD-USAGE-BAD-PIC.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BAD-BYTES PIC X(32) USAGE IS ZK-FIELD-ELEMENT.
+01 BAD-WIDTH PIC 9(32) USAGE IS COMPUTATIONAL-X.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT FIELD-USAGE-BAD-PIC.
+|}
+  in
+  let program = parse_source ~filename:"field_usage_bad_pic.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-004" ir.diagnostics
+
 let test_midnight_persistent_hash_requires_bytes32_target _ =
   let source =
     {|
@@ -11334,6 +11360,8 @@ let suite =
          >:: test_midnight_rejects_integer_to_bytes_move;
          "bytes to integer move is diagnostic"
          >:: test_midnight_rejects_bytes_to_integer_move;
+         "field usage requires field pic"
+         >:: test_midnight_field_usage_requires_field_pic;
          "persistent hash requires bytes32 target"
          >:: test_midnight_persistent_hash_requires_bytes32_target;
          "persistent hash requires arguments"
