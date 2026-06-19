@@ -59,6 +59,7 @@ let wire_opcode_of_draft_opcode = function
   | "draft.expr.length-property" -> "wire.expr.length-property"
   | "draft.expr.includes-call" -> "wire.expr.includes-call"
   | "draft.expr.index-access" -> "wire.expr.index-access"
+  | "draft.expr.function-call" -> "wire.expr.function-call"
   | "draft.expr.data-constr-call" -> "wire.expr.data-constr-call"
   | "draft.expr.unary-op" -> "wire.expr.unary-op"
   | "draft.expr.conditional" -> "wire.expr.conditional"

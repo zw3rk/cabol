@@ -144,6 +144,7 @@ let opcode_for_expression_kind = function
   | "length-property" -> "draft.expr.length-property"
   | "includes-call" -> "draft.expr.includes-call"
   | "index-access" -> "draft.expr.index-access"
+  | "function-call" -> "draft.expr.function-call"
   | "data-constr-call" -> "draft.expr.data-constr-call"
   | "unary-op" -> "draft.expr.unary-op"
   | "conditional" -> "draft.expr.conditional"
@@ -288,6 +289,14 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
               string_list_json child_expression_input_wires );
           ]
     | "data-constr-call" ->
+        opt_string_field "functionName" (node_string "functionName")
+        @ opt_json_field "argumentExpressionIds"
+            (node_json "argumentExpressionIds")
+        @ [
+            ( "argumentExpressionInputWireIds",
+              string_list_json child_expression_input_wires );
+          ]
+    | "function-call" ->
         opt_string_field "functionName" (node_string "functionName")
         @ opt_json_field "argumentExpressionIds"
             (node_json "argumentExpressionIds")

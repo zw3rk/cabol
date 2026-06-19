@@ -55,6 +55,7 @@ let supported_preview_opcode = function
   | "expr.length-property"
   | "expr.includes-call"
   | "expr.index-access"
+  | "expr.function-call"
   | "expr.data-constr-call"
   | "expr.unary-op"
   | "expr.conditional"

@@ -457,6 +457,11 @@ let parse_includes_call compact =
       else None
   | _ -> None
 
+let parse_function_call compact =
+  match parse_compact_call compact with
+  | Some (name, args) when not (String.contains name '.') -> Some (name, args)
+  | _ -> None
+
 let parse_index_access compact =
   let compact = strip_balanced_outer_parens compact in
   let len = String.length compact in
@@ -745,81 +750,104 @@ let bytes_width_of_type compact_type =
 let rec expression_type ir expr =
   match find_decl_by_compact ir expr.compact with
   | Some decl -> decl.value_type.compact_type
-  | None -> (
+  | None ->
       let compact = expr.compact in
-      match compact with
-      | "true" | "false" -> "Boolean"
-      | _ when compact_type_starts_with compact "persistentHash<" -> "Bytes<32>"
-      | _ -> (
-          match parse_pad_bytes compact with
-          | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
-          | None -> (
-              match parse_map_lookup compact with
-              | Some (receiver, _key) -> map_lookup_result_type ir receiver
-              | None -> (
-              match parse_length_property compact with
-              | Some _receiver -> "Uint<64>"
-              | None -> (
-              match parse_includes_call compact with
-              | Some (_receiver, _needle) -> "Boolean"
-              | None -> (
-              match parse_data_constr_call compact with
-              | Some (_name, result_type, _args) -> result_type
-              | None -> (
-              match parse_unary_not compact with
-              | Some _operand -> "Boolean"
-              | None -> (
-              match parse_conditional compact with
-              | Some (_condition, then_branch, else_branch) ->
-                  let then_type =
-                    expression_type ir
-                      { source = then_branch; compact = then_branch }
-                  in
-                  let else_type =
-                    expression_type ir
-                      { source = else_branch; compact = else_branch }
-                  in
-                  if String.equal then_type else_type then then_type else "Field"
-              | None -> (
-                  match parse_slice compact with
-                  | Some (width, _source, _offset) ->
-                      Printf.sprintf "Bytes<%d>" width
-                  | None -> (
-                      match parse_bytes_concat compact with
-                      | Some components -> (
-                          components
-                          |> List.map (fun compact ->
-                                 expression_type ir { source = compact; compact }
-                                 |> bytes_width_of_type)
-                          |> List.fold_left
-                               (fun acc width ->
-                                 match (acc, width) with
-                                 | Some total, Some width -> Some (total + width)
-                                 | _ -> None)
-                               (Some 0)
-                          |> function
-                          | Some width -> Printf.sprintf "Bytes<%d>" width
-                          | None -> "Field")
-                      | None -> (
-                          match parse_top_level_binary compact with
-                          | Some (_left, op, _right)
-                            when List.mem op
-                                   [ "||"; "&&"; "=="; "!="; ">="; "<="; "<"; ">" ]
-                            ->
-                              "Boolean"
-                          | Some _ -> "Uint<64>"
-                          | None -> (
-                              match parse_index_access compact with
-                              | Some (receiver, _index) ->
-                                  index_access_result_type ir receiver
-                              | None
-                                when String.length compact > 0
-                                     && compact.[0] = '"' ->
-                                  "Bytes<32>"
-                              | None -> (
-                                  match int_of_string_opt compact with
-                                  | Some _ -> "Uint<64>"
-                                  | None -> "Field")))))))))))))
+      if compact = "true" || compact = "false" then "Boolean"
+      else if compact_type_starts_with compact "persistentHash<" then "Bytes<32>"
+      else
+        match parse_pad_bytes compact with
+        | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
+        | None -> (
+            match parse_map_lookup compact with
+            | Some (receiver, _key) -> map_lookup_result_type ir receiver
+            | None -> (
+                match parse_length_property compact with
+                | Some _receiver -> "Uint<64>"
+                | None -> (
+                    match parse_includes_call compact with
+                    | Some (_receiver, _needle) -> "Boolean"
+                    | None -> (
+                        match parse_data_constr_call compact with
+                        | Some (_name, result_type, _args) -> result_type
+                        | None -> (
+                            match parse_unary_not compact with
+                            | Some _operand -> "Boolean"
+                            | None -> (
+                                match parse_conditional compact with
+                                | Some (_condition, then_branch, else_branch) ->
+                                    let then_type =
+                                      expression_type ir
+                                        { source = then_branch;
+                                          compact = then_branch }
+                                    in
+                                    let else_type =
+                                      expression_type ir
+                                        { source = else_branch;
+                                          compact = else_branch }
+                                    in
+                                    if String.equal then_type else_type then
+                                      then_type
+                                    else "Field"
+                                | None -> (
+                                    match parse_slice compact with
+                                    | Some (width, _source, _offset) ->
+                                        Printf.sprintf "Bytes<%d>" width
+                                    | None -> (
+                                        match parse_bytes_concat compact with
+                                        | Some components -> (
+                                            components
+                                            |> List.map (fun compact ->
+                                                   expression_type ir
+                                                     { source = compact; compact }
+                                                   |> bytes_width_of_type)
+                                            |> List.fold_left
+                                                 (fun acc width ->
+                                                   match (acc, width) with
+                                                   | Some total, Some width ->
+                                                       Some (total + width)
+                                                   | _ -> None)
+                                                 (Some 0)
+                                            |> function
+                                            | Some width ->
+                                                Printf.sprintf "Bytes<%d>" width
+                                            | None -> "Field")
+                                        | None -> (
+                                            match parse_top_level_binary compact with
+                                            | Some (_left, op, _right)
+                                              when List.mem op
+                                                     [
+                                                       "||";
+                                                       "&&";
+                                                       "==";
+                                                       "!=";
+                                                       ">=";
+                                                       "<=";
+                                                       "<";
+                                                       ">";
+                                                     ] ->
+                                                "Boolean"
+                                            | Some _ -> "Uint<64>"
+                                            | None -> (
+                                                match parse_index_access compact with
+                                                | Some (receiver, _index) ->
+                                                    index_access_result_type ir
+                                                      receiver
+                                                | None -> (
+                                                    match
+                                                      parse_function_call compact
+                                                    with
+                                                    | Some (_name, _args) ->
+                                                        "Field"
+                                                    | None
+                                                      when String.length compact > 0
+                                                           && compact.[0] = '"' ->
+                                                        "Bytes<32>"
+                                                    | None -> (
+                                                        match
+                                                          int_of_string_opt compact
+                                                        with
+                                                        | Some _ -> "Uint<64>"
+                                                        | None -> "Field"))))))))))))
 
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
@@ -868,6 +896,8 @@ let expression_emitter_kind ctx expr =
   else if Option.is_some (parse_bytes_concat compact) then ("bytes-concat", [])
   else if Option.is_some (parse_top_level_binary compact) then ("binary-op", [])
   else if Option.is_some (parse_index_access compact) then ("index-access", [])
+  else if Option.is_some (parse_function_call compact) then
+    ("function-call", [ "unsupported-function-call" ])
   else
     match compact with
     | "true" | "false" -> ("boolean-literal", [])
@@ -1178,6 +1208,38 @@ let rec expression_node_json ctx expr =
                                                               index_expr );
                                                         ]
                                                   | None -> (
+                                                  match parse_function_call compact with
+                                                  | Some (name, args) ->
+                                                      let arg_exprs =
+                                                        List.map compact_expr args
+                                                      in
+                                                      let arg_ids =
+                                                        List.map
+                                                          (expression_id ctx)
+                                                          arg_exprs
+                                                      in
+                                                      `Assoc
+                                                        [
+                                                          ( "kind",
+                                                            `String
+                                                              "function-call" );
+                                                          ( "functionName",
+                                                            `String name );
+                                                          ( "resultType",
+                                                            `String
+                                                              (expression_type
+                                                                 ctx.ir expr) );
+                                                          ( "argumentExpressionIds",
+                                                            string_list_json
+                                                              arg_ids );
+                                                          ( "arguments",
+                                                            `List
+                                                              (List.map
+                                                                 (expression_json
+                                                                    ctx)
+                                                                 arg_exprs) );
+                                                        ]
+                                                  | None -> (
                                                   match compact with
                                                   | "true" | "false" ->
                                                       `Assoc
@@ -1235,7 +1297,7 @@ let rec expression_node_json ctx expr =
                                                                   (expression_type
                                                                      ctx.ir expr)
                                                               );
-                                                            ]))))))))))))))
+                                                            ])))))))))))))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
@@ -1282,7 +1344,11 @@ and expression_json ctx expr =
                                             match parse_index_access expr.compact with
                                             | Some (receiver, index) ->
                                                 [ child_id receiver; child_id index ]
-                                            | None -> []))))))))))
+                                            | None -> (
+                                                match parse_function_call expr.compact with
+                                                | Some (_name, args) ->
+                                                    List.map child_id args
+                                                | None -> [])))))))))))
   in
   `Assoc
     [

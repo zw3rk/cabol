@@ -1846,6 +1846,13 @@ type, left/right expression IDs, and nested left/right expression nodes.
 Pure indexed Compact reads such as `receiver[index]` are also
 structured as `index-access` nodes with result type, receiver/index
 expression IDs, and nested receiver/index expression nodes.
+Generic Compact-style calls that are not one of CABOL's explicitly
+supported intrinsic families are now preserved as `function-call` nodes
+with `functionName`, argument expression IDs, and nested argument
+expressions. They remain raw-emitter blockers with the reason
+`unsupported-function-call`; this is a handoff shape for later targeted
+promotion of individual functions, not permission to treat arbitrary
+Compact calls as supported direct ZKIR.
 
 Ineligible circuits are not raw-emitted, but they are no longer opaque.
 Each `skippedCircuits` entry carries a `blockedPlan` with the same value,
@@ -2076,7 +2083,7 @@ wire opcode, preview opcode, canonical `encoderOpcode`, input/output
 wire IDs, payload summary, and compact `encoderPayload`. The first
 canonical opcode family uses names such as `encode.expr.reference`,
 `encode.expr.persistent-hash`, `encode.expr.index-access`,
-`encode.assign`, and `encode.return`.
+`encode.expr.function-call`, `encode.assign`, and `encode.return`.
 The validation object records whether the source preview was ready,
 whether the structured preview program was complete, expected and
 emitted instruction counts, row completeness, supported encoder opcodes,
@@ -2085,7 +2092,10 @@ opcode-specific encoder payload completeness,
 `unsupportedEncoderOpcodes`. Payload completeness is checked after
 preview normalization, so a supported row such as
 `encode.expr.persistent-hash` must still carry the hash type arguments
-and argument wire IDs needed by a real emitter. Ready circuits also
+and argument wire IDs needed by a real emitter, and a blocked
+`encode.expr.function-call` row must still carry its function name and
+argument wire IDs for replay and future promotion analysis. Ready
+circuits also
 write `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars
 containing the standalone `rawEncoderProgram`. Blocked rows never write
 those sidecars, even when their local `rawEncoderProgram` is complete.

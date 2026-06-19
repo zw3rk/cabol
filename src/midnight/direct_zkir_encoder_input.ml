@@ -97,6 +97,8 @@ let required_payload_fields = function
         "indexExpressionId";
         "indexInputWireId";
       ]
+  | "wire.expr.function-call" ->
+      [ "functionName"; "argumentExpressionIds"; "argumentExpressionInputWireIds" ]
   | "wire.expr.data-constr-call" ->
       [ "functionName"; "argumentExpressionIds"; "argumentExpressionInputWireIds" ]
   | "wire.expr.unary-op" ->
@@ -212,6 +214,7 @@ let supported_wire_opcode = function
   | "wire.expr.length-property"
   | "wire.expr.includes-call"
   | "wire.expr.index-access"
+  | "wire.expr.function-call"
   | "wire.expr.data-constr-call"
   | "wire.expr.unary-op"
   | "wire.expr.conditional"

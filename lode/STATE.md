@@ -789,7 +789,10 @@ the source plan name, topological `expressionEvaluationOrder`,
 references/literals/fixed-width padded byte literals/binary
 ops/typed byte concatenations including empty vectors/bounded byte
 slices/finite conditionals/unary boolean negation/deterministic
-`data_constr_*` helper calls/map lookups/`persistent-hash`, operation
+`data_constr_*` helper calls/map lookups/`persistent-hash`, plus
+generic Compact-style `function-call` rows that preserve function names
+and argument expression IDs while remaining blocked by
+`unsupported-function-call`, operation
 `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a
@@ -815,8 +818,9 @@ circuits, blocked skipped-circuit `blockedWireProgram` rows when
 available, each ready circuit's typed `wireTable`, public-input /
 constant / working wire groups, return wire IDs, expression and
 operation instruction orders, and normalized wire opcodes such as
-`wire.expr.persistent-hash`, `wire.assign`, `wire.return`,
-`wire.host-call`, and `wire.map-insert` while retaining each source
+`wire.expr.persistent-hash`, `wire.expr.function-call`,
+`wire.assign`, `wire.return`, `wire.host-call`, and `wire.map-insert`
+while retaining each source
 draft instruction. The artifact now records
 top-level and per-circuit `wireValidation` objects with
 `readyForEncoder`, `supportedWireOpcodes`, `resolvedWireReferences`,
@@ -842,7 +846,8 @@ future raw encoder: hash type arguments and argument/input wires,
 reference source wires, assignment target/type metadata, return
 expression/type metadata, literal/operator payloads, slice bounds,
 branch operation IDs, data-constr call payloads, map-lookup payloads,
-indexed receiver/index payloads,
+indexed receiver/index payloads, generic function-call names and
+argument wires,
 host-call targets/arguments/returns, map-insert key/value/disclosure
 metadata, and common expression/value dependency wire IDs.
 The handoff still does not re-embed the original `sourceInstruction`
@@ -902,8 +907,9 @@ emits canonical `rawEncoderProgram` rows only when a circuit's preview
 program is complete, line-aligned, carries encoder payloads and payload
 summaries, and uses supported preview opcodes. Each row preserves the
 instruction ID, source preview line, wire opcode, preview opcode,
-canonical `encoderOpcode` such as `encode.expr.persistent-hash`,
-input/output wire IDs, payload summary, and compact `encoderPayload`.
+canonical `encoderOpcode` such as `encode.expr.persistent-hash` and
+blocked `encode.expr.function-call`, input/output wire IDs, payload
+summary, and compact `encoderPayload`.
 Ready circuits also get
 `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars. The
 artifact records `rawEncoderValidation`, per-circuit

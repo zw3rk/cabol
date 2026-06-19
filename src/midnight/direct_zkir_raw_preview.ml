@@ -176,6 +176,11 @@ let instruction_payload_summary instr opcode =
               (payload_scalar payload "functionName")
               (join_csv (assoc_string_list "argumentExpressionInputWireIds" payload))
               (expression_output_wire instr payload)
+        | "wire.expr.function-call" ->
+            Printf.sprintf "%s(%s) -> %s"
+              (payload_scalar payload "functionName")
+              (join_csv (assoc_string_list "argumentExpressionInputWireIds" payload))
+              (expression_output_wire instr payload)
         | "wire.expr.unary-op" ->
             Printf.sprintf "%s %s -> %s"
               (payload_scalar payload "operator")
@@ -266,6 +271,7 @@ let preview_opcode = function
   | "wire.expr.length-property" -> "expr.length-property"
   | "wire.expr.includes-call" -> "expr.includes-call"
   | "wire.expr.index-access" -> "expr.index-access"
+  | "wire.expr.function-call" -> "expr.function-call"
   | "wire.expr.data-constr-call" -> "expr.data-constr-call"
   | "wire.expr.unary-op" -> "expr.unary-op"
   | "wire.expr.conditional" -> "expr.conditional"

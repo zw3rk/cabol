@@ -158,6 +158,7 @@ let supported_text_opcode = function
   | "encode.expr.length-property"
   | "encode.expr.includes-call"
   | "encode.expr.index-access"
+  | "encode.expr.function-call"
   | "encode.expr.data-constr-call"
   | "encode.expr.unary-op"
   | "encode.expr.conditional"

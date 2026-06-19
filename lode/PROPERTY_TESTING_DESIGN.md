@@ -269,6 +269,16 @@ expected failure phase:
 | disclosure write | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | `DISCLOSE target FROM source` expects a syntax or target diagnostic, not operand swapping |
 | overwide `PIC X(64)` boundary value | do not generate in a positive profile | `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` or the exact local input/proof setup diagnostic; never `EXPECT REJECTS` |
 
+Direct-ZKIR artifact replay has one additional preservation rule:
+unsupported generic Compact-style calls must remain structured
+`function-call` rows carrying `functionName`, argument expression IDs,
+argument input wires, and the `unsupported-function-call` readiness
+reason. A shrinker or artifact normalizer that collapses
+`sha_256(source_value)` or a similar future handoff candidate back into
+`compact-expression-fallback` has destroyed the information a later raw
+emitter promotion pass needs, even though the circuit remains blocked
+and `rawZkirEmitted` remains `false`.
+
 The oversized-message case is a scenario-input property, not a source
 assignment property. A generator may bind a 100-byte value to the
 `RUN ENTRY-POINT POST-MESSAGE USING ...` argument when it is testing
@@ -699,7 +709,8 @@ Every failing property should print enough information to reproduce it:
   `rawEncoderCircuits`, and per-circuit `rawEncoderProgram` rows whose
   canonical opcodes include `encode.expr.persistent-hash`,
   `encode.expr.length-property`, `encode.expr.includes-call`,
-  `encode.expr.index-access`, `encode.assign`, and `encode.return`,
+  `encode.expr.index-access`, blocked `encode.expr.function-call`,
+  `encode.assign`, and `encode.return`,
   plus skipped-row `blockedRawEncoder` diagnostics marked
   `blockedForRawEncoder: true`
   when a blocked raw preview can be encoded without sidecar emission, plus matching
