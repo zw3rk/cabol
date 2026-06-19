@@ -3137,6 +3137,140 @@ END CONTRACT PURE-UNIT-DIRECT-ARTIFACT.
   assert_contains "unit raw artifact map records return-unit payload"
     {|"payloadSummary": "return-unit []"|} artifact_map_content
 
+let test_midnight_direct_raw_artifact_covers_branch_operation _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BRANCH-DIRECT-ARTIFACT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01  RESULT-VALUE PIC 9.
+
+LINKAGE SECTION.
+01  INPUTS.
+    05  LEFT-VALUE  PIC 9.
+    05  RIGHT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+
+ENTRY-POINT CHOOSE USING LEFT-VALUE RIGHT-VALUE.
+    IF LEFT-VALUE IS GREATER THAN RIGHT-VALUE
+        MOVE LEFT-VALUE TO RESULT-VALUE
+    ELSE
+        MOVE RIGHT-VALUE TO RESULT-VALUE
+    END-IF.
+
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT PURE-BRANCH-DIRECT-ARTIFACT.
+|}
+  in
+  let program =
+    parse_source ~filename:"pure_branch_direct_artifact.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "branch direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "choose" ]|} direct_plan;
+  assert_contains "branch direct plan records branch operation"
+    {|"op": "if"|} direct_plan;
+  assert_contains "branch direct plan records then operation id"
+    {|"thenOperationIds": [ "op-0002" ]|} direct_plan;
+  assert_contains "branch direct plan records else operation id"
+    {|"elseOperationIds": [ "op-0003" ]|} direct_plan;
+  assert_contains "branch direct plan has no unsupported reasons"
+    {|"unsupportedReasons": []|} direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "branch direct draft records branch opcode"
+    {|"opcode": "draft.branch"|} direct_draft;
+  assert_contains "branch direct draft records branch condition id"
+    {|"conditionExpressionId": "expr-0001"|} direct_draft;
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "branch direct wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
+  assert_contains "branch direct wire program records branch opcode"
+    {|"wireOpcode": "wire.branch"|} direct_wire_program;
+  assert_contains "branch direct wire program has no unsupported opcodes"
+    {|"unsupportedWireOpcodes": []|} direct_wire_program;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "branch direct encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "branch direct encoder input validates payloads"
+    {|"payloadsComplete": true|} direct_encoder_input;
+  assert_contains "branch direct encoder input records branch payload"
+    {|"thenOperationIds": [ "op-0002" ]|} direct_encoder_input;
+  let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
+  assert_contains "branch direct raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "branch direct raw preview records branch opcode"
+    {|"previewOpcode": "branch"|} direct_raw_preview;
+  assert_contains "branch direct raw preview summarizes branch payload"
+    "branch expr-0001 then=[op-0002] else=[op-0003]"
+    direct_raw_preview;
+  let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
+  assert_contains "branch direct raw encoder is ready"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
+  assert_contains "branch direct raw encoder records branch opcode"
+    {|"encoderOpcode": "encode.branch"|} direct_raw_encoder;
+  assert_contains "branch direct raw encoder validates payloads"
+    {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
+  let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
+  assert_contains "branch direct raw text is ready"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
+  assert_contains "branch direct raw text records branch opcode"
+    "encode.branch" direct_raw_text;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "branch direct raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "branch direct raw artifact validates source maps"
+    {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
+    direct_raw_artifact;
+  let artifact_files =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
+  in
+  let artifact_maps =
+    Cabol_midnight.Direct_zkir_raw_artifact.artifact_map_files ir
+  in
+  let artifact_path, artifact_content =
+    match artifact_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one branch raw artifact sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/raw-artifact/choose.zkir.experimental"
+    artifact_path;
+  assert_contains "branch raw artifact sidecar carries branch opcode"
+    "encode.branch" artifact_content;
+  let _artifact_map_path, artifact_map_content =
+    match artifact_maps with
+    | [ (_circuit, path, content) ] ->
+        assert_equal
+          "direct-zkir/raw-artifact/choose.zkir.experimental.map.json"
+          path;
+        (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one branch raw artifact map sidecar, got %d"
+             (List.length rows))
+  in
+  assert_contains "branch raw artifact map records branch payload"
+    {|"payloadSummary": "branch expr-0001 then=[op-0002] else=[op-0003]"|}
+    artifact_map_content
+
 let test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings _ =
   let text = "line-one\nline-two\n" in
   let digest = Digest.string text |> Digest.to_hex in
@@ -15394,6 +15528,8 @@ let suite =
          >:: test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes;
          "direct zkir raw artifact covers return-unit circuit"
          >:: test_midnight_direct_raw_artifact_covers_return_unit_circuit;
+         "direct zkir raw artifact covers branch operation"
+         >:: test_midnight_direct_raw_artifact_covers_branch_operation;
          "direct zkir raw artifact rejects incomplete line mappings"
          >:: test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings;
          "direct zkir raw artifact rejects malformed instruction mappings"
