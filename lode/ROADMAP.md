@@ -2755,9 +2755,11 @@ dependencies.
   `WS-FIRST-PAYMENTS < 1` guard and avoiding an exact-cardinality source
   premise for that payment. The focused
   `CabolBlaster.Spec,CabolBlaster.Obligations` gate typechecks with the
-  new premise shape; `CabolBlaster.Theorems` still timed out after 180
-  seconds, so this narrows the source premise but does not close the
-  remaining CTF-08 proof-search blocker.
+  new premise shape, and the strict smoke suite now includes a focused
+  output-address `COUNT AT LEAST` predicate theorem that proves through
+  `CabolBlaster.Theorems`; the full CTF-08 `CabolBlaster.Theorems`
+  target still timed out after 180 seconds, so this narrows the source
+  premise but does not close the remaining CTF-08 proof-search blocker.
   A later 2026-06-19 compiler pass made
   `CALL "read-reference-input-datum-field-int"` and
   `CALL "read-reference-input-datum-field-bytes"` respect bounded
