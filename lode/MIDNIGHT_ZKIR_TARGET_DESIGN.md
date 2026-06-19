@@ -983,8 +983,10 @@ Required IR concepts:
   `INSPECT TALLYING` local counter assignments with current local
   fallback values, fixed-byte `INSPECT REPLACING` local byte
   assignments with current local fallback values and matching
-  search/replacement widths, and active-guarded `REJECT-TRANSACTION`
-  statements,
+  search/replacement widths, local `MOVE`, `ADD`, `SUBTRACT`, and
+  `COMPUTE` reads from materialized local `OCCURS` tables through
+  active-guarded finite index selection, and active-guarded
+  `REJECT-TRANSACTION` statements,
   plus active-guarded public `DISPLAY`, including materialized local
   `OCCURS` reads with active-guarded finite index selection, supporting
   public runtime `IF`, ordinary `EVALUATE`, and
@@ -1011,7 +1013,9 @@ Required IR concepts:
   assignments with current local fallback values, fixed-byte
   `INSPECT REPLACING` local byte assignments with current local fallback
   values and matching search/replacement widths, or
-  `REJECT-TRANSACTION` statements, plus active-guarded public
+  local `MOVE`, `ADD`, `SUBTRACT`, and `COMPUTE` reads from
+  materialized local `OCCURS` tables through active-guarded finite index
+  selection, or `REJECT-TRANSACTION` statements, plus active-guarded public
   `DISPLAY`, including materialized local `OCCURS` reads with
   active-guarded finite index selection, and public runtime `IF`,
   ordinary `EVALUATE`, and `EVALUATE MATCHING` branches over those same
@@ -1105,7 +1109,8 @@ The IR validation pass must reject:
   updates, local integer updates, valid local `SET condition-name TO
   TRUE` assignments, local or disclosed-ledger `MOVE CORRESPONDING`,
   active-guarded public `DISPLAY` including materialized local `OCCURS`
-  reads, deterministic
+  reads, local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE` reads from
+  materialized local `OCCURS` tables, deterministic
   Data-destructuring `CALL "data-constr-*"` assignments with
   `RETURNING` targets and literal field indexes, exact-width
   `STRING ... DELIMITED BY SIZE` local byte assignments with current
@@ -1420,8 +1425,9 @@ Backend tests:
   guards, lower exact-width `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
-  lower local `MOVE` and public `DISPLAY` reads from materialized local
-  `OCCURS` tables through active-guarded finite index selection,
+  lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE` and public
+  `DISPLAY` reads from materialized local `OCCURS` tables through
+  active-guarded finite index selection,
   lower
   fixed-byte `INSPECT TALLYING` local counter assignments through active
   guards, lower fixed-byte `INSPECT REPLACING` local byte assignments
@@ -1446,8 +1452,9 @@ Backend tests:
   lower exact-width `STRING ... DELIMITED BY SIZE` local byte
   assignments through active guards, lower fixed-width `UNSTRING` local
   byte assignments with optional `WITH POINTER` through active guards,
-  lower local `MOVE` and public `DISPLAY` reads from materialized local
-  `OCCURS` tables through active-guarded finite index selection,
+  lower local `MOVE` / `ADD` / `SUBTRACT` / `COMPUTE` and public
+  `DISPLAY` reads from materialized local `OCCURS` tables through
+  active-guarded finite index selection,
   lower
   fixed-byte `INSPECT TALLYING` local counter assignments through active
   guards, lower fixed-byte `INSPECT REPLACING` local byte assignments

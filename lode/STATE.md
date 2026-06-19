@@ -125,8 +125,11 @@ finite conditional expressions with active-guarded
 `OCCURS-INDEX-RANGE` checks; witness-tainted `DISPLAY` remains a
 privacy diagnostic. Local `MOVE` assignments in bounded dynamic loops
 use the same finite materialized `OCCURS` read model for runtime table
-indexes, so they do not emit raw Compact array access. The deterministic
-Data-destructuring CALL family
+indexes, so they do not emit raw Compact array access. Local
+`ADD` / `SUBTRACT` source operands and local `COMPUTE` arithmetic
+expressions in bounded dynamic loops use that same active-aware finite
+read model when they reference materialized `OCCURS` tables. The
+deterministic Data-destructuring CALL family
 (`CALL "data-constr-tag"` and `CALL "data-constr-field-*"` with
 `RETURNING`, and literal non-negative field indexes for the field forms)
 also lowers as active-guarded local assignments. Exact-width
@@ -437,7 +440,8 @@ bounded dynamic body set is public runtime `IF`, ordinary `EVALUATE`, or
 disclosed ledger arithmetic updates, local integer updates, valid local
 `SET condition-name TO TRUE` assignments, `MOVE CORRESPONDING` local or
 disclosed-ledger group expansion, public `DISPLAY` including
-materialized local `OCCURS` reads,
+materialized local `OCCURS` reads, local `MOVE` / `ADD` /
+`SUBTRACT` / `COMPUTE` reads from materialized local `OCCURS` tables,
 deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 `RETURNING` targets and literal field indexes, exact-width
 `STRING ... DELIMITED BY SIZE` local byte assignments, fixed-byte

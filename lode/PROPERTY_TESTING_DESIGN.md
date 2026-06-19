@@ -224,10 +224,11 @@ The first generated subset should be deliberately small:
   current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
-  match, local `MOVE` and public `DISPLAY` reads from materialized local
-  `OCCURS` tables with active-guarded finite index selection, or
-  `REJECT-TRANSACTION` statements lowered behind active guards, plus
-  other public `DISPLAY`,
+  match, local `MOVE`, `ADD`, `SUBTRACT`, and `COMPUTE` reads from
+  materialized local `OCCURS` tables with active-guarded finite index
+  selection, or `REJECT-TRANSACTION` statements lowered behind active
+  guards, plus other public `DISPLAY` including materialized local
+  `OCCURS` reads,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - statically bounded integer `PERFORM UNTIL`, including loop conditions
@@ -261,10 +262,11 @@ The first generated subset should be deliberately small:
   current local fallback value,
   fixed-byte `INSPECT REPLACING` local byte assignments whose target has
   a current local fallback value and whose search/replacement widths
-  match, local `MOVE` and public `DISPLAY` reads from materialized local
-  `OCCURS` tables with active-guarded finite index selection, or
-  `REJECT-TRANSACTION` statements lowered behind active guards, plus
-  other public `DISPLAY`,
+  match, local `MOVE`, `ADD`, `SUBTRACT`, and `COMPUTE` reads from
+  materialized local `OCCURS` tables with active-guarded finite index
+  selection, or `REJECT-TRANSACTION` statements lowered behind active
+  guards, plus other public `DISPLAY` including materialized local
+  `OCCURS` reads,
   optionally under public runtime `IF`, ordinary `EVALUATE`, or
   `EVALUATE MATCHING` branches that can also contain `EXIT PERFORM`;
 - top-level `EXIT PERFORM` in statically bounded loop bodies;
@@ -496,8 +498,9 @@ Invalid generators should deliberately produce:
   disclosed ledger arithmetic updates, local integer updates, valid
   local `SET condition-name TO TRUE` assignments, local or
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
-  `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`
-  reads from materialized local `OCCURS` tables, deterministic
+  `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`,
+  `ADD`, `SUBTRACT`, and `COMPUTE` reads from materialized local
+  `OCCURS` tables, deterministic
   Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
@@ -515,8 +518,9 @@ Invalid generators should deliberately produce:
   disclosure, disclosed ledger arithmetic updates, local integer updates,
   valid local `SET condition-name TO TRUE` assignments, local or
   disclosed-ledger `MOVE CORRESPONDING` group expansion, public
-  `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`
-  reads from materialized local `OCCURS` tables, deterministic
+  `DISPLAY` including materialized local `OCCURS` reads, local `MOVE`,
+  `ADD`, `SUBTRACT`, and `COMPUTE` reads from materialized local
+  `OCCURS` tables, deterministic
   Data-destructuring
   `CALL "data-constr-*"` assignments with `RETURNING` targets and
   literal field indexes, exact-width
@@ -545,9 +549,9 @@ Invalid generators should deliberately produce:
   public runtime, or captured local snapshot materialized values, and
   dynamic table-value array predicates/source reads/conditions when the
   table cannot be represented as a finite materialized value set;
-- bounded dynamic-loop `MOVE` or `DISPLAY` reads from `OCCURS` tables
-  whose occurrence values cannot be represented as a finite materialized
-  value set;
+- bounded dynamic-loop `MOVE`, `ADD`, `SUBTRACT`, `COMPUTE`, or
+  `DISPLAY` reads from `OCCURS` tables whose occurrence values cannot be
+  represented as a finite materialized value set;
 - malformed direct Data-destructuring calls under `MIDNIGHT-ZKIR-V1`,
   including missing `RETURNING`, wrong arity, dynamic field indexes, and
   negative field indexes;

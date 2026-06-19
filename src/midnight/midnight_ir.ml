@@ -2913,6 +2913,61 @@ let rec dynamic_loop_guarded_operand_expression env declarations loc active op =
   | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ ->
       dynamic_loop_plain_guarded_operand env declarations op
 
+let combine_dynamic_loop_guarded_operands source compact parts =
+  {
+    dynamic_operand_expr = expression source compact;
+    dynamic_operand_guards =
+      List.concat_map
+        (fun part -> part.dynamic_operand_guards)
+        parts;
+    dynamic_operand_private =
+      List.exists
+        (fun part -> part.dynamic_operand_private)
+        parts;
+    dynamic_operand_diags =
+      List.concat_map
+        (fun part -> part.dynamic_operand_diags)
+        parts;
+  }
+
+let dynamic_loop_arithmetic_op_to_compact = function
+  | Add -> "+"
+  | Subtract -> "-"
+  | Multiply -> "*"
+  | Divide -> "/"
+
+let rec dynamic_loop_guarded_arithmetic_expression env declarations loc active
+    arith =
+  match arith.node with
+  | AEOperand op ->
+      dynamic_loop_guarded_operand_expression env declarations loc active op
+  | AEBinary (left, op, right) ->
+      let left_read =
+        dynamic_loop_guarded_arithmetic_expression env declarations loc active
+          left
+      in
+      let right_read =
+        dynamic_loop_guarded_arithmetic_expression env declarations loc active
+          right
+      in
+      combine_dynamic_loop_guarded_operands
+        (Cabol_common.Ast_pp.show_arithmetic_expr arith.node)
+        (Printf.sprintf "(%s %s %s)" left_read.dynamic_operand_expr.compact
+           (dynamic_loop_arithmetic_op_to_compact op)
+           right_read.dynamic_operand_expr.compact)
+        [ left_read; right_read ]
+  | AELengthOf id ->
+      let op = OpIdentifier id in
+      {
+        dynamic_operand_expr =
+          expression
+            (Cabol_common.Ast_pp.show_arithmetic_expr arith.node)
+            (Printf.sprintf "%s.length" (compact_name_of_identifier id));
+        dynamic_operand_guards = [];
+        dynamic_operand_private = operand_is_private env declarations op;
+        dynamic_operand_diags = [];
+      }
+
 let mark_dynamic_loop_private_assignment env target_decl =
   Option.iter
     (fun (decl : declaration) ->
@@ -2941,6 +2996,87 @@ let lower_dynamic_loop_move_statement loop_diagnostic env declarations loc activ
         target source_read.dynamic_operand_expr
     in
     (source_read.dynamic_operand_guards @ assign_stmts, assign_diags))
+
+let lower_dynamic_loop_arithmetic_statement loop_diagnostic env declarations loc
+    active operator source target =
+  let source_read =
+    dynamic_loop_guarded_operand_expression env declarations loc active
+      source.node
+  in
+  let target_decl = decl_of_operand declarations target in
+  let target_expr = expression_of_operand declarations target in
+  let target_kind = kind_of_operand declarations target in
+  let source_kind = kind_of_operand declarations source.node in
+  let result_kind = arithmetic_result_kind target_kind source_kind in
+  let source_private =
+    source_read.dynamic_operand_private || operand_is_private env declarations target
+  in
+  let assignment_source =
+    expression
+      (Printf.sprintf "%s %s %s" target_expr.source operator
+         source_read.dynamic_operand_expr.source)
+      (Printf.sprintf "(%s %s %s)" target_expr.compact operator
+         source_read.dynamic_operand_expr.compact)
+  in
+  let diagnostics =
+    validate_operand_intrinsics source.loc source.node
+    @ validate_operand_maps declarations source.loc source.node
+    @ source_read.dynamic_operand_diags
+    @ validate_operand_maps declarations loc target
+    @ map_arithmetic_target_diagnostics declarations loc false target
+    @ validate_arithmetic_operand_kind loc target_kind
+    @ validate_arithmetic_operand_kind loc source_kind
+    @ validate_assignment_kind loc target_decl result_kind
+    @ disclosure_diagnostics loc target_decl false
+  in
+  if diagnostics <> [] then ([], diagnostics)
+  else (
+    if source_private then mark_dynamic_loop_private_assignment env target_decl;
+    let assign_stmts, assign_diags =
+      dynamic_loop_conditional_assign loop_diagnostic env declarations loc active
+        target assignment_source
+    in
+    (source_read.dynamic_operand_guards @ assign_stmts, assign_diags))
+
+let lower_dynamic_loop_compute_statement loop_diagnostic env declarations loc
+    active expr targets =
+  let source_read =
+    dynamic_loop_guarded_arithmetic_expression env declarations loc active expr
+  in
+  let target_diags =
+    targets
+    |> List.concat_map (fun target ->
+           let target_decl =
+             decl_of_operand declarations (OpIdentifier target)
+           in
+           validate_assignment_kind loc target_decl
+             (kind_of_arithmetic_expr declarations expr)
+           @ disclosure_diagnostics loc target_decl false)
+  in
+  let diagnostics =
+    validate_arithmetic_intrinsics expr
+    @ validate_arithmetic_maps declarations expr
+    @ source_read.dynamic_operand_diags
+    @ validate_arithmetic_kinds declarations loc expr
+    @ target_diags
+  in
+  if diagnostics <> [] then ([], diagnostics)
+  else (
+    if source_read.dynamic_operand_private then
+      targets
+      |> List.iter (fun target ->
+             mark_dynamic_loop_private_assignment env
+               (decl_of_operand declarations (OpIdentifier target)));
+    let assign_results =
+      targets
+      |> List.map (fun target ->
+             dynamic_loop_conditional_assign loop_diagnostic env declarations
+               loc active (OpIdentifier target)
+               source_read.dynamic_operand_expr)
+    in
+    let assign_stmts, assign_diags = List.split assign_results in
+    ( source_read.dynamic_operand_guards @ List.concat assign_stmts,
+      List.concat assign_diags ))
 
 let lower_dynamic_loop_display _loop_diagnostic env declarations loc active op =
   let message =
@@ -5350,16 +5486,9 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       in
       dynamic_loop_body_result stmts diags active
   | AddStmt { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
-      let target_expr = expression_of_operand declarations dest in
-      let source_expr = expression_of_operand declarations source.node in
-      let rhs =
-        expression
-          (Cabol_common.Ast_pp.show_statement stmt.node)
-          (Printf.sprintf "(%s + %s)" target_expr.compact source_expr.compact)
-      in
       let stmts, diags =
-        dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
-          active dest rhs
+        lower_dynamic_loop_arithmetic_statement loop_diagnostic env
+          declarations stmt.loc active "+" source dest
       in
       dynamic_loop_body_result stmts diags active
   | AddStmt { source; dest; disclosure = true; on_size_error = None; not_on_size_error = None } ->
@@ -5370,16 +5499,9 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       dynamic_loop_body_result stmts diags active
   | SubtractStmt
       { source; dest; disclosure = false; on_size_error = None; not_on_size_error = None } ->
-      let target_expr = expression_of_operand declarations dest in
-      let source_expr = expression_of_operand declarations source.node in
-      let rhs =
-        expression
-          (Cabol_common.Ast_pp.show_statement stmt.node)
-          (Printf.sprintf "(%s - %s)" target_expr.compact source_expr.compact)
-      in
       let stmts, diags =
-        dynamic_loop_conditional_assign loop_diagnostic env declarations stmt.loc
-          active dest rhs
+        lower_dynamic_loop_arithmetic_statement loop_diagnostic env
+          declarations stmt.loc active "-" source dest
       in
       dynamic_loop_body_result stmts diags active
   | SubtractStmt
@@ -5390,21 +5512,11 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       in
       dynamic_loop_body_result stmts diags active
   | ComputeStmt { dest; extra_dests; expr; on_size_error = None; not_on_size_error = None } ->
-      let rhs =
-        expression
-          (Cabol_common.Ast_pp.show_arithmetic_expr expr.node)
-          (compact_of_arithmetic_expr declarations expr.node)
+      let stmts, diags =
+        lower_dynamic_loop_compute_statement loop_diagnostic env declarations
+          stmt.loc active expr (dest :: extra_dests)
       in
-      (dest :: extra_dests)
-      |> List.map (fun target ->
-             dynamic_loop_conditional_assign loop_diagnostic env declarations
-               stmt.loc active
-               (OpIdentifier target) rhs)
-      |> List.fold_left
-           (fun (acc_stmts, acc_diags) (stmts, diags) ->
-             (acc_stmts @ stmts, acc_diags @ diags))
-           ([], [])
-      |> fun (stmts, diags) -> dynamic_loop_body_result stmts diags active
+      dynamic_loop_body_result stmts diags active
   | RejectTransactionStmt { reject_reason; reject_code } ->
       dynamic_loop_body_result
         [
