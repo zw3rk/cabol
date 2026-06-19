@@ -2511,10 +2511,11 @@ dependencies.
   `BLASTER_CTF_TARGETS` as a comma-separated Lake target override;
   for example, `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   checks generated source obligations without requiring the slower
-  prepared UPLC theorem target, and
-  `BLASTER_CTF_TARGETS=CabolBlaster.Optimize` builds only the
-  optimization diagnostic target. `make test-blaster-ctf-obligations`
-  is the named gate for that source-obligation subset; set
+  prepared UPLC theorem target. `make test-blaster-ctf-obligations`
+  is the named gate for that source-obligation subset, and
+  `make test-blaster-ctf-optimize` builds only the optimization
+  diagnostic target. The matching `*-nix` Make targets reuse the
+  flake-built Lean dependency closure and proof tools. Set
   `BLASTER_CTF_CASES=...` for focused runs and
   `BLASTER_CTF_WORKDIR=...` when warming or reusing a generated Lake
   project. When a CTF Lake target fails, the strict driver now prints

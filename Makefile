@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -266,6 +266,18 @@ test-blaster-ctf-obligations-nix: ## Build CTF Spec/Obligations reusing nix-buil
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
 	 BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations \
+	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
+
+test-blaster-ctf-optimize: ## Build CTF Blaster only-optimize diagnostics; set BLASTER_CTF_CASES/WORKDIR for focused runs
+	@dune build src/cabol.exe
+	@BLASTER_CTF_TARGETS=CabolBlaster.Optimize ./scripts/test_blaster_ctf_strict.sh
+
+test-blaster-ctf-optimize-nix: ## Build CTF only-optimize diagnostics reusing nix-built Lean deps and proof tools
+	@dune build src/cabol.exe
+	@DEPS=$$(nix build .#blaster-lean-deps --no-link --print-out-paths) ; \
+	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
+	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
+	 BLASTER_CTF_TARGETS=CabolBlaster.Optimize \
 	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
 
 test-blaster-ctf-driver: ## Validate Cardano CTF strict driver controls without Lake

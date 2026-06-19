@@ -98,7 +98,8 @@ cat > "$project/manifest.json" <<'JSON'
       "CabolBlaster.Spec",
       "CabolBlaster.Obligations",
       "CabolBlaster.Theorems",
-      "CabolBlaster.Diagnostics"
+      "CabolBlaster.Diagnostics",
+      "CabolBlaster.Optimize"
     ]
   },
   "proofPreparation": {
@@ -141,6 +142,21 @@ assert_contains "$output" "strict Cardano CTF Blaster Lake targets complete:"
 assert_contains "$output" "preserved Cardano CTF Blaster workdir: $workdir"
 assert_file "$workdir/ctf_01_sell_nft_shared_payment_defect.uplc"
 assert_file "$workdir/ctf-01-sell-nft.blaster/manifest.json"
+
+optimize_workdir="$tmpdir/ctf-optimize-work"
+optimize_output=$(
+  CABOL="$fake_cabol" \
+  BLASTER_RUN_DRY_RUN=1 \
+  BLASTER_CTF_CASES=ctf-01-sell-nft \
+  BLASTER_CTF_TARGETS=CabolBlaster.Optimize \
+  BLASTER_CTF_PREP_FUEL=77 \
+  BLASTER_CTF_SOLVER_TIMEOUT=5 \
+  BLASTER_CTF_WORKDIR="$optimize_workdir" \
+  "$DRIVER" 2>&1
+)
+assert_contains "$optimize_output" "DRY-RUN build CabolBlaster.Optimize: lake build CabolBlaster.Optimize"
+assert_contains "$optimize_output" "strict Cardano CTF Blaster Lake targets complete:"
+assert_contains "$optimize_output" "preserved Cardano CTF Blaster workdir: $optimize_workdir"
 
 list_output=$(BLASTER_CTF_CASES=list "$DRIVER")
 assert_contains "$list_output" "ctf-01-sell-nft"

@@ -120,6 +120,8 @@ while IFS='|' read -r _label upstream file; do
     fail "Blaster generation did not write Theorems.lean for test/contracts/$file"
   [ -s "$project/CabolBlaster/Obligations.lean" ] ||
     fail "Blaster generation did not write Obligations.lean for test/contracts/$file"
+  [ -s "$project/CabolBlaster/Optimize.lean" ] ||
+    fail "Blaster generation did not write Optimize.lean for test/contracts/$file"
   "$PYTHON3" "$BLASTER_MANIFEST_VALIDATOR" "$manifest" ||
     fail "manifest schema validation failed for test/contracts/$file"
   if ! "$PYTHON3" - "$manifest" "test/contracts/$file" "$theorem_name" <<'PY'; then
