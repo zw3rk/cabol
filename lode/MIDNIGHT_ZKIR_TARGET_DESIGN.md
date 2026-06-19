@@ -1595,7 +1595,8 @@ references, boolean / unsigned integer / byte literals, fixed-width
 `pad(N, "...")` byte literals, typed `Bytes[...]` concatenations,
 bounded `slice<N>(expr, offset)` byte slices, finite conditional
 `condition ? then : else` expressions, unary boolean negation
-`!(expr)`, and `persistent-hash` nodes with
+`!(expr)`, deterministic `data_constr_*` helper calls, and
+`persistent-hash` nodes with
 explicit result type, type arguments, argument expression IDs, argument
 expressions, and dependencies. The
 direct plan also structures top-level Compact infix expressions emitted
@@ -1620,7 +1621,8 @@ eligible/skipped circuit lists, and for each draft-ready circuit a
 topological `expressionEvaluationOrder`, `expressionInstructionOrder`,
 and normalized expression instructions for references, literals,
 fixed-width padded byte literals, typed byte concatenations, bounded
-byte slices, finite conditionals, unary boolean negation, binary operators, and
+byte slices, finite conditionals, unary boolean negation,
+deterministic `data_constr_*` helper calls, binary operators, and
 `persistent-hash` expressions. Expression
 instructions record child expression input wires, transitive value
 dependency wires, and output expression wires so a later raw emitter

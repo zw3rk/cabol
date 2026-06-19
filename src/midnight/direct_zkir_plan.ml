@@ -339,6 +339,46 @@ let find_matching_paren text open_idx =
     loop open_idx 0 false false
   else None
 
+let rec strip_balanced_outer_parens text =
+  let text = trim text in
+  match strip_wrapping '(' ')' text with
+  | None -> text
+  | Some inner -> (
+      match find_matching_paren text 0 with
+      | Some idx when idx = String.length text - 1 ->
+          strip_balanced_outer_parens inner
+      | _ -> text)
+
+let parse_compact_call compact =
+  let compact = strip_balanced_outer_parens compact in
+  match String.index_opt compact '(' with
+  | None -> None
+  | Some paren_start -> (
+      match find_matching_paren compact paren_start with
+      | Some close_paren when close_paren = String.length compact - 1 ->
+          let name = String.sub compact 0 paren_start |> trim in
+          let args =
+            String.sub compact (paren_start + 1)
+              (close_paren - paren_start - 1)
+            |> split_top_level_commas
+          in
+          if name = "" then None else Some (name, args)
+      | _ -> None)
+
+let data_constr_result_type = function
+  | "data_constr_tag" | "data_constr_field_int" -> Some "Uint<64>"
+  | "data_constr_field_bytes" -> Some "Bytes<32>"
+  | "data_constr_field_data" -> Some "Field"
+  | _ -> None
+
+let parse_data_constr_call compact =
+  match parse_compact_call compact with
+  | Some (name, args) -> (
+      match data_constr_result_type name with
+      | Some result_type -> Some (name, result_type, args)
+      | None -> None)
+  | None -> None
+
 let parse_slice compact =
   let compact = trim compact in
   let prefix = "slice<" in
@@ -378,16 +418,6 @@ let parse_slice compact =
                   | _ -> None)
               | _ -> None)
   else None
-
-let rec strip_balanced_outer_parens text =
-  let text = trim text in
-  match strip_wrapping '(' ')' text with
-  | None -> text
-  | Some inner -> (
-      match find_matching_paren text 0 with
-      | Some idx when idx = String.length text - 1 ->
-          strip_balanced_outer_parens inner
-      | _ -> text)
 
 let parse_conditional compact =
   let text = strip_balanced_outer_parens compact in
@@ -564,6 +594,9 @@ let rec expression_type ir expr =
           match parse_pad_bytes compact with
           | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
           | None -> (
+              match parse_data_constr_call compact with
+              | Some (_name, result_type, _args) -> result_type
+              | None -> (
               match parse_unary_not compact with
               | Some _operand -> "Boolean"
               | None -> (
@@ -604,7 +637,7 @@ let rec expression_type ir expr =
                       | None -> (
                           match int_of_string_opt compact with
                           | Some _ -> "Uint<64>"
-                          | None -> "Field")))))))
+                          | None -> "Field"))))))))
 
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
@@ -644,6 +677,9 @@ let expression_emitter_kind ctx expr =
           match find_decl_by_compact ctx.ir compact with
           | Some _ -> ("reference", [])
           | None -> (
+              match parse_data_constr_call compact with
+              | Some _ -> ("data-constr-call", [])
+              | None -> (
               match parse_unary_not compact with
               | Some _ -> ("unary-op", [])
               | None -> (
@@ -670,7 +706,7 @@ let expression_emitter_kind ctx expr =
                                   | Some _ -> ("uint-literal", [])
                                   | None ->
                                       ( "compact-expression",
-                                        [ "compact-expression-fallback" ] ))))))))))
+                                        [ "compact-expression-fallback" ] )))))))))))
 
 let expression_emitter_support_json ctx expr =
   let emitter_kind, unsupported_reasons = expression_emitter_kind ctx expr in
@@ -741,6 +777,21 @@ let rec expression_node_json ctx expr =
                   ("storage", `String (storage_to_string decl.storage));
                 ]
           | None -> (
+              match parse_data_constr_call compact with
+              | Some (name, result_type, args) ->
+                  let arg_exprs =
+                    List.map (fun arg -> { source = arg; compact = arg }) args
+                  in
+                  let arg_ids = List.map (expression_id ctx) arg_exprs in
+                  `Assoc
+                    [
+                      ("kind", `String "data-constr-call");
+                      ("functionName", `String name);
+                      ("resultType", `String result_type);
+                      ("argumentExpressionIds", string_list_json arg_ids);
+                      ("arguments", `List (List.map (expression_json ctx) arg_exprs));
+                    ]
+              | None -> (
               match parse_unary_not compact with
               | Some operand ->
                   let operand_expr = { source = operand; compact = operand } in
@@ -871,7 +922,7 @@ let rec expression_node_json ctx expr =
                                       ( "type",
                                         `String
                                           (expression_type ctx.ir expr) );
-                                    ]))))))))
+                                    ])))))))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
@@ -882,6 +933,12 @@ and expression_json ctx expr =
         |> List.map (fun arg -> { source = arg; compact = arg })
         |> List.map (expression_id ctx)
     | None -> (
+        match parse_data_constr_call expr.compact with
+        | Some (_name, _result_type, args) ->
+            args
+            |> List.map (fun arg -> { source = arg; compact = arg })
+            |> List.map (expression_id ctx)
+        | None -> (
         match parse_unary_not expr.compact with
         | Some operand ->
             [ expression_id ctx { source = operand; compact = operand } ]
@@ -911,6 +968,7 @@ and expression_json ctx expr =
                       expression_id ctx { source = right; compact = right };
                     ]
                 | None -> []))))
+        )
         )
   in
   `Assoc

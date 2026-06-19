@@ -136,6 +136,7 @@ let expression_kind expr =
 let opcode_for_expression_kind = function
   | "reference" -> "draft.expr.reference"
   | "persistent-hash" -> "draft.expr.persistent-hash"
+  | "data-constr-call" -> "draft.expr.data-constr-call"
   | "unary-op" -> "draft.expr.unary-op"
   | "conditional" -> "draft.expr.conditional"
   | "slice" -> "draft.expr.slice"
@@ -272,6 +273,14 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
                first_value_dependency)
     | "persistent-hash" ->
         opt_json_field "typeArguments" (node_json "typeArguments")
+        @ opt_json_field "argumentExpressionIds"
+            (node_json "argumentExpressionIds")
+        @ [
+            ( "argumentExpressionInputWireIds",
+              string_list_json child_expression_input_wires );
+          ]
+    | "data-constr-call" ->
+        opt_string_field "functionName" (node_string "functionName")
         @ opt_json_field "argumentExpressionIds"
             (node_json "argumentExpressionIds")
         @ [

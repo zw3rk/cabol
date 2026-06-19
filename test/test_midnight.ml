@@ -1243,6 +1243,115 @@ let test_midnight_direct_plan_structures_unary_not_expression _ =
   assert_contains "direct draft records unary operand wire"
     {|"operandInputWireId": "|} direct_draft
 
+let test_midnight_direct_plan_structures_data_constr_call_expression _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let raw_decl =
+    { M.source_name = "RAW-DATUM";
+      compact_name = "raw_datum";
+      group_path = [];
+      storage = M.Linkage;
+      value_type = value_type "Field";
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let tag_decl =
+    { M.source_name = "FIELD-TAG";
+      compact_name = "field_tag";
+      group_path = [];
+      storage = M.Working;
+      value_type = value_type "Uint<64>";
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let bytes_decl =
+    { M.source_name = "FIELD-BYTES";
+      compact_name = "field_bytes";
+      group_path = [];
+      storage = M.Working;
+      value_type = value_type "Bytes<32>";
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let tag_expr =
+    { M.source = "CALL data-constr-tag"; compact = "data_constr_tag(raw_datum)" }
+  in
+  let bytes_expr =
+    { M.source = "CALL data-constr-field-bytes";
+      compact = "data_constr_field_bytes(raw_datum, 0)" }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-DATA-CONSTR-PLAN";
+      compact_name = "direct_data_constr_plan";
+      declarations = [ raw_decl; tag_decl; bytes_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "INSPECT-DATA";
+            compact_name = "inspect_data";
+            public_args = [ raw_decl ];
+            return_type = "Uint<64>";
+            body =
+              [
+                M.Assign
+                  { target = { M.source = "FIELD-TAG"; compact = "field_tag" };
+                    source = tag_expr;
+                    disclosure = false;
+                    loc };
+                M.Assign
+                  { target =
+                      { M.source = "FIELD-BYTES"; compact = "field_bytes" };
+                    source = bytes_expr;
+                    disclosure = false;
+                    loc };
+                M.Return
+                  { value = { M.source = "FIELD-TAG"; compact = "field_tag" };
+                    value_type = "Uint<64>";
+                    loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "direct plan records eligible data-constr circuit"
+    {|"eligibleCircuits": [ "inspect_data" ]|} direct_plan;
+  assert_contains "direct plan exposes data-constr node"
+    {|"kind": "data-constr-call"|} direct_plan;
+  assert_contains "direct plan exposes data-constr support"
+    {|"emitterKind": "data-constr-call"|} direct_plan;
+  assert_contains "direct plan records tag helper"
+    {|"functionName": "data_constr_tag"|} direct_plan;
+  assert_contains "direct plan records bytes helper"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "direct plan records tag result type"
+    {|"resultType": "Uint<64>"|} direct_plan;
+  assert_contains "direct plan records bytes result type"
+    {|"resultType": "Bytes<32>"|} direct_plan;
+  assert_contains "direct plan records helper argument ids"
+    {|"argumentExpressionIds": [|} direct_plan;
+  assert_contains "direct plan records helper arguments" {|"arguments": [|}
+    direct_plan;
+  assert_contains "direct plan reports data-constr expressions supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_not_contains "direct plan does not fall back for data-constr"
+    "compact-expression-fallback" direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "direct draft records data-constr opcode"
+    {|"opcode": "draft.expr.data-constr-call"|} direct_draft;
+  assert_contains "direct draft records data-constr function name"
+    {|"functionName": "data_constr_field_bytes"|} direct_draft;
+  assert_contains "direct draft records data-constr argument ids"
+    {|"argumentExpressionIds": [|} direct_draft;
+  assert_contains "direct draft records data-constr argument wires"
+    {|"argumentExpressionInputWireIds": [|} direct_draft
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -13383,6 +13492,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_conditional_expression;
          "direct zkir plan structures unary not expression"
          >:: test_midnight_direct_plan_structures_unary_not_expression;
+         "direct zkir plan structures data-constr call expression"
+         >:: test_midnight_direct_plan_structures_data_constr_call_expression;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"
