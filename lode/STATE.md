@@ -909,7 +909,12 @@ raw text candidate to
 sidecar, and records `directRawArtifactValidation`,
 `directRawArtifactFiles`, `directRawArtifactMapFiles`,
 `directRawArtifactCircuits`, byte/line counts, digest metadata, and
-`directRawArtifactMatchesCandidateDigest`. It keeps
+`directRawArtifactMatchesCandidateDigest`. The final map sidecar now
+preserves the raw-text candidate map's `lineMappings`, including
+instruction rows, source preview lines, opcodes, wire IDs, and payload
+summaries; direct raw-artifact validation also requires the source
+candidate map and its mappings to be present before a circuit is marked
+ready. It keeps
 `officialZkir: false` and `rawZkirEmitted: false`; the point is to give
 the future official raw emitter one stable final handoff artifact rather
 than to claim Compact/Midnight `.zkir` compatibility.

@@ -731,6 +731,18 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "raw artifact matches candidate digest"
       (contains direct_zkir_raw_artifact
          {|"directRawArtifactMatchesCandidateDigest": true|});
+    assert_bool "raw artifact validates source candidate map"
+      (contains direct_zkir_raw_artifact
+         {|"sourceRawTextCandidateMapPresent": true|});
+    assert_bool "raw artifact validates source line mappings"
+      (contains direct_zkir_raw_artifact
+         {|"sourceRawTextCandidateLineMappingsPresent": true|});
+    assert_bool "raw artifact carries source candidate mappings"
+      (contains direct_zkir_raw_artifact
+         {|"sourceRawTextCandidateLineMappings": [|});
+    assert_bool "raw artifact carries source candidate map digest"
+      (contains direct_zkir_raw_artifact
+         (Digest.string raw_text_candidate_map_content |> Digest.to_hex));
     assert_bool "raw artifact keeps official ZKIR disabled"
       (contains direct_zkir_raw_artifact {|"officialZkir": false|});
     assert_bool "raw artifact keeps raw emitter disabled"
@@ -744,6 +756,18 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "raw artifact map names source candidate path"
       (contains raw_artifact_map_content
          {|"sourceRawTextCandidatePath": "direct-zkir/raw-text/commit.zkir.candidate"|});
+    assert_bool "raw artifact map carries source candidate map digest"
+      (contains raw_artifact_map_content
+         (Digest.string raw_text_candidate_map_content |> Digest.to_hex));
+    assert_bool "raw artifact map records line mappings"
+      (contains raw_artifact_map_content {|"lineMappings": [|});
+    assert_bool "raw artifact map records instruction rows"
+      (contains raw_artifact_map_content {|"kind": "instruction"|});
+    assert_bool "raw artifact map records source preview lines"
+      (contains raw_artifact_map_content {|"sourcePreviewLine": |});
+    assert_bool "raw artifact map records payload summaries"
+      (contains raw_artifact_map_content
+         {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview validates program completeness"

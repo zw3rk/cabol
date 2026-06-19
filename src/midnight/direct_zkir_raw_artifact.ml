@@ -38,28 +38,49 @@ let raw_text_candidate_ready row =
   | Some validation -> validation_bool "readyForRawTextCandidate" validation
   | None -> Option.value (assoc_bool "readyForRawTextCandidate" row) ~default:false
 
+let candidate_map_lookup_from_files files =
+  let lookup = Hashtbl.create (List.length files) in
+  files
+  |> List.iter (fun (_circuit, path, content) ->
+         match Yojson.Safe.from_string content with
+         | json ->
+             let digest = Digest.string content |> Digest.to_hex in
+             let line_mappings = assoc_list "lineMappings" json in
+             Hashtbl.replace lookup path (digest, line_mappings)
+         | exception Yojson.Json_error _ -> ());
+  lookup
+
+let candidate_map_info lookup row =
+  Option.bind (assoc_string "rawTextCandidateMapPath" row) (fun path ->
+      Hashtbl.find_opt lookup path)
+
 let raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
-    ~artifact_digest ~text =
+    ~artifact_digest ~text ~candidate_map_present ~candidate_line_mappings =
   let text_nonempty = text <> "" in
   let digest_matches_candidate =
     match (candidate_digest, artifact_digest) with
     | Some expected, Some actual -> String.equal expected actual
     | _ -> false
   in
+  let line_mappings_present = candidate_line_mappings <> [] in
   `Assoc
     [
       ( "readyForDirectRawArtifact",
-        `Bool (raw_text_candidate_ready && text_nonempty && digest_matches_candidate)
-      );
+        `Bool
+          (raw_text_candidate_ready && text_nonempty && digest_matches_candidate
+         && candidate_map_present && line_mappings_present) );
       ("inputRawTextCandidateReady", `Bool raw_text_candidate_ready);
       ("directRawArtifactNonEmpty", `Bool text_nonempty);
       ( "directRawArtifactMatchesCandidateDigest",
         `Bool digest_matches_candidate );
       ( "sourceCandidateDigestPresent",
         `Bool (candidate_digest <> None) );
+      ("sourceRawTextCandidateMapPresent", `Bool candidate_map_present);
+      ( "sourceRawTextCandidateLineMappingsPresent",
+        `Bool line_mappings_present );
     ]
 
-let raw_artifact_row_json row =
+let raw_artifact_row_json ~candidate_map_lookup row =
   let raw_text_candidate_ready = raw_text_candidate_ready row in
   let compact_name = assoc_string "compactName" row in
   let text =
@@ -72,9 +93,17 @@ let raw_artifact_row_json row =
     match artifact_digest with `String value -> Some value | _ -> None
   in
   let candidate_digest = assoc_string "rawTextCandidateDigest" row in
+  let candidate_map_info = candidate_map_info candidate_map_lookup row in
+  let candidate_map_digest, candidate_line_mappings =
+    match candidate_map_info with
+    | Some (digest, line_mappings) -> (Some digest, line_mappings)
+    | None -> (None, [])
+  in
   let validation =
     raw_artifact_validation_json ~raw_text_candidate_ready ~candidate_digest
       ~artifact_digest:artifact_digest_string ~text
+      ~candidate_map_present:(candidate_map_info <> None)
+      ~candidate_line_mappings
   in
   let ready = validation_bool "readyForDirectRawArtifact" validation in
   `Assoc
@@ -104,6 +133,10 @@ let raw_artifact_row_json row =
         Option.value (assoc "rawTextCandidateMapPath" row) ~default:`Null );
       ( "sourceRawTextCandidateDigest",
         json_or_null candidate_digest );
+      ( "sourceRawTextCandidateMapDigest",
+        json_or_null candidate_map_digest );
+      ( "sourceRawTextCandidateLineMappings",
+        `List candidate_line_mappings );
       ( "sourceRawTextCandidateValidation",
         Option.value (assoc "rawTextCandidateValidation" row) ~default:`Null );
       ("directRawArtifactText", if ready then `String text else `Null);
@@ -123,7 +156,7 @@ let status_of rows =
   let ready_count = rows |> List.filter raw_artifact_row_ready |> List.length in
   if rows = [] then "no-direct-raw-artifact-circuits"
   else if ready_count = List.length rows then "direct-raw-artifact-ready"
-  else if ready_count = 0 then "blocked-by-raw-text-candidate-validation"
+  else if ready_count = 0 then "blocked-by-direct-raw-artifact-validation"
   else "partial-direct-raw-artifact-ready"
 
 let validation_json rows =
@@ -178,6 +211,12 @@ let raw_artifact_map_json ~source_raw_text contract row =
         Option.value (assoc "sourceRawTextCandidateMapPath" row) ~default:`Null );
       ( "sourceRawTextCandidateDigest",
         Option.value (assoc "sourceRawTextCandidateDigest" row) ~default:`Null );
+      ( "sourceRawTextCandidateMapDigest",
+        Option.value (assoc "sourceRawTextCandidateMapDigest" row)
+          ~default:`Null );
+      ( "lineMappings",
+        Option.value (assoc "sourceRawTextCandidateLineMappings" row)
+          ~default:(`List []) );
       ( "directRawArtifactDigest",
         Option.value (assoc "directRawArtifactDigest" row) ~default:`Null );
       ( "directRawArtifactLineCount",
@@ -218,10 +257,19 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ~source_wire_program ~source_encoder_input ~source_raw_preview
       ~source_raw_encoder ir
   in
+  let candidate_map_lookup =
+    Direct_zkir_raw_text.candidate_map_files ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ~source_raw_preview
+      ~source_raw_encoder ir
+    |> candidate_map_lookup_from_files
+  in
   let contract =
     Option.value (assoc_string "contract" raw_text) ~default:"<unknown>"
   in
-  let rows = assoc_list "circuits" raw_text |> List.map raw_artifact_row_json in
+  let rows =
+    assoc_list "circuits" raw_text
+    |> List.map (raw_artifact_row_json ~candidate_map_lookup)
+  in
   let ready_names = ready_circuit_names rows in
   let artifact_files = raw_artifact_file_rows rows in
   let artifact_map_files =

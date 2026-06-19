@@ -1606,6 +1606,19 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact validates candidate digest"
     {|"directRawArtifactMatchesCandidateDigest": true|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact validates source candidate map"
+    {|"sourceRawTextCandidateMapPresent": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact validates source line mappings"
+    {|"sourceRawTextCandidateLineMappingsPresent": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact carries source candidate mappings"
+    {|"sourceRawTextCandidateLineMappings": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries source candidate map digest"
+    {|"sourceRawTextCandidateMapDigest": "|} direct_raw_artifact;
+  assert_contains "direct raw artifact records source candidate map digest"
+    (Printf.sprintf {|"sourceRawTextCandidateMapDigest": "%s"|}
+       (Digest.string raw_text_map_sidecar_text |> Digest.to_hex))
+    direct_raw_artifact;
   assert_contains "direct raw artifact keeps official zkir disabled"
     {|"officialZkir": false|} direct_raw_artifact;
   assert_contains "direct raw artifact keeps raw emitter disabled"
@@ -1636,6 +1649,21 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map names source candidate path"
     {|"sourceRawTextCandidatePath": "direct-zkir/raw-text/commit.zkir.candidate"|}
+    raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records source candidate map digest"
+    {|"sourceRawTextCandidateMapDigest": "|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries source candidate map digest"
+    (Printf.sprintf {|"sourceRawTextCandidateMapDigest": "%s"|}
+       (Digest.string raw_text_map_sidecar_text |> Digest.to_hex))
+    raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records mappings"
+    {|"lineMappings": [|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records instruction mappings"
+    {|"kind": "instruction"|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records source preview lines"
+    {|"sourcePreviewLine": |} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map records payload summaries"
+    {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|}
     raw_artifact_map_sidecar_text;
   assert_contains_content_digest
     "manifest records raw artifact map sidecar digest"
