@@ -1827,7 +1827,7 @@ derived from Midnight IR. Version 1 is an analysis-only gate for the
 gives per-circuit
 ineligibility reasons such as
 `ledger-state`, `witness-callback`, `disclosure-boundary`,
-`map-operation`, and `witness-storage`. A circuit with no reasons is a
+and `witness-storage`. A circuit with no reasons is a
 candidate for the
 later raw-ZKIR comparison spike; it is not yet emitted as raw ZKIR by
 CABOL. The privacy bulletin board is ineligible because it touches
@@ -1946,9 +1946,14 @@ are `host-call` operations, ledger map writes are `map-insert`
 operations, local diagnostics are `display` operations, explicit
 contract failures are `reject` operations, and disclosure assignments
 remain `assign` operations whose emitter support records
-`disclosure-boundary`. These rows are implementation work items for a
-future raw-ZKIR emitter, not permission to treat those circuits as
-eligible under the current `pure-deterministic-circuit` gate.
+`disclosure-boundary`. The map operation shape itself is no longer a
+blanket blocker: non-disclosure map inserts can pass through the
+experimental direct handoff to the raw-artifact stage, while ledger map
+writes remain blocked by `ledger-state` and disclosed map writes remain
+blocked by `disclosure-boundary`. These rows are implementation work
+items for a future raw-ZKIR emitter, not permission to treat
+ledger/disclosure circuits as eligible under the current
+`pure-deterministic-circuit` gate.
 The plan sets
 `rawZkirEmitted: false`; downstream tools must not treat it as an
 official Midnight ZKIR binary or as a replacement for Compact-generated
@@ -2019,10 +2024,14 @@ shape as a ready draft. Supported pure rejection assertions use
 `draft.reject` with code/reason payloads, and public diagnostics use
 `draft.display` with message-expression payloads. Host callbacks and map
 writes use typed draft opcodes, `draft.host-call` and
-`draft.map-insert`, even when the enclosing circuit remains blocked by
-`emitterReadiness` reasons such as `witness-callback`, `map-operation`,
-or `disclosure-boundary`. Disclosure assignments keep the assignment
-opcode and remain blocked through their `emitterReadiness` reasons. This
+`draft.map-insert`. Non-disclosure map inserts can now be draft-ready and
+continue through wire-program, encoder-input, raw-preview, raw-encoder,
+raw-text candidate, and raw-artifact handoff. Map inserts that touch
+ledger state or disclose values still keep the enclosing circuit blocked
+through `emitterReadiness` reasons such as `ledger-state` or
+`disclosure-boundary`; host callbacks remain blocked through
+`witness-callback`. Disclosure assignments keep the assignment opcode and
+remain blocked through their `emitterReadiness` reasons. This
 lets the future raw emitter see the exact operation families without
 changing eligibility.
 

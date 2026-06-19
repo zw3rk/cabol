@@ -163,8 +163,7 @@ let rec direct_ineligibility_reasons ledger_names witness_names = function
       @ expr_reasons ledger_names witness_names target
       @ expr_reasons ledger_names witness_names source
   | MapInsert { map_name; key; value; disclosure; _ } ->
-      [ "map-operation" ]
-      @ (if disclosure then [ "disclosure-boundary" ] else [])
+      (if disclosure then [ "disclosure-boundary" ] else [])
       @ (if Hashtbl.mem ledger_names map_name then [ "ledger-state" ] else [])
       @ expr_reasons ledger_names witness_names key
       @ expr_reasons ledger_names witness_names value

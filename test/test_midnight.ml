@@ -943,7 +943,9 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
   let direct_plan =
     read_file (Filename.concat dir "contract.direct-zkir-plan.json")
   in
-  assert_contains "direct plan records map operation reason"
+  assert_contains "direct plan records disclosure boundary reason"
+    {|"disclosure-boundary"|} direct_plan;
+  assert_not_contains "direct plan does not block map inserts by shape alone"
     {|"map-operation"|} direct_plan;
   assert_contains "direct plan records blocked map insert"
     {|"op": "map-insert"|} direct_plan;
@@ -1052,6 +1054,119 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"directRawArtifact": {|} direct_comparison;
   assert_contains "direct comparison records typed map-insert wire opcode"
     {|"wireOpcode": "wire.map-insert"|} direct_comparison
+
+let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl ?map_of storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let map_decl : Cabol_common.Ast.map_decl =
+    { key_type = Cabol_common.Ast.MapBytestring;
+      value_type = Cabol_common.Ast.MapInteger }
+  in
+  let balances =
+    decl ~map_of:map_decl M.Working "BALANCES" "balances"
+      (value_type "Map<Bytes<32>, Uint<64>>")
+  in
+  let account_key =
+    decl M.Linkage "ACCOUNT-KEY" "account_key"
+      (value_type ~picture:"X(32)" ~usage:Cabol_common.Ast.OctetVector
+         "Bytes<32>")
+  in
+  let amount = decl M.Linkage "AMOUNT" "amount" (value_type "Uint<64>") in
+  let ir =
+    { M.contract_name = "DIRECT-NON-DISCLOSURE-MAP-INSERT";
+      compact_name = "direct_non_disclosure_map_insert";
+      declarations = [ balances; account_key; amount ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "UPDATE-CACHE";
+            compact_name = "update_cache";
+            public_args = [ account_key; amount ];
+            return_type = "[]";
+            body =
+              [
+                M.MapInsert
+                  { map_name = "balances";
+                    key = expr "account_key";
+                    value = expr "amount";
+                    disclosure = false;
+                    loc };
+                M.ExitCircuit loc;
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "non-disclosure map-insert plan records eligible circuit"
+    {|"eligibleCircuits": [ "update_cache" ]|} direct_plan;
+  assert_contains "non-disclosure map-insert plan records operation"
+    {|"op": "map-insert"|} direct_plan;
+  assert_contains "non-disclosure map-insert plan supports operations"
+    {|"allOperationsSupported": true|} direct_plan;
+  assert_not_contains "non-disclosure map-insert plan has no map block"
+    {|"map-operation"|} direct_plan;
+  assert_not_contains "non-disclosure map-insert plan has no disclosure block"
+    {|"disclosure-boundary"|} direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "non-disclosure map-insert draft is ready"
+    {|"draftReady": true|} direct_draft;
+  assert_contains "non-disclosure map-insert draft records opcode"
+    {|"opcode": "draft.map-insert"|} direct_draft;
+  assert_contains "non-disclosure map-insert draft records map"
+    {|"mapName": "balances"|} direct_draft;
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "non-disclosure map-insert wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
+  assert_contains "non-disclosure map-insert wire program records opcode"
+    {|"wireOpcode": "wire.map-insert"|} direct_wire_program;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "non-disclosure map-insert encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "non-disclosure map-insert encoder input validates payloads"
+    {|"payloadsComplete": true|} direct_encoder_input;
+  assert_contains "non-disclosure map-insert encoder input records map"
+    {|"mapName": "balances"|} direct_encoder_input;
+  let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
+  assert_contains "non-disclosure map-insert raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "non-disclosure map-insert raw preview records opcode"
+    {|"previewOpcode": "map-insert"|} direct_raw_preview;
+  let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
+  assert_contains "non-disclosure map-insert raw encoder is ready"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
+  assert_contains "non-disclosure map-insert raw encoder records opcode"
+    {|"encoderOpcode": "encode.map-insert"|} direct_raw_encoder;
+  let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
+  assert_contains "non-disclosure map-insert raw text is ready"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
+  assert_contains "non-disclosure map-insert raw text records opcode"
+    "encode.map-insert" direct_raw_text;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "non-disclosure map-insert raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "non-disclosure map-insert raw artifact records opcode"
+    "encode.map-insert" direct_raw_artifact
 
 let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   let program = parse_pure_hash_commitment () in
@@ -16662,6 +16777,8 @@ let suite =
          >:: test_midnight_manifest_records_map_boundary_metadata;
          "direct wire program records blocked map insert"
          >:: test_midnight_direct_wire_program_records_blocked_map_insert;
+         "direct raw artifact promotes non-disclosure map insert"
+         >:: test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert;
          "manifest records pure direct zkir eligibility"
          >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
          "direct zkir plan structures binary nodes"

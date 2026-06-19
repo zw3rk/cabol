@@ -42,8 +42,7 @@ let rec statement_reasons ledger_names witness_names = function
       @ expr_reasons ledger_names witness_names target
       @ expr_reasons ledger_names witness_names source
   | MapInsert { map_name; key; value; disclosure; _ } ->
-      [ "map-operation" ]
-      @ (if disclosure then [ "disclosure-boundary" ] else [])
+      (if disclosure then [ "disclosure-boundary" ] else [])
       @ (if Hashtbl.mem ledger_names map_name then [ "ledger-state" ] else [])
       @ expr_reasons ledger_names witness_names key
       @ expr_reasons ledger_names witness_names value
@@ -1647,8 +1646,7 @@ let rec operation_json ctx = function
         |> unique_strings
       in
       let unsupported_reasons =
-        [ "map-operation" ]
-        @ (if disclosure then [ "disclosure-boundary" ] else [])
+        if disclosure then [ "disclosure-boundary" ] else []
       in
       `Assoc
         (operation_graph_fields ~reads:[ key_id; value_id ] ~writes:[ map_name ]

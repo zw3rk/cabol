@@ -597,7 +597,7 @@ types, a CABOL-owned `directZkirEligibility` analysis for the
 `rawEncoderArtifact`, `comparisonArtifact`, eligible/ineligible circuit
 lists, and reasons
 such as `ledger-state`, `witness-callback`, `disclosure-boundary`,
-`map-operation`, and `witness-storage`, a versioned `abi` object
+and `witness-storage`, a versioned `abi` object
 for exported
 entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
@@ -784,9 +784,13 @@ edges, and `emitterReadiness` summary, but marks the circuit ineligible
 and records stable blocker reasons. Unsupported effect operations are
 represented explicitly as typed `host-call`, `map-insert`, or disclosure
 assignment rows with blocker reasons such as
-`witness-callback`, `map-operation`, and `disclosure-boundary`, so
-future raw-ZKIR work can target concrete missing operations rather than
-opaque skipped names. Pure `REJECT-TRANSACTION CODE` statements are
+`witness-callback`, `ledger-state`, and `disclosure-boundary`, so
+future raw-ZKIR work can target concrete missing boundaries rather than
+opaque skipped names. Non-disclosure `map-insert` rows are now supported
+by the experimental direct handoff through the raw-artifact stage;
+disclosed ledger map writes remain blocked by ledger/disclosure boundary
+reasons rather than by the map operation shape alone. Pure
+`REJECT-TRANSACTION CODE` statements are
 represented as supported direct `reject` operations with code/reason
 payloads, and public `DISPLAY` statements are represented as supported
 direct `display` diagnostic/no-op operations with message-expression
@@ -833,11 +837,13 @@ stay in `skippedCircuits`, but now include a
 `blockedDraft` object with `draftReady: false`, the same deterministic
 wire/instruction tables, direct `draft.reject` rows for supported pure
 rejection assertions, typed `draft.host-call` rows for witness/host
-callbacks, and typed `draft.map-insert` rows for map writes. Host calls
-and map writes still keep the circuit blocked through
-`emitterReadiness` reasons such as `witness-callback`, `map-operation`,
-and `disclosure-boundary`; typed blocked rows are for emitter handoff
-and comparison, not eligibility. This is an
+callbacks, and typed `draft.map-insert` rows for map writes.
+Non-disclosure map inserts can now be draft-ready; map inserts that
+touch ledger state or disclose values keep the circuit blocked through
+`emitterReadiness` reasons such as `ledger-state` or
+`disclosure-boundary`. Host calls remain blocked through
+`witness-callback`; typed blocked rows are for emitter handoff and
+comparison, not eligibility. This is an
 emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
 also writes `contract.direct-zkir-wire-program.json`, an internal
 wire-program artifact derived from draft-ready pure circuits and blocked
@@ -1297,4 +1303,4 @@ diagnostics plus blocked final direct raw-artifact diagnostics, while remaining
 | Property-based tests | 5 | QCheck over the corpus: determinism, optimize-idempotence (O1/O2/O3), totality |
 | Cost-profile baseline | 28 | bench/baseline.txt scenarios |
 | LSP tests | 22 | 12 build-only smoke + 10 OUnit2 assertion-based regression suites |
-| Unit tests | 52 | OUnit2 test cases across modules |
+| Unit tests | 53 | OUnit2 test cases across modules |
