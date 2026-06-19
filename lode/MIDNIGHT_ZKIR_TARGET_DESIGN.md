@@ -1000,7 +1000,7 @@ Direct ZKIR should be revisited after:
 
 - the Midnight IR has golden tests;
 - privacy-flow analysis has negative tests;
-- Compact-generated `.zkir` artifacts exist as reference outputs;
+- Compact-generated `.bzkir` artifacts exist as reference outputs;
 - pure-circuit CABOL fragments can be compared against Compact output.
 
 ## Midnight IR
@@ -1294,10 +1294,13 @@ between a source/lowering problem, an optional-tooling skip, and a real
 Compact compiler failure.
 
 `success` is stronger than "the process returned exit code 0". CABOL
-must verify that the toolchain produced at least one generated file
-under `zkir/` and at least one generated file under `keys/`. The
-manifest records the generated paths, for example
-`zkir/contract.zkir` and `keys/proving.key`, in `generatedArtifacts`.
+must verify that the toolchain produced at least one generated circuit
+IR file under `zkir/` and at least one generated file under `keys/`.
+Current Compact tools emit circuit IR files with `.bzkir`; older or
+wrapper toolchains may still emit `.zkir`, so CABOL accepts both
+extensions for artifact verification. The manifest records the generated
+paths, for example `zkir/post_message.bzkir` and `keys/proving.key`, in
+`generatedArtifacts`.
 If a configured or discovered tool exits 0 but those required outputs
 are absent, CABOL reports `MIDNIGHT-TOOLCHAIN-FAILED` and records
 toolchain status `failed` with the observed generated file lists. This

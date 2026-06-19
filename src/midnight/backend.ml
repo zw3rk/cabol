@@ -97,9 +97,13 @@ let generated_artifacts_to_yojson artifacts =
       ("zkir", string_list_json artifacts.zkir_files);
     ]
 
+let is_zkir_circuit_artifact path =
+  Filename.check_suffix path ".bzkir" || Filename.check_suffix path ".zkir"
+
 let missing_required_generated_artifacts artifacts =
   let missing = ref [] in
-  if artifacts.zkir_files = [] then missing := "zkir/" :: !missing;
+  if not (List.exists is_zkir_circuit_artifact artifacts.zkir_files) then
+    missing := "zkir/*.bzkir" :: !missing;
   if artifacts.keys_files = [] then missing := "keys/" :: !missing;
   List.rev !missing
 
