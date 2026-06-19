@@ -1256,7 +1256,9 @@ Logging policy:
   must not use "first wins" or "last wins" host-list order for
   entry-point arguments or ledger snapshots; aliases such as
   `PASSING-MESSAGE` and `passing_message` still identify the same ABI
-  field and therefore collide.
+  field and therefore collide. Ledger `MAP-OF` snapshots must also have
+  unique keys; duplicate map keys are reported by entry position, not by
+  printing key payloads.
 
 ## Fixed-Width and Truncation Policy
 
@@ -1289,7 +1291,7 @@ The phase matters:
 | Literal wider than declared storage | compile-time validation | `05 M PIC X(64) VALUE "...100 bytes..."` |
 | Statically known overwide source moved into fixed storage | compile-time validation when provable, otherwise `input-adapter` or `proof-setup` | `MOVE TOO-LONG TO CURRENT-MESSAGE WITH DISCLOSURE` |
 | External entry-point argument wider than its declared linkage field | `input-adapter` | caller supplies 100 bytes for `PIC X(64)` |
-| Duplicate supplied entry-point argument or ledger state field | `input-adapter` | caller supplies both `PASSING-MESSAGE` and `passing_message` |
+| Duplicate supplied entry-point argument, ledger state field, or map snapshot key | `input-adapter` | caller supplies both `PASSING-MESSAGE` and `passing_message`, or repeats a `MAP-OF` key |
 | Witness callback returns an overwide value | `proof-setup` | witness server returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
 | Public proof or public input fails verifier checks | on-chain rejection | malformed public transaction/proof artifact |
 
@@ -1312,8 +1314,9 @@ Witness returns use the same target declaration rule, so an overwide
 Compact or ZKIR proof path sees the value.
 The adapter also rejects duplicate supplied entry-point arguments and
 duplicate ledger snapshot fields with `MIDNIGHT-INPUT-004`, after
-normalizing COBOL and Compact naming conventions, so a proof boundary is
-not affected by host-side ordering.
+normalizing COBOL and Compact naming conventions. Ledger `MAP-OF`
+snapshots reject duplicate keys with the same code. These checks keep a
+proof boundary from depending on host-side ordering.
 
 Example:
 

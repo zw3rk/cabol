@@ -556,7 +556,7 @@ local `input-adapter` / `proof-setup` diagnostic:
 | scalar field element | `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X` | combining scalar usage with `OCTET-VECTOR LENGTH N` |
 | ledger disclosure | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | `DISCLOSE target FROM source` |
 | overwide boundary input | local ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001` with phase `input-adapter` or `proof-setup` | silent truncation, `EXPECT REJECTS`, or on-chain rejection |
-| duplicate boundary input | one supplied value per normalized entry-point argument or ledger snapshot field | `MIDNIGHT-INPUT-004`; no first-wins or last-wins adapter behavior |
+| duplicate boundary input | one supplied value per normalized entry-point argument, ledger snapshot field, and `MAP-OF` key | `MIDNIGHT-INPUT-004`; no first-wins or last-wins adapter behavior |
 
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,

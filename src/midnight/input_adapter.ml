@@ -77,6 +77,12 @@ let range_error loc name expected actual =
        "Local Midnight input %s expects %s, but the supplied value %s is outside that range."
        name expected actual)
 
+let duplicate_map_key_error loc name first_index duplicate_index =
+  diagnostic loc "MIDNIGHT-INPUT-004"
+    (Printf.sprintf
+       "Local Midnight map %s contains duplicate key entries at positions %d and %d. Boundary map keys must be unique before proof construction."
+       name first_index duplicate_index)
+
 let validate_bytes_value loc name usage width actual =
   let exact = usage = Some OctetVector in
   if actual > width || (exact && actual <> width) then
@@ -91,6 +97,14 @@ let compact_type_of_map_type = function
 let usage_of_map_type = function
   | MapBytestring -> Some OctetVector
   | MapInteger | MapData -> None
+
+let boundary_key_fingerprint = function
+  | Bytes bytes -> Some ("bytes:" ^ bytes)
+  | Integer n -> Some ("integer:" ^ string_of_int n)
+  | Bool b -> Some ("boolean:" ^ string_of_bool b)
+  | Field field -> Some ("field:" ^ field)
+  | Unit -> Some "unit"
+  | MapEntries _ -> None
 
 let validate_compact_value loc name usage compact_type value =
   match (compact_kind compact_type, value) with
@@ -110,8 +124,25 @@ let validate_compact_value loc name usage compact_type value =
   | KindUnknown, Unit -> [ type_error loc name compact_type value ]
   | KindUnknown, _ -> []
 
-let validate_map_entries loc name map_decl entries =
+let duplicate_map_key_errors loc name entries =
+  let seen = Hashtbl.create 16 in
   entries
+  |> List.mapi (fun index (key, _value) ->
+         match boundary_key_fingerprint key with
+         | None -> []
+         | Some fingerprint -> (
+             let position = index + 1 in
+             match Hashtbl.find_opt seen fingerprint with
+             | Some first_position ->
+                 [ duplicate_map_key_error loc name first_position position ]
+             | None ->
+                 Hashtbl.add seen fingerprint position;
+                 []))
+  |> List.concat
+
+let validate_map_entries loc name map_decl entries =
+  duplicate_map_key_errors loc name entries
+  @ (entries
   |> List.mapi (fun index (key, value) ->
          let key_name = Printf.sprintf "%s key %d" name (index + 1) in
          let value_name = Printf.sprintf "%s value %d" name (index + 1) in
@@ -123,7 +154,7 @@ let validate_map_entries loc name map_decl entries =
              (usage_of_map_type map_decl.value_type)
              (compact_type_of_map_type map_decl.value_type)
              value)
-  |> List.concat
+  |> List.concat)
 
 let validate_decl_value (decl : Midnight_ir.declaration) value =
   match (decl.map_of, value) with

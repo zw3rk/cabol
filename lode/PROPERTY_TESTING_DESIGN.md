@@ -1394,6 +1394,10 @@ For generated properties:
   `MIDNIGHT-INPUT-004` local input-adapter diagnostics; generators and
   shrinkers must not hide the defect by keeping only the first or last
   value;
+- generated ledger snapshots may also duplicate a `MAP-OF` key in the
+  invalid profile. This is the same `MIDNIGHT-INPUT-004`
+  input-adapter class; shrinkers should minimize the duplicated entries
+  without printing or depending on private key payloads;
 - for `MIDNIGHT-ZKIR-V1`, an external entry-point argument wider than
   the declared field is an `input-adapter` error before proof
   construction, while an overwide witness value is a `proof-setup`

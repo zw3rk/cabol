@@ -4949,6 +4949,28 @@ let test_midnight_input_adapter_checks_ledger_state_and_maps _ =
   in
   assert_has_diagnostic "MIDNIGHT-INPUT-003" negative_map_value
 
+let test_midnight_input_adapter_rejects_duplicate_map_keys _ =
+  let ir =
+    parse_ledger_adapter_program () |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let duplicate_map_key =
+    Cabol_midnight.Input_adapter.validate_ledger_state ir
+      [
+        ("BOARD-STATUS", Cabol_midnight.Input_adapter.Integer 1);
+        ( "AUTHOR-PUBLIC-KEY",
+          Cabol_midnight.Input_adapter.Bytes (String.make 32 'a') );
+        ( "BALANCES",
+          Cabol_midnight.Input_adapter.MapEntries
+            [
+              ( Cabol_midnight.Input_adapter.Bytes (String.make 32 'k'),
+                Cabol_midnight.Input_adapter.Integer 10 );
+              ( Cabol_midnight.Input_adapter.Bytes (String.make 32 'k'),
+                Cabol_midnight.Input_adapter.Integer 11 );
+            ] );
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-004" duplicate_map_key
+
 let test_midnight_input_adapter_rejects_duplicate_ledger_state _ =
   let ir =
     parse_ledger_adapter_program () |> Cabol_midnight.Midnight_ir.lower_program
@@ -16654,6 +16676,8 @@ let suite =
          >:: test_midnight_input_adapter_rejects_duplicate_entry_arguments;
          "input adapter checks ledger state and maps"
          >:: test_midnight_input_adapter_checks_ledger_state_and_maps;
+         "input adapter rejects duplicate map keys"
+         >:: test_midnight_input_adapter_rejects_duplicate_map_keys;
          "input adapter rejects duplicate ledger state"
          >:: test_midnight_input_adapter_rejects_duplicate_ledger_state;
          "pure compact toolchain requires managed artifacts"
