@@ -565,7 +565,9 @@ Every failing property should print enough information to reproduce it:
   `contract.direct-zkir-wire-program.json` internal emitter handoff for
   draft-ready pure circuits with public-input / constant / working wire
   groups, return wire IDs, normalized `wireOpcode` rows, and
-  `officialZkir: false` / `rawZkirEmitted: false`, the
+  `wireValidation` fields proving supported wire opcodes and resolved
+  wire references, plus `officialZkir: false` and
+  `rawZkirEmitted: false`, the
   `contract.direct-zkir-comparison.json` reference-comparison handoff
   with waiting / ready runtime-reference states for pure circuits and
   waiting / ready ZKIR-reference states for proof circuits, and

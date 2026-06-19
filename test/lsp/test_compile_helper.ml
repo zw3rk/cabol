@@ -297,6 +297,16 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "wire program records emitted circuit"
       (contains direct_zkir_wire_program
          {|"wireProgramCircuits": [ "commit" ]|});
+    assert_bool "wire program is encoder-ready"
+      (contains direct_zkir_wire_program {|"readyForEncoder": true|});
+    assert_bool "wire program records supported opcodes"
+      (contains direct_zkir_wire_program {|"supportedWireOpcodes": true|});
+    assert_bool "wire program records resolved wires"
+      (contains direct_zkir_wire_program {|"resolvedWireReferences": true|});
+    assert_bool "wire program records no unsupported wire opcodes"
+      (contains direct_zkir_wire_program {|"unsupportedWireOpcodes": []|});
+    assert_bool "wire program records no unknown wires"
+      (contains direct_zkir_wire_program {|"unknownWireReferences": []|});
     assert_bool "wire program records persistent hash opcode"
       (contains direct_zkir_wire_program
          {|"wireOpcode": "wire.expr.persistent-hash"|});

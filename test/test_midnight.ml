@@ -787,6 +787,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"status": "wire-program-ready"|} direct_wire_program;
   assert_contains "direct wire program records emitted circuit"
     {|"wireProgramCircuits": [ "commit" ]|} direct_wire_program;
+  assert_contains "direct wire program is encoder-ready"
+    {|"readyForEncoder": true|} direct_wire_program;
+  assert_contains "direct wire program records validation"
+    {|"wireValidation": {|} direct_wire_program;
+  assert_contains "direct wire program records supported opcodes"
+    {|"supportedWireOpcodes": true|} direct_wire_program;
+  assert_contains "direct wire program records resolved wires"
+    {|"resolvedWireReferences": true|} direct_wire_program;
+  assert_contains "direct wire program records no unsupported wire opcodes"
+    {|"unsupportedWireOpcodes": []|} direct_wire_program;
+  assert_contains "direct wire program records no unknown wires"
+    {|"unknownWireReferences": []|} direct_wire_program;
   assert_contains "direct wire program records public input wires"
     {|"publicInputWires": [|} direct_wire_program;
   assert_contains "direct wire program records constant wires"

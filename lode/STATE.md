@@ -712,8 +712,14 @@ circuits, each ready circuit's typed `wireTable`, public-input /
 constant / working wire groups, return wire IDs, expression and
 operation instruction orders, and normalized wire opcodes such as
 `wire.expr.persistent-hash`, `wire.assign`, and `wire.return` while
-retaining each source draft instruction. This moves CABOL closer to a
-direct emitter without claiming official Midnight ZKIR or replacing
+retaining each source draft instruction. The artifact now records
+top-level and per-circuit `wireValidation` objects with
+`readyForEncoder`, `supportedWireOpcodes`, `resolvedWireReferences`,
+instruction counts, `unsupportedWireOpcodes`, and
+`unknownWireReferences`; a draft-ready circuit with any
+`wire.unsupported:*` opcode or `wire-unknown:*` reference reports
+`blocked-by-wire-validation`. This moves CABOL closer to a direct
+emitter without claiming official Midnight ZKIR or replacing
 Compact-generated `.zkir` / `.bzkir` artifacts. CABOL
 also writes
 `contract.direct-zkir-comparison.json`, a reference-comparison handoff

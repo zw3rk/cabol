@@ -1706,10 +1706,17 @@ It records `format: cabol-direct-zkir-wire-program`,
 IDs, expression and operation instruction orders, and normalized
 `wireOpcode` rows such as `wire.expr.persistent-hash`, `wire.assign`,
 and `wire.return` while retaining the source draft instruction beside
-each row. This is the first emitter-owned lowering artifact after the
-draft. It is useful for property replay, direct-emitter experiments, and
-future encoding work, but it is still not official Midnight ZKIR and
-must not be submitted or used in place of Compact-generated
+each row. It also records `readyForEncoder` and a `wireValidation`
+object at both the top level and per circuit. The validation object
+checks `supportedWireOpcodes`, `resolvedWireReferences`, instruction
+counts, `unsupportedWireOpcodes`, and `unknownWireReferences`; a ready
+draft that still contains a `wire.unsupported:*` opcode or a
+`wire-unknown:*` reference changes the artifact status to
+`blocked-by-wire-validation`.
+This is the first emitter-owned lowering artifact after the draft. It is
+useful for property replay, direct-emitter experiments, and future
+encoding work, but it is still not official Midnight ZKIR and must not
+be submitted or used in place of Compact-generated
 `.zkir` / `.bzkir` files.
 
 `contract.direct-zkir-comparison.json` is the fourth direct-ZKIR-owned

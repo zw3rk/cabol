@@ -29,6 +29,21 @@ let opt_json_field name = function
   | None -> []
   | Some value -> [ (name, value) ]
 
+let starts_with ~prefix value =
+  let prefix_len = String.length prefix in
+  String.length value >= prefix_len
+  && String.sub value 0 prefix_len = prefix
+
+let unique_rows key rows =
+  let seen = Hashtbl.create 32 in
+  rows
+  |> List.filter (fun row ->
+         let key_value = key row in
+         if Hashtbl.mem seen key_value then false
+         else (
+           Hashtbl.add seen key_value ();
+           true))
+
 let wire_opcode_of_draft_opcode = function
   | "draft.assign-expression" -> "wire.assign"
   | "draft.branch" -> "wire.branch"
@@ -92,6 +107,77 @@ let wire_instruction_json phase instr =
     @ opt_string_field "operationId" (assoc_string "operationId" instr)
     @ opt_string_field "operationKind" (assoc_string "operationKind" instr))
 
+let unsupported_opcode_rows instructions =
+  instructions
+  |> List.filter_map (fun instr ->
+         match assoc_string "wireOpcode" instr with
+         | Some opcode when starts_with ~prefix:"wire.unsupported:" opcode ->
+             Some
+               (`Assoc
+                 [
+                   ( "sourceInstructionId",
+                     Option.value
+                       (assoc "sourceInstructionId" instr)
+                       ~default:`Null );
+                   ("wireOpcode", `String opcode);
+                   ( "draftOpcode",
+                     Option.value (assoc "draftOpcode" instr) ~default:`Null );
+                 ])
+         | _ -> None)
+
+let unknown_wire_rows instructions =
+  let rows = ref [] in
+  let rec collect path = function
+    | `String value when starts_with ~prefix:"wire-unknown:" value ->
+        rows :=
+          `Assoc [ ("fieldPath", `String path); ("wireId", `String value) ]
+          :: !rows
+    | `List values ->
+        values
+        |> List.iteri (fun idx value ->
+               collect (Printf.sprintf "%s[%d]" path idx) value)
+    | `Assoc fields ->
+        fields
+        |> List.iter (fun (name, value) ->
+               let child_path =
+                 if path = "" then name else Printf.sprintf "%s.%s" path name
+               in
+               collect child_path value)
+    | _ -> ()
+  in
+  instructions |> List.iter (collect "");
+  List.rev !rows
+  |> unique_rows (function
+       | `Assoc fields ->
+           let field_path =
+             match List.assoc_opt "fieldPath" fields with
+             | Some (`String value) -> value
+             | _ -> ""
+           in
+           let wire_id =
+             match List.assoc_opt "wireId" fields with
+             | Some (`String value) -> value
+             | _ -> ""
+           in
+           field_path ^ ":" ^ wire_id
+       | _ -> "")
+
+let wire_validation_json expression_program operation_program =
+  let instructions = expression_program @ operation_program in
+  let unsupported_opcodes = unsupported_opcode_rows instructions in
+  let unknown_wires = unknown_wire_rows instructions in
+  `Assoc
+    [
+      ("readyForEncoder", `Bool (unsupported_opcodes = [] && unknown_wires = []));
+      ("supportedWireOpcodes", `Bool (unsupported_opcodes = []));
+      ("resolvedWireReferences", `Bool (unknown_wires = []));
+      ("instructionCount", `Int (List.length instructions));
+      ("expressionInstructionCount", `Int (List.length expression_program));
+      ("operationInstructionCount", `Int (List.length operation_program));
+      ("unsupportedWireOpcodes", `List unsupported_opcodes);
+      ("unknownWireReferences", `List unknown_wires);
+    ]
+
 let circuit_wire_program_json circuit =
   let wire_table = assoc_list "wireTable" circuit in
   let expression_instructions = assoc_list "expressionInstructions" circuit in
@@ -101,6 +187,14 @@ let circuit_wire_program_json circuit =
   in
   let operation_program =
     List.map (wire_instruction_json "operation") operation_instructions
+  in
+  let wire_validation =
+    wire_validation_json expression_program operation_program
+  in
+  let ready_for_encoder =
+    match assoc_bool "readyForEncoder" wire_validation with
+    | Some value -> value
+    | None -> false
   in
   let expression_instruction_ids =
     expression_instructions |> List.filter_map (assoc_string "instructionId")
@@ -116,6 +210,8 @@ let circuit_wire_program_json circuit =
       ("wireProgramReady", `Bool (bool_field_or_false "draftReady" circuit));
       ( "sourceDraftReady",
         Option.value (assoc "draftReady" circuit) ~default:`Null );
+      ("readyForEncoder", `Bool ready_for_encoder);
+      ("wireValidation", wire_validation);
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("wireTable", `List wire_table);
@@ -159,6 +255,29 @@ let skipped_circuit_summary skipped =
       ("reasons", `List (assoc_list "reasons" skipped));
     ]
 
+let circuit_ready_for_encoder = function
+  | `Assoc fields -> (
+      match List.assoc_opt "readyForEncoder" fields with
+      | Some (`Bool value) -> value
+      | _ -> false)
+  | _ -> false
+
+let top_level_validation circuit_rows =
+  let ready_for_encoder =
+    circuit_rows <> [] && List.for_all circuit_ready_for_encoder circuit_rows
+  in
+  `Assoc
+    [
+      ("readyForEncoder", `Bool ready_for_encoder);
+      ("validatedCircuitCount", `Int (List.length circuit_rows));
+      ( "blockedCircuitCount",
+        `Int
+          (List.length
+             (List.filter
+                (fun row -> not (circuit_ready_for_encoder row))
+                circuit_rows)) );
+    ]
+
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_draft = "contract.direct-zkir-draft.json") ir =
   let draft = Direct_zkir_draft.to_yojson ~source_plan ir in
@@ -169,8 +288,16 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let emitted_names =
     ready_circuits |> List.filter_map (assoc_string "compactName")
   in
+  let circuit_rows = List.map circuit_wire_program_json ready_circuits in
+  let validation = top_level_validation circuit_rows in
+  let ready_for_encoder =
+    match assoc_bool "readyForEncoder" validation with
+    | Some value -> value
+    | None -> false
+  in
   let status =
     if emitted_names = [] then "no-wire-program-circuits"
+    else if not ready_for_encoder then "blocked-by-wire-validation"
     else "wire-program-ready"
   in
   `Assoc
@@ -181,6 +308,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("status", `String status);
       ("artifactKind", `String "cabol-internal-wire-program");
       ("emitterScope", `String "pure-deterministic-circuit");
+      ("readyForEncoder", `Bool ready_for_encoder);
+      ("wireValidation", validation);
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("sourcePlan", `String source_plan);
@@ -193,7 +322,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
           (List.map skipped_ready_summary unready_circuits
           @ List.map skipped_circuit_summary
               (assoc_list "skippedCircuits" draft)) );
-      ("circuits", `List (List.map circuit_wire_program_json ready_circuits));
+      ("circuits", `List circuit_rows);
       ( "message",
         `String
           "CABOL emitted an internal wire program for direct-ZKIR research. This is not official Midnight ZKIR and cannot replace Compact-generated .zkir/.bzkir artifacts." );
