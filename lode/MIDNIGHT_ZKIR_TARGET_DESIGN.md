@@ -2429,7 +2429,9 @@ sidecar integrity fields (`rawPreviewExpectedDigest`,
 `rawTextCandidateMapSidecarMatchesDigest`, `rawArtifactExpectedDigest`,
 `rawArtifactSidecarDigest`, `rawArtifactSidecarMatchesDigest`,
 `rawArtifactMapExpectedDigest`, `rawArtifactMapSidecarDigest`,
-`rawArtifactMapSidecarMatchesDigest`, and
+`rawArtifactMapSidecarMatchesDigest`,
+`rawArtifactRejectionPointCount`,
+`rawArtifactDisplayDiagnosticCount`, and
 `directSidecarsMatchDigests`). It also validates the per-instruction
 payload digest chain carried by the raw-preview program rows, raw-encoder
 rows, raw-text candidate source rows, and final raw-artifact instruction
@@ -2468,7 +2470,9 @@ they record artifact/map disk status, generated-content digest,
 disk-vs-generated digest match, `sourceBoundary`,
 `rawArtifactBoundaryMetadataPresent`,
 `rawArtifactPublicInputBoundaryCount`, and
-`rawArtifactReturnBoundaryPresent` before a consumer needs to reopen
+`rawArtifactReturnBoundaryPresent`, plus
+`rawArtifactRejectionPointCount` and
+`rawArtifactDisplayDiagnosticCount`, before a consumer needs to reopen
 the full raw-artifact or comparison JSON.
 LSP-style in-memory previews may report `present: false` and false
 matches because they do not write sidecars to disk; those rows stop at
@@ -2492,7 +2496,8 @@ counts, including `rawArtifactBoundaryMetadataReadyCircuitCount`,
 per-circuit rows with `directReadyForHandoff`, `handoffBlockState`,
 stage readiness booleans, `rawArtifactBoundaryMetadataPresent`,
 `rawArtifactPublicInputBoundaryCount`,
-`rawArtifactReturnBoundaryPresent`, sidecar digest integrity, and
+`rawArtifactReturnBoundaryPresent`, `rawArtifactRejectionPointCount`,
+`rawArtifactDisplayDiagnosticCount`, sidecar digest integrity, and
 payload digest integrity. This summary is intentionally separate from
 `directZkirComparisonStatus`: a pure circuit may be ready for the
 experimental raw-artifact handoff while comparison remains

@@ -11,6 +11,9 @@ let assoc_string name json =
 let assoc_bool name json =
   match assoc name json with Some (`Bool value) -> Some value | _ -> None
 
+let assoc_int name json =
+  match assoc name json with Some (`Int value) -> Some value | _ -> None
+
 let assoc_list name json =
   match assoc name json with Some (`List values) -> values | _ -> []
 
@@ -238,6 +241,13 @@ let raw_artifact_return_boundary_present raw_artifact =
       | _ -> false)
   | None -> false
 
+let raw_artifact_count ~count_field ~list_field raw_artifact =
+  match raw_artifact with
+  | Some json ->
+      Option.value (assoc_int count_field json)
+        ~default:(List.length (assoc_list list_field json))
+  | None -> 0
+
 let raw_preview_sidecar_status ~output_dir raw_preview =
   match raw_preview with
   | Some json -> Option.map (artifact_status_json ~output_dir)
@@ -441,6 +451,14 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
   in
   let raw_artifact_return_boundary_present =
     raw_artifact_return_boundary_present raw_artifact
+  in
+  let raw_artifact_rejection_point_count =
+    raw_artifact_count ~count_field:"rejectionPointCount"
+      ~list_field:"rejectionPoints" raw_artifact
+  in
+  let raw_artifact_display_diagnostic_count =
+    raw_artifact_count ~count_field:"displayDiagnosticCount"
+      ~list_field:"displayDiagnostics" raw_artifact
   in
   let raw_preview_sidecar =
     raw_preview_sidecar_status ~output_dir raw_preview
@@ -742,6 +760,10 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~draft_lookup
          `Int raw_artifact_public_input_boundary_count );
        ( "rawArtifactReturnBoundaryPresent",
          `Bool raw_artifact_return_boundary_present );
+       ( "rawArtifactRejectionPointCount",
+         `Int raw_artifact_rejection_point_count );
+       ( "rawArtifactDisplayDiagnosticCount",
+         `Int raw_artifact_display_diagnostic_count );
        ( "directSidecarsMatchDigests",
          `Bool direct_sidecars_match_digests );
        ( "rawPreviewPayloadDigestExpectedCount",

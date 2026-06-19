@@ -285,6 +285,9 @@ let assoc_string name json =
 let assoc_bool name json =
   match assoc name json with Some (`Bool value) -> value | _ -> false
 
+let assoc_int name json =
+  match assoc name json with Some (`Int value) -> value | _ -> 0
+
 let assoc_list name json =
   match assoc name json with Some (`List values) -> values | _ -> []
 
@@ -300,6 +303,9 @@ let project_fields names = function
 
 let count_json_rows pred rows =
   List.fold_left (fun count row -> if pred row then count + 1 else count) 0 rows
+
+let sum_json_int name rows =
+  List.fold_left (fun sum row -> sum + assoc_int name row) 0 rows
 
 let circuit_compact_names rows =
   rows |> List.filter_map (assoc_string "compactName")
@@ -342,6 +348,10 @@ let direct_handoff_circuit_summary row =
             field_or_null "rawArtifactPublicInputBoundaryCount" row );
           ( "rawArtifactReturnBoundaryPresent",
             `Bool (assoc_bool "rawArtifactReturnBoundaryPresent" row) );
+          ( "rawArtifactRejectionPointCount",
+            field_or_null "rawArtifactRejectionPointCount" row );
+          ( "rawArtifactDisplayDiagnosticCount",
+            field_or_null "rawArtifactDisplayDiagnosticCount" row );
           ( "directSidecarsMatchDigests",
             `Bool (assoc_bool "directSidecarsMatchDigests" row) );
           ( "directPayloadDigestIntegrity",
@@ -415,6 +425,11 @@ let direct_zkir_handoff_manifest_summary_json comparison =
           (count_json_rows
              (assoc_bool "rawArtifactBoundaryMetadataPresent")
              eligible_rows) );
+      ( "rawArtifactRejectionPointCount",
+        `Int (sum_json_int "rawArtifactRejectionPointCount" eligible_rows) );
+      ( "rawArtifactDisplayDiagnosticCount",
+        `Int
+          (sum_json_int "rawArtifactDisplayDiagnosticCount" eligible_rows) );
       ( "sidecarIntegrityReadyCircuitCount",
         `Int
           (count_json_rows
@@ -455,6 +470,8 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "rawArtifactBoundaryMetadataPresent";
                   "rawArtifactPublicInputBoundaryCount";
                   "rawArtifactReturnBoundaryPresent";
+                  "rawArtifactRejectionPointCount";
+                  "rawArtifactDisplayDiagnosticCount";
                   "directRawArtifactMatchesManagedTextZkir";
                 ])
     | _ -> []
@@ -597,6 +614,11 @@ let direct_zkir_raw_artifact_file_statuses_json ~output_dir ir =
                        (match assoc "returnBoundary" row with
                        | Some (`Assoc _) -> true
                        | _ -> false) );
+                   ( "rawArtifactRejectionPointCount",
+                     `Int (List.length (assoc_list "rejectionPoints" row)) );
+                   ( "rawArtifactDisplayDiagnosticCount",
+                     `Int
+                       (List.length (assoc_list "displayDiagnostics" row)) );
                  ]
              | None -> [])))
 

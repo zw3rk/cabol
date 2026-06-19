@@ -1420,6 +1420,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactPublicInputBoundaryCount": 1|} manifest;
   assert_contains "manifest raw artifact status records return boundary"
     {|"rawArtifactReturnBoundaryPresent": true|} manifest;
+  assert_contains "manifest raw artifact status records no rejection points"
+    {|"rawArtifactRejectionPointCount": 0|} manifest;
+  assert_contains "manifest raw artifact status records no display diagnostics"
+    {|"rawArtifactDisplayDiagnosticCount": 0|} manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
   assert_contains "manifest records direct handoff manifest summary"
@@ -1464,6 +1468,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactPublicInputBoundaryCount": 1|} manifest;
   assert_contains "manifest direct handoff summary records return boundary"
     {|"rawArtifactReturnBoundaryPresent": true|} manifest;
+  assert_contains "manifest direct handoff summary records rejection count"
+    {|"rawArtifactRejectionPointCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary records display count"
+    {|"rawArtifactDisplayDiagnosticCount": 0|} manifest;
   assert_contains "manifest records direct comparison manifest summary"
     {|"directZkirComparisonStatus": {|} manifest;
   assert_contains "manifest direct comparison summary points at artifact"
@@ -2547,6 +2555,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactPublicInputBoundaryCount": 1|} direct_comparison;
   assert_contains "direct comparison records return boundary"
     {|"rawArtifactReturnBoundaryPresent": true|} direct_comparison;
+  assert_contains "direct comparison records no rejection points"
+    {|"rawArtifactRejectionPointCount": 0|} direct_comparison;
+  assert_contains "direct comparison records no display diagnostics"
+    {|"rawArtifactDisplayDiagnosticCount": 0|} direct_comparison;
   assert_contains "direct comparison verifies raw artifact sidecar digest"
     {|"rawArtifactSidecarMatchesDigest": true|} direct_comparison;
   assert_contains "direct comparison verifies raw artifact map sidecar digest"
@@ -4607,7 +4619,17 @@ END CONTRACT PURE-REJECT-DIRECT-ARTIFACT.
   assert_contains "reject raw artifact map carries rejection points"
     {|"rejectionPoints": [|} artifact_map_content;
   assert_contains "reject raw artifact map counts rejection points"
-    {|"rejectionPointCount": 1|} artifact_map_content
+    {|"rejectionPointCount": 1|} artifact_map_content;
+  let comparison =
+    Cabol_midnight.Direct_zkir_comparison.render
+      ~output_dir:(make_temp_dir "cabol_midnight_reject_comparison")
+      ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
+      ~proof_circuits:[] ir
+  in
+  assert_contains "reject direct comparison records rejection count"
+    {|"rawArtifactRejectionPointCount": 1|} comparison;
+  assert_contains "reject direct comparison records no display diagnostics"
+    {|"rawArtifactDisplayDiagnosticCount": 0|} comparison
 
 let test_midnight_direct_raw_artifact_covers_display_operation _ =
   let source =
@@ -4753,7 +4775,17 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
   assert_contains "display raw artifact map carries display diagnostics"
     {|"displayDiagnostics": [|} artifact_map_content;
   assert_contains "display raw artifact map counts display diagnostics"
-    {|"displayDiagnosticCount": 1|} artifact_map_content
+    {|"displayDiagnosticCount": 1|} artifact_map_content;
+  let comparison =
+    Cabol_midnight.Direct_zkir_comparison.render
+      ~output_dir:(make_temp_dir "cabol_midnight_display_comparison")
+      ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
+      ~proof_circuits:[] ir
+  in
+  assert_contains "display direct comparison records no rejection points"
+    {|"rawArtifactRejectionPointCount": 0|} comparison;
+  assert_contains "display direct comparison records display count"
+    {|"rawArtifactDisplayDiagnosticCount": 1|} comparison
 
 let test_midnight_direct_raw_artifact_rejects_incomplete_line_mappings _ =
   let text = "line-one\nline-two\n" in

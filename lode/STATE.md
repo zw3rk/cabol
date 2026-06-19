@@ -671,7 +671,8 @@ is derived from the same comparison rows but deliberately does not
 require Compact-managed reference artifacts: it reports whether each
 direct-eligible circuit has reached draft, wire-program, raw-preview,
 raw-encoder, raw-text-candidate, final raw-artifact, sidecar-integrity,
-raw-artifact boundary-metadata, and payload-digest-integrity readiness.
+raw-artifact boundary-metadata, and payload-digest-integrity readiness,
+and it summarizes raw-artifact rejection/display diagnostic counts.
 Pure circuits can therefore be
 `ready-for-experimental-handoff` even when `directZkirComparisonStatus`
 is still `waiting-for-managed-runtime-reference`; ineligible circuits
@@ -703,10 +704,13 @@ digest algorithms, and disk-vs-generated digest match boolean. The final
 raw-artifact file-status rows additionally include `sourceBoundary`,
 `rawArtifactBoundaryMetadataPresent`,
 `rawArtifactPublicInputBoundaryCount`, and
-`rawArtifactReturnBoundaryPresent`, so manifest-only consumers can check
-the final handoff sidecars and ABI-boundary gate before reopening the
-full raw-artifact or comparison JSON. Circuits blocked before the
-relevant stage do not produce sidecars.
+`rawArtifactReturnBoundaryPresent`, plus
+`rawArtifactRejectionPointCount` and
+`rawArtifactDisplayDiagnosticCount`, so manifest-only consumers can
+check the final handoff sidecars, ABI-boundary gate, and local
+diagnostic count before reopening the full raw-artifact or comparison
+JSON. Circuits blocked before the relevant stage do not produce
+sidecars.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with
 `MIDNIGHT-OUTPUT-001` rather than raising an internal exception.
@@ -1190,11 +1194,13 @@ non-empty, content-digest, and digest-algorithm status. It now carries
 `rawTextCandidateReady`, `rawTextCandidateSidecarMatchesDigest`, and
 `rawTextCandidateMapSidecarMatchesDigest`, `rawArtifactReady`,
 `rawArtifactSidecarMatchesDigest`, `rawArtifactMapSidecarMatchesDigest`,
-plus aggregate `directSidecarsMatchDigests`
-validation fields. It now also checks the per-instruction payload digest
-chain across the raw-preview program, raw-encoder program, raw-text
-candidate source rows, and final raw-artifact instruction mappings,
-reporting per-stage expected/count/complete/sequence fields plus
+`rawArtifactRejectionPointCount`,
+`rawArtifactDisplayDiagnosticCount`, plus aggregate
+`directSidecarsMatchDigests` validation fields. It now also checks the
+per-instruction payload digest chain across the raw-preview program,
+raw-encoder program, raw-text candidate source rows, and final
+raw-artifact instruction mappings, reporting per-stage
+expected/count/complete/sequence fields plus
 `directPayloadDigestsComplete`, `directPayloadDigestsMatch`, and
 `directPayloadDigestIntegrity`; the top-level summary counts digest
 completeness, match, and integrity rows. It will report
