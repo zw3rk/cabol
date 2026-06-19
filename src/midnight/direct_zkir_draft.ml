@@ -308,31 +308,39 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
           ]
     | "map-lookup" ->
         opt_string_field "mapExpressionId" (node_string "mapExpressionId")
+        @ opt_string_field "mapType" (node_string "mapType")
         @ opt_string_field "mapInputWireId" first_child_wire
         @ opt_string_field "keyExpressionId" (node_string "keyExpressionId")
+        @ opt_string_field "keyType" (node_string "keyType")
         @ opt_string_field "keyInputWireId" second_child_wire
     | "length-property" ->
         opt_string_field "property" (node_string "property")
         @ opt_string_field "receiverExpressionId"
             (node_string "receiverExpressionId")
+        @ opt_string_field "receiverType" (node_string "receiverType")
         @ opt_string_field "receiverInputWireId" first_child_wire
     | "includes-call" ->
         opt_string_field "method" (node_string "method")
         @ opt_string_field "receiverExpressionId"
             (node_string "receiverExpressionId")
+        @ opt_string_field "receiverType" (node_string "receiverType")
         @ opt_string_field "receiverInputWireId" first_child_wire
         @ opt_string_field "needleExpressionId"
             (node_string "needleExpressionId")
+        @ opt_string_field "needleType" (node_string "needleType")
         @ opt_string_field "needleInputWireId" second_child_wire
     | "index-access" ->
         opt_string_field "receiverExpressionId"
           (node_string "receiverExpressionId")
+        @ opt_string_field "receiverType" (node_string "receiverType")
         @ opt_string_field "receiverInputWireId" first_child_wire
         @ opt_string_field "indexExpressionId" (node_string "indexExpressionId")
+        @ opt_string_field "indexType" (node_string "indexType")
         @ opt_string_field "indexInputWireId" second_child_wire
     | "bytes-concat" ->
         opt_json_field "componentExpressionIds"
           (node_json "componentExpressionIds")
+        @ opt_json_field "componentTypes" (node_json "componentTypes")
         @ [
             ( "componentExpressionInputWireIds",
               string_list_json child_expression_input_wires );
@@ -342,6 +350,7 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
         @ opt_json_field "sliceOffset" (node_json "offset")
         @ opt_string_field "sourceExpressionId"
             (node_string "sourceExpressionId")
+        @ opt_string_field "sourceType" (node_string "sourceType")
         @ opt_string_field "sourceExpressionInputWireId" first_child_wire
     | "unary-op" ->
         opt_string_field "operator" (node_string "operator")

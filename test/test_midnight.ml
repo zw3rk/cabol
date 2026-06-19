@@ -2331,6 +2331,8 @@ END CONTRACT PURE-CONCAT-DIRECT-PLAN.
     {|"compact": "pad(3, \"CDE\")"|} direct_plan;
   assert_contains "direct plan records concat component ids"
     {|"componentExpressionIds": [|} direct_plan;
+  assert_contains "direct plan records concat component types"
+    {|"componentTypes": [ "Bytes<2>", "Bytes<3>" ]|} direct_plan;
   assert_contains "direct plan records concat component expressions"
     {|"components": [|} direct_plan;
   assert_contains "direct plan reports concat expressions supported"
@@ -2342,8 +2344,17 @@ END CONTRACT PURE-CONCAT-DIRECT-PLAN.
     {|"opcode": "draft.expr.bytes-concat"|} direct_draft;
   assert_contains "direct draft records concat component ids"
     {|"componentExpressionIds": [|} direct_draft;
+  assert_contains "direct draft records concat component types"
+    {|"componentTypes": [ "Bytes<2>", "Bytes<3>" ]|} direct_draft;
   assert_contains "direct draft records concat component input wires"
-    {|"componentExpressionInputWireIds": [|} direct_draft
+    {|"componentExpressionInputWireIds": [|} direct_draft;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "direct encoder input records concat component types"
+    {|"componentTypes": [ "Bytes<2>", "Bytes<3>" ]|} direct_encoder_input;
+  assert_contains "direct encoder input validates concat payloads"
+    {|"payloadsComplete": true|} direct_encoder_input
 
 let test_midnight_direct_plan_structures_empty_bytes_concat _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -2402,6 +2413,8 @@ let test_midnight_direct_plan_structures_empty_bytes_concat _ =
     {|"resultType": "Bytes<0>"|} direct_plan;
   assert_contains "direct plan records empty component ids"
     {|"componentExpressionIds": []|} direct_plan;
+  assert_contains "direct plan records empty component types"
+    {|"componentTypes": []|} direct_plan;
   assert_contains "direct plan records empty components"
     {|"components": []|} direct_plan;
   assert_contains "direct plan reports empty bytes expressions supported"
@@ -2413,8 +2426,17 @@ let test_midnight_direct_plan_structures_empty_bytes_concat _ =
     {|"opcode": "draft.expr.bytes-concat"|} direct_draft;
   assert_contains "direct draft records empty component ids"
     {|"componentExpressionIds": []|} direct_draft;
+  assert_contains "direct draft records empty component types"
+    {|"componentTypes": []|} direct_draft;
   assert_contains "direct draft records empty component input wires"
-    {|"componentExpressionInputWireIds": []|} direct_draft
+    {|"componentExpressionInputWireIds": []|} direct_draft;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "direct encoder input records empty component types"
+    {|"componentTypes": []|} direct_encoder_input;
+  assert_contains "direct encoder input validates empty concat payloads"
+    {|"payloadsComplete": true|} direct_encoder_input
 
 let test_midnight_direct_plan_structures_slice _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -2490,6 +2512,8 @@ let test_midnight_direct_plan_structures_slice _ =
     direct_plan;
   assert_contains "direct plan records slice source id"
     {|"sourceExpressionId": "|} direct_plan;
+  assert_contains "direct plan records slice source type"
+    {|"sourceType": "Bytes<5>"|} direct_plan;
   assert_contains "direct plan records slice source expression"
     {|"sourceExpression": {|} direct_plan;
   assert_contains "direct plan reports slice expressions supported"
@@ -2505,8 +2529,17 @@ let test_midnight_direct_plan_structures_slice _ =
     direct_draft;
   assert_contains "direct draft records slice source id"
     {|"sourceExpressionId": "|} direct_draft;
+  assert_contains "direct draft records slice source type"
+    {|"sourceType": "Bytes<5>"|} direct_draft;
   assert_contains "direct draft records slice source input wire"
-    {|"sourceExpressionInputWireId": "|} direct_draft
+    {|"sourceExpressionInputWireId": "|} direct_draft;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "direct encoder input records slice source type"
+    {|"sourceType": "Bytes<5>"|} direct_encoder_input;
+  assert_contains "direct encoder input validates slice payloads"
+    {|"payloadsComplete": true|} direct_encoder_input
 
 let test_midnight_direct_plan_structures_conditional_expression _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -2967,8 +3000,12 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
     {|"resultType": "Uint<64>"|} direct_plan;
   assert_contains "direct plan records map expression id"
     {|"mapExpressionId": "|} direct_plan;
+  assert_contains "direct plan records map expression type"
+    {|"mapType": "Map<Bytes<32>, Uint<64>>"|} direct_plan;
   assert_contains "direct plan records key expression id"
     {|"keyExpressionId": "|} direct_plan;
+  assert_contains "direct plan records key expression type"
+    {|"keyType": "Bytes<32>"|} direct_plan;
   assert_contains "direct plan records map expression" {|"map": {|}
     direct_plan;
   assert_contains "direct plan records key expression" {|"key": {|}
@@ -2982,12 +3019,25 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
     {|"opcode": "draft.expr.map-lookup"|} direct_draft;
   assert_contains "direct draft records map expression id"
     {|"mapExpressionId": "|} direct_draft;
+  assert_contains "direct draft records map expression type"
+    {|"mapType": "Map<Bytes<32>, Uint<64>>"|} direct_draft;
   assert_contains "direct draft records key expression id"
     {|"keyExpressionId": "|} direct_draft;
+  assert_contains "direct draft records key expression type"
+    {|"keyType": "Bytes<32>"|} direct_draft;
   assert_contains "direct draft records map input wire"
     {|"mapInputWireId": "|} direct_draft;
   assert_contains "direct draft records key input wire"
-    {|"keyInputWireId": "|} direct_draft
+    {|"keyInputWireId": "|} direct_draft;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "direct encoder input records map expression type"
+    {|"mapType": "Map<Bytes<32>, Uint<64>>"|} direct_encoder_input;
+  assert_contains "direct encoder input records key expression type"
+    {|"keyType": "Bytes<32>"|} direct_encoder_input;
+  assert_contains "direct encoder input validates map lookup payloads"
+    {|"payloadsComplete": true|} direct_encoder_input
 
 let test_midnight_direct_plan_structures_unsupported_function_call _ =
   let module M = Cabol_midnight.Midnight_ir in
@@ -3284,6 +3334,19 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
     {|"kind": "index-access"|} direct_plan;
   assert_contains "non-hash direct plan records index-access emitter"
     {|"emitterKind": "index-access"|} direct_plan;
+  assert_contains_all "non-hash direct plan carries collection operand types"
+    [
+      {|"sourceType": "Bytes<5>"|};
+      {|"componentTypes": [ "Bytes<2>", "Bytes<3>" ]|};
+      {|"mapType": "Map<Bytes<32>, Uint<64>>"|};
+      {|"keyType": "Bytes<32>"|};
+      {|"receiverType": "Bytes<5>"|};
+      {|"receiverType": "Vector<Bytes<32>>"|};
+      {|"needleType": "Bytes<32>"|};
+      {|"receiverType": "Vector<Bytes<1>>"|};
+      {|"indexType": "Uint<64>"|};
+    ]
+    direct_plan;
   assert_not_contains "non-hash direct plan does not fall back"
     "compact-expression-fallback" direct_plan;
   let direct_wire_program =
@@ -3312,6 +3375,19 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
     {|"status": "encoder-input-ready"|} direct_encoder_input;
   assert_contains "non-hash encoder input validates payloads"
     {|"payloadsComplete": true|} direct_encoder_input;
+  assert_contains_all "non-hash encoder input carries collection operand types"
+    [
+      {|"sourceType": "Bytes<5>"|};
+      {|"componentTypes": [ "Bytes<2>", "Bytes<3>" ]|};
+      {|"mapType": "Map<Bytes<32>, Uint<64>>"|};
+      {|"keyType": "Bytes<32>"|};
+      {|"receiverType": "Bytes<5>"|};
+      {|"receiverType": "Vector<Bytes<32>>"|};
+      {|"needleType": "Bytes<32>"|};
+      {|"receiverType": "Vector<Bytes<1>>"|};
+      {|"indexType": "Uint<64>"|};
+    ]
+    direct_encoder_input;
   assert_contains "non-hash encoder input records no missing payloads"
     {|"missingPayloadFields": []|} direct_encoder_input;
   let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in

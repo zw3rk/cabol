@@ -76,25 +76,36 @@ let required_payload_fields = function
   | "wire.expr.map-lookup" ->
       [
         "mapExpressionId";
+        "mapType";
         "mapInputWireId";
         "keyExpressionId";
+        "keyType";
         "keyInputWireId";
       ]
   | "wire.expr.length-property" ->
-      [ "property"; "receiverExpressionId"; "receiverInputWireId" ]
+      [
+        "property";
+        "receiverExpressionId";
+        "receiverType";
+        "receiverInputWireId";
+      ]
   | "wire.expr.includes-call" ->
       [
         "method";
         "receiverExpressionId";
+        "receiverType";
         "receiverInputWireId";
         "needleExpressionId";
+        "needleType";
         "needleInputWireId";
       ]
   | "wire.expr.index-access" ->
       [
         "receiverExpressionId";
+        "receiverType";
         "receiverInputWireId";
         "indexExpressionId";
+        "indexType";
         "indexInputWireId";
       ]
   | "wire.expr.function-call" ->
@@ -136,10 +147,15 @@ let required_payload_fields = function
         "sliceWidth";
         "sliceOffset";
         "sourceExpressionId";
+        "sourceType";
         "sourceExpressionInputWireId";
       ]
   | "wire.expr.bytes-concat" ->
-      [ "componentExpressionIds"; "componentExpressionInputWireIds" ]
+      [
+        "componentExpressionIds";
+        "componentTypes";
+        "componentExpressionInputWireIds";
+      ]
   | "wire.expr.binary-op" ->
       [
         "operator";

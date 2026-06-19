@@ -1873,7 +1873,12 @@ type, left/right expression IDs, left/right operand types, and nested
 left/right expression nodes.
 Pure indexed Compact reads such as `receiver[index]` are also
 structured as `index-access` nodes with result type, receiver/index
-expression IDs, and nested receiver/index expression nodes.
+expression IDs, receiver/index operand types, and nested receiver/index
+expression nodes. Collection and byte expression nodes preserve the
+operand type metadata needed by later raw lowering: map/key types for
+`map.lookup`, receiver/needle types for `.length`, `.includes`, and
+indexed reads, source type for bounded `slice<N>(expr, offset)` calls,
+and component types for `Bytes[...]` concatenation.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes
 with `functionName`, argument expression IDs, argument types, and nested
@@ -1939,8 +1944,9 @@ property reads, `.includes(...)` method calls, indexed
 `receiver[index]` reads, binary operators, and `persistent-hash`
 expressions. Expression
 instructions record child expression input wires, transitive value
-dependency wires, and output expression wires so a later raw emitter
-does not need to infer expression data flow from Compact text. The same
+dependency wires, operand type metadata for collection/byte handoffs,
+and output expression wires so a later raw emitter does not need to
+infer expression data flow or operand domains from Compact text. The same
 circuit also records a stable operation `instructionOrder` plus
 normalized operation instructions such as
 `draft.assign-expression`, `draft.return-expression`,
@@ -2017,9 +2023,11 @@ preserve opcode-specific fields such as `typeArguments`, hash argument
 expression and input wires, reference source wires, assignment targets
 and target types, return expression/type metadata, literal values,
 operators, binary operand types, unary operand types, conditional child
-types, slice bounds, branch operation IDs, map-lookup inputs, property
-receivers, method-call receiver/needle inputs, indexed receiver/index
-inputs, data-constr call argument types and input wires,
+types, slice bounds plus source type, branch operation IDs, map-lookup
+inputs plus map/key types, property receiver types, method-call
+receiver/needle types and inputs, indexed receiver/index types and
+inputs, bytes-concat component types, data-constr call argument types
+and input wires,
 map-insert key/value expression IDs and disclosure flags,
 host-call targets, arguments, argument types, returning metadata, and
 common dependency/input/output wire IDs.

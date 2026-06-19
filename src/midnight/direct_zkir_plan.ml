@@ -995,13 +995,17 @@ let rec expression_node_json ctx expr =
                   let key_expr = compact_expr key in
                   let receiver_id = expression_id ctx receiver_expr in
                   let key_id = expression_id ctx key_expr in
+                  let receiver_type = expression_type ctx.ir receiver_expr in
+                  let key_type = expression_type ctx.ir key_expr in
                   `Assoc
                     [
                       ("kind", `String "map-lookup");
                       ( "resultType",
                         `String (map_lookup_result_type ctx.ir receiver) );
                       ("mapExpressionId", `String receiver_id);
+                      ("mapType", `String receiver_type);
                       ("keyExpressionId", `String key_id);
+                      ("keyType", `String key_type);
                       ("map", expression_json ctx receiver_expr);
                       ("key", expression_json ctx key_expr);
                     ]
@@ -1010,12 +1014,16 @@ let rec expression_node_json ctx expr =
                   | Some receiver ->
                       let receiver_expr = compact_expr receiver in
                       let receiver_id = expression_id ctx receiver_expr in
+                      let receiver_type =
+                        expression_type ctx.ir receiver_expr
+                      in
                       `Assoc
                         [
                           ("kind", `String "length-property");
                           ("property", `String "length");
                           ("resultType", `String "Uint<64>");
                           ("receiverExpressionId", `String receiver_id);
+                          ("receiverType", `String receiver_type);
                           ("receiver", expression_json ctx receiver_expr);
                         ]
                   | None -> (
@@ -1025,13 +1033,19 @@ let rec expression_node_json ctx expr =
                           let needle_expr = compact_expr needle in
                           let receiver_id = expression_id ctx receiver_expr in
                           let needle_id = expression_id ctx needle_expr in
+                          let receiver_type =
+                            expression_type ctx.ir receiver_expr
+                          in
+                          let needle_type = expression_type ctx.ir needle_expr in
                           `Assoc
                             [
                               ("kind", `String "includes-call");
                               ("method", `String "includes");
                               ("resultType", `String "Boolean");
                               ("receiverExpressionId", `String receiver_id);
+                              ("receiverType", `String receiver_type);
                               ("needleExpressionId", `String needle_id);
+                              ("needleType", `String needle_type);
                               ("receiver", expression_json ctx receiver_expr);
                               ("needle", expression_json ctx needle_expr);
                             ]
@@ -1125,6 +1139,9 @@ let rec expression_node_json ctx expr =
                                           let source_id =
                                             expression_id ctx source_expr
                                           in
+                                          let source_type =
+                                            expression_type ctx.ir source_expr
+                                          in
                                           `Assoc
                                             [
                                               ("kind", `String "slice");
@@ -1136,6 +1153,7 @@ let rec expression_node_json ctx expr =
                                               );
                                               ( "sourceExpressionId",
                                                 `String source_id );
+                                              ("sourceType", `String source_type);
                                               ( "sourceExpression",
                                                 expression_json ctx source_expr
                                               );
@@ -1150,6 +1168,11 @@ let rec expression_node_json ctx expr =
                                                 List.map (expression_id ctx)
                                                   component_exprs
                                               in
+                                              let component_types =
+                                                List.map
+                                                  (expression_type ctx.ir)
+                                                  component_exprs
+                                              in
                                               `Assoc
                                                 [
                                                   ( "kind",
@@ -1161,6 +1184,9 @@ let rec expression_node_json ctx expr =
                                                   ( "componentExpressionIds",
                                                     string_list_json
                                                       component_ids );
+                                                  ( "componentTypes",
+                                                    string_list_json
+                                                      component_types );
                                                   ( "components",
                                                     `List
                                                       (List.map
@@ -1235,6 +1261,14 @@ let rec expression_node_json ctx expr =
                                                         expression_id ctx
                                                           index_expr
                                                       in
+                                                      let receiver_type =
+                                                        expression_type ctx.ir
+                                                          receiver_expr
+                                                      in
+                                                      let index_type =
+                                                        expression_type ctx.ir
+                                                          index_expr
+                                                      in
                                                       `Assoc
                                                         [
                                                           ( "kind",
@@ -1246,8 +1280,13 @@ let rec expression_node_json ctx expr =
                                                                  ctx.ir expr) );
                                                           ( "receiverExpressionId",
                                                             `String receiver_id );
+                                                          ( "receiverType",
+                                                            `String receiver_type
+                                                          );
                                                           ( "indexExpressionId",
                                                             `String index_id );
+                                                          ( "indexType",
+                                                            `String index_type );
                                                           ( "receiver",
                                                             expression_json ctx
                                                               receiver_expr );

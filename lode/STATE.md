@@ -809,9 +809,10 @@ remaining blocked by
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a
 deterministic `wireTable`, expression child input wires, value
-dependency wires, per-instruction expression/value input wire IDs,
-per-instruction value output wire IDs, and aggregate input/output wire
-IDs. Skipped circuits stay in `skippedCircuits`, but now include a
+dependency wires, collection/byte operand type metadata,
+per-instruction expression/value input wire IDs, per-instruction value
+output wire IDs, and aggregate input/output wire IDs. Skipped circuits
+stay in `skippedCircuits`, but now include a
 `blockedDraft` object with `draftReady: false`, the same deterministic
 wire/instruction tables, direct `draft.reject` rows for supported pure
 rejection assertions, typed `draft.host-call` rows for witness/host
@@ -858,9 +859,10 @@ future raw encoder: hash type arguments and argument/input wires,
 reference source wires, assignment target/type metadata, return
 expression/type metadata, literal/operator payloads, slice bounds,
 branch operation IDs, data-constr call argument types/payloads,
-map-lookup payloads, binary operand types, unary operand types,
-conditional child types, indexed receiver/index payloads, generic function-call names and
-argument types/wires,
+map-lookup map/key types and payloads, length/includes receiver and
+needle types, binary operand types, unary operand types, conditional
+child types, indexed receiver/index types and payloads, bytes-concat
+component types, generic function-call names and argument types/wires,
 host-call targets/arguments/returns, map-insert key/value/disclosure
 metadata, and common expression/value dependency wire IDs.
 The handoff still does not re-embed the original `sourceInstruction`
