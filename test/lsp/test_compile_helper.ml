@@ -92,12 +92,21 @@ let midnight_preview_compiles _ =
       midnight_source
   with
   | Ok
-      { compact; midnight_ir; direct_zkir_plan; diagnostics; diagnostics_json } ->
+      {
+        compact;
+        midnight_ir;
+        direct_zkir_plan;
+        direct_zkir_draft;
+        diagnostics;
+        diagnostics_json;
+      } ->
     assert_equal [] diagnostics;
     assert_bool "compact non-empty" (String.length compact > 0);
     assert_bool "midnight IR non-empty" (String.length midnight_ir > 0);
     assert_bool "direct ZKIR plan non-empty"
       (String.length direct_zkir_plan > 0);
+    assert_bool "direct ZKIR draft non-empty"
+      (String.length direct_zkir_draft > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
     assert_bool "compact contains disclosed ledger write"
       (contains compact "counter = disclose(1);");
@@ -108,7 +117,15 @@ let midnight_preview_compiles _ =
     assert_bool "ledger preview is skipped from direct plan"
       (contains direct_zkir_plan {|"skippedCircuits": [|});
     assert_bool "ledger-state reason is exposed"
-      (contains direct_zkir_plan {|"ledger-state"|})
+      (contains direct_zkir_plan {|"ledger-state"|});
+    assert_bool "direct draft has expected format"
+      (contains direct_zkir_draft {|"format": "cabol-direct-zkir-draft"|});
+    assert_bool "direct draft stays draft-only"
+      (contains direct_zkir_draft {|"draftOnly": true|});
+    assert_bool "direct draft does not emit raw ZKIR"
+      (contains direct_zkir_draft {|"rawZkirEmitted": false|});
+    assert_bool "ledger preview is skipped from direct draft"
+      (contains direct_zkir_draft {|"skippedCircuits": [|})
   | Error _ -> assert_failure "expected Midnight preview Ok"
 
 let pure_hash_midnight_source =
@@ -146,7 +163,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
     compile_midnight_source ~filename:"lsp_pure_hash_preview.cabol"
       pure_hash_midnight_source
   with
-  | Ok { direct_zkir_plan; diagnostics; _ } ->
+  | Ok { direct_zkir_plan; direct_zkir_draft; diagnostics; _ } ->
     assert_equal [] diagnostics;
     assert_bool "direct plan has expected format"
       (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
@@ -189,7 +206,20 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "return operation has stable id"
       (contains direct_zkir_plan {|"id": "op-0002"|});
     assert_bool "return operation exposes value read edge"
-      (contains direct_zkir_plan {|"valueReads": [ "derived_key" ]|})
+      (contains direct_zkir_plan {|"valueReads": [ "derived_key" ]|});
+    assert_bool "direct draft has expected format"
+      (contains direct_zkir_draft {|"format": "cabol-direct-zkir-draft"|});
+    assert_bool "direct draft records eligible circuit"
+      (contains direct_zkir_draft {|"eligibleCircuits": [ "commit" ]|});
+    assert_bool "direct draft records ready circuit"
+      (contains direct_zkir_draft {|"draftReady": true|});
+    assert_bool "direct draft exposes instruction order"
+      (contains direct_zkir_draft
+         {|"instructionOrder": [ "instr-0001", "instr-0002" ]|});
+    assert_bool "direct draft exposes assign opcode"
+      (contains direct_zkir_draft {|"opcode": "draft.assign-expression"|});
+    assert_bool "direct draft exposes return opcode"
+      (contains direct_zkir_draft {|"opcode": "draft.return-expression"|})
   | Error _ -> assert_failure "expected pure Midnight preview Ok"
 
 let cardano_rejected_by_midnight_preview _ =

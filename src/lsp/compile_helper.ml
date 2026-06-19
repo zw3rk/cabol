@@ -27,6 +27,7 @@ type midnight_ok = {
   compact : string;
   midnight_ir : string;
   direct_zkir_plan : string;
+  direct_zkir_draft : string;
   diagnostics : Cabol_midnight.Midnight_ir.diagnostic list;
   diagnostics_json : string;
 }
@@ -141,6 +142,7 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             (Cabol_midnight.Midnight_ir.to_yojson ir)
         in
         let direct_zkir_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+        let direct_zkir_draft = Cabol_midnight.Direct_zkir_draft.render ir in
         let diagnostics_json =
           Cabol_midnight.Backend.diagnostics_json ir.diagnostics
         in
@@ -149,6 +151,7 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             compact;
             midnight_ir;
             direct_zkir_plan;
+            direct_zkir_draft;
             diagnostics = ir.diagnostics;
             diagnostics_json;
           }
