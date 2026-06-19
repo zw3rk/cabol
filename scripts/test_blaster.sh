@@ -729,6 +729,11 @@ for expected in \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   '@[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :' \
   '@[simp] theorem cabolTxInfoDataField_signatories (ctx : ScriptContext) :' \
+  '@[simp] theorem cabolTxInfoDataField_signatories_contains' \
+  '@[simp] theorem cabolTxInfoDataField_validRange_start_after' \
+  '@[simp] theorem cabolTxInfoDataField_validRange_start_before' \
+  '@[simp] theorem cabolTxInfoDataField_validRange_end_after' \
+  '@[simp] theorem cabolTxInfoDataField_validRange_end_before' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
   'CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData' \
   'ctx.scriptContextTxInfo.txInfoSignatories' \
@@ -973,6 +978,11 @@ for expected in \
   '@[simp] theorem cabolTxInfoSignatoriesToListData_cons' \
   '@[simp] theorem cabolTxInfoDataField_validRange (ctx : ScriptContext) :' \
   '@[simp] theorem cabolTxInfoDataField_signatories (ctx : ScriptContext) :' \
+  '@[simp] theorem cabolTxInfoDataField_signatories_contains' \
+  '@[simp] theorem cabolTxInfoDataField_validRange_start_after' \
+  '@[simp] theorem cabolTxInfoDataField_validRange_start_before' \
+  '@[simp] theorem cabolTxInfoDataField_validRange_end_after' \
+  '@[simp] theorem cabolTxInfoDataField_validRange_end_before' \
   'def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=' \
   'CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData' \
   'ctx.scriptContextTxInfo.txInfoSignatories'

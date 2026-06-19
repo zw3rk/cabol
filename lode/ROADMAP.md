@@ -1034,7 +1034,12 @@ and validity-range predicates / `FUNCTION TX-VALID-FROM/TO()` read
 `Spec.lean` also includes nil/cons simp lemmas for the CABOL Data
 membership helper and signatory Data-list encoding, plus TxInfo field
 projection lemmas that identify field 7 with `txInfoValidRange` and
-field 8 with serialized `txInfoSignatories`. The membership helper uses
+field 8 with serialized `txInfoSignatories`. A subsequent follow-up
+also emits definitional bridge lemmas from the source-level
+`TRANSACTION SIGNED BY ...` and all four validity-range endpoint
+predicates to their `cabolTxInfoDataField` forms, so future proof
+scripts have stable named facts for the same TxInfo data shape as the
+prepared UPLC path. The membership helper uses
 Plutus `equalsData`, matching the runtime `PListContains` lowering used
 by single-signer `VALIDATE SIGNATURE`. This is a semantics-alignment
 cleanup only; CTF-02 still needs a reusable bridge from source-level
@@ -2549,7 +2554,11 @@ dependencies.
   context hypothesis before invoking Blaster and added local definitional
   facts for TxInfo field 7 (`txInfoValidRange`) and field 8
   (`txInfoSignatories` serialized via `txInfoSignatoriesToListData`);
-  neither discharged the prepared-program proof. Clearing
+  neither discharged the prepared-program proof. CABOL now emits the
+  corresponding projection and source-predicate-to-TxInfo-field bridge
+  lemmas in generated `Spec.lean`, but the CTF-02 full
+  `CabolBlaster.Theorems` target still fails, so the remaining gap is
+  beyond simply naming those facts. Clearing
   `cabolValidSignatories` and `cabolValidTxRange` made Blaster falsify
   the reduced theorem, confirming those ledger-validity predicates are
   necessary bridge assumptions rather than removable context noise. The

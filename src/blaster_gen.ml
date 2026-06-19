@@ -9123,6 +9123,16 @@ def cabolTxSignedBy (signer : PubKeyHash) (ctx : ScriptContext) : Prop :=
       (CardanoLedgerApi.V1.Contexts.txInfoSignatoriesToListData
         ctx.scriptContextTxInfo.txInfoSignatories))
 
+@[simp] theorem cabolTxInfoDataField_signatories_contains
+    (signer : PubKeyHash)
+    (ctx : ScriptContext) :
+  (match cabolTxInfoDataField 8 ctx with
+   | some (Data.List signers) =>
+       cabolBoolHolds (cabolDataListContains (Data.B signer) signers)
+   | _ => False) =
+    cabolTxSignedBy signer ctx := by
+  rfl
+
 def cabolValidityRangeStartAfter (deadline : Integer) (ctx : ScriptContext) : Prop :=
   match cabolFiniteLowerBoundStartFromData ctx.scriptContextTxInfo.txInfoValidRange with
   | some start => cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)
@@ -9142,6 +9152,58 @@ def cabolValidityRangeEndBefore (deadline : Integer) (ctx : ScriptContext) : Pro
   match cabolFiniteUpperBoundEndFromData ctx.scriptContextTxInfo.txInfoValidRange with
   | some finish => cabolBoolHolds (PlutusCore.Integer.lessThanInteger finish deadline)
   | none => False
+
+@[simp] theorem cabolTxInfoDataField_validRange_start_after
+    (deadline : Integer)
+    (ctx : ScriptContext) :
+  (match cabolTxInfoDataField 7 ctx with
+   | some range =>
+       match cabolFiniteLowerBoundStartFromData range with
+       | some start =>
+           cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline start)
+       | none => False
+   | none => False) =
+    cabolValidityRangeStartAfter deadline ctx := by
+  rfl
+
+@[simp] theorem cabolTxInfoDataField_validRange_start_before
+    (deadline : Integer)
+    (ctx : ScriptContext) :
+  (match cabolTxInfoDataField 7 ctx with
+   | some range =>
+       match cabolFiniteLowerBoundStartFromData range with
+       | some start =>
+           cabolBoolHolds (PlutusCore.Integer.lessThanInteger start deadline)
+       | none => False
+   | none => False) =
+    cabolValidityRangeStartBefore deadline ctx := by
+  rfl
+
+@[simp] theorem cabolTxInfoDataField_validRange_end_after
+    (deadline : Integer)
+    (ctx : ScriptContext) :
+  (match cabolTxInfoDataField 7 ctx with
+   | some range =>
+       match cabolFiniteUpperBoundEndFromData range with
+       | some finish =>
+           cabolBoolHolds (PlutusCore.Integer.lessThanInteger deadline finish)
+       | none => False
+   | none => False) =
+    cabolValidityRangeEndAfter deadline ctx := by
+  rfl
+
+@[simp] theorem cabolTxInfoDataField_validRange_end_before
+    (deadline : Integer)
+    (ctx : ScriptContext) :
+  (match cabolTxInfoDataField 7 ctx with
+   | some range =>
+       match cabolFiniteUpperBoundEndFromData range with
+       | some finish =>
+           cabolBoolHolds (PlutusCore.Integer.lessThanInteger finish deadline)
+       | none => False
+   | none => False) =
+    cabolValidityRangeEndBefore deadline ctx := by
+  rfl
 
 def cabolTransactionSignedByCount
     (signers : List PubKeyHash)
