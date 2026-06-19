@@ -1832,11 +1832,20 @@ cabol-experimental-raw-zkir-preview`, `rawPreviewEmitted`,
 `rawPreviewCircuits`, the encoder-input filename, per-circuit
 wire/instruction counts, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
 `rawPreviewDigest`, `digestAlgorithm`, `rawPreviewPath`, and
-`rawPreviewProgram` plus `rawPreviewText` for ready circuits. The
+`rawPreviewProgramValidation`, top-level `rawPreviewProgramComplete`,
+`rawPreviewProgram`, and `rawPreviewText` for ready circuits. The
 structured `rawPreviewProgram` is the machine-readable companion to the
 text preview: each row records the preview line number, source
 instruction ID, wire opcode, normalized `previewOpcode`, input/output
 wire IDs, payload summary, and the compact `encoderPayload`.
+`rawPreviewProgramValidation` records whether a program was expected,
+the expected instruction count, the emitted row count, required row-field
+coverage, line-number alignment, encoder-payload presence, payload
+summary presence, and `missingProgramFields` rows that identify
+incomplete records by row index and instruction ID. The top-level
+`rawPreviewProgramComplete` validation bit is true only when every ready
+circuit has complete, line-aligned structured program rows with encoder
+payloads and payload summaries.
 Instruction lines in the preview text include summaries derived from
 that same encoder-input payload, for example persistent-hash argument
 wires and output wire, assignment target/type, and return type/expression

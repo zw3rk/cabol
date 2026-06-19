@@ -11,6 +11,9 @@ let assoc_string name json =
 let assoc_bool name json =
   match assoc name json with Some (`Bool value) -> Some value | _ -> None
 
+let assoc_int name json =
+  match assoc name json with Some (`Int value) -> Some value | _ -> None
+
 let assoc_list name json =
   match assoc name json with Some (`List values) -> values | _ -> []
 
@@ -329,6 +332,79 @@ let raw_preview_program_rows wires instructions =
   |> List.mapi (fun index instr ->
          raw_preview_program_row (first_line + index) instr)
 
+let has_field name = function
+  | `Assoc fields -> List.mem_assoc name fields
+  | _ -> false
+
+let missing_program_fields row =
+  [
+    "line";
+    "instructionId";
+    "wireOpcode";
+    "previewOpcode";
+    "inputWireIds";
+    "outputWireIds";
+    "payloadSummary";
+    "encoderPayload";
+  ]
+  |> List.filter (fun field -> not (has_field field row))
+
+let program_row_instruction_id = function
+  | `Assoc fields -> (
+      match List.assoc_opt "instructionId" fields with
+      | Some (`String value) -> value
+      | _ -> "<unknown>")
+  | _ -> "<unknown>"
+
+let missing_program_field_rows program_rows =
+  program_rows
+  |> List.mapi (fun index row ->
+         missing_program_fields row
+         |> List.map (fun field ->
+                `Assoc
+                  [
+                    ("rowIndex", `Int index);
+                    ("instructionId", `String (program_row_instruction_id row));
+                    ("field", `String field);
+                  ]))
+  |> List.concat
+
+let program_line_numbers_aligned wires program_rows =
+  let first_line = instruction_start_line (List.length wires) in
+  program_rows
+  |> List.mapi (fun index row ->
+         match assoc_int "line" row with
+         | Some line -> line = first_line + index
+         | None -> false)
+  |> List.for_all (fun value -> value)
+
+let raw_preview_program_validation_json ~ready wires instructions program_rows =
+  let missing_fields = missing_program_field_rows program_rows in
+  let program_count = List.length program_rows in
+  let expected_count = if ready then List.length instructions else 0 in
+  let program_expected = ready in
+  let rows_complete =
+    (not program_expected && program_count = 0)
+    || (program_count = expected_count && missing_fields = [])
+  in
+  let line_numbers_aligned =
+    (not program_expected && program_count = 0)
+    || program_line_numbers_aligned wires program_rows
+  in
+  `Assoc
+    [
+      ("programExpected", `Bool program_expected);
+      ("expectedInstructionCount", `Int expected_count);
+      ("programInstructionCount", `Int program_count);
+      ("programRowsComplete", `Bool rows_complete);
+      ("programLineNumbersAligned", `Bool line_numbers_aligned);
+      ( "programRowsHaveEncoderPayloads",
+        `Bool (List.for_all (has_field "encoderPayload") program_rows) );
+      ( "programRowsHavePayloadSummaries",
+        `Bool (List.for_all (has_field "payloadSummary") program_rows) );
+      ("missingProgramFields", `List missing_fields);
+    ]
+
 let wire_map_row line wire =
   map_row line "wire"
     ([
@@ -437,6 +513,9 @@ let circuit_preview_program_json ~source_plan ~source_draft ~source_wire_program
   let wires = assoc_list "wires" circuit in
   let instructions = assoc_list "instructions" circuit in
   let program_rows = raw_preview_program_rows wires instructions in
+  let program_validation =
+    raw_preview_program_validation_json ~ready:true wires instructions program_rows
+  in
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-raw-preview-program");
@@ -455,6 +534,7 @@ let circuit_preview_program_json ~source_plan ~source_draft ~source_wire_program
       ("sourceWireProgram", `String source_wire_program);
       ("sourceEncoderInput", `String source_encoder_input);
       ("instructionCount", `Int (List.length program_rows));
+      ("rawPreviewProgramValidation", program_validation);
       ("rawPreviewProgram", `List program_rows);
     ]
 
@@ -466,6 +546,9 @@ let circuit_preview_json contract circuit =
   let preview_text = if ready then circuit_preview_text contract circuit else "" in
   let raw_preview_program =
     if ready then raw_preview_program_rows wires instructions else []
+  in
+  let raw_preview_program_validation =
+    raw_preview_program_validation_json ~ready wires instructions raw_preview_program
   in
   let raw_preview_digest, digest_algorithm = digest_json preview_text in
   `Assoc
@@ -500,6 +583,7 @@ let circuit_preview_json contract circuit =
          Option.value (assoc "returnWireIds" circuit) ~default:(`List []) );
        ("rawPreviewLineCount", `Int (line_count preview_text));
        ("rawPreviewProgramInstructionCount", `Int (List.length raw_preview_program));
+       ("rawPreviewProgramValidation", raw_preview_program_validation);
        ("rawPreviewProgram", `List raw_preview_program);
        ("rawPreviewDigest", raw_preview_digest);
        ("digestAlgorithm", digest_algorithm);
@@ -525,6 +609,25 @@ let preview_row_nonempty = function
   | `Assoc fields -> (
       match List.assoc_opt "rawPreviewNonEmpty" fields with
       | Some (`Bool value) -> value
+      | _ -> false)
+  | _ -> false
+
+let preview_row_program_complete = function
+  | `Assoc fields -> (
+      match List.assoc_opt "rawPreviewProgramValidation" fields with
+      | Some (`Assoc validation_fields) -> (
+          match
+            ( List.assoc_opt "programRowsComplete" validation_fields,
+              List.assoc_opt "programLineNumbersAligned" validation_fields,
+              List.assoc_opt "programRowsHaveEncoderPayloads" validation_fields,
+              List.assoc_opt "programRowsHavePayloadSummaries" validation_fields )
+          with
+          | ( Some (`Bool true),
+              Some (`Bool true),
+              Some (`Bool true),
+              Some (`Bool true) ) ->
+              true
+          | _ -> false)
       | _ -> false)
   | _ -> false
 
@@ -557,6 +660,10 @@ let validation_json preview_rows =
       ( "rawPreviewTextNonEmpty",
         `Bool (ready_rows <> [] && List.for_all preview_row_nonempty ready_rows)
       );
+      ( "rawPreviewProgramComplete",
+        `Bool
+          (ready_rows <> []
+          && List.for_all preview_row_program_complete ready_rows) );
       ( "digestAlgorithm",
         if ready_rows = [] then `Null else `String "md5" );
     ]

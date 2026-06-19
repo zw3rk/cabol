@@ -599,10 +599,16 @@ Every failing property should print enough information to reproduce it:
   `rawPreviewPath`, `rawPreviewMapPath`, `rawPreviewProgramPath`,
   top-level `rawPreviewFiles`, top-level `rawPreviewMapFiles`,
   top-level `rawPreviewProgramFiles`, `rawPreviewProgram`,
+  `rawPreviewProgramValidation`, top-level `rawPreviewProgramComplete`,
   `rawPreviewNonEmpty`, `rawPreviewByteLength`, `rawPreviewDigest`, and
   `digestAlgorithm` for encoder-ready pure circuits while still keeping
-  `officialZkir: false` and `rawZkirEmitted: false`; when artifacts are
-  kept, encoder-ready pure circuits also keep the matching
+  `officialZkir: false` and `rawZkirEmitted: false`; the validation
+  metadata records expected instruction counts, emitted row counts,
+  required-field completeness, line-number alignment, encoder-payload
+  presence, payload-summary presence, and any missing program fields so
+  replay can distinguish malformed structured preview output from a
+  reference-tool mismatch; when artifacts are kept, encoder-ready pure
+  circuits also keep the matching
   `direct-zkir/raw-preview/<circuit>.zkir.preview` sidecar, the
   `direct-zkir/raw-preview/<circuit>.zkir.preview.map.json` line-map
   sidecar, the

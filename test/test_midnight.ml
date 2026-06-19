@@ -1035,6 +1035,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawPreviewValidation": {|} direct_raw_preview;
   assert_contains "direct raw preview is comparison-ready"
     {|"readyForComparison": true|} direct_raw_preview;
+  assert_contains "direct raw preview validates program completeness"
+    {|"rawPreviewProgramComplete": true|} direct_raw_preview;
   assert_contains "direct raw preview records one preview circuit"
     {|"rawPreviewCircuitCount": 1|} direct_raw_preview;
   assert_contains "direct raw preview records structured program count"
@@ -1049,6 +1051,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"previewOpcode": "return"|} direct_raw_preview;
   assert_contains "direct raw preview program carries encoder payload"
     {|"encoderPayload": {|} direct_raw_preview;
+  assert_contains "direct raw preview program validation is present"
+    {|"rawPreviewProgramValidation": {|} direct_raw_preview;
+  assert_contains "direct raw preview program rows are complete"
+    {|"programRowsComplete": true|} direct_raw_preview;
+  assert_contains "direct raw preview program rows are line-aligned"
+    {|"programLineNumbersAligned": true|} direct_raw_preview;
+  assert_contains "direct raw preview program rows have payloads"
+    {|"programRowsHaveEncoderPayloads": true|} direct_raw_preview;
+  assert_contains "direct raw preview program rows have summaries"
+    {|"programRowsHavePayloadSummaries": true|} direct_raw_preview;
+  assert_contains "direct raw preview program records no missing fields"
+    {|"missingProgramFields": []|} direct_raw_preview;
   assert_contains "direct raw preview records non-empty text"
     {|"rawPreviewNonEmpty": true|} direct_raw_preview;
   assert_contains "direct raw preview records byte length"
@@ -1149,6 +1163,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"previewOpcode": "expr.persistent-hash"|} raw_preview_program_text;
   assert_contains "direct raw preview program carries encoder payload"
     {|"encoderPayload": {|} raw_preview_program_text;
+  assert_contains "direct raw preview program sidecar validates rows"
+    {|"rawPreviewProgramValidation": {|} raw_preview_program_text;
+  assert_contains "direct raw preview program sidecar rows complete"
+    {|"programRowsComplete": true|} raw_preview_program_text;
+  assert_contains "direct raw preview program sidecar line aligned"
+    {|"programLineNumbersAligned": true|} raw_preview_program_text;
   assert_contains_content_digest "manifest records raw preview program digest"
     raw_preview_program_text manifest;
   let direct_comparison =

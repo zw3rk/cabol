@@ -489,8 +489,18 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"previewOpcode": "expr.persistent-hash"|});
     assert_bool "raw-preview program content carries encoder payload"
       (contains raw_preview_program_content {|"encoderPayload": {|});
+    assert_bool "raw-preview program content validates rows"
+      (contains raw_preview_program_content
+         {|"rawPreviewProgramValidation": {|});
+    assert_bool "raw-preview program content rows complete"
+      (contains raw_preview_program_content {|"programRowsComplete": true|});
+    assert_bool "raw-preview program content line aligned"
+      (contains raw_preview_program_content
+         {|"programLineNumbersAligned": true|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
+    assert_bool "raw preview validates program completeness"
+      (contains direct_zkir_raw_preview {|"rawPreviewProgramComplete": true|});
     assert_bool "raw preview records structured program count"
       (contains direct_zkir_raw_preview
          {|"rawPreviewProgramInstructionCount": 6|});
@@ -505,6 +515,18 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_raw_preview {|"previewOpcode": "return"|});
     assert_bool "raw preview program carries encoder payload"
       (contains direct_zkir_raw_preview {|"encoderPayload": {|});
+    assert_bool "raw preview program validation is present"
+      (contains direct_zkir_raw_preview {|"rawPreviewProgramValidation": {|});
+    assert_bool "raw preview program rows are complete"
+      (contains direct_zkir_raw_preview {|"programRowsComplete": true|});
+    assert_bool "raw preview program rows are line-aligned"
+      (contains direct_zkir_raw_preview
+         {|"programLineNumbersAligned": true|});
+    assert_bool "raw preview program rows have payloads"
+      (contains direct_zkir_raw_preview
+         {|"programRowsHaveEncoderPayloads": true|});
+    assert_bool "raw preview program records no missing fields"
+      (contains direct_zkir_raw_preview {|"missingProgramFields": []|});
     assert_bool "raw preview records non-empty text"
       (contains direct_zkir_raw_preview {|"rawPreviewNonEmpty": true|});
     assert_bool "raw preview records digest"
@@ -574,6 +596,8 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"rawPreviewText": "; cabol-direct-zkir-raw-preview v1|});
     assert_bool "direct comparison carries structured raw preview program"
       (contains direct_zkir_comparison {|"rawPreviewProgram": [|});
+    assert_bool "direct comparison carries program validation"
+      (contains direct_zkir_comparison {|"rawPreviewProgramValidation": {|});
     assert_bool "direct comparison carries structured hash preview opcode"
       (contains direct_zkir_comparison
          {|"previewOpcode": "expr.persistent-hash"|});
