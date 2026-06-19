@@ -1743,6 +1743,105 @@ END CONTRACT test-script-asset-sums-missing-value-bounds.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_mint_asset_value_uses_bounded_value_maps_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-mint-asset-value.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-FUNCTION-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 MINT-CONTEXT.
+   05 SCR-MINT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-MINT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-mint-asset"
+             USING CURRENT-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-MINTED.
+        MOVE FUNCTION VALUE-OF-MINT-ASSET(
+             CURRENT-POLICY-ID,
+             EXPECTED-ASSET-NAME OF MINT-REDEEMER)
+             TO WS-FUNCTION-MINTED.
+        ACCEPT.
+
+END CONTRACT test-bounded-mint-asset-value.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_mint_asset_value.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded mint asset lookup should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "bounded mint asset lookup should null-check declared value-map slots"
+        (count_primop Cps_ast.PNullList cps.body >= 4);
+      assert_bool
+        "bounded mint asset lookup should compare policy and token keys"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded mint asset lookup should decode txInfo.mint"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_mint_asset_value_without_bounds_keeps_value_walkers_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-mint-asset-value-missing-bounds.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 MINT-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-mint-asset"
+             USING CURRENT-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-MINTED.
+        ACCEPT.
+
+END CONTRACT test-mint-asset-value-missing-bounds.
+|} in
+  match Parse.parse_string
+          ~filename:"test_mint_asset_value_missing_bounds.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"missing mint value-map bounds should retain recursive value walkers"
+        2
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "missing mint value-map bounds should still decode txInfo.mint"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_continuing_output_lovelace_value_uses_bounded_outputs_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -2824,6 +2923,10 @@ let suite =
       test_script_asset_sums_use_bounded_value_maps_cps;
     "test_script_asset_sums_without_value_bounds_keep_value_walkers_cps" >::
       test_script_asset_sums_without_value_bounds_keep_value_walkers_cps;
+    "test_mint_asset_value_uses_bounded_value_maps_cps" >::
+      test_mint_asset_value_uses_bounded_value_maps_cps;
+    "test_mint_asset_value_without_bounds_keeps_value_walkers_cps" >::
+      test_mint_asset_value_without_bounds_keeps_value_walkers_cps;
     "test_continuing_output_lovelace_value_uses_bounded_outputs_cps" >::
       test_continuing_output_lovelace_value_uses_bounded_outputs_cps;
     "test_continuing_output_lovelace_value_without_bounds_keeps_recursive_cps" >::

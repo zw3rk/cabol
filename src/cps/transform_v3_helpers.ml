@@ -234,6 +234,27 @@ let input_value_map_bounds linkage_records =
       Some (policy_limit, token_limit)
   | _ -> None
 
+let mint_value_map_bounds linkage_records =
+  match
+    ( linkage_occurs_bound_by_name linkage_records
+        [
+          "MINT-VALUE-POLICIES";
+          "MINT-ASSET-POLICIES";
+          "MINTED-VALUE-POLICIES";
+          "MINTED-ASSET-POLICIES";
+        ],
+      linkage_occurs_bound_by_name linkage_records
+        [
+          "MINT-VALUE-TOKENS";
+          "MINT-ASSET-TOKENS";
+          "MINTED-VALUE-TOKENS";
+          "MINTED-ASSET-TOKENS";
+        ] )
+  with
+  | Some policy_limit, Some token_limit ->
+      Some (policy_limit, token_limit)
+  | _ -> None
+
 (** Bind a term that evaluates to the actual UPLC list iterated by
     an INSPECT / LENGTH-OF on [target]. When [target] is a
     FIELD-INDEX subordinate (e.g. SCR-INPUTS over txInfo.inputs),
@@ -567,6 +588,22 @@ let mint_value_pair_list ctx =
     Cabol_common.Plutus_v3.TxInfo.mint mint_data (
       bind_primop PUnMapData [TVar mint_data] unmap_result
         (TVar unmap_result))
+
+let mint_asset_value_lookup ctx ~policy_data_term ~name_data_term =
+  let value_pairs = mint_value_pair_list ctx in
+  match mint_value_map_bounds ctx.linkage_records with
+  | Some (policy_limit, token_limit) ->
+      bounded_value_of_asset_lookup
+        ~policy_data_term
+        ~name_data_term
+        ~policy_limit
+        ~token_limit
+        value_pairs
+  | None ->
+      value_of_asset_lookup
+        ~policy_data_term
+        ~name_data_term
+        value_pairs
 
 (** {2 value-paid-to-pubkey lookup}
 

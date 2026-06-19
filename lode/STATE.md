@@ -123,6 +123,21 @@ builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; a full
 strict run remained in `CabolBlaster.Prepared` after more than six
 minutes, so CTF-07 is not yet marked strict `Valid`.
 
+2026-06-20 — CTF-09 multisig-treasury-v3 validation-token
+double-satisfaction now generates a nonrecursive Blaster project profile
+for the bounded exploit shape. Runtime `VALUE-OF-MINT-ASSET` and
+theorem `MINT CONTAINING ASSET ... TOTAL-QUANTITY ...` predicates can
+use declared mint `Value` policy/token bounds, parallel to the existing
+input/output `Value` bounds. The fixture declares two outputs, one
+minted policy/token slot, and one output policy/token slot; regenerating
+`ctf-09-multisig-treasury-v3` at `-O 3` records
+`proofPreparation: phase=nonrecursive, recursiveUplc=False,
+recursiveListWalker=False` with 49,030 UPLC bytes, 611 UPLC lines, and
+91 manifest-counted builtins. The focused Nix CTF obligations gate
+builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`; the full
+strict gate times out in `CabolBlaster.Prepared` after 300 seconds, so
+CTF-09 is not yet marked strict `Valid`.
+
 2026-06-20 — CTF-10 king-of-cardano extra-continuation defect now
 reaches strict Blaster `Valid` under the Nix-backed CTF driver. The
 fixture declares the bounded witness shape as two transaction outputs

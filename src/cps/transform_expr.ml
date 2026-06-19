@@ -1254,10 +1254,9 @@ and transform_operand ctx = function
            in
            (match args with
             | [policy_op; name_op] ->
-                Transform_v3_helpers.value_of_asset_lookup
+                Transform_v3_helpers.mint_asset_value_lookup ctx
                   ~policy_data_term:(lift policy_op)
                   ~name_data_term:(lift name_op)
-                  (Transform_v3_helpers.mint_value_pair_list ctx)
             | _ ->
                 Error.raise (UnsupportedPattern
                   "FUNCTION VALUE-OF-MINT-ASSET expects (policy, name)"))

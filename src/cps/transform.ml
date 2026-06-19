@@ -1051,9 +1051,8 @@ and value_of_mint_asset ctx call =
       let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
       let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
       TLet (result,
-        Transform_v3_helpers.value_of_asset_lookup
-          ~policy_data_term ~name_data_term
-          (Transform_v3_helpers.mint_value_pair_list ctx),
+        Transform_v3_helpers.mint_asset_value_lookup ctx
+          ~policy_data_term ~name_data_term,
         mk_value VUnit)
   | _ ->
       Error.raise (InvalidCallUsage

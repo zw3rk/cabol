@@ -3869,6 +3869,52 @@ END-THEOREM.
 END CONTRACT BLASTER-MINT-POLICY-ASSET-TOTAL-THEOREM-TEST.
 |}
 
+let bounded_mint_asset_total_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-MINT-ASSET-TOTAL-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE COMP-5.
+01 MINT-CONTEXT.
+   05 SCR-MINT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-MINT-VALUE-TOKENS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-CURRENT-POLICY-MINTS-EXPECTED-ASSET.
+   FOR MINTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET CURRENT-POLICY-ID
+              EXPECTED-ASSET-NAME OF MINT-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF MINT-REDEEMER.
+END-THEOREM.
+
+THEOREM BOUNDED-MINTS-EXPECTED-POLICY-ASSET.
+   FOR MINTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN MINT CONTAINING ASSET EXPECTED-POLICY-ID OF MINT-REDEEMER
+              EXPECTED-ASSET-NAME OF MINT-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF MINT-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-MINT-ASSET-TOTAL-THEOREM-TEST.
+|}
+
 let minting_policy_asset_total_literal_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-MINT-POLICY-ASSET-TOTAL-LITERAL-THEOREM-TEST.
@@ -20024,6 +20070,33 @@ let test_generated_mint_policy_asset_total_redeemer_fields _ =
   assert_not_contains spec
     "opaque cabolInteger_expected_quantity_of_mint_redeemer"
 
+let test_generated_bounded_mint_asset_total _ =
+  let program = parse bounded_mint_asset_total_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:"artifacts/blaster_bounded_mint_asset_total.single-cbor.hex"
+  in
+  assert_contains rendered
+    "SCR-MINT-VALUE-POLICIES OCCURS 2 TIMES";
+  assert_contains rendered
+    "SCR-MINT-VALUE-TOKENS OCCURS 2 TIMES";
+  assert_contains lean
+    "match ownCurrencySymbol ctx with | some cs =>";
+  assert_contains lean
+    "ctx.scriptContextTxInfo.txInfoMint";
+  assert_contains lean
+    "(Data.B policyKey2, Data.Map tokenMap2)";
+  assert_contains lean
+    "if (cabolBytes_expected_policy_id_of_mint_redeemer ctx) == policyKey2";
+  assert_contains lean
+    "if (cabolTokenName_expected_asset_name_of_mint_redeemer ctx) == tokenKey2 then tokenAmount2 else";
+  assert_not_contains lean
+    "cabolMintCurrentPolicyAssetTotalQuantity";
+  assert_not_contains lean
+    "cabolMintAssetTotalQuantity"
+
 let test_generated_mint_policy_asset_total_literal _ =
   let program = parse minting_policy_asset_total_literal_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -22234,6 +22307,8 @@ let suite =
       test_generator_rejects_mint_asset_total_integer_name_field;
     "generated_mint_policy_asset_total_redeemer_fields" >::
       test_generated_mint_policy_asset_total_redeemer_fields;
+    "generated_bounded_mint_asset_total" >::
+      test_generated_bounded_mint_asset_total;
     "generated_mint_policy_asset_total_literal" >::
       test_generated_mint_policy_asset_total_literal;
     "generated_mint_selected_policy_asset_total" >::

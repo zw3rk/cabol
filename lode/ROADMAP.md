@@ -2979,6 +2979,28 @@ dependencies.
   Treat the previous `blaster (timeout: 3)` failure as an insufficient
   solver budget for this theorem, not evidence to reopen the
   typed-versus-serialized predicate decision.
+  A 2026-06-20 CTF-09 multisig-treasury-v3 pass added bounded mint
+  `Value` map support. Runtime `CALL "value-of-mint-asset"` and
+  `FUNCTION VALUE-OF-MINT-ASSET(...)` now use declared
+  `MINT-VALUE-POLICIES` / `MINT-VALUE-TOKENS` bounds when present,
+  with `MINT-ASSET-*` and `MINTED-*` aliases accepted by the same
+  suffix matcher; missing bounds retain the recursive value-map lookup.
+  Blaster theorem predicates for `MINT CONTAINING ASSET
+  CURRENT-POLICY-ID ... TOTAL-QUANTITY ...` and explicit-policy
+  `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` use the same
+  finite mint-map scan when those bounds are declared. The CTF-09
+  fixture now declares two outputs, one mint policy/token slot, and one
+  output policy/token slot. Regenerating `ctf-09-multisig-treasury-v3`
+  at `-O 3` records `proofPreparation: phase=nonrecursive,
+  recursiveUplc=False, recursiveListWalker=False` with 49,030 UPLC text
+  bytes, 611 manifest lines, and 91 manifest-counted builtins. The
+  focused Nix-backed
+  `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
+  gate builds both targets for CTF-09. A full strict Nix run with
+  `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out in
+  `CabolBlaster.Prepared`, so CTF-09's remaining blocker is
+  proof-preparation scale for this nonrecursive validator shape, not a
+  missing mint/output source predicate or recursive runtime lowering.
   A 2026-06-20 CTF-10 king-of-cardano pass closed the
   extra-continuation proof path by declaring the bounded witness shape
   directly in the context: two outputs plus one output native-asset

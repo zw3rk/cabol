@@ -1311,6 +1311,27 @@ let input_value_map_bounds program =
       Some (policy_limit, token_limit)
   | _ -> None
 
+let mint_value_map_bounds program =
+  match
+    ( linkage_occurs_bound_by_name program.data.node.linkage_records
+        [
+          "MINT-VALUE-POLICIES";
+          "MINT-ASSET-POLICIES";
+          "MINTED-VALUE-POLICIES";
+          "MINTED-ASSET-POLICIES";
+        ],
+      linkage_occurs_bound_by_name program.data.node.linkage_records
+        [
+          "MINT-VALUE-TOKENS";
+          "MINT-ASSET-TOKENS";
+          "MINTED-VALUE-TOKENS";
+          "MINTED-ASSET-TOKENS";
+        ] )
+  with
+  | Some policy_limit, Some token_limit ->
+      Some (policy_limit, token_limit)
+  | _ -> None
+
 type proof_preparation_profile = {
   recursive_uplc : bool;
   recursive_list_walker : bool;
@@ -10979,16 +11000,42 @@ let predicate_expr ~program = function
         "cabolMintCurrentPolicyTotalQuantity ctx"
         (lean_integer_operand expected)
   | BlasterMintCurrentPolicyAssetTotalQuantity (asset_name, expected) ->
-      lean_integer_equals
-        (Printf.sprintf "cabolMintCurrentPolicyAssetTotalQuantity (%s) ctx"
-           (lean_token_name_operand asset_name))
-        (lean_integer_operand expected)
+      let token_expr = lean_token_name_operand asset_name in
+      let quantity_expr =
+        match mint_value_map_bounds program with
+        | Some (policy_limit, token_limit) ->
+            Printf.sprintf
+              "(match ownCurrencySymbol ctx with | some cs => %s | none => 0)"
+              (lean_bounded_data_value_asset_quantity_expr
+                 ~policy_limit
+                 ~token_limit
+                 ~policy_expr:"cs"
+                 ~token_expr
+                 ~value_expr:"ctx.scriptContextTxInfo.txInfoMint")
+        | None ->
+            Printf.sprintf
+              "cabolMintCurrentPolicyAssetTotalQuantity (%s) ctx"
+              token_expr
+      in
+      lean_integer_equals quantity_expr (lean_integer_operand expected)
   | BlasterMintAssetTotalQuantity (policy_id, asset_name, expected) ->
-      lean_integer_equals
-        (Printf.sprintf "cabolMintAssetTotalQuantity (%s) (%s) ctx"
-           (lean_bytes_operand policy_id)
-           (lean_token_name_operand asset_name))
-        (lean_integer_operand expected)
+      let policy_expr = lean_bytes_operand policy_id in
+      let token_expr = lean_token_name_operand asset_name in
+      let quantity_expr =
+        match mint_value_map_bounds program with
+        | Some (policy_limit, token_limit) ->
+            lean_bounded_data_value_asset_quantity_expr
+              ~policy_limit
+              ~token_limit
+              ~policy_expr
+              ~token_expr
+              ~value_expr:"ctx.scriptContextTxInfo.txInfoMint"
+        | None ->
+            Printf.sprintf "cabolMintAssetTotalQuantity (%s) (%s) ctx"
+              policy_expr
+              token_expr
+      in
+      lean_integer_equals quantity_expr (lean_integer_operand expected)
 
 let conclusion_expr ~program = function
   | BlasterAcceptsImplies predicates ->
