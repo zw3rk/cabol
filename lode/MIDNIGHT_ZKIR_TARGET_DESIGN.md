@@ -2109,7 +2109,10 @@ wire/instruction counts, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
 structured `rawPreviewProgram` is the machine-readable companion to the
 text preview: each row records the preview line number, source
 instruction ID, wire opcode, normalized `previewOpcode`, input/output
-wire IDs, payload summary, and the compact `encoderPayload`.
+wire IDs, payload summary, compact `encoderPayload`, and an
+`encoderPayloadDigest` / `encoderPayloadDigestAlgorithm` pair computed
+from that payload. The digest is a local drift detector for the
+experimental handoff; it is not an official Midnight ZKIR hash.
 `rawPreviewProgramValidation` records whether a program was expected,
 the expected instruction count, the emitted row count, required row-field
 coverage, line-number alignment, encoder-payload presence, payload
@@ -2166,7 +2169,8 @@ comparison/replay, and remains outside `rawEncoderCircuits` and
 
 Each raw-encoder row preserves the source preview line, instruction ID,
 wire opcode, preview opcode, canonical `encoderOpcode`, input/output
-wire IDs, payload summary, and compact `encoderPayload`. The first
+wire IDs, payload summary, compact `encoderPayload`, and the payload
+digest pair from the preview row. The first
 canonical opcode family uses names such as `encode.expr.reference`,
 `encode.expr.persistent-hash`, `encode.expr.index-access`,
 `encode.expr.function-call`, `encode.assign`, and `encode.return`.

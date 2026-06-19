@@ -32,6 +32,13 @@ let has_field name = function
 let assoc_object name json =
   match assoc name json with Some (`Assoc _ as value) -> Some value | _ -> None
 
+let payload_digest_json row =
+  match assoc_object "encoderPayload" row with
+  | None -> (`Null, `Null)
+  | Some payload ->
+      ( `String (Digest.string (Yojson.Safe.to_string payload) |> Digest.to_hex),
+        `String "md5" )
+
 let validation_bool name = function
   | `Assoc fields -> (
       match List.assoc_opt name fields with
@@ -91,6 +98,11 @@ let raw_encoder_program_row index row =
   let preview_opcode =
     Option.value (assoc_string "previewOpcode" row) ~default:"<missing>"
   in
+  let payload_digest, payload_digest_algorithm =
+    match (assoc "encoderPayloadDigest" row, assoc "encoderPayloadDigestAlgorithm" row) with
+    | Some digest, Some algorithm -> (digest, algorithm)
+    | _ -> payload_digest_json row
+  in
   `Assoc
     ([
        ("sequence", `Int (index + 1));
@@ -109,6 +121,10 @@ let raw_encoder_program_row index row =
     @ opt_string_field "expressionId" (assoc_string "expressionId" row)
     @ opt_string_field "operationId" (assoc_string "operationId" row)
     @ opt_string_field "payloadSummary" (assoc_string "payloadSummary" row)
+    @ [
+        ("encoderPayloadDigest", payload_digest);
+        ("encoderPayloadDigestAlgorithm", payload_digest_algorithm);
+      ]
     @ opt_json_field "encoderPayload" (assoc "encoderPayload" row))
 
 let required_encoder_fields =
@@ -122,6 +138,8 @@ let required_encoder_fields =
     "inputWireIds";
     "outputWireIds";
     "payloadSummary";
+    "encoderPayloadDigest";
+    "encoderPayloadDigestAlgorithm";
     "encoderPayload";
   ]
 

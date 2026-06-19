@@ -905,7 +905,10 @@ top-level `rawPreviewProgramComplete`, `rawPreviewProgram`, and the
 preview text for ready pure circuits. `rawPreviewProgram` is a
 machine-readable per-instruction stream with line numbers,
 `previewOpcode`, input/output wire IDs, payload summaries, and the
-compact `encoderPayload`. `rawPreviewProgramValidation` records the
+compact `encoderPayload`; rows also carry an
+`encoderPayloadDigest` / `encoderPayloadDigestAlgorithm` pair so
+comparison tooling can detect opcode-payload drift without diffing the
+full nested JSON. `rawPreviewProgramValidation` records the
 expected instruction count, actual program row count, required-field
 coverage, line-number alignment, encoder-payload presence, payload
 summary presence, and any missing row fields, so a later raw encoder can
@@ -939,7 +942,7 @@ summaries, and uses supported preview opcodes. Each row preserves the
 instruction ID, source preview line, wire opcode, preview opcode,
 canonical `encoderOpcode` such as `encode.expr.persistent-hash` and
 blocked `encode.expr.function-call`, input/output wire IDs, payload
-summary, and compact `encoderPayload`.
+summary, compact `encoderPayload`, and the same payload digest pair.
 Ready circuits also get
 `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` sidecars. The
 artifact records `rawEncoderValidation`, per-circuit

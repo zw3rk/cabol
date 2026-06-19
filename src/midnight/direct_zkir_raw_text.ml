@@ -91,11 +91,14 @@ let text_candidate_row_line row =
   let payload =
     Option.value (assoc_string "payloadSummary" row) ~default:"<missing>"
   in
+  let payload_digest =
+    Option.value (assoc_string "encoderPayloadDigest" row) ~default:"<missing>"
+  in
   Printf.sprintf
-    "  instr %04d %s id=%s preview=%s wire=%s source-line=%s in=%s out=%s payload=%S"
+    "  instr %04d %s id=%s preview=%s wire=%s source-line=%s in=%s out=%s payload-digest=%s payload=%S"
     sequence encoder_opcode instruction_id preview_opcode wire_opcode
     (field_as_text "sourcePreviewLine" row)
-    inputs outputs payload
+    inputs outputs payload_digest payload
 
 let raw_text_candidate_text ~contract ~source_raw_encoder ~compact_name
     ~return_type encoder_rows =
@@ -128,6 +131,12 @@ let raw_text_candidate_instruction_map_row line row =
       ("inputWireIds", Option.value (assoc "inputWireIds" row) ~default:(`List []));
       ("outputWireIds", Option.value (assoc "outputWireIds" row) ~default:(`List []));
       ("payloadSummary", Option.value (assoc "payloadSummary" row) ~default:`Null);
+      ( "encoderPayloadDigest",
+        Option.value (assoc "encoderPayloadDigest" row) ~default:`Null );
+      ( "encoderPayloadDigestAlgorithm",
+        Option.value
+          (assoc "encoderPayloadDigestAlgorithm" row)
+          ~default:`Null );
     ]
 
 let raw_text_candidate_line_mappings ~contract ~source_raw_encoder
@@ -191,6 +200,8 @@ let required_text_fields =
     "inputWireIds";
     "outputWireIds";
     "payloadSummary";
+    "encoderPayloadDigest";
+    "encoderPayloadDigestAlgorithm";
     "encoderPayload";
   ]
 

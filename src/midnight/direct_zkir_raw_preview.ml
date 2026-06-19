@@ -95,6 +95,13 @@ let payload_json instr =
   | Some (`Assoc _ as payload) -> Some payload
   | _ -> None
 
+let payload_digest_json instr =
+  match payload_json instr with
+  | None -> (`Null, `Null)
+  | Some payload ->
+      ( `String (Digest.string (Yojson.Safe.to_string payload) |> Digest.to_hex),
+        `String "md5" )
+
 let payload_scalar payload name =
   match assoc name payload with
   | Some (`String value) -> value
@@ -355,6 +362,7 @@ let raw_preview_program_row line instr =
   let opcode =
     Option.value (assoc_string "wireOpcode" instr) ~default:"wire.<missing>"
   in
+  let payload_digest, payload_digest_algorithm = payload_digest_json instr in
   `Assoc
     ([
        ("line", `Int line);
@@ -372,6 +380,10 @@ let raw_preview_program_row line instr =
     @ opt_string_map_field "operationId" (assoc_string "operationId" instr)
     @ opt_string_map_field "payloadSummary"
         (instruction_payload_summary instr opcode)
+    @ [
+        ("encoderPayloadDigest", payload_digest);
+        ("encoderPayloadDigestAlgorithm", payload_digest_algorithm);
+      ]
     @ opt_json_field "encoderPayload" (payload_json instr))
 
 let raw_preview_program_rows wires instructions =
@@ -393,6 +405,8 @@ let missing_program_fields row =
     "inputWireIds";
     "outputWireIds";
     "payloadSummary";
+    "encoderPayloadDigest";
+    "encoderPayloadDigestAlgorithm";
     "encoderPayload";
   ]
   |> List.filter (fun field -> not (has_field field row))
@@ -467,6 +481,7 @@ let wire_map_row line wire =
 
 let instruction_map_row line instr =
   let opcode = assoc_string "wireOpcode" instr in
+  let payload_digest, payload_digest_algorithm = payload_digest_json instr in
   map_row line "instruction"
     ([
        ("instructionId", Option.value (assoc "instructionId" instr) ~default:`Null);
@@ -476,7 +491,11 @@ let instruction_map_row line instr =
     @ opt_string_map_field "expressionId" (assoc_string "expressionId" instr)
     @ opt_string_map_field "operationId" (assoc_string "operationId" instr)
     @ opt_string_map_field "payloadSummary"
-        (Option.bind opcode (instruction_payload_summary instr)))
+        (Option.bind opcode (instruction_payload_summary instr))
+    @ [
+        ("encoderPayloadDigest", payload_digest);
+        ("encoderPayloadDigestAlgorithm", payload_digest_algorithm);
+      ])
 
 let circuit_preview_map_json ~source_plan ~source_draft ~source_wire_program
     ~source_encoder_input contract circuit =

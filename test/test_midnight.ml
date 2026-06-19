@@ -1523,6 +1523,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"previewOpcode": "return"|} direct_raw_preview;
   assert_contains "direct raw preview program carries encoder payload"
     {|"encoderPayload": {|} direct_raw_preview;
+  assert_contains "direct raw preview program carries payload digest"
+    {|"encoderPayloadDigest": "|} direct_raw_preview;
+  assert_contains "direct raw preview program carries digest algorithm"
+    {|"encoderPayloadDigestAlgorithm": "md5"|} direct_raw_preview;
   assert_contains "direct raw preview program validation is present"
     {|"rawPreviewProgramValidation": {|} direct_raw_preview;
   assert_contains "direct raw preview program rows are complete"
@@ -1617,6 +1621,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw preview map records payload summaries"
     {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|}
     raw_preview_map_text;
+  assert_contains "direct raw preview map records payload digest"
+    {|"encoderPayloadDigest": "|} raw_preview_map_text;
+  assert_contains "direct raw preview map records digest algorithm"
+    {|"encoderPayloadDigestAlgorithm": "md5"|} raw_preview_map_text;
   assert_contains_content_digest "manifest records raw preview map digest"
     raw_preview_map_text manifest;
   let raw_preview_program_sidecar =
@@ -1635,6 +1643,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"previewOpcode": "expr.persistent-hash"|} raw_preview_program_text;
   assert_contains "direct raw preview program carries encoder payload"
     {|"encoderPayload": {|} raw_preview_program_text;
+  assert_contains "direct raw preview program carries payload digest"
+    {|"encoderPayloadDigest": "|} raw_preview_program_text;
   assert_contains "direct raw preview program sidecar validates rows"
     {|"rawPreviewProgramValidation": {|} raw_preview_program_text;
   assert_contains "direct raw preview program sidecar rows complete"
@@ -1691,6 +1701,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"encoderOpcode": "encode.return"|} direct_raw_encoder;
   assert_contains "direct raw encoder carries encoder payload"
     {|"encoderPayload": {|} direct_raw_encoder;
+  assert_contains "direct raw encoder carries payload digest"
+    {|"encoderPayloadDigest": "|} direct_raw_encoder;
+  assert_contains "direct raw encoder carries digest algorithm"
+    {|"encoderPayloadDigestAlgorithm": "md5"|} direct_raw_encoder;
   assert_contains "direct raw encoder does not claim official zkir"
     {|"officialZkir": false|} direct_raw_encoder;
   assert_contains "direct raw encoder does not emit raw zkir"
@@ -1808,6 +1822,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw text candidate sidecar records hash payload"
     "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"
     raw_text_sidecar_text;
+  assert_contains "direct raw text candidate sidecar records payload digest"
+    "payload-digest=" raw_text_sidecar_text;
   assert_contains_content_digest "manifest records raw text candidate digest"
     direct_raw_text manifest;
   assert_contains_content_digest
@@ -1837,6 +1853,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw text candidate map records payload summaries"
     {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|}
     raw_text_map_sidecar_text;
+  assert_contains "direct raw text candidate map records payload digest"
+    {|"encoderPayloadDigest": "|} raw_text_map_sidecar_text;
+  assert_contains "direct raw text candidate map records digest algorithm"
+    {|"encoderPayloadDigestAlgorithm": "md5"|} raw_text_map_sidecar_text;
   assert_contains_content_digest
     "manifest records raw text candidate map sidecar digest"
     raw_text_map_sidecar_text manifest;

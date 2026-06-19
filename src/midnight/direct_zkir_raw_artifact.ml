@@ -175,6 +175,8 @@ let required_instruction_mapping_fields =
     "inputWireIds";
     "outputWireIds";
     "payloadSummary";
+    "encoderPayloadDigest";
+    "encoderPayloadDigestAlgorithm";
   ]
 
 let missing_instruction_mapping_field_rows line_mappings =
