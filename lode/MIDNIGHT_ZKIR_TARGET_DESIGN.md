@@ -154,6 +154,50 @@ Phase-by-phase implementation contract:
 | ABI / adapter | Validate supplied linkage arguments, witness returns, and ledger snapshots against the original value and the canonical PIC/USAGE metadata before proof construction. |
 | diagnostics | Report overwide target-boundary values as local input/proof-setup errors such as `MIDNIGHT-SIZE-001`; do not report them as contract `REJECT-TRANSACTION` branches or on-chain rejections. |
 
+The compiler-facing normalization is deliberately small:
+
+```text
+FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+  -> IntrinsicExpression(name = PERSISTENT-HASH, arguments = [...])
+
+CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY
+  -> HostWitnessCall(name = GET-LOCAL-WITNESS, returning = SECRET-KEY)
+
+MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE
+DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE
+  -> DisclosureMove(source = PASSING-MESSAGE, target = CURRENT-MESSAGE)
+
+05 SECRET-KEY OCTET-VECTOR LENGTH 32
+  -> PicShape = X(32), Usage = OCTET-VECTOR, Domain = bytes
+
+05 SECRET-SCALAR ZK-FIELD-ELEMENT
+  -> PicShape = 9(78), Usage = COMPUTATIONAL-X, Domain = field-scalar
+```
+
+There is no normalization rule for `CALL "PERSISTENT-HASH"`, no
+operand-swapping rule for `DISCLOSE target FROM source`, and no
+byte-vector-to-field coercion rule for `OCTET-VECTOR LENGTH N`.
+
+The reporting contract is equally strict. Local CABOL tooling may print
+verbose, COBOL-style reports, but every diagnostic must retain the
+machine-readable phase:
+
+| Phase | Contract meaning | Example |
+| --- | --- | --- |
+| `compile` | source is invalid before artifact generation | `CALL "PERSISTENT-HASH"` under `MIDNIGHT-ZKIR-V1` |
+| `input-adapter` | public scenario input does not match ABI metadata | caller supplies 100 bytes for `PIC X(64)` |
+| `proof-setup` | witness or ledger snapshot does not match ABI metadata | witness returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
+| `contract-reject` | CABOL procedure reached `REJECT-TRANSACTION CODE ...` | authorization hash mismatch |
+| `verifier-reject` | generated public proof/input fails verifier checks | malformed submitted proof artifact |
+
+The first three phases are local ZK circuit-input or proof-setup
+failures. They stop proof construction and cannot be caught with
+`REJECT-TRANSACTION`. A diagnostic report should include the stable
+code, source span, declaration name, canonical `PIC` shape, canonical
+`USAGE`, semantic domain, expected width or range, supplied width or
+kind, and whether the payload is redacted. It should not print private
+witness data unless a future local-only debug mode explicitly opts in.
+
 Review lock-in for implementers:
 
 - The `PERSISTENT-HASH` decision is a grammar decision: it is a

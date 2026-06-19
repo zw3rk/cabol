@@ -9,7 +9,8 @@
 > SET-source plus map key/value-source reads from materialized local
 > OCCURS tables, fixed-byte INSPECT TALLYING/REPLACING assignments, and
 > materialized OCCURS INSPECT TALLYING; target/property docs now pin canonical
-> hash, disclosure, byte-vector/scalar, and size-error spellings;
+> hash, disclosure, byte-vector/scalar, size-error spellings, and
+> failure-phase reporting;
 > Compact toolchain success now requires generated ZKIR/key files and
 > records generated artifact file lists in the manifest; target/property
 > docs now also pin explicit `RETURNING` witness fetches and local
@@ -478,6 +479,10 @@ on-chain verifier rejections; an overwide `PIC X(64)` entry-point
 argument must fail before proof construction with the supplied value
 validated as-is, not enter contract logic as a truncated value or a
 contract-level `REJECT-TRANSACTION`.
+The target and property docs now use explicit failure phases
+(`compile`, `input-adapter`, `proof-setup`, `contract-reject`, and
+`verifier-reject`) so COBOL-style local reports can stay verbose without
+misclassifying local adapter/proof failures as transaction rejections.
 `FUNCTION PERSISTENT-HASH(...)` is an ordinary COBOL-85-style
 intrinsic expression in contracts and property expectations; the
 string-named `CALL "PERSISTENT-HASH"` sketch form remains a negative

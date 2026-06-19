@@ -1349,6 +1349,26 @@ Properties must not express this as contract logic. A value rejected by
 the input adapter has not reached `PROCEDURE DIVISION`, so
 `REJECT-TRANSACTION` and `EXPECT REJECTS` are the wrong abstraction.
 
+Property expectations therefore use the same phase vocabulary as the
+compiler artifacts:
+
+| Property expectation | Failure phase | What the generator must preserve |
+| --- | --- | --- |
+| compile diagnostic | `compile` | the invalid source spelling, such as `CALL "PERSISTENT-HASH"` |
+| `EXPECT INPUT-ERROR` | `input-adapter` or `proof-setup` | the original overwide or wrong-kind scenario value |
+| `EXPECT REJECTS CODE "..."` | `contract-reject` | the CABOL path that reaches `REJECT-TRANSACTION CODE ...` |
+| verifier/reference mismatch | `verifier-reject` or reference-tool mismatch | generated public artifacts and source-map metadata |
+
+The shrinker must shrink inside the same row of that table. It may
+reduce a 100-byte `PIC X(64)` argument to 65 bytes, but not to the
+accepted 64-byte prefix. It may simplify an invalid hash-call fixture,
+but the minimized source must still contain the invalid `CALL
+"PERSISTENT-HASH"` spelling when that is the diagnostic under test. It
+may reduce a byte-vector payload, but it must keep the declaration in
+the byte domain (`OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS
+OCTET-VECTOR`) instead of printing it as `PIC 9(78) USAGE IS
+COMPUTATIONAL-X`.
+
 Example diagnostic:
 
 ```text
