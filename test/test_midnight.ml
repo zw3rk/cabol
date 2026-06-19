@@ -306,7 +306,13 @@ if [ "$1" != "compile" ]; then
 fi
 out="$3"
 mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
-printf '{}\n' > "$out/compiler/contract-info.json"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["post_message", "clear_message"],
+  "witnesses": ["get_local_witness"],
+  "ledger": ["board_status", "current_message", "author_public_key"]
+}
+JSON
 printf 'export {}\n' > "$out/contract/index.js"
 printf 'export {}\n' > "$out/contract/index.d.ts"
 printf '{}\n' > "$out/contract/index.js.map"
@@ -382,7 +388,13 @@ if [ "$1" != "compile" ]; then
 fi
 out="$3"
 mkdir -p "$out/compiler" "$out/contract"
-printf '{}\n' > "$out/compiler/contract-info.json"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["commit"],
+  "witnesses": [],
+  "ledger": []
+}
+JSON
 printf 'export {}\n' > "$out/contract/index.js"
 printf 'export {}\n' > "$out/contract/index.d.ts"
 printf '{}\n' > "$out/contract/index.js.map"
@@ -554,7 +566,13 @@ if [ "$1" != "compile" ]; then
 fi
 out="$3"
 mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
-printf '{}\n' > "$out/compiler/contract-info.json"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["post_message", "clear_message"],
+  "witnesses": ["get_local_witness"],
+  "ledger": ["board_status", "current_message", "author_public_key"]
+}
+JSON
 printf 'export {}\n' > "$out/contract/index.js"
 printf 'export {}\n' > "$out/contract/index.d.ts"
 printf '{}\n' > "$out/contract/index.js.map"
@@ -587,6 +605,62 @@ exit 0
     "zkir/clear_message.bzkir" manifest;
   assert_contains "manifest explains missing clear text circuit artifact"
     "zkir/clear_message.zkir" manifest
+
+let test_midnight_compact_toolchain_requires_contract_info_metadata _ =
+  let program = parse_bulletin_board () in
+  let root =
+    Filename.concat (Filename.get_temp_dir_name ())
+      ("cabol_midnight_toolchain_bad_metadata_"
+      ^ string_of_int (Random.bits ()))
+  in
+  let tool = Filename.concat root "fake-compact" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:(Filename.concat root "bootstrap") program
+  |> ignore;
+  write_executable tool
+    {|
+#!/bin/sh
+if [ "$1" != "compile" ]; then
+  exit 17
+fi
+out="$3"
+mkdir -p "$out/compiler" "$out/contract" "$out/keys" "$out/zkir"
+cat > "$out/compiler/contract-info.json" <<'JSON'
+{
+  "circuits": ["post_message"],
+  "witnesses": ["get_local_witness"],
+  "ledger": ["board_status", "current_message", "author_public_key"]
+}
+JSON
+printf 'export {}\n' > "$out/contract/index.js"
+printf 'export {}\n' > "$out/contract/index.d.ts"
+printf '{}\n' > "$out/contract/index.js.map"
+printf 'fake-zkir\n' > "$out/zkir/post_message.zkir"
+printf 'fake-zkir\n' > "$out/zkir/post_message.bzkir"
+printf 'fake-zkir\n' > "$out/zkir/clear_message.zkir"
+printf 'fake-zkir\n' > "$out/zkir/clear_message.bzkir"
+printf 'fake-key\n' > "$out/keys/post_message.prover"
+printf 'fake-key\n' > "$out/keys/post_message.verifier"
+printf 'fake-key\n' > "$out/keys/clear_message.prover"
+printf 'fake-key\n' > "$out/keys/clear_message.verifier"
+exit 0
+|};
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:true
+      ~compact_tool:tool ~output_dir:out_dir program
+  in
+  assert_bool
+    "configured Compact toolchain should fail when contract-info is stale"
+    (Cabol_midnight.Backend.has_errors result);
+  assert_has_diagnostic "MIDNIGHT-TOOLCHAIN-FAILED" result.diagnostics;
+  let manifest =
+    read_file (Filename.concat out_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records failed metadata verification"
+    {|"status": "failed"|} manifest;
+  assert_contains "manifest explains missing circuit metadata"
+    "compiler/contract-info.json:clear_message" manifest
 
 let test_midnight_compact_toolchain_success_without_artifacts_is_error _ =
   let program = parse_bulletin_board () in
@@ -12018,6 +12092,8 @@ let suite =
          >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"
          >:: test_midnight_compact_toolchain_requires_zkir_circuit_artifact;
+         "compact toolchain requires contract-info metadata"
+         >:: test_midnight_compact_toolchain_requires_contract_info_metadata;
          "compact toolchain success without artifacts is error"
          >:: test_midnight_compact_toolchain_success_without_artifacts_is_error;
          "missing disclosure is diagnostic"

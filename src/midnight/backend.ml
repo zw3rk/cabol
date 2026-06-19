@@ -150,6 +150,76 @@ let missing_required_generated_artifacts ~proof_circuits artifacts =
              Printf.sprintf "keys/%s.verifier" circuit_name :: !missing);
   List.rev !missing
 
+let normalize_metadata_name name =
+  String.uppercase_ascii name
+  |> String.map (function '-' | '_' -> '_' | ch -> ch)
+
+let rec metadata_tokens_of_json = function
+  | `Assoc fields ->
+      fields
+      |> List.concat_map (fun (key, value) ->
+             normalize_metadata_name key :: metadata_tokens_of_json value)
+  | `List values -> List.concat_map metadata_tokens_of_json values
+  | `Tuple values -> List.concat_map metadata_tokens_of_json values
+  | `Variant (tag, value) ->
+      normalize_metadata_name tag
+      :: Option.value
+           (Option.map metadata_tokens_of_json value)
+           ~default:[]
+  | `String value -> [ normalize_metadata_name value ]
+  | `Null | `Bool _ | `Int _ | `Intlit _ | `Float _ | `Floatlit _ -> []
+
+let unique_strings values =
+  let seen = Hashtbl.create 16 in
+  values
+  |> List.filter (fun value ->
+         if Hashtbl.mem seen value then false
+         else (
+           Hashtbl.add seen value ();
+           true))
+
+let contract_info_expected_names (ir : Midnight_ir.t) =
+  let circuits =
+    ir.circuits
+    |> List.map (fun (circuit : Midnight_ir.circuit) -> circuit.compact_name)
+  in
+  let ledger =
+    ir.declarations
+    |> List.filter_map (fun (decl : Midnight_ir.declaration) ->
+           if decl.storage = Midnight_ir.Ledger then Some decl.compact_name
+           else None)
+  in
+  let rec witness_calls_of_statement = function
+    | Midnight_ir.HostCall { compact_target; _ } -> [ compact_target ]
+    | Midnight_ir.If { then_body; else_body; _ } ->
+        List.concat_map witness_calls_of_statement then_body
+        @ List.concat_map witness_calls_of_statement else_body
+    | Midnight_ir.Assign _ | Midnight_ir.MapInsert _ | Midnight_ir.Reject _
+    | Midnight_ir.Display _ | Midnight_ir.Return _ | Midnight_ir.ExitCircuit _ ->
+        []
+  in
+  let witnesses =
+    ir.circuits
+    |> List.concat_map (fun (circuit : Midnight_ir.circuit) ->
+           List.concat_map witness_calls_of_statement circuit.body)
+  in
+  unique_strings (circuits @ witnesses @ ledger)
+
+let contract_info_metadata_mismatches ~output_dir ~expected_names artifacts =
+  if not (has_artifact artifacts.compiler_files "compiler/contract-info.json")
+  then []
+  else
+    let path = Filename.concat output_dir "compiler/contract-info.json" in
+    try
+      let json = Yojson.Safe.from_file path in
+      let tokens = metadata_tokens_of_json json in
+      expected_names
+      |> List.filter_map (fun name ->
+             let normalized = normalize_metadata_name name in
+             if List.exists (String.equal normalized) tokens then None
+             else Some (Printf.sprintf "compiler/contract-info.json:%s" name))
+    with _ -> [ "compiler/contract-info.json(valid-json)" ]
+
 let identifiers_in_compact compact =
   let len = String.length compact in
   let is_ident_start = function
@@ -406,17 +476,22 @@ let toolchain_failure_diagnostic message =
     message
 
 let successful_toolchain_report ~tool ~command ~output_dir ~exit_code
-    ~proof_circuits ~success_message ~success_diagnostic =
+    ~proof_circuits ~contract_info_names ~success_message ~success_diagnostic =
   let artifacts = generated_artifacts output_dir in
   let generated = generated_artifacts_to_yojson artifacts in
-  match missing_required_generated_artifacts ~proof_circuits artifacts with
+  let missing =
+    missing_required_generated_artifacts ~proof_circuits artifacts
+    @ contract_info_metadata_mismatches ~output_dir
+        ~expected_names:contract_info_names artifacts
+  in
+  match missing with
   | [] ->
       toolchain_report ~status:"success" ~tool ~command ~exit_code ~generated
         success_message ~diagnostic:(success_diagnostic success_message)
   | missing ->
       let message =
         Printf.sprintf
-          "%s exited with code 0 but did not produce required Midnight artifacts in %s."
+          "%s exited with code 0 but did not produce required Midnight artifacts or metadata entries in %s."
           tool (String.concat " and " missing)
       in
       toolchain_report ~status:"failed" ~tool ~command ~exit_code ~generated
@@ -432,7 +507,8 @@ let compact_success_message ~tool_name ~requires_proof_artifacts =
       "Generated Compact-managed contract artifacts with %s; no ZKIR/key artifacts were required because no exported circuit touches ledger state."
       tool_name
 
-let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits =
+let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits
+    ~contract_info_names =
   let cmd =
     Printf.sprintf "%s compile %s %s" (Filename.quote exe)
       (Filename.quote compact_file) (Filename.quote output_dir)
@@ -445,7 +521,8 @@ let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits =
         ~requires_proof_artifacts
     in
     successful_toolchain_report ~tool:"compact" ~command:cmd ~output_dir
-      ~exit_code:rc ~proof_circuits ~success_message:message
+      ~exit_code:rc ~proof_circuits ~contract_info_names
+      ~success_message:message
       ~success_diagnostic:compact_success_diagnostic
   else
     let message = Printf.sprintf "compact compile failed with exit code %d." rc in
@@ -456,7 +533,8 @@ let run_compact_command ~exe ~compact_file ~output_dir ~proof_circuits =
       ~exit_code:rc ~generated message
       ~diagnostic:(toolchain_failure_diagnostic message)
 
-let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits =
+let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits
+    ~contract_info_names =
   let cmd =
     Printf.sprintf "%s %s %s" (Filename.quote exe)
       (Filename.quote compact_file) (Filename.quote output_dir)
@@ -468,7 +546,8 @@ let run_compactc_command ~exe ~compact_file ~output_dir ~proof_circuits =
       compact_success_message ~tool_name:"compactc" ~requires_proof_artifacts
     in
     successful_toolchain_report ~tool:"compactc" ~command:cmd ~output_dir
-      ~exit_code:rc ~proof_circuits ~success_message:message
+      ~exit_code:rc ~proof_circuits ~contract_info_names
+      ~success_message:message
       ~success_diagnostic:compactc_success_diagnostic
   else
     let message = Printf.sprintf "compactc failed with exit code %d." rc in
@@ -497,7 +576,7 @@ let selected_toolchain_command ~compact_tool ~compactc_tool =
                   else None)))
 
 let run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
-    ~proof_circuits =
+    ~proof_circuits ~contract_info_names =
   if env_is_set "CABOL_MIDNIGHT_SKIP_COMPACT" then
     let message =
       "Skipped Compact toolchain because CABOL_MIDNIGHT_SKIP_COMPACT is set."
@@ -510,10 +589,10 @@ let run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
     match selected_toolchain_command ~compact_tool ~compactc_tool with
     | Some (`Compact exe) ->
         run_compact_command ~exe ~compact_file ~output_dir
-          ~proof_circuits
+          ~proof_circuits ~contract_info_names
     | Some (`Compactc exe) ->
         run_compactc_command ~exe ~compact_file ~output_dir
-          ~proof_circuits
+          ~proof_circuits ~contract_info_names
     | None ->
         let message =
           "Compact toolchain not found on PATH; emitted Midnight IR and Compact source only."
@@ -637,11 +716,12 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson ir));
   write_file compact_file compact_source;
   let proof_circuits = proof_circuits ir in
+  let contract_info_names = contract_info_expected_names ir in
   let toolchain =
     if not invoke_toolchain then not_requested_report
     else if diagnostics_have_errors ir.diagnostics then skipped_for_ir_errors_report
     else run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
-        ~proof_circuits
+        ~proof_circuits ~contract_info_names
   in
   let diagnostics =
     ir.diagnostics

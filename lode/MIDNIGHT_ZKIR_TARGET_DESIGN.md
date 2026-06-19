@@ -1315,6 +1315,15 @@ must verify that the toolchain produced the managed compiler metadata
 file `compiler/contract-info.json` and the managed contract/API files
 `contract/index.js`, `contract/index.d.ts`, and
 `contract/index.js.map` for every successful Compact-backed compile.
+CABOL then parses `compiler/contract-info.json` and checks that the
+metadata corresponds to the lowered CABOL ABI. The check is deliberately
+schema-tolerant: it collects object keys and string values from the JSON
+metadata, normalizes identifier spelling, and requires every exported
+circuit name, observed witness callback name, and public ledger field
+name from the Midnight IR to appear. This prevents a wrapper or stale
+build directory from satisfying CABOL with `{}` or metadata for a
+different contract while still allowing the official Compact
+`contract-info.json` schema to evolve.
 CABOL must also decide whether each exported circuit touches public
 ledger state. The manifest records those Compact circuit names in
 `proofCircuits`. If this list is non-empty,
