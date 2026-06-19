@@ -39,7 +39,10 @@ interpretation, semantic domain)` triple through generation and
 diagnostics, and reject overwide fixed-width inputs with local ZK
 circuit generation diagnostics before proof construction
 instead of preserving classic COBOL truncation or reporting those
-adapter failures as on-chain rejections. `PLUTUS-UPLC-V3` is not a
+adapter failures as on-chain rejections; property examples use
+phase-qualified local assertions such as:
+`EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`.
+`PLUTUS-UPLC-V3` is not a
 target alias: UPLC already names the Plutus core artifact, while
 `CARDANO-UPLC-V3` names the host ledger semantics. Mentions of the old
 hash-call, reversed

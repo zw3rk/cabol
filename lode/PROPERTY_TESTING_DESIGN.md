@@ -77,7 +77,10 @@ property-only dialect. In particular:
 - overwide entry-point and witness values remain local ZK circuit
   generation failures such as `MIDNIGHT-SIZE-001`, specifically
   `input-adapter` for entry arguments and `proof-setup` for witness
-  values, never shrinker truncations and never `EXPECT REJECTS` cases.
+  values. Property assertions for these cases carry the phase explicitly,
+  for example:
+  `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`.
+  They are never shrinker truncations and never `EXPECT REJECTS` cases.
 
 The reviewed Midnight forms are therefore part of the generator model,
 not late pretty-printer choices. Generators must carry whether a value is
@@ -118,7 +121,7 @@ The property framework therefore inherits the Midnight syntax lock:
 | byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | mapping the value to `PIC 9(78) USAGE IS COMPUTATIONAL-X` is a generator bug unless the test is explicitly invalid |
 | field scalar | `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X` | combining it with `OCTET-VECTOR LENGTH N` expects a type diagnostic until explicit bytes-to-field conversion exists |
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` expects a syntax/target diagnostic |
-| overwide boundary value | positive profiles generate values that satisfy the declared boundary width | preserve the original overwide adapter/witness value and expect `EXPECT INPUT-ERROR`, normally `MIDNIGHT-SIZE-001` |
+| overwide boundary value | positive profiles generate values that satisfy the declared boundary width | preserve the original overwide adapter/witness value and expect `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"` or `PHASE "proof-setup"` as appropriate |
 
 This is also the replay contract for minimized failures. A property
 counterexample must not be "simplified" by crossing one of these
@@ -138,7 +141,7 @@ byte hash preimage  -> OCTET-VECTOR LENGTH 32
 field scalar        -> ZK-FIELD-ELEMENT
 pure hash result    -> FUNCTION PERSISTENT-HASH(...)
 ledger disclosure   -> MOVE source TO target WITH DISCLOSURE
-boundary size error -> EXPECT INPUT-ERROR, not EXPECT REJECTS
+boundary size error -> EXPECT INPUT-ERROR ... PHASE ..., not EXPECT REJECTS
 ```
 
 The following are not alternate pretty-printer choices. They are either
@@ -178,8 +181,8 @@ representation choice.
 The third review constraint is failure phase: a value that is too wide
 for an entry-point or witness boundary is not a generated contract state
 that can be rejected by `PROCEDURE DIVISION`. It is invalid scenario
-input, so properties must assert `EXPECT INPUT-ERROR` and shrink only to
-the shortest still-invalid boundary value.
+input, so properties must assert phase-qualified `EXPECT INPUT-ERROR` and
+shrink only to the shortest still-invalid boundary value.
 
 The property runner should treat the reviewed syntax decisions as part
 of the generated semantic model, not as final pretty-printer choices.
@@ -192,7 +195,7 @@ prints CABOL:
 | byte-vector hash preimage | `GENERATE SK AS OCTET-VECTOR LENGTH 32` | a replay that prints the same value as `PIC 9(78) USAGE IS COMPUTATIONAL-X` is a generator/shrinker bug |
 | scalar-field value | `GENERATE F AS ZK-FIELD-ELEMENT` | mixing `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` expects a type diagnostic |
 | ledger disclosure behavior | contract body uses `MOVE source TO target WITH DISCLOSURE` or `DISCLOSE source TO target` | `DISCLOSE target FROM source` only when preserving the rejected syntax case |
-| overwide boundary input | positive profile does not generate it | `RUN ENTRY-POINT ... USING` preserves the original overwide value and expects `EXPECT INPUT-ERROR`, not `EXPECT REJECTS` |
+| overwide boundary input | positive profile does not generate it | `RUN ENTRY-POINT ... USING` preserves the original overwide value and expects `EXPECT INPUT-ERROR ... PHASE "input-adapter"`, not `EXPECT REJECTS` |
 
 In particular, the 100-byte message for a `PIC X(64)` entry argument is
 a scenario input to the local adapter. It must not be printed as a
@@ -239,9 +242,9 @@ such as `PIC X(100)` may be intentionally fed to an entry point whose
 linkage field is `PIC X(64)` only in an input-negative property; that is
 a scenario-shape test, not a valid `MOVE` inside the contract. The
 harness must pass the original 100-byte payload to the entry-point
-adapter and expect `EXPECT INPUT-ERROR`, not truncate it, not synthesize
-`MOVE ... TO PASSING-MESSAGE`, and not reinterpret the failure as
-`EXPECT REJECTS`.
+adapter and expect phase-qualified `EXPECT INPUT-ERROR`, not truncate it,
+not synthesize `MOVE ... TO PASSING-MESSAGE`, and not reinterpret the
+failure as `EXPECT REJECTS`.
 
 Review conformance invariants:
 
@@ -266,7 +269,7 @@ documentation:
 | deterministic hashes stay intrinsic expressions | a generator or shrinker rewrites `FUNCTION PERSISTENT-HASH(...)` into `CALL "PERSISTENT-HASH"` or requires witness callback plumbing for a pure hash |
 | byte vectors and field scalars stay separate | a generated `OCTET-VECTOR LENGTH N` value is replayed or shrunk as `PIC 9(78) USAGE IS COMPUTATIONAL-X` without an explicit bytes-to-field conversion |
 | disclosure preserves source-before-target order | a rejected `DISCLOSE target FROM source` fixture is repaired by swapping operands instead of preserving the expected syntax/target diagnostic |
-| overwide boundary values stay overwide | a 100-byte `PIC X(64)` scenario input is truncated to 64 bytes, turned into a successful `MOVE`, or reported as `EXPECT REJECTS` instead of `EXPECT INPUT-ERROR` |
+| overwide boundary values stay overwide | a 100-byte `PIC X(64)` scenario input is truncated to 64 bytes, turned into a successful `MOVE`, or reported as `EXPECT REJECTS` instead of phase-qualified `EXPECT INPUT-ERROR` |
 
 Initial regression properties should name these decisions directly:
 
@@ -275,7 +278,7 @@ Initial regression properties should name these decisions directly:
 | `prop_midnight_hash_is_intrinsic_expression` | positive generated sources print `FUNCTION PERSISTENT-HASH(...)`; invalid-profile `CALL "PERSISTENT-HASH" ... RETURNING ...` sources keep that spelling through shrinking and expect the intrinsic diagnostic |
 | `prop_midnight_octet_vector_stays_byte_domain` | `OCTET-VECTOR LENGTH N` replays as byte-vector storage, desugars to `PIC X(N) USAGE IS OCTET-VECTOR`, and never shrinks or pretty-prints as `PIC 9(78) USAGE IS COMPUTATIONAL-X` |
 | `prop_midnight_disclosure_direction_is_not_repaired` | `MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target` normalize to the same disclosure move, while `DISCLOSE target FROM source` stays an invalid-profile fixture instead of being operand-swapped |
-| `prop_midnight_overwide_inputs_are_input_errors` | a scenario value wider than its declared boundary field shrinks only to the shortest still-overwide value and expects `EXPECT INPUT-ERROR`, normally `MIDNIGHT-SIZE-001`, never `EXPECT REJECTS` |
+| `prop_midnight_overwide_inputs_are_input_errors` | a scenario value wider than its declared boundary field shrinks only to the shortest still-overwide value and expects `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`, never `EXPECT REJECTS` |
 
 Property generators should classify the review cases before printing
 source. The classification controls both the generated syntax and the
@@ -288,7 +291,7 @@ expected failure phase:
 | byte-vector secret, digest, public key, or message fragment | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | `OCTET-ECTOR LENGTH N` expects a parser diagnostic; `PIC 9(N) USAGE IS OCTET-VECTOR` or missing-PIC `USAGE IS OCTET-VECTOR` expects `MIDNIGHT-TYPE-005`; mapping byte vectors to `PIC 9(78)` is a generator bug unless the test is explicitly invalid |
 | field scalar | `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` expects a type diagnostic until explicit bytes-to-field conversion exists |
 | disclosure write | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | `DISCLOSE target FROM source` expects a syntax or target diagnostic, not operand swapping |
-| overwide `PIC X(64)` boundary value | do not generate in a positive profile | `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` or the exact local input/proof setup diagnostic; never `EXPECT REJECTS` |
+| overwide `PIC X(64)` boundary value | do not generate in a positive profile | `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"` for entry arguments, or the exact local proof-setup diagnostic with `PHASE "proof-setup"`; never `EXPECT REJECTS` |
 
 Direct-ZKIR artifact replay has one additional preservation rule:
 unsupported generic Compact-style calls must remain structured
@@ -339,7 +342,7 @@ case to replay the same language decision that was generated:
   length checks, scalar-field range checks, ordinary fixed-width byte
   checks, or deterministic intrinsic evaluation;
 - failure phase, so local `input-adapter` / `proof-setup` errors remain
-  `EXPECT INPUT-ERROR` cases and contract decisions remain
+  phase-qualified `EXPECT INPUT-ERROR` cases and contract decisions remain
   `EXPECT REJECTS` cases;
 - original scenario values, especially overwide entry-point arguments
   and witness returns. Replays should pass the value that reached the
@@ -1034,8 +1037,11 @@ Design rules:
 - generators must be typed;
 - `EXPECT REJECTS CODE "..."` matches structured reject codes, not
   free-form reason strings;
-- `EXPECT INPUT-ERROR CODE "..."` matches local scenario, witness, or
-  circuit-input generation diagnostics before contract execution;
+- `EXPECT INPUT-ERROR CODE "..." PHASE "..."` matches local scenario,
+  witness, or circuit-input generation diagnostics before contract
+  execution. The phase is required for local input errors so adapter
+  failures, proof-setup failures, contract rejections, and verifier
+  failures cannot collapse into one generic "rejected" result;
 - `FUNCTION` calls in `EXPECT` clauses must be deterministic and
   side-effect free.
 
@@ -1059,7 +1065,8 @@ Illustrative Midnight property shape:
            INITIAL LEDGER BOARD-STATUS FROM VALUE 0.
            WITNESS SECRET-KEY FROM SK.
            RUN ENTRY-POINT POST-MESSAGE USING MSG.
-           EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001".
+           EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"
+               PHASE "input-adapter".
        END-PROPERTY.
 ```
 
@@ -1082,8 +1089,9 @@ language does. `FUNCTION PERSISTENT-HASH(...)` is an ordinary
 COBOL-85-style expression in both executable code and `EXPECT` clauses.
 `CALL "PERSISTENT-HASH"` and `DISCLOSE target FROM source` belong only
 in invalid-profile fixtures. Overwide inputs should shrink to the
-smallest still-overwide value and remain `EXPECT INPUT-ERROR` cases, not
-be truncated into successful inputs or rewritten as `EXPECT REJECTS`.
+smallest still-overwide value and remain phase-qualified
+`EXPECT INPUT-ERROR` cases, not be truncated into successful inputs or
+rewritten as `EXPECT REJECTS`.
 
 ## Intrinsics and Calls
 
@@ -1420,8 +1428,8 @@ For generated properties:
   DISCLOSURE`, is modeled as a checked assignment, not a truncating
   COBOL move.
 - a property that expects an overwide boundary value to fail must use
-  `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` or the relevant local
-  diagnostic, not `EXPECT REJECTS`.
+  `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"` or
+  the relevant local diagnostic and phase, not `EXPECT REJECTS`.
 
 Properties must not express this as contract logic. A value rejected by
 the input adapter has not reached `PROCEDURE DIVISION`, so
@@ -1433,7 +1441,7 @@ compiler artifacts:
 | Property expectation | Failure phase | What the generator must preserve |
 | --- | --- | --- |
 | compile diagnostic | `compile` | the invalid source spelling, such as `CALL "PERSISTENT-HASH"` |
-| `EXPECT INPUT-ERROR` | `input-adapter` or `proof-setup` | the original overwide or wrong-kind scenario value |
+| `EXPECT INPUT-ERROR CODE "..." PHASE "input-adapter"` or `PHASE "proof-setup"` | local adapter or proof setup | the original overwide or wrong-kind scenario value |
 | `EXPECT REJECTS CODE "..."` | `contract-reject` | the CABOL path that reaches `REJECT-TRANSACTION CODE ...` |
 | verifier/reference mismatch | `verifier-reject` or reference-tool mismatch | generated public artifacts and source-map metadata |
 
@@ -1470,7 +1478,8 @@ failure class.
 That means the oversized-message bulletin-board property should use:
 
 ```cobol
-EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001".
+EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"
+    PHASE "input-adapter".
 ```
 
 It should not use `EXPECT REJECTS`, because the entry-point adapter never
@@ -1504,7 +1513,8 @@ It also demonstrates the resolved review decisions: deterministic hashes
 use `FUNCTION PERSISTENT-HASH(...)`, the secret key is a byte vector
 rather than a field scalar, ledger writes use `MOVE ... WITH
 DISCLOSURE`, and an overwide `PIC X(64)` entry argument is asserted with
-`EXPECT INPUT-ERROR`, not `EXPECT REJECTS`.
+`EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`, not
+`EXPECT REJECTS`.
 
 The property runner must preserve those categories during generation,
 shrinking, and replay. In particular, the overwide-input property below
@@ -1640,7 +1650,8 @@ reported as a transaction rejection.
 
            RUN ENTRY-POINT POST-MESSAGE USING TOO-LONG-MESSAGE.
 
-           EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001".
+           EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"
+               PHASE "input-adapter".
        END-PROPERTY.
 
        PROPERTY CLEAR-REQUIRES-AUTHOR-SECRET.

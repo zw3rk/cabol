@@ -1339,9 +1339,10 @@ reported as an on-chain rejection.
 
 Because the entry-point adapter rejects the input before procedure
 execution starts, contract code cannot handle this case with
-`REJECT-TRANSACTION`; properties should assert
-`EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001"` rather than
-`EXPECT REJECTS`.
+`REJECT-TRANSACTION`; properties should assert the local phase explicitly,
+for example
+`EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`,
+rather than `EXPECT REJECTS`.
 
 The distinction is intentional:
 

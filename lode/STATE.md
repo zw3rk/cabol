@@ -512,8 +512,10 @@ Explicit `PIC ... USAGE IS COMPUTATIONAL-X` /
 property-testing design follows the same split: deterministic hashes are
 ordinary `FUNCTION PERSISTENT-HASH(...)` expressions in contracts and
 expectations, disclosure aliases lower to the same checked assignment,
-and shrinkers must preserve failure phase, for example shrinking a
-100-byte `PIC X(64)` argument only to the shortest still-overwide input.
+local input assertions carry an explicit phase such as
+`EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`, and
+shrinkers must preserve failure phase, for example shrinking a 100-byte
+`PIC X(64)` argument only to the shortest still-overwide input.
 Such overwide values are scenario inputs to the local adapter, not
 successful source-level `MOVE`s that rely on COBOL truncation.
 The clarified design rule is that the compiler, property generator,
