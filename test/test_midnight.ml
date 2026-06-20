@@ -2984,6 +2984,77 @@ END CONTRACT PURE-PAD-DIRECT-PLAN.
   assert_contains "direct draft records pad literal width"
     {|"literalWidth": 2|} direct_draft
 
+let test_midnight_direct_plan_types_hash_string_literals _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let source_value =
+    decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 32)
+  in
+  let digest = decl M.Working "DIGEST" "digest" (bytes 32) in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-HASH-LITERAL-PLAN";
+      compact_name = "direct_hash_literal_plan";
+      declarations = [ source_value; digest ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "HASH-LITERAL";
+            compact_name = "hash_literal";
+            public_args = [ source_value ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                assign "digest"
+                  "persistentHash<[Bytes<6>, Bytes<32>]>([\"domain\", source_value])";
+                M.Return { value = expr "digest"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "hash literal plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "hash_literal" ]|} direct_plan;
+  assert_contains "hash literal plan marks circuit emitter-ready"
+    {|"emitterReadyCircuits": [ "hash_literal" ]|} direct_plan;
+  assert_contains "hash literal plan has no blocked circuits"
+    {|"emitterBlockedCircuits": []|} direct_plan;
+  assert_contains "hash literal plan supports expressions"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_contains "hash literal plan records structured hash"
+    {|"kind": "persistent-hash"|} direct_plan;
+  assert_contains "hash literal plan records hash type arguments"
+    {|"typeArguments": [ "Bytes<6>", "Bytes<32>" ]|} direct_plan;
+  assert_contains "hash literal plan records exact bytes literal"
+    {|"kind": "bytes-literal"|} direct_plan;
+  assert_contains "hash literal plan records literal payload"
+    {|"value": "domain"|} direct_plan;
+  assert_contains "hash literal plan records literal byte width"
+    {|"type": "Bytes<6>"|} direct_plan;
+  assert_not_contains "hash literal plan does not reject hash argument type"
+    "unsupported-persistent-hash-argument-type" direct_plan
+
 let test_midnight_direct_plan_blocks_malformed_core_intrinsics _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -19246,6 +19317,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_binary_nodes;
          "direct zkir plan structures pad byte literals"
          >:: test_midnight_direct_plan_structures_pad_byte_literals;
+         "direct zkir plan types hash string literals"
+         >:: test_midnight_direct_plan_types_hash_string_literals;
          "direct zkir plan blocks malformed core intrinsics"
          >:: test_midnight_direct_plan_blocks_malformed_core_intrinsics;
          "direct zkir plan structures bytes concat"

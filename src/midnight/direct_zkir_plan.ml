@@ -192,6 +192,51 @@ let split_pad_args text =
   in
   loop 0 false false
 
+let is_digit ch = ch >= '0' && ch <= '9'
+
+let compact_string_literal_payload compact =
+  let compact = String.trim compact in
+  let len = String.length compact in
+  if len < 2 || compact.[0] <> '"' || compact.[len - 1] <> '"' then None
+  else
+    let payload = Buffer.create (len - 2) in
+    let add ch =
+      Buffer.add_char payload ch;
+      true
+    in
+    let rec loop idx =
+      if idx >= len - 1 then Some (Buffer.contents payload)
+      else
+        match compact.[idx] with
+        | '"' -> None
+        | '\\' ->
+            if idx + 1 >= len - 1 then None
+            else (
+              match compact.[idx + 1] with
+              | 'n' -> if add '\n' then loop (idx + 2) else None
+              | 't' -> if add '\t' then loop (idx + 2) else None
+              | 'r' -> if add '\r' then loop (idx + 2) else None
+              | 'b' -> if add '\b' then loop (idx + 2) else None
+              | '\\' -> if add '\\' then loop (idx + 2) else None
+              | '"' -> if add '"' then loop (idx + 2) else None
+              | '\'' -> if add '\'' then loop (idx + 2) else None
+              | d
+                when is_digit d && idx + 3 < len - 1
+                     && is_digit compact.[idx + 2]
+                     && is_digit compact.[idx + 3] -> (
+                  let code =
+                    int_of_string
+                      (String.sub compact (idx + 1) 3)
+                  in
+                  match Char.chr code with
+                  | ch -> if add ch then loop (idx + 4) else None
+                  | exception Invalid_argument _ -> None)
+              | _ -> None)
+        | ch ->
+            if add ch then loop (idx + 1) else None
+    in
+    loop 1
+
 let parse_pad_bytes compact =
   let compact = String.trim compact in
   let prefix = "pad(" in
@@ -216,7 +261,7 @@ let parse_pad_bytes compact =
                 payload_len >= 2
                 && payload.[0] = '"'
                 && payload.[payload_len - 1] = '"'
-              then String.sub payload 1 (payload_len - 2)
+              then Option.value (compact_string_literal_payload payload) ~default:payload
               else payload
             in
             Some (width, payload))
@@ -1060,16 +1105,25 @@ let rec expression_type ir expr =
                                                           (function_call_result_type
                                                              name)
                                                           ~default:"Field"
-                                                    | None
-                                                      when String.length compact > 0
-                                                           && compact.[0] = '"' ->
-                                                        "Bytes<32>"
                                                     | None -> (
                                                         match
-                                                          int_of_string_opt compact
+                                                          compact_string_literal_payload
+                                                            compact
                                                         with
-                                                        | Some _ -> "Uint<64>"
-                                                        | None -> "Field"))))))))))))
+                                                        | Some payload ->
+                                                            Printf.sprintf
+                                                              "Bytes<%d>"
+                                                              (String.length
+                                                                 payload)
+                                                        | None -> (
+                                                            match
+                                                              int_of_string_opt
+                                                                compact
+                                                            with
+                                                            | Some _ ->
+                                                                "Uint<64>"
+                                                            | None -> "Field"))
+                                                    )))))))))))
 
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
@@ -1150,7 +1204,14 @@ let expression_emitter_kind ctx expr =
                                 | compact
                                   when String.length compact > 0
                                        && compact.[0] = '"' ->
-                                    ("bytes-literal", [])
+                                    ( "bytes-literal",
+                                      match
+                                        compact_string_literal_payload compact
+                                      with
+                                      | Some _ -> []
+                                      | None ->
+                                          [ "unsupported-bytes-literal-syntax" ]
+                                    )
                                 | compact -> (
                                     match int_of_string_opt compact with
                                     | Some _ -> ("uint-literal", [])
@@ -1624,13 +1685,19 @@ let rec expression_node_json ctx expr =
                                                   | compact
                                                     when String.length compact > 0
                                                          && compact.[0] = '"' ->
+                                                      let payload =
+                                                        Option.value
+                                                          (compact_string_literal_payload
+                                                             compact)
+                                                          ~default:compact
+                                                      in
                                                       `Assoc
                                                         [
                                                           ( "kind",
                                                             `String
                                                               "bytes-literal"
                                                           );
-                                                          ("value", `String compact);
+                                                          ("value", `String payload);
                                                           ( "type",
                                                             `String
                                                               (expression_type

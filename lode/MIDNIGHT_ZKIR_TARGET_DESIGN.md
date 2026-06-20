@@ -1512,9 +1512,13 @@ argument is a fixed `Bytes<N>`, and each argument expression has exactly
 the matching fixed byte type. Malformed persistent hashes stay structured
 but block with `unsupported-persistent-hash-arity`,
 `unsupported-persistent-hash-type-argument`, or
-`unsupported-persistent-hash-argument-type`. `pad(N, "...")` byte
-literals are direct-ready only when `N >= 0` and the payload length is
-at most `N`; malformed padded literals block with
+`unsupported-persistent-hash-argument-type`. Quoted Compact byte
+literals used as hash arguments are typed by decoded payload width:
+`"domain"` is `Bytes<6>`, not an assumed `Bytes<32>`, so the direct
+plan can validate `persistentHash<[Bytes<6>, Bytes<32>]>(["domain",
+source_value])` without falling back to the Compact expression string.
+`pad(N, "...")` byte literals are direct-ready only when `N >= 0` and
+the payload length is at most `N`; malformed padded literals block with
 `unsupported-pad-bytes-width` or
 `unsupported-pad-bytes-payload-width`.
 `Bytes[...]` concatenations are direct-handoff ready only when every

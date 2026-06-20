@@ -22,6 +22,9 @@
 > preview now dispatches `cabol.compileToUplc` only for
 > `CARDANO-UPLC-V3` and `cabol.compileToMidnight` for in-memory
 > Midnight Compact/IR output;
+> direct-ZKIR expression plans now infer exact `Bytes<N>` widths for
+> quoted Compact byte literals such as `"domain"` and use that width
+> when checking `persistentHash<[Bytes<N>, ...]>` arguments;
 > Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
@@ -110,6 +113,9 @@ instead of aggregating every output at that script again. The focused
 Nix CTF obligations gate builds `CabolBlaster.Spec` and
 `CabolBlaster.Obligations`; a focused `CabolBlaster.Prepared` run still
 times out after 300 seconds, so CTF-06 is not yet marked strict `Valid`.
+Discarded single-destination `COMPUTE` temporaries now fuse into
+immediate reject guards, including the CTF-06 minimum-tip guard, but the
+generated Blaster source profile and `Prepared` timeout are unchanged.
 
 2026-06-20 — CTF-07 multisig-treasury-v2 validation-token escape now
 declares the bounded exploit shape in its context metadata: two inputs,
@@ -982,7 +988,11 @@ arbitrary function calls remain blocked with `unsupported-function-call`.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has
-exactly the matching fixed byte type; malformed hashes block with
+exactly the matching fixed byte type. Quoted Compact byte literals are
+typed by decoded payload width, so `"domain"` is `Bytes<6>` rather than
+an assumed `Bytes<32>` and can satisfy a
+`persistentHash<[Bytes<6>, Bytes<32>]>` argument check. Malformed hashes
+block with
 `unsupported-persistent-hash-arity`,
 `unsupported-persistent-hash-type-argument`, or
 `unsupported-persistent-hash-argument-type`. Fixed-width
