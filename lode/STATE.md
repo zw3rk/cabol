@@ -26,7 +26,7 @@
 > quoted Compact byte literals such as `"domain"`, use that width when
 > checking `persistentHash<[Bytes<N>, ...]>` arguments, and preserve the
 > literal value/type through draft, wire, encoder, raw-preview,
-> raw-encoder, and raw-text candidate artifacts;
+> raw-encoder, raw-text candidate, and direct raw-artifact artifacts;
 > Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
@@ -997,7 +997,8 @@ an assumed `Bytes<32>` and can satisfy a
 literal value and exact expression type are preserved through
 `draft.expr.bytes-literal`, `wire.expr.bytes-literal`,
 `encode.expr.bytes-literal`, preview payload summaries, and raw-text
-candidate rows. Malformed hashes
+candidate rows, then copied into the final experimental direct
+raw-artifact rows and map sidecars with payload digest checks. Malformed hashes
 block with
 `unsupported-persistent-hash-arity`,
 `unsupported-persistent-hash-type-argument`, or

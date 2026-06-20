@@ -1519,8 +1519,10 @@ plan can validate `persistentHash<[Bytes<6>, Bytes<32>]>(["domain",
 source_value])` without falling back to the Compact expression string.
 The decoded literal payload and exact expression type must survive the
 draft, wire-program, encoder-input, raw-preview, raw-encoder, and
-raw-text candidate handoff stages as `bytes-literal` rows; later raw
-emitters should not rediscover that width from Compact text.
+raw-text candidate handoff stages as `bytes-literal` rows, then remain
+present in the final direct raw-artifact row and map sidecar with
+payload digest checks; later raw emitters should not rediscover that
+width from Compact text.
 `pad(N, "...")` byte literals are direct-ready only when `N >= 0` and
 the payload length is at most `N`; malformed padded literals block with
 `unsupported-pad-bytes-width` or

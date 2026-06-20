@@ -3112,7 +3112,26 @@ let test_midnight_direct_plan_types_hash_string_literals _ =
     {|literal \"domain\" -> wire-0004|} direct_raw_text;
   assert_contains "hash literal raw text keeps hash summary"
     {|persistent-hash<Bytes<6>, Bytes<32>>(wire-0004, wire-0005) -> wire-0003|}
-    direct_raw_text
+    direct_raw_text;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "hash literal raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "hash literal raw artifact keeps bytes literal opcode"
+    {|encode.expr.bytes-literal|} direct_raw_artifact;
+  assert_contains "hash literal raw artifact keeps literal payload"
+    {|"literalValue": "domain"|} direct_raw_artifact;
+  assert_contains "hash literal raw artifact keeps exact expression type"
+    {|"expressionType": "Bytes<6>"|} direct_raw_artifact;
+  assert_contains "hash literal raw artifact keeps literal summary"
+    {|literal \"domain\" -> wire-0004|} direct_raw_artifact;
+  assert_contains "hash literal raw artifact keeps hash summary"
+    {|persistent-hash<Bytes<6>, Bytes<32>>(wire-0004, wire-0005) -> wire-0003|}
+    direct_raw_artifact;
+  assert_contains "hash literal raw artifact validates payload bodies"
+    {|"directRawArtifactPayloadDigestsMatchPayloads": true|}
+    direct_raw_artifact
 
 let test_midnight_direct_plan_blocks_malformed_core_intrinsics _ =
   let module M = Cabol_midnight.Midnight_ir in
