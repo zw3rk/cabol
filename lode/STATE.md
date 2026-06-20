@@ -193,14 +193,16 @@ the `DISCLOSE source TO target` alias, fixed byte-vector and field
 element sugar kept as distinct type families, `LOW-VALUES` byte
 initialization, local `COMPUTE`, `ADD`,
 `SUBTRACT`, `SET` assignment, and ordinary `EVALUATE` / `WHEN` control
-flow followed by explicit disclosure. Ledger `MAP-OF` declarations now
-lower to Compact `Map<K,V>` types for the conservative BYTESTRING
-(`Bytes<32>`), INTEGER (`Uint<64>`), and DATA (`Field`) mapping, and
-`MAP-NAME(KEY)` source operands lower to `map.lookup(key)` with key
-arity/type diagnostics. Map lookup keys, map insert key/value-source
-operands, and integer read-modify-write key/source operands may read
-materialized local `OCCURS` tables through range-checked finite
-selection, so they do not emit raw Compact array access.
+flow followed by explicit disclosure. Ledger and Linkage `MAP-OF`
+declarations now lower to Compact `Map<K,V>` types for the conservative
+BYTESTRING (`Bytes<32>`), INTEGER (`Uint<64>`), and DATA (`Field`)
+mapping, and `MAP-NAME(KEY)` source operands lower to `map.lookup(key)`
+with key arity/type diagnostics. Linkage maps are read-only public entry
+inputs; ledger maps remain the only source-level mutable map storage.
+Map lookup keys, map insert key/value-source operands, and integer
+read-modify-write key/source operands may read materialized local
+`OCCURS` tables through range-checked finite selection, so they do not
+emit raw Compact array access.
 `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE` now lowers to Compact
 `map.insert(disclose(KEY), disclose(source))` when the key and value
 types match. Explicit integer map arithmetic updates,
@@ -208,9 +210,9 @@ types match. Explicit integer map arithmetic updates,
 `SUBTRACT source FROM MAP-NAME(KEY) WITH DISCLOSURE`, now lower as
 read-modify-write inserts using `map.lookup(KEY)` plus a disclosed
 inserted value. Bare map arithmetic without disclosure and arithmetic
-over non-INTEGER map values remain diagnostics, and non-ledger `MAP-OF`
-declarations are diagnostics until local/default map values and
-map-typed entry-point or witness ABI semantics are specified.
+over non-INTEGER map values remain diagnostics. Working-storage and
+witness `MAP-OF` declarations remain diagnostics until local/default map
+values and private map ABI semantics are specified.
 Exact-width
 `STRING ... DELIMITED BY SIZE ... INTO local-field` lowers fixed byte
 concatenation to Compact `Bytes[...]`, with source widths required to
@@ -559,6 +561,9 @@ and not on-chain verifier rejections; an overwide `PIC X(64)` entry-point
 argument must fail before proof construction with the supplied value
 validated as-is, not enter contract logic as a truncated value or a
 contract-level `REJECT-TRANSACTION`.
+This is a boundary-validation rule, not a `.cabol` runtime mode:
+adapters validate the original supplied payload, and no proof is built
+for a silently truncated prefix.
 The target and property docs now use explicit failure phases
 (`compile`, `input-adapter`, `proof-setup`, `contract-reject`, and
 `verifier-reject`) so COBOL-style local reports can stay verbose without
@@ -909,12 +914,12 @@ deterministic Data-destructuring `CALL "data-constr-*"` assignments with
 `INSPECT REPLACING` local byte assignments, active-guarded
 `REJECT-TRANSACTION`, or `EXIT PERFORM`. Map
 `PERFORM VARYING ... IN`
-still checks the named item before rejecting iteration: non-ledger
-`MAP-OF` declarations report `MIDNIGHT-MAP-003`, non-map names report a
-precise `MIDNIGHT-MAP-004`, and ledger `MAP-OF` iteration reports
-`MIDNIGHT-MAP-004` because the current Compact target has ledger `Map`
-lookup/insert but no CABOL-specified bounded entry materialization
-model. Unknown-width
+still checks the named item before rejecting iteration: working-storage
+and witness `MAP-OF` declarations report `MIDNIGHT-MAP-003`, non-map
+names report a precise `MIDNIGHT-MAP-004`, and ledger/linkage `MAP-OF`
+iteration reports `MIDNIGHT-MAP-004` because the current Compact target
+has explicit-key `Map` lookup plus ledger insert but no CABOL-specified
+bounded entry materialization model. Unknown-width
 `STRING` delimiter scans, bounded-dynamic-loop runtime delimiter or
 pointer combinations whose finite prefix/write widths cannot fit the
 target or whose target/pointer has no current or deterministic default

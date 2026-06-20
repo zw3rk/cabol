@@ -1254,6 +1254,10 @@ are local ZK circuit generation failures before circuit execution:
 entry-point arguments fail in the `input-adapter` phase, while witness
 values fail in `proof-setup`. No proof is created, no transaction is
 submitted, and no contract-level `REJECT-TRANSACTION` branch runs.
+The property model must not treat this as a `.cabol` runtime `MOVE` that
+classic-COBOL-truncates before evaluation. The original generated
+payload is the adapter input, and the adapter either accepts it exactly
+under the lowered ABI or returns the phase-qualified diagnostic.
 The current Midnight input-adapter module exposes this distinction with
 phase-aware validation entry points: entry arguments and ledger snapshots
 are returned as `input-adapter` diagnostics, while witness callback

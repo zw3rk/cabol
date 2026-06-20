@@ -185,6 +185,9 @@ local proof setup boundary before the circuit receives the secret. In
 both cases the unchecked value is rejected in the adapter/proof setup
 layer, so CABOL contract code cannot catch, truncate, or reclassify it
 with `REJECT-TRANSACTION`.
+There is no `.cabol` runtime mode that first truncates an entry
+argument and then proves the truncated value; the original supplied
+payload is the value validated by the boundary adapter.
 
 Implementation artifacts must preserve the same distinctions:
 
@@ -923,14 +926,16 @@ field payloads are local input errors. These are proof setup failures,
 not contract decisions and not on-chain verifier rejections.
 
 The adapter also validates complete public ledger snapshots used for
-local proof setup. Every supplied ledger item must match a
+local proof setup and public entry arguments supplied through
+`LINKAGE SECTION`. Every supplied ledger item must match a
 `LEDGER-STORAGE` declaration, required ledger items must be present, and
 `MAP-OF` ledger values are checked entry-by-entry against their declared
-key/value domains. For example, `MAP-OF BYTESTRING TO INTEGER` requires
-each key to be an exact 32-byte value and each value to be a
-non-negative integer. Bad ledger snapshots are local proof-input
-diagnostics; they do not run the CABOL procedure and cannot be caught by
-`REJECT-TRANSACTION`.
+key/value domains. Read-only `LINKAGE MAP-OF` entry arguments use the
+same map validation before circuit execution. For example, `MAP-OF
+BYTESTRING TO INTEGER` requires each key to be an exact 32-byte value
+and each value to be a non-negative integer. Bad ledger snapshots or
+public map inputs are local proof-input diagnostics; they do not run the
+CABOL procedure and cannot be caught by `REJECT-TRANSACTION`.
 
 ## Backend Architecture
 
@@ -1004,13 +1009,14 @@ Required IR concepts:
   matching leaf names, including `WITH DISCLOSURE` expansion into
   disclosed ledger writes when the destination group is
   `LEDGER-STORAGE`;
-- `MAP-OF` ledger declarations as Compact `Map<K,V>` types for the
-  initial BYTESTRING / INTEGER / DATA subset, with BYTESTRING fixed at
-  `Bytes<32>` until CABOL has length-parameterized map declarations;
-- `MAP-NAME(KEY)` source operands as Compact `map.lookup(key)` ledger
-  operations, with diagnostics for key arity/type mismatches and
-  materialized local `OCCURS` key operands lowered through guarded
-  finite selection;
+- `MAP-OF` ledger declarations and read-only linkage entry arguments as
+  Compact `Map<K,V>` types for the initial BYTESTRING / INTEGER / DATA
+  subset, with BYTESTRING fixed at `Bytes<32>` until CABOL has
+  length-parameterized map declarations;
+- `MAP-NAME(KEY)` source operands as Compact `map.lookup(key)` operations
+  over ledger maps and read-only public linkage maps, with diagnostics
+  for key arity/type mismatches and materialized local `OCCURS` key
+  operands lowered through guarded finite selection;
 - explicit `MOVE source TO MAP-NAME(KEY) WITH DISCLOSURE` map writes as
   Compact `map.insert(disclose(KEY), disclose(source))`, with
   diagnostics for missing disclosure and key/value type mismatches, and
@@ -1209,9 +1215,9 @@ The IR validation pass must reject:
   `REJECT-TRANSACTION` or `EXIT PERFORM`,
   private/unsupported runtime-controlled exit branches, and static
   non-termination;
-- ledger `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`)
-  with `MIDNIGHT-MAP-004` until CABOL specifies a bounded,
-  deterministic map-entry materialization model for Midnight;
+- `MAP-OF` entry iteration (`PERFORM VARYING key, value IN MAP`) with
+  `MIDNIGHT-MAP-004` for ledger/linkage maps until CABOL specifies a
+  bounded, deterministic map-entry materialization model for Midnight;
 - dynamic ledger field selection;
 - Cardano-only builtins;
 - unknown or untyped cryptographic operations outside the named
@@ -2674,13 +2680,14 @@ Backend tests:
   lower to deterministic Compact expressions rather than witness
   callbacks, and malformed calls report arity / index / `RETURNING`
   diagnostics;
-- `MAP-OF BYTESTRING TO INTEGER` ledger declarations render as
-  `Map<Bytes<32>, Uint<64>>`, `MAP-NAME(KEY)` source operands render as
-  `.lookup(KEY)`, bad key types report `MIDNIGHT-MAP-001`,
-  materialized local `OCCURS` key and map-write source operands render
-  through guarded finite selection without raw Compact array access, and
-  `MOVE VALUE TO MAP-NAME(KEY) WITH DISCLOSURE` renders as
-  `.insert(disclose(KEY), disclose(VALUE))`;
+- `MAP-OF BYTESTRING TO INTEGER` ledger declarations and read-only
+  linkage entry arguments render as `Map<Bytes<32>, Uint<64>>`,
+  `MAP-NAME(KEY)` source operands render as `.lookup(KEY)`, bad key
+  types report `MIDNIGHT-MAP-001`, materialized local `OCCURS` key and
+  map-write source operands render through guarded finite selection
+  without raw Compact array access, and `MOVE VALUE TO MAP-NAME(KEY)
+  WITH DISCLOSURE` renders as `.insert(disclose(KEY),
+  disclose(VALUE))` for ledger maps;
 - map writes without disclosure report `MIDNIGHT-DISCLOSURE-001`,
   value type mismatches report `MIDNIGHT-TYPE-002`, explicit
   `ADD/SUBTRACT ... WITH DISCLOSURE` over `MAP-OF ... TO INTEGER`
@@ -2688,16 +2695,17 @@ Backend tests:
   disclose((MAP.lookup(KEY) +/- SOURCE)))`, including materialized local
   `OCCURS` key/source operands without raw Compact array access, and
   bare or non-INTEGER map arithmetic reports `MIDNIGHT-MAP-002`;
-- `MAP-OF` outside `LEDGER-STORAGE` reports `MIDNIGHT-MAP-003` until
-  CABOL specifies local/default map values and map-typed entry-point or
-  witness ABI semantics for Midnight;
+- `MAP-OF` in `WORKING-STORAGE` or `WITNESS-STORAGE` reports
+  `MIDNIGHT-MAP-003` until CABOL specifies local/default map values and
+  private map ABI semantics for Midnight;
 - `PERFORM VARYING key, value IN MAP` under `MIDNIGHT-ZKIR-V1` first
-  verifies that `MAP` names a ledger `MAP-OF` declaration: non-ledger
-  maps report `MIDNIGHT-MAP-003`, non-map names report a precise
-  `MIDNIGHT-MAP-004`, and valid ledger maps report `MIDNIGHT-MAP-004`
-  because the current Compact-backed path supports ledger `Map`
-  lookup/insert and bounded iteration over sequence values, but CABOL
-  does not yet define deterministic ledger-map entry materialization;
+  verifies that `MAP` names an allowed `MAP-OF` declaration:
+  working/witness maps report `MIDNIGHT-MAP-003`, non-map names report a
+  precise `MIDNIGHT-MAP-004`, and valid ledger/linkage maps report
+  `MIDNIGHT-MAP-004` because the current Compact-backed path supports
+  explicit-key `Map` lookup plus ledger insert and bounded iteration over
+  sequence values, but CABOL does not yet define deterministic map-entry
+  materialization;
 - `GOBACK RETURNING value` sets the Compact circuit return type, while
   mixed value-return / empty-exit paths and mismatched value-return
   types report `MIDNIGHT-GOBACK-001`; direct witness-tainted return

@@ -866,7 +866,7 @@ let arithmetic_size_handler_diagnostic loc construct =
 let map_iteration_diagnostic loc map_name =
   diagnostic Error loc "MIDNIGHT-MAP-004"
     (Printf.sprintf
-       "PERFORM VARYING ... IN %s is not supported under MIDNIGHT-ZKIR-V1. The current Compact target supports ledger MAP-OF lookup and insert, but CABOL has not specified a bounded, deterministic ledger-map entry materialization model for circuit iteration; pass an explicit key and use %s(KEY) instead."
+       "PERFORM VARYING ... IN %s is not supported under MIDNIGHT-ZKIR-V1. The current Compact target supports MAP-OF lookup by explicit key, plus disclosed ledger inserts, but CABOL has not specified a bounded, deterministic map entry materialization model for circuit iteration; pass an explicit key and use %s(KEY) instead."
        map_name map_name)
 
 let map_iteration_not_map_diagnostic loc map_name =
@@ -1195,12 +1195,12 @@ let map_assignment_value_diagnostic loc map_name expected actual =
 let map_storage_diagnostic loc map_name storage =
   diagnostic Error loc "MIDNIGHT-MAP-003"
     (Printf.sprintf
-       "MAP-OF %s is currently supported only in LEDGER-STORAGE under MIDNIGHT-ZKIR-V1, but %s is %s storage."
+       "MAP-OF %s is currently supported only in LEDGER-STORAGE or LINKAGE SECTION under MIDNIGHT-ZKIR-V1, but %s is %s storage."
        map_name map_name (storage_to_string storage))
 
 let map_iteration_diagnostics declarations loc map_name =
   match find_decl declarations map_name with
-  | Some { map_of = Some _; storage = Ledger; _ } ->
+  | Some { map_of = Some _; storage = (Ledger | Linkage); _ } ->
       [ map_iteration_diagnostic loc map_name ]
   | Some { map_of = Some _; storage; _ } ->
       [ map_storage_diagnostic loc map_name storage ]
@@ -1436,7 +1436,7 @@ let validate_map_declarations declarations =
   declarations
   |> List.filter_map (fun (decl : declaration) ->
        match (decl.map_of, decl.storage) with
-       | Some _, Ledger -> None
+       | Some _, (Ledger | Linkage) -> None
        | Some _, storage ->
            Some (map_storage_diagnostic decl.loc decl.source_name storage)
        | None, _ -> None)

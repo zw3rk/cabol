@@ -184,6 +184,33 @@ ENTRY-POINT RUN USING ACCOUNT-KEY.
 END CONTRACT MAP-ABI.
 |}
 
+let parse_linkage_map_lookup_program () =
+  parse_source ~filename:"linkage_map_lookup.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LINKAGE-MAP-LOOKUP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT PIC 9.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 BALANCES MAP-OF BYTESTRING TO INTEGER.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT LOOKUP-BALANCE USING BALANCES ACCOUNT-KEY.
+    MOVE BALANCES(ACCOUNT-KEY) TO RESULT.
+    GOBACK RETURNING RESULT.
+
+END CONTRACT LINKAGE-MAP-LOOKUP.
+|}
+
 let parse_ledger_adapter_program () =
   parse_source ~filename:"ledger_adapter.cabol"
     {|
@@ -8649,6 +8676,126 @@ END CONTRACT MAP-LOOKUP-OCCURS-KEY.
     "out_value = disclose(balances.lookup((pos == 1 ?" compact;
   assert_not_contains "map lookup OCCURS key avoids raw array access" "keys["
     compact
+
+let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
+  let ir =
+    parse_linkage_map_lookup_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "linkage map is public circuit argument"
+    "export pure circuit lookup_balance(balances: Map<Bytes<32>, Uint<64>>, account_key: Bytes<32>): Uint<64>"
+    compact;
+  assert_contains "linkage map lookup lowers without disclosure"
+    "const result: Uint<64> = balances.lookup(account_key);" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "linkage map direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "lookup_balance" ]|} direct_plan;
+  assert_contains "linkage map direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "lookup_balance" ]|} direct_plan;
+  assert_contains "linkage map direct plan structures map lookup"
+    {|"kind": "map-lookup"|} direct_plan;
+  assert_contains "linkage map direct plan records map type"
+    {|"mapType": "Map<Bytes<32>, Uint<64>>"|} direct_plan;
+  assert_contains "linkage map direct plan records key type"
+    {|"keyType": "Bytes<32>"|} direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "linkage map raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "linkage map raw artifact preserves map lookup opcode"
+    "encode.expr.map-lookup" direct_raw_artifact;
+  assert_contains "linkage map raw artifact carries map public boundary"
+    {|"sourceName": "BALANCES"|} direct_raw_artifact;
+  assert_contains "linkage map raw artifact carries key public boundary"
+    {|"sourceName": "ACCOUNT-KEY"|} direct_raw_artifact
+
+let test_midnight_linkage_map_arguments_validate_as_public_inputs _ =
+  let ir =
+    parse_linkage_map_lookup_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal [] ir.diagnostics;
+  let valid =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir
+      ~entry_name:"LOOKUP-BALANCE"
+      [
+        ( "BALANCES",
+          Cabol_midnight.Input_adapter.MapEntries
+            [
+              ( Cabol_midnight.Input_adapter.Bytes (String.make 32 'k'),
+                Cabol_midnight.Input_adapter.Integer 10 );
+            ] );
+        ( "ACCOUNT-KEY",
+          Cabol_midnight.Input_adapter.Bytes (String.make 32 'k') );
+      ]
+  in
+  assert_equal [] valid;
+  let short_map_key =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir
+      ~entry_name:"LOOKUP-BALANCE"
+      [
+        ( "BALANCES",
+          Cabol_midnight.Input_adapter.MapEntries
+            [
+              ( Cabol_midnight.Input_adapter.Bytes (String.make 31 'k'),
+                Cabol_midnight.Input_adapter.Integer 10 );
+            ] );
+        ( "ACCOUNT-KEY",
+          Cabol_midnight.Input_adapter.Bytes (String.make 32 'k') );
+      ]
+  in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" short_map_key;
+  let duplicate_map_key =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
+      ~entry_name:"LOOKUP-BALANCE"
+      [
+        ( "BALANCES",
+          Cabol_midnight.Input_adapter.MapEntries
+            [
+              ( Cabol_midnight.Input_adapter.Bytes (String.make 32 'k'),
+                Cabol_midnight.Input_adapter.Integer 10 );
+              ( Cabol_midnight.Input_adapter.Bytes (String.make 32 'k'),
+                Cabol_midnight.Input_adapter.Integer 11 );
+            ] );
+        ( "ACCOUNT-KEY",
+          Cabol_midnight.Input_adapter.Bytes (String.make 32 'k') );
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-004" duplicate_map_key
+
+let test_midnight_linkage_map_assignment_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LINKAGE-MAP-ASSIGNMENT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 QUERY.
+   05 BALANCES MAP-OF BYTESTRING TO INTEGER.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT UPDATE-BALANCE USING BALANCES ACCOUNT-KEY.
+    MOVE 1 TO BALANCES(ACCOUNT-KEY).
+    EXIT-CIRCUIT.
+
+END CONTRACT LINKAGE-MAP-ASSIGNMENT.
+|}
+  in
+  let program =
+    parse_source ~filename:"linkage_map_assignment.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-MAP-002" ir.diagnostics
 
 let test_midnight_map_element_assignment_lowers _ =
   let source =
@@ -19814,6 +19961,12 @@ let suite =
          >:: test_midnight_map_lookup_key_type_is_diagnostic;
          "map lookup occurs key lowers"
          >:: test_midnight_map_lookup_occurs_key_lowers;
+         "linkage map lookup is pure direct ready"
+         >:: test_midnight_linkage_map_lookup_is_pure_direct_ready;
+         "linkage map arguments validate as public inputs"
+         >:: test_midnight_linkage_map_arguments_validate_as_public_inputs;
+         "linkage map assignment is diagnostic"
+         >:: test_midnight_linkage_map_assignment_is_diagnostic;
          "map element assignment lowers"
          >:: test_midnight_map_element_assignment_lowers;
          "map assignment occurs key lowers"
