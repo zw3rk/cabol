@@ -4430,6 +4430,153 @@ let test_midnight_direct_plan_blocks_malformed_map_lookup_expression _ =
   assert_contains "bad map lookup encoder input keeps receiver reason"
     {|"unsupported-map-lookup-receiver"|} direct_encoder_input
 
+let test_midnight_source_crypto_function_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-CRYPTO-FUNCTION-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DIGEST OCTET-VECTOR LENGTH 32.
+
+LINKAGE SECTION.
+01 HASH-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT HASH-ONCE USING SOURCE-VALUE.
+    MOVE FUNCTION SHA-256(SOURCE-VALUE) TO DIGEST.
+    GOBACK RETURNING DIGEST.
+
+END CONTRACT SOURCE-CRYPTO-FUNCTION-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_crypto_function_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source crypto function renders Compact hash call"
+    "sha_256(source_value)" compact;
+  assert_contains "source crypto function circuit returns bytes"
+    "export pure circuit hash_once(source_value: Bytes<32>): Bytes<32>"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source crypto function direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "hash_once" ]|} direct_plan;
+  assert_contains "source crypto function direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "hash_once" ]|} direct_plan;
+  assert_contains "source crypto function direct plan structures function call"
+    {|"kind": "function-call"|} direct_plan;
+  assert_contains "source crypto function direct plan preserves function name"
+    {|"functionName": "sha_256"|} direct_plan;
+  assert_contains "source crypto function direct plan records result type"
+    {|"resultType": "Bytes<32>"|} direct_plan;
+  assert_contains "source crypto function direct plan records argument type"
+    {|"argumentTypes": [ "Bytes<32>" ]|} direct_plan;
+  assert_not_contains "source crypto function direct plan has no function blocker"
+    "unsupported-function-call" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source crypto function raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source crypto function raw artifact preserves encoder opcode"
+    "encode.expr.function-call" direct_raw_artifact
+
+let test_midnight_source_crypto_function_rejects_bad_arity _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-CRYPTO-BAD-ARITY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DIGEST OCTET-VECTOR LENGTH 32.
+
+LINKAGE SECTION.
+01 HASH-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT HASH-ONCE USING SOURCE-VALUE.
+    MOVE FUNCTION SHA-256(SOURCE-VALUE, SOURCE-VALUE) TO DIGEST.
+    GOBACK RETURNING DIGEST.
+
+END CONTRACT SOURCE-CRYPTO-BAD-ARITY.
+|}
+  in
+  let program = parse_source ~filename:"source_crypto_bad_arity.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-INTRINSIC-002" ir.diagnostics
+
+let test_midnight_source_crypto_function_rejects_non_bytes_argument _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-CRYPTO-BAD-ARG.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 COUNT-VALUE PIC 9 VALUE 0.
+01 DIGEST OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT HASH-ONCE.
+    MOVE FUNCTION SHA-256(COUNT-VALUE) TO DIGEST.
+    GOBACK RETURNING DIGEST.
+
+END CONTRACT SOURCE-CRYPTO-BAD-ARG.
+|}
+  in
+  let program = parse_source ~filename:"source_crypto_bad_arg.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-INTRINSIC-002" ir.diagnostics
+
+let test_midnight_source_crypto_function_checks_result_width _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-CRYPTO-BAD-WIDTH.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DIGEST OCTET-VECTOR LENGTH 32.
+
+LINKAGE SECTION.
+01 HASH-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT HASH-ONCE USING SOURCE-VALUE.
+    MOVE FUNCTION BLAKE2B-224(SOURCE-VALUE) TO DIGEST.
+    GOBACK RETURNING DIGEST.
+
+END CONTRACT SOURCE-CRYPTO-BAD-WIDTH.
+|}
+  in
+  let program = parse_source ~filename:"source_crypto_bad_width.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-001" ir.diagnostics
+
 let test_midnight_direct_plan_structures_known_crypto_function_call _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -19547,6 +19694,14 @@ let suite =
          >:: test_midnight_direct_plan_structures_map_lookup_expression;
          "direct zkir plan blocks malformed map lookup expression"
          >:: test_midnight_direct_plan_blocks_malformed_map_lookup_expression;
+         "source crypto function lowers to direct handoff"
+         >:: test_midnight_source_crypto_function_lowers_to_direct_handoff;
+         "source crypto function rejects bad arity"
+         >:: test_midnight_source_crypto_function_rejects_bad_arity;
+         "source crypto function rejects non-bytes argument"
+         >:: test_midnight_source_crypto_function_rejects_non_bytes_argument;
+         "source crypto function checks result width"
+         >:: test_midnight_source_crypto_function_checks_result_width;
          "direct zkir plan structures known crypto function call"
          >:: test_midnight_direct_plan_structures_known_crypto_function_call;
          "direct zkir plan blocks bad known function call arity"

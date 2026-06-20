@@ -626,6 +626,48 @@ let literal_to_compact ?expected_type lit =
 let integer_literal_from_string s =
   try Some (int_of_string s) with _ -> None
 
+let normalized_intrinsic_name name =
+  String.uppercase_ascii name |> String.map (function '_' -> '-' | ch -> ch)
+
+let is_persistent_hash_name name =
+  String.equal (normalized_intrinsic_name name) "PERSISTENT-HASH"
+
+type value_kind =
+  | KindBytes of int option
+  | KindUint
+  | KindField
+  | KindBool
+  | KindUnknown
+
+type crypto_arg_policy = CryptoBytes
+
+type crypto_function_signature =
+  { crypto_result_type : string;
+    crypto_result_kind : value_kind;
+    crypto_arg_policies : crypto_arg_policy list }
+
+let crypto_function_signature name =
+  match normalized_intrinsic_name name with
+  | "SHA-256" | "SHA2-256" | "SHA256" | "SHA3-256" | "BLAKE2B-256"
+  | "KECCAK-256" ->
+      Some
+        { crypto_result_type = "Bytes<32>";
+          crypto_result_kind = KindBytes (Some 32);
+          crypto_arg_policies = [ CryptoBytes ] }
+  | "BLAKE2B-224" ->
+      Some
+        { crypto_result_type = "Bytes<28>";
+          crypto_result_kind = KindBytes (Some 28);
+          crypto_arg_policies = [ CryptoBytes ] }
+  | "VERIFY-ED25519" | "VERIFY-ED25519-SIGNATURE"
+  | "VERIFY-ECDSA-SECP256K1" | "VERIFY-ECDSA-SECP256K1-SIGNATURE"
+  | "VERIFY-SCHNORR-SECP256K1" | "VERIFY-SCHNORR-SECP256K1-SIGNATURE" ->
+      Some
+        { crypto_result_type = "Boolean";
+          crypto_result_kind = KindBool;
+          crypto_arg_policies = [ CryptoBytes; CryptoBytes; CryptoBytes ] }
+  | _ -> None
+
 let function_type_arg_of_operand declarations = function
   | OpLiteral lit -> Printf.sprintf "Bytes<%d>" (String.length lit)
   | OpInteger _ -> "Uint<64>"
@@ -637,8 +679,7 @@ let function_type_arg_of_operand declarations = function
 
 let compact_of_function_call declarations fname args compact_args =
   let type_args = List.map (function_type_arg_of_operand declarations) args in
-  let fname_upper = String.uppercase_ascii fname in
-  if fname_upper = "PERSISTENT-HASH" then
+  if is_persistent_hash_name fname then
     match (compact_args, type_args) with
     | [ arg ], [ typ ] -> Printf.sprintf "persistentHash<%s>(%s)" typ arg
     | _ ->
@@ -707,16 +748,16 @@ let compact_type_of_operand declarations = function
   | OpInteger _ -> "Uint<64>"
   | OpBool _ -> "Boolean"
   | OpFunctionCall (fname, _args) ->
-      let normalized =
-        String.uppercase_ascii fname |> String.map (function '_' -> '-' | ch -> ch)
-      in
-      if String.equal normalized "PERSISTENT-HASH" then "Bytes<32>"
+      if is_persistent_hash_name fname then "Bytes<32>"
       else
-        match normalized with
-        | "DATA-CONSTR-TAG" | "DATA-CONSTR-FIELD-INT" -> "Uint<64>"
-        | "DATA-CONSTR-FIELD-BYTES" -> "Bytes<32>"
-        | "DATA-CONSTR-FIELD-DATA" -> "Field"
-        | _ -> "Field"
+        match crypto_function_signature fname with
+        | Some signature -> signature.crypto_result_type
+        | None -> (
+            match normalized_intrinsic_name fname with
+            | "DATA-CONSTR-TAG" | "DATA-CONSTR-FIELD-INT" -> "Uint<64>"
+            | "DATA-CONSTR-FIELD-BYTES" -> "Bytes<32>"
+            | "DATA-CONSTR-FIELD-DATA" -> "Field"
+            | _ -> "Field")
 
 let expression_of_operand declarations op =
   expression
@@ -867,21 +908,8 @@ let validate_literal_width loc (decl : declaration) lit =
         [ midnight_size_error loc decl.source_name width actual exact ]
       else []
 
-let is_persistent_hash_name name =
-  String.equal (String.uppercase_ascii name) "PERSISTENT-HASH"
-
-let normalized_intrinsic_name name =
-  String.uppercase_ascii name |> String.map (function '_' -> '-' | ch -> ch)
-
 let is_get_local_witness_name name =
   String.equal (normalized_intrinsic_name name) "GET-LOCAL-WITNESS"
-
-type value_kind =
-  | KindBytes of int option
-  | KindUint
-  | KindField
-  | KindBool
-  | KindUnknown
 
 let data_constr_function_kind name =
   match normalized_intrinsic_name name with
@@ -932,9 +960,12 @@ let kind_of_operand declarations op =
   | OpFunctionCall (fname, _args) when is_persistent_hash_name fname ->
       KindBytes (Some 32)
   | OpFunctionCall (fname, _args) -> (
-      match data_constr_function_kind fname with
+      match crypto_function_signature fname with
+      | Some signature -> signature.crypto_result_kind
+      | None -> (
+          match data_constr_function_kind fname with
       | Some kind -> kind
-      | None -> KindUnknown)
+          | None -> KindUnknown))
 
 let string_of_kind = function
   | KindBytes None -> "Bytes"
@@ -943,6 +974,56 @@ let string_of_kind = function
   | KindField -> "Field"
   | KindBool -> "Boolean"
   | KindUnknown -> "unknown"
+
+let crypto_function_arity_diagnostic loc fname expected actual =
+  diagnostic Error loc "MIDNIGHT-INTRINSIC-002"
+    (Printf.sprintf
+       "FUNCTION %s expects %d argument%s under MIDNIGHT-ZKIR-V1, but got %d."
+       (normalized_intrinsic_name fname)
+       expected
+       (if expected = 1 then "" else "s")
+       actual)
+
+let crypto_function_argument_diagnostic loc fname index expected actual =
+  diagnostic Error loc "MIDNIGHT-INTRINSIC-002"
+    (Printf.sprintf
+       "FUNCTION %s argument %d must be %s under MIDNIGHT-ZKIR-V1, but found %s."
+       (normalized_intrinsic_name fname)
+       index expected (string_of_kind actual))
+
+let crypto_function_target_diagnostic loc fname result_type (decl : declaration) =
+  diagnostic Error loc "MIDNIGHT-TYPE-001"
+    (Printf.sprintf
+       "FUNCTION %s returns %s, but %s has Compact type %s."
+       (normalized_intrinsic_name fname)
+       result_type decl.source_name decl.value_type.compact_type)
+
+let crypto_policy_expected_type = function CryptoBytes -> "bytes"
+
+let crypto_policy_accepts_kind policy kind =
+  match (policy, kind) with CryptoBytes, KindBytes _ -> true | _ -> false
+
+let validate_crypto_function_call declarations loc fname args =
+  match crypto_function_signature fname with
+  | None -> []
+  | Some signature ->
+      let expected = List.length signature.crypto_arg_policies in
+      let actual = List.length args in
+      if expected <> actual then
+        [ crypto_function_arity_diagnostic loc fname expected actual ]
+      else
+        List.mapi
+          (fun index (policy, arg) ->
+            let kind = kind_of_operand declarations arg in
+            if crypto_policy_accepts_kind policy kind then []
+            else
+              [
+                crypto_function_argument_diagnostic loc fname (index + 1)
+                  (crypto_policy_expected_type policy)
+                  kind;
+              ])
+          (List.combine signature.crypto_arg_policies args)
+        |> List.concat
 
 let assignment_type_diagnostic loc (decl : declaration) source_kind =
   diagnostic Error loc "MIDNIGHT-TYPE-002"
@@ -1192,18 +1273,18 @@ let map_arithmetic_target_diagnostics declarations loc disclosure = function
       | _ -> [])
   | _ -> []
 
-let rec validate_operand_intrinsics loc = function
+let rec validate_operand_intrinsics declarations loc = function
   | OpFunctionCall (fname, args) ->
       let current =
         if is_persistent_hash_name fname && args = [] then
           [ persistent_hash_arity_diagnostic loc ]
-        else []
+        else validate_crypto_function_call declarations loc fname args
       in
-      current @ List.concat_map (validate_operand_intrinsics loc) args
+      current @ List.concat_map (validate_operand_intrinsics declarations loc) args
   | OpArrayAccess (_id, indices) ->
-      List.concat_map (validate_operand_intrinsics loc) indices
+      List.concat_map (validate_operand_intrinsics declarations loc) indices
   | OpQualifiedArray (_id, _record, indices) ->
-      List.concat_map (validate_operand_intrinsics loc) indices
+      List.concat_map (validate_operand_intrinsics declarations loc) indices
   | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
   | OpInteger _ | OpBool _ ->
       []
@@ -1220,11 +1301,12 @@ let rec validate_operand_maps declarations loc = function
   | OpInteger _ | OpBool _ ->
       []
 
-let rec validate_arithmetic_intrinsics expr =
+let rec validate_arithmetic_intrinsics declarations expr =
   match expr.node with
-  | AEOperand op -> validate_operand_intrinsics expr.loc op
+  | AEOperand op -> validate_operand_intrinsics declarations expr.loc op
   | AEBinary (left, _op, right) ->
-      validate_arithmetic_intrinsics left @ validate_arithmetic_intrinsics right
+      validate_arithmetic_intrinsics declarations left
+      @ validate_arithmetic_intrinsics declarations right
   | AELengthOf _ -> []
 
 let rec validate_arithmetic_maps declarations expr =
@@ -1235,17 +1317,18 @@ let rec validate_arithmetic_maps declarations expr =
       @ validate_arithmetic_maps declarations right
   | AELengthOf _ -> []
 
-let rec validate_condition_intrinsics condition =
+let rec validate_condition_intrinsics declarations condition =
   match condition.node with
   | CondCompare (left, _op, right) ->
-      validate_arithmetic_intrinsics left @ validate_arithmetic_intrinsics right
+      validate_arithmetic_intrinsics declarations left
+      @ validate_arithmetic_intrinsics declarations right
   | CondContainsOp (_list, op) ->
-      validate_operand_intrinsics condition.loc op
-  | CondIn (op, _arr) ->
-      validate_operand_intrinsics condition.loc op
-  | CondNot c -> validate_condition_intrinsics c
+      validate_operand_intrinsics declarations condition.loc op
+  | CondIn (op, _arr) -> validate_operand_intrinsics declarations condition.loc op
+  | CondNot c -> validate_condition_intrinsics declarations c
   | CondAnd (a, b) | CondOr (a, b) ->
-      validate_condition_intrinsics a @ validate_condition_intrinsics b
+      validate_condition_intrinsics declarations a
+      @ validate_condition_intrinsics declarations b
   | CondIdentifier _ | CondQualified _ | CondContains _ | CondTrue | CondFalse ->
       []
 
@@ -1283,6 +1366,19 @@ let validate_assignment_source declarations loc target_decl source =
                  decl.source_name decl.value_type.compact_type);
           ]
       | _ -> [])
+  | OpFunctionCall (fname, _args) -> (
+      match crypto_function_signature fname with
+      | Some signature ->
+          map_diags
+          @ (match target_decl with
+          | Some decl
+            when decl.value_type.compact_type <> signature.crypto_result_type ->
+              [
+                crypto_function_target_diagnostic loc fname
+                  signature.crypto_result_type decl;
+              ]
+          | _ -> [])
+      | None -> map_diags @ validate_assignment_type declarations loc target_decl source)
   | _ -> map_diags @ validate_assignment_type declarations loc target_decl source
 
 let validate_declaration_initializers declarations =
@@ -3046,7 +3142,7 @@ let lower_dynamic_loop_move_statement loop_diagnostic env declarations loc activ
   let target_decl = decl_of_operand declarations target in
   let diagnostics =
     source_read.dynamic_operand_diags
-    @ validate_operand_intrinsics loc source
+    @ validate_operand_intrinsics declarations loc source
     @ validate_operand_maps declarations loc source
     @ validate_assignment_source declarations loc target_decl source
     @ disclosure_diagnostics loc target_decl false
@@ -3083,7 +3179,7 @@ let lower_dynamic_loop_arithmetic_statement loop_diagnostic env declarations loc
          source_read.dynamic_operand_expr.compact)
   in
   let diagnostics =
-    validate_operand_intrinsics source.loc source.node
+    validate_operand_intrinsics declarations source.loc source.node
     @ validate_operand_maps declarations source.loc source.node
     @ source_read.dynamic_operand_diags
     @ validate_operand_maps declarations loc target
@@ -3118,7 +3214,7 @@ let lower_dynamic_loop_compute_statement loop_diagnostic env declarations loc
            @ disclosure_diagnostics loc target_decl false)
   in
   let diagnostics =
-    validate_arithmetic_intrinsics expr
+    validate_arithmetic_intrinsics declarations expr
     @ validate_arithmetic_maps declarations expr
     @ source_read.dynamic_operand_diags
     @ validate_arithmetic_kinds declarations loc expr
@@ -3186,7 +3282,7 @@ let lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations lo
   in
   let diagnostics =
     target_storage_diags
-    @ validate_operand_intrinsics loc source
+    @ validate_operand_intrinsics declarations loc source
     @ validate_operand_maps declarations loc source
     @ source_read.dynamic_operand_diags
     @ validate_assignment_source declarations loc target_decl source
@@ -3271,7 +3367,7 @@ let lower_dynamic_loop_arithmetic_disclosure env declarations loc active operato
          source_read.dynamic_operand_expr.compact)
   in
   let diagnostics =
-    validate_operand_intrinsics source_operand.loc source_operand.node
+    validate_operand_intrinsics declarations source_operand.loc source_operand.node
     @ validate_operand_maps declarations source_operand.loc source_operand.node
     @ source_read.dynamic_operand_diags
     @ validate_operand_maps declarations loc target
@@ -3392,7 +3488,7 @@ let lower_dynamic_loop_display _loop_diagnostic env declarations loc active op =
     dynamic_loop_guarded_operand_expression env declarations loc active op
   in
   let diagnostics =
-    validate_operand_intrinsics loc op
+    validate_operand_intrinsics declarations loc op
     @ validate_operand_maps declarations loc op
     @ message.dynamic_operand_diags
     @
@@ -3442,7 +3538,7 @@ let lower_dynamic_loop_data_constr_call loop_diagnostic env declarations loc act
       guarded_params
   in
   let diagnostics =
-    List.concat_map (validate_operand_intrinsics loc) using_params
+    List.concat_map (validate_operand_intrinsics declarations loc) using_params
     @ List.concat_map (validate_operand_maps declarations loc) using_params
     @ List.concat_map
         (fun param -> param.dynamic_operand_diags)
@@ -3500,7 +3596,7 @@ let dynamic_loop_string_piece loop_diagnostic env declarations loc
     | KindUnknown, _ -> [ string_unknown_width_diagnostic loc source ]
   in
   let diagnostics =
-    validate_operand_intrinsics loc source
+    validate_operand_intrinsics declarations loc source
     @ validate_operand_maps declarations loc source
     @ delimiter_diags @ width_diags
   in
@@ -3693,11 +3789,11 @@ let dynamic_loop_runtime_string_dynamic_piece_options env declarations loc sourc
   in
   let source_kind = kind_of_operand declarations source in
   let source_diags =
-    validate_operand_intrinsics loc source
+    validate_operand_intrinsics declarations loc source
     @ validate_operand_maps declarations loc source
   in
   let delimiter_diags =
-    validate_operand_intrinsics loc delimiter
+    validate_operand_intrinsics declarations loc delimiter
     @ validate_operand_maps declarations loc delimiter
   in
   let width_diags =
@@ -4857,7 +4953,7 @@ let lower_dynamic_loop_unstring_statement loop_diagnostic env declarations loc
         dynamic_loop_fixed_bytes_width_of_operand declarations delimiter
       in
       let source_diags =
-        validate_operand_intrinsics loc source
+        validate_operand_intrinsics declarations loc source
         @ validate_operand_maps declarations loc source
         @
         match source_width with
@@ -4865,7 +4961,7 @@ let lower_dynamic_loop_unstring_statement loop_diagnostic env declarations loc
         | None -> [ unstring_static_diagnostic loc ]
       in
       let delimiter_diags =
-        validate_operand_intrinsics loc delimiter
+        validate_operand_intrinsics declarations loc delimiter
         @ validate_operand_maps declarations loc delimiter
         @
         match delimiter_width with
@@ -5357,7 +5453,7 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
                      (string_of_kind needle_kind));
               ]
           in
-          ( validate_operand_intrinsics loc op
+          ( validate_operand_intrinsics declarations loc op
             @ validate_operand_maps declarations loc op
             @ type_diags,
             Some
@@ -5466,7 +5562,7 @@ let lower_dynamic_loop_inspect_tallying loop_diagnostic env declarations loc
   let needle_intrinsic_diags =
     match needle_operand with
     | Some op ->
-        validate_operand_intrinsics loc op
+        validate_operand_intrinsics declarations loc op
         @ validate_operand_maps declarations loc op
     | None -> []
   in
@@ -5592,9 +5688,9 @@ let lower_dynamic_loop_inspect_replacing loop_diagnostic env declarations loc
       "replacement"
   in
   let intrinsic_diags =
-    validate_operand_intrinsics loc search
+    validate_operand_intrinsics declarations loc search
     @ validate_operand_maps declarations loc search
-    @ validate_operand_intrinsics loc replacement
+    @ validate_operand_intrinsics declarations loc replacement
     @ validate_operand_maps declarations loc replacement
   in
   let width_diags =
@@ -5690,15 +5786,15 @@ let expression_of_evaluate_value declarations conditions subject value =
 let evaluate_value_diagnostics declarations value =
   match value.node with
   | ValueCond op ->
-      validate_operand_intrinsics value.loc op
+      validate_operand_intrinsics declarations value.loc op
       @ validate_operand_maps declarations value.loc op
   | RangeCond (low, high) ->
-      validate_operand_intrinsics value.loc low
-      @ validate_operand_intrinsics value.loc high
+      validate_operand_intrinsics declarations value.loc low
+      @ validate_operand_intrinsics declarations value.loc high
       @ validate_operand_maps declarations value.loc low
       @ validate_operand_maps declarations value.loc high
   | Condition cond ->
-      validate_condition_intrinsics cond @ validate_condition_maps declarations cond
+      validate_condition_intrinsics declarations cond @ validate_condition_maps declarations cond
 
 let evaluate_value_is_private env declarations conditions subject value =
   let subject_private =
@@ -5763,7 +5859,7 @@ let dynamic_loop_evaluate_matching_binds loop_diagnostic env declarations loc
            let target_decl = decl_of_operand declarations target in
            let source_expr = expression_of_operand declarations field_source in
            let diagnostics =
-             validate_operand_intrinsics loc field_source
+             validate_operand_intrinsics declarations loc field_source
              @ validate_assignment_source declarations loc target_decl
                  field_source
            in
@@ -5826,7 +5922,7 @@ let rec lower_dynamic_loop_statement loop_diagnostic loop_name env declarations
       in
       let condition_expr = condition_read.dynamic_operand_expr in
       let condition_diags =
-        validate_condition_intrinsics condition
+        validate_condition_intrinsics declarations condition
         @ validate_condition_maps declarations condition
         @ condition_read.dynamic_operand_diags
       in
@@ -7736,7 +7832,7 @@ let lower_assignment env declarations loc source target disclosure =
     else static_integer_of_operand_now env declarations source
   in
   let source_diags =
-    validate_operand_intrinsics loc source
+    validate_operand_intrinsics declarations loc source
     @ validate_assignment_source declarations loc target_decl source
     @ source_expr.diagnostics
   in
@@ -8526,10 +8622,10 @@ let lower_runtime_unstring_statement env declarations loc
       let source_width = fixed_bytes_width_of_operand declarations source in
       let delimiter_width = fixed_bytes_width_of_operand declarations delimiter in
       let intrinsic_diags =
-        validate_operand_intrinsics loc source
+        validate_operand_intrinsics declarations loc source
         @ validate_operand_maps declarations loc source
         @ validate_operand_static_occurs_access env declarations loc source
-        @ validate_operand_intrinsics loc delimiter
+        @ validate_operand_intrinsics declarations loc delimiter
         @ validate_operand_maps declarations loc delimiter
         @ validate_operand_static_occurs_access env declarations loc delimiter
       in
@@ -9187,7 +9283,7 @@ let lower_inspect_occurs_tallying env declarations loc target tallying for_what
                    (string_of_kind needle_kind));
             ]
         in
-        ( validate_operand_intrinsics loc op
+        ( validate_operand_intrinsics declarations loc op
           @ validate_operand_maps declarations loc op
           @ type_diags,
           Some
@@ -9280,12 +9376,12 @@ let lower_string_piece env declarations loc (op, delimiter) =
   let delimiter_intrinsics =
     match delimiter with
     | Some (DelimitedBy delimiter) ->
-        validate_operand_intrinsics loc delimiter
+        validate_operand_intrinsics declarations loc delimiter
         @ validate_operand_maps declarations loc delimiter
     | None | Some DelimitedSize -> []
   in
   let intrinsic_diags =
-    validate_operand_intrinsics loc op
+    validate_operand_intrinsics declarations loc op
     @ validate_operand_maps declarations loc op
     @ delimiter_intrinsics
   in
@@ -9411,12 +9507,12 @@ let runtime_string_dynamic_piece_options env declarations loc source delimiter =
   let delimiter_width = fixed_bytes_width_of_operand declarations delimiter in
   let source_kind = kind_of_operand declarations source in
   let source_diags =
-    validate_operand_intrinsics loc source
+    validate_operand_intrinsics declarations loc source
     @ validate_operand_maps declarations loc source
     @ validate_operand_static_occurs_access env declarations loc source
   in
   let delimiter_diags =
-    validate_operand_intrinsics loc delimiter
+    validate_operand_intrinsics declarations loc delimiter
     @ validate_operand_maps declarations loc delimiter
     @ validate_operand_static_occurs_access env declarations loc delimiter
   in
@@ -10335,9 +10431,9 @@ let lower_string_statement env declarations loc { sources; target; string_pointe
 let lower_unstring_statement env declarations loc
     { source; delimiters; targets; unstring_pointer; tallying } =
   let intrinsic_diags =
-    validate_operand_intrinsics loc source
+    validate_operand_intrinsics declarations loc source
     @ validate_operand_maps declarations loc source
-    @ List.concat_map (validate_operand_intrinsics loc) delimiters
+    @ List.concat_map (validate_operand_intrinsics declarations loc) delimiters
     @ List.concat_map (validate_operand_maps declarations loc) delimiters
   in
   let plan, pointer_diags =
@@ -10497,7 +10593,7 @@ let lower_inspect_tallying env declarations loc target tallying for_what =
   let intrinsic_diags =
     match needle_operand with
     | Some op ->
-        validate_operand_intrinsics loc op
+        validate_operand_intrinsics declarations loc op
         @ validate_operand_maps declarations loc op
     | None -> []
   in
@@ -10588,9 +10684,9 @@ let lower_inspect_replacing env declarations loc target replacing search replace
     fixed_nonempty_bytes_of_operand declarations loc replacement "replacement"
   in
   let intrinsic_diags =
-    validate_operand_intrinsics loc search
+    validate_operand_intrinsics declarations loc search
     @ validate_operand_maps declarations loc search
-    @ validate_operand_intrinsics loc replacement
+    @ validate_operand_intrinsics declarations loc replacement
     @ validate_operand_maps declarations loc replacement
   in
   let width_diags =
@@ -10700,7 +10796,7 @@ let lower_compute_assignment env declarations loc
     else static_integer_of_arithmetic_now env declarations expr
   in
   let diagnostics =
-    validate_arithmetic_intrinsics expr
+    validate_arithmetic_intrinsics declarations expr
     @ validate_arithmetic_maps declarations expr
     @ source.diagnostics
     @ validate_arithmetic_kinds declarations loc expr
@@ -10761,7 +10857,7 @@ let lower_arithmetic_update env declarations loc operator
          source_expr.expr.compact)
   in
   let diagnostics =
-    validate_operand_intrinsics source_operand.loc source_operand.node
+    validate_operand_intrinsics declarations source_operand.loc source_operand.node
     @ validate_operand_maps declarations source_operand.loc source_operand.node
     @ source_expr.diagnostics
     @ validate_operand_maps declarations loc target
@@ -10850,7 +10946,7 @@ let lower_arithmetic_update env declarations loc operator
 
 let lower_data_constr_call env declarations loc target using_params returning =
   let diagnostics =
-    List.concat_map (validate_operand_intrinsics loc) using_params
+    List.concat_map (validate_operand_intrinsics declarations loc) using_params
     @ List.concat_map (validate_operand_maps declarations loc) using_params
     @ data_constr_call_diagnostics loc target using_params returning
   in
@@ -10872,7 +10968,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         guarded_condition_expression env declarations conditions condition
       in
       let condition_diags =
-        validate_condition_intrinsics condition
+        validate_condition_intrinsics declarations condition
         @ validate_condition_maps declarations condition
         @ condition_expr.diagnostics
       in
@@ -10915,7 +11011,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         match c.call_target with CallLiteral s | CallIdentifier s -> s
       in
       let arg_diagnostics =
-        List.concat_map (validate_operand_intrinsics stmt.loc) c.using_params
+        List.concat_map (validate_operand_intrinsics declarations stmt.loc) c.using_params
         @ List.concat_map
             (validate_operand_maps declarations stmt.loc)
             c.using_params
@@ -10976,7 +11072,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
         [] )
       |> fun (stmts, diags) ->
       ( stmts,
-        validate_operand_intrinsics stmt.loc op
+        validate_operand_intrinsics declarations stmt.loc op
         @ validate_operand_maps declarations stmt.loc op
         @ message.diagnostics @ diagnostics @ diags )
   | ExitCircuitStmt -> ([ ExitCircuit stmt.loc ], [])
@@ -11049,7 +11145,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
               loc = stmt.loc;
             };
           ],
-        validate_operand_intrinsics stmt.loc value
+        validate_operand_intrinsics declarations stmt.loc value
         @ validate_operand_maps declarations stmt.loc value
         @ value_expr.diagnostics @ privacy_diags )
   | StringStmt string_stmt ->
@@ -11080,11 +11176,11 @@ and lower_perform env declarations conditions paragraphs active loc = function
 and lower_perform_varying env declarations conditions paragraphs active loc varying from by until body =
   let initial_bindings = static_int_bindings_now env declarations in
   let static_diags =
-    validate_operand_intrinsics from.loc from.node
+    validate_operand_intrinsics declarations from.loc from.node
     @ validate_operand_maps declarations from.loc from.node
-    @ validate_operand_intrinsics by.loc by.node
+    @ validate_operand_intrinsics declarations by.loc by.node
     @ validate_operand_maps declarations by.loc by.node
-    @ validate_condition_intrinsics until
+    @ validate_condition_intrinsics declarations until
     @ validate_condition_maps declarations until
   in
   match
@@ -11141,7 +11237,7 @@ and lower_perform_varying env declarations conditions paragraphs active loc vary
 and lower_perform_until env declarations conditions paragraphs active loc until body =
   let initial_bindings = static_int_bindings_now env declarations in
   let static_diags =
-    validate_condition_intrinsics until
+    validate_condition_intrinsics declarations until
     @ validate_condition_maps declarations until
   in
   match perform_until_bodies declarations conditions initial_bindings loc until body with
@@ -11837,7 +11933,7 @@ and lower_search_when_clauses env declarations conditions paragraphs active loc
         guarded_condition_expression env declarations conditions condition
       in
       let condition_diags =
-        validate_condition_intrinsics condition
+        validate_condition_intrinsics declarations condition
         @ validate_condition_maps declarations condition
         @ condition_expr.diagnostics
       in

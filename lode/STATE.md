@@ -1023,6 +1023,12 @@ malformed known calls such as `sha_256(a, b)` stay structured but block
 with `unsupported-function-call-arity`; known calls with non-byte
 arguments block with `unsupported-function-call-argument-type`, while
 arbitrary function calls remain blocked with `unsupported-function-call`.
+At source level, COBOL-85-style `FUNCTION SHA-256(...)`, `SHA2-256`,
+`SHA3-256`, `BLAKE2B-256`, `BLAKE2B-224`, `KECCAK-256`, and the
+ed25519/ECDSA/Schnorr verifier families now lower with exact result
+types and pre-handoff diagnostics: malformed signatures report
+`MIDNIGHT-INTRINSIC-002`, and wrong assignment result widths report
+`MIDNIGHT-TYPE-001`.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has

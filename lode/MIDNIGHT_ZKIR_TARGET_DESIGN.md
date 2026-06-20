@@ -580,6 +580,9 @@ Initial intrinsic signature:
 | Intrinsic | Kind | Input policy | Result |
 | --- | --- | --- | --- |
 | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` | pure deterministic expression | byte-vector domain separator plus byte-vector preimage; exact widths are checked before proof construction when inputs come from linkage or witnesses | `OCTET-VECTOR LENGTH 32` |
+| `FUNCTION SHA-256(BYTES)`, `SHA2-256`, `SHA3-256`, `BLAKE2B-256`, `KECCAK-256` | pure cryptographic byte-vector expression | exactly one byte-vector argument; non-byte arguments are compile diagnostics under `MIDNIGHT-ZKIR-V1` | `OCTET-VECTOR LENGTH 32` |
+| `FUNCTION BLAKE2B-224(BYTES)` | pure cryptographic byte-vector expression | exactly one byte-vector argument; assignment targets must be `OCTET-VECTOR LENGTH 28` | `OCTET-VECTOR LENGTH 28` |
+| `FUNCTION VERIFY-ED25519(PK, MSG, SIG)`, `VERIFY-ECDSA-SECP256K1`, `VERIFY-SCHNORR-SECP256K1` | pure cryptographic verifier expression | exactly three byte-vector arguments: public key, message, signature | `BOOLEAN` |
 
 The CABOL intrinsic is intentionally source-friendly and may take the
 domain separator and preimage as separate expression arguments. The
@@ -1621,6 +1624,19 @@ such as `sha_256(count : Uint<64>)`, blocks with
 still remain raw-emitter blockers with `unsupported-function-call`. This
 is targeted promotion of named, typed functions, not permission to treat
 arbitrary Compact calls as supported direct ZKIR.
+
+At the CABOL source level, these known cryptographic operations are
+ordinary COBOL-85-style `FUNCTION` expressions, for example:
+
+```cobol
+MOVE FUNCTION SHA-256(SOURCE-VALUE) TO DIGEST.
+```
+
+The Midnight lowering validates these signatures before direct handoff:
+wrong arity or non-byte arguments report `MIDNIGHT-INTRINSIC-002`, and a
+known result assigned to the wrong Compact type, such as
+`FUNCTION BLAKE2B-224(...)` into `OCTET-VECTOR LENGTH 32`, reports
+`MIDNIGHT-TYPE-001`.
 
 Ineligible circuits are not raw-emitted, but they are no longer opaque.
 Each `skippedCircuits` entry carries a `blockedPlan` with the same value,
