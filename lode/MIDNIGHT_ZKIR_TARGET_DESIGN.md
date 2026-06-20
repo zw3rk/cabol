@@ -35,6 +35,29 @@ declaration; scalar-field sugar expands to the numeric
 data movement from source to target. Fixed-width boundary violations are
 local ZK circuit generation failures, not successful truncated values.
 
+Latest review resolution:
+
+- `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` is ordinary
+  executable expression syntax. A procedure `MOVE ... TO ...`, a
+  comparison such as `EQUAL TO FUNCTION ...`, and a property `EXPECT`
+  clause all use the same expression node. `CALL "PERSISTENT-HASH"` is
+  not a second spelling for the same operation.
+- The type model remains PIC/USAGE-first. `OCTET-VECTOR LENGTH N`
+  canonicalizes to `PIC X(N) USAGE IS OCTET-VECTOR`; it never
+  canonicalizes to `PIC 9(78)`. `ZK-FIELD-ELEMENT` canonicalizes to
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and `USAGE IS
+  ZK-FIELD-ELEMENT` is accepted only on the matching field-sized numeric
+  PIC.
+- Disclosure order is source before target. The canonical spelling is
+  `MOVE source TO ledger-target WITH DISCLOSURE`; `DISCLOSE source TO
+  ledger-target` is an alias. `DISCLOSE ledger-target FROM source` is an
+  invalid draft spelling, not a form the compiler should silently repair.
+- An overwide value supplied at a target boundary is a local circuit-input
+  construction failure. If a caller passes 100 bytes to a `PIC X(64)`
+  entry argument, the adapter reports the original 100-byte value as
+  invalid before proof construction. It is not truncated, not handled by
+  `REJECT-TRANSACTION`, and not submitted as an on-chain verifier failure.
+
 | Concern | Positive v1 source | Rejected or invalid-profile source |
 | --- | --- | --- |
 | required target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target, unknown target, or `PLUTUS-UPLC-V3` |
@@ -112,6 +135,12 @@ EXPECT LEDGER AUTHOR-PUBLIC-KEY
 
 That is not a property-only spelling. It is the same expression grammar
 used by executable CABOL.
+
+This is the consistency rule that resolves the apparent mismatch between
+procedure examples and property examples: `EQUAL TO FUNCTION
+PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)` is valid because CABOL adopts
+COBOL-85 intrinsic functions. It is not a Compact-style helper pasted
+into the property language.
 
 The matching invalid-profile fragment is:
 
@@ -239,6 +268,9 @@ Use the pattern `PLATFORM-ARTIFACT-VERSION`:
 already means Untyped Plutus Core. `CARDANO` names the host ledger and
 script-context semantics, while `V3` names the current Plutus/Cardano
 script context family.
+This also keeps the target-name pattern aligned with `MIDNIGHT-ZKIR-V1`:
+the left half names the platform semantics, the middle names the emitted
+core artifact, and the suffix names the version family.
 
 ## Source Authority and CLI
 

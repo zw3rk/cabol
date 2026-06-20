@@ -107,6 +107,31 @@ canonical PIC expansions, not two names for a backend-sized scalar. A
 boundary-width failure records the original scenario value and phase; it
 is not modeled as a source-level `MOVE` that happens to truncate.
 
+The latest bulletin-board review tightened this into four property
+conformance checks:
+
+- procedure and property examples must use the same COBOL-85 intrinsic
+  expression spelling for deterministic circuit work. A generator may put
+  `FUNCTION PERSISTENT-HASH(...)` after `EQUAL TO`, inside an `IF`, or as
+  a `MOVE` source, but it must not invent a property-only hash syntax and
+  must not lower the source back into `CALL "PERSISTENT-HASH"`;
+- byte-oriented values such as secret keys, public keys, hash preimages,
+  digests, and message fragments stay in the byte-vector domain.
+  `OCTET-VECTOR LENGTH N` replays as `PIC X(N) USAGE IS OCTET-VECTOR`,
+  never as `PIC 9(78) USAGE IS COMPUTATIONAL-X`. Scalar-field cases use
+  `ZK-FIELD-ELEMENT` or the matching field-sized numeric PIC instead;
+- positive disclosure examples use `MOVE source TO target WITH
+  DISCLOSURE`, with `DISCLOSE source TO target` reserved for alias
+  coverage. Invalid-profile tests may keep `DISCLOSE target FROM source`
+  only when the expected result is the specific parser or target
+  diagnostic;
+- overwide entry arguments, ledger snapshots, and witness returns are
+  local ZK circuit-input construction failures. Shrinking may reduce a
+  100-byte `PIC X(64)` case to 65 bytes, but it must not shrink to the
+  accepted 64-byte prefix, and it must keep the expected phase
+  (`input-adapter` or `proof-setup`) instead of rewriting the case as
+  `EXPECT REJECTS`.
+
 The generator must preserve the review decisions as semantic categories,
 not as comments around otherwise interchangeable syntax:
 
