@@ -1246,6 +1246,12 @@ are local ZK circuit generation failures before circuit execution:
 entry-point arguments fail in the `input-adapter` phase, while witness
 values fail in `proof-setup`. No proof is created, no transaction is
 submitted, and no contract-level `REJECT-TRANSACTION` branch runs.
+The current Midnight input-adapter module exposes this distinction with
+phase-aware validation entry points: entry arguments and ledger snapshots
+are returned as `input-adapter` diagnostics, while witness callback
+returns are returned as `proof-setup` diagnostics. Plain diagnostic
+helpers remain a compatibility projection for compiler callers that do
+not need replay phases.
 Cardano profiles may opt into the same checked-assignment property, but
 the Midnight ZK boundary is the mandatory v1 rule.
 

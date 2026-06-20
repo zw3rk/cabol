@@ -560,6 +560,11 @@ The target and property docs now use explicit failure phases
 (`compile`, `input-adapter`, `proof-setup`, `contract-reject`, and
 `verifier-reject`) so COBOL-style local reports can stay verbose without
 misclassifying local adapter/proof failures as transaction rejections.
+The Midnight input-adapter API now exposes those phases structurally:
+entry-point argument and ledger snapshot validators return
+`input-adapter` diagnostics, while witness callback return validation
+returns `proof-setup` diagnostics; compatibility helpers still project
+the same results back to plain compiler diagnostics for existing callers.
 `FUNCTION PERSISTENT-HASH(...)` is an ordinary COBOL-85-style
 intrinsic expression in contracts and property expectations; the
 string-named `CALL "PERSISTENT-HASH"` sketch form remains a negative
@@ -857,6 +862,11 @@ inputs, `OCTET-VECTOR LENGTH N` values requiring exactly `N` bytes,
 ledger-state snapshots can also be validated against `LEDGER-STORAGE`,
 including `MAP-OF` entries whose keys and values are checked against
 their declared byte/integer/data domains before proof construction.
+The validator has phase-aware entry points for property replay and local
+proof tooling: entry arguments and ledger snapshots are classified as
+`input-adapter` failures, while witness callback returns are classified
+as `proof-setup` failures. Existing plain diagnostic entry points remain
+available as a projection of the same checks.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,

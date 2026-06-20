@@ -8,6 +8,30 @@ type boundary_value =
   | MapEntries of (boundary_value * boundary_value) list
   | Unit
 
+type failure_phase = Input_adapter | Proof_setup
+
+type phased_diagnostic = {
+  phase : failure_phase;
+  diagnostic : Midnight_ir.diagnostic;
+}
+
+let string_of_failure_phase = function
+  | Input_adapter -> "input-adapter"
+  | Proof_setup -> "proof-setup"
+
+let phased_diagnostic_to_yojson { phase; diagnostic } =
+  `Assoc
+    [
+      ("phase", `String (string_of_failure_phase phase));
+      ("diagnostic", Midnight_ir.diagnostic_to_yojson diagnostic);
+    ]
+
+let with_phase phase diagnostics =
+  List.map (fun diagnostic -> { phase; diagnostic }) diagnostics
+
+let diagnostics_of_phased diagnostics =
+  List.map (fun { diagnostic; _ } -> diagnostic) diagnostics
+
 let normalized_name name =
   String.uppercase_ascii name
   |> String.map (function '-' -> '_' | ch -> ch)
@@ -233,9 +257,9 @@ let duplicate_supplied_for_decl supplied (decl : Midnight_ir.declaration) =
   | _ :: _ :: _ as names -> Some names
   | _ -> None
 
-let validate_entry_arguments ir ~entry_name supplied =
+let validate_entry_arguments_with_phase ir ~entry_name supplied =
   match find_entry ir entry_name with
-  | None -> [ missing_entry_error entry_name ]
+  | None -> with_phase Input_adapter [ missing_entry_error entry_name ]
   | Some entry ->
       let expected : Midnight_ir.declaration list = entry.public_args in
       let missing_or_invalid =
@@ -260,12 +284,16 @@ let validate_entry_arguments ir ~entry_name supplied =
                      name_matches name decl.Midnight_ir.source_name
                        decl.compact_name)
                    expected
-               then None
-               else Some (unexpected_argument_error entry name))
+           then None
+           else Some (unexpected_argument_error entry name))
       in
-      missing_or_invalid @ duplicates @ unexpected
+      with_phase Input_adapter (missing_or_invalid @ duplicates @ unexpected)
 
-let validate_ledger_state ir supplied =
+let validate_entry_arguments ir ~entry_name supplied =
+  validate_entry_arguments_with_phase ir ~entry_name supplied
+  |> diagnostics_of_phased
+
+let validate_ledger_state_with_phase ir supplied =
   let expected =
     ir.Midnight_ir.declarations
     |> List.filter (fun (decl : Midnight_ir.declaration) ->
@@ -296,7 +324,10 @@ let validate_ledger_state ir supplied =
            then None
            else Some (unexpected_ledger_state_error ir name))
   in
-  missing_or_invalid @ duplicates @ unexpected
+  with_phase Input_adapter (missing_or_invalid @ duplicates @ unexpected)
+
+let validate_ledger_state ir supplied =
+  validate_ledger_state_with_phase ir supplied |> diagnostics_of_phased
 
 let find_decl_by_compact declarations compact =
   declarations
@@ -345,18 +376,24 @@ let validate_return_expression ir name expr value =
         (expression_type ir.declarations expr)
         value
 
-let validate_witness_return ir ~callback_name value =
+let validate_witness_return_with_phase ir ~callback_name value =
   match find_witness_call ir callback_name with
-  | None -> [ missing_witness_error callback_name ]
+  | None -> with_phase Proof_setup [ missing_witness_error callback_name ]
   | Some (_target, _compact_target, None, loc) -> (
       match value with
       | Unit -> []
       | _ ->
-          [
+          with_phase Proof_setup
+            [
             diagnostic loc "MIDNIGHT-WITNESS-003"
               (Printf.sprintf
                  "Witness callback %s returns unit, but a %s value was supplied."
                  callback_name (value_kind value));
-          ])
+            ])
   | Some (target, _compact_target, Some returning, _loc) ->
       validate_return_expression ir target returning value
+      |> with_phase Proof_setup
+
+let validate_witness_return ir ~callback_name value =
+  validate_witness_return_with_phase ir ~callback_name value
+  |> diagnostics_of_phased

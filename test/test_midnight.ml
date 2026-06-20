@@ -253,6 +253,15 @@ let assert_has_diagnostic code diagnostics =
          diag.code = code)
        diagnostics)
 
+let assert_has_phased_diagnostic phase code diagnostics =
+  assert_bool
+    (Printf.sprintf "expected diagnostic %s in phase %s" code
+       (Cabol_midnight.Input_adapter.string_of_failure_phase phase))
+    (List.exists
+       (fun (diag : Cabol_midnight.Input_adapter.phased_diagnostic) ->
+         diag.phase = phase && diag.diagnostic.code = code)
+       diagnostics)
+
 let missing_disclosure_source =
   {|
 IDENTIFICATION DIVISION.
@@ -7622,17 +7631,22 @@ let test_midnight_input_adapter_rejects_overwide_entry_argument _ =
   let ir =
     parse_bulletin_board () |> Cabol_midnight.Midnight_ir.lower_program
   in
-  let diagnostics =
-    Cabol_midnight.Input_adapter.validate_entry_arguments ir
+  let phased_diagnostics =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
       ~entry_name:"POST-MESSAGE"
       [
         ( "PASSING-MESSAGE",
           Cabol_midnight.Input_adapter.Bytes (String.make 100 'A') );
       ]
   in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-SIZE-001" phased_diagnostics;
+  let diagnostics =
+    Cabol_midnight.Input_adapter.diagnostics_of_phased phased_diagnostics
+  in
   assert_has_diagnostic "MIDNIGHT-SIZE-001" diagnostics;
   let ok =
-    Cabol_midnight.Input_adapter.validate_entry_arguments ir
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
       ~entry_name:"POST-MESSAGE"
       [
         ( "PASSING-MESSAGE",
@@ -7646,23 +7660,32 @@ let test_midnight_input_adapter_checks_octet_vector_exact_width _ =
     parse_pure_hash_commitment () |> Cabol_midnight.Midnight_ir.lower_program
   in
   let short =
-    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"COMMIT"
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
+      ~entry_name:"COMMIT"
       [
         ( "PASSING-SECRET",
           Cabol_midnight.Input_adapter.Bytes (String.make 31 'x') );
       ]
   in
   let long =
-    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"COMMIT"
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
+      ~entry_name:"COMMIT"
       [
         ( "PASSING-SECRET",
           Cabol_midnight.Input_adapter.Bytes (String.make 33 'x') );
       ]
   in
-  assert_has_diagnostic "MIDNIGHT-SIZE-001" short;
-  assert_has_diagnostic "MIDNIGHT-SIZE-001" long;
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-SIZE-001" short;
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-SIZE-001" long;
+  assert_has_diagnostic "MIDNIGHT-SIZE-001"
+    (Cabol_midnight.Input_adapter.diagnostics_of_phased short);
+  assert_has_diagnostic "MIDNIGHT-SIZE-001"
+    (Cabol_midnight.Input_adapter.diagnostics_of_phased long);
   let ok =
-    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"COMMIT"
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
+      ~entry_name:"COMMIT"
       [
         ( "PASSING-SECRET",
           Cabol_midnight.Input_adapter.Bytes (String.make 32 'x') );
@@ -7674,14 +7697,19 @@ let test_midnight_input_adapter_rejects_overwide_witness_return _ =
   let ir =
     parse_bulletin_board () |> Cabol_midnight.Midnight_ir.lower_program
   in
-  let diagnostics =
-    Cabol_midnight.Input_adapter.validate_witness_return ir
+  let phased_diagnostics =
+    Cabol_midnight.Input_adapter.validate_witness_return_with_phase ir
       ~callback_name:"GET-LOCAL-WITNESS"
       (Cabol_midnight.Input_adapter.Bytes (String.make 33 's'))
   in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Proof_setup
+    "MIDNIGHT-SIZE-001" phased_diagnostics;
+  let diagnostics =
+    Cabol_midnight.Input_adapter.diagnostics_of_phased phased_diagnostics
+  in
   assert_has_diagnostic "MIDNIGHT-SIZE-001" diagnostics;
   let ok =
-    Cabol_midnight.Input_adapter.validate_witness_return ir
+    Cabol_midnight.Input_adapter.validate_witness_return_with_phase ir
       ~callback_name:"GET-LOCAL-WITNESS"
       (Cabol_midnight.Input_adapter.Bytes (String.make 32 's'))
   in
@@ -7822,7 +7850,7 @@ let test_midnight_input_adapter_rejects_duplicate_map_keys _ =
     parse_ledger_adapter_program () |> Cabol_midnight.Midnight_ir.lower_program
   in
   let duplicate_map_key =
-    Cabol_midnight.Input_adapter.validate_ledger_state ir
+    Cabol_midnight.Input_adapter.validate_ledger_state_with_phase ir
       [
         ("BOARD-STATUS", Cabol_midnight.Input_adapter.Integer 1);
         ( "AUTHOR-PUBLIC-KEY",
@@ -7837,7 +7865,10 @@ let test_midnight_input_adapter_rejects_duplicate_map_keys _ =
             ] );
       ]
   in
-  assert_has_diagnostic "MIDNIGHT-INPUT-004" duplicate_map_key
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-004" duplicate_map_key;
+  assert_has_diagnostic "MIDNIGHT-INPUT-004"
+    (Cabol_midnight.Input_adapter.diagnostics_of_phased duplicate_map_key)
 
 let test_midnight_input_adapter_rejects_duplicate_ledger_state _ =
   let ir =

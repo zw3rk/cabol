@@ -138,7 +138,7 @@ Failure-phase vocabulary is also normative:
 | --- | --- | --- |
 | `compile` | source is invalid before artifact generation | `CALL "PERSISTENT-HASH"` under `MIDNIGHT-ZKIR-V1` |
 | `input-adapter` | public scenario input does not match ABI metadata | caller supplies 100 bytes for `PASSING-MESSAGE PIC X(64)` |
-| `proof-setup` | witness value or ledger snapshot does not match ABI metadata | witness returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
+| `proof-setup` | witness value does not match ABI metadata | witness returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
 | `contract-reject` | CABOL procedure reached `REJECT-TRANSACTION CODE ...` | author hash mismatch |
 | `verifier-reject` | submitted public proof/input fails verifier checks | malformed public proof artifact |
 
@@ -840,6 +840,10 @@ COBOL truncation.
 CABOL exposes this rule through the Midnight input-adapter API. The
 adapter validates supplied entry-point arguments and witness callback
 returns against the lowered IR / manifest ABI before proof construction.
+Phase-aware adapter entry points attach `input-adapter` to entry-point
+argument and ledger snapshot diagnostics, and `proof-setup` to witness
+callback return diagnostics; compatibility entry points still return the
+plain diagnostic list for existing callers.
 For fixed byte values, ordinary `PIC X(N)` arguments reject overwide
 values and `OCTET-VECTOR LENGTH N` values require exactly `N` bytes.
 Witness returns use the same target declaration rule, so an overwide
