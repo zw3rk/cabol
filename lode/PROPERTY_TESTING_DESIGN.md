@@ -57,6 +57,25 @@ typed generator, shrinker, replay harness, and oracle must preserve the
 same syntactic category, storage domain, and failure phase that the real
 compiler sees from hand-written CABOL.
 
+The four bulletin-board review decisions are mandatory generator
+invariants:
+
+- deterministic circuit work is printed as COBOL-85-style intrinsic
+  expressions such as `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)`;
+  only invalid-profile fixtures may print `CALL "PERSISTENT-HASH"`;
+- byte-vector values stay byte vectors. `OCTET-VECTOR LENGTH N` shrinks
+  and replays as exact byte storage, not as `PIC 9(78)` field storage.
+  Field-scalar tests must choose `ZK-FIELD-ELEMENT` or the explicit
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X` form;
+- valid ledger writes use source-before-target movement:
+  `MOVE source TO target WITH DISCLOSURE`, with
+  `DISCLOSE source TO target` only as alias coverage;
+- width violations at target boundaries are scenario-input failures.
+  A 100-byte generated argument for a `PIC X(64)` entry field is kept as
+  a 100-byte adapter input and expected to fail with a phase-qualified
+  local diagnostic, not truncated into a successful 64-byte value and not
+  rewritten as `EXPECT REJECTS`.
+
 `MIDNIGHT_ZKIR_TARGET_DESIGN.md` is the source of truth for Midnight
 syntax. Property generators consume that contract instead of inventing a
 property-only dialect:

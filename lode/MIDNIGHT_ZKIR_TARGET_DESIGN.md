@@ -35,13 +35,14 @@ declaration; scalar-field sugar expands to the numeric
 data movement from source to target. Fixed-width boundary violations are
 local ZK circuit generation failures, not successful truncated values.
 
-Latest review resolution:
+Latest review resolution, stated as compiler decisions:
 
 - `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` is ordinary
   executable expression syntax. A procedure `MOVE ... TO ...`, a
   comparison such as `EQUAL TO FUNCTION ...`, and a property `EXPECT`
   clause all use the same expression node. `CALL "PERSISTENT-HASH"` is
-  not a second spelling for the same operation.
+  not a second spelling for the same operation; it is a host-call shaped
+  draft form that must be rejected under `MIDNIGHT-ZKIR-V1`.
 - The type model remains PIC/USAGE-first. `OCTET-VECTOR LENGTH N`
   canonicalizes to `PIC X(N) USAGE IS OCTET-VECTOR`; it never
   canonicalizes to `PIC 9(78)`. `ZK-FIELD-ELEMENT` canonicalizes to
@@ -57,6 +58,23 @@ Latest review resolution:
   entry argument, the adapter reports the original 100-byte value as
   invalid before proof construction. It is not truncated, not handled by
   `REJECT-TRANSACTION`, and not submitted as an on-chain verifier failure.
+
+The tempting rule `OCTET-VECTOR LENGTH 32 => PIC 9(78)` is explicitly
+not part of v1. It would hide a bytes-to-field conversion inside a
+declaration and erase whether the value should be checked as exact byte
+transport or as a scalar field element. Use `OCTET-VECTOR LENGTH 32` or
+`PIC X(32) USAGE IS OCTET-VECTOR` for secret keys, public keys, hash
+preimages, hashes, and messages. Use `ZK-FIELD-ELEMENT` or
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` only when the source value is
+semantically a backend scalar.
+
+The disclosure rule has the same source/target direction as normal
+COBOL data movement. The preferred spelling is therefore `MOVE source TO
+ledger-target WITH DISCLOSURE`. `DISCLOSE source TO ledger-target` is a
+parser alias for the same node. The old `DISCLOSE ledger-target FROM
+source` spelling is invalid even though it is visually close to some
+property setup clauses; property `FROM` belongs to scenario setup, not
+to executable ledger writes.
 
 | Concern | Positive v1 source | Rejected or invalid-profile source |
 | --- | --- | --- |
