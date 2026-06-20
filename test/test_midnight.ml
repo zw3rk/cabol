@@ -1427,6 +1427,22 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactRejectionPointCount": 0|} manifest;
   assert_contains "manifest raw artifact status records no display diagnostics"
     {|"rawArtifactDisplayDiagnosticCount": 0|} manifest;
+  assert_contains "manifest raw artifact status records payload digest count"
+    {|"rawArtifactPayloadDigestCount": 6|} manifest;
+  assert_contains "manifest raw artifact status records payload digest integrity"
+    {|"rawArtifactPayloadDigestsComplete": true|} manifest;
+  assert_contains "manifest raw artifact status records raw encoder payload match"
+    {|"rawArtifactPayloadDigestsMatchRawEncoder": true|} manifest;
+  assert_contains "manifest raw artifact status records source ref count"
+    {|"rawArtifactSourceInstructionRefCount": 6|} manifest;
+  assert_contains "manifest raw artifact status records wire source ref count"
+    {|"rawArtifactWireProgramSourceInstructionRefCount": 6|} manifest;
+  assert_contains "manifest raw artifact status records source ref completeness"
+    {|"rawArtifactSourceInstructionRefsComplete": true|} manifest;
+  assert_contains "manifest raw artifact status records wire source ref completeness"
+    {|"rawArtifactWireProgramSourceInstructionRefsComplete": true|} manifest;
+  assert_contains "manifest raw artifact status records source ref wire match"
+    {|"rawArtifactSourceInstructionRefsMatchWireProgram": true|} manifest;
   assert_contains "manifest records direct comparison artifact name"
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
   assert_contains "manifest records direct handoff manifest summary"
@@ -1457,6 +1473,32 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactReadyCircuitCount": 1|} manifest;
   assert_contains "manifest direct handoff summary counts boundary metadata"
     {|"rawArtifactBoundaryMetadataReadyCircuitCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary records raw artifact status"
+    {|"rawArtifactStatus": "direct-raw-artifact-ready"|} manifest;
+  assert_contains "manifest direct handoff summary records raw artifact emitted"
+    {|"directRawArtifactEmitted": true|} manifest;
+  assert_contains "manifest direct handoff summary records raw artifact readiness"
+    {|"directRawArtifactReadyForHandoff": true|} manifest;
+  assert_contains "manifest direct handoff summary records raw artifact payload count"
+    {|"directRawArtifactPayloadDigestCount": 6|} manifest;
+  assert_contains
+    "manifest direct handoff summary records raw artifact raw encoder payload match"
+    {|"directRawArtifactPayloadDigestsMatchRawEncoder": true|}
+    manifest;
+  assert_contains
+    "manifest direct handoff summary records raw artifact source ref count"
+    {|"directRawArtifactSourceInstructionRefCount": 6|} manifest;
+  assert_contains
+    "manifest direct handoff summary records raw artifact wire source ref count"
+    {|"directRawArtifactWireProgramSourceInstructionRefCount": 6|}
+    manifest;
+  assert_contains
+    "manifest direct handoff summary records raw artifact source ref completeness"
+    {|"directRawArtifactSourceInstructionRefsComplete": true|} manifest;
+  assert_contains
+    "manifest direct handoff summary records raw artifact source ref wire match"
+    {|"directRawArtifactSourceInstructionRefsMatchWireProgram": true|}
+    manifest;
   assert_contains "manifest direct handoff summary counts sidecar integrity"
     {|"sidecarIntegrityReadyCircuitCount": 1|} manifest;
   assert_contains "manifest direct handoff summary counts payload integrity"
@@ -1475,6 +1517,13 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactRejectionPointCount": 0|} manifest;
   assert_contains "manifest direct handoff summary records display count"
     {|"rawArtifactDisplayDiagnosticCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary records source ref count"
+    {|"rawArtifactSourceInstructionRefCount": 6|} manifest;
+  assert_contains
+    "manifest direct handoff summary records wire source ref expected count"
+    {|"wireProgramSourceInstructionRefExpectedCount": 6|} manifest;
+  assert_contains "manifest direct handoff summary records source ref stage match"
+    {|"directSourceInstructionRefsMatch": true|} manifest;
   assert_contains "manifest records direct comparison manifest summary"
     {|"directZkirComparisonStatus": {|} manifest;
   assert_contains "manifest direct comparison summary points at artifact"
@@ -7464,6 +7513,25 @@ exit 0
     {|"sourceInstructionRefWireMatchReadyCircuitCount": 1|} manifest;
   assert_contains "manifest direct handoff records source ref integrity count"
     {|"sourceInstructionRefIntegrityReadyCircuitCount": 1|} manifest;
+  assert_contains
+    "manifest direct handoff records raw artifact source ref aggregate count"
+    {|"directRawArtifactSourceInstructionRefCount": 6|} manifest;
+  assert_contains
+    "manifest direct handoff records raw artifact wire source ref aggregate count"
+    {|"directRawArtifactWireProgramSourceInstructionRefCount": 6|}
+    manifest;
+  assert_contains
+    "manifest direct handoff records raw artifact source ref aggregate completeness"
+    {|"directRawArtifactSourceInstructionRefsComplete": true|} manifest;
+  assert_contains
+    "manifest direct handoff records raw artifact source ref aggregate wire match"
+    {|"directRawArtifactSourceInstructionRefsMatchWireProgram": true|}
+    manifest;
+  assert_contains "manifest direct comparison records raw artifact source ref count"
+    {|"rawArtifactSourceInstructionRefCount": 6|} manifest;
+  assert_contains
+    "manifest direct comparison records raw artifact source ref completeness"
+    {|"rawArtifactSourceInstructionRefsComplete": true|} manifest;
   let direct_comparison =
     read_file (Filename.concat out_dir "contract.direct-zkir-comparison.json")
   in

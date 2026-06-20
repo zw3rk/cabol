@@ -369,9 +369,24 @@ let direct_handoff_circuit_summary row =
             `Bool (assoc_bool "rawArtifactPayloadDigestsMatchPayloads" row) );
           ( "directPayloadDigestsMatchPayloads",
             `Bool (assoc_bool "directPayloadDigestsMatchPayloads" row) );
+          ( "rawArtifactSourceInstructionRefExpectedCount",
+            field_or_null "rawArtifactSourceInstructionRefExpectedCount" row );
+          ( "rawArtifactSourceInstructionRefCount",
+            field_or_null "rawArtifactSourceInstructionRefCount" row );
+          ( "rawArtifactSourceInstructionRefsComplete",
+            `Bool (assoc_bool "rawArtifactSourceInstructionRefsComplete" row)
+          );
+          ( "wireProgramSourceInstructionRefExpectedCount",
+            field_or_null "wireProgramSourceInstructionRefExpectedCount" row );
+          ( "wireProgramSourceInstructionRefCount",
+            field_or_null "wireProgramSourceInstructionRefCount" row );
           ( "wireProgramSourceInstructionRefsComplete",
             `Bool (assoc_bool "wireProgramSourceInstructionRefsComplete" row)
           );
+          ( "directSourceInstructionRefsComplete",
+            `Bool (assoc_bool "directSourceInstructionRefsComplete" row) );
+          ( "directSourceInstructionRefsMatch",
+            `Bool (assoc_bool "directSourceInstructionRefsMatch" row) );
           ( "directSourceInstructionRefsMatchWireProgram",
             `Bool
               (assoc_bool "directSourceInstructionRefsMatchWireProgram" row)
@@ -386,7 +401,65 @@ let direct_handoff_circuit_summary row =
           ("directReadyForHandoff", `Bool false);
         ]
 
-let direct_zkir_handoff_manifest_summary_json comparison =
+let raw_artifact_validation_fields raw_artifact =
+  let validation =
+    Option.value (assoc "directRawArtifactValidation" raw_artifact) ~default:`Null
+  in
+  let validation_field name = field_or_null name validation in
+  [
+    ("rawArtifactStatus", field_or_null "status" raw_artifact);
+    ( "directRawArtifactEmitted",
+      field_or_null "directRawArtifactEmitted" raw_artifact );
+    ( "directRawArtifactReadyForHandoff",
+      validation_field "readyForDirectRawArtifact" );
+    ( "directRawArtifactCircuitCount",
+      validation_field "directRawArtifactCircuitCount" );
+    ( "directRawArtifactPayloadDigestExpectedCount",
+      validation_field "directRawArtifactPayloadDigestExpectedCount" );
+    ( "directRawArtifactPayloadDigestCount",
+      validation_field "directRawArtifactPayloadDigestCount" );
+    ( "directRawArtifactPayloadDigestCompleteCircuitCount",
+      validation_field "directRawArtifactPayloadDigestCompleteCircuitCount" );
+    ( "directRawArtifactPayloadDigestsComplete",
+      validation_field "directRawArtifactPayloadDigestsComplete" );
+    ( "directRawArtifactPayloadDigestPayloadMatchCircuitCount",
+      validation_field "directRawArtifactPayloadDigestPayloadMatchCircuitCount"
+    );
+    ( "directRawArtifactPayloadDigestsMatchPayloads",
+      validation_field "directRawArtifactPayloadDigestsMatchPayloads" );
+    ( "directRawArtifactPayloadDigestRawEncoderMatchCircuitCount",
+      validation_field
+        "directRawArtifactPayloadDigestRawEncoderMatchCircuitCount" );
+    ( "directRawArtifactPayloadDigestsMatchRawEncoder",
+      validation_field "directRawArtifactPayloadDigestsMatchRawEncoder" );
+    ( "directRawArtifactBoundaryMetadataCompleteCircuitCount",
+      validation_field "directRawArtifactBoundaryMetadataCompleteCircuitCount"
+    );
+    ( "directRawArtifactBoundaryMetadataPresent",
+      validation_field "directRawArtifactBoundaryMetadataPresent" );
+    ( "directRawArtifactSourceInstructionRefCount",
+      validation_field "directRawArtifactSourceInstructionRefCount" );
+    ( "directRawArtifactWireProgramSourceInstructionRefCount",
+      validation_field "directRawArtifactWireProgramSourceInstructionRefCount"
+    );
+    ( "directRawArtifactSourceInstructionRefCompleteCircuitCount",
+      validation_field
+        "directRawArtifactSourceInstructionRefCompleteCircuitCount" );
+    ( "directRawArtifactWireProgramSourceInstructionRefCompleteCircuitCount",
+      validation_field
+        "directRawArtifactWireProgramSourceInstructionRefCompleteCircuitCount"
+    );
+    ( "directRawArtifactSourceInstructionRefsComplete",
+      validation_field "directRawArtifactSourceInstructionRefsComplete" );
+    ( "directRawArtifactSourceInstructionRefWireMatchCircuitCount",
+      validation_field
+        "directRawArtifactSourceInstructionRefWireMatchCircuitCount" );
+    ( "directRawArtifactSourceInstructionRefsMatchWireProgram",
+      validation_field
+        "directRawArtifactSourceInstructionRefsMatchWireProgram" );
+  ]
+
+let direct_zkir_handoff_manifest_summary_json ~raw_artifact comparison =
   let circuits = assoc_list "circuits" comparison in
   let eligible row = assoc_bool "eligible" row in
   let ready row = direct_handoff_ready row in
@@ -406,7 +479,7 @@ let direct_zkir_handoff_manifest_summary_json comparison =
     List.filter (fun row -> eligible row && not (ready row)) circuits
   in
   `Assoc
-    [
+    ([
       ("format", `String "cabol-direct-zkir-handoff-manifest-summary");
       ("version", `Int 1);
       ("target", `String "MIDNIGHT-ZKIR-V1");
@@ -507,6 +580,7 @@ let direct_zkir_handoff_manifest_summary_json comparison =
         string_list_json (circuit_compact_names blocked_rows) );
       ("circuitResults", `List (List.map direct_handoff_circuit_summary circuits));
     ]
+    @ raw_artifact_validation_fields raw_artifact)
 
 let direct_zkir_comparison_manifest_summary_json comparison =
   let circuit_results =
@@ -534,6 +608,11 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "rawArtifactPayloadDigestsMatchPayloads";
                   "directPayloadDigestsMatchPayloads";
                   "directPayloadDigestIntegrity";
+                  "rawArtifactSourceInstructionRefExpectedCount";
+                  "rawArtifactSourceInstructionRefCount";
+                  "rawArtifactSourceInstructionRefsComplete";
+                  "wireProgramSourceInstructionRefExpectedCount";
+                  "wireProgramSourceInstructionRefCount";
                   "directSourceInstructionRefsComplete";
                   "directSourceInstructionRefsMatch";
                   "wireProgramSourceInstructionRefsComplete";
@@ -644,11 +723,16 @@ let direct_zkir_raw_artifact_file_statuses_json ~output_dir ir =
         | None -> false)
       rows
   in
-  let validation_boundary_metadata_present row =
+  let validation_field name row =
     match assoc "directRawArtifactValidation" row with
-    | Some validation ->
-        assoc_bool "directRawArtifactBoundaryMetadataPresent" validation
-    | None -> false
+    | Some validation -> field_or_null name validation
+    | None -> `Null
+  in
+  let validation_bool name row =
+    match validation_field name row with `Bool value -> value | _ -> false
+  in
+  let validation_int name row =
+    match validation_field name row with `Int value -> value | _ -> 0
   in
   `List
     (Direct_zkir_raw_artifact.artifact_files ir
@@ -677,7 +761,10 @@ let direct_zkir_raw_artifact_file_statuses_json ~output_dir ir =
                  [
                    ("sourceBoundary", field_or_null "sourceBoundary" row);
                    ( "rawArtifactBoundaryMetadataPresent",
-                     `Bool (validation_boundary_metadata_present row) );
+                     `Bool
+                       (validation_bool
+                          "directRawArtifactBoundaryMetadataPresent"
+                          row) );
                    ( "rawArtifactPublicInputBoundaryCount",
                      `Int (List.length (assoc_list "publicInputBoundaries" row))
                    );
@@ -691,6 +778,50 @@ let direct_zkir_raw_artifact_file_statuses_json ~output_dir ir =
                    ( "rawArtifactDisplayDiagnosticCount",
                      `Int
                        (List.length (assoc_list "displayDiagnostics" row)) );
+                   ( "rawArtifactPayloadDigestExpectedCount",
+                     field_or_null
+                       "directRawArtifactPayloadDigestExpectedCount"
+                       row );
+                   ( "rawArtifactPayloadDigestCount",
+                     field_or_null "directRawArtifactPayloadDigestCount" row );
+                   ( "rawArtifactPayloadDigestsComplete",
+                     `Bool
+                       (assoc_bool "directRawArtifactPayloadDigestsComplete" row)
+                   );
+                   ( "rawArtifactPayloadDigestsMatchPayloads",
+                     `Bool
+                       (assoc_bool
+                          "directRawArtifactPayloadDigestsMatchPayloads"
+                          row) );
+                   ( "rawArtifactPayloadDigestsMatchRawEncoder",
+                     `Bool
+                       (validation_bool
+                          "sourceRawTextCandidatePayloadDigestsMatchRawEncoder"
+                          row) );
+                   ( "rawArtifactSourceInstructionRefCount",
+                     `Int
+                       (validation_int
+                          "sourceRawTextCandidateSourceInstructionRefCount"
+                          row) );
+                   ( "rawArtifactWireProgramSourceInstructionRefCount",
+                     `Int
+                       (validation_int "wireProgramSourceInstructionRefCount" row)
+                   );
+                   ( "rawArtifactSourceInstructionRefsComplete",
+                     `Bool
+                       (validation_bool
+                          "sourceRawTextCandidateSourceInstructionRefsComplete"
+                          row) );
+                   ( "rawArtifactWireProgramSourceInstructionRefsComplete",
+                     `Bool
+                       (validation_bool
+                          "wireProgramSourceInstructionRefsComplete"
+                          row) );
+                   ( "rawArtifactSourceInstructionRefsMatchWireProgram",
+                     `Bool
+                       (validation_bool
+                          "sourceRawTextCandidateSourceInstructionRefsMatchWireProgram"
+                          row) );
                  ]
              | None -> [])))
 
@@ -1604,6 +1735,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ~toolchain_manifest:toolchain.manifest ~proof_circuits:proof_circuit_names
       ir
   in
+  let direct_zkir_raw_artifact = Direct_zkir_raw_artifact.to_yojson ir in
   let direct_zkir_expected_contents =
     direct_zkir_artifact_expected_contents ~direct_zkir_comparison ir
   in
@@ -1634,7 +1766,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
         direct_zkir_artifact_statuses_json ~output_dir
           direct_zkir_expected_contents );
       ( "directZkirHandoffStatus",
-        direct_zkir_handoff_manifest_summary_json direct_zkir_comparison );
+        direct_zkir_handoff_manifest_summary_json
+          ~raw_artifact:direct_zkir_raw_artifact direct_zkir_comparison );
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
       ( "directZkirRawPreviewFileStatus",

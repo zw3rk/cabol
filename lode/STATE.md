@@ -729,6 +729,17 @@ direct-eligible circuit has reached draft, wire-program, raw-preview,
 raw-encoder, raw-text-candidate, final raw-artifact, sidecar-integrity,
 raw-artifact boundary-metadata, and payload-digest-integrity readiness,
 and it summarizes raw-artifact rejection/display diagnostic counts.
+It also mirrors the final raw-artifact validation aggregates from
+`contract.direct-zkir-raw-artifact.json`, including
+`rawArtifactStatus`, `directRawArtifactEmitted`,
+`directRawArtifactReadyForHandoff`,
+`directRawArtifactPayloadDigestCount`,
+`directRawArtifactPayloadDigestsComplete`,
+`directRawArtifactPayloadDigestsMatchRawEncoder`,
+`directRawArtifactSourceInstructionRefCount`,
+`directRawArtifactWireProgramSourceInstructionRefCount`,
+`directRawArtifactSourceInstructionRefsComplete`, and
+`directRawArtifactSourceInstructionRefsMatchWireProgram`.
 Pure circuits can therefore be
 `ready-for-experimental-handoff` even when `directZkirComparisonStatus`
 is still `waiting-for-managed-runtime-reference`; ineligible circuits
@@ -762,10 +773,21 @@ raw-artifact file-status rows additionally include `sourceBoundary`,
 `rawArtifactPublicInputBoundaryCount`, and
 `rawArtifactReturnBoundaryPresent`, plus
 `rawArtifactRejectionPointCount` and
-`rawArtifactDisplayDiagnosticCount`, so manifest-only consumers can
-check the final handoff sidecars, ABI-boundary gate, and local
-diagnostic count before reopening the full raw-artifact or comparison
-JSON. Circuits blocked before the relevant stage do not produce
+`rawArtifactDisplayDiagnosticCount`. They now also echo the final
+raw-artifact payload/source-reference gates as
+`rawArtifactPayloadDigestCount`,
+`rawArtifactPayloadDigestsComplete`,
+`rawArtifactPayloadDigestsMatchPayloads`,
+`rawArtifactPayloadDigestsMatchRawEncoder`,
+`rawArtifactSourceInstructionRefCount`,
+`rawArtifactWireProgramSourceInstructionRefCount`,
+`rawArtifactSourceInstructionRefsComplete`,
+`rawArtifactWireProgramSourceInstructionRefsComplete`, and
+`rawArtifactSourceInstructionRefsMatchWireProgram`, so manifest-only
+consumers can check the final handoff sidecars, ABI-boundary gate,
+payload/source-ref integrity, and local diagnostic count before
+reopening the full raw-artifact or comparison JSON. Circuits blocked
+before the relevant stage do not produce
 sidecars.
 Midnight compile
 output is directory-shaped: `--stdout` and `-o -` fail cleanly with

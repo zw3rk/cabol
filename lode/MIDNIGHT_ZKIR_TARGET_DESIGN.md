@@ -2181,8 +2181,18 @@ disk-vs-generated digest match, `sourceBoundary`,
 `rawArtifactPublicInputBoundaryCount`, and
 `rawArtifactReturnBoundaryPresent`, plus
 `rawArtifactRejectionPointCount` and
-`rawArtifactDisplayDiagnosticCount`, before a consumer needs to reopen
-the full raw-artifact or comparison JSON.
+`rawArtifactDisplayDiagnosticCount`. They also echo the final
+raw-artifact payload/source-reference gates as
+`rawArtifactPayloadDigestCount`,
+`rawArtifactPayloadDigestsComplete`,
+`rawArtifactPayloadDigestsMatchPayloads`,
+`rawArtifactPayloadDigestsMatchRawEncoder`,
+`rawArtifactSourceInstructionRefCount`,
+`rawArtifactWireProgramSourceInstructionRefCount`,
+`rawArtifactSourceInstructionRefsComplete`,
+`rawArtifactWireProgramSourceInstructionRefsComplete`, and
+`rawArtifactSourceInstructionRefsMatchWireProgram`, before a consumer
+needs to reopen the full raw-artifact or comparison JSON.
 LSP-style in-memory previews may report `present: false` and false
 matches because they do not write sidecars to disk; those rows stop at
 `blocked-by-direct-sidecar-integrity` rather than advancing to managed
@@ -2212,7 +2222,19 @@ counts the stage-specific payload-body digest checks as
 `rawPreviewPayloadDigestPayloadMatchReadyCircuitCount`,
 `rawEncoderPayloadDigestPayloadMatchReadyCircuitCount`,
 `rawTextCandidatePayloadDigestPayloadMatchReadyCircuitCount`, and
-`rawArtifactPayloadDigestPayloadMatchReadyCircuitCount`. This summary is
+`rawArtifactPayloadDigestPayloadMatchReadyCircuitCount`. It also mirrors
+the final raw-artifact top-level validation aggregates as
+`rawArtifactStatus`, `directRawArtifactEmitted`,
+`directRawArtifactReadyForHandoff`,
+`directRawArtifactPayloadDigestCount`,
+`directRawArtifactPayloadDigestsComplete`,
+`directRawArtifactPayloadDigestsMatchRawEncoder`,
+`directRawArtifactSourceInstructionRefCount`,
+`directRawArtifactWireProgramSourceInstructionRefCount`,
+`directRawArtifactSourceInstructionRefsComplete`, and
+`directRawArtifactSourceInstructionRefsMatchWireProgram`, so
+manifest-only consumers can verify the final handoff gates without
+loading `contract.direct-zkir-raw-artifact.json`. This summary is
 intentionally separate from
 `directZkirComparisonStatus`: a pure circuit may be ready for the
 experimental raw-artifact handoff while comparison remains
