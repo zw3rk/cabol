@@ -23,8 +23,10 @@
 > `CARDANO-UPLC-V3` and `cabol.compileToMidnight` for in-memory
 > Midnight Compact/IR output;
 > direct-ZKIR expression plans now infer exact `Bytes<N>` widths for
-> quoted Compact byte literals such as `"domain"` and use that width
-> when checking `persistentHash<[Bytes<N>, ...]>` arguments;
+> quoted Compact byte literals such as `"domain"`, use that width when
+> checking `persistentHash<[Bytes<N>, ...]>` arguments, and preserve the
+> literal value/type through draft, wire, encoder, raw-preview,
+> raw-encoder, and raw-text candidate artifacts;
 > Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
@@ -991,7 +993,11 @@ present, every type argument is fixed `Bytes<N>`, and every argument has
 exactly the matching fixed byte type. Quoted Compact byte literals are
 typed by decoded payload width, so `"domain"` is `Bytes<6>` rather than
 an assumed `Bytes<32>` and can satisfy a
-`persistentHash<[Bytes<6>, Bytes<32>]>` argument check. Malformed hashes
+`persistentHash<[Bytes<6>, Bytes<32>]>` argument check. The same decoded
+literal value and exact expression type are preserved through
+`draft.expr.bytes-literal`, `wire.expr.bytes-literal`,
+`encode.expr.bytes-literal`, preview payload summaries, and raw-text
+candidate rows. Malformed hashes
 block with
 `unsupported-persistent-hash-arity`,
 `unsupported-persistent-hash-type-argument`, or

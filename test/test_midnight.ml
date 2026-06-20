@@ -3053,7 +3053,66 @@ let test_midnight_direct_plan_types_hash_string_literals _ =
   assert_contains "hash literal plan records literal byte width"
     {|"type": "Bytes<6>"|} direct_plan;
   assert_not_contains "hash literal plan does not reject hash argument type"
-    "unsupported-persistent-hash-argument-type" direct_plan
+    "unsupported-persistent-hash-argument-type" direct_plan;
+  let direct_draft = Cabol_midnight.Direct_zkir_draft.render ir in
+  assert_contains "hash literal draft keeps bytes literal opcode"
+    {|"opcode": "draft.expr.bytes-literal"|} direct_draft;
+  assert_contains "hash literal draft keeps exact expression type"
+    {|"expressionType": "Bytes<6>"|} direct_draft;
+  assert_contains "hash literal draft keeps literal payload"
+    {|"literalValue": "domain"|} direct_draft;
+  assert_contains "hash literal draft keeps hash argument wires"
+    {|"argumentExpressionInputWireIds": [ "wire-0004", "wire-0005" ]|}
+    direct_draft;
+  let direct_wire_program =
+    Cabol_midnight.Direct_zkir_wire_program.render ir
+  in
+  assert_contains "hash literal wire program is encoder-ready"
+    {|"readyForEncoder": true|} direct_wire_program;
+  assert_contains "hash literal wire program keeps bytes literal opcode"
+    {|"wireOpcode": "wire.expr.bytes-literal"|} direct_wire_program;
+  assert_contains "hash literal wire program keeps literal payload"
+    {|"literalValue": "domain"|} direct_wire_program;
+  assert_contains "hash literal wire program keeps exact expression type"
+    {|"expressionType": "Bytes<6>"|} direct_wire_program;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "hash literal encoder input is ready"
+    {|"readyForRawEncoder": true|} direct_encoder_input;
+  assert_contains "hash literal encoder input keeps bytes literal opcode"
+    {|"wireOpcode": "wire.expr.bytes-literal"|} direct_encoder_input;
+  assert_contains "hash literal encoder input keeps literal payload"
+    {|"literalValue": "domain"|} direct_encoder_input;
+  assert_contains "hash literal encoder input keeps exact expression type"
+    {|"expressionType": "Bytes<6>"|} direct_encoder_input;
+  let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
+  assert_contains "hash literal raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "hash literal raw preview keeps bytes literal opcode"
+    {|"previewOpcode": "expr.bytes-literal"|} direct_raw_preview;
+  assert_contains "hash literal raw preview summarizes literal"
+    {|literal \"domain\" -> wire-0004|} direct_raw_preview;
+  assert_contains "hash literal raw preview summarizes hash"
+    {|persistent-hash<Bytes<6>, Bytes<32>>(wire-0004, wire-0005) -> wire-0003|}
+    direct_raw_preview;
+  let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
+  assert_contains "hash literal raw encoder is ready"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
+  assert_contains "hash literal raw encoder keeps bytes literal opcode"
+    {|"encoderOpcode": "encode.expr.bytes-literal"|} direct_raw_encoder;
+  assert_contains "hash literal raw encoder keeps literal payload"
+    {|"literalValue": "domain"|} direct_raw_encoder;
+  let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
+  assert_contains "hash literal raw text is ready"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
+  assert_contains "hash literal raw text keeps bytes literal opcode"
+    {|encode.expr.bytes-literal|} direct_raw_text;
+  assert_contains "hash literal raw text keeps literal summary"
+    {|literal \"domain\" -> wire-0004|} direct_raw_text;
+  assert_contains "hash literal raw text keeps hash summary"
+    {|persistent-hash<Bytes<6>, Bytes<32>>(wire-0004, wire-0005) -> wire-0003|}
+    direct_raw_text
 
 let test_midnight_direct_plan_blocks_malformed_core_intrinsics _ =
   let module M = Cabol_midnight.Midnight_ir in
