@@ -11561,6 +11561,71 @@ END CONTRACT INSPECT-LINKAGE-BYTES-TALLYING.
   assert_contains "runtime linkage tally disclosure"
     "out_count = disclose(char_count__1);" compact
 
+let test_midnight_source_inspect_tallying_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-TALLYING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 CHAR-COUNT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 PASSING-TEXT PIC X(5).
+    05 NEEDLE PIC X.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT NEEDLE.
+    INSPECT PASSING-TEXT TALLYING CHAR-COUNT FOR ALL NEEDLE.
+    GOBACK RETURNING CHAR-COUNT.
+
+END CONTRACT INSPECT-TALLYING-DIRECT-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_tallying_direct_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source inspect tallying returns public count"
+    "export pure circuit run(passing_text: Bytes<5>, needle: Bytes<1>): Uint<64>"
+    compact;
+  assert_contains "source inspect tallying uses bounded slice"
+    "slice<1>(passing_text, 0) == needle" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source inspect tallying direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source inspect tallying direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source inspect tallying direct plan records slice nodes"
+    {|"kind": "slice"|} direct_plan;
+  assert_contains "source inspect tallying direct plan records conditionals"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "source inspect tallying direct plan records binary ops"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_not_contains "source inspect tallying direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source inspect tallying direct plan has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source inspect tallying raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source inspect tallying raw artifact keeps slice opcode"
+    "encode.expr.slice" direct_raw_artifact;
+  assert_contains "source inspect tallying raw artifact keeps conditional opcode"
+    "encode.expr.conditional" direct_raw_artifact;
+  assert_contains "source inspect tallying raw artifact keeps binary opcode"
+    "encode.expr.binary-op" direct_raw_artifact
+
 let test_midnight_inspect_occurs_integer_tallying_lowers _ =
   let source =
     {|
@@ -20328,6 +20393,8 @@ let suite =
          >:: test_midnight_inspect_ledger_bytes_tallying_lowers;
          "inspect linkage bytes tallying lowers"
          >:: test_midnight_inspect_linkage_bytes_tallying_lowers;
+         "source inspect tallying lowers to direct handoff"
+         >:: test_midnight_source_inspect_tallying_lowers_to_direct_handoff;
          "inspect occurs integer tallying lowers"
          >:: test_midnight_inspect_occurs_integer_tallying_lowers;
          "inspect occurs runtime materialized tallying lowers"

@@ -1064,7 +1064,12 @@ types and pre-handoff diagnostics: malformed signatures report
 `FUNCTION BLAKE2B-224(...)` assigned to `OCTET-VECTOR LENGTH 28` and a
 bare Boolean verifier condition,
 `IF NOT FUNCTION VERIFY-ED25519(PK, MSG, SIG) ...`, flowing through the
-direct plan and experimental direct raw-artifact handoff.
+direct plan and experimental direct raw-artifact handoff. Pure
+source-level fixed-byte `INSPECT ... TALLYING` over public linkage bytes
+now reaches the same handoff path: the Compact bounded-slice count
+expression is represented as direct `slice`, `conditional`, and
+`binary-op` expression rows and packages into the experimental direct
+raw-artifact stage without falling back to opaque Compact text.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has

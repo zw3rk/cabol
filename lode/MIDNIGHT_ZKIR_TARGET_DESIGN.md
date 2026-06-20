@@ -2715,6 +2715,10 @@ Backend tests:
   experimental direct raw-artifact handoff for pure circuits, including
   target-typed `data_constr_field_bytes(...)` extraction into fixed
   `Bytes<N>` storage;
+- source-level fixed-byte `INSPECT ... TALLYING` over public linkage
+  bytes reaches the experimental direct raw-artifact handoff for pure
+  circuits, preserving bounded `slice`, `conditional`, and `binary-op`
+  expression rows instead of falling back to opaque Compact text;
 - missing disclosure is rejected;
 - `DISPLAY SECRET-KEY` is rejected;
 - witness-tainted `IF` guarding a ledger write is rejected;
