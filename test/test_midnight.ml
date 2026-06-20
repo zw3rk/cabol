@@ -11535,6 +11535,81 @@ END CONTRACT INSPECT-RUNTIME-REPLACING-LEADING.
   assert_contains "runtime leading replacing discloses rewritten text"
     "out_text = disclose(text_data__2);" compact
 
+let test_midnight_source_inspect_replacing_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. INSPECT-REPLACING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TEXT-DATA PIC X(5) VALUE SPACES.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 PASSING-TEXT PIC X(5).
+    05 SEARCH-BYTE PIC X.
+    05 REPLACEMENT-BYTE PIC X.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT SEARCH-BYTE REPLACEMENT-BYTE.
+    MOVE PASSING-TEXT TO TEXT-DATA.
+    INSPECT TEXT-DATA REPLACING ALL SEARCH-BYTE BY REPLACEMENT-BYTE.
+    GOBACK RETURNING TEXT-DATA.
+
+END CONTRACT INSPECT-REPLACING-DIRECT-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"inspect_replacing_direct_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source inspect replacing returns fixed bytes"
+    "export pure circuit run(passing_text: Bytes<5>, search_byte: Bytes<1>, replacement_byte: Bytes<1>): Bytes<5>"
+    compact;
+  assert_contains "source inspect replacing checks bounded slice"
+    "slice<1>(text_data__1, 0) == search_byte" compact;
+  assert_contains "source inspect replacing reconstructs bytes"
+    "replacement_byte" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source inspect replacing direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source inspect replacing direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source inspect replacing direct plan records slice nodes"
+    {|"kind": "slice"|} direct_plan;
+  assert_contains "source inspect replacing direct plan records concat nodes"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "source inspect replacing direct plan records conditionals"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "source inspect replacing direct plan records binary ops"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_not_contains "source inspect replacing direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source inspect replacing direct plan has no slice blocker"
+    "unsupported-slice" direct_plan;
+  assert_not_contains "source inspect replacing direct plan has no concat blocker"
+    "unsupported-bytes-concat-component-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source inspect replacing raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source inspect replacing raw artifact keeps slice opcode"
+    "encode.expr.slice" direct_raw_artifact;
+  assert_contains "source inspect replacing raw artifact keeps concat opcode"
+    "encode.expr.bytes-concat" direct_raw_artifact;
+  assert_contains "source inspect replacing raw artifact keeps conditional opcode"
+    "encode.expr.conditional" direct_raw_artifact;
+  assert_contains "source inspect replacing raw artifact keeps binary opcode"
+    "encode.expr.binary-op" direct_raw_artifact
+
 let test_midnight_inspect_ledger_bytes_tallying_lowers _ =
   let source =
     {|
@@ -20587,6 +20662,8 @@ let suite =
          >:: test_midnight_inspect_after_dynamic_move_lowers;
          "inspect runtime replacing leading lowers"
          >:: test_midnight_inspect_runtime_replacing_leading_lowers;
+         "source inspect replacing lowers to direct handoff"
+         >:: test_midnight_source_inspect_replacing_lowers_to_direct_handoff;
          "inspect ledger bytes tallying lowers"
          >:: test_midnight_inspect_ledger_bytes_tallying_lowers;
          "inspect linkage bytes tallying lowers"

@@ -2719,6 +2719,10 @@ Backend tests:
   bytes reaches the experimental direct raw-artifact handoff for pure
   circuits, preserving bounded `slice`, `conditional`, and `binary-op`
   expression rows instead of falling back to opaque Compact text;
+- source-level fixed-byte `INSPECT ... REPLACING` over public linkage
+  bytes reaches the experimental direct raw-artifact handoff for pure
+  circuits, preserving bounded `slice`, `conditional`, `binary-op`, and
+  `bytes-concat` expression rows;
 - source-level `LENGTH OF` over fixed public bytes reaches the
   experimental direct raw-artifact handoff for pure circuits, preserving
   a typed `length-property` expression row with the receiver's exact

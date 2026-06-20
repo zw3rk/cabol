@@ -1077,7 +1077,9 @@ exact-width `STRING ... DELIMITED BY SIZE` now reaches the same handoff
 as direct `bytes-concat` plus padded byte literals, and source-level
 fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte
 reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
-`bytes-concat` rows.
+`bytes-concat` rows. Source-level fixed-byte `INSPECT ... REPLACING`
+over public linkage bytes also reaches the handoff as bounded `slice`,
+`conditional`, `binary-op`, and `bytes-concat` rows.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has
