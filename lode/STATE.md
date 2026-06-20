@@ -149,10 +149,11 @@ It records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
 recursiveListWalker=False` with 50,056 UPLC bytes, 632 UPLC lines, and
 106 manifest-counted builtins. The focused Nix CTF obligations gate
-builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. Previous
-focused `CabolBlaster.Prepared` probes timed out before this exact-one
-reduction; strict `Valid` is not yet established for the smaller
-profile.
+builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
+Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
+`BLASTER_LAKE_TIMEOUT_SECONDS=300` still timed out against this smaller
+nonrecursive profile, so strict `Valid` is not yet established for
+CTF-07 and the open blocker remains Blaster preparation scale.
 
 2026-06-20 — CTF-09 multisig-treasury-v3 validation-token
 double-satisfaction now generates a nonrecursive Blaster project profile
@@ -168,10 +169,11 @@ boolean path instead of materializing an integer count, and records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
 recursiveListWalker=False` with 47,039 UPLC bytes, 587 UPLC lines, and
 89 manifest-counted builtins. The focused Nix CTF obligations gate
-builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. Previous
-full strict and focused `CabolBlaster.Prepared` probes timed out before
-this exact-one reduction; strict `Valid` is not yet established for the
-smaller profile.
+builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
+Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
+`BLASTER_LAKE_TIMEOUT_SECONDS=300` still timed out against this smaller
+nonrecursive profile, so strict `Valid` is not yet established for
+CTF-09 and the open blocker remains Blaster preparation scale.
 
 2026-06-20 — CTF-10 king-of-cardano extra-continuation defect now
 reaches strict Blaster `Valid` under the Nix-backed CTF driver. The

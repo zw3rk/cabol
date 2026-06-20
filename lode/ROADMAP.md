@@ -2899,12 +2899,12 @@ dependencies.
   recursiveListWalker=False` with 50,056 UPLC text bytes, 632 manifest
   lines, and 106 manifest-counted builtins. The focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  gate builds both targets for CTF-07. Previous focused
-  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` probes timed out before
-  this exact-one reduction; rerun `Prepared` against the smaller profile
-  before claiming the strict CTF-07 blocker has changed. Until then,
-  treat the open item as proof-preparation scale for this validator
-  shape, not a missing source predicate or recursive runtime lowering.
+  gate builds both targets for CTF-07. A focused Nix-backed
+  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
+  `BLASTER_LAKE_TIMEOUT_SECONDS=300` still timed out against the
+  50,056-byte / 632-line / 106-builtin nonrecursive profile. Treat the
+  open item as proof-preparation scale for this validator shape, not a
+  missing source predicate or recursive runtime lowering.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
@@ -3035,13 +3035,12 @@ dependencies.
   minted-token / output asset-sum reject guard paths. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  gate builds both targets for CTF-09. Previous focused
-  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` probes timed out before
-  this exact-one reduction; rerun `Prepared` against the smaller profile
-  before claiming the strict CTF-09 blocker has changed. Until then,
-  treat the open item as proof-preparation scale for this nonrecursive
-  validator shape, not a missing mint/output source predicate or
-  recursive runtime lowering.
+  gate builds both targets for CTF-09. A focused Nix-backed
+  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
+  `BLASTER_LAKE_TIMEOUT_SECONDS=300` still timed out against the
+  47,039-byte / 587-line / 89-builtin nonrecursive profile. Treat the
+  open item as proof-preparation scale for this validator shape, not a
+  missing mint/output source predicate or recursive runtime lowering.
   A 2026-06-20 CTF-10 king-of-cardano pass closed the
   extra-continuation proof path by declaring the bounded witness shape
   directly in the context: two outputs plus one output native-asset
