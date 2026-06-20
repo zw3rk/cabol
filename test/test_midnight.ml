@@ -4665,6 +4665,63 @@ END CONTRACT SOURCE-VERIFY-FUNCTION-HANDOFF.
   assert_contains "source verifier raw artifact preserves reject code"
     {|"code": "SIG-001"|} direct_raw_artifact
 
+let test_midnight_source_length_of_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-LENGTH-OF-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-LENGTH PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT.
+    COMPUTE OUT-LENGTH = LENGTH OF PASSING-TEXT.
+    GOBACK RETURNING OUT-LENGTH.
+
+END CONTRACT SOURCE-LENGTH-OF-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_length_of_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source LENGTH OF renders Compact length property"
+    "const out_length__1: Uint<64> = passing_text.length;" compact;
+  assert_contains "source LENGTH OF returns public integer"
+    "export pure circuit run(passing_text: Bytes<5>): Uint<64>" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source LENGTH OF direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source LENGTH OF direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source LENGTH OF direct plan records length node"
+    {|"kind": "length-property"|} direct_plan;
+  assert_contains "source LENGTH OF direct plan records receiver type"
+    {|"receiverType": "Bytes<5>"|} direct_plan;
+  assert_not_contains "source LENGTH OF direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source LENGTH OF direct plan has no length blocker"
+    "unsupported-length-receiver-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source LENGTH OF raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source LENGTH OF raw artifact keeps length opcode"
+    "encode.expr.length-property" direct_raw_artifact
+
 let test_midnight_source_crypto_function_rejects_bad_arity _ =
   let source =
     {|
@@ -20128,6 +20185,8 @@ let suite =
          >:: test_midnight_source_blake2b_224_function_lowers_to_direct_handoff;
          "source verifier function condition lowers to direct handoff"
          >:: test_midnight_source_verify_function_condition_lowers_to_direct_handoff;
+         "source length of lowers to direct handoff"
+         >:: test_midnight_source_length_of_lowers_to_direct_handoff;
          "source crypto function rejects bad arity"
          >:: test_midnight_source_crypto_function_rejects_bad_arity;
          "source crypto function rejects non-bytes argument"

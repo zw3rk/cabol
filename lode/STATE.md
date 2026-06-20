@@ -1070,6 +1070,9 @@ now reaches the same handoff path: the Compact bounded-slice count
 expression is represented as direct `slice`, `conditional`, and
 `binary-op` expression rows and packages into the experimental direct
 raw-artifact stage without falling back to opaque Compact text.
+Source-level `LENGTH OF` over fixed public bytes also reaches the
+experimental direct raw-artifact stage as a typed `length-property`
+expression with the receiver's exact `Bytes<N>` type.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has
