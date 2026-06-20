@@ -318,8 +318,16 @@ let mint_asset_value_lookup ctx policy_op name_op =
   Transform_v3_helpers.mint_asset_value_lookup ctx
     ~policy_data_term ~name_data_term
 
-let try_call_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
-  match call_stmt.node, if_stmt.node with
+let condition_with_computed_expr result expr condition =
+  match condition.node with
+  | CondCompare (left, op, right) when arith_is_identifier result left ->
+      Some { condition with node = CondCompare (expr, op, right) }
+  | CondCompare (left, op, right) when arith_is_identifier result right ->
+      Some { condition with node = CondCompare (left, op, expr) }
+  | _ -> None
+
+let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
+  match producer_stmt.node, if_stmt.node with
   | CallStmt call,
     IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
       (match call.returning, reject_stmt.node with
@@ -347,7 +355,7 @@ let try_call_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
                   with
                   | Some limit ->
                       let check =
-                        Utils.with_stmt_loc call_stmt.loc (fun () ->
+                        Utils.with_stmt_loc producer_stmt.loc (fun () ->
                           build_sum limit
                           |> fun sum_term ->
                           integer_equals_literal_term sum_term expected)
@@ -384,39 +392,39 @@ let try_call_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
             | Some "count-tx-inputs-at-script", [hash_op] ->
                 (match exact_count_reject_value result condition with
                  | Some expected ->
-                     bounded_exact
-                       Cabol_common.Plutus_v3.TxInfo.inputs
-                       expected
-                       (fun limit expected ->
-                         let check =
-                           Utils.with_stmt_loc call_stmt.loc (fun () ->
-                             let hash_data_term =
-                               Transform_expr.lift_operand_to_data ctx hash_op
-                             in
-                             Transform_v3_helpers
-                               .bounded_inputs_at_script_count_equals_lookup
-                               ctx ~hash_data_term ~expected limit)
-                         in
-                         mk_guard check)
+                    bounded_exact
+                      Cabol_common.Plutus_v3.TxInfo.inputs
+                      expected
+                      (fun limit expected ->
+                        let check =
+                          Utils.with_stmt_loc producer_stmt.loc (fun () ->
+                            let hash_data_term =
+                              Transform_expr.lift_operand_to_data ctx hash_op
+                            in
+                            Transform_v3_helpers
+                              .bounded_inputs_at_script_count_equals_lookup
+                              ctx ~hash_data_term ~expected limit)
+                        in
+                        mk_guard check)
                      |> Option.join
                  | None -> None)
             | Some "count-tx-outputs-at-script", [hash_op] ->
                 (match exact_count_reject_value result condition with
                  | Some expected ->
-                     bounded_exact
-                       Cabol_common.Plutus_v3.TxInfo.outputs
-                       expected
-                       (fun limit expected ->
-                         let check =
-                           Utils.with_stmt_loc call_stmt.loc (fun () ->
-                             let hash_data_term =
-                               Transform_expr.lift_operand_to_data ctx hash_op
-                             in
-                             Transform_v3_helpers
-                               .bounded_outputs_at_script_count_equals_lookup
-                               ctx ~hash_data_term ~expected limit)
-                         in
-                         mk_guard check)
+                    bounded_exact
+                      Cabol_common.Plutus_v3.TxInfo.outputs
+                      expected
+                      (fun limit expected ->
+                        let check =
+                          Utils.with_stmt_loc producer_stmt.loc (fun () ->
+                            let hash_data_term =
+                              Transform_expr.lift_operand_to_data ctx hash_op
+                            in
+                            Transform_v3_helpers
+                              .bounded_outputs_at_script_count_equals_lookup
+                              ctx ~hash_data_term ~expected limit)
+                        in
+                        mk_guard check)
                      |> Option.join
                  | None -> None)
             | Some "count-tx-outputs-at-address-with-lovelace-at-least",
@@ -429,7 +437,7 @@ let try_call_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
                  with
                  | Some limit ->
                      let check =
-                       Utils.with_stmt_loc call_stmt.loc (fun () ->
+                       Utils.with_stmt_loc producer_stmt.loc (fun () ->
                          let address_data_term =
                            Transform_expr.lift_operand_to_data ctx address_op
                          in
@@ -488,7 +496,7 @@ let try_call_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
        | RejectStmt reason when not (stmts_mention result rest_after) ->
            let mk_guard asset_term expected =
              let check =
-               Utils.with_stmt_loc call_stmt.loc (fun () ->
+               Utils.with_stmt_loc producer_stmt.loc (fun () ->
                  integer_equals_literal_term asset_term expected)
              in
              let rest_term = rest_thunk () in
@@ -516,6 +524,22 @@ let try_call_reject_guard ctx call_stmt if_stmt rest_after rest_thunk =
                 guard_asset_value
                   (mint_asset_value_lookup ctx policy_op name_op)
             | _ -> None)
+       | _ -> None)
+  | ComputeStmt
+      { dest; extra_dests = []; expr;
+        on_size_error = None; not_on_size_error = None },
+    IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
+      (match reject_stmt.node with
+       | RejectStmt reason when not (stmts_mention dest rest_after) ->
+           (match condition_with_computed_expr dest expr condition with
+            | Some fused_condition ->
+                let check =
+                  Utils.with_stmt_loc producer_stmt.loc (fun () ->
+                    Transform_expr.transform_condition ctx fused_condition)
+                in
+                let rest_term = rest_thunk () in
+                Some (TIf (check, rest_term, TError (reject_message reason)))
+            | None -> None)
        | _ -> None)
   | _ -> None
 
@@ -2101,7 +2125,7 @@ and transform_stmts ctx stmts =
     | [ s ] -> transform_stmt ctx s
     | s :: ((next :: rest_after) as rest) -> (
         match
-          try_call_reject_guard ctx s next rest_after
+          try_reject_guard_fusion ctx s next rest_after
             (fun () -> go rest_after)
         with
         | Some term -> term

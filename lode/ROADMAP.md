@@ -2847,8 +2847,12 @@ dependencies.
   assertion. A follow-up replaced the fixture's aggregate single-script
   value reads with indexed `value-of-input-asset` /
   `value-of-output-asset` calls, relying on the existing exact script
-  input/output count guards and declared value-map bounds. Regenerating
-  `ctf-06-tipjar-v2` at `-O 3` now records `proofPreparation:
+  input/output count guards and declared value-map bounds. A later
+  follow-up fuses discarded single-destination `COMPUTE` temporaries
+  into immediate reject guards; it applies to the CTF-06 minimum-tip
+  guard and changes the emitted artifact control shape, but not the
+  generated Blaster source profile. Regenerating `ctf-06-tipjar-v2` at
+  `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
   with 51,694 UPLC text bytes, 650 manifest lines, and 117
   manifest-counted builtins. Verified 2026-06-20:

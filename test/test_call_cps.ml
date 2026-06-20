@@ -2436,6 +2436,153 @@ END CONTRACT test-asset-value-function-reused-guard.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_compute_reject_guard_fuses_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-compute-reject-guard-fuses.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT PIC S9(18) USAGE COMP-5 VALUE 2.
+77 WS-OUTPUT PIC S9(18) USAGE COMP-5 VALUE 3.
+77 MINIMUM-TIP PIC S9(18) USAGE COMP-5 VALUE 1.
+77 WS-REQUIRED PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        COMPUTE WS-REQUIRED = WS-INPUT + MINIMUM-TIP.
+        IF WS-OUTPUT < WS-REQUIRED
+           REJECT BECAUSE "tip too small"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-compute-reject-guard-fuses.
+|} in
+  match Parse.parse_string ~filename:"test_compute_reject_guard_fuses.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused compute reject guard should not rebind discarded result"
+        1
+        (count_let_binding "WS-REQUIRED" cps.body);
+      assert_bool
+        "fused compute reject guard should inline the arithmetic expression"
+        (contains_primop Cps_ast.PAdd cps.body);
+      assert_bool
+        "fused compute reject guard should preserve the comparison"
+        (contains_primop Cps_ast.PLt cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_compute_reject_guard_keeps_nonmatching_condition_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-compute-reject-guard-nonmatching-condition.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT PIC S9(18) USAGE COMP-5 VALUE 2.
+77 WS-OUTPUT PIC S9(18) USAGE COMP-5 VALUE 3.
+77 MINIMUM-TIP PIC S9(18) USAGE COMP-5 VALUE 1.
+77 WS-REQUIRED PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        COMPUTE WS-REQUIRED = WS-INPUT + MINIMUM-TIP.
+        IF WS-OUTPUT < 99
+           REJECT BECAUSE "output too small"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-compute-reject-guard-nonmatching-condition.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_compute_reject_guard_nonmatching_condition.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "nonmatching compute reject guard should keep the COMPUTE binding"
+        (count_let_binding "WS-REQUIRED" cps.body > 1)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_compute_reject_guard_keeps_result_when_reused_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-compute-reject-guard-reused-result.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT PIC S9(18) USAGE COMP-5 VALUE 2.
+77 WS-OUTPUT PIC S9(18) USAGE COMP-5 VALUE 3.
+77 MINIMUM-TIP PIC S9(18) USAGE COMP-5 VALUE 1.
+77 WS-REQUIRED PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-COPY PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        COMPUTE WS-REQUIRED = WS-INPUT + MINIMUM-TIP.
+        IF WS-OUTPUT < WS-REQUIRED
+           REJECT BECAUSE "tip too small"
+        END-IF.
+        COMPUTE WS-COPY = WS-REQUIRED.
+        ACCEPT.
+
+END CONTRACT test-compute-reject-guard-reused-result.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_compute_reject_guard_reused_result.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_bool
+        "reused compute reject guard should keep the COMPUTE binding"
+        (count_let_binding "WS-REQUIRED" cps.body > 1)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_indexed_input_output_asset_values_without_bounds_keep_value_walkers_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -3635,6 +3782,12 @@ let suite =
       test_asset_value_function_reject_guard_keeps_non_exact_guard_cps;
     "test_asset_value_function_reject_guard_keeps_result_when_reused_cps" >::
       test_asset_value_function_reject_guard_keeps_result_when_reused_cps;
+    "test_compute_reject_guard_fuses_cps" >::
+      test_compute_reject_guard_fuses_cps;
+    "test_compute_reject_guard_keeps_nonmatching_condition_cps" >::
+      test_compute_reject_guard_keeps_nonmatching_condition_cps;
+    "test_compute_reject_guard_keeps_result_when_reused_cps" >::
+      test_compute_reject_guard_keeps_result_when_reused_cps;
     "test_indexed_input_output_asset_values_without_bounds_keep_value_walkers_cps" >::
       test_indexed_input_output_asset_values_without_bounds_keep_value_walkers_cps;
     "test_value_of_input_asset_rejects_non_literal_index_cps" >::
