@@ -104,9 +104,11 @@ invoking Blaster.
 
 2026-06-20 — CTF-06 tipjar-v2 token-bloat transcription now generates a
 nonrecursive Blaster project profile for the bounded exploit shape:
-51,694 UPLC bytes, 650 UPLC lines, and 117 manifest-counted builtins
+47,531 UPLC bytes, 600 UPLC lines, and 110 manifest-counted builtins
 after switching its single script-input/script-output value reads to
-indexed `value-of-input-asset` / `value-of-output-asset` calls. Runtime
+indexed `value-of-input-asset` / `value-of-output-asset` calls and
+routing literal `"" ""` indexed ADA reads through the direct lovelace
+lookup instead of the generic native-asset map path. Runtime
 script-hash native-asset sums can use declared input/output `Value` map
 bounds, Blaster script-hash native-asset total predicates lower to
 bounded serialized `TxOut`/`Data.Map` scans, and continuing output
@@ -116,8 +118,9 @@ Nix CTF obligations gate builds `CabolBlaster.Spec` and
 `CabolBlaster.Obligations`; a focused `CabolBlaster.Prepared` run still
 times out after 300 seconds, so CTF-06 is not yet marked strict `Valid`.
 Discarded single-destination `COMPUTE` temporaries now fuse into
-immediate reject guards, including the CTF-06 minimum-tip guard, but the
-generated Blaster source profile and `Prepared` timeout are unchanged.
+immediate reject guards, including the CTF-06 minimum-tip guard. The
+focused `CabolBlaster.Prepared` gate still times out after 300 seconds
+against the smaller profile, so CTF-06 is not yet marked strict `Valid`.
 
 2026-06-20 — CTF-07 multisig-treasury-v2 validation-token escape now
 declares the bounded exploit shape in its context metadata: two inputs,
@@ -1584,8 +1587,8 @@ diagnostics plus blocked final direct raw-artifact diagnostics, while remaining
 | SELECT UTXO-REFERENCE | DONE | Creates TxOutRef Data constant (Constr 0 [B hash, I index]); Blaster selected-UTxO helpers use the same decoded binary hash bytes. |
 | SELECT SCRIPT-HASH | DONE | Binds the named identifier to `B hash_bytes` Data; comparable via PEqualsData against script hashes (GAP-M10) |
 | LENGTH OF / LENGTH-OF | DONE | Arithmetic atom; lowers to PListLength on a list-valued identifier via `transform_v3_helpers.with_iter_list` (GAP-M11) |
-| CALL "value-of-output-asset" | DONE | Indexed output Value lookup: N, policy, name → Integer amount. Uses declared output `Value` map bounds when present; falls back to recursive map walkers otherwise; returns 0 on absent key or missing index (GAP-M12, AMM Stage-2). |
-| CALL "value-of-input-asset" | DONE | Indexed resolved-input Value lookup: N, policy, name → Integer amount over `txInfo.inputs[N].resolved.value`. Uses declared input `Value` map bounds when present; falls back to recursive map walkers otherwise; returns 0 on absent key or missing index. |
+| CALL "value-of-output-asset" | DONE | Indexed output Value lookup: N, policy, name → Integer amount. Literal `"" ""` uses the direct lovelace lookup; other assets use declared output `Value` map bounds when present and fall back to recursive map walkers otherwise; returns 0 on absent key or missing index (GAP-M12, AMM Stage-2). |
+| CALL "value-of-input-asset" | DONE | Indexed resolved-input Value lookup: N, policy, name → Integer amount over `txInfo.inputs[N].resolved.value`. Literal `"" ""` uses the direct lovelace lookup; other assets use declared input `Value` map bounds when present and fall back to recursive map walkers otherwise; returns 0 on absent key or missing index. |
 | ASSERT OUTPUT N AT SCRIPT-HASH | DONE | Verifies output's payment credential is a ScriptCredential hashing to the SELECT SCRIPT-HASH binding (GAP-M13, AMM Stage-2). |
 | ASSERT OUTPUT N HAS-DATUM FROM record REPLACING ... | DONE | Expands record leaves, applies explicit replacements, builds the corresponding Constr inline, and compares against the output's inline datum (GAP-M14 follow-up, AMM Stage-2). Syntax decision recorded 2026-06-05: this is the settled datum-replacement spelling. Update 2026-06-14: bare `REPLACING FIELD` is accepted as shorthand for `REPLACING FIELD BY FIELD` across assertions and Blaster theorem datum-from predicates. |
 

@@ -27,8 +27,6 @@
        DATA DIVISION.
        WORKING-STORAGE SECTION.
        01 WS-CONST.
-          05 ADA-POLICY      PIC X(1) VALUE "".
-          05 ADA-NAME        PIC X(1) VALUE "".
           05 MINIMUM-TIP     PIC S9(18) USAGE LOVELACE VALUE 5000000.
        01 WS-COUNTS.
           05 WS-SCRIPT-INPUTS  PIC S9(18) USAGE COMP-5 VALUE 0.
@@ -96,10 +94,10 @@
            END-IF.
 
            CALL "value-of-input-asset"
-                USING 0 ADA-POLICY ADA-NAME
+                USING 0 "" ""
                 RETURNING WS-INPUT-LOVELACE.
            CALL "value-of-output-asset"
-                USING 0 ADA-POLICY ADA-NAME
+                USING 0 "" ""
                 RETURNING WS-OUTPUT-LOVELACE.
            COMPUTE WS-REQUIRED-LOVELACE =
               WS-INPUT-LOVELACE + MINIMUM-TIP.

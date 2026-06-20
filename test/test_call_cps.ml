@@ -2506,7 +2506,77 @@ END CONTRACT test-bounded-indexed-asset-values.
         (contains_primop Cps_ast.PUnMapData cps.body);
       assert_bool
         "bounded indexed asset lookups should compare policy and token keys"
-        (contains_primop Cps_ast.PEqualsData cps.body)
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded indexed non-lovelace lookups should use bounded asset map scans"
+        (count_letcont_prefix "voab" cps.body > 0)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_indexed_input_output_lovelace_values_use_direct_lovelace_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-indexed-lovelace-values.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-OUTPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-FUNCTION-INPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-FUNCTION-OUTPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING 0 "" ""
+             RETURNING WS-INPUT-LOVELACE.
+        CALL "value-of-output-asset"
+             USING 0 "" ""
+             RETURNING WS-OUTPUT-LOVELACE.
+        MOVE FUNCTION VALUE-OF-INPUT-ASSET(0, "", "")
+             TO WS-FUNCTION-INPUT-LOVELACE.
+        MOVE FUNCTION VALUE-OF-OUTPUT-ASSET(0, "", "")
+             TO WS-FUNCTION-OUTPUT-LOVELACE.
+        ACCEPT.
+
+END CONTRACT test-indexed-lovelace-values.
+|} in
+  match Parse.parse_string ~filename:"test_indexed_lovelace_values.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"indexed lovelace lookups should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"indexed lovelace lookups should not use bounded asset map scans"
+        0
+        (count_letcont_prefix "voab" cps.body);
+      assert_bool
+        "indexed lovelace lookups should use the direct lovelace path"
+        (count_letcont_prefix "lov" cps.body > 0);
+      assert_bool
+        "indexed lovelace lookups should still decode value maps"
+        (contains_primop Cps_ast.PUnMapData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4036,6 +4106,8 @@ let suite =
       test_mint_asset_value_without_bounds_keeps_value_walkers_cps;
     "test_indexed_input_output_asset_values_use_bounded_maps_cps" >::
       test_indexed_input_output_asset_values_use_bounded_maps_cps;
+    "test_indexed_input_output_lovelace_values_use_direct_lovelace_cps" >::
+      test_indexed_input_output_lovelace_values_use_direct_lovelace_cps;
     "test_asset_value_function_reject_guards_fuse_cps" >::
       test_asset_value_function_reject_guards_fuse_cps;
     "test_asset_value_function_reject_guard_keeps_non_exact_guard_cps" >::

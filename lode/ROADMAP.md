@@ -2852,21 +2852,24 @@ dependencies.
   input/output count guards and declared value-map bounds. A later
   follow-up fuses discarded single-destination `COMPUTE` temporaries
   into immediate reject guards; it applies to the CTF-06 minimum-tip
-  guard and changes the emitted artifact control shape, but not the
-  generated Blaster source profile. Regenerating `ctf-06-tipjar-v2` at
+  guard and changes the emitted artifact control shape. A subsequent
+  follow-up routes literal `"" ""` indexed ADA reads through the direct
+  lovelace lookup instead of the generic native-asset bounded map path,
+  and the CTF-06 fixture uses that literal form for its input/output
+  lovelace reads. Regenerating `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 51,694 UPLC text bytes, 650 manifest lines, and 117
+  with 47,531 UPLC text bytes, 600 manifest lines, and 110
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   builds both targets for CTF-06. A focused
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` run with
   `BLASTER_LAKE_TIMEOUT_SECONDS=300` still times out in
-  `CabolBlaster.Prepared` with the reduced nonrecursive profile, so
-  CTF-06's remaining blocker is Blaster proof preparation for this
-  validator size, not missing theorem syntax, missing value-map
-  lowering, or a recursive UPLC list walker.
+  `CabolBlaster.Prepared` against the smaller nonrecursive profile, so
+  CTF-06's remaining blocker is still Blaster preparation scale, not
+  missing source syntax, missing value-map lowering, or a recursive
+  UPLC list walker.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and

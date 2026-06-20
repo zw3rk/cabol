@@ -1226,9 +1226,14 @@ and transform_operand ctx = function
            in
            (match args with
             | [Cabol_common.Ast.OpInteger n; policy_op; name_op] ->
-                Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
-                  ~policy_data_term:(lift policy_op)
-                  ~name_data_term:(lift name_op)
+                if is_empty_literal_operand policy_op
+                   && is_empty_literal_operand name_op then
+                  Transform_v3_helpers.output_lovelace_value_at_index_lookup
+                    ctx n
+                else
+                  Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
+                    ~policy_data_term:(lift policy_op)
+                    ~name_data_term:(lift name_op)
             | _ ->
                 Error.raise (UnsupportedPattern
                   "FUNCTION VALUE-OF-OUTPUT-ASSET expects \
@@ -1254,9 +1259,14 @@ and transform_operand ctx = function
            in
            (match args with
             | [Cabol_common.Ast.OpInteger n; policy_op; name_op] ->
-                Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
-                  ~policy_data_term:(lift policy_op)
-                  ~name_data_term:(lift name_op)
+                if is_empty_literal_operand policy_op
+                   && is_empty_literal_operand name_op then
+                  Transform_v3_helpers.input_lovelace_value_at_index_lookup
+                    ctx n
+                else
+                  Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
+                    ~policy_data_term:(lift policy_op)
+                    ~name_data_term:(lift name_op)
             | _ ->
                 Error.raise (UnsupportedPattern
                   "FUNCTION VALUE-OF-INPUT-ASSET expects \

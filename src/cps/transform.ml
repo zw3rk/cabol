@@ -300,15 +300,30 @@ let integer_equals_literal_term actual expected =
       TPrimApp (PEq, [ actual; mk_value (VInt expected) ], k_eq) )
 
 let indexed_asset_value_lookup ctx txinfo_idx n policy_op name_op =
-  let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
-  let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+  let lovelace_lookup =
+    is_empty_literal_operand policy_op && is_empty_literal_operand name_op
+  in
   match txinfo_idx with
   | idx when idx = Cabol_common.Plutus_v3.TxInfo.inputs ->
-      Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
-        ~policy_data_term ~name_data_term
+      if lovelace_lookup then
+        Transform_v3_helpers.input_lovelace_value_at_index_lookup ctx n
+      else
+        let policy_data_term =
+          Transform_expr.lift_operand_to_data ctx policy_op
+        in
+        let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+        Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
+          ~policy_data_term ~name_data_term
   | idx when idx = Cabol_common.Plutus_v3.TxInfo.outputs ->
-      Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
-        ~policy_data_term ~name_data_term
+      if lovelace_lookup then
+        Transform_v3_helpers.output_lovelace_value_at_index_lookup ctx n
+      else
+        let policy_data_term =
+          Transform_expr.lift_operand_to_data ctx policy_op
+        in
+        let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+        Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
+          ~policy_data_term ~name_data_term
   | _ ->
       Error.raise (UnsupportedPattern "unsupported indexed asset value source")
 
@@ -1191,11 +1206,22 @@ and value_of_output_asset ctx call =
             Error.raise (InvalidCallUsage
               "value-of-output-asset N must be an integer literal")
       in
-      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
-      let name_data_term   = Transform_expr.lift_operand_to_data ctx name_op in
+      let lookup =
+        if is_empty_literal_operand policy_op
+           && is_empty_literal_operand name_op then
+          Transform_v3_helpers.output_lovelace_value_at_index_lookup ctx n
+        else
+          let policy_data_term =
+            Transform_expr.lift_operand_to_data ctx policy_op
+          in
+          let name_data_term =
+            Transform_expr.lift_operand_to_data ctx name_op
+          in
+          Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
+            ~policy_data_term ~name_data_term
+      in
       TLet (result,
-        Transform_v3_helpers.output_asset_value_at_index_lookup ctx n
-          ~policy_data_term ~name_data_term,
+        lookup,
         mk_value VUnit)
   | _ ->
       Error.raise (InvalidCallUsage
@@ -1214,11 +1240,22 @@ and value_of_input_asset ctx call =
             Error.raise (InvalidCallUsage
               "value-of-input-asset N must be an integer literal")
       in
-      let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
-      let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
+      let lookup =
+        if is_empty_literal_operand policy_op
+           && is_empty_literal_operand name_op then
+          Transform_v3_helpers.input_lovelace_value_at_index_lookup ctx n
+        else
+          let policy_data_term =
+            Transform_expr.lift_operand_to_data ctx policy_op
+          in
+          let name_data_term =
+            Transform_expr.lift_operand_to_data ctx name_op
+          in
+          Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
+            ~policy_data_term ~name_data_term
+      in
       TLet (result,
-        Transform_v3_helpers.input_asset_value_at_index_lookup ctx n
-          ~policy_data_term ~name_data_term,
+        lookup,
         mk_value VUnit)
   | _ ->
       Error.raise (InvalidCallUsage
