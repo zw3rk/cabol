@@ -648,6 +648,16 @@ cases. The design docs also now require AST, ABI manifest, source-map,
 diagnostic, property replay, and direct-ZKIR plan metadata to preserve
 those distinctions instead of inferring byte/scalar intent from names or
 backend-sized representations.
+The latest lode clarification turns those choices into normalized
+compiler records: `PERSISTENT-HASH` is a pure intrinsic expression,
+`OCTET-VECTOR LENGTH N` is exact byte-vector metadata, `ZK-FIELD-ELEMENT`
+is scalar-field metadata, `MOVE source TO target WITH DISCLOSURE` and
+`DISCLOSE source TO target` become the same source-to-ledger disclosure
+node, and `DISCLOSE target FROM source` stays invalid. Property
+counterexamples must preserve those records through shrinking; for
+example, a 100-byte value supplied to a `PIC X(64)` entry argument may
+shrink only to the shortest still-overwide adapter input, not to a
+64-byte truncated success and not to `EXPECT REJECTS`.
 `PROPERTY_TESTING_DESIGN.md` names the planned regression properties for
 these review decisions: intrinsic hash expressions, byte-vector domain
 preservation, disclosure-direction preservation, and overwide-input

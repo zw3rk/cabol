@@ -92,6 +92,27 @@ the end. At minimum, each generated value records:
   inputs, witness returns, and ledger snapshots;
 - expected failure class for negative profiles.
 
+For the Midnight review decisions, the typed model should make the
+normalized choice explicit before printing COBOL:
+
+| Typed choice | Positive rendering | Canonical metadata kept for shrinking and replay |
+| --- | --- | --- |
+| pure persistent hash | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)` | intrinsic expression, byte-vector arguments, byte-vector result |
+| invalid hash-call fixture | `CALL "PERSISTENT-HASH" ... RETURNING ...` | invalid-profile host-call statement with expected intrinsic diagnostic |
+| byte-vector secret or digest | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | `PIC X(N)`, `USAGE OCTET-VECTOR`, exact byte width, byte-vector domain |
+| scalar field element | `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X` | `PIC 9(78)`, `USAGE COMPUTATIONAL-X`, scalar-field domain and range check |
+| ledger disclosure | `MOVE source TO target WITH DISCLOSURE` | source-to-ledger disclosure move; alias coverage may render `DISCLOSE source TO target` |
+| overwide ABI value | property scenario input, not a contract `MOVE` | original supplied width, declared boundary width, expected local phase |
+
+This prevents superficially smaller shrinks from changing the case being
+tested. A byte-vector counterexample may shrink its payload but must
+stay a byte-vector declaration. An invalid hash-call counterexample may
+delete unrelated code but must remain a `CALL "PERSISTENT-HASH"` fixture.
+An oversized message supplied to `POST-MESSAGE` may shrink from 100 bytes
+to 65 bytes when the entry field is `PIC X(64)`, but it must never shrink
+to the first accepted 64 bytes or become a source-level assignment that
+would ask the COBOL runtime to truncate.
+
 That model prevents the review bugs from returning: a pure hash
 expression must not become a host `CALL`, an `OCTET-VECTOR LENGTH 32`
 secret must not shrink or replay as a `PIC 9(78)` field scalar, a
@@ -959,7 +980,7 @@ Illustrative Midnight property shape:
 
        PROPERTY POST-FAILS-OVERWIDE-MESSAGE-INPUT.
            GENERATE SK AS OCTET-VECTOR LENGTH 32.
-           GENERATE MSG AS PIC X(65).
+           GENERATE MSG AS PIC X(100).
            INITIAL LEDGER BOARD-STATUS FROM VALUE 0.
            WITNESS SECRET-KEY FROM SK.
            RUN ENTRY-POINT POST-MESSAGE USING MSG.
@@ -971,7 +992,10 @@ Illustrative Midnight property shape:
 The second property intentionally does not use `EXPECT REJECTS`. A
 message wider than `PASSING-MESSAGE PIC X(64)` is rejected by the local
 entry-point input adapter before the CABOL procedure runs, so no
-`REJECT-TRANSACTION` branch is involved.
+`REJECT-TRANSACTION` branch is involved. A shrinker may reduce the
+100-byte generated message to the minimal still-failing 65-byte message,
+but it must preserve the local `input-adapter` phase and must not replay
+the accepted 64-byte prefix.
 
 The `INITIAL LEDGER ... FROM ...` and `WITNESS ... FROM ...` clauses are
 property-scenario setup syntax. Their `FROM` operand is an ordinary

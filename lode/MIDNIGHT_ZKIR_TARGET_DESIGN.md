@@ -234,6 +234,35 @@ Implementation artifacts must preserve the same distinctions:
 - property replay and direct-ZKIR plans consume canonical metadata rather
   than inferring byte/scalar domains from names or backend-sized encodings.
 
+For implementers, these decisions should be normalized into compiler
+records before lowering:
+
+| Source form | Normalized compiler meaning |
+| --- | --- |
+| `FUNCTION PERSISTENT-HASH(A, B)` | pure intrinsic expression node; usable anywhere an expression is accepted |
+| `CALL "PERSISTENT-HASH" ...` | host-call statement that is invalid under `MIDNIGHT-ZKIR-V1`; do not recover by rewriting it |
+| `OCTET-VECTOR LENGTH N` | declaration metadata `{ pic = X(N); usage = OCTET-VECTOR; domain = byte-vector; width = exact N }` |
+| `ZK-FIELD-ELEMENT` | declaration metadata `{ pic = 9(78); usage = COMPUTATIONAL-X; domain = scalar-field; range = Midnight field }` |
+| `MOVE source TO target WITH DISCLOSURE` | `DisclosureMove(source, target)` after validating that `target` is a ledger write |
+| `DISCLOSE source TO target` | alias for the same `DisclosureMove(source, target)` node |
+| `DISCLOSE target FROM source` | invalid draft form; keep it invalid so diagnostics can point at the reversed operands |
+
+That normalization keeps the bulletin-board example consistent across
+procedure code, property expectations, ABI manifests, source maps, and
+future direct-ZKIR handoff metadata. A secret key used as a
+`PERSISTENT-HASH` preimage is byte transport data, so the compiler should
+see `PIC X(32) USAGE IS OCTET-VECTOR` after desugaring. It should not
+reinterpret the same declaration as `PIC 9(78) USAGE IS COMPUTATIONAL-X`
+unless the source contains an explicit future bytes-to-field conversion
+whose failure behavior is visible to the author.
+
+The fixed-width rule is likewise a compiler and adapter invariant, not a
+runtime option. A 100-byte value supplied for a `PIC X(64)` entry
+argument remains a 100-byte adapter input until it is rejected with a
+local phase such as `input-adapter`. The compiler must not emit a
+successful circuit over the first 64 bytes, and the property harness must
+not rewrite the case into a contract-level `EXPECT REJECTS`.
+
 ## Target Names
 
 Every CABOL source file must declare its compiler target in the
