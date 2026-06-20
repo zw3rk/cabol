@@ -1116,7 +1116,13 @@ Deterministic `data_constr_*` helper calls are direct-ready only for
 their validated source-lowering shapes; wrong arity blocks with
 `unsupported-data-constr-call-arity`, wrong subject/index types block
 with `unsupported-data-constr-argument-type`, and nonliteral or negative
-field indexes block with `unsupported-data-constr-field-index`.
+field indexes block with `unsupported-data-constr-field-index`. The
+direct plan now carries target-type hints for source-lowered
+`data_constr_field_bytes(...)` expressions, so byte field extraction into
+`PIC X(N)` / `Bytes<N>` storage keeps the target width through plan,
+draft, wire, encoder, raw-text, and experimental direct raw-artifact
+handoff. Source-level coverage includes pure `EVALUATE MATCHING` tag
+dispatch returning a `Bytes<2>` extracted field.
 The draft also records operation `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a

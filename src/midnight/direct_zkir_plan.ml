@@ -1144,19 +1144,25 @@ type expression_context = {
   ir : t;
   circuit_return_type : string;
   known_names : (string, unit) Hashtbl.t;
+  type_hints : (string, string) Hashtbl.t;
   ids : (string, string) Hashtbl.t;
   mutable rows : (string * expression) list;
   mutable next_id : int;
   mutable next_op_id : int;
 }
 
+let expression_type_with_hints ctx expr =
+  match Hashtbl.find_opt ctx.type_hints expr.compact with
+  | Some typ -> typ
+  | None -> expression_type ctx.ir expr
+
 let expression_key ctx expr =
-  expression_type ctx.ir expr ^ "\031" ^ expr.compact
+  expression_type_with_hints ctx expr ^ "\031" ^ expr.compact
 
 let expression_emitter_kind ctx expr =
   let compact = expr.compact in
   let compact_expr compact = { source = compact; compact } in
-  let compact_type compact = expression_type ctx.ir (compact_expr compact) in
+  let compact_type compact = expression_type_with_hints ctx (compact_expr compact) in
   let fallback_basic () =
     match parse_length_property compact with
     | Some receiver ->
@@ -1263,16 +1269,61 @@ let expression_emitter_support_json ctx expr =
       ("unsupportedReasons", string_list_json unsupported_reasons);
     ]
 
-let expression_context ir ~circuit_return_type known_names =
+let expression_context ir ~circuit_return_type ~type_hints known_names =
   {
     ir;
     circuit_return_type;
     known_names;
+    type_hints;
     ids = Hashtbl.create 32;
     rows = [];
     next_id = 1;
     next_op_id = 1;
   }
+
+let target_typed_data_constr_bytes expr =
+  match parse_data_constr_call expr.compact with
+  | Some ("data_constr_field_bytes", _result_type, _args) -> true
+  | _ -> false
+
+let add_type_hint_if_target_typed_bytes hints expr typ =
+  if target_typed_data_constr_bytes expr && Option.is_some (bytes_width_of_type typ)
+  then Hashtbl.replace hints expr.compact typ
+
+let target_compact_type ir target =
+  match find_decl_by_compact ir target.compact with
+  | Some decl -> Some decl.value_type.compact_type
+  | None -> None
+
+let map_key_value_types ir map_name =
+  match find_decl_by_compact ir map_name with
+  | Some { map_of = Some map_decl; _ } ->
+      Some
+        ( compact_type_of_map_type map_decl.key_type,
+          compact_type_of_map_type map_decl.value_type )
+  | _ -> None
+
+let rec collect_type_hints_for_operation ir hints = function
+  | Assign { target; source; _ } ->
+      target_compact_type ir target
+      |> Option.iter (add_type_hint_if_target_typed_bytes hints source)
+  | If { condition = _; then_body; else_body; _ } ->
+      List.iter (collect_type_hints_for_operation ir hints) then_body;
+      List.iter (collect_type_hints_for_operation ir hints) else_body
+  | Return { value; value_type; _ } ->
+      add_type_hint_if_target_typed_bytes hints value value_type
+  | MapInsert { map_name; key; value; _ } -> (
+      match map_key_value_types ir map_name with
+      | Some (key_type, value_type) ->
+          add_type_hint_if_target_typed_bytes hints key key_type;
+          add_type_hint_if_target_typed_bytes hints value value_type
+      | None -> ())
+  | HostCall _ | Display _ | Reject _ | ExitCircuit _ -> ()
+
+let type_hints_for_circuit ir circuit =
+  let hints = Hashtbl.create 16 in
+  List.iter (collect_type_hints_for_operation ir hints) circuit.body;
+  hints
 
 let expression_id ctx expr =
   let key = expression_key ctx expr in
@@ -1328,8 +1379,8 @@ let rec expression_node_json ctx expr =
                   let key_expr = compact_expr key in
                   let receiver_id = expression_id ctx receiver_expr in
                   let key_id = expression_id ctx key_expr in
-                  let receiver_type = expression_type ctx.ir receiver_expr in
-                  let key_type = expression_type ctx.ir key_expr in
+                  let receiver_type = expression_type_with_hints ctx receiver_expr in
+                  let key_type = expression_type_with_hints ctx key_expr in
                   `Assoc
                     [
                       ("kind", `String "map-lookup");
@@ -1348,7 +1399,7 @@ let rec expression_node_json ctx expr =
                       let receiver_expr = compact_expr receiver in
                       let receiver_id = expression_id ctx receiver_expr in
                       let receiver_type =
-                        expression_type ctx.ir receiver_expr
+                        expression_type_with_hints ctx receiver_expr
                       in
                       `Assoc
                         [
@@ -1367,9 +1418,9 @@ let rec expression_node_json ctx expr =
                           let receiver_id = expression_id ctx receiver_expr in
                           let needle_id = expression_id ctx needle_expr in
                           let receiver_type =
-                            expression_type ctx.ir receiver_expr
+                            expression_type_with_hints ctx receiver_expr
                           in
-                          let needle_type = expression_type ctx.ir needle_expr in
+                          let needle_type = expression_type_with_hints ctx needle_expr in
                           `Assoc
                             [
                               ("kind", `String "includes-call");
@@ -1384,17 +1435,18 @@ let rec expression_node_json ctx expr =
                             ]
                       | None -> (
                           match parse_data_constr_call compact with
-                          | Some (name, result_type, args) ->
+                          | Some (name, _result_type, args) ->
                               let arg_exprs = List.map compact_expr args in
                               let arg_ids = List.map (expression_id ctx) arg_exprs in
                               let arg_types =
-                                List.map (expression_type ctx.ir) arg_exprs
+                                List.map (expression_type_with_hints ctx) arg_exprs
                               in
                               `Assoc
                                 [
                                   ("kind", `String "data-constr-call");
                                   ("functionName", `String name);
-                                  ("resultType", `String result_type);
+                                  ( "resultType",
+                                    `String (expression_type_with_hints ctx expr) );
                                   ( "argumentExpressionIds",
                                     string_list_json arg_ids );
                                   ( "argumentTypes",
@@ -1410,7 +1462,7 @@ let rec expression_node_json ctx expr =
                                   let operand_expr = compact_expr operand in
                                   let operand_id = expression_id ctx operand_expr in
                                   let operand_type =
-                                    expression_type ctx.ir operand_expr
+                                    expression_type_with_hints ctx operand_expr
                                   in
                                   `Assoc
                                     [
@@ -1434,19 +1486,19 @@ let rec expression_node_json ctx expr =
                                       let then_id = expression_id ctx then_expr in
                                       let else_id = expression_id ctx else_expr in
                                       let condition_type =
-                                        expression_type ctx.ir condition_expr
+                                        expression_type_with_hints ctx condition_expr
                                       in
                                       let then_type =
-                                        expression_type ctx.ir then_expr
+                                        expression_type_with_hints ctx then_expr
                                       in
                                       let else_type =
-                                        expression_type ctx.ir else_expr
+                                        expression_type_with_hints ctx else_expr
                                       in
                                       `Assoc
                                         [
                                           ("kind", `String "conditional");
                                           ( "resultType",
-                                            `String (expression_type ctx.ir expr)
+                                            `String (expression_type_with_hints ctx expr)
                                           );
                                           ( "conditionExpressionId",
                                             `String condition_id );
@@ -1473,7 +1525,7 @@ let rec expression_node_json ctx expr =
                                             expression_id ctx source_expr
                                           in
                                           let source_type =
-                                            expression_type ctx.ir source_expr
+                                            expression_type_with_hints ctx source_expr
                                           in
                                           `Assoc
                                             [
@@ -1482,7 +1534,7 @@ let rec expression_node_json ctx expr =
                                               ("offset", `Int offset);
                                               ( "resultType",
                                                 `String
-                                                  (expression_type ctx.ir expr)
+                                                  (expression_type_with_hints ctx expr)
                                               );
                                               ( "sourceExpressionId",
                                                 `String source_id );
@@ -1503,7 +1555,7 @@ let rec expression_node_json ctx expr =
                                               in
                                               let component_types =
                                                 List.map
-                                                  (expression_type ctx.ir)
+                                                  (expression_type_with_hints ctx)
                                                   component_exprs
                                               in
                                               `Assoc
@@ -1512,7 +1564,7 @@ let rec expression_node_json ctx expr =
                                                     `String "bytes-concat" );
                                                   ( "resultType",
                                                     `String
-                                                      (expression_type ctx.ir expr)
+                                                      (expression_type_with_hints ctx expr)
                                                   );
                                                   ( "componentExpressionIds",
                                                     string_list_json
@@ -1542,11 +1594,11 @@ let rec expression_node_json ctx expr =
                                                     expression_id ctx right_expr
                                                   in
                                                   let left_type =
-                                                    expression_type ctx.ir
+                                                    expression_type_with_hints ctx
                                                       left_expr
                                                   in
                                                   let right_type =
-                                                    expression_type ctx.ir
+                                                    expression_type_with_hints ctx
                                                       right_expr
                                                   in
                                                   `Assoc
@@ -1560,7 +1612,7 @@ let rec expression_node_json ctx expr =
                                                              op) );
                                                       ( "resultType",
                                                         `String
-                                                          (expression_type ctx.ir
+                                                          (expression_type_with_hints ctx
                                                              expr) );
                                                       ( "leftExpressionId",
                                                         `String left_id );
@@ -1595,11 +1647,11 @@ let rec expression_node_json ctx expr =
                                                           index_expr
                                                       in
                                                       let receiver_type =
-                                                        expression_type ctx.ir
+                                                        expression_type_with_hints ctx
                                                           receiver_expr
                                                       in
                                                       let index_type =
-                                                        expression_type ctx.ir
+                                                        expression_type_with_hints ctx
                                                           index_expr
                                                       in
                                                       `Assoc
@@ -1609,8 +1661,8 @@ let rec expression_node_json ctx expr =
                                                               "index-access" );
                                                           ( "resultType",
                                                             `String
-                                                              (expression_type
-                                                                 ctx.ir expr) );
+                                                              (expression_type_with_hints ctx
+                                                                 expr) );
                                                           ( "receiverExpressionId",
                                                             `String receiver_id );
                                                           ( "receiverType",
@@ -1640,7 +1692,7 @@ let rec expression_node_json ctx expr =
                                                       in
                                                       let arg_types =
                                                         List.map
-                                                          (expression_type ctx.ir)
+                                                          (expression_type_with_hints ctx)
                                                           arg_exprs
                                                       in
                                                       `Assoc
@@ -1652,8 +1704,8 @@ let rec expression_node_json ctx expr =
                                                             `String name );
                                                           ( "resultType",
                                                             `String
-                                                              (expression_type
-                                                                 ctx.ir expr) );
+                                                              (expression_type_with_hints ctx
+                                                                 expr) );
                                                           ( "argumentExpressionIds",
                                                             string_list_json
                                                               arg_ids );
@@ -1789,7 +1841,7 @@ and expression_json ctx expr =
       ("id", `String id);
       ("source", `String expr.source);
       ("compact", `String expr.compact);
-      ("type", `String (expression_type ctx.ir expr));
+      ("type", `String (expression_type_with_hints ctx expr));
       ("childExpressionIds", string_list_json child_ids);
       ( "dependencies",
         string_list_json (dependencies_for_expr ctx.known_names expr) );
@@ -1980,7 +2032,7 @@ let rec operation_json ctx = function
   | Assign { target; source; disclosure; _ } ->
       let source_id = expression_id ctx source in
       let value_reads = dependencies_for_expr ctx.known_names source in
-      let source_type = expression_type ctx.ir source in
+      let source_type = expression_type_with_hints ctx source in
       let target_type = target_type ctx.ir target in
       let unsupported_reasons =
         assignment_unsupported_reasons ~disclosure ~target_type ~source_type
@@ -2003,7 +2055,7 @@ let rec operation_json ctx = function
       let id = operation_id ctx in
       let condition_id = expression_id ctx condition in
       let value_reads = dependencies_for_expr ctx.known_names condition in
-      let condition_type = expression_type ctx.ir condition in
+      let condition_type = expression_type_with_hints ctx condition in
       let then_operations = List.map (operation_json ctx) then_body in
       let else_operations = List.map (operation_json ctx) else_body in
       `Assoc
@@ -2025,7 +2077,7 @@ let rec operation_json ctx = function
   | Return { value; value_type; _ } ->
       let value_id = expression_id ctx value in
       let value_reads = dependencies_for_expr ctx.known_names value in
-      let inferred_value_type = expression_type ctx.ir value in
+      let inferred_value_type = expression_type_with_hints ctx value in
       let unsupported_reasons =
         return_unsupported_reasons
           ~circuit_return_type:ctx.circuit_return_type
@@ -2055,8 +2107,8 @@ let rec operation_json ctx = function
   | MapInsert { map_name; key; value; disclosure; _ } ->
       let key_id = expression_id ctx key in
       let value_id = expression_id ctx value in
-      let key_type = expression_type ctx.ir key in
-      let value_type = expression_type ctx.ir value in
+      let key_type = expression_type_with_hints ctx key in
+      let value_type = expression_type_with_hints ctx value in
       let value_reads =
         (dependencies_for_expr ctx.known_names key
         @ dependencies_for_expr ctx.known_names value)
@@ -2324,8 +2376,10 @@ let emitter_readiness_json ctx expression_rows operation_table =
 
 let circuit_plan_json ir (circuit : circuit) =
   let known_names = known_value_names ir circuit in
+  let type_hints = type_hints_for_circuit ir circuit in
   let ctx =
-    expression_context ir ~circuit_return_type:circuit.return_type known_names
+    expression_context ir ~circuit_return_type:circuit.return_type ~type_hints
+      known_names
   in
   let operations = List.map (operation_json ctx) circuit.body in
   let expression_rows = expression_rows ctx in

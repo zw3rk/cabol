@@ -1645,7 +1645,11 @@ index. Malformed helper calls remain structured `data-constr-call` nodes
 for diagnostics and replay, but block direct emission with
 `unsupported-data-constr-call-arity`,
 `unsupported-data-constr-argument-type`, or
-`unsupported-data-constr-field-index`.
+`unsupported-data-constr-field-index`. Byte-field extraction is
+target-typed: when source lowering assigns
+`data_constr_field_bytes(...)` into `PIC X(N)` / `Bytes<N>` storage, the
+direct plan preserves `Bytes<N>` rather than falling back to a fixed
+default width.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes
 with `functionName`, argument expression IDs, argument types, and nested
@@ -2678,6 +2682,10 @@ Backend tests:
   `IF NOT FUNCTION VERIFY-ED25519(PK, MSG, SIG) ...`, with both forms
   reaching the experimental direct raw-artifact handoff when the circuit
   is otherwise pure and deterministic;
+- source-level `EVALUATE MATCHING` over public `USAGE DATA` reaches the
+  experimental direct raw-artifact handoff for pure circuits, including
+  target-typed `data_constr_field_bytes(...)` extraction into fixed
+  `Bytes<N>` storage;
 - missing disclosure is rejected;
 - `DISPLAY SECRET-KEY` is rejected;
 - witness-tainted `IF` guarding a ledger write is rejected;

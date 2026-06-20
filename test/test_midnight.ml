@@ -10270,6 +10270,74 @@ END CONTRACT EVALUATE-MATCHING-LOWERS.
   assert_contains "when other rejection"
     "assert(false, \"EM-OTHER: BAD CONSTR\");" compact
 
+let test_midnight_source_evaluate_matching_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-MATCHING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 FIELD-BYTES PIC X(2).
+01 RESULT-BYTES PIC X(2) VALUE "NO".
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 RAW-DATUM USAGE DATA.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING RAW-DATUM.
+    EVALUATE MATCHING RAW-DATUM
+        WHEN CONSTR 0 (FIELD-BYTES)
+            MOVE FIELD-BYTES TO RESULT-BYTES
+        WHEN OTHER
+            MOVE "NO" TO RESULT-BYTES
+    END-EVALUATE.
+    GOBACK RETURNING RESULT-BYTES.
+
+END CONTRACT EVALUATE-MATCHING-DIRECT-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"evaluate_matching_direct_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source evaluate matching direct handoff checks tag"
+    "if (data_constr_tag(raw_datum) == 0) {" compact;
+  assert_contains "source evaluate matching extracts target-width bytes"
+    "const field_bytes: Bytes<2> = data_constr_field_bytes(raw_datum, 0);"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source evaluate matching direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source evaluate matching direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source evaluate matching direct plan preserves data helper"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "source evaluate matching direct plan keeps target byte width"
+    {|"resultType": "Bytes<2>"|} direct_plan;
+  assert_contains "source evaluate matching direct plan records branch"
+    {|"op": "if"|} direct_plan;
+  assert_not_contains "source evaluate matching direct plan has no type blocker"
+    "unsupported-assignment-type" direct_plan;
+  assert_not_contains "source evaluate matching direct plan avoids fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source evaluate matching raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source evaluate matching raw artifact keeps data opcode"
+    "encode.expr.data-constr-call" direct_raw_artifact;
+  assert_contains "source evaluate matching raw artifact keeps target byte width"
+    {|"expressionType": "Bytes<2>"|} direct_raw_artifact
+
 let test_midnight_evaluate_matching_without_other_rejects _ =
   let source =
     {|
@@ -20186,6 +20254,8 @@ let suite =
          >:: test_midnight_evaluate_lowers_to_nested_ifs;
          "evaluate matching lowers to tag dispatch"
          >:: test_midnight_evaluate_matching_lowers_to_tag_dispatch;
+         "source evaluate matching lowers to direct handoff"
+         >:: test_midnight_source_evaluate_matching_lowers_to_direct_handoff;
          "evaluate matching without other rejects"
          >:: test_midnight_evaluate_matching_without_other_rejects;
          "data-constr calls lower to compact expressions"
