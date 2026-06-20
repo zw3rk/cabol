@@ -40,7 +40,7 @@ miss:
 - target-boundary size failures, especially cases where classic COBOL
   would silently truncate but CABOL must raise a local ZK circuit
   generation diagnostic, classified as `input-adapter` for public entry
-  arguments or `proof-setup` for witness/ledger setup;
+  arguments and ledger snapshots, or `proof-setup` for witness returns;
 - cross-target drift for the pure source subset shared by Cardano and
   Midnight.
 
@@ -70,6 +70,14 @@ property-only dialect:
 | field scalar | `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | combining scalar usage with `OCTET-VECTOR LENGTH N` |
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` |
 | overwide boundary value | positive profiles generate values that satisfy the boundary width | preserve the original overwide value and expect `EXPECT INPUT-ERROR ... PHASE "input-adapter"` or `PHASE "proof-setup"`; never model it as a successful truncated `MOVE` |
+
+The `FUNCTION PERSISTENT-HASH(...)` form in an `EXPECT` clause is not an
+alternate property syntax. It is the same COBOL intrinsic-function
+expression that procedure code uses on the right side of `MOVE`, inside
+conditions, or anywhere else an expression is valid. Conversely,
+property scenario clauses such as `INITIAL ... FROM expression` and
+`WITNESS ... FROM expression` are scenario setup syntax; they do not
+make executable `DISCLOSE target FROM source` valid.
 
 The generator must carry this as typed intent, not as text patched in at
 the end. At minimum, each generated value records:

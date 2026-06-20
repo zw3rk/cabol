@@ -24,6 +24,17 @@ settled the early bulletin-board syntax sketches. CABOL is unreleased, so
 these are v1 language choices rather than compatibility deprecations. If
 an older sketch conflicts with this table, the table wins.
 
+The main resolution from the bulletin-board review is that CABOL should
+stay COBOL-shaped without importing Compact's surface syntax or classic
+COBOL's silent truncation rule at ZK boundaries. A deterministic
+operation such as `PERSISTENT-HASH` is therefore a COBOL-85-style
+intrinsic `FUNCTION` expression in both procedure code and property
+expectations. Byte-vector sugar expands to a byte-shaped `PIC X(N)`
+declaration; scalar-field sugar expands to the numeric
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` declaration. Disclosure is checked
+data movement from source to target. Fixed-width boundary violations are
+local ZK circuit generation failures, not successful truncated values.
+
 | Concern | Positive v1 source | Rejected or invalid-profile source |
 | --- | --- | --- |
 | required target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target, unknown target, or `PLUTUS-UPLC-V3` |
@@ -32,7 +43,7 @@ an older sketch conflicts with this table, the table wins.
 | byte-vector value | `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N` | treating `OCTET-VECTOR LENGTH N` as `PIC 9(78)` |
 | scalar field value | `PIC 9(78) USAGE IS COMPUTATIONAL-X`, `ZK-FIELD-ELEMENT`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT`, wrong-width numeric PICs, or byte-shaped PICs with scalar usage |
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE`; accepted alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` |
-| fixed-width ZK boundary | overwide entry arguments, witnesses, or ledger snapshots are local diagnostics such as `MIDNIGHT-SIZE-001` with phase `input-adapter` or `proof-setup` | silent truncation, contract-level `REJECT-TRANSACTION`, or on-chain rejection for the same input-shape failure |
+| fixed-width ZK boundary | overwide entry arguments and ledger snapshots are local `input-adapter` diagnostics; overwide witness returns are local `proof-setup` diagnostics | silent truncation, contract-level `REJECT-TRANSACTION`, or on-chain rejection for the same input-shape failure |
 
 `CARDANO-UPLC-V3` is the current UPLC backend name. `PLUTUS-UPLC-V3` is
 not an alias: UPLC already names Untyped Plutus Core, while `CARDANO`
@@ -91,6 +102,16 @@ MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
 
 MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
 ```
+
+The same hash expression is valid inside a property assertion:
+
+```cobol
+EXPECT LEDGER AUTHOR-PUBLIC-KEY
+    EQUAL TO FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK).
+```
+
+That is not a property-only spelling. It is the same expression grammar
+used by executable CABOL.
 
 The matching invalid-profile fragment is:
 

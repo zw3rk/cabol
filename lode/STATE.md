@@ -637,10 +637,11 @@ local `input-adapter` / `proof-setup` diagnostic:
 | --- | --- | --- |
 | compiler target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target, unknown target, or aliases such as `PLUTUS-UPLC-V3` |
 | deterministic Midnight hash | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` | `CALL "PERSISTENT-HASH" ... RETURNING ...` |
+| witness fetch | `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` | implicit-output `CALL "GET-LOCAL-WITNESS" USING SECRET-KEY` |
 | byte-vector hash preimage | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | treating the value as `PIC 9(78) USAGE IS COMPUTATIONAL-X` without an explicit conversion |
 | scalar field element | `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | combining scalar usage with `OCTET-VECTOR LENGTH N` |
 | ledger disclosure | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | `DISCLOSE target FROM source` |
-| overwide boundary input | local ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001` with phase `input-adapter` or `proof-setup` | silent truncation, `EXPECT REJECTS`, or on-chain rejection |
+| overwide boundary input | local ZK circuit generation diagnostic such as `MIDNIGHT-SIZE-001`; entry arguments and ledger snapshots use `input-adapter`, witness returns use `proof-setup` | silent truncation, `EXPECT REJECTS`, or on-chain rejection |
 | duplicate boundary input | one supplied value per normalized entry-point argument, ledger snapshot field, and `MAP-OF` key | `MIDNIGHT-INPUT-004`; no first-wins or last-wins adapter behavior |
 
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
