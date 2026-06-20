@@ -1050,7 +1050,11 @@ At source level, COBOL-85-style `FUNCTION SHA-256(...)`, `SHA2-256`,
 ed25519/ECDSA/Schnorr verifier families now lower with exact result
 types and pre-handoff diagnostics: malformed signatures report
 `MIDNIGHT-INTRINSIC-002`, and wrong assignment result widths report
-`MIDNIGHT-TYPE-001`.
+`MIDNIGHT-TYPE-001`. Source-level direct-handoff coverage now includes
+`FUNCTION BLAKE2B-224(...)` assigned to `OCTET-VECTOR LENGTH 28` and a
+bare Boolean verifier condition,
+`IF NOT FUNCTION VERIFY-ED25519(PK, MSG, SIG) ...`, flowing through the
+direct plan and experimental direct raw-artifact handoff.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has

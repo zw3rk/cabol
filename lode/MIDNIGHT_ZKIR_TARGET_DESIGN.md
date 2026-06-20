@@ -2672,6 +2672,12 @@ Backend tests:
 - `FUNCTION PERSISTENT-HASH(...)` is accepted everywhere an expression
   is accepted, including procedure `MOVE` sources and property
   expectations;
+- source-level cryptographic intrinsics cover both exact byte-vector
+  result widths, such as `FUNCTION BLAKE2B-224(...)` assigned to
+  `OCTET-VECTOR LENGTH 28`, and Boolean verifier conditions such as
+  `IF NOT FUNCTION VERIFY-ED25519(PK, MSG, SIG) ...`, with both forms
+  reaching the experimental direct raw-artifact handoff when the circuit
+  is otherwise pure and deterministic;
 - missing disclosure is rejected;
 - `DISPLAY SECRET-KEY` is rejected;
 - witness-tainted `IF` guarding a ledger write is rejected;

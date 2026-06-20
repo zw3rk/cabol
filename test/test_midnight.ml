@@ -4517,6 +4517,154 @@ END CONTRACT SOURCE-CRYPTO-FUNCTION-HANDOFF.
   assert_contains "source crypto function raw artifact preserves encoder opcode"
     "encode.expr.function-call" direct_raw_artifact
 
+let test_midnight_source_blake2b_224_function_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-BLAKE2B-224-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 DIGEST OCTET-VECTOR LENGTH 28.
+
+LINKAGE SECTION.
+01 HASH-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT HASH-ONCE USING SOURCE-VALUE.
+    MOVE FUNCTION BLAKE2B-224(SOURCE-VALUE) TO DIGEST.
+    GOBACK RETURNING DIGEST.
+
+END CONTRACT SOURCE-BLAKE2B-224-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_blake2b_224_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source blake2b-224 renders Compact hash call"
+    "blake2b_224(source_value)" compact;
+  assert_contains "source blake2b-224 circuit returns exact digest width"
+    "export pure circuit hash_once(source_value: Bytes<32>): Bytes<28>"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source blake2b-224 direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "hash_once" ]|} direct_plan;
+  assert_contains "source blake2b-224 direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "hash_once" ]|} direct_plan;
+  assert_contains "source blake2b-224 direct plan structures function call"
+    {|"kind": "function-call"|} direct_plan;
+  assert_contains "source blake2b-224 direct plan preserves function name"
+    {|"functionName": "blake2b_224"|} direct_plan;
+  assert_contains "source blake2b-224 direct plan records result type"
+    {|"resultType": "Bytes<28>"|} direct_plan;
+  assert_contains "source blake2b-224 direct plan records argument type"
+    {|"argumentTypes": [ "Bytes<32>" ]|} direct_plan;
+  assert_not_contains "source blake2b-224 direct plan has no function blocker"
+    "unsupported-function-call" direct_plan;
+  assert_not_contains "source blake2b-224 avoids opaque Compact fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source blake2b-224 raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source blake2b-224 raw artifact preserves encoder opcode"
+    "encode.expr.function-call" direct_raw_artifact;
+  assert_contains "source blake2b-224 raw artifact preserves function name"
+    {|"functionName": "blake2b_224"|} direct_raw_artifact;
+  assert_contains "source blake2b-224 raw artifact preserves result width"
+    {|"expressionType": "Bytes<28>"|} direct_raw_artifact
+
+let test_midnight_source_verify_function_condition_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-VERIFY-FUNCTION-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VERIFY-INPUTS.
+   05 PUBLIC-KEY      OCTET-VECTOR LENGTH 32.
+   05 MESSAGE-BYTES   OCTET-VECTOR LENGTH 32.
+   05 SIGNATURE-BYTES OCTET-VECTOR LENGTH 64.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHECK-SIGNATURE USING PUBLIC-KEY MESSAGE-BYTES SIGNATURE-BYTES.
+    IF NOT FUNCTION VERIFY-ED25519(PUBLIC-KEY, MESSAGE-BYTES, SIGNATURE-BYTES)
+        REJECT-TRANSACTION
+            BECAUSE "BAD SIGNATURE"
+            CODE "SIG-001"
+    END-IF.
+    GOBACK RETURNING MESSAGE-BYTES.
+
+END CONTRACT SOURCE-VERIFY-FUNCTION-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_verify_function_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source verifier renders Compact verifier call"
+    "verify_ed25519(public_key, message_bytes, signature_bytes)" compact;
+  assert_contains "source verifier circuit returns message bytes"
+    "export pure circuit check_signature(public_key: Bytes<32>, message_bytes: Bytes<32>, signature_bytes: Bytes<64>): Bytes<32>"
+    compact;
+  assert_contains "source verifier keeps structured reject code"
+    {|assert(false, "SIG-001: BAD SIGNATURE");|} compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source verifier direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "check_signature" ]|} direct_plan;
+  assert_contains "source verifier direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "check_signature" ]|} direct_plan;
+  assert_contains "source verifier direct plan structures function call"
+    {|"kind": "function-call"|} direct_plan;
+  assert_contains "source verifier direct plan preserves function name"
+    {|"functionName": "verify_ed25519"|} direct_plan;
+  assert_contains "source verifier direct plan records Boolean result"
+    {|"resultType": "Boolean"|} direct_plan;
+  assert_contains "source verifier direct plan records argument types"
+    {|"argumentTypes": [ "Bytes<32>", "Bytes<32>", "Bytes<64>" ]|}
+    direct_plan;
+  assert_contains "source verifier direct plan records unary not"
+    {|"kind": "unary-op"|} direct_plan;
+  assert_contains "source verifier direct plan records reject operation"
+    {|"op": "reject"|} direct_plan;
+  assert_not_contains "source verifier direct plan has no function blocker"
+    "unsupported-function-call" direct_plan;
+  assert_not_contains "source verifier direct plan has no unary blocker"
+    "unsupported-unary-operand-type" direct_plan;
+  assert_not_contains "source verifier direct plan has no equality blocker"
+    "unsupported-binary-equality-operand-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source verifier raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source verifier raw artifact preserves function opcode"
+    "encode.expr.function-call" direct_raw_artifact;
+  assert_contains "source verifier raw artifact preserves function name"
+    {|"functionName": "verify_ed25519"|} direct_raw_artifact;
+  assert_contains "source verifier raw artifact preserves reject opcode"
+    "encode.reject" direct_raw_artifact;
+  assert_contains "source verifier raw artifact records rejection count"
+    {|"rejectionPointCount": 1|} direct_raw_artifact;
+  assert_contains "source verifier raw artifact preserves reject code"
+    {|"code": "SIG-001"|} direct_raw_artifact
+
 let test_midnight_source_crypto_function_rejects_bad_arity _ =
   let source =
     {|
@@ -19843,6 +19991,10 @@ let suite =
          >:: test_midnight_direct_plan_blocks_malformed_map_lookup_expression;
          "source crypto function lowers to direct handoff"
          >:: test_midnight_source_crypto_function_lowers_to_direct_handoff;
+         "source blake2b-224 function lowers to direct handoff"
+         >:: test_midnight_source_blake2b_224_function_lowers_to_direct_handoff;
+         "source verifier function condition lowers to direct handoff"
+         >:: test_midnight_source_verify_function_condition_lowers_to_direct_handoff;
          "source crypto function rejects bad arity"
          >:: test_midnight_source_crypto_function_rejects_bad_arity;
          "source crypto function rejects non-bytes argument"
