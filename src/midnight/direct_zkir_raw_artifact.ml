@@ -761,6 +761,17 @@ let validation_json rows =
   let bool_field name row =
     Option.value (assoc_bool name row) ~default:false
   in
+  let validation_bool_field name row =
+    match assoc "directRawArtifactValidation" row with
+    | Some validation -> validation_bool name validation
+    | None -> false
+  in
+  let validation_int_field name row =
+    match assoc "directRawArtifactValidation" row with
+    | Some validation -> (
+        match assoc_int name validation with Some value -> value | None -> 0)
+    | None -> 0
+  in
   let payload_expected_count =
     rows
     |> List.fold_left
@@ -793,6 +804,43 @@ let validation_json rows =
   let payload_body_match_rows =
     rows |> List.filter (bool_field "directRawArtifactPayloadDigestsMatchPayloads")
   in
+  let boundary_metadata_rows =
+    rows
+    |> List.filter
+         (validation_bool_field "directRawArtifactBoundaryMetadataPresent")
+  in
+  let source_ref_complete_rows =
+    rows
+    |> List.filter
+         (validation_bool_field
+            "sourceRawTextCandidateSourceInstructionRefsComplete")
+  in
+  let wire_ref_complete_rows =
+    rows
+    |> List.filter (validation_bool_field "wireProgramSourceInstructionRefsComplete")
+  in
+  let source_ref_match_rows =
+    rows
+    |> List.filter
+         (validation_bool_field
+            "sourceRawTextCandidateSourceInstructionRefsMatchWireProgram")
+  in
+  let source_ref_count =
+    rows
+    |> List.fold_left
+         (fun total row ->
+           total
+           + validation_int_field
+               "sourceRawTextCandidateSourceInstructionRefCount" row)
+         0
+  in
+  let wire_ref_count =
+    rows
+    |> List.fold_left
+         (fun total row ->
+           total + validation_int_field "wireProgramSourceInstructionRefCount" row)
+         0
+  in
   let payload_digests_complete =
     rows <> [] && List.length payload_complete_rows = List.length rows
   in
@@ -824,6 +872,31 @@ let validation_json rows =
         `Int (List.length payload_match_rows) );
       ( "directRawArtifactPayloadDigestsMatchRawEncoder",
         `Bool payload_digests_match_raw_encoder );
+      ( "directRawArtifactBoundaryMetadataCompleteCircuitCount",
+        `Int (List.length boundary_metadata_rows) );
+      ( "directRawArtifactBoundaryMetadataPresent",
+        `Bool
+          (rows <> [] && List.length boundary_metadata_rows = List.length rows)
+      );
+      ( "directRawArtifactSourceInstructionRefCount",
+        `Int source_ref_count );
+      ( "directRawArtifactWireProgramSourceInstructionRefCount",
+        `Int wire_ref_count );
+      ( "directRawArtifactSourceInstructionRefCompleteCircuitCount",
+        `Int (List.length source_ref_complete_rows) );
+      ( "directRawArtifactWireProgramSourceInstructionRefCompleteCircuitCount",
+        `Int (List.length wire_ref_complete_rows) );
+      ( "directRawArtifactSourceInstructionRefsComplete",
+        `Bool
+          (rows <> []
+         && List.length source_ref_complete_rows = List.length rows
+         && List.length wire_ref_complete_rows = List.length rows) );
+      ( "directRawArtifactSourceInstructionRefWireMatchCircuitCount",
+        `Int (List.length source_ref_match_rows) );
+      ( "directRawArtifactSourceInstructionRefsMatchWireProgram",
+        `Bool
+          (rows <> [] && List.length source_ref_match_rows = List.length rows)
+      );
     ]
 
 let raw_artifact_file_json (_circuit, path, _content) = `String path

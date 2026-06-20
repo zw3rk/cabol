@@ -1974,14 +1974,25 @@ sidecars also carry `directRawArtifactPayloadDigestExpectedCount`,
 mappings' `encoderPayloadDigest` fields. The top-level
 `directRawArtifactValidation` aggregates those same counts across
 circuits with `directRawArtifactPayloadDigestExpectedCount`,
-	`directRawArtifactPayloadDigestCount`,
-	`directRawArtifactPayloadDigestCompleteCircuitCount`, and
-	`directRawArtifactPayloadDigestsComplete`. It also aggregates
-	`directRawArtifactPayloadDigestPayloadMatchCircuitCount` and
-	`directRawArtifactPayloadDigestsMatchPayloads`, proving whether each
-	carried `encoderPayloadDigest` still matches the carried
-	`encoderPayload` body. Per-row validation requires the
-source raw text candidate to be ready, the copied artifact text to be
+`directRawArtifactPayloadDigestCount`,
+`directRawArtifactPayloadDigestCompleteCircuitCount`, and
+`directRawArtifactPayloadDigestsComplete`. It also aggregates
+`directRawArtifactPayloadDigestPayloadMatchCircuitCount` and
+`directRawArtifactPayloadDigestsMatchPayloads`, proving whether each
+carried `encoderPayloadDigest` still matches the carried
+`encoderPayload` body. The top-level validation also records aggregate
+boundary/source-reference readiness with
+`directRawArtifactBoundaryMetadataCompleteCircuitCount`,
+`directRawArtifactBoundaryMetadataPresent`,
+`directRawArtifactSourceInstructionRefCount`,
+`directRawArtifactWireProgramSourceInstructionRefCount`,
+`directRawArtifactSourceInstructionRefCompleteCircuitCount`,
+`directRawArtifactWireProgramSourceInstructionRefCompleteCircuitCount`,
+`directRawArtifactSourceInstructionRefsComplete`,
+`directRawArtifactSourceInstructionRefWireMatchCircuitCount`, and
+`directRawArtifactSourceInstructionRefsMatchWireProgram`. Per-row
+validation requires the source raw text candidate to be ready, the
+copied artifact text to be
 non-empty, the copied artifact digest to match the source candidate
 digest, the source candidate map sidecar to be present, and the source
 candidate map to carry complete line mappings for every nonblank line in

@@ -2311,6 +2311,33 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact validation aggregates raw encoder payload matches"
     {|"directRawArtifactPayloadDigestsMatchRawEncoder": true|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact validation counts boundary metadata"
+    {|"directRawArtifactBoundaryMetadataCompleteCircuitCount": 1|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation aggregates boundary metadata"
+    {|"directRawArtifactBoundaryMetadataPresent": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation counts source refs"
+    {|"directRawArtifactSourceInstructionRefCount": 6|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation counts wire source refs"
+    {|"directRawArtifactWireProgramSourceInstructionRefCount": 6|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation counts complete source refs"
+    {|"directRawArtifactSourceInstructionRefCompleteCircuitCount": 1|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation counts complete wire source refs"
+    {|"directRawArtifactWireProgramSourceInstructionRefCompleteCircuitCount": 1|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation aggregates source ref completeness"
+    {|"directRawArtifactSourceInstructionRefsComplete": true|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation counts source ref wire matches"
+    {|"directRawArtifactSourceInstructionRefWireMatchCircuitCount": 1|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact validation aggregates source ref wire matches"
+    {|"directRawArtifactSourceInstructionRefsMatchWireProgram": true|}
+    direct_raw_artifact;
   assert_contains "direct raw artifact records emitted circuit"
     {|"directRawArtifactCircuits": [ "commit" ]|} direct_raw_artifact;
   assert_contains "direct raw artifact records sidecar path"
