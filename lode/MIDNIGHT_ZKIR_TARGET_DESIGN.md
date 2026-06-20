@@ -2723,6 +2723,13 @@ Backend tests:
   experimental direct raw-artifact handoff for pure circuits, preserving
   a typed `length-property` expression row with the receiver's exact
   `Bytes<N>` type;
+- source-level exact-width `STRING ... DELIMITED BY SIZE` reaches the
+  experimental direct raw-artifact handoff for pure circuits, preserving
+  direct `bytes-concat` rows and padded byte literal rows;
+- source-level fixed-width runtime `UNSTRING ... DELIMITED BY ...`
+  followed by byte reconstruction reaches the experimental direct
+  raw-artifact handoff for pure circuits, preserving guarded `slice`,
+  `binary-op`, `reject`, and `bytes-concat` rows;
 - missing disclosure is rejected;
 - `DISPLAY SECRET-KEY` is rejected;
 - witness-tainted `IF` guarding a ledger write is rejected;

@@ -1072,7 +1072,12 @@ expression is represented as direct `slice`, `conditional`, and
 raw-artifact stage without falling back to opaque Compact text.
 Source-level `LENGTH OF` over fixed public bytes also reaches the
 experimental direct raw-artifact stage as a typed `length-property`
-expression with the receiver's exact `Bytes<N>` type.
+expression with the receiver's exact `Bytes<N>` type. Source-level
+exact-width `STRING ... DELIMITED BY SIZE` now reaches the same handoff
+as direct `bytes-concat` plus padded byte literals, and source-level
+fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte
+reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
+`bytes-concat` rows.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has

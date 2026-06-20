@@ -11851,6 +11851,65 @@ END CONTRACT STRING-EXACT-WIDTH.
   assert_contains "string result disclosure"
     "out_value = disclose(joined);" compact
 
+let test_midnight_source_string_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 PART-A PIC X(2) VALUE "AB".
+01 PART-B PIC X(3) VALUE "CDE".
+01 JOINED PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    STRING PART-A DELIMITED BY SIZE
+           PART-B DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT STRING-DIRECT-HANDOFF.
+|}
+  in
+  let program = parse_source ~filename:"string_direct_handoff.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source STRING returns fixed bytes"
+    "export pure circuit run(): Bytes<5>" compact;
+  assert_contains "source STRING renders bytes concat"
+    "const joined: Bytes<5> = Bytes[...pad(2, \"AB\"), ...pad(3, \"CDE\")];"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source STRING direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source STRING direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source STRING direct plan records bytes concat"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "source STRING direct plan records padded byte literals"
+    {|"kind": "pad-bytes-literal"|} direct_plan;
+  assert_not_contains "source STRING direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source STRING direct plan has no concat blocker"
+    "unsupported-bytes-concat-component-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source STRING raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source STRING raw artifact keeps concat opcode"
+    "encode.expr.bytes-concat" direct_raw_artifact;
+  assert_contains "source STRING raw artifact keeps pad opcode"
+    "encode.expr.pad-bytes-literal" direct_raw_artifact
+
 let test_midnight_string_literal_delimiter_lowers _ =
   let source =
     {|
@@ -13307,6 +13366,86 @@ END CONTRACT UNSTRING-RUNTIME-SOURCE.
     "const left_part: Bytes<2> = slice<2>(source_value, 0);" compact;
   assert_contains "runtime unstring second target"
     "const right_part: Bytes<2> = slice<2>(source_value, 3);" compact
+
+let test_midnight_source_unstring_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. UNSTRING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 LEFT-PART PIC X(2).
+01 RIGHT-PART PIC X(2).
+01 JOINED PIC X(4).
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-VALUE PIC X(5).
+   05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE DELIM.
+    UNSTRING SOURCE-VALUE
+        DELIMITED BY DELIM
+        INTO LEFT-PART RIGHT-PART
+    END-UNSTRING.
+    STRING LEFT-PART DELIMITED BY SIZE
+           RIGHT-PART DELIMITED BY SIZE
+        INTO JOINED
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT UNSTRING-DIRECT-HANDOFF.
+|}
+  in
+  let program = parse_source ~filename:"unstring_direct_handoff.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source UNSTRING returns fixed bytes"
+    "export pure circuit run(source_value: Bytes<5>, delim: Bytes<1>): Bytes<4>"
+    compact;
+  assert_contains "source UNSTRING checks selected delimiter position"
+    "slice<1>(source_value, 2) == delim" compact;
+  assert_contains "source UNSTRING slices first target"
+    "const left_part: Bytes<2> = slice<2>(source_value, 0);" compact;
+  assert_contains "source UNSTRING rebuilds output"
+    "const joined: Bytes<4> = Bytes[...left_part, ...right_part];" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source UNSTRING direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source UNSTRING direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source UNSTRING direct plan records slice nodes"
+    {|"kind": "slice"|} direct_plan;
+  assert_contains "source UNSTRING direct plan records bytes concat"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "source UNSTRING direct plan records binary guards"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_contains "source UNSTRING direct plan records rejection operations"
+    {|"op": "reject"|} direct_plan;
+  assert_not_contains "source UNSTRING direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source UNSTRING direct plan has no slice blocker"
+    "unsupported-slice" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source UNSTRING raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source UNSTRING raw artifact keeps slice opcode"
+    "encode.expr.slice" direct_raw_artifact;
+  assert_contains "source UNSTRING raw artifact keeps concat opcode"
+    "encode.expr.bytes-concat" direct_raw_artifact;
+  assert_contains "source UNSTRING raw artifact keeps binary opcode"
+    "encode.expr.binary-op" direct_raw_artifact;
+  assert_contains "source UNSTRING raw artifact keeps reject opcode"
+    "encode.reject" direct_raw_artifact
 
 let test_midnight_unstring_runtime_source_trailing_bytes_lowers _ =
   let source =
@@ -20461,6 +20600,8 @@ let suite =
          "inspect replacing width change is diagnostic"
          >:: test_midnight_inspect_replacing_width_change_is_diagnostic;
          "string exact width lowers" >:: test_midnight_string_exact_width_lowers;
+         "source string lowers to direct handoff"
+         >:: test_midnight_source_string_lowers_to_direct_handoff;
          "string literal delimiter lowers"
          >:: test_midnight_string_literal_delimiter_lowers;
          "string result feeds static inspect tallying"
@@ -20530,6 +20671,8 @@ let suite =
          >:: test_midnight_unstring_tallying_non_numeric_is_diagnostic;
          "unstring runtime source lowers"
          >:: test_midnight_unstring_runtime_source_lowers;
+         "source unstring lowers to direct handoff"
+         >:: test_midnight_source_unstring_lowers_to_direct_handoff;
          "unstring runtime source trailing bytes lowers"
          >:: test_midnight_unstring_runtime_source_trailing_bytes_lowers;
          "unstring runtime source too short is diagnostic"
