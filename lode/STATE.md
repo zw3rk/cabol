@@ -100,7 +100,18 @@ predicates use bounded serialized `TxOut`/`Data.Map` scans, nested
 linkage field codegen retains intermediate group positions for
 `FIELD OF GROUP OF RECORD` extraction, and generated theorem proofs
 promote `cabolIntegerEquals` source hypotheses to equality facts before
-invoking Blaster.
+invoking Blaster. A current `-O 3` regeneration records a nonrecursive
+profile with 9,238 UPLC bytes, 136 UPLC lines, and 30
+manifest-counted builtins.
+
+2026-06-20 — Runtime output-address lovelace totals now share the direct
+lovelace path used by indexed and script-hash lovelace reads:
+`CALL "sum-output-value-at-address" USING address "" ""`, the
+`SUM-OUTPUT-VALUE-AT-ADDRESS(address, "", "")` FUNCTION form, and
+fused exact reject guards all avoid the generic native-asset `Value`
+map scan. Non-lovelace output-address asset sums still use bounded
+`Value` map scans when declared and the recursive generic lookup when
+unbounded.
 
 2026-06-20 — CTF-06 tipjar-v2 token-bloat transcription now generates a
 nonrecursive Blaster project profile for the bounded exploit shape:

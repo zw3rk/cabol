@@ -1150,10 +1150,33 @@ and transform_operand ctx = function
            expect_args "SUM-OUTPUT-VALUE-AT-ADDRESS" 3 (fun () ->
              match args with
              | [address_op; policy_op; name_op] ->
-                 Transform_v3_helpers.sum_output_value_at_address_lookup ctx
-                   ~address_data_term:(lift_data_arg address_op)
-                   ~policy_data_term:(lift_data_arg policy_op)
-                   ~name_data_term:(lift_data_arg name_op)
+                 let address_data_term = lift_data_arg address_op in
+                 let policy_data_term = lift_data_arg policy_op in
+                 let name_data_term = lift_data_arg name_op in
+                 (match
+                    ( is_empty_literal_operand policy_op,
+                      is_empty_literal_operand name_op,
+                      Transform_v3_helpers.txinfo_occurs_bound
+                        ctx.linkage_records
+                        Cabol_common.Plutus_v3.TxInfo.outputs )
+                  with
+                  | true, true, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_output_lovelace_at_address_lookup ctx
+                        ~address_data_term limit
+                  | true, true, None ->
+                      Transform_v3_helpers
+                        .sum_output_lovelace_at_address_lookup ctx
+                        ~address_data_term
+                  | _, _, Some limit ->
+                      Transform_v3_helpers
+                        .bounded_sum_output_value_at_address_lookup ctx
+                        ~address_data_term ~policy_data_term ~name_data_term
+                        limit
+                  | _ ->
+                      Transform_v3_helpers.sum_output_value_at_address_lookup
+                        ctx ~address_data_term ~policy_data_term
+                        ~name_data_term)
              | _ -> assert false)
        | "SUM-INPUT-VALUE-AT-ADDRESS" | "SUM_INPUT_VALUE_AT_ADDRESS" ->
            expect_args "SUM-INPUT-VALUE-AT-ADDRESS" 3 (fun () ->

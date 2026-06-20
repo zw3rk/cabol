@@ -491,16 +491,22 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                     let address_data_term =
                       Transform_expr.lift_operand_to_data ctx address_op
                     in
-                    let policy_data_term =
-                      Transform_expr.lift_operand_to_data ctx policy_op
-                    in
-                    let name_data_term =
-                      Transform_expr.lift_operand_to_data ctx name_op
-                    in
-                    Transform_v3_helpers
-                      .bounded_sum_output_value_at_address_lookup
-                      ctx ~address_data_term ~policy_data_term
-                      ~name_data_term limit)
+                    if is_empty_literal_operand policy_op
+                       && is_empty_literal_operand name_op then
+                      Transform_v3_helpers
+                        .bounded_sum_output_lovelace_at_address_lookup
+                        ctx ~address_data_term limit
+                    else
+                      let policy_data_term =
+                        Transform_expr.lift_operand_to_data ctx policy_op
+                      in
+                      let name_data_term =
+                        Transform_expr.lift_operand_to_data ctx name_op
+                      in
+                      Transform_v3_helpers
+                        .bounded_sum_output_value_at_address_lookup
+                        ctx ~address_data_term ~policy_data_term
+                        ~name_data_term limit)
             | _ -> None)
        | _ -> None)
   | MoveStmt
@@ -1734,13 +1740,21 @@ and sum_output_value_at_address ctx call =
       let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
       let lookup =
         match
-          Transform_v3_helpers.txinfo_occurs_bound ctx.linkage_records
-            Cabol_common.Plutus_v3.TxInfo.outputs
+          ( is_empty_literal_operand policy_op,
+            is_empty_literal_operand name_op,
+            Transform_v3_helpers.txinfo_occurs_bound ctx.linkage_records
+              Cabol_common.Plutus_v3.TxInfo.outputs )
         with
-        | Some limit ->
+        | true, true, Some limit ->
+            Transform_v3_helpers.bounded_sum_output_lovelace_at_address_lookup
+              ctx ~address_data_term limit
+        | true, true, None ->
+            Transform_v3_helpers.sum_output_lovelace_at_address_lookup ctx
+              ~address_data_term
+        | _, _, Some limit ->
             Transform_v3_helpers.bounded_sum_output_value_at_address_lookup
               ctx ~address_data_term ~policy_data_term ~name_data_term limit
-        | None ->
+        | _ ->
             Transform_v3_helpers.sum_output_value_at_address_lookup ctx
               ~address_data_term ~policy_data_term ~name_data_term
       in

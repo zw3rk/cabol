@@ -426,8 +426,11 @@ matching runtime helpers are
 `CALL "sum-output-value-at-address"`. The latter now finite-scans
 declared `FIELD-INDEX OUTPUTS OCCURS n TIMES` output slots before
 falling back to the existing recursive output walker when no output
-bound is declared; per-output native-asset lookup still uses the exact
-generic Plutus `Value` map lookup.
+bound is declared. Literal `"" ""` policy/name operands on
+`sum-output-value-at-address` and `SUM-OUTPUT-VALUE-AT-ADDRESS(...)`
+now use the direct lovelace `Value` lookup, including fused exact reject
+guards; non-lovelace assets still use the exact generic Plutus `Value`
+map lookup.
 Source-level `FUNCTION SERIALISE-DATA(...)` lowers to UPLC
 `serialiseData`, lifting native CABOL integer/bytes operands into
 Plutus `Data` first and passing already-`Data` linkage/helper values
@@ -2984,7 +2987,7 @@ dependencies.
   rejecting `IF n ...` guard and emits boolean bounded scans instead of
   materializing integer counts when the count result is not reused.
   CTF-08's O3 UPLC profile dropped from 33,042 bytes / 422 lines /
-  70 builtins to 30,424 bytes / 394 lines / 64 builtins. Focused Nix
+  70 builtins to 30,424 bytes / 395 lines / 64 builtins. Focused Nix
   gates now build `CabolBlaster.Spec,CabolBlaster.Obligations`, and
   `CabolBlaster.Prepared` completes in 145 seconds with the same cached
   dependency closure. The remaining focused

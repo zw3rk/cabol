@@ -2125,6 +2125,71 @@ END CONTRACT test-bounded-value-sum-guards.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_bounded_output_address_lovelace_sum_reject_guard_fuses_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-output-address-lovelace-sum-guard.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-PAID-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-at-address"
+             USING SELLER-ADDRESS "" ""
+             RETURNING WS-PAID-LOVELACE.
+        IF WS-PAID-LOVELACE IS NOT EQUAL TO 42
+           REJECT BECAUSE "bad lovelace total"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-output-address-lovelace-sum-guard.
+|} in
+  match Parse.parse_string
+          ~filename:"test_bounded_output_address_lovelace_sum_guard.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output-address lovelace sum guard should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused lovelace sum guard should not rebind discarded result"
+        1
+        (count_let_binding "WS-PAID-LOVELACE" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused lovelace sum guard should not use asset map scans"
+        0
+        (count_letcont_prefix "voab" cps.body);
+      assert_bool
+        "fused lovelace sum guard should use the direct lovelace path"
+        (count_letcont_prefix "lov" cps.body > 0);
+      assert_bool
+        "fused lovelace sum guard should compare against the expected literal"
+        (contains_primop Cps_ast.PEq cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_bounded_value_sum_reject_guard_keeps_result_when_reused _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -3402,6 +3467,76 @@ END CONTRACT test-bounded-output-address-asset-sum-call.
         (contains_primop Cps_ast.PUnMapData cps.body);
       assert_bool
         "bounded output-address asset sum should add matching quantities"
+        (contains_primop Cps_ast.PAdd cps.body);
+      assert_bool
+        "bounded non-lovelace output-address asset sum should use asset map scans"
+        (count_letcont_prefix "voab" cps.body > 0)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_address_lovelace_sum_uses_direct_lovelace_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-output-address-lovelace-sum-call.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-QUANTITY PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-FUNCTION-QUANTITY PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-at-address"
+             USING SELLER-ADDRESS "" ""
+             RETURNING WS-QUANTITY.
+        MOVE FUNCTION SUM-OUTPUT-VALUE-AT-ADDRESS(
+             SELLER-ADDRESS OF SPEND-DATUM, "", "")
+             TO WS-FUNCTION-QUANTITY.
+        ACCEPT.
+
+END CONTRACT test-bounded-output-address-lovelace-sum-call.
+|} in
+  match Parse.parse_string
+          ~filename:"test_bounded_output_address_lovelace_sum_call.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output-address lovelace sum should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output-address lovelace sum should not use asset map scans"
+        0
+        (count_letcont_prefix "voab" cps.body);
+      assert_bool
+        "bounded output-address lovelace sum should use direct lovelace lookup"
+        (count_letcont_prefix "lov" cps.body > 0);
+      assert_bool
+        "bounded output-address lovelace sum should compare full addresses"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded output-address lovelace sum should decode output values"
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_bool
+        "bounded output-address lovelace sum should add matching quantities"
         (contains_primop Cps_ast.PAdd cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -3583,6 +3718,61 @@ END CONTRACT test-unbounded-output-address-asset-sum-call.
         (count_builtin "fix" cps.body);
       assert_bool
         "unbounded output-address asset sum should still decode output values"
+        (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_address_lovelace_sum_without_bounds_keeps_output_walker_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-unbounded-output-address-lovelace-sum-call.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-QUANTITY PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-at-address"
+             USING SELLER-ADDRESS "" ""
+             RETURNING WS-QUANTITY.
+        ACCEPT.
+
+END CONTRACT test-unbounded-output-address-lovelace-sum-call.
+|} in
+  match Parse.parse_string
+          ~filename:"test_unbounded_output_address_lovelace_sum_call.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded output-address lovelace sum should keep only the output walker"
+        1
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded output-address lovelace sum should not use asset map walkers"
+        0
+        (count_letcont_prefix "lookup" cps.body);
+      assert_bool
+        "unbounded output-address lovelace sum should use direct lovelace lookup"
+        (count_letcont_prefix "lov" cps.body > 0);
+      assert_bool
+        "unbounded output-address lovelace sum should decode output values"
         (contains_primop Cps_ast.PUnMapData cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -4092,6 +4282,8 @@ let suite =
       test_script_asset_sums_without_value_bounds_keep_value_walkers_cps;
     "test_bounded_value_sum_reject_guards_fuse_cps" >::
       test_bounded_value_sum_reject_guards_fuse_cps;
+    "test_bounded_output_address_lovelace_sum_reject_guard_fuses_cps" >::
+      test_bounded_output_address_lovelace_sum_reject_guard_fuses_cps;
     "test_bounded_value_sum_reject_guard_keeps_result_when_reused" >::
       test_bounded_value_sum_reject_guard_keeps_result_when_reused;
     "test_unbounded_value_sum_reject_guard_keeps_recursive_cps" >::
@@ -4140,6 +4332,8 @@ let suite =
       test_output_address_lovelace_call_without_bounds_keeps_recursive_cps;
     "test_output_address_asset_sum_uses_bounded_outputs_cps" >::
       test_output_address_asset_sum_uses_bounded_outputs_cps;
+    "test_output_address_lovelace_sum_uses_direct_lovelace_cps" >::
+      test_output_address_lovelace_sum_uses_direct_lovelace_cps;
     "test_nested_linkage_call_operands_keep_field_position_chain" >::
       test_nested_linkage_call_operands_keep_field_position_chain;
     "test_multi_qualified_call_operands_remain_linkage_data_cps" >::
@@ -4148,6 +4342,8 @@ let suite =
       test_output_address_asset_sum_without_value_bounds_keeps_value_walkers_cps;
     "test_output_address_asset_sum_without_bounds_keeps_recursive_cps" >::
       test_output_address_asset_sum_without_bounds_keeps_recursive_cps;
+    "test_output_address_lovelace_sum_without_bounds_keeps_output_walker_cps" >::
+      test_output_address_lovelace_sum_without_bounds_keeps_output_walker_cps;
     "test_read_output_datum_field_uses_bounded_outputs_cps" >::
       test_read_output_datum_field_uses_bounded_outputs_cps;
     "test_read_output_datum_field_without_bounds_keeps_recursive_cps" >::
