@@ -130,6 +130,37 @@ let rec count_letcont_prefix prefix = function
   | Cps_ast.THalt term -> count_letcont_prefix prefix term
   | _ -> 0
 
+let rec count_letcont_param_prefix prefix = function
+  | Cps_ast.TLetCont (_, params, e1, e2) ->
+      List.fold_left
+        (fun acc param -> if has_prefix prefix param then acc + 1 else acc)
+        0 params
+      + count_letcont_param_prefix prefix e1
+      + count_letcont_param_prefix prefix e2
+  | Cps_ast.TLet (_, e1, e2) ->
+      count_letcont_param_prefix prefix e1
+      + count_letcont_param_prefix prefix e2
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc arg -> acc + count_letcont_param_prefix prefix arg)
+        0 args
+  | Cps_ast.TIf (c, t, f) ->
+      count_letcont_param_prefix prefix c
+      + count_letcont_param_prefix prefix t
+      + count_letcont_param_prefix prefix f
+  | Cps_ast.TApp (fn, args) ->
+      count_letcont_param_prefix prefix fn
+      + List.fold_left
+          (fun acc arg -> acc + count_letcont_param_prefix prefix arg)
+          0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun acc arg -> acc + count_letcont_param_prefix prefix arg)
+        0 args
+  | Cps_ast.TSelect (term, _) -> count_letcont_param_prefix prefix term
+  | Cps_ast.THalt term -> count_letcont_param_prefix prefix term
+  | _ -> 0
+
 let string_of_int_list xs =
   "[" ^ String.concat "; " (List.map string_of_int xs) ^ "]"
 
@@ -1443,7 +1474,17 @@ END CONTRACT test-bounded-script-count-calls.
         (contains_primop Cps_ast.PEqualsData cps.body);
       assert_bool
         "bounded script count calls should still materialize integer counts"
-        (count_primop Cps_ast.PAdd cps.body > 0)
+        (count_primop Cps_ast.PAdd cps.body > 0);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two bounded inputs should tail only between declared slots"
+        1
+        (count_letcont_param_prefix "cti_bound_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"three bounded outputs should skip only the final tail"
+        2
+        (count_letcont_param_prefix "cto_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -1510,7 +1551,17 @@ END CONTRACT test-bounded-script-count-guards.
         (contains_primop Cps_ast.PEqualsData cps.body);
       assert_bool
         "bounded count reject guards should null-check declared slots"
-        (count_primop Cps_ast.PNullList cps.body >= 5)
+        (count_primop Cps_ast.PNullList cps.body >= 5);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"exact two-input count should tail only between declared slots"
+        1
+        (count_letcont_param_prefix "cti_exact_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"exact three-output count should skip only the final tail"
+        2
+        (count_letcont_param_prefix "cto_exact_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -1577,7 +1628,17 @@ END CONTRACT test-bounded-script-count-zero-guards.
         (contains_primop Cps_ast.PEqualsData cps.body);
       assert_bool
         "zero count reject guards should null-check declared slots"
-        (count_primop Cps_ast.PNullList cps.body >= 4)
+        (count_primop Cps_ast.PNullList cps.body >= 4);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"zero two-input count should tail only between declared slots"
+        1
+        (count_letcont_param_prefix "cti_eq_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"zero two-output count should tail only between declared slots"
+        1
+        (count_letcont_param_prefix "cto_eq_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -1870,7 +1931,17 @@ END CONTRACT test-bounded-script-lovelace-sums.
         (contains_primop Cps_ast.PAdd cps.body);
       assert_bool
         "bounded script lovelace sums should decode value maps"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one bounded input lovelace slot should not tail after its final add"
+        0
+        (count_letcont_param_prefix "siv_lov_bound_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one bounded output lovelace slot should not tail after its final add"
+        0
+        (count_letcont_param_prefix "sov_lov_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -1996,7 +2067,17 @@ END CONTRACT test-bounded-script-asset-sums.
         (contains_primop Cps_ast.PUnMapData cps.body);
       assert_bool
         "bounded script asset sums should add matching quantities"
-        (contains_primop Cps_ast.PAdd cps.body)
+        (contains_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one bounded input asset slot should not tail after its final add"
+        0
+        (count_letcont_param_prefix "siv_bound_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one bounded output asset slot should not tail after its final add"
+        0
+        (count_letcont_param_prefix "sov_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -2139,7 +2220,22 @@ END CONTRACT test-bounded-value-sum-guards.
         (contains_primop Cps_ast.PEq cps.body);
       assert_bool
         "fused value-sum guards should still add matching bounded quantities"
-        (contains_primop Cps_ast.PAdd cps.body)
+        (contains_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two bounded input asset slots should tail only between slots"
+        1
+        (count_letcont_param_prefix "siv_bound_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two bounded output asset slots should tail only between slots"
+        1
+        (count_letcont_param_prefix "sov_bound_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two bounded output-address asset slots should tail only between slots"
+        1
+        (count_letcont_param_prefix "soad_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -2204,7 +2300,12 @@ END CONTRACT test-bounded-output-address-lovelace-sum-guard.
         (count_letcont_prefix "lov" cps.body > 0);
       assert_bool
         "fused lovelace sum guard should compare against the expected literal"
-        (contains_primop Cps_ast.PEq cps.body)
+        (contains_primop Cps_ast.PEq cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one bounded output-address lovelace slot should not tail after its final add"
+        0
+        (count_letcont_param_prefix "soad_lov_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -3322,7 +3423,12 @@ END CONTRACT test-bounded-output-address-lovelace-call.
         (contains_primop Cps_ast.PLte cps.body);
       assert_bool
         "bounded output-address lovelace helper should decode output values"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two bounded output-address count slots should tail only between slots"
+        1
+        (count_letcont_param_prefix "coal_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -3381,7 +3487,12 @@ END CONTRACT test-bounded-output-address-lovelace-guard.
         (contains_primop Cps_ast.PLte cps.body);
       assert_bool
         "bounded lovelace reject guard should decode output values"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two bounded output-address exists slots should tail only between slots"
+        1
+        (count_letcont_param_prefix "coal_exists_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -3488,7 +3599,12 @@ END CONTRACT test-bounded-output-address-asset-sum-call.
         (contains_primop Cps_ast.PAdd cps.body);
       assert_bool
         "bounded non-lovelace output-address asset sum should use asset map scans"
-        (count_letcont_prefix "voab" cps.body > 0)
+        (count_letcont_prefix "voab" cps.body > 0);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one bounded output-address asset slot should not tail after its final add"
+        0
+        (count_letcont_param_prefix "soad_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -3555,7 +3671,12 @@ END CONTRACT test-bounded-output-address-lovelace-sum-call.
         (contains_primop Cps_ast.PUnMapData cps.body);
       assert_bool
         "bounded output-address lovelace sum should add matching quantities"
-        (contains_primop Cps_ast.PAdd cps.body)
+        (contains_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one bounded output-address lovelace slot should not tail after its final add"
+        0
+        (count_letcont_param_prefix "soad_lov_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 

@@ -828,10 +828,16 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
       let k_match = fresh_cont "cti_bound_mtk" in
       let k_add = fresh_cont "cti_bound_addk" in
 
+      let after_add =
+        if remaining = 1 then
+          TVar new_acc
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
       let continue_after_delta =
         TLetCont (k_add, [new_acc],
-          bind_primop PTailList [TVar current_list] tail_lst
-            (scan tail_lst (remaining - 1) (TVar new_acc)),
+          after_add,
           TPrimApp (PAdd, [acc_term; TVar delta], k_add))
       in
       let with_delta delta_term =
@@ -914,8 +920,11 @@ let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
       let k_match = fresh_cont "cti_exact_mtk" in
 
       let continue_tail =
-        bind_primop PTailList [TVar current_list] tail_lst
-          (scan tail_lst (remaining - 1))
+        if remaining = 1 then
+          mk_value (VBool true)
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1))
       in
       let check_hash_match =
         bind_primop PSndPair [TVar cred_pair] cred_flds
@@ -992,8 +1001,11 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
         let k_match = fresh_cont "cti_eq_mtk" in
 
         let continue_tail =
-          bind_primop PTailList [TVar current_list] tail_lst
-            (scan tail_lst (remaining - 1))
+          if remaining = 1 then
+            mk_value (VBool true)
+          else
+            bind_primop PTailList [TVar current_list] tail_lst
+              (scan tail_lst (remaining - 1))
         in
         let check_hash_match =
           bind_primop PSndPair [TVar cred_pair] cred_flds
@@ -1401,12 +1413,18 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
       let k_match = fresh_cont "siv_lov_bound_mtk" in
       let k_add = fresh_cont "siv_lov_bound_addk" in
 
+      let after_add =
+        if remaining = 1 then
+          TVar new_acc
+        else
+          bind_primop PTailList [ TVar current_list ] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
       let continue_after_delta =
         TLetCont
           ( k_add,
             [ new_acc ],
-            bind_primop PTailList [ TVar current_list ] tail_lst
-              (scan tail_lst (remaining - 1) (TVar new_acc)),
+            after_add,
             TPrimApp (PAdd, [ acc_term; TVar delta ], k_add) )
       in
       let with_delta delta_term =
@@ -1522,12 +1540,18 @@ let bounded_sum_input_value_at_script_lookup ctx
       let k_match = fresh_cont "siv_bound_mtk" in
       let k_add = fresh_cont "siv_bound_addk" in
 
+      let after_add =
+        if remaining = 1 then
+          TVar new_acc
+        else
+          bind_primop PTailList [ TVar current_list ] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
       let continue_after_delta =
         TLetCont
           ( k_add,
             [ new_acc ],
-            bind_primop PTailList [ TVar current_list ] tail_lst
-              (scan tail_lst (remaining - 1) (TVar new_acc)),
+            after_add,
             TPrimApp (PAdd, [ acc_term; TVar delta ], k_add) )
       in
       let with_delta delta_term =
@@ -2339,10 +2363,16 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
       let k_match = fresh_cont "cto_bound_mtk" in
       let k_add = fresh_cont "cto_bound_addk" in
 
+      let after_add =
+        if remaining = 1 then
+          TVar new_acc
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
       let continue_after_delta =
         TLetCont (k_add, [new_acc],
-          bind_primop PTailList [TVar current_list] tail_lst
-            (scan tail_lst (remaining - 1) (TVar new_acc)),
+          after_add,
           TPrimApp (PAdd, [acc_term; TVar delta], k_add))
       in
       let with_delta delta_term =
@@ -2512,8 +2542,11 @@ let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
       let k_match = fresh_cont "cto_exact_mtk" in
 
       let continue_tail =
-        bind_primop PTailList [TVar current_list] tail_lst
-          (scan tail_lst (remaining - 1))
+        if remaining = 1 then
+          mk_value (VBool true)
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1))
       in
       let check_hash_match =
         bind_primop PSndPair [TVar cred_pair] cred_flds
@@ -2587,8 +2620,11 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
         let k_match = fresh_cont "cto_eq_mtk" in
 
         let continue_tail =
-          bind_primop PTailList [TVar current_list] tail_lst
-            (scan tail_lst (remaining - 1))
+          if remaining = 1 then
+            mk_value (VBool true)
+          else
+            bind_primop PTailList [TVar current_list] tail_lst
+              (scan tail_lst (remaining - 1))
         in
         let check_hash_match =
           bind_primop PSndPair [TVar cred_pair] cred_flds
@@ -2757,10 +2793,16 @@ let bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
       let k_enough = fresh_cont "coal_bound_enoughk" in
       let k_add = fresh_cont "coal_bound_addk" in
 
+      let after_add =
+        if remaining = 1 then
+          TVar new_acc
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
       let continue_after_delta =
         TLetCont (k_add, [new_acc],
-          bind_primop PTailList [TVar current_list] tail_lst
-            (scan tail_lst (remaining - 1) (TVar new_acc)),
+          after_add,
           TPrimApp (PAdd, [acc_term; TVar delta], k_add))
       in
       let with_delta delta_term =
@@ -2937,8 +2979,11 @@ let bounded_outputs_at_address_lovelace_at_least_exists_lookup ctx
       let k_enough = fresh_cont "coal_exists_enoughk" in
 
       let continue_tail =
-        bind_primop PTailList [TVar current_list] tail_lst
-          (scan tail_lst (remaining - 1))
+        if remaining = 1 then
+          mk_value (VBool false)
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1))
       in
       let check_lovelace_match =
         access_field_at to_flds
@@ -3199,10 +3244,16 @@ let bounded_sum_output_value_at_address_lookup ctx
       let k_addr = fresh_cont "soad_bound_addrk" in
       let k_add = fresh_cont "soad_bound_addk" in
 
+      let after_add =
+        if remaining = 1 then
+          TVar new_acc
+        else
+          bind_primop PTailList [TVar current_list] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
       let continue_after_delta =
         TLetCont (k_add, [new_acc],
-          bind_primop PTailList [TVar current_list] tail_lst
-            (scan tail_lst (remaining - 1) (TVar new_acc)),
+          after_add,
           TPrimApp (PAdd, [acc_term; TVar delta], k_add))
       in
       let with_delta delta_term =
@@ -3361,12 +3412,18 @@ let bounded_sum_output_lovelace_at_address_lookup ctx
       let k_addr = fresh_cont "soad_lov_bound_addrk" in
       let k_add = fresh_cont "soad_lov_bound_addk" in
 
+      let after_add =
+        if remaining = 1 then
+          TVar new_acc
+        else
+          bind_primop PTailList [ TVar current_list ] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
       let continue_after_delta =
         TLetCont
           ( k_add,
             [ new_acc ],
-            bind_primop PTailList [ TVar current_list ] tail_lst
-              (scan tail_lst (remaining - 1) (TVar new_acc)),
+            after_add,
             TPrimApp (PAdd, [ acc_term; TVar delta ], k_add) )
       in
       let with_delta delta_term =
@@ -3655,12 +3712,18 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
       let k_match = fresh_cont "sov_lov_bound_mtk" in
       let k_add = fresh_cont "sov_lov_bound_addk" in
 
+      let after_add =
+        if remaining = 1 then
+          TVar new_acc
+        else
+          bind_primop PTailList [ TVar current_list ] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
       let continue_after_delta =
         TLetCont
           ( k_add,
             [ new_acc ],
-            bind_primop PTailList [ TVar current_list ] tail_lst
-              (scan tail_lst (remaining - 1) (TVar new_acc)),
+            after_add,
             TPrimApp (PAdd, [ acc_term; TVar delta ], k_add) )
       in
       let with_delta delta_term =
@@ -3770,12 +3833,18 @@ let bounded_sum_output_value_at_script_lookup ctx
       let k_match = fresh_cont "sov_bound_mtk" in
       let k_add = fresh_cont "sov_bound_addk" in
 
+      let after_add =
+        if remaining = 1 then
+          TVar new_acc
+        else
+          bind_primop PTailList [ TVar current_list ] tail_lst
+            (scan tail_lst (remaining - 1) (TVar new_acc))
+      in
       let continue_after_delta =
         TLetCont
           ( k_add,
             [ new_acc ],
-            bind_primop PTailList [ TVar current_list ] tail_lst
-              (scan tail_lst (remaining - 1) (TVar new_acc)),
+            after_add,
             TPrimApp (PAdd, [ acc_term; TVar delta ], k_add) )
       in
       let with_delta delta_term =
