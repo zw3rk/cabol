@@ -1440,7 +1440,10 @@ END CONTRACT test-bounded-script-count-calls.
         (contains_primop Cps_ast.PUnListData cps.body);
       assert_bool
         "bounded script count helpers should compare script hashes"
-        (contains_primop Cps_ast.PEqualsData cps.body)
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded script count calls should still materialize integer counts"
+        (count_primop Cps_ast.PAdd cps.body > 0)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -1595,6 +1598,7 @@ REFERENCE-SCRIPT-CONTROL.
 DATA DIVISION.
 WORKING-STORAGE SECTION.
 77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
 LINKAGE SECTION.
 01 SPEND-DATUM.
    05 FILLER PIC X(1).
@@ -1602,6 +1606,7 @@ LINKAGE SECTION.
    05 FILLER PIC X(1).
 01 SPEND-CONTEXT.
    05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
 
 PROCEDURE DIVISION.
     MAIN.
@@ -1610,6 +1615,12 @@ PROCEDURE DIVISION.
              RETURNING WS-INPUTS.
         IF WS-INPUTS IS NOT EQUAL TO 1
            REJECT BECAUSE "bad script input count"
+        END-IF.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-OUTPUTS.
+        IF WS-OUTPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad script output count"
         END-IF.
         ACCEPT.
 
@@ -1623,14 +1634,21 @@ END CONTRACT test-bounded-script-count-nonzero-guard.
         ~msg:"nonzero sub-bound count guard should still avoid fix walkers"
         0
         (count_builtin "fix" cps.body);
-      assert_bool
-        "nonzero sub-bound count guard still uses a bounded integer count"
-        (count_primop Cps_ast.PAdd cps.body > 0);
       assert_equal
         ~printer:string_of_int
-        ~msg:"fused count guard should not rebind the discarded RETURNING variable"
+        ~msg:"exact-one-of-two count guards should not materialize integer counts"
+        0
+        (count_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused input count guard should not rebind the discarded RETURNING variable"
         1
-        (count_let_binding "WS-INPUTS" cps.body)
+        (count_let_binding "WS-INPUTS" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused output count guard should not rebind the discarded RETURNING variable"
+        1
+        (count_let_binding "WS-OUTPUTS" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 

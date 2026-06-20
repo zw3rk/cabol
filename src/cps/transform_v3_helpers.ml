@@ -1033,6 +1033,87 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
           Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
           (bind_primop PUnListData [TVar inputs_d] inputs_l
             (scan inputs_l limit))))
+  else if expected = 1 && limit = 2 then
+    let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+    let inputs_d = fresh_var "cti_one2_ins_d" in
+    let inputs_l = fresh_var "cti_one2_ins_l" in
+    let hash_var = fresh_var "cti_one2_hash_b" in
+    let one_int = fresh_var "cti_one2_scrone" in
+    let first_empty = fresh_var "cti_one2_first_empty" in
+    let first_match = fresh_var "cti_one2_first_match" in
+    let tail_l = fresh_var "cti_one2_tail" in
+    let second_empty = fresh_var "cti_one2_second_empty" in
+    let second_match = fresh_var "cti_one2_second_match" in
+
+    let k_first_empty = fresh_cont "cti_one2_first_empk" in
+    let k_tail = fresh_cont "cti_one2_tailk" in
+    let k_second_empty = fresh_cont "cti_one2_second_empk" in
+
+    let head_matches current_list =
+      let head_in = fresh_var "cti_one2_head" in
+      let in_flds = fresh_var "cti_one2_iflds" in
+      let txout_d = fresh_var "cti_one2_txout" in
+      let to_flds = fresh_var "cti_one2_toflds" in
+      let addr_d = fresh_var "cti_one2_addr" in
+      let addr_flds = fresh_var "cti_one2_aflds" in
+      let cred_d = fresh_var "cti_one2_cred" in
+      let cred_pair = fresh_var "cti_one2_cpair" in
+      let cred_tag = fresh_var "cti_one2_ctag" in
+      let cred_flds = fresh_var "cti_one2_cflds" in
+      let actual_hash = fresh_var "cti_one2_hash" in
+      let is_script = fresh_var "cti_one2_isscr" in
+      let hash_eq = fresh_var "cti_one2_hashe" in
+
+      let k_isscr = fresh_cont "cti_one2_iscr" in
+      let k_match = fresh_cont "cti_one2_mtk" in
+
+      let check_hash_match =
+        bind_primop PSndPair [TVar cred_pair] cred_flds
+          (bind_primop PHeadList [TVar cred_flds] actual_hash
+            (TLetCont (k_match, [hash_eq],
+              TVar hash_eq,
+              TPrimApp (PEqualsData,
+                [TVar actual_hash; TVar hash_var], k_match))))
+      in
+      bind_primop PHeadList [TVar current_list] head_in
+        (unpack_constr_fields head_in in_flds
+          (access_field_at in_flds 1 txout_d
+            (unpack_constr_fields txout_d to_flds
+              (access_field_at to_flds 0 addr_d
+                (unpack_constr_fields addr_d addr_flds
+                  (access_field_at addr_flds 0 cred_d
+                    (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                      (bind_primop PFstPair [TVar cred_pair] cred_tag
+                        (TLetCont (k_isscr, [is_script],
+                          TIf (TVar is_script, check_hash_match,
+                               mk_value (VBool false)),
+                          TPrimApp (PEq,
+                            [TVar cred_tag; TVar one_int],
+                            k_isscr)))))))))))
+    in
+    let exactly_one =
+      TLet (first_match, head_matches inputs_l,
+        TLetCont (k_tail, [tail_l],
+          TLetCont (k_second_empty, [second_empty],
+            TIf (TVar second_empty,
+              TVar first_match,
+              TLet (second_match, head_matches tail_l,
+                TIf (TVar first_match,
+                  TIf (TVar second_match,
+                    mk_value (VBool false),
+                    mk_value (VBool true)),
+                  TVar second_match))),
+            TPrimApp (PNullList, [TVar tail_l], k_second_empty)),
+          TPrimApp (PTailList, [TVar inputs_l], k_tail)))
+    in
+    TLet (hash_var, hash_data_term,
+      TLet (one_int, mk_value (VInt 1),
+        extract_txinfo_field txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+          (bind_primop PUnListData [TVar inputs_d] inputs_l
+            (TLetCont (k_first_empty, [first_empty],
+              TIf (TVar first_empty, mk_value (VBool false), exactly_one),
+              TPrimApp (PNullList, [TVar inputs_l], k_first_empty))))))
   else
     let count = fresh_var "cti_eq_count" in
     let expected_var = fresh_var "cti_eq_expected" in
@@ -2546,6 +2627,84 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d
           (bind_primop PUnListData [TVar outs_d] outs_l
             (scan outs_l limit))))
+  else if expected = 1 && limit = 2 then
+    let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+    let outs_d = fresh_var "cto_one2_outs_d" in
+    let outs_l = fresh_var "cto_one2_outs_l" in
+    let hash_var = fresh_var "cto_one2_hash_b" in
+    let one_int = fresh_var "cto_one2_scrone" in
+    let first_empty = fresh_var "cto_one2_first_empty" in
+    let first_match = fresh_var "cto_one2_first_match" in
+    let tail_l = fresh_var "cto_one2_tail" in
+    let second_empty = fresh_var "cto_one2_second_empty" in
+    let second_match = fresh_var "cto_one2_second_match" in
+
+    let k_first_empty = fresh_cont "cto_one2_first_empk" in
+    let k_tail = fresh_cont "cto_one2_tailk" in
+    let k_second_empty = fresh_cont "cto_one2_second_empk" in
+
+    let head_matches current_list =
+      let head_out = fresh_var "cto_one2_head" in
+      let to_flds = fresh_var "cto_one2_toflds" in
+      let addr_d = fresh_var "cto_one2_addr" in
+      let addr_flds = fresh_var "cto_one2_aflds" in
+      let cred_d = fresh_var "cto_one2_cred" in
+      let cred_pair = fresh_var "cto_one2_cpair" in
+      let cred_tag = fresh_var "cto_one2_ctag" in
+      let cred_flds = fresh_var "cto_one2_cflds" in
+      let actual_hash = fresh_var "cto_one2_hash" in
+      let is_script = fresh_var "cto_one2_isscr" in
+      let hash_eq = fresh_var "cto_one2_hashe" in
+
+      let k_isscr = fresh_cont "cto_one2_iscr" in
+      let k_match = fresh_cont "cto_one2_mtk" in
+
+      let check_hash_match =
+        bind_primop PSndPair [TVar cred_pair] cred_flds
+          (bind_primop PHeadList [TVar cred_flds] actual_hash
+            (TLetCont (k_match, [hash_eq],
+              TVar hash_eq,
+              TPrimApp (PEqualsData,
+                [TVar actual_hash; TVar hash_var], k_match))))
+      in
+      bind_primop PHeadList [TVar current_list] head_out
+        (unpack_constr_fields head_out to_flds
+          (access_field_at to_flds
+             Cabol_common.Plutus_v3.TxOut.address addr_d
+            (unpack_constr_fields addr_d addr_flds
+              (access_field_at addr_flds 0 cred_d
+                (bind_primop PUnConstrData [TVar cred_d] cred_pair
+                  (bind_primop PFstPair [TVar cred_pair] cred_tag
+                    (TLetCont (k_isscr, [is_script],
+                      TIf (TVar is_script, check_hash_match,
+                           mk_value (VBool false)),
+                      TPrimApp (PEq,
+                        [TVar cred_tag; TVar one_int],
+                        k_isscr)))))))))
+    in
+    let exactly_one =
+      TLet (first_match, head_matches outs_l,
+        TLetCont (k_tail, [tail_l],
+          TLetCont (k_second_empty, [second_empty],
+            TIf (TVar second_empty,
+              TVar first_match,
+              TLet (second_match, head_matches tail_l,
+                TIf (TVar first_match,
+                  TIf (TVar second_match,
+                    mk_value (VBool false),
+                    mk_value (VBool true)),
+                  TVar second_match))),
+            TPrimApp (PNullList, [TVar tail_l], k_second_empty)),
+          TPrimApp (PTailList, [TVar outs_l], k_tail)))
+    in
+    TLet (hash_var, hash_data_term,
+      TLet (one_int, mk_value (VInt 1),
+        extract_txinfo_field txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.outputs outs_d
+          (bind_primop PUnListData [TVar outs_d] outs_l
+            (TLetCont (k_first_empty, [first_empty],
+              TIf (TVar first_empty, mk_value (VBool false), exactly_one),
+              TPrimApp (PNullList, [TVar outs_l], k_first_empty))))))
   else
     let count = fresh_var "cto_eq_count" in
     let expected_var = fresh_var "cto_eq_expected" in

@@ -2885,21 +2885,26 @@ dependencies.
   bound, adds a compact zero-match boolean path for exact `COUNT 0`
   guards, and routes non-zero sub-bound literal counts through a fused
   bounded count + compare instead of duplicating exact-cardinality
-  branches. A later follow-up also recognizes immediate bounded
+  branches. A later follow-up specializes exact `COUNT 1` guards over a
+  declared two-slot input/output list to a finite exact-one boolean check
+  instead of materializing an integer count, removing integer
+  accumulation from the common two-slot witness shape. A later follow-up
+  also recognizes immediate bounded
   `sum-input-value-at-script` / `sum-output-value-at-script` /
   `sum-output-value-at-address` reject guards and compares the bounded
   sum directly when the `RETURNING` variable is discarded, preserving the
   old materialized result path when later code reuses it or bounds are
   absent. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 50,570 UPLC text bytes, 638 manifest
-  lines, and 110 manifest-counted builtins. The focused Nix-backed
+  recursiveListWalker=False` with 50,056 UPLC text bytes, 632 manifest
+  lines, and 106 manifest-counted builtins. The focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  gate builds both targets for CTF-07. A focused
-  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` run still times out after
-  300 seconds with that profile, so CTF-07's remaining blocker is
-  proof-preparation scale for this validator shape, not a missing
-  source predicate or recursive runtime lowering.
+  gate builds both targets for CTF-07. Previous focused
+  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` probes timed out before
+  this exact-one reduction; rerun `Prepared` against the smaller profile
+  before claiming the strict CTF-07 blocker has changed. Until then,
+  treat the open item as proof-preparation scale for this validator
+  shape, not a missing source predicate or recursive runtime lowering.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
@@ -3024,18 +3029,19 @@ dependencies.
   fixture now declares two outputs, one mint policy/token slot, and one
   output policy/token slot. Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 47,263 UPLC text
-  bytes, 590 manifest lines, and 91 manifest-counted builtins after the
-  fused sub-bound script-count guard path and immediate bounded
+  recursiveUplc=False, recursiveListWalker=False` with 47,039 UPLC text
+  bytes, 587 manifest lines, and 89 manifest-counted builtins after the
+  exact-one two-output script-count guard path and immediate bounded
   minted-token / output asset-sum reject guard paths. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  gate builds both targets for CTF-09. A focused
-  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` run with
-  `BLASTER_LAKE_TIMEOUT_SECONDS=300` still times out in
-  `CabolBlaster.Prepared`, so CTF-09's remaining blocker is
-  proof-preparation scale for this nonrecursive validator shape, not a
-  missing mint/output source predicate or recursive runtime lowering.
+  gate builds both targets for CTF-09. Previous focused
+  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` probes timed out before
+  this exact-one reduction; rerun `Prepared` against the smaller profile
+  before claiming the strict CTF-09 blocker has changed. Until then,
+  treat the open item as proof-preparation scale for this nonrecursive
+  validator shape, not a missing mint/output source predicate or
+  recursive runtime lowering.
   A 2026-06-20 CTF-10 king-of-cardano pass closed the
   extra-continuation proof path by declaring the bounded witness shape
   directly in the context: two outputs plus one output native-asset
