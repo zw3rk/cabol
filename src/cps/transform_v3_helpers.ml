@@ -401,15 +401,18 @@ let bounded_value_of_asset_lookup
       let k_head = fresh_cont "voab_tok_head" in
       let k_fst = fresh_cont "voab_tok_fst" in
       let k_eq = fresh_cont "voab_tok_eq" in
-      let k_tail = fresh_cont "voab_tok_tail" in
       let read_amount =
         bind_primop PSndPair [TVar head_p] amount_data
           (bind_primop PUnIData [TVar amount_data] amount (TVar amount))
       in
       let continue_tail =
-        TLetCont (k_tail, [tail_p],
-          scan_tokens tail_p (remaining - 1),
-          TPrimApp (PTailList, [TVar current_list], k_tail))
+        if remaining = 1 then
+          zero_term
+        else
+          let k_tail = fresh_cont "voab_tok_tail" in
+          TLetCont (k_tail, [tail_p],
+            scan_tokens tail_p (remaining - 1),
+            TPrimApp (PTailList, [TVar current_list], k_tail))
       in
       let inspect_head =
         TLetCont (k_head, [head_p],
@@ -440,16 +443,19 @@ let bounded_value_of_asset_lookup
       let k_head = fresh_cont "voab_pol_head" in
       let k_fst = fresh_cont "voab_pol_fst" in
       let k_eq = fresh_cont "voab_pol_eq" in
-      let k_tail = fresh_cont "voab_pol_tail" in
       let read_tokens =
         bind_primop PSndPair [TVar head_p] inner_map_d
           (bind_primop PUnMapData [TVar inner_map_d] inner_pairs
             (scan_tokens inner_pairs token_limit))
       in
       let continue_tail =
-        TLetCont (k_tail, [tail_p],
-          scan_policies tail_p (remaining - 1),
-          TPrimApp (PTailList, [TVar current_list], k_tail))
+        if remaining = 1 then
+          zero_term
+        else
+          let k_tail = fresh_cont "voab_pol_tail" in
+          TLetCont (k_tail, [tail_p],
+            scan_policies tail_p (remaining - 1),
+            TPrimApp (PTailList, [TVar current_list], k_tail))
       in
       let inspect_head =
         TLetCont (k_head, [head_p],

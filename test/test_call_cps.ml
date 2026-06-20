@@ -98,6 +98,38 @@ let rec count_let_binding name = function
   | Cps_ast.THalt term -> count_let_binding name term
   | _ -> 0
 
+let has_prefix prefix value =
+  let prefix_len = String.length prefix in
+  String.length value >= prefix_len
+  && String.sub value 0 prefix_len = prefix
+
+let rec count_letcont_prefix prefix = function
+  | Cps_ast.TLetCont (cont, _, e1, e2) ->
+      (if has_prefix prefix cont then 1 else 0)
+      + count_letcont_prefix prefix e1
+      + count_letcont_prefix prefix e2
+  | Cps_ast.TLet (_, e1, e2) ->
+      count_letcont_prefix prefix e1 + count_letcont_prefix prefix e2
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc arg -> acc + count_letcont_prefix prefix arg)
+        0 args
+  | Cps_ast.TIf (c, t, f) ->
+      count_letcont_prefix prefix c + count_letcont_prefix prefix t
+      + count_letcont_prefix prefix f
+  | Cps_ast.TApp (fn, args) ->
+      count_letcont_prefix prefix fn
+      + List.fold_left
+          (fun acc arg -> acc + count_letcont_prefix prefix arg)
+          0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun acc arg -> acc + count_letcont_prefix prefix arg)
+        0 args
+  | Cps_ast.TSelect (term, _) -> count_letcont_prefix prefix term
+  | Cps_ast.THalt term -> count_letcont_prefix prefix term
+  | _ -> 0
+
 let string_of_int_list xs =
   "[" ^ String.concat "; " (List.map string_of_int xs) ^ "]"
 
@@ -1188,6 +1220,118 @@ END CONTRACT test-validate-signature-bounded-signatories.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_validate_signature_single_bound_skips_final_tail_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-validate-signature-single-bound.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 EXPECTED-SIGNER PIC X(56).
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 BENEFICIARY-PKH PIC X(56).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 1 TIMES.
+      10 SCR-SIGNATORY-PKH PIC X(56).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE BENEFICIARY-PKH TO EXPECTED-SIGNER.
+        VALIDATE SIGNATURE OF EXPECTED-SIGNER.
+        ACCEPT.
+
+END CONTRACT test-validate-signature-single-bound.
+|} in
+  match Parse.parse_string ~filename:"test_validate_signature_single_bound.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-slot bounded VALIDATE SIGNATURE should not use recursive list membership"
+        0
+        (count_primop Cps_ast.PListContains cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-slot bounded VALIDATE SIGNATURE should check exactly one slot"
+        1
+        (count_primop Cps_ast.PNullList cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-slot bounded VALIDATE SIGNATURE should compare exactly one slot"
+        1
+        (count_primop Cps_ast.PEqualsData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-slot bounded VALIDATE SIGNATURE should not tail after the final slot"
+        0
+        (count_letcont_prefix "sig_bound_tail" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_validate_signature_two_bounds_keeps_intermediate_tail_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-validate-signature-two-bounds.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 EXPECTED-SIGNER PIC X(56).
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 BENEFICIARY-PKH PIC X(56).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-SIGNATORIES FIELD-INDEX SIGNATORIES OCCURS 2 TIMES.
+      10 SCR-SIGNATORY-PKH PIC X(56).
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE BENEFICIARY-PKH TO EXPECTED-SIGNER.
+        VALIDATE SIGNATURE OF EXPECTED-SIGNER.
+        ACCEPT.
+
+END CONTRACT test-validate-signature-two-bounds.
+|} in
+  match Parse.parse_string ~filename:"test_validate_signature_two_bounds.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-slot bounded VALIDATE SIGNATURE should not use recursive list membership"
+        0
+        (count_primop Cps_ast.PListContains cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-slot bounded VALIDATE SIGNATURE should check two declared slots"
+        2
+        (count_primop Cps_ast.PNullList cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-slot bounded VALIDATE SIGNATURE should compare two declared slots"
+        2
+        (count_primop Cps_ast.PEqualsData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-slot bounded VALIDATE SIGNATURE should tail only between slots"
+        1
+        (count_letcont_prefix "sig_bound_tail" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_validate_signature_falls_back_to_list_contains_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -2138,6 +2282,114 @@ END CONTRACT test-bounded-mint-asset-value.
       assert_bool
         "bounded mint asset lookup should decode txInfo.mint"
         (contains_primop Cps_ast.PUnMapData cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_value_map_single_slots_skip_final_tails_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-value-map-single-slots.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 MINT-CONTEXT.
+   05 SCR-MINT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-MINT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-mint-asset"
+             USING CURRENT-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-MINTED.
+        ACCEPT.
+
+END CONTRACT test-bounded-value-map-single-slots.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_value_map_single_slots.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single-slot bounded value-map lookup should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single-slot bounded value-map policy scan should not tail after final slot"
+        0
+        (count_letcont_prefix "voab_pol_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single-slot bounded value-map token scan should not tail after final slot"
+        0
+        (count_letcont_prefix "voab_tok_tail" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_value_map_multi_slots_keep_intermediate_tails_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-value-map-multi-slots.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-MINTED PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 MINT-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 MINT-CONTEXT.
+   05 SCR-MINT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-MINT-VALUE-TOKENS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-mint-asset"
+             USING CURRENT-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-MINTED.
+        ACCEPT.
+
+END CONTRACT test-bounded-value-map-multi-slots.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_value_map_multi_slots.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"multi-slot bounded value-map lookup should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-policy bounded value-map scan should tail only between slots"
+        1
+        (count_letcont_prefix "voab_pol_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-token bounded value-map scan should tail only between slots for each policy branch"
+        2
+        (count_letcont_prefix "voab_tok_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -3740,6 +3992,10 @@ let suite =
       test_function_count_signatures_in_cps;
     "test_validate_signature_uses_bounded_signatories_cps" >::
       test_validate_signature_uses_bounded_signatories_cps;
+    "test_validate_signature_single_bound_skips_final_tail_cps" >::
+      test_validate_signature_single_bound_skips_final_tail_cps;
+    "test_validate_signature_two_bounds_keeps_intermediate_tail_cps" >::
+      test_validate_signature_two_bounds_keeps_intermediate_tail_cps;
     "test_validate_signature_falls_back_to_list_contains_cps" >::
       test_validate_signature_falls_back_to_list_contains_cps;
     "test_script_count_calls_use_bounded_txinfo_fields_cps" >::
@@ -3772,6 +4028,10 @@ let suite =
       test_unbounded_value_sum_reject_guard_keeps_recursive_cps;
     "test_mint_asset_value_uses_bounded_value_maps_cps" >::
       test_mint_asset_value_uses_bounded_value_maps_cps;
+    "test_bounded_value_map_single_slots_skip_final_tails_cps" >::
+      test_bounded_value_map_single_slots_skip_final_tails_cps;
+    "test_bounded_value_map_multi_slots_keep_intermediate_tails_cps" >::
+      test_bounded_value_map_multi_slots_keep_intermediate_tails_cps;
     "test_mint_asset_value_without_bounds_keeps_value_walkers_cps" >::
       test_mint_asset_value_without_bounds_keeps_value_walkers_cps;
     "test_indexed_input_output_asset_values_use_bounded_maps_cps" >::

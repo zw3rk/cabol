@@ -72,8 +72,16 @@ let bounded_list_contains elem_term list_var limit =
       let current_sig = fresh_var "sig_bound_current" in
       let k_cmp = fresh_cont "sig_bound_cmp" in
       let is_match = fresh_var "sig_bound_match" in
-      let k_tail = fresh_cont "sig_bound_tail" in
-      let rest_sigs = fresh_var "sig_bound_rest" in
+      let on_miss =
+        if remaining = 1 then
+          mk_value (VBool false)
+        else
+          let k_tail = fresh_cont "sig_bound_tail" in
+          let rest_sigs = fresh_var "sig_bound_rest" in
+          TLetCont (k_tail, [rest_sigs],
+            scan rest_sigs (remaining - 1),
+            TPrimApp (PTailList, [TVar current_list], k_tail))
+      in
       TLetCont (k_null, [is_empty],
         TIf (TVar is_empty,
           mk_value (VBool false),
@@ -81,9 +89,7 @@ let bounded_list_contains elem_term list_var limit =
             TLetCont (k_cmp, [is_match],
               TIf (TVar is_match,
                 mk_value (VBool true),
-                TLetCont (k_tail, [rest_sigs],
-                  scan rest_sigs (remaining - 1),
-                  TPrimApp (PTailList, [TVar current_list], k_tail))),
+                on_miss),
               TPrimApp (PEqualsData,
                 [elem_term; TVar current_sig], k_cmp)),
             TPrimApp (PHeadList, [TVar current_list], k_head))),
