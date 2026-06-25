@@ -455,11 +455,11 @@ let test_midnight_artifacts_are_written _ =
     {|"rawArtifactAvailable": false|} manifest;
   assert_contains "manifest records direct ineligible circuit"
     {|"eligible": false|} manifest;
-  assert_contains "manifest records ledger-state ineligibility"
-    {|"ledger-state"|} manifest;
   assert_contains "manifest records witness-callback ineligibility"
     {|"witness-callback"|} manifest;
-  assert_contains "manifest records disclosure ineligibility"
+  assert_contains "manifest records witness-storage ineligibility"
+    {|"witness-storage"|} manifest;
+  assert_not_contains "manifest does not treat simple disclosure as direct blocker"
     {|"disclosure-boundary"|} manifest;
   assert_contains "manifest records proof-required circuit"
     {|"proofRequired": true|} manifest;
@@ -607,7 +607,9 @@ let test_midnight_artifacts_are_written _ =
     {|"op": "host-call"|} direct_plan;
   assert_contains "direct plan records blocked witness target"
     {|"compactTarget": "get_local_witness"|} direct_plan;
-  assert_contains "direct plan records blocked disclosure assignment"
+  assert_contains "direct plan records disclosure assignments"
+    {|"disclosure": true|} direct_plan;
+  assert_not_contains "direct plan does not block simple disclosure assignments"
     {|"unsupportedReasons": [ "disclosure-boundary" ]|} direct_plan;
   assert_contains "direct plan records blocked rejection operation"
     {|"op": "reject"|} direct_plan;
@@ -660,8 +662,8 @@ let test_midnight_artifacts_are_written _ =
     {|"compactTarget": "get_local_witness"|} direct_draft;
   assert_contains "direct draft records direct reject opcode in blocked draft"
     {|"opcode": "draft.reject"|} direct_draft;
-  assert_contains "direct draft records blocked disclosure reason"
-    {|"disclosure-boundary"|} direct_draft;
+  assert_contains "direct draft records disclosure assignment payload"
+    {|"disclosure": true|} direct_draft;
   let direct_wire_program =
     read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
   in
@@ -1428,8 +1430,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   in
   assert_contains "manifest records direct ZKIR eligibility"
     {|"directZkirEligibility": {|} manifest;
-  assert_contains "manifest records pure analysis scope"
-    {|"analysisScope": "pure-deterministic-circuit"|} manifest;
+  assert_contains "manifest records boundary-aware analysis scope"
+    {|"analysisScope": "deterministic-boundary-circuit"|} manifest;
   assert_contains "manifest records direct emitter unavailable"
     {|"directEmitterAvailable": false|} manifest;
   assert_contains "manifest records experimental direct handoff stage"
@@ -1669,7 +1671,7 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct boundary format"
     {|"format": "cabol-direct-zkir-boundary"|} direct_boundary;
   assert_contains "direct boundary records pure status"
-    {|"status": "pure-boundary-ready"|} direct_boundary;
+    {|"status": "direct-boundary-ready"|} direct_boundary;
   assert_contains "direct boundary records direct eligible circuit"
     {|"directEligibleCircuits": [ "commit" ]|} direct_boundary;
   assert_contains "direct boundary records no proof circuits"
@@ -3128,6 +3130,124 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
   assert_contains "read-only ledger raw artifact keeps field name"
     {|"compactName": "current_value"|} direct_raw_artifact;
   assert_contains "read-only ledger raw artifact keeps proof metadata"
+    {|"directRawArtifactBoundaryMetadataPresent": true|}
+    direct_raw_artifact
+
+let test_midnight_direct_handoff_allows_disclosed_ledger_write _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-LEDGER-WRITE-DIRECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-VALUE USING PASSING-VALUE.
+    MOVE PASSING-VALUE TO CURRENT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"disclosed_ledger_write_direct.cabol" source
+  in
+  let dir = make_temp_dir "cabol_midnight_disclosed_ledger_write_direct" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "disclosed ledger write direct handoff should compile"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let compact = read_file (Filename.concat dir "contract.compact") in
+  assert_contains "disclosed ledger write lowers through Compact"
+    "current_value = disclose(passing_value);" compact;
+  let manifest =
+    read_file (Filename.concat dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records disclosed write direct eligibility"
+    {|"eligibleCircuits": [ "set_value" ]|} manifest;
+  assert_contains "manifest records boundary-aware direct scope"
+    {|"analysisScope": "deterministic-boundary-circuit"|} manifest;
+  assert_not_contains "manifest does not block disclosed write as disclosure"
+    {|"disclosure-boundary"|} manifest;
+  let direct_plan =
+    read_file (Filename.concat dir "contract.direct-zkir-plan.json")
+  in
+  assert_contains "disclosed write circuit is direct eligible"
+    {|"eligibleCircuits": [ "set_value" ]|} direct_plan;
+  assert_contains "disclosed write circuit is emitter ready"
+    {|"emitterReadyCircuits": [ "set_value" ]|} direct_plan;
+  assert_contains "disclosed write records ledger value role"
+    {|"role": "ledger"|} direct_plan;
+  assert_contains "disclosed write records ledger value write"
+    {|"valueWrites": [ "current_value" ]|} direct_plan;
+  assert_contains "disclosed write assignment is supported"
+    {|"allOperationsSupported": true|} direct_plan;
+  assert_not_contains "disclosed write has no disclosure blocker"
+    {|"disclosure-boundary"|} direct_plan;
+  let direct_boundary =
+    read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "disclosed write boundary requires proof"
+    {|"proofRequired": true|} direct_boundary;
+  assert_contains "disclosed write proof circuit is recorded"
+    {|"proofCircuits": [ "set_value" ]|} direct_boundary;
+  assert_contains "disclosed write direct boundary is eligible"
+    {|"directEligibleCircuits": [ "set_value" ]|} direct_boundary;
+  assert_contains "disclosed write boundary records no reads"
+    {|"ledgerReads": []|} direct_boundary;
+  assert_contains "disclosed write boundary records write"
+    {|"ledgerWrites": [ "current_value" ]|} direct_boundary;
+  assert_contains "disclosed write boundary classifies write"
+    {|"role": "ledger-write"|} direct_boundary;
+  assert_contains "disclosed write boundary records disclosure move"
+    {|"disclosureMoves": [|} direct_boundary;
+  let direct_wire_program =
+    read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
+  in
+  assert_contains "disclosed write wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
+  assert_contains "disclosed write wire program carries write wires"
+    {|"ledgerWriteWires": [|} direct_wire_program;
+  assert_contains "disclosed write wire program has no read wires"
+    {|"ledgerReadWires": []|} direct_wire_program;
+  let direct_encoder_input =
+    read_file (Filename.concat dir "contract.direct-zkir-encoder-input.json")
+  in
+  assert_contains "disclosed write encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "disclosed write encoder input carries write wire ids"
+    {|"ledgerWriteWireIds": [ "wire-|} direct_encoder_input;
+  let direct_raw_preview =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
+  in
+  assert_contains "disclosed write raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "disclosed write preview text lists ledger write wires"
+    "ledger-writes [wire-" direct_raw_preview;
+  let direct_raw_artifact =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
+  in
+  assert_contains "disclosed write raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "disclosed write raw artifact carries write wire ids"
+    {|"ledgerWriteWireIds": [ "wire-|} direct_raw_artifact;
+  assert_contains "disclosed write raw artifact carries write boundary"
+    {|"ledgerWriteBoundaries": [|} direct_raw_artifact;
+  assert_contains "disclosed write raw artifact keeps field name"
+    {|"compactName": "current_value"|} direct_raw_artifact;
+  assert_contains "disclosed write raw artifact keeps proof metadata"
     {|"directRawArtifactBoundaryMetadataPresent": true|}
     direct_raw_artifact
 
@@ -8742,7 +8862,7 @@ END CONTRACT PURE-REJECT-DIRECT-ARTIFACT.
     Cabol_midnight.Direct_zkir_boundary.render ir
   in
   assert_contains "reject direct boundary remains pure-ready"
-    {|"status": "pure-boundary-ready"|} direct_boundary;
+    {|"status": "direct-boundary-ready"|} direct_boundary;
   assert_contains "reject direct boundary records rejection point"
     {|"rejectionPoints": [|} direct_boundary;
   assert_contains "reject direct boundary records eligible circuit"
@@ -8900,7 +9020,7 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
     Cabol_midnight.Direct_zkir_boundary.render ir
   in
   assert_contains "display direct boundary remains pure-ready"
-    {|"status": "pure-boundary-ready"|} direct_boundary;
+    {|"status": "direct-boundary-ready"|} direct_boundary;
   assert_contains "display direct boundary records display diagnostic"
     {|"displayDiagnostics": [|} direct_boundary;
   assert_contains "display direct boundary records eligible circuit"
@@ -23453,6 +23573,8 @@ let suite =
          >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
          "direct handoff allows read-only ledger state"
          >:: test_midnight_direct_handoff_allows_read_only_ledger_state;
+         "direct handoff allows disclosed ledger write"
+         >:: test_midnight_direct_handoff_allows_disclosed_ledger_write;
          "direct zkir plan structures binary nodes"
          >:: test_midnight_direct_plan_structures_binary_nodes;
          "direct zkir plan structures unspaced binary nodes"

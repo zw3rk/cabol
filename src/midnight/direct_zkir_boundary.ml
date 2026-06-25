@@ -189,10 +189,19 @@ let expr_write_reasons ledger_names witness_names expr =
   (if ledger_refs = [] then [] else [ "ledger-state" ])
   @ if witness_refs = [] then [] else [ "witness-storage" ]
 
+let assignment_target_reasons ledger_names witness_names ~disclosure target =
+  let ledger_refs = expression_references_names ledger_names target in
+  let witness_refs = expression_references_names witness_names target in
+  (if witness_refs = [] then [] else [ "witness-storage" ])
+  @
+  if ledger_refs = [] then
+    if disclosure then [ "disclosure-boundary" ] else []
+  else if disclosure then []
+  else [ "ledger-state" ]
+
 let rec direct_ineligibility_reasons ledger_names witness_names = function
   | Assign { target; source; disclosure; _ } ->
-      (if disclosure then [ "disclosure-boundary" ] else [])
-      @ expr_write_reasons ledger_names witness_names target
+      assignment_target_reasons ledger_names witness_names ~disclosure target
       @ expr_read_reasons witness_names source
   | MapInsert { map_name; key; value; disclosure; _ } ->
       (if disclosure then [ "disclosure-boundary" ] else [])
@@ -475,7 +484,7 @@ let circuit_bool name = function
 let status_of rows =
   if rows = [] then "no-circuits"
   else if List.for_all (circuit_bool "directEligibleForRawTextCandidate") rows
-  then "pure-boundary-ready"
+  then "direct-boundary-ready"
   else "proof-boundary-ready"
 
 let names_with_bool field rows =

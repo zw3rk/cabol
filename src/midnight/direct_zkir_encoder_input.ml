@@ -449,6 +449,7 @@ let encoder_circuit_json ?(blocked_for_raw_encoder = false)
   let wire_table = assoc_list "wireTable" circuit in
   let public_input_wires = assoc_list "publicInputWires" circuit in
   let ledger_read_wires = assoc_list "ledgerReadWires" circuit in
+  let ledger_write_wires = assoc_list "ledgerWriteWires" circuit in
   let constant_wires = assoc_list "constantWires" circuit in
   let working_wires = assoc_list "workingWires" circuit in
   let return_wire_ids = assoc_string_list "returnWireIds" circuit in
@@ -478,6 +479,9 @@ let encoder_circuit_json ?(blocked_for_raw_encoder = false)
        ("ledgerReadWireIds", string_list_json (wire_ids ledger_read_wires));
        ( "ledgerReadWires",
          `List (List.map normalized_wire_json ledger_read_wires) );
+       ("ledgerWriteWireIds", string_list_json (wire_ids ledger_write_wires));
+       ( "ledgerWriteWires",
+         `List (List.map normalized_wire_json ledger_write_wires) );
        ("constantWireIds", string_list_json (wire_ids constant_wires));
        ("workingWireIds", string_list_json (wire_ids working_wires));
        ("returnWireIds", string_list_json return_wire_ids);
@@ -585,7 +589,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("status", `String status);
       ("artifactKind", `String "cabol-encoder-input");
-      ("emitterScope", `String "pure-deterministic-circuit");
+      ("emitterScope", `String "deterministic-boundary-circuit");
       ( "readyForEncoder",
         `Bool (circuit_rows <> [] && List.for_all encoder_ready circuit_rows) );
       ("encoderInputValidation", encoder_input_validation);

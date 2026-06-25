@@ -265,10 +265,19 @@ let expr_write_reasons ledger_names witness_names expr =
   (if ledger_refs = [] then [] else [ "ledger-state" ])
   @ if witness_refs = [] then [] else [ "witness-storage" ]
 
+let assignment_target_reasons ledger_names witness_names ~disclosure target =
+  let ledger_refs = expression_references_names ledger_names target in
+  let witness_refs = expression_references_names witness_names target in
+  (if witness_refs = [] then [] else [ "witness-storage" ])
+  @
+  if ledger_refs = [] then
+    if disclosure then [ "disclosure-boundary" ] else []
+  else if disclosure then []
+  else [ "ledger-state" ]
+
 let rec statement_reasons ledger_names witness_names = function
   | Assign { target; source; disclosure; _ } ->
-      (if disclosure then [ "disclosure-boundary" ] else [])
-      @ expr_write_reasons ledger_names witness_names target
+      assignment_target_reasons ledger_names witness_names ~disclosure target
       @ expr_read_reasons witness_names source
   | MapInsert { map_name; key; value; disclosure; _ } ->
       (if disclosure then [ "disclosure-boundary" ] else [])
@@ -362,7 +371,7 @@ let eligibility_json ?plan_artifact ?boundary_artifact ?draft_artifact
   `Assoc
     ([
        ("version", `Int 1);
-       ("analysisScope", `String "pure-deterministic-circuit");
+       ("analysisScope", `String "deterministic-boundary-circuit");
        ("directEmitterAvailable", `Bool false);
        ("directHandoffStage", `String "experimental-raw-artifact");
        ("directHandoffArtifact", artifact_or_null raw_artifact_artifact);
@@ -2501,8 +2510,18 @@ let operation_emitter_support_json op unsupported_reasons =
       ("unsupportedReasons", string_list_json unsupported_reasons);
     ]
 
-let assignment_unsupported_reasons ~disclosure ~target_type ~source_type =
-  (if disclosure then [ "disclosure-boundary" ] else [])
+let target_storage ir target =
+  match find_decl_by_compact ir target.compact with
+  | Some decl -> Some decl.storage
+  | None -> None
+
+let assignment_unsupported_reasons ~disclosure ~target_storage ~target_type
+    ~source_type =
+  (if disclosure then
+     match target_storage with
+     | Some Ledger -> []
+     | _ -> [ "disclosure-boundary" ]
+   else [])
   @
   match target_type with
   | None -> [ "unsupported-assignment-target" ]
@@ -2547,8 +2566,10 @@ let rec operation_json ctx = function
       let value_reads = dependencies_for_expr ctx.known_names source in
       let source_type = expression_type_with_hints ctx source in
       let target_type = target_type ctx.ir target in
+      let target_storage = target_storage ctx.ir target in
       let unsupported_reasons =
-        assignment_unsupported_reasons ~disclosure ~target_type ~source_type
+        assignment_unsupported_reasons ~disclosure ~target_storage ~target_type
+          ~source_type
       in
       `Assoc
         (operation_graph_fields ~reads:[ source_id ]
@@ -3007,7 +3028,7 @@ let to_yojson ir =
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("status", `String "plan-only");
       ("rawZkirEmitted", `Bool false);
-      ("analysisScope", `String "pure-deterministic-circuit");
+      ("analysisScope", `String "deterministic-boundary-circuit");
       ("contract", `String ir.contract_name);
       ("eligibleCircuits", string_list_json (eligible_circuit_names rows));
       ("eligibleCircuitCount", `Int (List.length eligible_plan_rows));

@@ -25,7 +25,7 @@
 > docs now also pin explicit `RETURNING` witness fetches and local
 > input/proof-setup classification for overwide boundary values; direct
 > ZKIR now emits an experimental raw text candidate and line-map sidecar
-> after the raw encoder for encoder-ready pure circuits, carries
+> after the raw encoder for encoder-ready direct circuits, carries
 > wire-program `sourceInstructionRef` fingerprints, reuses rendered
 > direct artifacts during filesystem packaging, and summarizes
 > stage-level payload-body digest checks in the manifest; the first
@@ -61,12 +61,14 @@
 > and direct unsigned literal readiness now blocks negative `Uint<64>`
 > rows with `unsupported-uint-literal-value` instead of treating them as
 > raw-emitter-ready;
-> read-only `LEDGER-STORAGE` references now remain direct-handoff
-> eligible as public proof-boundary inputs, carrying explicit
-> `ledgerReadWires` through wire-program, encoder-input, raw-preview,
+> read-only `LEDGER-STORAGE` references and simple disclosed ledger
+> assignments now remain direct-handoff eligible as public
+> proof-boundary inputs/outputs, carrying explicit `ledgerReadWires` and
+> `ledgerWriteWires` through wire-program, encoder-input, raw-preview,
 > raw-encoder, raw-text, and final direct raw-artifact rows plus
-> `ledgerReadBoundaries` in the final artifact; ledger writes,
-> disclosure moves, and witness callbacks still block the current direct
+> `ledgerReadBoundaries` and `ledgerWriteBoundaries` in the final
+> artifact; ledger map writes, non-ledger/invalid disclosure moves,
+> witness storage, and witness callbacks still block the current direct
 > handoff;
 > pure source-level statically bounded `PERFORM VARYING` and
 > `PERFORM UNTIL` loops now reach that same handoff after unrolling into
@@ -911,11 +913,14 @@ ledger write, map insert, witness callback, or witness-storage reference
 as `export pure circuit`, matching the Compact purity surface used by
 managed TypeScript artifacts. Ledger/witness/disclosure circuits such as
 the bulletin board remain ordinary `export circuit` declarations. The
-direct-ZKIR handoff is now slightly broader than Compact purity:
-read-only ledger references may proceed as explicit public
-proof-boundary inputs, while ledger writes and disclosure remain
-blocked. The proof plan distinguishes ordinary witness-only runtime
-circuits from ledger-touching provable circuits: witness-only circuits
+direct-ZKIR handoff is now broader than Compact purity: read-only ledger
+references may proceed as explicit public proof-boundary inputs, and
+simple `MOVE source TO ledger-target WITH DISCLOSURE` assignments may
+proceed as explicit public ledger-write boundary outputs. Ledger map
+writes, non-ledger disclosure shapes, witness storage, and witness
+callbacks remain blocked. The proof plan distinguishes ordinary
+witness-only runtime circuits from ledger-touching provable circuits:
+witness-only circuits
 are `impure-witness-runtime` and do not require `.zkir` / key outputs,
 whereas ledger-touching circuits are `provable-zkir`.
 The manifest now also records `directZkirArtifactStatus` entries for
@@ -958,18 +963,18 @@ status, `rawZkirEmitted` flag, eligible/proof circuit lists, top-level
 Tooling can therefore discover direct-vs-managed readiness and
 match/mismatch outcomes from the primary manifest before loading the
 full comparison artifact.
-For encoder-ready pure circuits, `generatedArtifacts.directZkir` also
+For encoder-ready direct circuits, `generatedArtifacts.directZkir` also
 lists `direct-zkir/raw-preview/<circuit>.zkir.preview` text, map, and
 program sidecars, and `directZkirRawPreviewFileStatus` records each
 sidecar's preview file, line-map file, and structured-program file
 presence, size, non-empty state, disk content digest, generated-content
 digest, digest algorithms, and disk-vs-generated digest match boolean.
-The same ready pure circuits also list
+The same ready direct circuits also list
 `direct-zkir/raw-encoder/<circuit>.zkir.encoder.json` handoff sidecars,
 and `directZkirRawEncoderFileStatus` records each sidecar's presence,
 size, non-empty state, disk content digest, generated-content digest,
 digest algorithms, and disk-vs-generated digest match boolean.
-Ready pure circuits continue through raw-text candidate and final
+Ready direct circuits continue through raw-text candidate and final
 experimental raw-artifact sidecars; `directZkirRawTextCandidateFileStatus`
 and `directZkirRawArtifactFileStatus` record text/map sidecar presence,
 size, non-empty state, disk content digest, generated-content digest,
@@ -1131,10 +1136,11 @@ The pure-circuit golden has no ledger storage, witness callback, or
 disclosure write, so it is the first stable comparison fixture for a
 later direct raw-ZKIR emitter. The manifest now marks its `commit`
 circuit as direct-ZKIR eligible while the privacy bulletin-board
-circuits remain ineligible with explicit ledger-write/witness/disclosure
-reasons. Read-only ledger circuits may also be direct-ZKIR eligible when
-their ledger reads are represented as public proof-boundary inputs. CABOL
-also emits `contract.direct-zkir-plan.json`, a
+circuits remain ineligible with explicit witness-callback and
+witness-storage reasons. Read-only ledger circuits and simple disclosed
+ledger-write circuits may also be direct-ZKIR eligible when their ledger
+reads/writes are represented as public proof-boundary inputs/outputs.
+CABOL also emits `contract.direct-zkir-plan.json`, a
 plan-only JSON operation graph for eligible direct circuits that records
 top-level candidate and emitter-readiness aggregates:
 `eligibleCircuits` / `eligibleCircuitCount` retain the
@@ -1473,7 +1479,7 @@ structured but block with `unsupported-assignment-target`,
 comparison, not eligibility. This is an
 emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
 also writes `contract.direct-zkir-wire-program.json`, an internal
-wire-program artifact derived from draft-ready pure circuits and blocked
+wire-program artifact derived from draft-ready direct circuits and blocked
 drafts for skipped-circuit diagnostics. It records
 `artifactKind: cabol-internal-wire-program`, `officialZkir: false`,
 `rawZkirEmitted: false`, emitted `wireProgramCircuits`, skipped
@@ -1551,7 +1557,7 @@ top-level `rawPreviewValidation`, per-circuit wire/instruction counts,
 `rawPreviewPath`, `rawPreviewNonEmpty`, `rawPreviewByteLength`,
 `rawPreviewDigest`, `digestAlgorithm`, `rawPreviewProgramValidation`,
 top-level `rawPreviewProgramComplete`, `rawPreviewProgram`, and the
-preview text for ready pure circuits. `rawPreviewProgram` is a
+preview text for ready direct circuits. `rawPreviewProgram` is a
 machine-readable per-instruction stream with line numbers,
 `previewOpcode`, input/output wire IDs, payload summaries, and the
 compact `encoderPayload`; rows also carry an
@@ -1580,8 +1586,8 @@ sidecars, and may expose `blockedRawPreview` rows marked
 can include deterministic preview text and structured program rows, but
 they do not enter `rawPreviewCircuits`, do not set `rawPreviewEmitted`,
 and do not create sidecar files. The artifact still keeps `officialZkir: false` and
-`rawZkirEmitted: false`. This is a direct-emitter boundary for the pure
-subset, not an official Midnight `.zkir` replacement.
+`rawZkirEmitted: false`. This is a direct-emitter boundary for ready
+direct circuits, not an official Midnight `.zkir` replacement.
 CABOL also writes
 `contract.direct-zkir-raw-encoder.json`, an experimental machine-facing
 handoff derived from the validated structured raw-preview program. It
@@ -1608,7 +1614,7 @@ coverage, exposing `rawEncoderPayloadsComplete` and
 `officialZkir: false` and `rawZkirEmitted: false`.
 CABOL also writes
 `contract.direct-zkir-raw-text.json`, an experimental textual
-candidate generated from the validated raw-encoder rows for ready pure
+candidate generated from the validated raw-encoder rows for ready direct
 circuits. Ready circuits get
 `direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars with a
 deterministic header (`experimental=true`, `official-zkir=false`,
@@ -1635,7 +1641,7 @@ This is a compiler-development text candidate only; it keeps
 or treated as Compact/Midnight `.zkir`.
 CABOL also writes
 `contract.direct-zkir-raw-artifact.json`, an experimental final
-direct-emitter handoff for ready pure circuits. It copies each validated
+direct-emitter handoff for ready direct circuits. It copies each validated
 raw text candidate to
 `direct-zkir/raw-artifact/<circuit>.zkir.experimental`, writes a
 `direct-zkir/raw-artifact/<circuit>.zkir.experimental.map.json`
@@ -1645,12 +1651,13 @@ sidecar, and records `directRawArtifactValidation`,
 `directRawArtifactMatchesCandidateDigest`. The raw-encoder, raw-text
 candidate, and final raw-artifact rows now carry the circuit's
 `publicInputWireIds`, `publicInputWires`, `ledgerReadWireIds`,
-`ledgerReadWires`, `returnWireIds`, and `returnWires`; the wire rows
-preserve source/Compact names, type, storage role, and expression
-metadata from the normalized wire table.
+`ledgerReadWires`, `ledgerWriteWireIds`, `ledgerWriteWires`,
+`returnWireIds`, and `returnWires`; the wire rows preserve
+source/Compact names, type, storage role, and expression metadata from
+the normalized wire table.
 Final raw-artifact rows and their map sidecars also carry
-`sourceBoundary`, `publicInputBoundaries`, `ledgerReadBoundaries`, and
-`returnBoundary`, copied or derived from
+`sourceBoundary`, `publicInputBoundaries`, `ledgerReadBoundaries`,
+`ledgerWriteBoundaries`, and `returnBoundary`, copied or derived from
 `contract.direct-zkir-boundary.json`, so a consumer of the final
 experimental handoff can recover both boundary wires and ABI declaration
 shape without reopening the boundary, raw-preview, or encoder-input
@@ -1660,8 +1667,8 @@ artifacts. They also carry boundary `rejectionPoints`,
 metadata alongside the exact experimental handoff artifact. The final
 raw-artifact validation records
 `directRawArtifactBoundaryMetadataPresent` and requires wire IDs, wire
-rows, public-input and ledger-read boundary declarations, and return
-boundary metadata.
+rows, public-input, ledger-read, and ledger-write boundary declarations,
+and return boundary metadata.
 Per-circuit rows and the final map sidecar now also expose
 `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,
@@ -1880,7 +1887,7 @@ claiming byte equality against JavaScript runtime output. Its states are
 `blocked-by-direct-payload-digest-integrity`,
 `blocked-by-direct-source-instruction-ref-integrity`,
 `ready-for-runtime-comparison`, and `ready-for-byte-comparison`;
-missing runtime references for pure circuits block runtime comparison
+missing runtime references for direct circuits block runtime comparison
 but do not make Compact-managed compilation fail. Skipped comparison
 rows now also report whether a blocked direct plan is present and expose
 the blocked plan's readiness counts plus blocked draft, wire-program,

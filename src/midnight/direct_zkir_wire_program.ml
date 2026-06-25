@@ -79,6 +79,31 @@ let wire_table_refs_by_role role wire_table =
          | Some "value", Some actual -> String.equal actual role
          | _ -> false)
 
+let value_names_from_ref_field field instructions =
+  instructions
+  |> List.concat_map (assoc_list field)
+  |> List.filter_map (function
+       | `Assoc _ as value -> assoc_string "compactName" value
+       | _ -> None)
+  |> List.sort_uniq String.compare
+
+let wire_table_refs_by_value_names names wire_table =
+  let wanted = Hashtbl.create 16 in
+  names |> List.iter (fun name -> Hashtbl.replace wanted name ());
+  wire_table
+  |> List.filter (fun wire ->
+         match (assoc_string "sourceKind" wire, assoc_string "valueName" wire) with
+         | Some "value", Some value_name -> Hashtbl.mem wanted value_name
+         | _ -> false)
+
+let ledger_wire_refs_for_field field instructions wire_table =
+  let names = value_names_from_ref_field field instructions in
+  wire_table_refs_by_value_names names wire_table
+  |> List.filter (fun wire ->
+         match assoc_string "role" wire with
+         | Some "ledger" -> true
+         | _ -> false)
+
 let return_wire_ids instructions =
   instructions
   |> List.filter (fun instr ->
@@ -212,6 +237,7 @@ let circuit_wire_program_json ~source_wire_program circuit =
   let wire_table = assoc_list "wireTable" circuit in
   let expression_instructions = assoc_list "expressionInstructions" circuit in
   let operation_instructions = assoc_list "instructions" circuit in
+  let all_instructions = expression_instructions @ operation_instructions in
   let expression_program =
     List.map
       (wire_instruction_json ~source_wire_program "expression")
@@ -251,7 +277,13 @@ let circuit_wire_program_json ~source_wire_program circuit =
       ("wireTable", `List wire_table);
       ( "publicInputWires",
         `List (wire_table_refs_by_role "public-input" wire_table) );
-      ("ledgerReadWires", `List (wire_table_refs_by_role "ledger" wire_table));
+      ( "ledgerReadWires",
+        `List (ledger_wire_refs_for_field "valueReads" all_instructions wire_table)
+      );
+      ( "ledgerWriteWires",
+        `List
+          (ledger_wire_refs_for_field "valueWrites" operation_instructions
+             wire_table) );
       ("constantWires", `List (wire_table_refs_by_role "constant" wire_table));
       ("workingWires", `List (wire_table_refs_by_role "working" wire_table));
       ("returnWireIds", string_list_json (return_wire_ids operation_instructions));
@@ -356,7 +388,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("status", `String status);
       ("artifactKind", `String "cabol-internal-wire-program");
-      ("emitterScope", `String "pure-deterministic-circuit");
+      ("emitterScope", `String "deterministic-boundary-circuit");
       ("readyForEncoder", `Bool ready_for_encoder);
       ("wireValidation", validation);
       ("officialZkir", `Bool false);

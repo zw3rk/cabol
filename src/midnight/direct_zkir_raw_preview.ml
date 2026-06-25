@@ -351,6 +351,7 @@ let circuit_preview_lines contract circuit =
   in
   let public_input_wire_ids = assoc_string_list "publicInputWireIds" circuit in
   let ledger_read_wire_ids = assoc_string_list "ledgerReadWireIds" circuit in
+  let ledger_write_wire_ids = assoc_string_list "ledgerWriteWireIds" circuit in
   let return_wire_ids = assoc_string_list "returnWireIds" circuit in
   let wires = assoc_list "wires" circuit in
   let instructions = assoc_list "instructions" circuit in
@@ -362,6 +363,7 @@ let circuit_preview_lines contract circuit =
     Printf.sprintf "circuit %s returns %s {" compact_name return_type;
     Printf.sprintf "  public-inputs [%s]" (join_csv public_input_wire_ids);
     Printf.sprintf "  ledger-reads [%s]" (join_csv ledger_read_wire_ids);
+    Printf.sprintf "  ledger-writes [%s]" (join_csv ledger_write_wire_ids);
     Printf.sprintf "  returns [%s]" (join_csv return_wire_ids);
     "  wires {";
   ]
@@ -379,7 +381,7 @@ let opt_string_map_field name = function
   | None -> []
   | Some value -> [ (name, `String value) ]
 
-let instruction_start_line wire_count = 12 + wire_count
+let instruction_start_line wire_count = 13 + wire_count
 
 let raw_preview_program_row line instr =
   let opcode =
@@ -553,17 +555,22 @@ let circuit_preview_map_json ~source_plan ~source_draft ~source_wire_program
           ( "wireIds",
             Option.value (assoc "ledgerReadWireIds" circuit) ~default:(`List []) );
         ];
-      map_row 8 "returns"
+      map_row 8 "ledger-writes"
+        [
+          ( "wireIds",
+            Option.value (assoc "ledgerWriteWireIds" circuit) ~default:(`List []) );
+        ];
+      map_row 9 "returns"
         [
           ("wireIds", Option.value (assoc "returnWireIds" circuit) ~default:(`List []));
         ];
-      map_row 9 "wires-open" [];
+      map_row 10 "wires-open" [];
     ]
   in
   let wire_rows =
-    wires |> List.mapi (fun index wire -> wire_map_row (10 + index) wire)
+    wires |> List.mapi (fun index wire -> wire_map_row (11 + index) wire)
   in
-  let after_wires_line = 10 + List.length wires in
+  let after_wires_line = 11 + List.length wires in
   let instruction_start_line = instruction_start_line (List.length wires) in
   let instruction_rows =
     instructions
@@ -643,6 +650,7 @@ let circuit_preview_json ?(blocked_for_raw_preview = false) contract circuit =
   let instructions = assoc_list "instructions" circuit in
   let public_input_wire_ids = assoc_string_list "publicInputWireIds" circuit in
   let ledger_read_wire_ids = assoc_string_list "ledgerReadWireIds" circuit in
+  let ledger_write_wire_ids = assoc_string_list "ledgerWriteWireIds" circuit in
   let return_wire_ids = assoc_string_list "returnWireIds" circuit in
   let preview_text = if ready then circuit_preview_text contract circuit else "" in
   let raw_preview_program =
@@ -686,6 +694,10 @@ let circuit_preview_json ?(blocked_for_raw_preview = false) contract circuit =
          string_list_json ledger_read_wire_ids );
        ( "ledgerReadWires",
          `List (wire_rows_by_ids wires ledger_read_wire_ids) );
+       ( "ledgerWriteWireIds",
+         string_list_json ledger_write_wire_ids );
+       ( "ledgerWriteWires",
+         `List (wire_rows_by_ids wires ledger_write_wire_ids) );
        ("returnWireIds", string_list_json return_wire_ids);
        ("returnWires", `List (wire_rows_by_ids wires return_wire_ids));
        ("rawPreviewLineCount", `Int (line_count preview_text));
@@ -909,7 +921,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("status", `String (status_of preview_rows));
       ("artifactKind", `String "cabol-experimental-raw-zkir-preview");
-      ("emitterScope", `String "pure-deterministic-circuit");
+      ("emitterScope", `String "deterministic-boundary-circuit");
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("rawPreviewEmitted", `Bool (ready_names <> []));
@@ -936,7 +948,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("circuits", `List preview_rows);
       ( "message",
         `String
-          "CABOL emitted experimental direct-ZKIR preview text for encoder-ready pure circuits. This is not official Midnight ZKIR and cannot replace Compact-generated .zkir/.bzkir artifacts." );
+          "CABOL emitted experimental direct-ZKIR preview text for encoder-ready direct circuits. This is not official Midnight ZKIR and cannot replace Compact-generated .zkir/.bzkir artifacts." );
     ]
 
 let preview_files ?source_plan ?source_draft ?source_wire_program

@@ -355,6 +355,10 @@ let circuit_raw_text_candidate_json ?(blocked_for_raw_text_candidate = false)
          Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
        ( "ledgerReadWires",
          Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
+       ( "ledgerWriteWireIds",
+         Option.value (assoc "ledgerWriteWireIds" row) ~default:(`List []) );
+       ( "ledgerWriteWires",
+         Option.value (assoc "ledgerWriteWires" row) ~default:(`List []) );
        ( "returnWireIds",
          Option.value (assoc "returnWireIds" row) ~default:(`List []) );
        ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
@@ -479,6 +483,10 @@ let circuit_raw_text_candidate_map_json ~source_plan ~source_draft
         Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
       ( "ledgerReadWires",
         Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
+      ( "ledgerWriteWireIds",
+        Option.value (assoc "ledgerWriteWireIds" row) ~default:(`List []) );
+      ( "ledgerWriteWires",
+        Option.value (assoc "ledgerWriteWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
@@ -557,7 +565,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("status", `String (status_of rows));
       ("artifactKind", `String "cabol-experimental-raw-zkir-text-candidate");
-      ("emitterScope", `String "pure-deterministic-circuit");
+      ("emitterScope", `String "deterministic-boundary-circuit");
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("rawTextCandidateEmitted", `Bool (ready_names <> []));

@@ -136,12 +136,19 @@ let boundary_list name boundary =
 let ledger_read_boundaries boundary =
   boundary_list "ledgerReadBoundaries" boundary
 
+let ledger_write_boundaries boundary =
+  boundary_list "ledgerWriteBoundaries" boundary
+
 let boundary_has_public_inputs_field = function
   | Some row -> has_field "publicInputs" row
   | None -> false
 
 let boundary_has_ledger_read_boundaries_field = function
   | Some row -> has_field "ledgerReadBoundaries" row
+  | None -> false
+
+let boundary_has_ledger_write_boundaries_field = function
+  | Some row -> has_field "ledgerWriteBoundaries" row
   | None -> false
 
 let return_boundary_json = function
@@ -586,6 +593,7 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
   in
   let public_input_boundaries = public_input_boundaries boundary in
   let ledger_read_boundaries = ledger_read_boundaries boundary in
+  let ledger_write_boundaries = ledger_write_boundaries boundary in
   let return_boundary = return_boundary_json boundary in
   let rejection_points = boundary_list "rejectionPoints" boundary in
   let display_diagnostics = boundary_list "displayDiagnostics" boundary in
@@ -621,8 +629,11 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
     && has_field "publicInputWires" row && has_field "returnWires" row
     && has_field "ledgerReadWireIds" row
     && has_field "ledgerReadWires" row
+    && has_field "ledgerWriteWireIds" row
+    && has_field "ledgerWriteWires" row
     && boundary_has_public_inputs_field boundary
     && boundary_has_ledger_read_boundaries_field boundary
+    && boundary_has_ledger_write_boundaries_field boundary
     && boundary_has_return_metadata boundary
   in
   let validation =
@@ -664,12 +675,17 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
         Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
       ( "ledgerReadWires",
         Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
+      ( "ledgerWriteWireIds",
+        Option.value (assoc "ledgerWriteWireIds" row) ~default:(`List []) );
+      ( "ledgerWriteWires",
+        Option.value (assoc "ledgerWriteWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
       ("sourceBoundary", `String source_boundary);
       ("publicInputBoundaries", `List public_input_boundaries);
       ("ledgerReadBoundaries", `List ledger_read_boundaries);
+      ("ledgerWriteBoundaries", `List ledger_write_boundaries);
       ("returnBoundary", return_boundary);
       ("rejectionPoints", `List rejection_points);
       ("rejectionPointCount", `Int (List.length rejection_points));
@@ -962,6 +978,10 @@ let raw_artifact_map_json ~source_raw_text ~source_boundary contract row =
         Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
       ( "ledgerReadWires",
         Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
+      ( "ledgerWriteWireIds",
+        Option.value (assoc "ledgerWriteWireIds" row) ~default:(`List []) );
+      ( "ledgerWriteWires",
+        Option.value (assoc "ledgerWriteWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
@@ -969,6 +989,8 @@ let raw_artifact_map_json ~source_raw_text ~source_boundary contract row =
         Option.value (assoc "publicInputBoundaries" row) ~default:(`List []) );
       ( "ledgerReadBoundaries",
         Option.value (assoc "ledgerReadBoundaries" row) ~default:(`List []) );
+      ( "ledgerWriteBoundaries",
+        Option.value (assoc "ledgerWriteBoundaries" row) ~default:(`List []) );
       ( "returnBoundary",
         Option.value (assoc "returnBoundary" row) ~default:`Null );
       ( "rejectionPoints",
@@ -1109,7 +1131,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("status", `String (status_of rows));
       ("artifactKind", `String "cabol-experimental-direct-zkir-raw-artifact");
-      ("emitterScope", `String "pure-deterministic-circuit");
+      ("emitterScope", `String "deterministic-boundary-circuit");
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("directRawArtifactEmitted", `Bool (ready_names <> []));
