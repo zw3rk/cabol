@@ -1108,7 +1108,10 @@ Required IR concepts:
   `BY`, and `UNTIL` are compile-time evaluable from declaration values,
   prior local static integer assignments, or integer condition-name
   predicates whose owning fields have static bindings; loop bodies may
-  include valid local `SET condition-name TO TRUE` assignments;
+  include valid local `SET condition-name TO TRUE` assignments; in pure
+  `GOBACK RETURNING` circuits the unrolled local assignments and integer
+  arithmetic are eligible for the experimental direct raw-artifact
+  handoff as ordinary `assign`, typed `binary-op`, and `return` rows;
 - bounded dynamic integer `PERFORM VARYING` lowering when `FROM`, `BY`,
   or `UNTIL` use public runtime integer data, snapshotting runtime
   `FROM` / `BY` operands before the loop, rejecting runtime `BY = 0`
@@ -2743,6 +2746,11 @@ Backend tests:
   literal `WHEN`, `WHEN ... THRU ...` range, comparison `WHEN`, and
   `WHEN OTHER` branches represented as branch operations and
   precedence-aware `binary-op` expression rows;
+- source-level statically bounded `PERFORM VARYING` over public/local
+  integer state reaches the experimental direct raw-artifact handoff for
+  pure circuits after Compact unrolling, preserving local assignment,
+  typed `binary-op`, and return opcodes without falling back to opaque
+  Compact text;
 - source-level fixed-byte `INSPECT ... TALLYING` over public linkage
   bytes reaches the experimental direct raw-artifact handoff for pure
   circuits, preserving bounded `slice`, `conditional`, and `binary-op`
