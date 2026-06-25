@@ -98,6 +98,40 @@ let rec count_let_binding name = function
   | Cps_ast.THalt term -> count_let_binding name term
   | _ -> 0
 
+let has_prefix prefix value =
+  let prefix_len = String.length prefix in
+  String.length value >= prefix_len
+  && String.sub value 0 prefix_len = prefix
+
+let rec count_let_binding_prefix prefix = function
+  | Cps_ast.TLet (bound, e1, e2) ->
+      (if has_prefix prefix bound then 1 else 0)
+      + count_let_binding_prefix prefix e1
+      + count_let_binding_prefix prefix e2
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc arg -> acc + count_let_binding_prefix prefix arg)
+        0 args
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      count_let_binding_prefix prefix e1
+      + count_let_binding_prefix prefix e2
+  | Cps_ast.TIf (c, t, f) ->
+      count_let_binding_prefix prefix c
+      + count_let_binding_prefix prefix t
+      + count_let_binding_prefix prefix f
+  | Cps_ast.TApp (fn, args) ->
+      count_let_binding_prefix prefix fn
+      + List.fold_left
+          (fun acc arg -> acc + count_let_binding_prefix prefix arg)
+          0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun acc arg -> acc + count_let_binding_prefix prefix arg)
+        0 args
+  | Cps_ast.TSelect (term, _) -> count_let_binding_prefix prefix term
+  | Cps_ast.THalt term -> count_let_binding_prefix prefix term
+  | _ -> 0
+
 let rec count_var_ref name = function
   | Cps_ast.TVar var -> if var = name then 1 else 0
   | Cps_ast.TLet (_, e1, e2) ->
@@ -123,11 +157,6 @@ let rec count_var_ref name = function
   | Cps_ast.TSelect (term, _) -> count_var_ref name term
   | Cps_ast.THalt term -> count_var_ref name term
   | _ -> 0
-
-let has_prefix prefix value =
-  let prefix_len = String.length prefix in
-  String.length value >= prefix_len
-  && String.sub value 0 prefix_len = prefix
 
 let rec count_letcont_prefix prefix = function
   | Cps_ast.TLetCont (cont, _, e1, e2) ->
@@ -2905,6 +2934,207 @@ END CONTRACT test-bounded-indexed-asset-values.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_repeated_indexed_asset_values_cache_pair_lists_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-repeated-indexed-asset-value-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING 0 "" ""
+             RETURNING WS-INPUT-LOVELACE.
+        CALL "value-of-input-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        CALL "value-of-output-asset"
+             USING 0 "" ""
+             RETURNING WS-OUTPUT-LOVELACE.
+        CALL "value-of-output-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-repeated-indexed-asset-value-cache.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_repeated_indexed_asset_value_cache.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"repeated input[0].value lookups should bind one pair-list cache"
+        1
+        (count_let_binding_prefix "via_cached_outer" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"repeated output[0].value lookups should bind one pair-list cache"
+        1
+        (count_let_binding_prefix "voa_cached_outer" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"cached input[0].value should be decoded once"
+        1
+        (count_letcont_param_prefix "via_outer_unmap" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"cached output[0].value should be decoded once"
+        1
+        (count_letcont_param_prefix "voa_outer_unmap" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"cached indexed lookups should not emit recursive walkers"
+        0
+        (count_builtin "fix" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_single_indexed_asset_value_does_not_cache_pair_list_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-single-indexed-asset-value-no-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-output-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-single-indexed-asset-value-no-cache.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_single_indexed_asset_value_no_cache.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single-use indexed value lookup should not add a pair-list cache"
+        0
+        (count_let_binding_prefix "voa_cached_outer" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single-use indexed value lookup should still decode its value map"
+        1
+        (count_letcont_param_prefix "voa_outer_unmap" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_indexed_asset_value_caches_are_per_index_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-indexed-asset-value-cache-per-index.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTPUT-0-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-OUTPUT-1-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+77 WS-OUTPUT-0-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-1-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-output-asset"
+             USING 0 "" ""
+             RETURNING WS-OUTPUT-0-LOVELACE.
+        CALL "value-of-output-asset"
+             USING 1 "" ""
+             RETURNING WS-OUTPUT-1-LOVELACE.
+        CALL "value-of-output-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-0-ASSET.
+        CALL "value-of-output-asset"
+             USING 1 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-1-ASSET.
+        ACCEPT.
+
+END CONTRACT test-indexed-asset-value-cache-per-index.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_indexed_asset_value_cache_per_index.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"output[0] and output[1] value lookups should use separate caches"
+        2
+        (count_let_binding_prefix "voa_cached_outer" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"output[0] and output[1] value maps should each decode once"
+        2
+        (count_letcont_param_prefix "voa_outer_unmap" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_indexed_input_output_lovelace_values_use_direct_lovelace_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -4651,6 +4881,12 @@ let suite =
       test_mint_asset_value_without_bounds_keeps_value_walkers_cps;
     "test_indexed_input_output_asset_values_use_bounded_maps_cps" >::
       test_indexed_input_output_asset_values_use_bounded_maps_cps;
+    "test_repeated_indexed_asset_values_cache_pair_lists_cps" >::
+      test_repeated_indexed_asset_values_cache_pair_lists_cps;
+    "test_single_indexed_asset_value_does_not_cache_pair_list_cps" >::
+      test_single_indexed_asset_value_does_not_cache_pair_list_cps;
+    "test_indexed_asset_value_caches_are_per_index_cps" >::
+      test_indexed_asset_value_caches_are_per_index_cps;
     "test_indexed_input_output_lovelace_values_use_direct_lovelace_cps" >::
       test_indexed_input_output_lovelace_values_use_direct_lovelace_cps;
     "test_asset_value_function_reject_guards_fuse_cps" >::

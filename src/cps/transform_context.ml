@@ -12,6 +12,12 @@ type txinfo_field_cache = {
   txinfo_field_data_var : var;
 }
 
+type indexed_value_pair_cache = {
+  value_pair_txinfo_field_index : int;
+  value_pair_position : int;
+  value_pair_list_var : var;
+}
+
 (** Transformation context passed through all CPS transforms *)
 type context = {
   vars : (identifier * var) list;
@@ -64,6 +70,11 @@ type context = {
   (** TxInfo fields declared bounded in LINKAGE metadata and bound once
       by the V3 preamble. Helper lowerings can reuse these bindings
       instead of repeatedly decoding the same ScriptContext field. *)
+  indexed_value_pair_caches : indexed_value_pair_cache list;
+  (** Indexed [TxOut.value] pair lists that have already been decoded
+      at a previous statement in the same reachable sequence. These are
+      first-use caches, so they do not move possibly-failing list/field
+      reads before the program point that originally performed them. *)
   current_loop_exit_flag : var option;
   (** When transforming the body of a PERFORM whose static body
       contains EXIT PERFORM, set to [Some flag_var] — the CPS var
@@ -94,6 +105,7 @@ let empty_context =
     paragraph_bodies = [];
     map_fields = [];
     txinfo_field_caches = [];
+    indexed_value_pair_caches = [];
     current_loop_exit_flag = None;
   }
 

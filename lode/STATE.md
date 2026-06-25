@@ -124,13 +124,18 @@ unbounded.
 
 2026-06-20 — CTF-06 tipjar-v2 token-bloat transcription now generates a
 nonrecursive Blaster project profile for the bounded exploit shape:
-46,031 UPLC bytes, 578 UPLC lines, and 104 manifest-counted builtins
+44,273 UPLC bytes, 557 UPLC lines, and 97 manifest-counted builtins
 after switching its single script-input/script-output value reads to
 indexed `value-of-input-asset` / `value-of-output-asset` calls,
 routing literal `"" ""` indexed ADA reads through the direct lovelace
 lookup instead of the generic native-asset map path, and caching the
 one-slot `txInfo.inputs` plus bounded `txInfo.outputs` fields once in
-the V3 preamble for helper/assertion reuse. Runtime
+the V3 preamble for helper/assertion reuse. A 2026-06-25 follow-up also
+caches repeated indexed `inputs[n].resolved.value` /
+`outputs[n].value` pair-list decodes at first use, so later indexed
+lovelace/native-asset reads at the same slot reuse the same decoded
+`Value` map without moving the read before the original program point.
+Runtime
 script-hash native-asset sums can use declared input/output `Value` map
 bounds, Blaster script-hash native-asset total predicates lower to
 bounded serialized `TxOut`/`Data.Map` scans, and continuing output
@@ -140,9 +145,9 @@ Nix CTF obligations gate builds `CabolBlaster.Spec` and
 `CabolBlaster.Obligations`. A prior focused `CabolBlaster.Prepared`
 run timed out after 300 seconds against the previous larger profile;
 after the Nix-built Blaster dependency closure was realized locally, a
-2026-06-25 rerun against the current 46,031-byte / 578-line /
+2026-06-25 rerun against the earlier 46,031-byte / 578-line /
 104-builtin profile also timed out after 300 seconds. Strict `Valid` is
-not yet established for CTF-06.
+not yet established for the current reduced CTF-06 profile.
 Discarded single-destination `COMPUTE` temporaries now fuse into
 immediate reject guards, including the CTF-06 minimum-tip guard. The
 current open item remains Blaster preparation/proof scale, so CTF-06 is

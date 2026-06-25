@@ -64,6 +64,13 @@ let extract_txinfo_field_cached ctx txinfo_var idx result_var body =
   | None ->
       extract_txinfo_field txinfo_var idx result_var body
 
+let cached_indexed_value_pair_list ctx txinfo_field_index position =
+  List.find_opt
+    (fun cache ->
+       cache.value_pair_txinfo_field_index = txinfo_field_index
+       && cache.value_pair_position = position)
+    ctx.indexed_value_pair_caches
+
 let with_txinfo_list_field ctx txinfo_var idx field_data list_var body =
   extract_txinfo_field_cached ctx txinfo_var idx field_data
     (bind_primop PUnListData [TVar field_data] list_var body)
@@ -594,7 +601,7 @@ let lovelace_of_value_pairs_lookup ~ada_data_term outer_pairs_term =
     value-lookup helper can be parameterised over the value
     source. [body_fn] receives a term that evaluates to the
     outer pair list (post-UnMapData). *)
-let outputs_value_pair_list ctx n =
+let outputs_value_pair_list_uncached ctx n =
   let txinfo = find_txinfo_var ctx.linkage_param_names in
   let outputs_data   = fresh_var "voa_outs_d" in
   let outputs_list   = fresh_var "voa_outs_l" in
@@ -611,6 +618,13 @@ let outputs_value_pair_list ctx n =
               Cabol_common.Plutus_v3.TxOut.value out_value_data (
                 bind_primop PUnMapData [TVar out_value_data]
                   unmap_result (TVar unmap_result))))))
+
+let outputs_value_pair_list ctx n =
+  match cached_indexed_value_pair_list ctx
+          Cabol_common.Plutus_v3.TxInfo.outputs n
+  with
+  | Some cache -> TVar cache.value_pair_list_var
+  | None -> outputs_value_pair_list_uncached ctx n
 
 let output_lovelace_value_at_index_lookup ctx n =
   let empty_bs = fresh_var "voa_lov_empty_bs" in
@@ -641,7 +655,7 @@ let output_asset_value_at_index_lookup ctx n
         value_pairs
 
 (** Same extraction shape for [txInfo.inputs[N].resolved.value]. *)
-let inputs_value_pair_list ctx n =
+let inputs_value_pair_list_uncached ctx n =
   let txinfo = find_txinfo_var ctx.linkage_param_names in
   let inputs_data = fresh_var "via_ins_d" in
   let inputs_list = fresh_var "via_ins_l" in
@@ -662,6 +676,22 @@ let inputs_value_pair_list ctx n =
                   Cabol_common.Plutus_v3.TxOut.value value_data (
                     bind_primop PUnMapData [TVar value_data]
                       unmap_result (TVar unmap_result))))))))
+
+let inputs_value_pair_list ctx n =
+  match cached_indexed_value_pair_list ctx
+          Cabol_common.Plutus_v3.TxInfo.inputs n
+  with
+  | Some cache -> TVar cache.value_pair_list_var
+  | None -> inputs_value_pair_list_uncached ctx n
+
+let indexed_value_pair_list_uncached ctx txinfo_field_index n =
+  let open Cabol_common.Plutus_v3.TxInfo in
+  if txinfo_field_index = outputs then
+    outputs_value_pair_list_uncached ctx n
+  else if txinfo_field_index = inputs then
+    inputs_value_pair_list_uncached ctx n
+  else
+    TError "unsupported indexed value-pair cache source"
 
 let input_lovelace_value_at_index_lookup ctx n =
   let empty_bs = fresh_var "via_lov_empty_bs" in

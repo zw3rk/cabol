@@ -327,6 +327,79 @@ let indexed_asset_value_lookup ctx txinfo_idx n policy_op name_op =
   | _ ->
       Error.raise (UnsupportedPattern "unsupported indexed asset value source")
 
+let indexed_value_source_of_name name =
+  match String.lowercase_ascii name with
+  | "value-of-input-asset" | "value_of_input_asset" ->
+      Some Cabol_common.Plutus_v3.TxInfo.inputs
+  | "value-of-output-asset" | "value_of_output_asset" ->
+      Some Cabol_common.Plutus_v3.TxInfo.outputs
+  | _ -> None
+
+let indexed_value_call_cache_spec = function
+  | CallStmt
+      {
+        call_target = CallLiteral name;
+        using_params = [ OpInteger n; _policy_op; _name_op ];
+        returning = Some _;
+      } ->
+      Option.map
+        (fun txinfo_idx -> (txinfo_idx, n))
+        (indexed_value_source_of_name name)
+  | _ -> None
+
+let rec stmt_contains_indexed_value_call txinfo_idx n stmt =
+  match stmt.node with
+  | CallStmt _ -> (
+      match indexed_value_call_cache_spec stmt.node with
+      | Some (idx, pos) -> idx = txinfo_idx && pos = n
+      | None -> false)
+  | IfStmt { then_stmts; else_stmts; _ } ->
+      stmts_contain_indexed_value_call txinfo_idx n then_stmts
+      || Option.fold ~none:false
+           ~some:(stmts_contain_indexed_value_call txinfo_idx n)
+           else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists
+        (fun (_voc, stmts) ->
+           stmts_contain_indexed_value_call txinfo_idx n stmts)
+        when_clauses
+      || Option.fold ~none:false
+           ~some:(stmts_contain_indexed_value_call txinfo_idx n)
+           when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists
+        (fun arm ->
+           stmts_contain_indexed_value_call txinfo_idx n arm.arm_stmts)
+        arms
+      || Option.fold ~none:false
+           ~some:(stmts_contain_indexed_value_call txinfo_idx n)
+           when_other
+  | PerformStmt (PerformVarying { body; _ })
+  | PerformStmt (PerformUntil { body; _ })
+  | PerformStmt (PerformVaryingMap { body; _ }) ->
+      stmts_contain_indexed_value_call txinfo_idx n body
+  | PerformStmt (PerformParagraph _ | PerformThru _) -> false
+  | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+      stmts_contain_indexed_value_call txinfo_idx n at_end
+      || List.exists
+           (fun (_cond, stmts) ->
+              stmts_contain_indexed_value_call txinfo_idx n stmts)
+           when_clauses
+  | SearchStmt (SearchAll { at_end; when_clause; _ }) ->
+      let _cond, stmts = when_clause in
+      stmts_contain_indexed_value_call txinfo_idx n at_end
+      || stmts_contain_indexed_value_call txinfo_idx n stmts
+  | _ -> false
+
+and stmts_contain_indexed_value_call txinfo_idx n stmts =
+  List.exists (stmt_contains_indexed_value_call txinfo_idx n) stmts
+
+let indexed_value_pair_cache_prefix txinfo_idx =
+  if txinfo_idx = Cabol_common.Plutus_v3.TxInfo.inputs then
+    "via_cached_outer"
+  else
+    "voa_cached_outer"
+
 let mint_asset_value_lookup ctx policy_op name_op =
   let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
   let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
@@ -2171,29 +2244,61 @@ and transform_call_stmt ctx call =
     the previous statement is replaced by the rest term, falling
     back to TLet-wrap when no terminal VUnit exists. *)
 and transform_stmts ctx stmts =
-  let rec go = function
+  let rec go ctx = function
     | [] -> mk_value VUnit
     | [ s ] -> transform_stmt ctx s
     | s :: ((next :: rest_after) as rest) -> (
         match
           try_reject_guard_fusion ctx s next rest_after
-            (fun () -> go rest_after)
+            (fun () -> go ctx rest_after)
         with
         | Some term -> term
         | None -> (
+            match indexed_value_call_cache_spec s.node with
+            | Some (txinfo_idx, n)
+              when stmts_contain_indexed_value_call txinfo_idx n rest
+                   && Transform_v3_helpers.cached_indexed_value_pair_list
+                        ctx txinfo_idx n = None ->
+                let cache_var =
+                  fresh_var (indexed_value_pair_cache_prefix txinfo_idx)
+                in
+                let cache = {
+                  value_pair_txinfo_field_index = txinfo_idx;
+                  value_pair_position = n;
+                  value_pair_list_var = cache_var;
+                } in
+                let cached_ctx = {
+                  ctx with
+                  indexed_value_pair_caches =
+                    cache :: ctx.indexed_value_pair_caches;
+                } in
+                let pair_term =
+                  Transform_v3_helpers.indexed_value_pair_list_uncached
+                    ctx txinfo_idx n
+                in
+                let s_term = transform_stmt cached_ctx s in
+                let rest_term = go cached_ctx rest in
+                let body =
+                  if Utils.has_terminal_unit s_term then
+                    Utils.replace_terminal_unit s_term rest_term
+                  else
+                    TLet (Utils.fresh_var "ignore", s_term, rest_term)
+                in
+                TLet (cache_var, pair_term, body)
+            | _ -> (
             match s.node with
             | PerformStmt p ->
                 Transform_perform.transform_perform_stmt_with_rest
                   transform_stmts ctx ~rest_stmts:rest p
             | _ ->
                 let s_term = transform_stmt ctx s in
-                let rest_term = go rest in
+                let rest_term = go ctx rest in
                 if Utils.has_terminal_unit s_term then
                   Utils.replace_terminal_unit s_term rest_term
                 else
-                  TLet (Utils.fresh_var "ignore", s_term, rest_term)))
+                  TLet (Utils.fresh_var "ignore", s_term, rest_term))))
   in
-  go stmts
+  go ctx stmts
 
 (** Transform EVALUATE statement — see {!Transform_evaluate}. *)
 and transform_evaluate ctx expr when_clauses when_other =
