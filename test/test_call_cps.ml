@@ -3013,7 +3013,13 @@ END CONTRACT test-repeated-indexed-asset-value-cache.
         ~printer:string_of_int
         ~msg:"cached indexed lookups should not emit recursive walkers"
         0
-        (count_builtin "fix" cps.body)
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"value-only repeats should not add TxOut field-list caches"
+        0
+        (count_let_binding_prefix "voa_cached_toflds" cps.body
+         + count_let_binding_prefix "via_cached_toflds" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -3067,6 +3073,68 @@ END CONTRACT test-single-indexed-asset-value-no-cache.
         ~msg:"single-use indexed value lookup should still decode its value map"
         1
         (count_letcont_param_prefix "voa_outer_unmap" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_indexed_output_value_then_assert_caches_txout_fields_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-indexed-output-value-assert-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTPUT-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-output-asset"
+             USING 0 "" ""
+             RETURNING WS-OUTPUT-LOVELACE.
+        ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+        ACCEPT.
+
+END CONTRACT test-indexed-output-value-assert-cache.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_indexed_output_value_assert_cache.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"value followed by output assertion should bind one TxOut field-list cache"
+        1
+        (count_let_binding_prefix "voa_cached_toflds" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"cached output TxOut fields should be decoded once"
+        1
+        (count_letcont_param_prefix "voa_out_fields" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single indexed value plus assertion should not add a value-map cache"
+        0
+        (count_let_binding_prefix "voa_cached_outer" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4885,6 +4953,8 @@ let suite =
       test_repeated_indexed_asset_values_cache_pair_lists_cps;
     "test_single_indexed_asset_value_does_not_cache_pair_list_cps" >::
       test_single_indexed_asset_value_does_not_cache_pair_list_cps;
+    "test_indexed_output_value_then_assert_caches_txout_fields_cps" >::
+      test_indexed_output_value_then_assert_caches_txout_fields_cps;
     "test_indexed_asset_value_caches_are_per_index_cps" >::
       test_indexed_asset_value_caches_are_per_index_cps;
     "test_indexed_input_output_lovelace_values_use_direct_lovelace_cps" >::

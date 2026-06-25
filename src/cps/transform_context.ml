@@ -18,6 +18,12 @@ type indexed_value_pair_cache = {
   value_pair_list_var : var;
 }
 
+type indexed_txout_fields_cache = {
+  txout_fields_txinfo_field_index : int;
+  txout_fields_position : int;
+  txout_fields_var : var;
+}
+
 (** Transformation context passed through all CPS transforms *)
 type context = {
   vars : (identifier * var) list;
@@ -75,6 +81,11 @@ type context = {
       at a previous statement in the same reachable sequence. These are
       first-use caches, so they do not move possibly-failing list/field
       reads before the program point that originally performed them. *)
+  indexed_txout_fields_caches : indexed_txout_fields_cache list;
+  (** Indexed [TxOut] field lists decoded at a previous statement in the
+      same reachable sequence. These let value/datum/assertion helpers
+      share the same output/input-resolved field list once a statement has
+      already reached that exact indexed [TxOut]. *)
   current_loop_exit_flag : var option;
   (** When transforming the body of a PERFORM whose static body
       contains EXIT PERFORM, set to [Some flag_var] — the CPS var
@@ -106,6 +117,7 @@ let empty_context =
     map_fields = [];
     txinfo_field_caches = [];
     indexed_value_pair_caches = [];
+    indexed_txout_fields_caches = [];
     current_loop_exit_flag = None;
   }
 

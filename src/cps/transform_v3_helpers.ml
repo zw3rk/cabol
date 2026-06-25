@@ -71,6 +71,13 @@ let cached_indexed_value_pair_list ctx txinfo_field_index position =
        && cache.value_pair_position = position)
     ctx.indexed_value_pair_caches
 
+let cached_indexed_txout_fields ctx txinfo_field_index position =
+  List.find_opt
+    (fun cache ->
+       cache.txout_fields_txinfo_field_index = txinfo_field_index
+       && cache.txout_fields_position = position)
+    ctx.indexed_txout_fields_caches
+
 let with_txinfo_list_field ctx txinfo_var idx field_data list_var body =
   extract_txinfo_field_cached ctx txinfo_var idx field_data
     (bind_primop PUnListData [TVar field_data] list_var body)
@@ -597,27 +604,39 @@ let lovelace_of_value_pairs_lookup ~ada_data_term outer_pairs_term =
       TIf (TVar outer_empty, zero_term, inspect_outer),
       TPrimApp (PNullList, [TVar outer_pairs], k_outer_empty)))
 
+(** Open-code [outputs[N]] field-list extraction. *)
+let outputs_txout_fields_uncached ctx n =
+  let txinfo = find_txinfo_var ctx.linkage_param_names in
+  let outputs_data = fresh_var "voa_outs_d" in
+  let outputs_list = fresh_var "voa_outs_l" in
+  let output_data = fresh_var "voa_out" in
+  let out_fields = fresh_var "voa_out_fields" in
+  extract_txinfo_field_cached ctx txinfo
+    Cabol_common.Plutus_v3.TxInfo.outputs outputs_data (
+      bind_primop PUnListData [TVar outputs_data] outputs_list (
+        access_field_at outputs_list n output_data (
+          unpack_constr_fields output_data out_fields (TVar out_fields))))
+
+let outputs_txout_fields ctx n =
+  match cached_indexed_txout_fields ctx
+          Cabol_common.Plutus_v3.TxInfo.outputs n
+  with
+  | Some cache -> TVar cache.txout_fields_var
+  | None -> outputs_txout_fields_uncached ctx n
+
 (** Open-code the [outputs[N].value]-as-pair-list extraction so a
     value-lookup helper can be parameterised over the value
     source. [body_fn] receives a term that evaluates to the
     outer pair list (post-UnMapData). *)
 let outputs_value_pair_list_uncached ctx n =
-  let txinfo = find_txinfo_var ctx.linkage_param_names in
-  let outputs_data   = fresh_var "voa_outs_d" in
-  let outputs_list   = fresh_var "voa_outs_l" in
-  let output_data    = fresh_var "voa_out" in
   let out_fields     = fresh_var "voa_out_fields" in
   let out_value_data = fresh_var "voa_out_value" in
   let unmap_result   = fresh_var "voa_outer_unmap" in
-  extract_txinfo_field_cached ctx txinfo
-    Cabol_common.Plutus_v3.TxInfo.outputs outputs_data (
-      bind_primop PUnListData [TVar outputs_data] outputs_list (
-        access_field_at outputs_list n output_data (
-          unpack_constr_fields output_data out_fields (
-            access_field_at out_fields
-              Cabol_common.Plutus_v3.TxOut.value out_value_data (
-                bind_primop PUnMapData [TVar out_value_data]
-                  unmap_result (TVar unmap_result))))))
+  TLet (out_fields, outputs_txout_fields ctx n,
+    access_field_at out_fields
+      Cabol_common.Plutus_v3.TxOut.value out_value_data (
+        bind_primop PUnMapData [TVar out_value_data]
+          unmap_result (TVar unmap_result)))
 
 let outputs_value_pair_list ctx n =
   match cached_indexed_value_pair_list ctx
@@ -654,8 +673,8 @@ let output_asset_value_at_index_lookup ctx n
         ~name_data_term
         value_pairs
 
-(** Same extraction shape for [txInfo.inputs[N].resolved.value]. *)
-let inputs_value_pair_list_uncached ctx n =
+(** Open-code [txInfo.inputs[N].resolved] field-list extraction. *)
+let inputs_txout_fields_uncached ctx n =
   let txinfo = find_txinfo_var ctx.linkage_param_names in
   let inputs_data = fresh_var "via_ins_d" in
   let inputs_list = fresh_var "via_ins_l" in
@@ -663,19 +682,31 @@ let inputs_value_pair_list_uncached ctx n =
   let input_fields = fresh_var "via_in_fields" in
   let resolved_data = fresh_var "via_resolved" in
   let out_fields = fresh_var "via_out_fields" in
-  let value_data = fresh_var "via_value" in
-  let unmap_result = fresh_var "via_outer_unmap" in
   extract_txinfo_field_cached ctx txinfo
     Cabol_common.Plutus_v3.TxInfo.inputs inputs_data (
       bind_primop PUnListData [TVar inputs_data] inputs_list (
         access_field_at inputs_list n input_data (
           unpack_constr_fields input_data input_fields (
             access_field_at input_fields 1 resolved_data (
-              unpack_constr_fields resolved_data out_fields (
-                access_field_at out_fields
-                  Cabol_common.Plutus_v3.TxOut.value value_data (
-                    bind_primop PUnMapData [TVar value_data]
-                      unmap_result (TVar unmap_result))))))))
+              unpack_constr_fields resolved_data out_fields (TVar out_fields))))))
+
+let inputs_txout_fields ctx n =
+  match cached_indexed_txout_fields ctx
+          Cabol_common.Plutus_v3.TxInfo.inputs n
+  with
+  | Some cache -> TVar cache.txout_fields_var
+  | None -> inputs_txout_fields_uncached ctx n
+
+(** Same extraction shape for [txInfo.inputs[N].resolved.value]. *)
+let inputs_value_pair_list_uncached ctx n =
+  let out_fields = fresh_var "via_out_fields" in
+  let value_data = fresh_var "via_value" in
+  let unmap_result = fresh_var "via_outer_unmap" in
+  TLet (out_fields, inputs_txout_fields ctx n,
+    access_field_at out_fields
+      Cabol_common.Plutus_v3.TxOut.value value_data (
+        bind_primop PUnMapData [TVar value_data]
+          unmap_result (TVar unmap_result)))
 
 let inputs_value_pair_list ctx n =
   match cached_indexed_value_pair_list ctx
@@ -692,6 +723,15 @@ let indexed_value_pair_list_uncached ctx txinfo_field_index n =
     inputs_value_pair_list_uncached ctx n
   else
     TError "unsupported indexed value-pair cache source"
+
+let indexed_txout_fields_uncached ctx txinfo_field_index n =
+  let open Cabol_common.Plutus_v3.TxInfo in
+  if txinfo_field_index = outputs then
+    outputs_txout_fields_uncached ctx n
+  else if txinfo_field_index = inputs then
+    inputs_txout_fields_uncached ctx n
+  else
+    TError "unsupported indexed TxOut field cache source"
 
 let input_lovelace_value_at_index_lookup ctx n =
   let empty_bs = fresh_var "via_lov_empty_bs" in

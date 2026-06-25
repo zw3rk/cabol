@@ -400,6 +400,93 @@ let indexed_value_pair_cache_prefix txinfo_idx =
   else
     "voa_cached_outer"
 
+let rec indexed_txout_assert_cache_spec = function
+  | AssertWithReason (inner, _) -> indexed_txout_assert_cache_spec inner
+  | AssertOutputHasValue (n, _)
+  | AssertOutputAtScriptHash (n, _)
+  | AssertOutputHasDatum (n, _)
+  | AssertOutputDatumConstr (n, _, _)
+  | AssertOutputDatumFrom (n, _, _)
+  | AssertContinuingOutput (n, _, _) ->
+      Some (Cabol_common.Plutus_v3.TxInfo.outputs, n)
+  | AssertOutputMatches _
+  | AssertMintedValue _ | AssertTxInputAtScriptHash _ -> None
+
+let indexed_txout_field_stmt_cache_spec = function
+  | CallStmt _ as stmt -> indexed_value_call_cache_spec stmt
+  | MoveStmt ({ node = OpFunctionCall (name, args); _ }, _dest) -> (
+      match String.uppercase_ascii name, args with
+      | ("VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET"),
+        OpInteger n :: _policy :: _asset :: [] ->
+          Some (Cabol_common.Plutus_v3.TxInfo.inputs, n)
+      | ("VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET"),
+        OpInteger n :: _policy :: _asset :: [] ->
+          Some (Cabol_common.Plutus_v3.TxInfo.outputs, n)
+      | _ -> None)
+  | AssertStmt atype -> indexed_txout_assert_cache_spec atype
+  | _ -> None
+
+let indexed_txout_field_non_value_stmt_cache_spec = function
+  | AssertStmt atype -> indexed_txout_assert_cache_spec atype
+  | _ -> None
+
+let rec stmt_contains_non_value_indexed_txout_fields txinfo_idx n stmt =
+  let here =
+    match indexed_txout_field_non_value_stmt_cache_spec stmt.node with
+    | Some (idx, pos) -> idx = txinfo_idx && pos = n
+    | None -> false
+  in
+  here
+  || match stmt.node with
+     | IfStmt { then_stmts; else_stmts; _ } ->
+         stmts_contain_non_value_indexed_txout_fields txinfo_idx n then_stmts
+         || Option.fold ~none:false
+              ~some:(stmts_contain_non_value_indexed_txout_fields txinfo_idx n)
+              else_stmts
+     | EvaluateStmt { when_clauses; when_other; _ } ->
+         List.exists
+           (fun (_voc, stmts) ->
+              stmts_contain_non_value_indexed_txout_fields txinfo_idx n stmts)
+           when_clauses
+         || Option.fold ~none:false
+              ~some:(stmts_contain_non_value_indexed_txout_fields txinfo_idx n)
+              when_other
+     | EvaluateMatchingStmt { arms; when_other; _ } ->
+         List.exists
+           (fun arm ->
+              stmts_contain_non_value_indexed_txout_fields
+                txinfo_idx n arm.arm_stmts)
+           arms
+         || Option.fold ~none:false
+              ~some:(stmts_contain_non_value_indexed_txout_fields txinfo_idx n)
+              when_other
+     | PerformStmt (PerformVarying { body; _ })
+     | PerformStmt (PerformUntil { body; _ })
+     | PerformStmt (PerformVaryingMap { body; _ }) ->
+         stmts_contain_non_value_indexed_txout_fields txinfo_idx n body
+     | PerformStmt (PerformParagraph _ | PerformThru _) -> false
+     | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+         stmts_contain_non_value_indexed_txout_fields txinfo_idx n at_end
+         || List.exists
+              (fun (_cond, stmts) ->
+                 stmts_contain_non_value_indexed_txout_fields
+                   txinfo_idx n stmts)
+              when_clauses
+     | SearchStmt (SearchAll { at_end; when_clause; _ }) ->
+         let _cond, stmts = when_clause in
+         stmts_contain_non_value_indexed_txout_fields txinfo_idx n at_end
+         || stmts_contain_non_value_indexed_txout_fields txinfo_idx n stmts
+     | _ -> false
+
+and stmts_contain_non_value_indexed_txout_fields txinfo_idx n stmts =
+  List.exists (stmt_contains_non_value_indexed_txout_fields txinfo_idx n) stmts
+
+let indexed_txout_fields_cache_prefix txinfo_idx =
+  if txinfo_idx = Cabol_common.Plutus_v3.TxInfo.inputs then
+    "via_cached_toflds"
+  else
+    "voa_cached_toflds"
+
 let mint_asset_value_lookup ctx policy_op name_op =
   let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
   let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
@@ -2254,6 +2341,31 @@ and transform_stmts ctx stmts =
         with
         | Some term -> term
         | None -> (
+            match indexed_txout_field_stmt_cache_spec s.node with
+            | Some (txinfo_idx, n)
+              when stmts_contain_non_value_indexed_txout_fields
+                     txinfo_idx n rest
+                   && Transform_v3_helpers.cached_indexed_txout_fields
+                        ctx txinfo_idx n = None ->
+                let cache_var =
+                  fresh_var (indexed_txout_fields_cache_prefix txinfo_idx)
+                in
+                let cache = {
+                  txout_fields_txinfo_field_index = txinfo_idx;
+                  txout_fields_position = n;
+                  txout_fields_var = cache_var;
+                } in
+                let cached_ctx = {
+                  ctx with
+                  indexed_txout_fields_caches =
+                    cache :: ctx.indexed_txout_fields_caches;
+                } in
+                let fields_term =
+                  Transform_v3_helpers.indexed_txout_fields_uncached
+                    ctx txinfo_idx n
+                in
+                TLet (cache_var, fields_term, go cached_ctx (s :: rest))
+            | _ -> (
             match indexed_value_call_cache_spec s.node with
             | Some (txinfo_idx, n)
               when stmts_contain_indexed_value_call txinfo_idx n rest
@@ -2296,7 +2408,7 @@ and transform_stmts ctx stmts =
                 if Utils.has_terminal_unit s_term then
                   Utils.replace_terminal_unit s_term rest_term
                 else
-                  TLet (Utils.fresh_var "ignore", s_term, rest_term))))
+                  TLet (Utils.fresh_var "ignore", s_term, rest_term)))))
   in
   go ctx stmts
 
