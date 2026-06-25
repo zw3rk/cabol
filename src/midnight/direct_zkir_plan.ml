@@ -27,16 +27,23 @@ let find_decl_by_compact (ir : t) name : declaration option =
 
 let synthetic_occurs_index_entries (ir : t) =
   let seen = Hashtbl.create 16 in
+  let add source_name =
+    let compact_name = compact_name_of_identifier source_name in
+    if Hashtbl.mem seen compact_name then None
+    else (
+      Hashtbl.add seen compact_name ();
+      Some (source_name, compact_name))
+  in
   ir.declarations
-  |> List.filter_map (fun (decl : declaration) ->
+  |> List.concat_map (fun (decl : declaration) ->
          match decl.occurs with
-         | Some (_, Some index_name) ->
-             let compact_name = compact_name_of_identifier index_name in
-             if Hashtbl.mem seen compact_name then None
-             else (
-               Hashtbl.add seen compact_name ();
-               Some (index_name, compact_name))
-         | _ -> None)
+         | Some (_, indexed_by) ->
+             let default_index_name = decl.source_name ^ "-IDX" in
+             [ indexed_by; Some default_index_name ]
+             |> List.filter_map (function
+                  | None -> None
+                  | Some index_name -> add index_name)
+         | None -> [])
 
 let is_synthetic_occurs_index ir name =
   synthetic_occurs_index_entries ir

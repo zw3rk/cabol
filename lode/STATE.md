@@ -1146,10 +1146,12 @@ now reaches the same handoff path: the Compact bounded-slice count
 expression is represented as direct `slice`, `conditional`, and
 `binary-op` expression rows and packages into the experimental direct
 raw-artifact stage without falling back to opaque Compact text.
-Source-level pure `SEARCH` over statically counted local `OCCURS`
-tables also reaches the final handoff as unrolled direct `branch`,
-`assign`, `return`, and `binary-op` rows without emitting raw Compact
-array access.
+Source-level pure `SEARCH` and `SEARCH ALL` over statically counted
+local `OCCURS` tables also reach the final handoff as unrolled direct
+`branch`, `assign`, `return`, and `binary-op` rows without emitting raw
+Compact array access. The direct plan models both declared `INDEXED BY`
+names and compiler-default `<table>-IDX` names as synthetic
+`occurs-index` working `Uint<64>` values.
 Source-level `LENGTH OF` over fixed public bytes also reaches the
 experimental direct raw-artifact stage as a typed `length-property`
 expression with the receiver's exact `Bytes<N>` type. Source-level

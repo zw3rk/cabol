@@ -15395,6 +15395,79 @@ END CONTRACT SEARCH-DIRECT-HANDOFF.
   assert_contains "source SEARCH raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact
 
+let test_midnight_source_search_all_default_index_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-ALL-DEFAULT-INDEX-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SORTED-ITEM PIC 9 OCCURS 3 TIMES VALUE 7.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NEEDLE.
+    SEARCH ALL SORTED-ITEM
+        AT END
+            MOVE 99 TO RESULT-VALUE
+        WHEN SORTED-ITEM(SORTED-ITEM-IDX) = NEEDLE
+            MOVE SORTED-ITEM(SORTED-ITEM-IDX) TO RESULT-VALUE
+    END-SEARCH.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT SEARCH-ALL-DEFAULT-INDEX-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"search_all_default_index_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source SEARCH ALL default index returns public integer"
+    "export pure circuit run(needle: Uint<64>): Uint<64>" compact;
+  assert_contains "source SEARCH ALL binds default first index"
+    "const sorted_item_idx = 1;" compact;
+  assert_contains "source SEARCH ALL uses static current table value"
+    "if (7 == needle) {" compact;
+  assert_not_contains "source SEARCH ALL does not render array access"
+    "sorted_item[" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source SEARCH ALL direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source SEARCH ALL direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source SEARCH ALL direct plan records default index value"
+    {|"sourceName": "SORTED-ITEM-IDX"|} direct_plan;
+  assert_contains "source SEARCH ALL direct plan records synthetic index kind"
+    {|"syntheticKind": "occurs-index"|} direct_plan;
+  assert_contains "source SEARCH ALL direct plan records branch operations"
+    {|"op": "if"|} direct_plan;
+  assert_contains "source SEARCH ALL direct plan records assignments"
+    {|"op": "assign"|} direct_plan;
+  assert_not_contains "source SEARCH ALL direct plan has no assignment blocker"
+    "unsupported-assignment-target" direct_plan;
+  assert_not_contains "source SEARCH ALL direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source SEARCH ALL raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source SEARCH ALL raw artifact keeps branch opcode"
+    "encode.branch" direct_raw_artifact;
+  assert_contains "source SEARCH ALL raw artifact keeps assignment opcode"
+    "encode.assign" direct_raw_artifact
+
 let test_midnight_search_static_table_value_lowers _ =
   let source =
     {|
@@ -22279,6 +22352,9 @@ let suite =
          >:: test_midnight_search_static_occurs_lowers;
          "source search lowers to direct handoff"
          >:: test_midnight_source_search_lowers_to_direct_handoff;
+         "source search all default index lowers to direct handoff"
+         >::
+         test_midnight_source_search_all_default_index_lowers_to_direct_handoff;
          "search static table value lowers"
          >:: test_midnight_search_static_table_value_lowers;
          "search static per-element table values lower"

@@ -1656,10 +1656,12 @@ bindings. The `valueFlow` table joins those value names to the
 per-circuit `values` table, so downstream emitters and proof runners can
 consume typed read/write edges without re-inferring roles from
 identifiers. Compiler-introduced local `OCCURS` indices from `SEARCH`
-and `SEARCH ALL` are represented in that same value table as synthetic
-`occurs-index` working `Uint<64>` values, so unrolled search branches
-can carry typed assignment and dependency wires without pretending that
-the index was a source data declaration. The `emitterSupport` fields
+and `SEARCH ALL`, including both declared `INDEXED BY` names and the
+default `<table>-IDX` name, are represented in that same value table as
+synthetic `occurs-index` working `Uint<64>` values, so unrolled search
+branches can carry typed assignment and dependency wires without
+pretending that the index was a source data declaration. The
+`emitterSupport` fields
 classify each normalized
 operation or expression as supported by the planned direct-emitter subset
 or as an unsupported fallback, and `emitterReadiness` aggregates those
