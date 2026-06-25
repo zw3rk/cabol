@@ -302,6 +302,64 @@ let duplicate_supplied_for_decl supplied (decl : Midnight_ir.declaration) =
   | _ :: _ :: _ as names -> Some names
   | _ -> None
 
+let unique_strings values =
+  let seen = Hashtbl.create 16 in
+  values
+  |> List.filter (fun value ->
+         if Hashtbl.mem seen value then false
+         else (
+           Hashtbl.add seen value ();
+           true))
+
+let ledger_declarations ir =
+  ir.Midnight_ir.declarations
+  |> List.filter (fun (decl : Midnight_ir.declaration) ->
+         decl.storage = Midnight_ir.Ledger)
+
+let ledger_names ir =
+  let names = Hashtbl.create 16 in
+  ledger_declarations ir
+  |> List.iter (fun (decl : Midnight_ir.declaration) ->
+         Hashtbl.replace names decl.compact_name ());
+  names
+
+let ledger_declaration_by_compact ir compact =
+  ledger_declarations ir
+  |> List.find_opt (fun (decl : Midnight_ir.declaration) ->
+         String.equal decl.compact_name compact)
+
+let ledger_references_in_expression ledger_names expr =
+  Compact_gen.identifiers_in_compact expr.Midnight_ir.compact
+  |> List.filter (fun name -> Hashtbl.mem ledger_names name)
+  |> unique_strings
+
+let rec ledger_reads_of_statement ledger_names = function
+  | Midnight_ir.Assign { source; _ } ->
+      ledger_references_in_expression ledger_names source
+  | Midnight_ir.MapInsert { key; value; _ } ->
+      ledger_references_in_expression ledger_names key
+      @ ledger_references_in_expression ledger_names value
+      |> unique_strings
+  | Midnight_ir.If { condition; then_body; else_body; _ } ->
+      (ledger_references_in_expression ledger_names condition
+      @ (then_body |> List.concat_map (ledger_reads_of_statement ledger_names))
+      @ (else_body |> List.concat_map (ledger_reads_of_statement ledger_names)))
+      |> unique_strings
+  | Midnight_ir.HostCall { args; _ } ->
+      args
+      |> List.concat_map (ledger_references_in_expression ledger_names)
+      |> unique_strings
+  | Midnight_ir.Display { message; _ } | Midnight_ir.Return { value = message; _ } ->
+      ledger_references_in_expression ledger_names message
+  | Midnight_ir.Reject _ | Midnight_ir.ExitCircuit _ -> []
+
+let ledger_snapshot_declarations_for_entry ir (entry : Midnight_ir.circuit) =
+  let ledger_names = ledger_names ir in
+  entry.body
+  |> List.concat_map (ledger_reads_of_statement ledger_names)
+  |> unique_strings
+  |> List.filter_map (ledger_declaration_by_compact ir)
+
 let validate_entry_arguments_with_phase ir ~entry_name supplied =
   match find_entry ir entry_name with
   | None -> with_phase Input_adapter [ missing_entry_error entry_name ]
@@ -325,10 +383,10 @@ let validate_entry_arguments_with_phase ir ~entry_name supplied =
         |> List.filter_map (fun (name, _value) ->
                if
                  List.exists
-                   (fun (decl : Midnight_ir.declaration) ->
-                     name_matches name decl.Midnight_ir.source_name
-                       decl.compact_name)
-                   expected
+	               (fun (decl : Midnight_ir.declaration) ->
+	                 name_matches name decl.Midnight_ir.source_name
+	                   decl.compact_name)
+	               expected
            then None
            else Some (unexpected_argument_error entry name))
       in
@@ -338,12 +396,7 @@ let validate_entry_arguments ir ~entry_name supplied =
   validate_entry_arguments_with_phase ir ~entry_name supplied
   |> diagnostics_of_phased
 
-let validate_ledger_state_with_phase ir supplied =
-  let expected =
-    ir.Midnight_ir.declarations
-    |> List.filter (fun (decl : Midnight_ir.declaration) ->
-           decl.storage = Midnight_ir.Ledger)
-  in
+let validate_ledger_declarations_with_phase ~unexpected_error expected supplied =
   let missing_or_invalid =
     expected
     |> List.concat_map (fun (decl : Midnight_ir.declaration) ->
@@ -360,19 +413,44 @@ let validate_ledger_state_with_phase ir supplied =
   let unexpected =
     supplied
     |> List.filter_map (fun (name, _value) ->
-           if
+           let matches_expected =
              List.exists
                (fun (decl : Midnight_ir.declaration) ->
                  name_matches name decl.Midnight_ir.source_name
                    decl.compact_name)
                expected
-           then None
-           else Some (unexpected_ledger_state_error ir name))
+           in
+           if matches_expected then None
+           else Some (unexpected_error name))
   in
   with_phase Input_adapter (missing_or_invalid @ duplicates @ unexpected)
 
+let validate_ledger_state_with_phase ir supplied =
+  validate_ledger_declarations_with_phase
+    ~unexpected_error:(unexpected_ledger_state_error ir)
+    (ledger_declarations ir) supplied
+
 let validate_ledger_state ir supplied =
   validate_ledger_state_with_phase ir supplied |> diagnostics_of_phased
+
+let unexpected_ledger_snapshot_error (entry : Midnight_ir.circuit) name =
+  diagnostic entry.loc "MIDNIGHT-INPUT-001"
+    (Printf.sprintf
+       "Local Midnight ledger snapshot %s does not match any ledger read of entry-point %s."
+       name entry.source_name)
+
+let validate_ledger_snapshots_with_phase ir ~entry_name supplied =
+  match find_entry ir entry_name with
+  | None -> with_phase Input_adapter [ missing_entry_error entry_name ]
+  | Some entry ->
+      validate_ledger_declarations_with_phase
+        ~unexpected_error:(unexpected_ledger_snapshot_error entry)
+        (ledger_snapshot_declarations_for_entry ir entry)
+        supplied
+
+let validate_ledger_snapshots ir ~entry_name supplied =
+  validate_ledger_snapshots_with_phase ir ~entry_name supplied
+  |> diagnostics_of_phased
 
 let find_decl_by_compact declarations compact =
   declarations

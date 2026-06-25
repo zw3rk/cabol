@@ -11079,6 +11079,38 @@ let test_midnight_input_adapter_rejects_duplicate_ledger_state _ =
   in
   assert_has_diagnostic "MIDNIGHT-INPUT-004" diagnostics
 
+let test_midnight_input_adapter_checks_entry_ledger_snapshots _ =
+  let ir =
+    parse_bulletin_board () |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  let status value = ("BOARD-STATUS", Cabol_midnight.Input_adapter.Integer value) in
+  let author width =
+    ( "AUTHOR-PUBLIC-KEY",
+      Cabol_midnight.Input_adapter.Bytes (String.make width 'a') )
+  in
+  assert_equal []
+    (Cabol_midnight.Input_adapter.validate_ledger_snapshots ir
+       ~entry_name:"POST-MESSAGE" [ status 0 ]);
+  let unexpected_post_author =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots ir
+      ~entry_name:"POST-MESSAGE" [ status 0; author 32 ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-001" unexpected_post_author;
+  assert_equal []
+    (Cabol_midnight.Input_adapter.validate_ledger_snapshots ir
+       ~entry_name:"CLEAR-MESSAGE" [ status 1; author 32 ]);
+  let missing_clear_author =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots ir
+      ~entry_name:"CLEAR-MESSAGE" [ status 1 ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-001" missing_clear_author;
+  let overwide_clear_author =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+      ~entry_name:"CLEAR-MESSAGE" [ status 1; author 33 ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-SIZE-001" overwide_clear_author
+
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
   let root = make_temp_dir "cabol_midnight_toolchain_pure_missing" in
@@ -23891,6 +23923,8 @@ let suite =
          >:: test_midnight_input_adapter_rejects_duplicate_map_keys;
          "input adapter rejects duplicate ledger state"
          >:: test_midnight_input_adapter_rejects_duplicate_ledger_state;
+         "input adapter checks entry ledger snapshots"
+         >:: test_midnight_input_adapter_checks_entry_ledger_snapshots;
          "pure compact toolchain requires managed artifacts"
          >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"

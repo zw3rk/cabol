@@ -949,17 +949,22 @@ field/data payloads only; integers, bytes, booleans, unit, and empty
 field payloads are local input errors. These are proof setup failures,
 not contract decisions and not on-chain verifier rejections.
 
-The adapter also validates complete public ledger snapshots used for
-local proof setup and public entry arguments supplied through
-`LINKAGE SECTION`. Every supplied ledger item must match a
-`LEDGER-STORAGE` declaration, required ledger items must be present, and
+The adapter also validates public ledger snapshots used for local proof
+setup and public entry arguments supplied through `LINKAGE SECTION`.
+Whole-contract validation remains available for tools that snapshot every
+`LEDGER-STORAGE` item. Local proof runners should instead use the
+entry-specific ledger snapshot validator derived from the same per-circuit
+ledger reads as `proofPlan.localProofInputs.ledgerSnapshots`; for example,
+`POST-MESSAGE` only needs `BOARD-STATUS`, while `CLEAR-MESSAGE` needs both
+`BOARD-STATUS` and `AUTHOR-PUBLIC-KEY`. Every supplied ledger item must
+match a required snapshot field, required fields must be present, and
 `MAP-OF` ledger values are checked entry-by-entry against their declared
-key/value domains. Read-only `LINKAGE MAP-OF` entry arguments use the
-same map validation before circuit execution. For example, `MAP-OF
-BYTESTRING TO INTEGER` requires each key to be an exact 32-byte value
-and each value to be a non-negative integer. Bad ledger snapshots or
-public map inputs are local proof-input diagnostics; they do not run the
-CABOL procedure and cannot be caught by `REJECT-TRANSACTION`.
+key/value domains. Read-only `LINKAGE MAP-OF` entry arguments use the same
+map validation before circuit execution. For example, `MAP-OF BYTESTRING
+TO INTEGER` requires each key to be an exact 32-byte value and each value
+to be a non-negative integer. Bad ledger snapshots or public map inputs
+are local proof-input diagnostics; they do not run the CABOL procedure and
+cannot be caught by `REJECT-TRANSACTION`.
 
 ## Backend Architecture
 
@@ -1465,9 +1470,8 @@ carries the original typed boundary row and repeats the common
 name/storage/type/vector/map/byte-policy fields needed for direct
 validation. The companion `localProofOutputs` object classifies disclosed
 `ledgerWrites` and the `returnValue` as proof-circuit outputs. This
-prevents consumers from
-mistaking ledger writes for required local inputs while still exposing the
-shape of the public transaction boundary.
+prevents consumers from mistaking ledger writes for required local inputs
+while still exposing the shape of the public transaction boundary.
 
 The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the
