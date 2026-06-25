@@ -152,9 +152,39 @@ let build_file_digest_lookup files =
          Hashtbl.replace lookup path (Digest.string content |> Digest.to_hex));
   lookup
 
+let build_file_content_lookup files =
+  let lookup = Hashtbl.create 16 in
+  files
+  |> List.iter (fun (_circuit, path, content) ->
+         Hashtbl.replace lookup path content);
+  lookup
+
 let find_file_digest lookup = function
   | Some path -> Hashtbl.find_opt lookup path
   | None -> None
+
+let find_file_content lookup path =
+  match (lookup, path) with
+  | Some lookup, Some path -> Hashtbl.find_opt lookup path
+  | _ -> None
+
+let in_memory_artifact_status_json path content =
+  let byte_length = String.length content in
+  `Assoc
+    [
+      ("path", `String path);
+      ("present", `Bool true);
+      ("source", `String "in-memory");
+      ("byteLength", `Int byte_length);
+      ("nonEmpty", `Bool (byte_length > 0));
+      ("contentDigest", `String (Digest.string content |> Digest.to_hex));
+      ("digestAlgorithm", `String "md5");
+    ]
+
+let sidecar_status_json ?sidecar_content_lookup ~output_dir path =
+  match find_file_content sidecar_content_lookup (Some path) with
+  | Some content -> in_memory_artifact_status_json path content
+  | None -> artifact_status_json ~output_dir path
 
 let operation_count circuit = List.length (assoc_list "operationTable" circuit)
 
@@ -269,55 +299,55 @@ let raw_artifact_count ~count_field ~list_field raw_artifact =
         ~default:(List.length (assoc_list list_field json))
   | None -> 0
 
-let raw_preview_sidecar_status ~output_dir raw_preview =
+let raw_preview_sidecar_status ?sidecar_content_lookup ~output_dir raw_preview =
   match raw_preview with
-  | Some json -> Option.map (artifact_status_json ~output_dir)
+  | Some json -> Option.map (sidecar_status_json ?sidecar_content_lookup ~output_dir)
       (assoc_string "rawPreviewPath" json)
   | None -> None
 
-let raw_preview_map_sidecar_status ~output_dir raw_preview =
+let raw_preview_map_sidecar_status ?sidecar_content_lookup ~output_dir raw_preview =
   match raw_preview with
-  | Some json -> Option.map (artifact_status_json ~output_dir)
+  | Some json -> Option.map (sidecar_status_json ?sidecar_content_lookup ~output_dir)
       (assoc_string "rawPreviewMapPath" json)
   | None -> None
 
-let raw_preview_program_sidecar_status ~output_dir raw_preview =
+let raw_preview_program_sidecar_status ?sidecar_content_lookup ~output_dir raw_preview =
   match raw_preview with
-  | Some json -> Option.map (artifact_status_json ~output_dir)
+  | Some json -> Option.map (sidecar_status_json ?sidecar_content_lookup ~output_dir)
       (assoc_string "rawPreviewProgramPath" json)
   | None -> None
 
-let raw_encoder_sidecar_status ~output_dir raw_encoder =
+let raw_encoder_sidecar_status ?sidecar_content_lookup ~output_dir raw_encoder =
   match raw_encoder with
-  | Some json -> Option.map (artifact_status_json ~output_dir)
+  | Some json -> Option.map (sidecar_status_json ?sidecar_content_lookup ~output_dir)
       (assoc_string "rawEncoderPath" json)
   | None -> None
 
-let raw_text_candidate_sidecar_status ~output_dir raw_text_candidate =
+let raw_text_candidate_sidecar_status ?sidecar_content_lookup ~output_dir raw_text_candidate =
   match raw_text_candidate with
   | Some json ->
-      Option.map (artifact_status_json ~output_dir)
+      Option.map (sidecar_status_json ?sidecar_content_lookup ~output_dir)
         (assoc_string "rawTextCandidatePath" json)
   | None -> None
 
-let raw_text_candidate_map_sidecar_status ~output_dir raw_text_candidate =
+let raw_text_candidate_map_sidecar_status ?sidecar_content_lookup ~output_dir raw_text_candidate =
   match raw_text_candidate with
   | Some json ->
-      Option.map (artifact_status_json ~output_dir)
+      Option.map (sidecar_status_json ?sidecar_content_lookup ~output_dir)
         (assoc_string "rawTextCandidateMapPath" json)
   | None -> None
 
-let raw_artifact_sidecar_status ~output_dir raw_artifact =
+let raw_artifact_sidecar_status ?sidecar_content_lookup ~output_dir raw_artifact =
   match raw_artifact with
   | Some json ->
-      Option.map (artifact_status_json ~output_dir)
+      Option.map (sidecar_status_json ?sidecar_content_lookup ~output_dir)
         (assoc_string "directRawArtifactPath" json)
   | None -> None
 
-let raw_artifact_map_sidecar_status ~output_dir raw_artifact =
+let raw_artifact_map_sidecar_status ?sidecar_content_lookup ~output_dir raw_artifact =
   match raw_artifact with
   | Some json ->
-      Option.map (artifact_status_json ~output_dir)
+      Option.map (sidecar_status_json ?sidecar_content_lookup ~output_dir)
         (assoc_string "directRawArtifactMapPath" json)
   | None -> None
 
@@ -520,7 +550,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
     ~raw_artifact_lookup ~raw_preview_map_digest_lookup
     ~raw_preview_program_digest_lookup ~raw_encoder_digest_lookup
     ~raw_text_candidate_map_digest_lookup ~raw_artifact_digest_lookup
-    ~raw_artifact_map_digest_lookup circuit =
+    ~raw_artifact_map_digest_lookup ?sidecar_content_lookup circuit =
   let compact_name =
     Option.value (assoc_string "compactName" circuit) ~default:"<unknown>"
   in
@@ -582,7 +612,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
       ~list_field:"displayDiagnostics" raw_artifact
   in
   let raw_preview_sidecar =
-    raw_preview_sidecar_status ~output_dir raw_preview
+    raw_preview_sidecar_status ?sidecar_content_lookup ~output_dir raw_preview
   in
   let raw_preview_expected_digest =
     opt_assoc_string "rawPreviewDigest" raw_preview
@@ -595,7 +625,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
       raw_preview_sidecar
   in
   let raw_preview_map_sidecar =
-    raw_preview_map_sidecar_status ~output_dir raw_preview
+    raw_preview_map_sidecar_status ?sidecar_content_lookup ~output_dir
+      raw_preview
   in
   let raw_preview_map_expected_digest =
     find_file_digest raw_preview_map_digest_lookup
@@ -609,7 +640,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
       raw_preview_map_sidecar
   in
   let raw_preview_program_sidecar =
-    raw_preview_program_sidecar_status ~output_dir raw_preview
+    raw_preview_program_sidecar_status ?sidecar_content_lookup ~output_dir
+      raw_preview
   in
   let raw_preview_program_expected_digest =
     find_file_digest raw_preview_program_digest_lookup
@@ -623,7 +655,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
       raw_preview_program_sidecar
   in
   let raw_encoder_sidecar =
-    raw_encoder_sidecar_status ~output_dir raw_encoder
+    raw_encoder_sidecar_status ?sidecar_content_lookup ~output_dir raw_encoder
   in
   let raw_encoder_expected_digest =
     find_file_digest raw_encoder_digest_lookup
@@ -636,7 +668,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
     digest_matches_sidecar raw_encoder_expected_digest raw_encoder_sidecar
   in
   let raw_text_candidate_sidecar =
-    raw_text_candidate_sidecar_status ~output_dir raw_text_candidate
+    raw_text_candidate_sidecar_status ?sidecar_content_lookup ~output_dir
+      raw_text_candidate
   in
   let raw_text_candidate_expected_digest =
     opt_assoc_string "rawTextCandidateDigest" raw_text_candidate
@@ -649,7 +682,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
       raw_text_candidate raw_text_candidate_sidecar
   in
   let raw_text_candidate_map_sidecar =
-    raw_text_candidate_map_sidecar_status ~output_dir raw_text_candidate
+    raw_text_candidate_map_sidecar_status ?sidecar_content_lookup ~output_dir
+      raw_text_candidate
   in
   let raw_text_candidate_map_expected_digest =
     find_file_digest raw_text_candidate_map_digest_lookup
@@ -663,7 +697,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
       raw_text_candidate_map_sidecar
   in
   let raw_artifact_sidecar =
-    raw_artifact_sidecar_status ~output_dir raw_artifact
+    raw_artifact_sidecar_status ?sidecar_content_lookup ~output_dir
+      raw_artifact
   in
   let raw_artifact_expected_digest =
     find_file_digest raw_artifact_digest_lookup
@@ -676,7 +711,8 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
     digest_matches_sidecar raw_artifact_expected_digest raw_artifact_sidecar
   in
   let raw_artifact_map_sidecar =
-    raw_artifact_map_sidecar_status ~output_dir raw_artifact
+    raw_artifact_map_sidecar_status ?sidecar_content_lookup ~output_dir
+      raw_artifact
   in
   let raw_artifact_map_expected_digest =
     find_file_digest raw_artifact_map_digest_lookup
@@ -1622,6 +1658,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_raw_encoder = "contract.direct-zkir-raw-encoder.json")
     ?(source_raw_text_candidate = "contract.direct-zkir-raw-text.json")
     ?(source_raw_artifact = "contract.direct-zkir-raw-artifact.json")
+    ?(sidecar_status_mode = `Filesystem)
     ~toolchain_manifest ~proof_circuits ir =
   let plan = Direct_zkir_plan.to_yojson ir in
   let boundary = Direct_zkir_boundary.to_yojson ~source_plan ir in
@@ -1638,35 +1675,52 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     Direct_zkir_raw_preview.to_yojson ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ir
   in
-  let raw_preview_map_digest_lookup =
+  let raw_preview_files =
+    Direct_zkir_raw_preview.preview_files ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ir
+  in
+  let raw_preview_map_files =
     Direct_zkir_raw_preview.preview_map_files ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ir
-    |> build_file_digest_lookup
+  in
+  let raw_preview_program_files =
+    Direct_zkir_raw_preview.preview_program_files ~source_plan
+      ~source_draft ~source_wire_program ~source_encoder_input ir
+  in
+  let raw_preview_map_digest_lookup =
+    raw_preview_map_files |> build_file_digest_lookup
   in
   let raw_preview_program_digest_lookup =
-    Direct_zkir_raw_preview.preview_program_files ~source_plan ~source_draft
-      ~source_wire_program ~source_encoder_input ir
-    |> build_file_digest_lookup
+    raw_preview_program_files |> build_file_digest_lookup
   in
   let raw_encoder =
     Direct_zkir_raw_encoder.to_yojson ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview ir
   in
-  let raw_encoder_digest_lookup =
+  let raw_encoder_files =
     Direct_zkir_raw_encoder.encoder_files ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview ir
-    |> build_file_digest_lookup
+  in
+  let raw_encoder_digest_lookup =
+    raw_encoder_files |> build_file_digest_lookup
   in
   let raw_text_candidate =
     Direct_zkir_raw_text.to_yojson ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview
       ~source_raw_encoder ir
   in
-  let raw_text_candidate_map_digest_lookup =
+  let raw_text_candidate_files =
+    Direct_zkir_raw_text.candidate_files ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ~source_raw_preview
+      ~source_raw_encoder ir
+  in
+  let raw_text_candidate_map_files =
     Direct_zkir_raw_text.candidate_map_files ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview
       ~source_raw_encoder ir
-    |> build_file_digest_lookup
+  in
+  let raw_text_candidate_map_digest_lookup =
+    raw_text_candidate_map_files |> build_file_digest_lookup
   in
   let raw_artifact =
     Direct_zkir_raw_artifact.to_yojson ~source_plan ~source_draft
@@ -1674,19 +1728,34 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ~source_raw_encoder ~source_boundary
       ~source_raw_text:source_raw_text_candidate ir
   in
-  let raw_artifact_digest_lookup =
+  let raw_artifact_files =
     Direct_zkir_raw_artifact.artifact_files ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview
       ~source_raw_encoder ~source_boundary
       ~source_raw_text:source_raw_text_candidate ir
-    |> build_file_digest_lookup
   in
-  let raw_artifact_map_digest_lookup =
+  let raw_artifact_map_files =
     Direct_zkir_raw_artifact.artifact_map_files ~source_plan ~source_draft
       ~source_wire_program ~source_encoder_input ~source_raw_preview
       ~source_raw_encoder ~source_boundary
       ~source_raw_text:source_raw_text_candidate ir
-    |> build_file_digest_lookup
+  in
+  let raw_artifact_digest_lookup =
+    raw_artifact_files |> build_file_digest_lookup
+  in
+  let raw_artifact_map_digest_lookup =
+    raw_artifact_map_files |> build_file_digest_lookup
+  in
+  let sidecar_content_lookup =
+    match sidecar_status_mode with
+    | `Filesystem -> None
+    | `In_memory ->
+        Some
+          (build_file_content_lookup
+             (raw_preview_files @ raw_preview_map_files
+             @ raw_preview_program_files @ raw_encoder_files
+             @ raw_text_candidate_files @ raw_text_candidate_map_files
+             @ raw_artifact_files @ raw_artifact_map_files))
   in
   let draft_lookup = build_lookup (assoc_list "circuits" draft) in
   let boundary_lookup = build_lookup (assoc_list "circuits" boundary) in
@@ -1741,7 +1810,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
          ~raw_preview_map_digest_lookup
          ~raw_preview_program_digest_lookup ~raw_encoder_digest_lookup
          ~raw_text_candidate_map_digest_lookup ~raw_artifact_lookup
-         ~raw_artifact_digest_lookup ~raw_artifact_map_digest_lookup)
+         ~raw_artifact_digest_lookup ~raw_artifact_map_digest_lookup
+         ?sidecar_content_lookup)
       eligible_circuits
     @ List.map
         (skipped_circuit_json ~proof_circuits ~boundary_lookup
@@ -1809,9 +1879,10 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
 let render ?source_plan ?source_boundary ?source_draft ~output_dir ~toolchain_manifest
     ?source_wire_program ?source_encoder_input ?source_raw_preview
     ?source_raw_encoder ?source_raw_text_candidate
+    ?sidecar_status_mode
     ~proof_circuits ir =
   to_yojson ?source_plan ?source_boundary ?source_draft ?source_wire_program
     ?source_encoder_input ?source_raw_preview ?source_raw_encoder
-    ?source_raw_text_candidate ~output_dir ~toolchain_manifest
+    ?source_raw_text_candidate ?sidecar_status_mode ~output_dir ~toolchain_manifest
     ~proof_circuits ir
   |> Midnight_ir.pp_json

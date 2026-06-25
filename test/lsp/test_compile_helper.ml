@@ -257,12 +257,12 @@ let midnight_preview_compiles _ =
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});
-    assert_bool "direct comparison waits for sidecar integrity"
+    assert_bool "direct comparison waits for managed proof references"
       (contains direct_zkir_comparison
-         {|"status": "blocked-by-direct-sidecar-integrity"|});
-    assert_bool "direct comparison records sidecar integrity block"
+         {|"status": "waiting-for-managed-zkir-reference"|});
+    assert_bool "direct comparison records managed proof reference wait"
       (contains direct_zkir_comparison
-         {|"comparisonState": "blocked-by-direct-sidecar-integrity"|})
+         {|"comparisonState": "waiting-for-managed-zkir-reference"|})
   | Error _ -> assert_failure "expected Midnight preview Ok"
 
 let pure_hash_midnight_source =
@@ -960,46 +960,46 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"readyForEncoder": true|});
     assert_bool "direct comparison records raw preview readiness"
       (contains direct_zkir_comparison {|"rawPreviewReady": true|});
-    assert_bool "direct comparison records missing preview sidecar digest match"
+    assert_bool "direct comparison records preview sidecar digest match"
       (contains direct_zkir_comparison
-         {|"rawPreviewSidecarMatchesDigest": false|});
+         {|"rawPreviewSidecarMatchesDigest": true|});
     assert_bool
-      "direct comparison records missing preview map sidecar digest match"
+      "direct comparison records preview map sidecar digest match"
       (contains direct_zkir_comparison
-         {|"rawPreviewMapSidecarMatchesDigest": false|});
+         {|"rawPreviewMapSidecarMatchesDigest": true|});
     assert_bool
-      "direct comparison records missing preview program sidecar digest match"
+      "direct comparison records preview program sidecar digest match"
       (contains direct_zkir_comparison
-         {|"rawPreviewProgramSidecarMatchesDigest": false|});
+         {|"rawPreviewProgramSidecarMatchesDigest": true|});
     assert_bool "direct comparison records raw encoder readiness"
       (contains direct_zkir_comparison {|"rawEncoderReady": true|});
-    assert_bool "direct comparison records missing raw encoder sidecar digest match"
+    assert_bool "direct comparison records raw encoder sidecar digest match"
       (contains direct_zkir_comparison
-         {|"rawEncoderSidecarMatchesDigest": false|});
+         {|"rawEncoderSidecarMatchesDigest": true|});
     assert_bool "direct comparison records raw encoder payload readiness"
       (contains direct_zkir_comparison
          {|"rawEncoderPayloadsComplete": true|});
     assert_bool "direct comparison records raw text candidate readiness"
       (contains direct_zkir_comparison {|"rawTextCandidateReady": true|});
-    assert_bool "direct comparison records missing sidecar digest match"
+    assert_bool "direct comparison records raw text sidecar digest match"
       (contains direct_zkir_comparison
-         {|"rawTextCandidateSidecarMatchesDigest": false|});
+         {|"rawTextCandidateSidecarMatchesDigest": true|});
     assert_bool
-      "direct comparison records missing raw text map sidecar digest match"
+      "direct comparison records raw text map sidecar digest match"
       (contains direct_zkir_comparison
-         {|"rawTextCandidateMapSidecarMatchesDigest": false|});
+         {|"rawTextCandidateMapSidecarMatchesDigest": true|});
     assert_bool "direct comparison records raw artifact readiness"
       (contains direct_zkir_comparison {|"rawArtifactReady": true|});
-    assert_bool "direct comparison records missing raw artifact sidecar digest match"
+    assert_bool "direct comparison records raw artifact sidecar digest match"
       (contains direct_zkir_comparison
-         {|"rawArtifactSidecarMatchesDigest": false|});
+         {|"rawArtifactSidecarMatchesDigest": true|});
     assert_bool
-      "direct comparison records missing raw artifact map sidecar digest match"
+      "direct comparison records raw artifact map sidecar digest match"
       (contains direct_zkir_comparison
-         {|"rawArtifactMapSidecarMatchesDigest": false|});
-    assert_bool "direct comparison records missing aggregate sidecar integrity"
+         {|"rawArtifactMapSidecarMatchesDigest": true|});
+    assert_bool "direct comparison records aggregate sidecar integrity"
       (contains direct_zkir_comparison
-         {|"directSidecarsMatchDigests": false|});
+         {|"directSidecarsMatchDigests": true|});
     assert_bool "direct comparison carries direct raw preview"
       (contains direct_zkir_comparison {|"directRawPreview": {|});
     assert_bool "direct comparison carries direct raw encoder"
@@ -1044,49 +1044,57 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_comparison {|"directRawArtifactSidecar": {|});
     assert_bool "direct comparison carries raw artifact map sidecar status"
       (contains direct_zkir_comparison {|"directRawArtifactMapSidecar": {|});
-    assert_bool "LSP comparison does not claim sidecar file exists"
+    assert_bool "LSP comparison records in-memory preview sidecar"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview"|}
-      && contains direct_zkir_comparison {|"present": false|});
-    assert_bool "LSP comparison does not claim map sidecar file exists"
+      && contains direct_zkir_comparison {|"source": "in-memory"|}
+      && contains direct_zkir_comparison {|"present": true|});
+    assert_bool "LSP comparison records in-memory preview map sidecar"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview.map.json"|}
-      && contains direct_zkir_comparison {|"present": false|});
-    assert_bool "LSP comparison does not claim program sidecar file exists"
+      && contains direct_zkir_comparison {|"source": "in-memory"|}
+      && contains direct_zkir_comparison {|"present": true|});
+    assert_bool "LSP comparison records in-memory preview program sidecar"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-preview/commit.zkir.preview.program.json"|}
-      && contains direct_zkir_comparison {|"present": false|});
-    assert_bool "LSP comparison does not claim raw encoder sidecar file exists"
+      && contains direct_zkir_comparison {|"source": "in-memory"|}
+      && contains direct_zkir_comparison {|"present": true|});
+    assert_bool "LSP comparison records in-memory raw encoder sidecar"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-encoder/commit.zkir.encoder.json"|}
-      && contains direct_zkir_comparison {|"present": false|});
+      && contains direct_zkir_comparison {|"source": "in-memory"|}
+      && contains direct_zkir_comparison {|"present": true|});
     assert_bool
-      "LSP comparison does not claim raw text candidate sidecar file exists"
+      "LSP comparison records in-memory raw text candidate sidecar"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-text/commit.zkir.candidate"|}
-      && contains direct_zkir_comparison {|"present": false|});
+      && contains direct_zkir_comparison {|"source": "in-memory"|}
+      && contains direct_zkir_comparison {|"present": true|});
     assert_bool
-      "LSP comparison does not claim raw text candidate map sidecar file exists"
+      "LSP comparison records in-memory raw text candidate map sidecar"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-text/commit.zkir.candidate.map.json"|}
-      && contains direct_zkir_comparison {|"present": false|});
-    assert_bool "LSP comparison does not claim raw artifact sidecar file exists"
+      && contains direct_zkir_comparison {|"source": "in-memory"|}
+      && contains direct_zkir_comparison {|"present": true|});
+    assert_bool "LSP comparison records in-memory raw artifact sidecar"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-artifact/commit.zkir.experimental"|}
-      && contains direct_zkir_comparison {|"present": false|});
+      && contains direct_zkir_comparison {|"source": "in-memory"|}
+      && contains direct_zkir_comparison {|"present": true|});
     assert_bool
-      "LSP comparison does not claim raw artifact map sidecar file exists"
+      "LSP comparison records in-memory raw artifact map sidecar"
       (contains direct_zkir_comparison
          {|"path": "direct-zkir/raw-artifact/commit.zkir.experimental.map.json"|}
-      && contains direct_zkir_comparison {|"present": false|});
+      && contains direct_zkir_comparison {|"source": "in-memory"|}
+      && contains direct_zkir_comparison {|"present": true|});
     assert_bool "direct comparison records preview toolchain"
       (contains direct_zkir_comparison {|"status": "not-requested"|});
-    assert_bool "direct comparison blocks on direct sidecar integrity"
+    assert_bool "direct comparison waits for managed runtime reference"
       (contains direct_zkir_comparison
-         {|"comparisonState": "blocked-by-direct-sidecar-integrity"|});
-    assert_bool "direct comparison top status blocks on sidecar integrity"
+         {|"comparisonState": "waiting-for-managed-runtime-reference"|});
+    assert_bool "direct comparison top status waits for runtime reference"
       (contains direct_zkir_comparison
-         {|"status": "blocked-by-direct-sidecar-integrity"|});
+         {|"status": "waiting-for-managed-runtime-reference"|});
     assert_bool "direct comparison records runtime reference kind"
       (contains direct_zkir_comparison {|"referenceKind": "pure-runtime"|});
     assert_bool "direct comparison records expected runtime path"

@@ -2664,13 +2664,17 @@ comparison returned by the LSP are the same JSON shapes as
 `contract.direct-zkir-comparison.json`; they still record
 `rawZkirEmitted: false` and must not be treated as official `.zkir`
 artifacts. The raw-preview payload emits deterministic preview text only
-for encoder-ready direct circuits. The comparison payload uses the same
-`waiting-for-managed-runtime-reference` state for direct-eligible
-circuits that a filesystem compile reports before Compact runtime
-reference artifacts exist. The existing `cabol.compileToUplc` command remains
-Cardano-only and returns a target error for Midnight documents, so editor
-previews cannot accidentally run the CABOL source through the Cardano
-UPLC pipeline.
+for encoder-ready direct circuits. In the LSP path, direct sidecar
+statuses are marked as `source: "in-memory"` and their digests are
+checked against the generated sidecar contents instead of probing the
+filesystem. The comparison payload therefore advances past direct
+sidecar integrity and uses `waiting-for-managed-runtime-reference` for
+pure direct-eligible circuits, or `waiting-for-managed-zkir-reference`
+for proof-required circuits, until a filesystem/toolchain compile
+produces the Compact-managed references. The existing
+`cabol.compileToUplc` command remains Cardano-only and returns a target
+error for Midnight documents, so editor previews cannot accidentally run
+the CABOL source through the Cardano UPLC pipeline.
 
 CABOL locates the Compact toolchain in this order:
 

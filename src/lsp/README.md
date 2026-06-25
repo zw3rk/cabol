@@ -107,4 +107,7 @@ but candidates:
   draft/encoder-input/raw-preview/raw-preview-map/raw-preview-program/
   raw-encoder/raw-encoder-program/raw-text-candidate/
   raw-text-candidate-map/raw-artifact/raw-artifact-map/comparison artifacts
-  before filesystem artifact generation.
+  before filesystem artifact generation. Midnight comparison previews use
+  in-memory sidecar content for direct sidecar digest checks, then wait
+  for managed Compact runtime/ZKIR references when those references have
+  not been generated.

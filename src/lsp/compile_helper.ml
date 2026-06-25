@@ -229,6 +229,7 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
           Cabol_midnight.Direct_zkir_comparison.render
             ~output_dir:midnight_preview_output_dir
             ~toolchain_manifest:midnight_preview_toolchain_manifest
+            ~sidecar_status_mode:`In_memory
             ~proof_circuits:(Cabol_midnight.Backend.proof_circuits ir)
             ir
         in
