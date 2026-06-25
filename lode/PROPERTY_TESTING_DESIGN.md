@@ -57,6 +57,12 @@ CABOL/Midnight rules as hand-written source:
 - model `OCTET-VECTOR LENGTH N` as byte-vector storage
   (`PIC X(N) USAGE IS OCTET-VECTOR`) and `ZK-FIELD-ELEMENT` as scalar
   storage (`PIC 9(78) USAGE IS COMPUTATIONAL-X`);
+- choose byte-vector versus field-scalar declarations from the generated
+  value's semantic role, not from its apparent width. A 32-byte hash
+  preimage, digest, public key, nonce, signature, or message fragment is
+  still a byte-vector case; `PIC 9(78) USAGE IS COMPUTATIONAL-X` and
+  `ZK-FIELD-ELEMENT` are scalar-field cases, not generic "private ZK"
+  spellings;
 - preserve disclosure direction as `source TO target`, using either
   `MOVE source TO target WITH DISCLOSURE` or
   `DISCLOSE source TO target`;
@@ -1152,6 +1158,14 @@ the compiler: `PIC` shape plus `USAGE` interpretation. Syntactic sugar
 is an authoring convenience that expands into those layers before type
 checking. It is not a third runtime type and it is not a backend
 coercion.
+
+Generator typing is role-first. It should decide "byte-vector hash
+preimage" or "field scalar" before choosing a spelling. The fact that a
+byte preimage is commonly 32 bytes and a field scalar may occupy a
+similar backend-sized representation is not a license to render the
+preimage as `PIC 9(78) USAGE IS COMPUTATIONAL-X`. `COMPUTATIONAL-X`
+means scalar-field arithmetic in the current design; it does not mark a
+value as private, secret, witness-owned, or generally ZK-flavored.
 
 This is the PIC-first compromise for Midnight sources. Authors can write
 `OCTET-VECTOR LENGTH 32` or `ZK-FIELD-ELEMENT` instead of the fully

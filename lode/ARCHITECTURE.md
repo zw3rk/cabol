@@ -68,7 +68,10 @@ backend lowers it:
   expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. These are different
   semantic domains, not interchangeable backend encodings. The
   misspelled `OCTET-ECTOR` is a suggested correction, not accepted
-  sugar;
+  sugar. `COMPUTATIONAL-X` is scalar-field arithmetic storage, not a
+  generic privacy marker; hash preimages, digests, public keys, nonces,
+  signatures, and message fragments stay in the byte-vector domain unless
+  the source uses an explicit conversion;
 - ledger disclosure is source-to-target movement:
   `MOVE source TO ledger-target WITH DISCLOSURE`, with
   `DISCLOSE source TO ledger-target` as an alias. The reversed

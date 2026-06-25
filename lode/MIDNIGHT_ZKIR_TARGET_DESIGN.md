@@ -42,6 +42,18 @@ questions as v1 language rules:
   truncated, not a CABOL `REJECT-TRANSACTION`, and not an on-chain
   verifier rejection.
 
+The v1 rule is role-first, not width-first. A value that happens to be
+32 bytes is not automatically a backend field element. The
+bulletin-board `SECRET-KEY` and `AUTHOR-PUBLIC-KEY` are byte-oriented
+hash inputs/outputs, so the positive examples use `OCTET-VECTOR LENGTH
+32` or `PIC X(32) USAGE IS OCTET-VECTOR`. `PIC 9(78) USAGE IS
+COMPUTATIONAL-X`, `ZK-FIELD-ELEMENT`, and
+`PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` are for values whose source
+semantics are scalar-field arithmetic. `COMPUTATIONAL-X` is not a
+generic marker for "private ZK data"; privacy is determined by storage
+section and flow, while scalar/byte intent is determined by the
+canonical PIC/USAGE/domain record.
+
 ## Normative Syntax Contract
 
 This section is the single source of truth for the review decisions that
@@ -100,6 +112,13 @@ not part of v1. It hides a bytes-to-field conversion inside a declaration
 and erases whether the value should be checked as exact byte transport or
 as a scalar field element. The misspelling `OCTET-ECTOR` may receive a
 spelling suggestion, but it is not a compatibility spelling.
+
+This is deliberately stricter than "hyper-authentic" COBOL-like storage
+decoration. A declaration such as `05 SECRET-KEY PIC 9(78) USAGE IS
+COMPUTATIONAL-X.` is syntactically meaningful for a scalar secret, but it
+is the wrong declaration for a hash preimage unless the contract also
+performs an explicit bytes-to-field conversion. That conversion is not a
+v1 declaration shortcut.
 
 In other words, `OCTET-VECTOR LENGTH 32` is shorthand for
 `PIC X(32) USAGE IS OCTET-VECTOR`, while `ZK-FIELD-ELEMENT` is shorthand

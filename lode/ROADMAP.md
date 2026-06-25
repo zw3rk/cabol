@@ -36,7 +36,9 @@ sugar for `PIC X(N) USAGE IS OCTET-VECTOR`, keep `ZK-FIELD-ELEMENT` and
 `PIC 9(78) USAGE IS COMPUTATIONAL-X`, explicitly reject the false rule
 that maps `OCTET-VECTOR LENGTH N` to `PIC 9(78)`, reject mixed
 byte-vector / field-element declarations until explicit bytes-to-field
-conversion semantics exist, preserve the canonical `(PIC shape, USAGE
+conversion semantics exist, treat `COMPUTATIONAL-X` as scalar-field
+arithmetic storage rather than a generic private-ZK marker, preserve the
+canonical `(PIC shape, USAGE
 interpretation, semantic domain)` triple through generation and
 diagnostics, and reject overwide fixed-width inputs with local ZK
 circuit generation diagnostics before proof construction. These local
