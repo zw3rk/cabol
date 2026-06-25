@@ -1343,9 +1343,10 @@ length/includes receiver and
 needle types, binary operand types, unary operand types, conditional
 child types, indexed receiver/index types and payloads, bytes-concat
 component types, generic function-call names and argument types/wires,
-host-call targets/arguments/returns, map-insert key/value expression IDs
-plus resolved key/value expression input wire IDs and disclosure
-metadata, and common expression/value dependency wire IDs.
+display message expression input wires, host-call targets/arguments/returns,
+map-insert key/value expression IDs plus resolved key/value expression input
+wire IDs and disclosure metadata, and common expression/value dependency
+wire IDs.
 The full `sourceInstruction` debug body remains in the wire-program
 artifact; later handoff layers carry only the compact reference.
 It also records top-level and per-circuit `encoderInputValidation`
@@ -1571,7 +1572,8 @@ Pure `REJECT-TRANSACTION CODE` statements run through the same path as
 `reject` rows, preserving structured code and reason payloads in
 encoder input, raw preview, raw text, and final raw-artifact maps.
 Public `DISPLAY` statements run through as `display` rows, preserving
-message-expression payloads while remaining circuit no-ops.
+message-expression payloads plus the resolved message input wire while
+remaining circuit no-ops.
 The same direct artifact path covers pure `EXIT-CIRCUIT` / bare
 `GOBACK` unit returns through `return-unit` draft, wire, encoder,
 raw-text, and final experimental raw-artifact rows, including source

@@ -1987,8 +1987,9 @@ inputs, bytes-concat component types, data-constr call argument types
 and input wires,
 map-insert key/value expression IDs plus resolved key/value expression
 input wires and disclosure flags,
-host-call targets, arguments, argument types, returning metadata, and
-common dependency/input/output wire IDs.
+display message expression input wires, host-call targets, arguments,
+argument types, returning metadata, and common dependency/input/output
+wire IDs.
 It also records top-level and per-circuit `encoderInputValidation`
 objects with `readyForRawEncoder`, `knownWireReferences`,
 `supportedWireOpcodes`, `payloadsComplete`, instruction/wire counts,

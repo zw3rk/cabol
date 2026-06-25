@@ -467,6 +467,7 @@ let instruction_json value_lookup wire_lookup idx op =
     | "display" ->
         opt_string_field "messageExpressionId"
           (assoc_string "messageExpressionId" op)
+        @ opt_string_field "messageExpressionInputWireId" first_expression_wire
     | "reject" ->
         opt_string_field "code" (assoc_string "code" op)
         @ opt_json_field "reason" (assoc "reason" op)

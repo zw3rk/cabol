@@ -72,7 +72,7 @@ let required_payload_fields = function
         "returning";
       ]
   | "wire.reject" -> [ "code"; "reason" ]
-  | "wire.display" -> [ "messageExpressionId" ]
+  | "wire.display" -> [ "messageExpressionId"; "messageExpressionInputWireId" ]
   | "wire.expr.reference" -> [ "sourceValue"; "sourceValueWireId" ]
   | "wire.expr.persistent-hash" ->
       [

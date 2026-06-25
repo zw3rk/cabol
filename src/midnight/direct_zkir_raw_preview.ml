@@ -272,8 +272,9 @@ let instruction_payload_summary instr opcode =
               (payload_scalar payload "code")
               (payload_scalar payload "reason")
         | "wire.display" ->
-            Printf.sprintf "display %s expr-inputs=%s"
+            Printf.sprintf "display %s wire=%s expr-inputs=%s"
               (payload_scalar payload "messageExpressionId")
+              (payload_scalar payload "messageExpressionInputWireId")
               (payload_wire_list payload "expressionInputWireIds")
         | _ -> ""
       in

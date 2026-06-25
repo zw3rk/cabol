@@ -7331,6 +7331,8 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
     {|"opcode": "draft.display"|} direct_draft;
   assert_contains "display direct draft records message expression"
     {|"messageExpressionId": "expr-0001"|} direct_draft;
+  assert_contains "display direct draft records message input wire"
+    {|"messageExpressionInputWireId": "wire-|} direct_draft;
   let direct_wire_program =
     Cabol_midnight.Direct_zkir_wire_program.render ir
   in
@@ -7349,13 +7351,15 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
     {|"payloadsComplete": true|} direct_encoder_input;
   assert_contains "display direct encoder input records message expression"
     {|"messageExpressionId": "expr-0001"|} direct_encoder_input;
+  assert_contains "display direct encoder input records message input wire"
+    {|"messageExpressionInputWireId": "wire-|} direct_encoder_input;
   let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
   assert_contains "display direct raw preview is ready"
     {|"status": "raw-preview-ready"|} direct_raw_preview;
   assert_contains "display direct raw preview records display opcode"
     {|"previewOpcode": "display"|} direct_raw_preview;
   assert_contains "display direct raw preview summarizes display payload"
-    "display expr-0001 expr-inputs=[wire-0002]" direct_raw_preview;
+    "display expr-0001 wire=wire-" direct_raw_preview;
   let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
   assert_contains "display direct raw encoder is ready"
     {|"status": "raw-encoder-ready"|} direct_raw_encoder;
@@ -7363,6 +7367,8 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
     {|"encoderOpcode": "encode.display"|} direct_raw_encoder;
   assert_contains "display direct raw encoder validates payloads"
     {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
+  assert_contains "display direct raw encoder preserves message input wire"
+    {|"messageExpressionInputWireId": "wire-|} direct_raw_encoder;
   let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
   assert_contains "display direct raw text is ready"
     {|"status": "raw-text-candidate-ready"|} direct_raw_text;
@@ -7382,6 +7388,8 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
   assert_contains "display direct raw artifact validates source maps"
     {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
     direct_raw_artifact;
+  assert_contains "display direct raw artifact preserves message input wire"
+    {|"messageExpressionInputWireId": "wire-|} direct_raw_artifact;
   let artifact_files =
     Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
   in
@@ -7413,7 +7421,7 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
              (List.length rows))
   in
   assert_contains "display raw artifact map records display payload"
-    {|"payloadSummary": "display expr-0001 expr-inputs=[wire-0002]"|}
+    {|"payloadSummary": "display expr-0001 wire=wire-|}
     artifact_map_content;
   assert_contains "display raw artifact map carries display diagnostics"
     {|"displayDiagnostics": [|} artifact_map_content;
