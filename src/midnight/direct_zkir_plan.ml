@@ -1632,25 +1632,36 @@ let rec add_type_hints_for_target_type ir hints expr typ =
             | None -> ())
 
 and add_bytes_concat_type_hints ir hints expr typ target_width components =
-  let target_typed_components = ref [] in
+  let unknown_components = ref [] in
   let known_width = ref 0 in
-  let unresolved = ref false in
   components
   |> List.iter (fun component ->
          let component_expr = compact_expr component in
          if target_typed_data_constr_bytes component_expr then
-           target_typed_components := component_expr :: !target_typed_components
+           unknown_components := component_expr :: !unknown_components
          else
-           match expression_type ir component_expr |> bytes_width_of_type with
+           (add_expression_internal_type_hints ir hints component_expr;
+            match
+              expression_type_from_hints ir hints component_expr
+              |> bytes_width_of_type
+            with
            | Some width -> known_width := !known_width + width
-           | None -> unresolved := true);
-  match (!unresolved, !target_typed_components) with
-  | false, [ component_expr ] ->
+           | None ->
+               unknown_components := component_expr :: !unknown_components));
+  match List.rev !unknown_components with
+  | [] ->
+      if !known_width = target_width then add_type_hint hints expr typ
+  | [ component_expr ] ->
       let remaining_width = target_width - !known_width in
       if remaining_width >= 0 then (
         let component_type = Printf.sprintf "Bytes<%d>" remaining_width in
-        add_type_hint hints component_expr component_type;
-        add_type_hint hints expr typ)
+        add_type_hints_for_target_type ir hints component_expr component_type;
+        match
+          expression_type_from_hints ir hints component_expr
+          |> bytes_width_of_type
+        with
+        | Some width when width = remaining_width -> add_type_hint hints expr typ
+        | _ -> ())
   | _ -> ()
 
 and add_conditional_type_hints ir hints expr typ then_branch else_branch =

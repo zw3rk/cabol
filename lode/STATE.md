@@ -44,10 +44,11 @@
 > result type from the receiver expression, so
 > `slice<3>(source_value, 1)[input_idx]` remains a ready `Bytes<1>`
 > handoff instead of blocking as a `Field` assignment,
-> target-typed `data_constr_field_bytes(...)` components inside
-> `Bytes[...]` concatenations now infer the single missing component
-> width from the fixed byte target when every other component width is
-> known, and the same target typing now propagates through fixed-width
+> target-typed byte expressions inside `Bytes[...]` concatenations now
+> infer the single missing component width from the fixed byte target
+> when every other component width is known, including conditional
+> wrappers around `data_constr_field_bytes(...)`, and the same target
+> typing now propagates through fixed-width
 > conditional branches plus `persistentHash<Bytes<N>>(...)` and
 > multi-argument `persistentHash<[Bytes<N>, ...]>(...)` positions and
 > fixed-width byte equality/inequality operands,
@@ -1334,6 +1335,14 @@ the payload length is at most `N`; malformed padded literals block with
 component has a fixed `Bytes<N>` type; empty `Bytes[]` remains ready,
 while malformed concatenations block with
 `unsupported-bytes-concat-component-type`.
+When the concat result is checked against a fixed-width target, exactly
+one component may receive the remaining width from the target context.
+That component can be a direct `data_constr_field_bytes(...)` extraction
+or another expression that becomes fixed-width after recursive target
+typing, such as a conditional whose branch extracts a Data byte field.
+The rule remains deliberately narrow: two unknown components, a negative
+remaining width, or an expression that cannot prove the requested
+`Bytes<N>` type still block direct emission instead of guessing.
 Bounded slices are direct-ready only for fixed byte sources and
 non-negative literal ranges inside the source width; malformed slices
 stay structured but block with `unsupported-slice-source-type`,

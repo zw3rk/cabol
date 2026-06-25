@@ -1577,14 +1577,19 @@ ready as `Bytes<0>`. Malformed concatenations stay structured
 `unsupported-bytes-concat-component-type`.
 When a concat is assigned to, returned as, or inserted into a target with
 a fixed byte width, the direct plan may infer the width of exactly one
-target-typed `data_constr_field_bytes(...)` component from the target
-width minus the other known component widths. This keeps source shapes
-such as `Bytes[...data_constr_field_bytes(raw, 0), ...pad(1, "!")]`
-direct-ready for a `Bytes<3>` target by recording the data-field
-component as `Bytes<2>` instead of defaulting the helper to `Bytes<32>`.
-The rule is deliberately not a general solver: if more than one component
-needs target typing, or if any other component width is unknown, the
-concat remains blocked rather than guessed.
+target-typed component from the target width minus the other known
+component widths. The target-typed component may be a direct
+`data_constr_field_bytes(...)` extraction or an expression that becomes
+fixed-width after recursive target typing, such as a conditional branch
+that extracts a Data byte field. This keeps source shapes such as
+`Bytes[...data_constr_field_bytes(raw, 0), ...pad(1, "!")]` and
+`Bytes[...(use_raw ? data_constr_field_bytes(raw, 0) : pad(2, "!!")),
+...pad(1, "!")]` direct-ready for a `Bytes<3>` target by recording the
+unknown component as `Bytes<2>` instead of defaulting the helper to
+`Bytes<32>`. The rule is deliberately not a general solver: if more than
+one component needs target typing, if the remaining width is negative, or
+if the candidate expression cannot prove the requested fixed width after
+recursive hints, the concat remains blocked rather than guessed.
 Fixed-width conditional result contexts use the same conservative target
 typing. If a `condition ? then : else` expression is assigned to,
 returned as, or inserted into a `Bytes<N>` target, the direct plan may

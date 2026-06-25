@@ -4543,6 +4543,97 @@ let test_midnight_direct_plan_infers_concat_data_constr_byte_width _ =
   assert_contains "data-constr concat raw artifact keeps concat opcode"
     "encode.expr.bytes-concat" direct_raw_artifact
 
+let test_midnight_direct_plan_infers_concat_conditional_data_constr_byte_width
+    _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let decl storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
+  let flag_decl = decl M.Linkage "USE-RAW" "use_raw" "Boolean" in
+  let joined_decl = decl M.Working "JOINED" "joined" "Bytes<3>" in
+  let expr compact = { M.source = compact; compact } in
+  let source_expr =
+    expr
+      {|Bytes[...(use_raw ? data_constr_field_bytes(raw_datum, 0) : pad(2, "!!")), ...pad(1, "!")]|}
+  in
+  let target_expr = expr "joined" in
+  let ir =
+    { M.contract_name = "DIRECT-DATA-CONSTR-CONCAT-CONDITIONAL-PLAN";
+      compact_name = "direct_data_constr_concat_conditional_plan";
+      synthetic_values = [];
+      declarations = [ raw_decl; flag_decl; joined_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "JOIN-CONDITIONAL-DATA";
+            compact_name = "join_conditional_data";
+            public_args = [ raw_decl; flag_decl ];
+            return_type = "Bytes<3>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = source_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<3>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "conditional data-constr concat plan records eligible circuit"
+    {|"eligibleCircuits": [ "join_conditional_data" ]|} direct_plan;
+  assert_contains "conditional data-constr concat plan records ready circuit"
+    {|"emitterReadyCircuits": [ "join_conditional_data" ]|} direct_plan;
+  assert_contains "conditional data-constr concat plan records concat node"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "conditional data-constr concat plan records conditional node"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "conditional data-constr concat plan records data helper node"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "conditional data-constr concat plan infers helper width"
+    {|"resultType": "Bytes<2>"|} direct_plan;
+  assert_contains "conditional data-constr concat plan records branch width"
+    {|"thenType": "Bytes<2>"|} direct_plan;
+  assert_contains "conditional data-constr concat plan records component widths"
+    {|"componentTypes": [ "Bytes<2>", "Bytes<1>" ]|} direct_plan;
+  assert_not_contains
+    "conditional data-constr concat plan has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  assert_not_contains "conditional data-constr concat plan has no concat blocker"
+    "unsupported-bytes-concat-component-type" direct_plan;
+  assert_not_contains "conditional data-constr concat plan has no branch blocker"
+    "unsupported-conditional-branch-type" direct_plan;
+  assert_not_contains "conditional data-constr concat plan has no fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "conditional data-constr concat raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "conditional data-constr concat raw artifact keeps data opcode"
+    "encode.expr.data-constr-call" direct_raw_artifact;
+  assert_contains "conditional data-constr concat raw artifact keeps concat opcode"
+    "encode.expr.bytes-concat" direct_raw_artifact;
+  assert_contains
+    "conditional data-constr concat raw artifact keeps conditional opcode"
+    "encode.expr.conditional" direct_raw_artifact
+
 let test_midnight_direct_plan_infers_conditional_data_constr_byte_width _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -22942,6 +23033,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_data_constr_call_expression;
          "direct zkir plan infers concat data-constr byte width"
          >:: test_midnight_direct_plan_infers_concat_data_constr_byte_width;
+         "direct zkir plan infers concat conditional data-constr byte width"
+         >:: test_midnight_direct_plan_infers_concat_conditional_data_constr_byte_width;
          "direct zkir plan infers conditional data-constr byte width"
          >:: test_midnight_direct_plan_infers_conditional_data_constr_byte_width;
          "direct zkir plan infers hash data-constr byte width"
