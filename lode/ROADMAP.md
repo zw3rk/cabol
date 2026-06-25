@@ -3122,10 +3122,12 @@ dependencies.
   `ownCurrencySymbol` source. The Blaster theorem generator now lowers
   `CURRENT-POLICY-ID` as a minting-only bytes operand in generic
   asset-policy positions and rejects that operand for non-minting
-  theorem purposes.
+  theorem purposes. A later 2026-06-25 follow-up specializes the fused
+  output count+value helper into unseen/seen scan states so literal
+  state branches are not emitted.
   Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 38,513 UPLC text
+  recursiveUplc=False, recursiveListWalker=False` with 38,501 UPLC text
   bytes, 482 manifest lines, and 61 manifest-counted builtins after the
   exact-one two-output script-count guard path, immediate bounded
   minted-token / output asset-sum reject guard paths, fused-guard

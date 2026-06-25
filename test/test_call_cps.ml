@@ -71,6 +71,41 @@ let rec count_builtin name = function
   | Cps_ast.THalt term -> count_builtin name term
   | _ -> 0
 
+let rec count_if_with_literal_bool_condition expected = function
+  | Cps_ast.TIf (cond, then_term, else_term) ->
+      let here =
+        match cond with
+        | Cps_ast.TValue (Cps_ast.VBool value) when value = expected -> 1
+        | _ -> 0
+      in
+      here
+      + count_if_with_literal_bool_condition expected cond
+      + count_if_with_literal_bool_condition expected then_term
+      + count_if_with_literal_bool_condition expected else_term
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc arg -> acc + count_if_with_literal_bool_condition expected arg)
+        0 args
+  | Cps_ast.TLet (_, e1, e2) ->
+      count_if_with_literal_bool_condition expected e1
+      + count_if_with_literal_bool_condition expected e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      count_if_with_literal_bool_condition expected e1
+      + count_if_with_literal_bool_condition expected e2
+  | Cps_ast.TApp (fn, args) ->
+      count_if_with_literal_bool_condition expected fn
+      + List.fold_left
+          (fun acc arg -> acc + count_if_with_literal_bool_condition expected arg)
+          0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun acc arg -> acc + count_if_with_literal_bool_condition expected arg)
+        0 args
+  | Cps_ast.TSelect (term, _) ->
+      count_if_with_literal_bool_condition expected term
+  | Cps_ast.THalt term -> count_if_with_literal_bool_condition expected term
+  | _ -> 0
+
 let rec count_let_binding name = function
   | Cps_ast.TLet (bound, e1, e2) ->
       (if bound = name then 1 else 0)
@@ -2540,6 +2575,16 @@ END CONTRACT test-bounded-script-count-value-guard.
         ~msg:"two-output count+value fused guard should tail once"
         1
         (count_letcont_param_prefix "sov_one_value_tail" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count+value fused guard should specialize literal false state"
+        0
+        (count_if_with_literal_bool_condition false cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count+value fused guard should specialize literal true state"
+        0
+        (count_if_with_literal_bool_condition true cps.body);
       assert_bool
         "count+value fused guard should still compare script and asset keys"
         (contains_primop Cps_ast.PEqualsData cps.body);

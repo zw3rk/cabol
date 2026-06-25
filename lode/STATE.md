@@ -295,17 +295,19 @@ bounded `sum-output-value-at-script` reject guard when the output
 `Value` map bounds are declared, preserving the original count-vs-value
 reject reason through a status result while scanning the bounded outputs
 once. It records `proofPreparation: phase=nonrecursive,
-recursiveUplc=False, recursiveListWalker=False` with 38,513 UPLC bytes,
+recursiveUplc=False, recursiveListWalker=False` with 38,501 UPLC bytes,
 482 UPLC lines, and 61 manifest-counted builtins after the V3 preamble
 decodes cached bounded `txInfo.outputs` once for the script-output and
 attacker-output checks, after bounded output script-hash scans started
 comparing ledger-origin credentials directly against constructed
 `ScriptCredential` data, and after fused bounded value-sum guards can
 reuse cached linkage keys and record field lists plus the UPLC optimizer
-stopped duplicating multi-use partial decoder bindings. The
+stopped duplicating multi-use partial decoder bindings. A 2026-06-25
+follow-up specializes the fused count+value helper into unseen/seen scan
+states so literal state branches are not emitted. The
 focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations` against the
-current 38,513-byte profile. A focused
+current 38,501-byte profile. A focused
 Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
 `BLASTER_LAKE_TIMEOUT_SECONDS=300` first timed out against the previous
 47,039-byte / 587-line / 89-builtin nonrecursive profile. After the

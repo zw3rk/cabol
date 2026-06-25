@@ -4125,12 +4125,12 @@ let bounded_outputs_at_script_count_one_value_status_lookup ctx
   let value_failure = mk_value (VInt 2) in
   let success = mk_value (VInt 0) in
 
-  let finish seen_term value_ok_term =
-    TIf (seen_term, TIf (value_ok_term, success, value_failure), count_failure)
+  let finish_seen value_ok_term =
+    TIf (value_ok_term, success, value_failure)
   in
 
-  let rec scan current_list remaining seen_term value_ok_term =
-    if remaining <= 0 then finish seen_term value_ok_term
+  let rec scan_unseen current_list remaining =
+    if remaining <= 0 then count_failure
     else
       let head_out = fresh_var "sov_one_value_head" in
       let to_flds = fresh_var "sov_one_value_toflds" in
@@ -4168,21 +4168,26 @@ let bounded_outputs_at_script_count_one_value_status_lookup ctx
                   TLetCont
                     ( k_amount,
                       [ amount_ok ],
-                      continue_with (mk_value (VBool true)) (TVar amount_ok),
+                      continue_with (TVar amount_ok),
                       TPrimApp
                         (PEq, [ TVar amount; TVar expected_var ], k_amount) )
                 )))
       in
-      let inspect_head continue_with =
-        let on_script_match =
-          TIf (seen_term, count_failure, read_asset_and_continue continue_with)
+      let inspect_head =
+        let continue_without_match =
+          if remaining = 1 then count_failure
+          else scan_unseen tail_lst (remaining - 1)
+        in
+        let continue_after_match value_ok_next =
+          if remaining = 1 then finish_seen value_ok_next
+          else scan_seen tail_lst (remaining - 1) value_ok_next
         in
         let check_credential =
           script_credential_equals cred_d script_cred cred_eq
             (TIf
                ( TVar cred_eq,
-                 on_script_match,
-                 continue_with seen_term value_ok_term ))
+                 read_asset_and_continue continue_after_match,
+                 continue_without_match ))
         in
         bind_primop PHeadList [ TVar current_list ] head_out
           (unpack_constr_fields head_out to_flds
@@ -4192,18 +4197,56 @@ let bounded_outputs_at_script_count_one_value_status_lookup ctx
                    (access_field_at addr_flds 0 cred_d check_credential))))
       in
       let inspect_nonempty =
-        if remaining = 1 then
-          inspect_head (fun seen_next value_ok_next ->
-            finish seen_next value_ok_next)
+        if remaining = 1 then inspect_head
         else
           bind_primop PTailList [ TVar current_list ] tail_lst
-            (inspect_head (fun seen_next value_ok_next ->
-              scan tail_lst (remaining - 1) seen_next value_ok_next))
+            inspect_head
       in
       TLetCont
         ( k_empty,
           [ is_empty ],
-          TIf (TVar is_empty, finish seen_term value_ok_term, inspect_nonempty),
+          TIf (TVar is_empty, count_failure, inspect_nonempty),
+          TPrimApp (PNullList, [ TVar current_list ], k_empty) )
+  and scan_seen current_list remaining value_ok_term =
+    if remaining <= 0 then finish_seen value_ok_term
+    else
+      let head_out = fresh_var "sov_one_value_head" in
+      let to_flds = fresh_var "sov_one_value_toflds" in
+      let addr_d = fresh_var "sov_one_value_addr" in
+      let addr_flds = fresh_var "sov_one_value_aflds" in
+      let cred_d = fresh_var "sov_one_value_cred" in
+      let tail_lst = fresh_var "sov_one_value_tail" in
+      let is_empty = fresh_var "sov_one_value_empty" in
+      let cred_eq = fresh_var "sov_one_value_credeq" in
+
+      let k_empty = fresh_cont "sov_one_value_empk" in
+
+      let inspect_head =
+        let continue_without_match =
+          if remaining = 1 then finish_seen value_ok_term
+          else scan_seen tail_lst (remaining - 1) value_ok_term
+        in
+        let check_credential =
+          script_credential_equals cred_d script_cred cred_eq
+            (TIf (TVar cred_eq, count_failure, continue_without_match))
+        in
+        bind_primop PHeadList [ TVar current_list ] head_out
+          (unpack_constr_fields head_out to_flds
+             (access_field_at to_flds Cabol_common.Plutus_v3.TxOut.address
+                addr_d
+                (unpack_constr_fields addr_d addr_flds
+                   (access_field_at addr_flds 0 cred_d check_credential))))
+      in
+      let inspect_nonempty =
+        if remaining = 1 then inspect_head
+        else
+          bind_primop PTailList [ TVar current_list ] tail_lst
+            inspect_head
+      in
+      TLetCont
+        ( k_empty,
+          [ is_empty ],
+          TIf (TVar is_empty, finish_seen value_ok_term, inspect_nonempty),
           TPrimApp (PNullList, [ TVar current_list ], k_empty) )
   in
   TLet
@@ -4221,9 +4264,7 @@ let bounded_outputs_at_script_count_one_value_status_lookup ctx
                   construct_script_credential hash_var script_cred
                     (with_txinfo_list_field ctx txinfo_var
                        Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-                       (scan outs_l limit
-                          (mk_value (VBool false))
-                          (mk_value (VBool false)))) ))))
+                       (scan_unseen outs_l limit)) ))))
 
 (** read-output-datum-field-{int,bytes,data}: find the FIRST output at
     [hash_data_term], assert its datum is an inline OutputDatum
