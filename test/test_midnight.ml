@@ -1893,6 +1893,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"returnWireIds": [|} direct_wire_program;
   assert_contains "direct wire program records aggregate wire order"
     {|"wireInstructionOrder": [|} direct_wire_program;
+  assert_contains "direct wire program records source instruction refs"
+    {|"sourceInstructionRef": {|} direct_wire_program;
   assert_contains "direct wire program records hash wire opcode"
     {|"wireOpcode": "wire.expr.persistent-hash"|} direct_wire_program;
   assert_contains "direct wire program records assign wire opcode"

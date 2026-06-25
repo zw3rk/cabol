@@ -423,15 +423,19 @@ let source_instruction_ref_fingerprint row =
   | _ -> None
 
 let wire_program_source_instruction_fingerprint ~source_wire_program row =
-  match (assoc_string "sourceInstructionId" row, assoc "sourceInstruction" row) with
-  | Some instruction_id, Some (`Assoc _ as source_instruction)
-    when instruction_id <> "" ->
-      Some
-        ( source_wire_program,
-          instruction_id,
-          Digest.string (Yojson.Safe.to_string source_instruction) |> Digest.to_hex,
-          "md5" )
-  | _ -> None
+  match source_instruction_ref_fingerprint row with
+  | Some _ as fingerprint -> fingerprint
+  | None -> (
+      match (assoc_string "sourceInstructionId" row, assoc "sourceInstruction" row) with
+      | Some instruction_id, Some (`Assoc _ as source_instruction)
+        when instruction_id <> "" ->
+          Some
+            ( source_wire_program,
+              instruction_id,
+              Digest.string (Yojson.Safe.to_string source_instruction)
+              |> Digest.to_hex,
+              "md5" )
+      | _ -> None)
 
 let source_instruction_ref_sequence rows =
   List.filter_map source_instruction_ref_fingerprint rows
@@ -1341,6 +1345,150 @@ let comparison_summary_json circuit_rows =
              circuit_rows) );
     ]
 
+let to_yojson_from_artifacts ~source_plan ~source_boundary ~source_draft
+    ~output_dir ~source_wire_program ~source_encoder_input ~source_raw_preview
+    ~source_raw_encoder ~source_raw_text_candidate ~source_raw_artifact
+    ~toolchain_manifest ~proof_circuits ~plan ~boundary ~draft ~wire_program
+    ~encoder_input ~raw_preview ~raw_preview_map_files
+    ~raw_preview_program_files ~raw_encoder ~raw_encoder_files
+    ~raw_text_candidate ~raw_text_candidate_map_files ~raw_artifact
+    ~raw_artifact_files ~raw_artifact_map_files () =
+  let raw_preview_map_digest_lookup =
+    raw_preview_map_files |> build_file_digest_lookup
+  in
+  let raw_preview_program_digest_lookup =
+    raw_preview_program_files |> build_file_digest_lookup
+  in
+  let raw_encoder_digest_lookup =
+    raw_encoder_files |> build_file_digest_lookup
+  in
+  let raw_text_candidate_map_digest_lookup =
+    raw_text_candidate_map_files |> build_file_digest_lookup
+  in
+  let raw_artifact_digest_lookup =
+    raw_artifact_files |> build_file_digest_lookup
+  in
+  let raw_artifact_map_digest_lookup =
+    raw_artifact_map_files |> build_file_digest_lookup
+  in
+  let draft_lookup = build_lookup (assoc_list "circuits" draft) in
+  let boundary_lookup = build_lookup (assoc_list "circuits" boundary) in
+  let wire_program_lookup =
+    build_lookup (assoc_list "circuits" wire_program)
+  in
+  let wire_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" wire_program)
+  in
+  let encoder_input_lookup =
+    build_lookup (assoc_list "circuits" encoder_input)
+  in
+  let encoder_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" encoder_input)
+  in
+  let raw_preview_lookup =
+    build_lookup (assoc_list "circuits" raw_preview)
+  in
+  let raw_preview_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" raw_preview)
+  in
+  let raw_encoder_lookup =
+    build_lookup (assoc_list "circuits" raw_encoder)
+  in
+  let raw_encoder_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" raw_encoder)
+  in
+  let raw_text_candidate_lookup =
+    build_lookup (assoc_list "circuits" raw_text_candidate)
+  in
+  let raw_text_candidate_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" raw_text_candidate)
+  in
+  let raw_artifact_lookup =
+    build_lookup (assoc_list "circuits" raw_artifact)
+  in
+  let raw_artifact_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" raw_artifact)
+  in
+  let draft_skipped_lookup =
+    build_lookup (assoc_list "skippedCircuits" draft)
+  in
+  let eligible_circuits = assoc_list "circuits" plan in
+  let skipped_circuits = assoc_list "skippedCircuits" plan in
+  let eligible_names = assoc_string_list "eligibleCircuits" plan in
+  let circuit_rows =
+    List.map
+      (eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
+         ~draft_lookup ~boundary_lookup ~wire_program_lookup
+         ~encoder_input_lookup ~raw_preview_lookup ~raw_encoder_lookup
+         ~raw_text_candidate_lookup
+         ~raw_preview_map_digest_lookup
+         ~raw_preview_program_digest_lookup ~raw_encoder_digest_lookup
+         ~raw_text_candidate_map_digest_lookup ~raw_artifact_lookup
+         ~raw_artifact_digest_lookup ~raw_artifact_map_digest_lookup)
+      eligible_circuits
+    @ List.map
+        (skipped_circuit_json ~proof_circuits ~boundary_lookup
+           ~draft_skipped_lookup
+           ~wire_skipped_lookup ~encoder_skipped_lookup
+           ~raw_preview_skipped_lookup ~raw_encoder_skipped_lookup
+           ~raw_text_candidate_skipped_lookup ~raw_artifact_skipped_lookup)
+        skipped_circuits
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-direct-zkir-comparison");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("status", `String (top_status circuit_rows eligible_names));
+      ("rawZkirEmitted", `Bool false);
+      ("contract", Option.value (assoc "contract" plan) ~default:`Null);
+      ("planArtifact", `String source_plan);
+      ("boundaryArtifact", `String source_boundary);
+      ("draftArtifact", `String source_draft);
+      ("wireProgramArtifact", `String source_wire_program);
+      ("encoderInputArtifact", `String source_encoder_input);
+      ("rawPreviewArtifact", `String source_raw_preview);
+      ("rawEncoderArtifact", `String source_raw_encoder);
+      ("rawTextCandidateArtifact", `String source_raw_text_candidate);
+      ("rawArtifactArtifact", `String source_raw_artifact);
+      ( "rawPreviewFiles",
+        Option.value (assoc "rawPreviewFiles" raw_preview) ~default:(`List [])
+      );
+      ( "rawPreviewMapFiles",
+        Option.value (assoc "rawPreviewMapFiles" raw_preview)
+          ~default:(`List []) );
+      ( "rawPreviewProgramFiles",
+        Option.value (assoc "rawPreviewProgramFiles" raw_preview)
+          ~default:(`List []) );
+      ( "rawEncoderFiles",
+        Option.value (assoc "rawEncoderFiles" raw_encoder) ~default:(`List [])
+      );
+      ( "rawTextCandidateFiles",
+        Option.value
+          (assoc "rawTextCandidateFiles" raw_text_candidate)
+          ~default:(`List []) );
+      ( "rawTextCandidateMapFiles",
+        Option.value
+          (assoc "rawTextCandidateMapFiles" raw_text_candidate)
+          ~default:(`List []) );
+      ( "rawArtifactFiles",
+        Option.value (assoc "directRawArtifactFiles" raw_artifact)
+          ~default:(`List []) );
+      ( "rawArtifactMapFiles",
+        Option.value (assoc "directRawArtifactMapFiles" raw_artifact)
+          ~default:(`List []) );
+      ("managedBackend", `String "compact-managed-zkir");
+      ("eligibleCircuits", string_list_json eligible_names);
+      ("skippedCircuits", `List skipped_circuits);
+      ("proofCircuits", string_list_json proof_circuits);
+      ("comparisonSummary", comparison_summary_json circuit_rows);
+      ( "referenceArtifactPolicy",
+        `String
+          "Proof circuits compare against Compact-managed .zkir/.bzkir references. Pure direct-eligible circuits compare against generated Compact runtime artifacts under compiler/ and contract/; they do not require per-circuit .zkir/.bzkir proof artifacts." );
+      ("toolchain", toolchain_manifest);
+      ("circuits", `List circuit_rows);
+    ]
+
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_boundary = "contract.direct-zkir-boundary.json")
     ?(source_draft = "contract.direct-zkir-draft.json") ~output_dir
@@ -1355,7 +1503,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let boundary = Direct_zkir_boundary.to_yojson ~source_plan ir in
   let draft = Direct_zkir_draft.to_yojson ~source_plan ir in
   let wire_program =
-    Direct_zkir_wire_program.to_yojson ~source_plan ~source_draft ir
+    Direct_zkir_wire_program.to_yojson ~source_plan ~source_draft
+      ~source_wire_program ir
   in
   let encoder_input =
     Direct_zkir_encoder_input.to_yojson ~source_plan ~source_draft

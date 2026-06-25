@@ -25,7 +25,9 @@
 > docs now also pin explicit `RETURNING` witness fetches and local
 > input/proof-setup classification for overwide boundary values; direct
 > ZKIR now emits an experimental raw text candidate and line-map sidecar
-> after the raw encoder for encoder-ready pure circuits and summarizes
+> after the raw encoder for encoder-ready pure circuits, carries
+> wire-program `sourceInstructionRef` fingerprints, reuses rendered
+> direct artifacts during filesystem packaging, and summarizes
 > stage-level payload-body digest checks in the manifest; the first
 > Midnight golden pins privacy-bulletin-board IR and Compact output; LSP
 > preview now dispatches `cabol.compileToUplc` only for
@@ -1224,7 +1226,10 @@ through the final experimental raw-artifact stage. Source-level
 runtime `STRING ... WITH POINTER` over public pointer inputs now reaches
 the same handoff as guarded pointer/delimiter finite selection with
 `conditional`, `slice`, `binary-op`, `unary-op`, assignment, reject, and
-return rows while keeping the direct-plan JSON compact. Source-level
+return rows while keeping the direct-plan JSON compact and allowing the
+filesystem compile path to package the full direct artifact set without
+re-rendering the direct chain for every sidecar and manifest check.
+Source-level
 fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte
 reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
 `bytes-concat` rows. Source-level fixed-byte `INSPECT ... REPLACING` over
@@ -1701,9 +1706,11 @@ The comparison summary and the primary manifest's compact
 carry per-stage payload-body match booleans and counts, so LSP clients
 and replay tools can identify the exact failing handoff stage without
 opening the full comparison artifact. The comparison now performs the same
-cross-stage check for `sourceInstructionRef` fingerprints and recomputes
-the authoritative expected sequence from the wire-program artifact's full
-`sourceInstruction` bodies. It reports per-stage
+cross-stage check for `sourceInstructionRef` fingerprints; wire-program
+rows carry those fingerprints next to the full `sourceInstruction` body, so
+the backend can validate and package direct artifacts from pre-rendered
+JSON rows instead of repeatedly serializing and hashing the same draft
+payloads. It reports per-stage
 expected/count/complete/sequence fields plus
 `directSourceInstructionRefsComplete`,
 `directSourceInstructionRefsMatch`, and

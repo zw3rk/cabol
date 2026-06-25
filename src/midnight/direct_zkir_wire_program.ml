@@ -95,7 +95,23 @@ let assignment_output_wire_ids instructions =
          | _ -> false)
   |> List.concat_map (assoc_string_list "valueOutputWireIds")
 
-let wire_instruction_json phase instr =
+let source_instruction_ref ~source_wire_program ~draft_opcode instr =
+  let source_digest, source_digest_algorithm =
+    ( `String (Digest.string (Yojson.Safe.to_string instr) |> Digest.to_hex),
+      `String "md5" )
+  in
+  `Assoc
+    [
+      ("sourceArtifact", `String source_wire_program);
+      ( "sourceInstructionId",
+        Option.value (assoc "instructionId" instr) ~default:`Null );
+      ("sourceInstructionDigest", source_digest);
+      ("sourceInstructionDigestAlgorithm", source_digest_algorithm);
+      ("draftOpcode", `String draft_opcode);
+      ("wireOpcode", `String (wire_opcode_of_draft_opcode draft_opcode));
+    ]
+
+let wire_instruction_json ~source_wire_program phase instr =
   let draft_opcode =
     Option.value (assoc_string "opcode" instr) ~default:"<missing>"
   in
@@ -108,6 +124,8 @@ let wire_instruction_json phase instr =
        ("draftOpcode", `String draft_opcode);
        ("inputWireIds", `List (assoc_list "inputWireIds" instr));
        ("outputWireIds", `List (assoc_list "outputWireIds" instr));
+       ( "sourceInstructionRef",
+         source_instruction_ref ~source_wire_program ~draft_opcode instr );
        ("sourceInstruction", instr);
      ]
     @ opt_string_field "expressionId" (assoc_string "expressionId" instr)
@@ -134,31 +152,35 @@ let unsupported_opcode_rows instructions =
          | _ -> None)
 
 let unknown_wire_rows instructions =
-  let rows = ref [] in
-  let rec collect path = function
-    | `String value when starts_with ~prefix:"wire-unknown:" value ->
-        rows :=
-          `Assoc [ ("fieldPath", `String path); ("wireId", `String value) ]
-          :: !rows
-    | `List values ->
-        values
-        |> List.iteri (fun idx value ->
-               collect (Printf.sprintf "%s[%d]" path idx) value)
-    | `Assoc fields ->
-        fields
-        |> List.iter (fun (name, value) ->
-               let child_path =
-                 if path = "" then name else Printf.sprintf "%s.%s" path name
-               in
-               collect child_path value)
-    | _ -> ()
-  in
-  instructions |> List.iter (collect "");
-  List.rev !rows
+  instructions
+  |> List.concat_map (fun instr ->
+         let instruction_id =
+           Option.value (assoc_string "sourceInstructionId" instr)
+             ~default:"<unknown>"
+         in
+         [ ("inputWireIds", assoc_string_list "inputWireIds" instr);
+           ("outputWireIds", assoc_string_list "outputWireIds" instr) ]
+         |> List.concat_map (fun (field_name, wire_ids) ->
+                wire_ids
+                |> List.filter_map (fun wire_id ->
+                       if starts_with ~prefix:"wire-unknown:" wire_id then
+                         Some
+                           (`Assoc
+                             [
+                               ("instructionId", `String instruction_id);
+                               ("field", `String field_name);
+                               ("wireId", `String wire_id);
+                             ])
+                       else None)))
   |> unique_rows (function
        | `Assoc fields ->
-           let field_path =
-             match List.assoc_opt "fieldPath" fields with
+           let instruction_id =
+             match List.assoc_opt "instructionId" fields with
+             | Some (`String value) -> value
+             | _ -> ""
+           in
+           let field =
+             match List.assoc_opt "field" fields with
              | Some (`String value) -> value
              | _ -> ""
            in
@@ -167,7 +189,7 @@ let unknown_wire_rows instructions =
              | Some (`String value) -> value
              | _ -> ""
            in
-           field_path ^ ":" ^ wire_id
+           instruction_id ^ ":" ^ field ^ ":" ^ wire_id
        | _ -> "")
 
 let wire_validation_json expression_program operation_program =
@@ -186,15 +208,19 @@ let wire_validation_json expression_program operation_program =
       ("unknownWireReferences", `List unknown_wires);
     ]
 
-let circuit_wire_program_json circuit =
+let circuit_wire_program_json ~source_wire_program circuit =
   let wire_table = assoc_list "wireTable" circuit in
   let expression_instructions = assoc_list "expressionInstructions" circuit in
   let operation_instructions = assoc_list "instructions" circuit in
   let expression_program =
-    List.map (wire_instruction_json "expression") expression_instructions
+    List.map
+      (wire_instruction_json ~source_wire_program "expression")
+      expression_instructions
   in
   let operation_program =
-    List.map (wire_instruction_json "operation") operation_instructions
+    List.map
+      (wire_instruction_json ~source_wire_program "operation")
+      operation_instructions
   in
   let wire_validation =
     wire_validation_json expression_program operation_program
@@ -239,14 +265,14 @@ let circuit_wire_program_json circuit =
       ("operationProgram", `List operation_program);
     ]
 
-let skipped_ready_summary circuit =
+let skipped_ready_summary ~source_wire_program circuit =
   let readiness = assoc "emitterReadiness" circuit in
   let reasons =
     match readiness with
     | None -> []
     | Some value -> assoc_list "unsupportedReasons" value
   in
-  let blocked_wire_program = circuit_wire_program_json circuit in
+  let blocked_wire_program = circuit_wire_program_json ~source_wire_program circuit in
   `Assoc
     [
       ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
@@ -257,7 +283,7 @@ let skipped_ready_summary circuit =
       ("blockedWireProgram", blocked_wire_program);
     ]
 
-let skipped_circuit_summary skipped =
+let skipped_circuit_summary ~source_wire_program skipped =
   let blocked_draft =
     match assoc "blockedDraft" skipped with
     | Some (`Assoc _ as draft) -> Some draft
@@ -272,7 +298,7 @@ let skipped_circuit_summary skipped =
        ("blockedWireProgramAvailable", `Bool (blocked_draft <> None));
      ]
     @ opt_json_field "blockedWireProgram"
-        (Option.map circuit_wire_program_json blocked_draft))
+        (Option.map (circuit_wire_program_json ~source_wire_program) blocked_draft))
 
 let circuit_ready_for_encoder = function
   | `Assoc fields -> (
@@ -298,7 +324,8 @@ let top_level_validation circuit_rows =
     ]
 
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
-    ?(source_draft = "contract.direct-zkir-draft.json") ir =
+    ?(source_draft = "contract.direct-zkir-draft.json")
+    ?(source_wire_program = "contract.direct-zkir-wire-program.json") ir =
   let draft = Direct_zkir_draft.to_yojson ~source_plan ir in
   let ready_circuits, unready_circuits =
     assoc_list "circuits" draft
@@ -307,7 +334,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let emitted_names =
     ready_circuits |> List.filter_map (assoc_string "compactName")
   in
-  let circuit_rows = List.map circuit_wire_program_json ready_circuits in
+  let circuit_rows =
+    List.map (circuit_wire_program_json ~source_wire_program) ready_circuits
+  in
   let validation = top_level_validation circuit_rows in
   let ready_for_encoder =
     match assoc_bool "readyForEncoder" validation with
@@ -338,8 +367,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("wireProgramCircuits", string_list_json emitted_names);
       ( "skippedCircuits",
         `List
-          (List.map skipped_ready_summary unready_circuits
-          @ List.map skipped_circuit_summary
+          (List.map (skipped_ready_summary ~source_wire_program) unready_circuits
+          @ List.map (skipped_circuit_summary ~source_wire_program)
               (assoc_list "skippedCircuits" draft)) );
       ("circuits", `List circuit_rows);
       ( "message",
@@ -347,5 +376,6 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
           "CABOL emitted an internal wire program for direct-ZKIR research. This is not official Midnight ZKIR and cannot replace Compact-generated .zkir/.bzkir artifacts." );
     ]
 
-let render ?source_plan ?source_draft ir =
-  to_yojson ?source_plan ?source_draft ir |> Midnight_ir.pp_json
+let render ?source_plan ?source_draft ?source_wire_program ir =
+  to_yojson ?source_plan ?source_draft ?source_wire_program ir
+  |> Midnight_ir.pp_json

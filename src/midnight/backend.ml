@@ -250,22 +250,42 @@ let artifact_status_with_expected_json ~output_dir ~content path =
           ])
   | status -> status
 
-let direct_zkir_artifact_expected_contents ~direct_zkir_comparison ir =
+type direct_zkir_rendered_artifacts = {
+  plan : string;
+  boundary : string;
+  draft : string;
+  wire_program : string;
+  encoder_input : string;
+  raw_preview : string;
+  raw_encoder : string;
+  raw_text : string;
+  raw_artifact : string;
+  comparison : string;
+}
+
+type direct_zkir_sidecar_files = {
+  raw_preview_files : (string * string * string) list;
+  raw_preview_map_files : (string * string * string) list;
+  raw_preview_program_files : (string * string * string) list;
+  raw_encoder_files : (string * string * string) list;
+  raw_text_candidate_files : (string * string * string) list;
+  raw_text_candidate_map_files : (string * string * string) list;
+  raw_artifact_files : (string * string * string) list;
+  raw_artifact_map_files : (string * string * string) list;
+}
+
+let direct_zkir_artifact_expected_contents rendered =
   [
-    ("contract.direct-zkir-plan.json", Direct_zkir_plan.render ir);
-    ("contract.direct-zkir-boundary.json", Direct_zkir_boundary.render ir);
-    ("contract.direct-zkir-draft.json", Direct_zkir_draft.render ir);
-    ( "contract.direct-zkir-wire-program.json",
-      Direct_zkir_wire_program.render ir );
-    ( "contract.direct-zkir-encoder-input.json",
-      Direct_zkir_encoder_input.render ir );
-    ("contract.direct-zkir-raw-preview.json", Direct_zkir_raw_preview.render ir);
-    ("contract.direct-zkir-raw-encoder.json", Direct_zkir_raw_encoder.render ir);
-    ("contract.direct-zkir-raw-text.json", Direct_zkir_raw_text.render ir);
-    ( "contract.direct-zkir-raw-artifact.json",
-      Direct_zkir_raw_artifact.render ir );
-    ( "contract.direct-zkir-comparison.json",
-      Midnight_ir.pp_json direct_zkir_comparison );
+    ("contract.direct-zkir-plan.json", rendered.plan);
+    ("contract.direct-zkir-boundary.json", rendered.boundary);
+    ("contract.direct-zkir-draft.json", rendered.draft);
+    ("contract.direct-zkir-wire-program.json", rendered.wire_program);
+    ("contract.direct-zkir-encoder-input.json", rendered.encoder_input);
+    ("contract.direct-zkir-raw-preview.json", rendered.raw_preview);
+    ("contract.direct-zkir-raw-encoder.json", rendered.raw_encoder);
+    ("contract.direct-zkir-raw-text.json", rendered.raw_text);
+    ("contract.direct-zkir-raw-artifact.json", rendered.raw_artifact);
+    ("contract.direct-zkir-comparison.json", rendered.comparison);
   ]
 
 let direct_zkir_artifact_statuses_json ~output_dir expected_contents =
@@ -290,6 +310,71 @@ let assoc_int name json =
 
 let assoc_list name json =
   match assoc name json with Some (`List values) -> values | _ -> []
+
+let parse_artifact_json text = Yojson.Safe.from_string text
+
+let direct_zkir_sidecar_files_from_json ~encoder_input_json ~raw_preview_json
+    ~raw_encoder_json ~raw_text_json ~raw_artifact_json =
+  let source_plan = "contract.direct-zkir-plan.json" in
+  let source_draft = "contract.direct-zkir-draft.json" in
+  let source_wire_program = "contract.direct-zkir-wire-program.json" in
+  let source_encoder_input = "contract.direct-zkir-encoder-input.json" in
+  let source_raw_preview = "contract.direct-zkir-raw-preview.json" in
+  let source_raw_encoder = "contract.direct-zkir-raw-encoder.json" in
+  let source_raw_text = "contract.direct-zkir-raw-text.json" in
+  let source_boundary = "contract.direct-zkir-boundary.json" in
+  let encoder_circuit_rows = assoc_list "circuits" encoder_input_json in
+  let raw_preview_rows = assoc_list "circuits" raw_preview_json in
+  let raw_encoder_rows = assoc_list "circuits" raw_encoder_json in
+  let raw_text_rows = assoc_list "circuits" raw_text_json in
+  let raw_artifact_rows = assoc_list "circuits" raw_artifact_json in
+  let contract json =
+    Option.value (assoc_string "contract" json) ~default:"<unknown>"
+  in
+  let raw_preview_files =
+    Direct_zkir_raw_preview.preview_file_rows raw_preview_rows
+  in
+  let raw_preview_map_files =
+    Direct_zkir_raw_preview.preview_map_file_rows ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input
+      (contract raw_preview_json) encoder_circuit_rows raw_preview_rows
+  in
+  let raw_preview_program_files =
+    Direct_zkir_raw_preview.preview_program_file_rows ~source_plan
+      ~source_draft ~source_wire_program ~source_encoder_input
+      (contract raw_preview_json) encoder_circuit_rows raw_preview_rows
+  in
+  let raw_encoder_files =
+    Direct_zkir_raw_encoder.raw_encoder_file_rows ~source_plan ~source_draft
+      ~source_wire_program ~source_encoder_input ~source_raw_preview
+      (contract raw_encoder_json) raw_encoder_rows
+  in
+  let raw_text_candidate_files =
+    Direct_zkir_raw_text.raw_text_candidate_file_rows raw_text_rows
+  in
+  let raw_text_candidate_map_files =
+    Direct_zkir_raw_text.raw_text_candidate_map_file_rows ~source_plan
+      ~source_draft ~source_wire_program ~source_encoder_input
+      ~source_raw_preview ~source_raw_encoder
+      (contract raw_text_json) raw_text_rows
+  in
+  let raw_artifact_files =
+    Direct_zkir_raw_artifact.raw_artifact_file_rows raw_artifact_rows
+  in
+  let raw_artifact_map_files =
+    Direct_zkir_raw_artifact.raw_artifact_map_file_rows ~source_raw_text
+      ~source_boundary (contract raw_artifact_json) raw_artifact_rows
+  in
+  {
+    raw_preview_files;
+    raw_preview_map_files;
+    raw_preview_program_files;
+    raw_encoder_files;
+    raw_text_candidate_files;
+    raw_text_candidate_map_files;
+    raw_artifact_files;
+    raw_artifact_map_files;
+  }
 
 let field_or_null name json = Option.value (assoc name json) ~default:`Null
 
@@ -642,14 +727,13 @@ let direct_zkir_comparison_manifest_summary_json comparison =
       ("circuitResults", `List circuit_results);
     ]
 
-let direct_zkir_raw_preview_file_statuses_json ~output_dir ir =
-  let preview_maps = Direct_zkir_raw_preview.preview_map_files ir in
-  let preview_programs = Direct_zkir_raw_preview.preview_program_files ir in
+let direct_zkir_raw_preview_file_statuses_json ~output_dir ~preview_files
+    ~preview_map_files ~preview_program_files =
   `List
-    (Direct_zkir_raw_preview.preview_files ir
+    (preview_files
     |> List.map (fun (circuit, path, content) ->
            let map_status =
-             preview_maps
+             preview_map_files
              |> List.find_opt (fun (map_circuit, _path, _content) ->
                     String.equal circuit map_circuit)
              |> Option.map (fun (_circuit, map_path, map_content) ->
@@ -658,7 +742,7 @@ let direct_zkir_raw_preview_file_statuses_json ~output_dir ir =
              |> Option.value ~default:`Null
            in
            let program_status =
-             preview_programs
+             preview_program_files
              |> List.find_opt (fun (program_circuit, _path, _content) ->
                     String.equal circuit program_circuit)
              |> Option.map (fun (_circuit, program_path, program_content) ->
@@ -676,9 +760,9 @@ let direct_zkir_raw_preview_file_statuses_json ~output_dir ir =
                ("program", program_status);
              ]))
 
-let direct_zkir_raw_encoder_file_statuses_json ~output_dir ir =
+let direct_zkir_raw_encoder_file_statuses_json ~output_dir ~encoder_files =
   `List
-    (Direct_zkir_raw_encoder.encoder_files ir
+    (encoder_files
     |> List.map (fun (circuit, path, content) ->
            `Assoc
              [
@@ -688,13 +772,13 @@ let direct_zkir_raw_encoder_file_statuses_json ~output_dir ir =
                );
              ]))
 
-let direct_zkir_raw_text_candidate_file_statuses_json ~output_dir ir =
-  let candidate_maps = Direct_zkir_raw_text.candidate_map_files ir in
+let direct_zkir_raw_text_candidate_file_statuses_json ~output_dir
+    ~candidate_files ~candidate_map_files =
   `List
-    (Direct_zkir_raw_text.candidate_files ir
+    (candidate_files
     |> List.map (fun (circuit, path, content) ->
            let map_status =
-             candidate_maps
+             candidate_map_files
              |> List.find_opt (fun (map_circuit, _path, _content) ->
                     String.equal circuit map_circuit)
              |> Option.map (fun (_circuit, map_path, map_content) ->
@@ -711,10 +795,9 @@ let direct_zkir_raw_text_candidate_file_statuses_json ~output_dir ir =
                ("map", map_status);
              ]))
 
-let direct_zkir_raw_artifact_file_statuses_json ~output_dir ir =
-  let raw_artifact_json = Direct_zkir_raw_artifact.to_yojson ir in
+let direct_zkir_raw_artifact_file_statuses_json ~output_dir ~raw_artifact_json
+    ~artifact_files ~artifact_map_files =
   let rows = assoc_list "circuits" raw_artifact_json in
-  let artifact_maps = Direct_zkir_raw_artifact.artifact_map_files ir in
   let find_row circuit =
     List.find_opt
       (fun row ->
@@ -735,11 +818,11 @@ let direct_zkir_raw_artifact_file_statuses_json ~output_dir ir =
     match validation_field name row with `Int value -> value | _ -> 0
   in
   `List
-    (Direct_zkir_raw_artifact.artifact_files ir
+    (artifact_files
     |> List.map (fun (circuit, path, content) ->
            let row = find_row circuit in
            let map_status =
-             artifact_maps
+             artifact_map_files
              |> List.find_opt (fun (map_circuit, _path, _content) ->
                     String.equal circuit map_circuit)
              |> Option.map (fun (_circuit, map_path, map_content) ->
@@ -1726,18 +1809,19 @@ let backend_mode_to_yojson = function
               "CABOL lowers to Midnight IR and Compact source; ZKIR/key artifacts are produced by the Compact toolchain when invoked." );
         ]
 
-let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
+let artifact_manifest_json ~ir ~output_dir ~toolchain
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   let artifact name = `String name in
   let backend_mode = Compact_managed_zkir in
   let proof_circuit_names = proof_circuits ir in
   let direct_zkir_comparison =
-    Direct_zkir_comparison.to_yojson ~output_dir
-      ~toolchain_manifest:toolchain.manifest ~proof_circuits:proof_circuit_names
-      ir
+    parse_artifact_json direct_zkir_rendered_artifacts.comparison
   in
-  let direct_zkir_raw_artifact = Direct_zkir_raw_artifact.to_yojson ir in
+  let direct_zkir_raw_artifact =
+    parse_artifact_json direct_zkir_rendered_artifacts.raw_artifact
+  in
   let direct_zkir_expected_contents =
-    direct_zkir_artifact_expected_contents ~direct_zkir_comparison ir
+    direct_zkir_artifact_expected_contents direct_zkir_rendered_artifacts
   in
   `Assoc
     [
@@ -1771,13 +1855,25 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
       ( "directZkirRawPreviewFileStatus",
-        direct_zkir_raw_preview_file_statuses_json ~output_dir ir );
+        direct_zkir_raw_preview_file_statuses_json ~output_dir
+          ~preview_files:direct_zkir_sidecar_files.raw_preview_files
+          ~preview_map_files:direct_zkir_sidecar_files.raw_preview_map_files
+          ~preview_program_files:
+            direct_zkir_sidecar_files.raw_preview_program_files );
       ( "directZkirRawEncoderFileStatus",
-        direct_zkir_raw_encoder_file_statuses_json ~output_dir ir );
+        direct_zkir_raw_encoder_file_statuses_json ~output_dir
+          ~encoder_files:direct_zkir_sidecar_files.raw_encoder_files );
       ( "directZkirRawTextCandidateFileStatus",
-        direct_zkir_raw_text_candidate_file_statuses_json ~output_dir ir );
+        direct_zkir_raw_text_candidate_file_statuses_json ~output_dir
+          ~candidate_files:direct_zkir_sidecar_files.raw_text_candidate_files
+          ~candidate_map_files:
+            direct_zkir_sidecar_files.raw_text_candidate_map_files );
       ( "directZkirRawArtifactFileStatus",
-        direct_zkir_raw_artifact_file_statuses_json ~output_dir ir );
+        direct_zkir_raw_artifact_file_statuses_json ~output_dir
+          ~raw_artifact_json:direct_zkir_raw_artifact
+          ~artifact_files:direct_zkir_sidecar_files.raw_artifact_files
+          ~artifact_map_files:direct_zkir_sidecar_files.raw_artifact_map_files
+      );
       ("abi", abi_manifest_json ir);
       ("outputDir", `String output_dir);
       ( "artifacts",
@@ -1831,8 +1927,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics =
       ("toolchain", toolchain.manifest);
     ]
 
-let artifact_manifest ~ir ~output_dir ~toolchain diagnostics =
-  artifact_manifest_json ~ir ~output_dir ~toolchain diagnostics
+let artifact_manifest ~ir ~output_dir ~toolchain ~direct_zkir_rendered_artifacts
+    ~direct_zkir_sidecar_files diagnostics =
+  artifact_manifest_json ~ir ~output_dir ~toolchain
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   |> Midnight_ir.pp_json
 
 let proof_artifact_index_json ~ir ~output_dir ~toolchain =
@@ -1908,44 +2006,75 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   let manifest_file =
     Filename.concat output_dir "contract.midnight-artifacts.json"
   in
+  let direct_zkir_plan = Direct_zkir_plan.render ir in
+  let direct_zkir_boundary = Direct_zkir_boundary.render ir in
+  let direct_zkir_draft = Direct_zkir_draft.render ir in
+  let direct_zkir_wire_program = Direct_zkir_wire_program.render ir in
+  let direct_zkir_encoder_input = Direct_zkir_encoder_input.render ir in
+  let direct_zkir_raw_preview = Direct_zkir_raw_preview.render ir in
+  let direct_zkir_raw_encoder = Direct_zkir_raw_encoder.render ir in
+  let direct_zkir_raw_text = Direct_zkir_raw_text.render ir in
+  let direct_zkir_raw_artifact = Direct_zkir_raw_artifact.render ir in
+  let direct_zkir_plan_json = parse_artifact_json direct_zkir_plan in
+  let direct_zkir_boundary_json = parse_artifact_json direct_zkir_boundary in
+  let direct_zkir_draft_json = parse_artifact_json direct_zkir_draft in
+  let direct_zkir_wire_program_json =
+    parse_artifact_json direct_zkir_wire_program
+  in
+  let direct_zkir_encoder_input_json =
+    parse_artifact_json direct_zkir_encoder_input
+  in
+  let direct_zkir_raw_preview_json =
+    parse_artifact_json direct_zkir_raw_preview
+  in
+  let direct_zkir_raw_encoder_json =
+    parse_artifact_json direct_zkir_raw_encoder
+  in
+  let direct_zkir_raw_text_json = parse_artifact_json direct_zkir_raw_text in
+  let direct_zkir_raw_artifact_json =
+    parse_artifact_json direct_zkir_raw_artifact
+  in
+  let direct_zkir_sidecar_files =
+    direct_zkir_sidecar_files_from_json
+      ~encoder_input_json:direct_zkir_encoder_input_json
+      ~raw_preview_json:direct_zkir_raw_preview_json
+      ~raw_encoder_json:direct_zkir_raw_encoder_json
+      ~raw_text_json:direct_zkir_raw_text_json
+      ~raw_artifact_json:direct_zkir_raw_artifact_json
+  in
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson ir));
   write_file compact_file compact_source;
-  write_file direct_zkir_plan_file (Direct_zkir_plan.render ir);
-  write_file direct_zkir_boundary_file (Direct_zkir_boundary.render ir);
-  write_file direct_zkir_draft_file (Direct_zkir_draft.render ir);
-  write_file direct_zkir_wire_program_file
-    (Direct_zkir_wire_program.render ir);
-  write_file direct_zkir_encoder_input_file
-    (Direct_zkir_encoder_input.render ir);
-  write_file direct_zkir_raw_preview_file
-    (Direct_zkir_raw_preview.render ir);
-  write_file direct_zkir_raw_encoder_file
-    (Direct_zkir_raw_encoder.render ir);
-  write_file direct_zkir_raw_text_file (Direct_zkir_raw_text.render ir);
-  write_file direct_zkir_raw_artifact_file
-    (Direct_zkir_raw_artifact.render ir);
-  Direct_zkir_raw_preview.preview_files ir
+  write_file direct_zkir_plan_file direct_zkir_plan;
+  write_file direct_zkir_boundary_file direct_zkir_boundary;
+  write_file direct_zkir_draft_file direct_zkir_draft;
+  write_file direct_zkir_wire_program_file direct_zkir_wire_program;
+  write_file direct_zkir_encoder_input_file direct_zkir_encoder_input;
+  write_file direct_zkir_raw_preview_file direct_zkir_raw_preview;
+  write_file direct_zkir_raw_encoder_file direct_zkir_raw_encoder;
+  write_file direct_zkir_raw_text_file direct_zkir_raw_text;
+  write_file direct_zkir_raw_artifact_file direct_zkir_raw_artifact;
+  direct_zkir_sidecar_files.raw_preview_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
-  Direct_zkir_raw_preview.preview_map_files ir
+  direct_zkir_sidecar_files.raw_preview_map_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
-  Direct_zkir_raw_preview.preview_program_files ir
+  direct_zkir_sidecar_files.raw_preview_program_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
-  Direct_zkir_raw_encoder.encoder_files ir
+  direct_zkir_sidecar_files.raw_encoder_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
-  Direct_zkir_raw_text.candidate_files ir
+  direct_zkir_sidecar_files.raw_text_candidate_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
-  Direct_zkir_raw_text.candidate_map_files ir
+  direct_zkir_sidecar_files.raw_text_candidate_map_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
-  Direct_zkir_raw_artifact.artifact_files ir
+  direct_zkir_sidecar_files.raw_artifact_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
-  Direct_zkir_raw_artifact.artifact_map_files ir
+  direct_zkir_sidecar_files.raw_artifact_map_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
   let proof_circuits = proof_circuits ir in
@@ -1965,12 +2094,53 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   in
   write_file diagnostics_file (diagnostics_json diagnostics);
   let direct_zkir_comparison =
-    Direct_zkir_comparison.render ~output_dir
-      ~toolchain_manifest:toolchain.manifest ~proof_circuits ir
+    Direct_zkir_comparison.to_yojson_from_artifacts
+      ~source_plan:"contract.direct-zkir-plan.json"
+      ~source_boundary:"contract.direct-zkir-boundary.json"
+      ~source_draft:"contract.direct-zkir-draft.json" ~output_dir
+      ~source_wire_program:"contract.direct-zkir-wire-program.json"
+      ~source_encoder_input:"contract.direct-zkir-encoder-input.json"
+      ~source_raw_preview:"contract.direct-zkir-raw-preview.json"
+      ~source_raw_encoder:"contract.direct-zkir-raw-encoder.json"
+      ~source_raw_text_candidate:"contract.direct-zkir-raw-text.json"
+      ~source_raw_artifact:"contract.direct-zkir-raw-artifact.json"
+      ~toolchain_manifest:toolchain.manifest ~proof_circuits
+      ~plan:direct_zkir_plan_json ~boundary:direct_zkir_boundary_json
+      ~draft:direct_zkir_draft_json ~wire_program:direct_zkir_wire_program_json
+      ~encoder_input:direct_zkir_encoder_input_json
+      ~raw_preview:direct_zkir_raw_preview_json
+      ~raw_preview_map_files:direct_zkir_sidecar_files.raw_preview_map_files
+      ~raw_preview_program_files:
+        direct_zkir_sidecar_files.raw_preview_program_files
+      ~raw_encoder:direct_zkir_raw_encoder_json
+      ~raw_encoder_files:direct_zkir_sidecar_files.raw_encoder_files
+      ~raw_text_candidate:direct_zkir_raw_text_json
+      ~raw_text_candidate_map_files:
+        direct_zkir_sidecar_files.raw_text_candidate_map_files
+      ~raw_artifact:direct_zkir_raw_artifact_json
+      ~raw_artifact_files:direct_zkir_sidecar_files.raw_artifact_files
+      ~raw_artifact_map_files:direct_zkir_sidecar_files.raw_artifact_map_files
+      ()
+    |> Midnight_ir.pp_json
   in
   write_file direct_zkir_comparison_file direct_zkir_comparison;
+  let direct_zkir_rendered_artifacts =
+    {
+      plan = direct_zkir_plan;
+      boundary = direct_zkir_boundary;
+      draft = direct_zkir_draft;
+      wire_program = direct_zkir_wire_program;
+      encoder_input = direct_zkir_encoder_input;
+      raw_preview = direct_zkir_raw_preview;
+      raw_encoder = direct_zkir_raw_encoder;
+      raw_text = direct_zkir_raw_text;
+      raw_artifact = direct_zkir_raw_artifact;
+      comparison = direct_zkir_comparison;
+    }
+  in
   let artifact_manifest =
-    artifact_manifest ~ir ~output_dir ~toolchain diagnostics
+    artifact_manifest ~ir ~output_dir ~toolchain
+      ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   in
   let proof_artifact_index_text =
     proof_artifact_index ~ir ~output_dir ~toolchain

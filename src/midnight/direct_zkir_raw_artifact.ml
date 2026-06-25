@@ -349,15 +349,19 @@ let source_instruction_ref_sequence rows =
   List.filter_map source_instruction_ref_fingerprint rows
 
 let wire_program_source_instruction_fingerprint ~source_wire_program row =
-  match (assoc_string "sourceInstructionId" row, assoc "sourceInstruction" row) with
-  | Some instruction_id, Some (`Assoc _ as source_instruction)
-    when instruction_id <> "" ->
-      Some
-        ( source_wire_program,
-          instruction_id,
-          Digest.string (Yojson.Safe.to_string source_instruction) |> Digest.to_hex,
-          "md5" )
-  | _ -> None
+  match source_instruction_ref_fingerprint row with
+  | Some _ as fingerprint -> fingerprint
+  | None -> (
+      match (assoc_string "sourceInstructionId" row, assoc "sourceInstruction" row) with
+      | Some instruction_id, Some (`Assoc _ as source_instruction)
+        when instruction_id <> "" ->
+          Some
+            ( source_wire_program,
+              instruction_id,
+              Digest.string (Yojson.Safe.to_string source_instruction)
+              |> Digest.to_hex,
+              "md5" )
+      | _ -> None)
 
 let wire_program_source_instruction_ref_sequence ~source_wire_program rows =
   List.filter_map
@@ -1046,7 +1050,8 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ~source_raw_encoder ir
   in
   let wire_program =
-    Direct_zkir_wire_program.to_yojson ~source_plan ~source_draft ir
+    Direct_zkir_wire_program.to_yojson ~source_plan ~source_draft
+      ~source_wire_program ir
   in
   let wire_program_lookup = build_wire_program_lookup wire_program in
   let candidate_map_lookup =
