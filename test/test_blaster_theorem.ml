@@ -8908,6 +8908,92 @@ END-THEOREM.
 END CONTRACT BLASTER-OUTPUTS-AT-SCRIPT-ASSET-THEOREM-TEST.
 |}
 
+let minting_outputs_current_policy_asset_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-MINT-OUTPUTS-CURRENT-POLICY-ASSET-THEOREM-TEST.
+SCRIPT-PURPOSE. MINTING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 TOKEN-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT.
+   05 ATTACKER-ADDRESS USAGE DATA.
+01 TOKEN-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM MINT-SUCCESS-SEES-CURRENT-POLICY-OUTPUTS.
+   FOR MINTING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET CURRENT-POLICY-ID
+                            EXPECTED-ASSET-NAME OF TOKEN-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF TOKEN-REDEEMER
+       AND OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF TOKEN-REDEEMER
+           CONTAINING ASSET CURRENT-POLICY-ID
+                            EXPECTED-ASSET-NAME OF TOKEN-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF TOKEN-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-MINT-OUTPUTS-CURRENT-POLICY-ASSET-THEOREM-TEST.
+|}
+
+let spending_outputs_current_policy_asset_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-SPEND-OUTPUTS-CURRENT-POLICY-ASSET-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+   05 EXPECTED-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT.
+01 POOL-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM SPEND-SUCCESS-USES-CURRENT-POLICY-OUTPUT.
+   FOR SPENDING.
+   IF SCRIPT ACCEPTS
+      THEN OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           CONTAINING ASSET CURRENT-POLICY-ID
+                            EXPECTED-ASSET-NAME OF POOL-REDEEMER
+           TOTAL-QUANTITY EXPECTED-QUANTITY OF POOL-REDEEMER.
+END-THEOREM.
+
+END CONTRACT BLASTER-SPEND-OUTPUTS-CURRENT-POLICY-ASSET-THEOREM-TEST.
+|}
+
 let bounded_outputs_at_script_lovelace_asset_total_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-LOVELACE-ASSET-TOTAL-THEOREM-TEST.
@@ -19857,6 +19943,39 @@ let test_generated_outputs_at_script_hash_asset_total_selected_binding _ =
   assert_not_contains spec "opaque cabolTokenName_";
   assert_not_contains spec "opaque cabolInteger_42"
 
+let test_generated_outputs_current_policy_asset_total_for_minting _ =
+  let program = parse minting_outputs_current_policy_asset_contract in
+  let rendered = Cabol_common.Ast_pp.show_contract program in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_mint_outputs_current_policy_asset.single-cbor.hex"
+  in
+  assert_contains rendered
+    "OUTPUTS AT SCRIPT-HASH POOL-SCRIPT CONTAINING ASSET CURRENT-POLICY-ID EXPECTED-ASSET-NAME OF TOKEN-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF TOKEN-REDEEMER";
+  assert_contains rendered
+    "OUTPUTS AT ADDRESS ATTACKER-ADDRESS OF TOKEN-REDEEMER CONTAINING ASSET CURRENT-POLICY-ID EXPECTED-ASSET-NAME OF TOKEN-REDEEMER TOTAL-QUANTITY EXPECTED-QUANTITY OF TOKEN-REDEEMER";
+  assert_contains spec
+    "def cabolTokenName_expected_asset_name_of_token_redeemer (ctx : ScriptContext) : TokenName :=";
+  assert_contains spec
+    "def cabolInteger_expected_quantity_of_token_redeemer (ctx : ScriptContext) : Integer :=";
+  assert_contains spec
+    "def cabolData_attacker_address_of_token_redeemer (ctx : ScriptContext) : Data :=";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script ((match ownCurrencySymbol ctx with | some cs => cs | none => \"\")) (cabolTokenName_expected_asset_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_quantity_of_token_redeemer ctx)";
+  assert_contains lean
+    "cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_token_redeemer ctx) ((match ownCurrencySymbol ctx with | some cs => cs | none => \"\")) (cabolTokenName_expected_asset_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_expected_quantity_of_token_redeemer ctx)";
+  assert_not_contains spec "def cabolBytes_current_policy_id";
+  assert_not_contains spec "opaque cabolBytes_current_policy_id"
+
+let test_generator_rejects_spending_current_policy_output_asset_total _ =
+  let program = parse spending_outputs_current_policy_asset_contract in
+  assert_failure_contains
+    "operand CURRENT-POLICY-ID is used as bytes, but CURRENT-POLICY-ID requires MINTING and theorem targets SPENDING"
+    (fun () -> ignore (Cabol_blaster.Blaster_gen.spec_source ~program))
+
 let test_generated_bounded_outputs_at_script_hash_lovelace_asset_total _ =
   let program =
     parse bounded_outputs_at_script_lovelace_asset_total_contract
@@ -22397,6 +22516,10 @@ let suite =
       test_generator_rejects_reference_inputs_at_script_hash_datum_hash_bad_count;
     "generated_outputs_at_script_hash_asset_total_selected_binding" >::
       test_generated_outputs_at_script_hash_asset_total_selected_binding;
+    "generated_outputs_current_policy_asset_total_for_minting" >::
+      test_generated_outputs_current_policy_asset_total_for_minting;
+    "generator_rejects_spending_current_policy_output_asset_total" >::
+      test_generator_rejects_spending_current_policy_output_asset_total;
     "generated_bounded_outputs_at_script_hash_lovelace_asset_total" >::
       test_generated_bounded_outputs_at_script_hash_lovelace_asset_total;
     "generated_bounded_script_hash_native_asset_total" >::

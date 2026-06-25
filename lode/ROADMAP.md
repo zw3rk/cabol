@@ -3114,25 +3114,33 @@ dependencies.
   `sum-output-value-at-script == expected` guard when both use the same
   script hash and the output `Value` map bounds are declared; the fused
   helper returns a small status code so the generated UPLC still selects
-  the original count or value reject reason.
+  the original count or value reject reason. A later 2026-06-25
+  source-fidelity follow-up removed the redeemer-supplied
+  `VALIDATION-POLICY-ID` field/premise from the CABOL transcription and
+  uses `CURRENT-POLICY-ID` for the runtime output asset scans and
+  theorem output asset predicates, matching the policy's
+  `ownCurrencySymbol` source. The Blaster theorem generator now lowers
+  `CURRENT-POLICY-ID` as a minting-only bytes operand in generic
+  asset-policy positions and rejects that operand for non-minting
+  theorem purposes.
   Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 39,331 UPLC text
-  bytes, 491 manifest lines, and 61 manifest-counted builtins after the
+  recursiveUplc=False, recursiveListWalker=False` with 38,513 UPLC text
+  bytes, 482 manifest lines, and 61 manifest-counted builtins after the
   exact-one two-output script-count guard path, immediate bounded
   minted-token / output asset-sum reject guard paths, fused-guard
   linkage cache reuse, and after the UPLC optimizer stopped duplicating
   multi-use partial decoder bindings. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  gate builds both targets for CTF-09. A focused Nix-backed
+  gate builds both targets for the current CTF-09 profile. A focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
   `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
   47,039-byte / 587-line / 89-builtin nonrecursive profile. After the
   Nix-built Blaster dependency closure was realized locally, a
   2026-06-25 rerun of `CabolBlaster.Prepared` against the earlier
   46,700-byte / 581-line / 87-builtin profile also timed out after
-  300 seconds. A 2026-06-25 rerun against the current 39,331-byte /
+  300 seconds. A 2026-06-25 rerun against the previous 39,331-byte /
   491-line / 61-builtin profile still timed out in
   `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
   established for the current smaller CTF-09 profile. Treat

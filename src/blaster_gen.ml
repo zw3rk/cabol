@@ -88,6 +88,15 @@ let show_script_purpose = function
   | Voting -> "VOTING"
   | Proposing -> "PROPOSING"
 
+let theorem_effective_purpose program theorem =
+  Option.value theorem.node.theorem_purpose
+    ~default:program.identification.node.script_purpose
+
+let current_policy_id_operand = function
+  | OpIdentifier id ->
+      String.equal (String.uppercase_ascii id) "CURRENT-POLICY-ID"
+  | _ -> false
+
 let show_source_location loc =
   if loc.filename = "" then
     "unknown source location"
@@ -2189,6 +2198,10 @@ let lean_integer_operand operand =
 let lean_bytes_operand operand =
   match operand with
   | OpLiteral s -> lean_string s
+  | OpIdentifier _ when current_policy_id_operand operand ->
+      Printf.sprintf
+        "(match ownCurrencySymbol ctx with | some cs => cs | none => %s)"
+        (lean_string "")
   | OpInteger _ ->
       failwith
         (Printf.sprintf
@@ -3321,6 +3334,7 @@ let integer_placeholders_of_count_expectation expectation =
 let bytes_placeholders_of_operand operand =
   match operand with
   | OpLiteral _ -> []
+  | OpIdentifier _ when current_policy_id_operand operand -> [operand]
   | OpInteger _ ->
       failwith
         (Printf.sprintf
@@ -6128,6 +6142,13 @@ let rec validate_hash_function_operand program theorem ~operand ~expected name a
 and validate_bytes_operand program theorem operand =
   match operand with
   | OpLiteral _ -> ()
+  | OpIdentifier _ when current_policy_id_operand operand ->
+      let purpose = theorem_effective_purpose program theorem in
+      if purpose <> Minting then
+        fail_theorem_operand_validation theorem
+          (Printf.sprintf
+             "operand CURRENT-POLICY-ID is used as bytes, but CURRENT-POLICY-ID requires MINTING and theorem targets %s"
+             (show_script_purpose purpose))
   | OpInteger _ ->
       fail_theorem_operand_validation theorem
         (Printf.sprintf
@@ -7621,6 +7642,7 @@ let spec_source ~program =
                 selected_key_hash_operand_name program operand,
                 selected_byte_constant_operand_name program operand,
                 operand) with
+         | _, _, _, _ when current_policy_id_operand operand -> None
          | _, _, _, OpLiteral _ -> None
          | _, _, _, OpInteger _ ->
              fail_unsupported_theorem_operand ~operand ~expected:"bytes"
