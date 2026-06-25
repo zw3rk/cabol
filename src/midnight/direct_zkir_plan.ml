@@ -50,6 +50,70 @@ let decimal_int text =
     in
     if all_digits 0 then int_of_string_opt text else None
 
+type decimal_integer_literal = {
+  literal_text : string;
+  literal_negative : bool;
+  literal_digits : string;
+}
+
+let all_decimal_digits text =
+  let len = String.length text in
+  len > 0
+  &&
+  let rec loop idx =
+    if idx >= len then true
+    else
+      let ch = text.[idx] in
+      ch >= '0' && ch <= '9' && loop (idx + 1)
+  in
+  loop 0
+
+let normalize_decimal_digits digits =
+  let len = String.length digits in
+  let rec first_nonzero idx =
+    if idx >= len then None
+    else if digits.[idx] = '0' then first_nonzero (idx + 1)
+    else Some idx
+  in
+  match first_nonzero 0 with
+  | None -> "0"
+  | Some idx -> String.sub digits idx (len - idx)
+
+let parse_decimal_integer_literal text =
+  let text = String.trim text in
+  let len = String.length text in
+  if len = 0 then None
+  else
+    let negative = text.[0] = '-' in
+    let digits =
+      if negative then String.sub text 1 (len - 1) else text
+    in
+    if all_decimal_digits digits then
+      let literal_digits = normalize_decimal_digits digits in
+      let literal_text =
+        if negative then "-" ^ literal_digits else literal_digits
+      in
+      Some { literal_text; literal_negative = negative; literal_digits }
+    else None
+
+let uint64_max_decimal = "18446744073709551615"
+
+let decimal_digits_leq left right =
+  let left = normalize_decimal_digits left in
+  let right = normalize_decimal_digits right in
+  let left_len = String.length left in
+  let right_len = String.length right in
+  left_len < right_len || (left_len = right_len && String.compare left right <= 0)
+
+let decimal_literal_fits_uint64 literal =
+  (not literal.literal_negative)
+  && decimal_digits_leq literal.literal_digits uint64_max_decimal
+
+let uint_literal_json literal =
+  match int_of_string_opt literal.literal_text with
+  | Some value -> `Int value
+  | None -> `Intlit literal.literal_text
+
 let synthetic_occurs_index_entries (ir : t) =
   let seen = Hashtbl.create 16 in
   let add source_name =
@@ -1135,8 +1199,9 @@ let pad_bytes_unsupported_reasons ~width ~payload =
   if String.length payload <= width then []
   else [ "unsupported-pad-bytes-payload-width" ]
 
-let uint_literal_unsupported_reasons value =
-  if value >= 0 then [] else [ "unsupported-uint-literal-value" ]
+let uint_literal_unsupported_reasons literal =
+  if decimal_literal_fits_uint64 literal then []
+  else [ "unsupported-uint-literal-value" ]
 
 let persistent_hash_unsupported_reasons type_args args arg_types =
   let arity_reasons =
@@ -1339,7 +1404,7 @@ let rec expression_type ir expr =
                                                                      payload)
                                                             | None -> (
                                                                 match
-                                                                  int_of_string_opt
+                                                                  parse_decimal_integer_literal
                                                                     compact
                                                                 with
                                                                 | Some _ ->
@@ -1447,10 +1512,10 @@ let expression_emitter_kind ctx expr =
                                           [ "unsupported-bytes-literal-syntax" ]
                                     )
                                 | compact -> (
-                                    match int_of_string_opt compact with
-                                    | Some value ->
+                                    match parse_decimal_integer_literal compact with
+                                    | Some literal ->
                                         ( "uint-literal",
-                                          uint_literal_unsupported_reasons value )
+                                          uint_literal_unsupported_reasons literal )
                                     | None ->
                                         ( "compact-expression",
                                           [ "compact-expression-fallback" ] )))))))))
@@ -2011,15 +2076,20 @@ let rec expression_node_json ctx expr =
                                                                  ctx.ir expr) );
                                                         ]
                                                   | compact -> (
-                                                      match int_of_string_opt compact with
-                                                      | Some value ->
+                                                      match
+                                                        parse_decimal_integer_literal
+                                                          compact
+                                                      with
+                                                      | Some literal ->
                                                           `Assoc
                                                             [
                                                               ( "kind",
                                                                 `String
                                                                   "uint-literal"
                                                               );
-                                                              ("value", `Int value);
+                                                              ( "value",
+                                                                uint_literal_json
+                                                                  literal );
                                                               ( "type",
                                                                 `String "Uint<64>"
                                                               );

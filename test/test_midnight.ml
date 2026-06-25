@@ -7291,6 +7291,94 @@ let test_midnight_direct_plan_blocks_negative_uint_literal _ =
   assert_contains "negative uint encoder input keeps literal reason"
     {|"unsupported-uint-literal-value"|} direct_encoder_input
 
+let test_midnight_direct_plan_preserves_large_uint_literals _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let count =
+    decl M.Working "COUNT" "count" (value_type ~picture:"9(20)" "Uint<64>")
+  in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir_for literal =
+    { M.contract_name = "DIRECT-LARGE-UINT-LITERAL";
+      compact_name = "direct_large_uint_literal";
+      synthetic_values = [];
+      declarations = [ count ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "RUN";
+            compact_name = "run";
+            public_args = [];
+            return_type = "Uint<64>";
+            body =
+              [
+                assign "count" literal;
+                M.Return { value = expr "count"; value_type = "Uint<64>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let max_uint = "18446744073709551615" in
+  let max_ir = ir_for max_uint in
+  let max_plan = Cabol_midnight.Direct_zkir_plan.render max_ir in
+  assert_contains "max uint plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} max_plan;
+  assert_contains "max uint plan structures uint literal"
+    {|"kind": "uint-literal"|} max_plan;
+  assert_contains "max uint plan preserves exact literal"
+    {|"value": 18446744073709551615|} max_plan;
+  assert_not_contains "max uint plan does not fall back"
+    "compact-expression-fallback" max_plan;
+  assert_not_contains "max uint plan does not report literal blocker"
+    "unsupported-uint-literal-value" max_plan;
+  let max_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render max_ir
+  in
+  assert_contains "max uint raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} max_raw_artifact;
+  assert_contains "max uint raw artifact preserves literal value"
+    {|"literalValue": 18446744073709551615|} max_raw_artifact;
+  let overflow = "18446744073709551616" in
+  let overflow_ir = ir_for overflow in
+  let overflow_plan = Cabol_midnight.Direct_zkir_plan.render overflow_ir in
+  assert_contains "overflow uint plan records no ready circuits"
+    {|"emitterReadyCircuits": []|} overflow_plan;
+  assert_contains "overflow uint plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "run" ]|} overflow_plan;
+  assert_contains "overflow uint plan structures uint literal"
+    {|"kind": "uint-literal"|} overflow_plan;
+  assert_contains "overflow uint plan preserves exact literal"
+    {|"value": 18446744073709551616|} overflow_plan;
+  assert_contains "overflow uint plan reports literal blocker"
+    {|"unsupported-uint-literal-value"|} overflow_plan;
+  assert_not_contains "overflow uint plan does not fall back"
+    "compact-expression-fallback" overflow_plan;
+  let overflow_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render overflow_ir
+  in
+  assert_contains "overflow uint encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} overflow_encoder_input;
+  assert_contains "overflow uint encoder input keeps literal reason"
+    {|"unsupported-uint-literal-value"|} overflow_encoder_input
+
 let test_midnight_direct_raw_artifact_covers_return_unit_circuit _ =
   let source =
     {|
@@ -22400,6 +22488,8 @@ let suite =
          >:: test_midnight_direct_plan_blocks_malformed_operator_expressions;
          "direct zkir plan blocks negative uint literal"
          >:: test_midnight_direct_plan_blocks_negative_uint_literal;
+         "direct zkir plan preserves large uint literals"
+         >:: test_midnight_direct_plan_preserves_large_uint_literals;
          "direct zkir raw artifact covers return-unit circuit"
          >:: test_midnight_direct_raw_artifact_covers_return_unit_circuit;
          "direct zkir raw artifact covers branch operation"
