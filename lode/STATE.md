@@ -1721,18 +1721,21 @@ source/Compact names, type, storage role, and expression metadata from
 the normalized wire table.
 Final raw-artifact rows and their map sidecars also carry
 `sourceBoundary`, `publicInputBoundaries`, `ledgerReadBoundaries`,
-`ledgerWriteBoundaries`, `witnessCallbacks`, and `returnBoundary`, copied
-or derived from `contract.direct-zkir-boundary.json`, so a consumer of
-the final experimental handoff can recover both boundary wires and ABI
-declaration shape without reopening the boundary, raw-preview, or
-encoder-input artifacts. They also carry boundary `rejectionPoints`,
+`ledgerWriteBoundaries`, `witnessCallbacks`, `returnBoundary`,
+`localProofInputs`, and `localProofOutputs`, copied or derived from
+`contract.direct-zkir-boundary.json`, so a consumer of the final
+experimental handoff can recover both boundary wires, ABI declaration
+shape, and the phase-qualified proof-runner templates without reopening
+the boundary, proof-plan, raw-preview, or encoder-input artifacts. They
+also carry boundary `rejectionPoints`,
 `rejectionPointCount`, `displayDiagnostics`, and
 `displayDiagnosticCount`, preserving local proof-failure and diagnostic
 metadata alongside the exact experimental handoff artifact. The final
 raw-artifact validation records
 `directRawArtifactBoundaryMetadataPresent` and requires wire IDs, wire
 rows, public-input, ledger-read, and ledger-write boundary declarations,
-`witnessCallbacks`, witness callback wire-group fields, witness storage
+`witnessCallbacks`, `localProofInputs`, `localProofOutputs`, witness
+callback wire-group fields, witness storage
 wire rows, and return boundary metadata.
 The direct comparison artifact, manifest handoff summary, and embedded
 comparison summary now project that boundary footprint as

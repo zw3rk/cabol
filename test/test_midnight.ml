@@ -2715,6 +2715,16 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"returnType": "Bytes<32>"|} direct_raw_artifact;
   assert_contains "direct raw artifact return boundary keeps exact length"
     {|"returnExactByteLength": 32|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries local proof inputs"
+    {|"localProofInputs": {|} direct_raw_artifact;
+  assert_contains "direct raw artifact local proof inputs keep entry arguments"
+    {|"entryArguments": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact local proof inputs keep adapter phase"
+    {|"failurePhase": "input-adapter"|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries local proof outputs"
+    {|"localProofOutputs": {|} direct_raw_artifact;
+  assert_contains "direct raw artifact local proof outputs keep return value"
+    {|"outputKind": "return-value"|} direct_raw_artifact;
   assert_contains "direct raw artifact carries assign source wire"
     {|"sourceExpressionInputWireId": "wire-|} direct_raw_artifact;
   assert_contains "direct raw artifact carries assign target output wire"
@@ -2866,6 +2876,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"returnBoundary": {|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map return boundary keeps exact length"
     {|"returnExactByteLength": 32|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries local proof inputs"
+    {|"localProofInputs": {|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries local proof outputs"
+    {|"localProofOutputs": {|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map local proof outputs keep return value"
+    {|"outputKind": "return-value"|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records source candidate map digest"
     {|"sourceRawTextCandidateMapDigest": "|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries source candidate map digest"
@@ -3238,6 +3254,12 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
     {|"ledgerWrites": []|} direct_boundary;
   assert_contains "read-only ledger boundary classifies read"
     {|"role": "ledger-read"|} direct_boundary;
+  assert_contains "read-only ledger boundary carries local proof inputs"
+    {|"localProofInputs": {|} direct_boundary;
+  assert_contains "read-only ledger boundary marks ledger snapshot input"
+    {|"inputKind": "ledger-snapshot"|} direct_boundary;
+  assert_contains "read-only ledger boundary keeps adapter phase"
+    {|"failurePhase": "input-adapter"|} direct_boundary;
   let direct_wire_program =
     read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
   in
@@ -3270,6 +3292,12 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
     {|"ledgerReadBoundaries": [|} direct_raw_artifact;
   assert_contains "read-only ledger raw artifact keeps field name"
     {|"compactName": "current_value"|} direct_raw_artifact;
+  assert_contains "read-only ledger raw artifact carries local proof inputs"
+    {|"localProofInputs": {|} direct_raw_artifact;
+  assert_contains "read-only ledger raw artifact keeps ledger snapshot input"
+    {|"inputKind": "ledger-snapshot"|} direct_raw_artifact;
+  assert_contains "read-only ledger raw artifact carries local proof outputs"
+    {|"localProofOutputs": {|} direct_raw_artifact;
   assert_contains "read-only ledger raw artifact keeps proof metadata"
     {|"directRawArtifactBoundaryMetadataPresent": true|}
     direct_raw_artifact
@@ -3354,6 +3382,10 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
     {|"role": "ledger-write"|} direct_boundary;
   assert_contains "disclosed write boundary records disclosure move"
     {|"disclosureMoves": [|} direct_boundary;
+  assert_contains "disclosed write boundary carries local proof outputs"
+    {|"localProofOutputs": {|} direct_boundary;
+  assert_contains "disclosed write boundary marks ledger write output"
+    {|"outputKind": "ledger-write"|} direct_boundary;
   let direct_wire_program =
     read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
   in
@@ -3388,6 +3420,12 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
     {|"ledgerWriteBoundaries": [|} direct_raw_artifact;
   assert_contains "disclosed write raw artifact keeps field name"
     {|"compactName": "current_value"|} direct_raw_artifact;
+  assert_contains "disclosed write raw artifact carries local proof outputs"
+    {|"localProofOutputs": {|} direct_raw_artifact;
+  assert_contains "disclosed write raw artifact keeps ledger write output"
+    {|"outputKind": "ledger-write"|} direct_raw_artifact;
+  assert_contains "disclosed write raw artifact carries local proof inputs"
+    {|"localProofInputs": {|} direct_raw_artifact;
   assert_contains "disclosed write raw artifact keeps proof metadata"
     {|"directRawArtifactBoundaryMetadataPresent": true|}
     direct_raw_artifact

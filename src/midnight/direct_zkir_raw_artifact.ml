@@ -142,6 +142,16 @@ let ledger_write_boundaries boundary =
 let witness_callbacks boundary =
   boundary_list "witnessCallbacks" boundary
 
+let local_proof_inputs boundary =
+  match boundary with
+  | Some row -> Option.value (assoc "localProofInputs" row) ~default:`Null
+  | None -> `Null
+
+let local_proof_outputs boundary =
+  match boundary with
+  | Some row -> Option.value (assoc "localProofOutputs" row) ~default:`Null
+  | None -> `Null
+
 let boundary_has_public_inputs_field = function
   | Some row -> has_field "publicInputs" row
   | None -> false
@@ -156,6 +166,14 @@ let boundary_has_ledger_write_boundaries_field = function
 
 let boundary_has_witness_callbacks_field = function
   | Some row -> has_field "witnessCallbacks" row
+  | None -> false
+
+let boundary_has_local_proof_inputs_field = function
+  | Some row -> has_field "localProofInputs" row
+  | None -> false
+
+let boundary_has_local_proof_outputs_field = function
+  | Some row -> has_field "localProofOutputs" row
   | None -> false
 
 let return_boundary_json = function
@@ -602,6 +620,8 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
   let ledger_read_boundaries = ledger_read_boundaries boundary in
   let ledger_write_boundaries = ledger_write_boundaries boundary in
   let witness_callbacks = witness_callbacks boundary in
+  let local_proof_inputs = local_proof_inputs boundary in
+  let local_proof_outputs = local_proof_outputs boundary in
   let return_boundary = return_boundary_json boundary in
   let rejection_points = boundary_list "rejectionPoints" boundary in
   let display_diagnostics = boundary_list "displayDiagnostics" boundary in
@@ -648,6 +668,8 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
     && boundary_has_ledger_read_boundaries_field boundary
     && boundary_has_ledger_write_boundaries_field boundary
     && boundary_has_witness_callbacks_field boundary
+    && boundary_has_local_proof_inputs_field boundary
+    && boundary_has_local_proof_outputs_field boundary
     && boundary_has_return_metadata boundary
   in
   let validation =
@@ -701,6 +723,8 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
       ("ledgerReadBoundaries", `List ledger_read_boundaries);
       ("ledgerWriteBoundaries", `List ledger_write_boundaries);
       ("witnessCallbacks", `List witness_callbacks);
+      ("localProofInputs", local_proof_inputs);
+      ("localProofOutputs", local_proof_outputs);
       ( "witnessCallbackArgumentWireIds",
         Option.value
           (assoc "witnessCallbackArgumentWireIds" row)
@@ -1026,6 +1050,10 @@ let raw_artifact_map_json ~source_raw_text ~source_boundary contract row =
         Option.value (assoc "ledgerWriteBoundaries" row) ~default:(`List []) );
       ( "witnessCallbacks",
         Option.value (assoc "witnessCallbacks" row) ~default:(`List []) );
+      ( "localProofInputs",
+        Option.value (assoc "localProofInputs" row) ~default:`Null );
+      ( "localProofOutputs",
+        Option.value (assoc "localProofOutputs" row) ~default:`Null );
       ( "witnessCallbackArgumentWireIds",
         Option.value
           (assoc "witnessCallbackArgumentWireIds" row)

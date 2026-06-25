@@ -2252,7 +2252,8 @@ return wire IDs and rows, witness-storage wire rows, return wire IDs,
 return wire rows, source boundary artifact path, public
 input boundary declaration rows, ledger-read boundary declaration rows,
 ledger-write boundary declaration rows, boundary witness callback rows,
-return boundary metadata, and copied artifact text. The
+local proof input/output templates, return boundary metadata, and copied
+artifact text. The
 raw-preview, raw-encoder, and
 raw-text-candidate stages propagate `publicInputWireIds`,
 `publicInputWires`, `ledgerReadWireIds`, `ledgerReadWires`,
@@ -2263,10 +2264,11 @@ raw-text-candidate stages propagate `publicInputWireIds`,
 normalized wire table; the final raw-artifact row plus map sidecar
 preserve them. The final rows also copy
 `publicInputBoundaries`, `ledgerReadBoundaries`, and
-`ledgerWriteBoundaries` plus `witnessCallbacks` from
-`contract.direct-zkir-boundary.json` and synthesize `returnBoundary`
-from the same circuit boundary row, so consumers can recover both the
-wire-level handoff and the ABI declaration shape from the final
+`ledgerWriteBoundaries` plus `witnessCallbacks`, `localProofInputs`, and
+`localProofOutputs` from `contract.direct-zkir-boundary.json` and
+synthesize `returnBoundary` from the same circuit boundary row, so
+consumers can recover both the wire-level handoff, the ABI declaration
+shape, and the phase-qualified proof-runner templates from the final
 experimental artifact. They also copy boundary `rejectionPoints`,
 `rejectionPointCount`, `displayDiagnostics`, and
 `displayDiagnosticCount`, so local proof failure reporting remains tied

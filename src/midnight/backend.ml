@@ -1380,6 +1380,30 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
     boundary_list_field boundary "ledgerWriteBoundaries"
   in
   let return_boundary = proof_return_boundary_json circuit.return_type in
+  let local_proof_inputs =
+    match boundary with
+    | Some row -> (
+        match assoc "localProofInputs" row with
+        | Some value -> value
+        | None ->
+            local_proof_inputs_json public_arg_boundaries
+              ledger_read_boundaries witness_callback_boundaries)
+    | None ->
+        local_proof_inputs_json public_arg_boundaries ledger_read_boundaries
+          witness_callback_boundaries
+  in
+  let local_proof_outputs =
+    match boundary with
+    | Some row -> (
+        match assoc "localProofOutputs" row with
+        | Some value -> value
+        | None ->
+            local_proof_outputs_json circuit.return_type return_boundary
+              ledger_write_boundaries)
+    | None ->
+        local_proof_outputs_json circuit.return_type return_boundary
+          ledger_write_boundaries
+  in
   `Assoc
     [
       ("sourceName", `String circuit.source_name);
@@ -1402,12 +1426,8 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
       ("returnType", `String circuit.return_type);
       ("returnExactByteLength", exact_byte_length_json circuit.return_type);
       ("returnBoundary", return_boundary);
-      ( "localProofInputs",
-        local_proof_inputs_json public_arg_boundaries ledger_read_boundaries
-          witness_callback_boundaries );
-      ( "localProofOutputs",
-        local_proof_outputs_json circuit.return_type return_boundary
-          ledger_write_boundaries );
+      ("localProofInputs", local_proof_inputs);
+      ("localProofOutputs", local_proof_outputs);
     ]
 
 let proof_plan_json (ir : Midnight_ir.t) =
