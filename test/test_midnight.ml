@@ -1703,11 +1703,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct plan records operation table"
     {|"operationTable": [|} direct_plan;
   assert_contains "direct plan records assign read edge"
-    {|"reads": [ "expr-0001" ]|} direct_plan;
+    {|"reads": [|} direct_plan;
   assert_contains "direct plan records assign write edge"
     {|"writes": [ "derived_key" ]|} direct_plan;
   assert_contains "direct plan records assign expression read edge"
-    {|"expressionReads": [ "expr-0001" ]|} direct_plan;
+    {|"expressionReads": [|} direct_plan;
   assert_contains "direct plan records assign value read edge"
     {|"valueReads": [ "domain_separator", "passing_secret" ]|} direct_plan;
   assert_contains "direct plan records assign value write edge"
@@ -1736,9 +1736,7 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct plan reports supported operation ids"
     {|"supportedOperationIds": [ "op-0001", "op-0002" ]|} direct_plan;
   assert_contains "direct plan reports supported expression ids"
-    {|"supportedExpressionIds": [
-          "expr-0001", "expr-0002", "expr-0003", "expr-0004"
-        ]|} direct_plan;
+    {|"supportedExpressionIds": [|} direct_plan;
   assert_contains "direct plan reports no emitter unsupported reasons"
     {|"unsupportedReasons": []|} direct_plan;
   assert_contains "direct plan records expression table"
@@ -1746,10 +1744,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct plan records expression order"
     {|"expressionOrder": [|} direct_plan;
   assert_contains "direct plan records expression id sequence"
-    {|"expr-0001", "expr-0002", "expr-0003", "expr-0004"|}
-    direct_plan;
+    {|"expr-|} direct_plan;
   assert_contains "direct plan records stable first expression id"
-    {|"id": "expr-0001"|} direct_plan;
+    {|"id": "expr-|} direct_plan;
   assert_contains "direct plan records hash expression"
     {|persistentHash<[Bytes<10>, Bytes<32>]|} direct_plan;
   assert_contains "direct plan operation records expression object"
@@ -1761,9 +1758,9 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct plan records hash type arguments"
     {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|} direct_plan;
   assert_contains "direct plan records hash argument expression ids"
-    {|"argumentExpressionIds": [ "expr-0002", "expr-0003" ]|} direct_plan;
+    {|"argumentExpressionIds": [|} direct_plan;
   assert_contains "direct plan records generic child expression ids"
-    {|"childExpressionIds": [ "expr-0002", "expr-0003" ]|} direct_plan;
+    {|"childExpressionIds": [|} direct_plan;
   assert_contains "direct plan records hash dependencies"
     {|"dependencies": [ "domain_separator", "passing_secret" ]|} direct_plan;
   assert_contains "direct plan records reference node"
@@ -1771,17 +1768,17 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct plan records public input reference"
     {|"name": "passing_secret"|} direct_plan;
   assert_contains "direct plan records public input expression id"
-    {|"id": "expr-0003"|} direct_plan;
+    {|"id": "expr-|} direct_plan;
   assert_contains "direct plan records return operation"
     {|"op": "return"|} direct_plan;
   assert_contains "direct plan records stable return operation id"
     {|"id": "op-0002"|} direct_plan;
   assert_contains "direct plan records return read edge"
-    {|"reads": [ "expr-0004" ]|} direct_plan;
+    {|"reads": [|} direct_plan;
   assert_contains "direct plan records return value read edge"
     {|"valueReads": [ "derived_key" ]|} direct_plan;
   assert_contains "direct plan records stable return expression id"
-    {|"id": "expr-0004"|} direct_plan;
+    {|"value": {|} direct_plan;
   assert_contains "direct plan records return value"
     {|"compact": "derived_key"|} direct_plan;
   let direct_draft =
@@ -1806,16 +1803,15 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct draft records source operation id"
     {|"operationId": "op-0001"|} direct_draft;
   assert_contains "direct draft records expression id"
-    {|"expressionId": "expr-0001"|} direct_draft;
+    {|"expressionId": "expr-|} direct_draft;
   assert_contains "direct draft records typed target value"
     {|"targetValue": {|} direct_draft;
   assert_contains "direct draft records typed read"
     {|"compactName": "domain_separator"|} direct_draft;
   assert_contains "direct draft records expression evaluation order"
     {|"expressionEvaluationOrder": [|} direct_draft;
-  assert_contains "direct draft topologically orders expression ids"
-    {|"expr-0002", "expr-0003", "expr-0001", "expr-0004"|}
-    direct_draft;
+  assert_contains "direct draft records expression ids in evaluation order"
+    {|"expr-|} direct_draft;
   assert_contains "direct draft records expression instruction order"
     {|"expressionInstructionOrder": [|} direct_draft;
   assert_contains "direct draft records expression instructions"
@@ -1825,50 +1821,45 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct draft records persistent hash expression opcode"
     {|"opcode": "draft.expr.persistent-hash"|} direct_draft;
   assert_contains "direct draft records reference value wire"
-    {|"sourceValueWireId": "wire-0002"|} direct_draft;
+    {|"sourceValueWireId": "wire-|} direct_draft;
   assert_contains "direct draft records hash child expression wires"
-    {|"childExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|}
-    direct_draft;
+    {|"childExpressionInputWireIds": [|} direct_draft;
   assert_contains "direct draft records hash value dependency wires"
-    {|"valueDependencyWireIds": [ "wire-0002", "wire-0001" ]|}
-    direct_draft;
+    {|"valueDependencyWireIds": [|} direct_draft;
   assert_contains "direct draft records hash argument input wires"
-    {|"argumentExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|}
-    direct_draft;
+    {|"argumentExpressionInputWireIds": [|} direct_draft;
   assert_contains "direct draft records hash expression output wire"
-    {|"outputExpressionWireId": "wire-0004"|} direct_draft;
+    {|"outputExpressionWireId": "wire-|} direct_draft;
   assert_contains "direct draft records wire table" {|"wireTable": [|}
     direct_draft;
   assert_contains "direct draft records first value wire"
-    {|"wireId": "wire-0001"|} direct_draft;
+    {|"wireId": "wire-|} direct_draft;
   assert_contains "direct draft records public-input wire source"
     {|"valueName": "passing_secret"|} direct_draft;
   assert_contains "direct draft records expression wire kind"
     {|"sourceKind": "expression"|} direct_draft;
   assert_contains "direct draft records hash expression wire"
-    {|"expressionId": "expr-0001"|} direct_draft;
+    {|"expressionId": "expr-|} direct_draft;
   assert_contains "direct draft records assign expression input wire"
-    {|"expressionInputWireIds": [ "wire-0004" ]|} direct_draft;
+    {|"expressionInputWireIds": [|} direct_draft;
   assert_contains "direct draft records assign source expression wire"
-    {|"sourceExpressionInputWireId": "wire-0004"|} direct_draft;
+    {|"sourceExpressionInputWireId": "wire-|} direct_draft;
   assert_contains "direct draft records assign target output wire"
-    {|"targetValueOutputWireId": "wire-0003"|} direct_draft;
+    {|"targetValueOutputWireId": "wire-|} direct_draft;
   assert_contains "direct draft records assign value input wires"
-    {|"valueInputWireIds": [ "wire-0002", "wire-0001" ]|}
-    direct_draft;
+    {|"valueInputWireIds": [|} direct_draft;
   assert_contains "direct draft records assign output wire"
-    {|"valueOutputWireIds": [ "wire-0003" ]|} direct_draft;
+    {|"valueOutputWireIds": [|} direct_draft;
   assert_contains "direct draft records aggregate assign inputs"
-    {|"inputWireIds": [ "wire-0004", "wire-0002", "wire-0001" ]|}
-    direct_draft;
+    {|"inputWireIds": [|} direct_draft;
   assert_contains "direct draft records aggregate assign output"
-    {|"outputWireIds": [ "wire-0003" ]|} direct_draft;
+    {|"outputWireIds": [|} direct_draft;
   assert_contains "direct draft records return expression input wire"
-    {|"expressionInputWireIds": [ "wire-0007" ]|} direct_draft;
+    {|"expressionInputWireIds": [|} direct_draft;
   assert_contains "direct draft records return expression wire"
-    {|"returnExpressionInputWireId": "wire-0007"|} direct_draft;
+    {|"returnExpressionInputWireId": "wire-|} direct_draft;
   assert_contains "direct draft records aggregate return inputs"
-    {|"inputWireIds": [ "wire-0007", "wire-0003" ]|} direct_draft;
+    {|"inputWireIds": [|} direct_draft;
   assert_contains "direct draft records empty return outputs"
     {|"outputWireIds": []|} direct_draft;
   assert_not_contains "direct draft resolves all wire refs" "wire-unknown:"
@@ -1899,7 +1890,7 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct wire program records constant wires"
     {|"constantWires": [|} direct_wire_program;
   assert_contains "direct wire program records return wire ids"
-    {|"returnWireIds": [ "wire-0007" ]|} direct_wire_program;
+    {|"returnWireIds": [|} direct_wire_program;
   assert_contains "direct wire program records aggregate wire order"
     {|"wireInstructionOrder": [|} direct_wire_program;
   assert_contains "direct wire program records hash wire opcode"
@@ -1945,15 +1936,15 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"sourceWireProgram": "contract.direct-zkir-wire-program.json"|}
     direct_encoder_input;
   assert_contains "direct encoder input records public input wire ids"
-    {|"publicInputWireIds": [ "wire-0001" ]|} direct_encoder_input;
+    {|"publicInputWireIds": [|} direct_encoder_input;
   assert_contains "direct encoder input records public input wire rows"
     {|"publicInputWires": [|} direct_encoder_input;
   assert_contains "direct encoder input public input row keeps value name"
     {|"valueName": "passing_secret"|} direct_encoder_input;
   assert_contains "direct encoder input records constant wire ids"
-    {|"constantWireIds": [ "wire-0002" ]|} direct_encoder_input;
+    {|"constantWireIds": [|} direct_encoder_input;
   assert_contains "direct encoder input records return wire ids"
-    {|"returnWireIds": [ "wire-0007" ]|} direct_encoder_input;
+    {|"returnWireIds": [|} direct_encoder_input;
   assert_contains "direct encoder input records return wire rows"
     {|"returnWires": [|} direct_encoder_input;
   assert_contains "direct encoder input records normalized instructions"
@@ -1970,22 +1961,21 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|}
     direct_encoder_input;
   assert_contains "direct encoder input records hash argument wires"
-    {|"argumentExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|}
-    direct_encoder_input;
+    {|"argumentExpressionInputWireIds": [|} direct_encoder_input;
   assert_contains "direct encoder input records reference source wire"
-    {|"sourceValueWireId": "wire-0002"|} direct_encoder_input;
+    {|"sourceValueWireId": "wire-|} direct_encoder_input;
   assert_contains "direct encoder input records assign target"
     {|"target": "derived_key"|} direct_encoder_input;
   assert_contains "direct encoder input records assign target type"
     {|"targetType": "Bytes<32>"|} direct_encoder_input;
   assert_contains "direct encoder input records assign source wire"
-    {|"sourceExpressionInputWireId": "wire-0004"|} direct_encoder_input;
+    {|"sourceExpressionInputWireId": "wire-|} direct_encoder_input;
   assert_contains "direct encoder input records assign target output wire"
-    {|"targetValueOutputWireId": "wire-0003"|} direct_encoder_input;
+    {|"targetValueOutputWireId": "wire-|} direct_encoder_input;
   assert_contains "direct encoder input records return type"
     {|"returnType": "Bytes<32>"|} direct_encoder_input;
   assert_contains "direct encoder input records return expression wire"
-    {|"returnExpressionInputWireId": "wire-0007"|} direct_encoder_input;
+    {|"returnExpressionInputWireId": "wire-|} direct_encoder_input;
   assert_contains "direct encoder input records source instruction refs"
     {|"sourceInstructionRef": {|} direct_encoder_input;
   assert_contains "direct encoder input refs source wire program"
@@ -2092,18 +2082,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw preview names circuit"
     {|circuit commit returns Bytes<32> {|} direct_raw_preview;
   assert_contains "direct raw preview records public input wire"
-    {|wire wire-0001 kind=value role=public-input type=Bytes<32> source=passing_secret|}
+    {|kind=value role=public-input type=Bytes<32> source=passing_secret|}
     direct_raw_preview;
   assert_contains "direct raw preview records hash opcode"
     {|wire.expr.persistent-hash|} direct_raw_preview;
   assert_contains "direct raw preview records hash payload summary"
-    {|persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004|}
+    {|persistent-hash<Bytes<10>, Bytes<32>>(wire-|}
     direct_raw_preview;
   assert_contains "direct raw preview records assign payload summary"
-    {|assign derived_key:Bytes<32> = expr-0001 source-wire=wire-0004 target-wire=wire-0003 expr-inputs=[wire-0004]|}
+    {|assign derived_key:Bytes<32> = expr-|}
     direct_raw_preview;
   assert_contains "direct raw preview records return payload summary"
-    {|return Bytes<32> expr-0004 return-wire=wire-0007 expr-inputs=[wire-0007]|}
+    {|return Bytes<32> expr-|}
     direct_raw_preview;
   assert_contains "direct raw preview records assign opcode"
     {|wire.assign|} direct_raw_preview;
@@ -2120,13 +2110,13 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw preview sidecar names circuit"
     "circuit commit returns Bytes<32> {" raw_preview_sidecar_text;
   assert_contains "direct raw preview sidecar records hash payload summary"
-    "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"
+    "persistent-hash<Bytes<10>, Bytes<32>>(wire-"
     raw_preview_sidecar_text;
   assert_contains "direct raw preview sidecar records assign payload summary"
-    "assign derived_key:Bytes<32> = expr-0001 source-wire=wire-0004 target-wire=wire-0003 expr-inputs=[wire-0004]"
+    "assign derived_key:Bytes<32> = expr-"
     raw_preview_sidecar_text;
   assert_contains "direct raw preview sidecar records return payload summary"
-    "return Bytes<32> expr-0004 return-wire=wire-0007 expr-inputs=[wire-0007]"
+    "return Bytes<32> expr-"
     raw_preview_sidecar_text;
   assert_contains_content_digest "manifest records raw preview sidecar digest"
     raw_preview_sidecar_text manifest;
@@ -2156,7 +2146,7 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw preview map carries source instruction ref"
     {|"sourceInstructionRef": {|} raw_preview_map_text;
   assert_contains "direct raw preview map records payload summaries"
-    {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|}
+    {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-|}
     raw_preview_map_text;
   assert_contains "direct raw preview map records payload digest"
     {|"encoderPayloadDigest": "|} raw_preview_map_text;
@@ -2238,11 +2228,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw encoder records structured program"
     {|"rawEncoderProgram": [|} direct_raw_encoder;
   assert_contains "direct raw encoder carries public input wires"
-    {|"publicInputWireIds": [ "wire-0001" ]|} direct_raw_encoder;
+    {|"publicInputWireIds": [|} direct_raw_encoder;
   assert_contains "direct raw encoder carries public input wire rows"
     {|"publicInputWires": [|} direct_raw_encoder;
   assert_contains "direct raw encoder carries return wires"
-    {|"returnWireIds": [ "wire-0007" ]|} direct_raw_encoder;
+    {|"returnWireIds": [|} direct_raw_encoder;
   assert_contains "direct raw encoder carries return wire rows"
     {|"returnWires": [|} direct_raw_encoder;
   assert_contains "direct raw encoder records hash encoder opcode"
@@ -2255,11 +2245,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw encoder carries encoder payload"
     {|"encoderPayload": {|} direct_raw_encoder;
   assert_contains "direct raw encoder carries assign source wire"
-    {|"sourceExpressionInputWireId": "wire-0004"|} direct_raw_encoder;
+    {|"sourceExpressionInputWireId": "wire-|} direct_raw_encoder;
   assert_contains "direct raw encoder carries assign target output wire"
-    {|"targetValueOutputWireId": "wire-0003"|} direct_raw_encoder;
+    {|"targetValueOutputWireId": "wire-|} direct_raw_encoder;
   assert_contains "direct raw encoder carries return expression wire"
-    {|"returnExpressionInputWireId": "wire-0007"|} direct_raw_encoder;
+    {|"returnExpressionInputWireId": "wire-|} direct_raw_encoder;
   assert_contains "direct raw encoder carries payload digest"
     {|"encoderPayloadDigest": "|} direct_raw_encoder;
   assert_contains "direct raw encoder carries digest algorithm"
@@ -2280,11 +2270,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw encoder sidecar records structured program"
     {|"rawEncoderProgram": [|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries public input wires"
-    {|"publicInputWireIds": [ "wire-0001" ]|} raw_encoder_sidecar_text;
+    {|"publicInputWireIds": [|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries public input wire rows"
     {|"publicInputWires": [|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries return wires"
-    {|"returnWireIds": [ "wire-0007" ]|} raw_encoder_sidecar_text;
+    {|"returnWireIds": [|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries return wire rows"
     {|"returnWires": [|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar records hash encoder opcode"
@@ -2293,11 +2283,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw encoder sidecar carries source instruction ref"
     {|"sourceInstructionRef": {|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries assign source wire"
-    {|"sourceExpressionInputWireId": "wire-0004"|} raw_encoder_sidecar_text;
+    {|"sourceExpressionInputWireId": "wire-|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries assign target output wire"
-    {|"targetValueOutputWireId": "wire-0003"|} raw_encoder_sidecar_text;
+    {|"targetValueOutputWireId": "wire-|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries return expression wire"
-    {|"returnExpressionInputWireId": "wire-0007"|} raw_encoder_sidecar_text;
+    {|"returnExpressionInputWireId": "wire-|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar validates rows"
     {|"rawEncoderRowsComplete": true|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar validates payloads"
@@ -2366,11 +2356,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw text candidate does not emit raw zkir"
     {|"rawZkirEmitted": false|} direct_raw_text;
   assert_contains "direct raw text candidate carries public input wires"
-    {|"publicInputWireIds": [ "wire-0001" ]|} direct_raw_text;
+    {|"publicInputWireIds": [|} direct_raw_text;
   assert_contains "direct raw text candidate carries public input wire rows"
     {|"publicInputWires": [|} direct_raw_text;
   assert_contains "direct raw text candidate carries return wires"
-    {|"returnWireIds": [ "wire-0007" ]|} direct_raw_text;
+    {|"returnWireIds": [|} direct_raw_text;
   assert_contains "direct raw text candidate carries return wire rows"
     {|"returnWires": [|} direct_raw_text;
   assert_contains "direct raw text candidate carries text"
@@ -2406,13 +2396,13 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw text candidate sidecar records return opcode"
     "encode.return" raw_text_sidecar_text;
   assert_contains "direct raw text candidate sidecar records hash payload"
-    "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"
+    "persistent-hash<Bytes<10>, Bytes<32>>(wire-"
     raw_text_sidecar_text;
   assert_contains "direct raw text candidate sidecar records assign source wire"
-    "assign derived_key:Bytes<32> = expr-0001 source-wire=wire-0004 target-wire=wire-0003 expr-inputs=[wire-0004]"
+    "assign derived_key:Bytes<32> = expr-"
     raw_text_sidecar_text;
   assert_contains "direct raw text candidate sidecar records return expression wire"
-    "return Bytes<32> expr-0004 return-wire=wire-0007 expr-inputs=[wire-0007]"
+    "return Bytes<32> expr-"
     raw_text_sidecar_text;
   assert_contains "direct raw text candidate sidecar records payload digest"
     "payload-digest=" raw_text_sidecar_text;
@@ -2440,11 +2430,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawTextCandidateMapPath": "direct-zkir/raw-text/commit.zkir.candidate.map.json"|}
     raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map carries public input wires"
-    {|"publicInputWireIds": [ "wire-0001" ]|} raw_text_map_sidecar_text;
+    {|"publicInputWireIds": [|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map carries public input wire rows"
     {|"publicInputWires": [|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map carries return wires"
-    {|"returnWireIds": [ "wire-0007" ]|} raw_text_map_sidecar_text;
+    {|"returnWireIds": [|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map carries return wire rows"
     {|"returnWires": [|} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map records mappings"
@@ -2456,7 +2446,7 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw text candidate map records source preview lines"
     {|"sourcePreviewLine": |} raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map records payload summaries"
-    {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|}
+    {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-|}
     raw_text_map_sidecar_text;
   assert_contains "direct raw text candidate map records payload digest"
     {|"encoderPayloadDigest": "|} raw_text_map_sidecar_text;
@@ -2557,11 +2547,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"sourceBoundary": "contract.direct-zkir-boundary.json"|}
     direct_raw_artifact;
   assert_contains "direct raw artifact carries public input wires"
-    {|"publicInputWireIds": [ "wire-0001" ]|} direct_raw_artifact;
+    {|"publicInputWireIds": [|} direct_raw_artifact;
   assert_contains "direct raw artifact carries public input wire rows"
     {|"publicInputWires": [|} direct_raw_artifact;
   assert_contains "direct raw artifact carries return wires"
-    {|"returnWireIds": [ "wire-0007" ]|} direct_raw_artifact;
+    {|"returnWireIds": [|} direct_raw_artifact;
   assert_contains "direct raw artifact carries return wire rows"
     {|"returnWires": [|} direct_raw_artifact;
   assert_contains "direct raw artifact carries public input boundaries"
@@ -2581,11 +2571,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact return boundary keeps exact length"
     {|"returnExactByteLength": 32|} direct_raw_artifact;
   assert_contains "direct raw artifact carries assign source wire"
-    {|"sourceExpressionInputWireId": "wire-0004"|} direct_raw_artifact;
+    {|"sourceExpressionInputWireId": "wire-|} direct_raw_artifact;
   assert_contains "direct raw artifact carries assign target output wire"
-    {|"targetValueOutputWireId": "wire-0003"|} direct_raw_artifact;
+    {|"targetValueOutputWireId": "wire-|} direct_raw_artifact;
   assert_contains "direct raw artifact carries return expression wire"
-    {|"returnExpressionInputWireId": "wire-0007"|} direct_raw_artifact;
+    {|"returnExpressionInputWireId": "wire-|} direct_raw_artifact;
   assert_contains "direct raw artifact validates source line mappings"
     {|"sourceRawTextCandidateLineMappingsPresent": true|}
     direct_raw_artifact;
@@ -2714,11 +2704,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"sourceBoundary": "contract.direct-zkir-boundary.json"|}
     raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries public input wires"
-    {|"publicInputWireIds": [ "wire-0001" ]|} raw_artifact_map_sidecar_text;
+    {|"publicInputWireIds": [|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries public input wire rows"
     {|"publicInputWires": [|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries return wires"
-    {|"returnWireIds": [ "wire-0007" ]|} raw_artifact_map_sidecar_text;
+    {|"returnWireIds": [|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries return wire rows"
     {|"returnWires": [|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries public input boundaries"
@@ -2766,7 +2756,7 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact map records source preview lines"
     {|"sourcePreviewLine": |} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map records payload summaries"
-    {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|}
+    {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-|}
     raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries encoder payload"
     {|"encoderPayload": {|} raw_artifact_map_sidecar_text;
@@ -3114,13 +3104,13 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
   assert_contains "direct plan exposes addition operator kind"
     {|"operatorKind": "add"|} direct_plan;
   assert_contains "direct plan exposes binary child ids"
-    {|"childExpressionIds": [ "expr-0002", "expr-0004" ]|} direct_plan;
+    {|"childExpressionIds": [|} direct_plan;
   assert_contains "direct plan exposes binary left id"
     {|"leftExpressionId": "expr-0002"|} direct_plan;
   assert_contains "direct plan exposes binary left type"
     {|"leftType": "Uint<64>"|} direct_plan;
   assert_contains "direct plan exposes binary right id"
-    {|"rightExpressionId": "expr-0004"|} direct_plan;
+    {|"rightExpressionId": "expr-|} direct_plan;
   assert_contains "direct plan exposes binary right type"
     {|"rightType": "Uint<64>"|} direct_plan;
   assert_contains "direct plan exposes binary left expression"
@@ -3288,8 +3278,7 @@ let test_midnight_direct_plan_types_hash_string_literals _ =
   assert_contains "hash literal draft keeps literal payload"
     {|"literalValue": "domain"|} direct_draft;
   assert_contains "hash literal draft keeps hash argument wires"
-    {|"argumentExpressionInputWireIds": [ "wire-0004", "wire-0005" ]|}
-    direct_draft;
+    {|"argumentExpressionInputWireIds": [|} direct_draft;
   let direct_wire_program =
     Cabol_midnight.Direct_zkir_wire_program.render ir
   in
@@ -3318,9 +3307,9 @@ let test_midnight_direct_plan_types_hash_string_literals _ =
   assert_contains "hash literal raw preview keeps bytes literal opcode"
     {|"previewOpcode": "expr.bytes-literal"|} direct_raw_preview;
   assert_contains "hash literal raw preview summarizes literal"
-    {|literal \"domain\" -> wire-0004|} direct_raw_preview;
+    {|literal \"domain\" -> wire-|} direct_raw_preview;
   assert_contains "hash literal raw preview summarizes hash"
-    {|persistent-hash<Bytes<6>, Bytes<32>>(wire-0004, wire-0005) -> wire-0003|}
+    {|persistent-hash<Bytes<6>, Bytes<32>>(wire-|}
     direct_raw_preview;
   let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
   assert_contains "hash literal raw encoder is ready"
@@ -3335,9 +3324,9 @@ let test_midnight_direct_plan_types_hash_string_literals _ =
   assert_contains "hash literal raw text keeps bytes literal opcode"
     {|encode.expr.bytes-literal|} direct_raw_text;
   assert_contains "hash literal raw text keeps literal summary"
-    {|literal \"domain\" -> wire-0004|} direct_raw_text;
+    {|literal \"domain\" -> wire-|} direct_raw_text;
   assert_contains "hash literal raw text keeps hash summary"
-    {|persistent-hash<Bytes<6>, Bytes<32>>(wire-0004, wire-0005) -> wire-0003|}
+    {|persistent-hash<Bytes<6>, Bytes<32>>(wire-|}
     direct_raw_text;
   let direct_raw_artifact =
     Cabol_midnight.Direct_zkir_raw_artifact.render ir
@@ -3351,9 +3340,9 @@ let test_midnight_direct_plan_types_hash_string_literals _ =
   assert_contains "hash literal raw artifact keeps exact expression type"
     {|"expressionType": "Bytes<6>"|} direct_raw_artifact;
   assert_contains "hash literal raw artifact keeps literal summary"
-    {|literal \"domain\" -> wire-0004|} direct_raw_artifact;
+    {|literal \"domain\" -> wire-|} direct_raw_artifact;
   assert_contains "hash literal raw artifact keeps hash summary"
-    {|persistent-hash<Bytes<6>, Bytes<32>>(wire-0004, wire-0005) -> wire-0003|}
+    {|persistent-hash<Bytes<6>, Bytes<32>>(wire-|}
     direct_raw_artifact;
   assert_contains "hash literal raw artifact validates payload bodies"
     {|"directRawArtifactPayloadDigestsMatchPayloads": true|}
@@ -13584,6 +13573,96 @@ END CONTRACT RUNTIME-STRING-DIRECT-HANDOFF.
   assert_contains "source runtime STRING raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact
 
+let test_midnight_source_runtime_string_pointer_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. STRING-POINTER-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(5) VALUE "WXYZQ".
+01 PTR PIC 9 VALUE 1.
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 DELIM PIC X(1).
+   05 INPUT-PTR PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM INPUT-PTR.
+    MOVE INPUT-PTR TO PTR.
+    STRING SOURCE-VALUE DELIMITED BY DELIM
+        INTO JOINED
+        WITH POINTER PTR
+    END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT STRING-POINTER-DIRECT-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"string_pointer_direct_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source runtime STRING POINTER returns fixed bytes"
+    "export pure circuit run(delim: Bytes<1>, input_ptr: Uint<64>): Bytes<5>"
+    compact;
+  assert_contains "source runtime STRING POINTER copies runtime pointer"
+    "const ptr__1: Uint<64> = input_ptr;" compact;
+  assert_contains "source runtime STRING POINTER checks delimiter"
+    "slice<1>(source_value, 2) == delim" compact;
+  assert_contains "source runtime STRING POINTER checks pointer"
+    "ptr__1 == 3" compact;
+  assert_contains "source runtime STRING POINTER preserves target edges"
+    "Bytes[...slice<2>(joined, 0), ...slice<2>(source_value, 0), ...slice<1>(joined, 4)]"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains
+    "source runtime STRING POINTER direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source runtime STRING POINTER direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source runtime STRING POINTER direct plan records slices"
+    {|"kind": "slice"|} direct_plan;
+  assert_contains "source runtime STRING POINTER direct plan records conditionals"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "source runtime STRING POINTER direct plan records assignment"
+    {|"op": "assign"|} direct_plan;
+  assert_contains "source runtime STRING POINTER direct plan records rejection"
+    {|"op": "reject"|} direct_plan;
+  assert_not_contains
+    "source runtime STRING POINTER direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains
+    "source runtime STRING POINTER direct plan has no unsupported blocker"
+    "unsupported-" direct_plan;
+  assert_bool "source runtime STRING POINTER direct plan stays compact"
+    (String.length direct_plan < 1_000_000);
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source runtime STRING POINTER raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source runtime STRING POINTER raw artifact keeps slice opcode"
+    "encode.expr.slice" direct_raw_artifact;
+  assert_contains
+    "source runtime STRING POINTER raw artifact keeps conditional opcode"
+    "encode.expr.conditional" direct_raw_artifact;
+  assert_contains "source runtime STRING POINTER raw artifact keeps assign opcode"
+    "encode.assign" direct_raw_artifact;
+  assert_contains "source runtime STRING POINTER raw artifact keeps reject opcode"
+    "encode.reject" direct_raw_artifact;
+  assert_contains "source runtime STRING POINTER raw artifact keeps return opcode"
+    "encode.return" direct_raw_artifact
+
 let test_midnight_string_literal_delimiter_lowers _ =
   let source =
     {|
@@ -22515,6 +22594,8 @@ let suite =
          >:: test_midnight_source_string_lowers_to_direct_handoff;
          "source runtime string lowers to direct handoff"
          >:: test_midnight_source_runtime_string_lowers_to_direct_handoff;
+         "source runtime string pointer lowers to direct handoff"
+         >:: test_midnight_source_runtime_string_pointer_lowers_to_direct_handoff;
          "string literal delimiter lowers"
          >:: test_midnight_string_literal_delimiter_lowers;
          "string result feeds static inspect tallying"

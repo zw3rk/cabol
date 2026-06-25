@@ -1564,6 +1564,15 @@ let expression_id ctx expr =
       ctx.rows <- (id, expr) :: ctx.rows;
       id
 
+let expression_ref_json ctx expr =
+  `Assoc
+    [
+      ("id", `String (expression_id ctx expr));
+      ("source", `String expr.source);
+      ("compact", `String expr.compact);
+      ("type", `String (expression_type_with_hints ctx expr));
+    ]
+
 let rec expression_node_json ctx expr =
   let compact = expr.compact in
   let compact_expr compact = { source = compact; compact } in
@@ -1577,7 +1586,7 @@ let rec expression_node_json ctx expr =
           ("resultType", `String "Bytes<32>");
           ("typeArguments", string_list_json type_args);
           ("argumentExpressionIds", string_list_json arg_ids);
-          ("arguments", `List (List.map (expression_json ctx) arg_exprs));
+          ("arguments", `List (List.map (expression_ref_json ctx) arg_exprs));
         ]
   | None -> (
       match parse_pad_bytes compact with
@@ -1631,8 +1640,8 @@ let rec expression_node_json ctx expr =
                       ("mapType", `String receiver_type);
                       ("keyExpressionId", `String key_id);
                       ("keyType", `String key_type);
-                      ("map", expression_json ctx receiver_expr);
-                      ("key", expression_json ctx key_expr);
+                      ("map", expression_ref_json ctx receiver_expr);
+                      ("key", expression_ref_json ctx key_expr);
                     ]
               | None -> (
                   match parse_length_property compact with
@@ -1649,7 +1658,7 @@ let rec expression_node_json ctx expr =
                           ("resultType", `String "Uint<64>");
                           ("receiverExpressionId", `String receiver_id);
                           ("receiverType", `String receiver_type);
-                          ("receiver", expression_json ctx receiver_expr);
+                          ("receiver", expression_ref_json ctx receiver_expr);
                         ]
                   | None -> (
                       match parse_includes_call compact with
@@ -1671,8 +1680,8 @@ let rec expression_node_json ctx expr =
                               ("receiverType", `String receiver_type);
                               ("needleExpressionId", `String needle_id);
                               ("needleType", `String needle_type);
-                              ("receiver", expression_json ctx receiver_expr);
-                              ("needle", expression_json ctx needle_expr);
+                              ("receiver", expression_ref_json ctx receiver_expr);
+                              ("needle", expression_ref_json ctx needle_expr);
                             ]
                       | None -> (
                           match parse_data_constr_call compact with
@@ -1694,7 +1703,7 @@ let rec expression_node_json ctx expr =
                                     string_list_json arg_types );
                                   ( "arguments",
                                     `List
-                                      (List.map (expression_json ctx) arg_exprs)
+                                      (List.map (expression_ref_json ctx) arg_exprs)
                                   );
                                 ]
                           | None -> (
@@ -1713,7 +1722,7 @@ let rec expression_node_json ctx expr =
                                       ("resultType", `String "Boolean");
                                       ("operandExpressionId", `String operand_id);
                                       ("operandType", `String operand_type);
-                                      ("operand", expression_json ctx operand_expr);
+                                      ("operand", expression_ref_json ctx operand_expr);
                                     ]
                               | None -> (
                                   match parse_conditional compact with
@@ -1752,11 +1761,11 @@ let rec expression_node_json ctx expr =
                                             `String else_id );
                                           ("elseType", `String else_type);
                                           ( "condition",
-                                            expression_json ctx condition_expr );
+                                            expression_ref_json ctx condition_expr );
                                           ( "thenBranch",
-                                            expression_json ctx then_expr );
+                                            expression_ref_json ctx then_expr );
                                           ( "elseBranch",
-                                            expression_json ctx else_expr );
+                                            expression_ref_json ctx else_expr );
                                         ]
                                   | None -> (
                                       match parse_slice compact with
@@ -1781,7 +1790,7 @@ let rec expression_node_json ctx expr =
                                                 `String source_id );
                                               ("sourceType", `String source_type);
                                               ( "sourceExpression",
-                                                expression_json ctx source_expr
+                                                expression_ref_json ctx source_expr
                                               );
                                             ]
                                       | None -> (
@@ -1816,7 +1825,7 @@ let rec expression_node_json ctx expr =
                                                   ( "components",
                                                     `List
                                                       (List.map
-                                                         (expression_json ctx)
+                                                         (expression_ref_json ctx)
                                                          component_exprs) );
                                                 ]
                                           | None -> (
@@ -1864,10 +1873,10 @@ let rec expression_node_json ctx expr =
                                                       ( "rightType",
                                                         `String right_type );
                                                       ( "left",
-                                                        expression_json ctx
+                                                        expression_ref_json ctx
                                                           left_expr );
                                                       ( "right",
-                                                        expression_json ctx
+                                                        expression_ref_json ctx
                                                           right_expr );
                                                     ]
                                               | None -> (
@@ -1914,10 +1923,10 @@ let rec expression_node_json ctx expr =
                                                           ( "indexType",
                                                             `String index_type );
                                                           ( "receiver",
-                                                            expression_json ctx
+                                                            expression_ref_json ctx
                                                               receiver_expr );
                                                           ( "index",
-                                                            expression_json ctx
+                                                            expression_ref_json ctx
                                                               index_expr );
                                                         ]
                                                   | None -> (
@@ -1956,7 +1965,7 @@ let rec expression_node_json ctx expr =
                                                           ( "arguments",
                                                             `List
                                                               (List.map
-                                                                 (expression_json
+                                                                 (expression_ref_json
                                                                     ctx)
                                                                  arg_exprs) );
                                                         ]
@@ -2293,7 +2302,7 @@ let rec operation_json ctx = function
             ("disclosure", `Bool disclosure);
             ( "emitterSupport",
               operation_emitter_support_json "assign" unsupported_reasons );
-            ("expression", expression_json ctx source);
+            ("expression", expression_ref_json ctx source);
           ])
   | If { condition; then_body; else_body; _ } ->
       let id = operation_id ctx in
@@ -2307,7 +2316,7 @@ let rec operation_json ctx = function
            ()
         @ [
             ("op", `String "if");
-            ("condition", expression_json ctx condition);
+            ("condition", expression_ref_json ctx condition);
             ("thenOperationIds", operation_id_list_json then_operations);
             ("elseOperationIds", operation_id_list_json else_operations);
             ( "conditionType",
@@ -2331,7 +2340,7 @@ let rec operation_json ctx = function
         (operation_graph_fields ~reads:[ value_id ] ~value_reads ctx
         @ [
             ("op", `String "return");
-            ("value", expression_json ctx value);
+            ("value", expression_ref_json ctx value);
             ("returnType", `String value_type);
             ("inferredValueType", `String inferred_value_type);
             ( "emitterSupport",
@@ -2369,10 +2378,10 @@ let rec operation_json ctx = function
             ("op", `String "map-insert");
             ("mapName", `String map_name);
             ("mapValueType", map_value_type_json ctx.ir map_name);
-            ("keyExpression", expression_json ctx key);
+            ("keyExpression", expression_ref_json ctx key);
             ("keyExpressionId", `String key_id);
             ("keyType", `String key_type);
-            ("valueExpression", expression_json ctx value);
+            ("valueExpression", expression_ref_json ctx value);
             ("valueExpressionId", `String value_id);
             ("valueType", `String value_type);
             ("disclosure", `Bool disclosure);
@@ -2398,12 +2407,12 @@ let rec operation_json ctx = function
             ("compactTarget", `String compact_target);
             ("argumentExpressionIds", string_list_json arg_ids);
             ( "arguments",
-              `List (List.map (expression_json ctx) args) );
+              `List (List.map (expression_ref_json ctx) args) );
             ("argumentTypes", string_list_json arg_types);
             ( "returning",
               match returning with
               | None -> `Null
-              | Some expr -> expression_json ctx expr );
+              | Some expr -> expression_ref_json ctx expr );
             ( "emitterSupport",
               operation_emitter_support_json "host-call"
                 [ "witness-callback" ] );
@@ -2415,7 +2424,7 @@ let rec operation_json ctx = function
         (operation_graph_fields ~reads:[ message_id ] ~value_reads ctx
         @ [
             ("op", `String "display");
-            ("message", expression_json ctx message);
+            ("message", expression_ref_json ctx message);
             ("messageExpressionId", `String message_id);
             ("emitterSupport", operation_emitter_support_json "display" []);
           ])
