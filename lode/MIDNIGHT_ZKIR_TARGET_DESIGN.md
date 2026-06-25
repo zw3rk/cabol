@@ -1555,6 +1555,11 @@ literals used as hash arguments are typed by decoded payload width:
 `"domain"` is `Bytes<6>`, not an assumed `Bytes<32>`, so the direct
 plan can validate `persistentHash<[Bytes<6>, Bytes<32>]>(["domain",
 source_value])` without falling back to the Compact expression string.
+The same type-argument metadata can target-type a
+`data_constr_field_bytes(...)` argument: if the hash declares
+`Bytes<N>` for that argument, as in `persistentHash<Bytes<N>>(...)`, the
+direct plan records the extraction as `Bytes<N>` instead of the helper's
+default `Bytes<32>`.
 The decoded literal payload and exact expression type must survive the
 draft, wire-program, encoder-input, raw-preview, raw-encoder, and
 raw-text candidate handoff stages as `bytes-literal` rows, then remain
@@ -1580,6 +1585,12 @@ component as `Bytes<2>` instead of defaulting the helper to `Bytes<32>`.
 The rule is deliberately not a general solver: if more than one component
 needs target typing, or if any other component width is unknown, the
 concat remains blocked rather than guessed.
+Fixed-width conditional result contexts use the same conservative target
+typing. If a `condition ? then : else` expression is assigned to,
+returned as, or inserted into a `Bytes<N>` target, the direct plan may
+propagate `Bytes<N>` into branch-local `data_constr_field_bytes(...)`
+expressions. The conditional itself becomes direct-ready only when both
+branches type as the same fixed byte width after that propagation.
 Bounded `slice<N>(expr, offset)` expressions are direct-handoff ready
 only when `expr` is a fixed `Bytes<M>` value, `N` and `offset` are
 non-negative literals, and `offset + N <= M`. Malformed slices remain
@@ -1659,7 +1670,10 @@ target-typed: when source lowering assigns
 `data_constr_field_bytes(...)` into `PIC X(N)` / `Bytes<N>` storage, the
 direct plan preserves `Bytes<N>` rather than falling back to a fixed
 default width. The same target-typing metadata is propagated through the
-single-unknown-component `Bytes[...]` rule above.
+single-unknown-component `Bytes[...]` rule, fixed-width conditional
+branches, and `persistentHash<Bytes<N>>(...)` /
+`persistentHash<[Bytes<N>, ...]>(...)` argument positions
+above.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes
 with `functionName`, argument expression IDs, argument types, and nested

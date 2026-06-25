@@ -4543,6 +4543,166 @@ let test_midnight_direct_plan_infers_concat_data_constr_byte_width _ =
   assert_contains "data-constr concat raw artifact keeps concat opcode"
     "encode.expr.bytes-concat" direct_raw_artifact
 
+let test_midnight_direct_plan_infers_conditional_data_constr_byte_width _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let decl storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
+  let flag_decl = decl M.Linkage "USE-RAW" "use_raw" "Boolean" in
+  let selected_decl = decl M.Working "SELECTED" "selected" "Bytes<2>" in
+  let expr compact = { M.source = compact; compact } in
+  let source_expr =
+    expr {|(use_raw ? data_constr_field_bytes(raw_datum, 0) : pad(2, "!!"))|}
+  in
+  let target_expr = expr "selected" in
+  let ir =
+    { M.contract_name = "DIRECT-DATA-CONSTR-CONDITIONAL-PLAN";
+      compact_name = "direct_data_constr_conditional_plan";
+      synthetic_values = [];
+      declarations = [ raw_decl; flag_decl; selected_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "SELECT-DATA";
+            compact_name = "select_data";
+            public_args = [ raw_decl; flag_decl ];
+            return_type = "Bytes<2>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = source_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<2>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "data-constr conditional plan records eligible circuit"
+    {|"eligibleCircuits": [ "select_data" ]|} direct_plan;
+  assert_contains "data-constr conditional plan records ready circuit"
+    {|"emitterReadyCircuits": [ "select_data" ]|} direct_plan;
+  assert_contains "data-constr conditional plan records conditional node"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "data-constr conditional plan records data helper node"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "data-constr conditional plan infers helper width"
+    {|"resultType": "Bytes<2>"|} direct_plan;
+  assert_contains "data-constr conditional plan records then type"
+    {|"thenType": "Bytes<2>"|} direct_plan;
+  assert_contains "data-constr conditional plan records else type"
+    {|"elseType": "Bytes<2>"|} direct_plan;
+  assert_not_contains "data-constr conditional plan has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  assert_not_contains "data-constr conditional plan has no branch blocker"
+    "unsupported-conditional-branch-type" direct_plan;
+  assert_not_contains "data-constr conditional plan has no fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "data-constr conditional raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "data-constr conditional raw artifact keeps data opcode"
+    "encode.expr.data-constr-call" direct_raw_artifact;
+  assert_contains "data-constr conditional raw artifact keeps conditional opcode"
+    "encode.expr.conditional" direct_raw_artifact
+
+let test_midnight_direct_plan_infers_hash_data_constr_byte_width _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let decl storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
+  let digest_decl = decl M.Working "DIGEST" "digest" "Bytes<32>" in
+  let expr compact = { M.source = compact; compact } in
+  let source_expr =
+    expr
+      {|persistentHash<Bytes<2>>(data_constr_field_bytes(raw_datum, 0))|}
+  in
+  let target_expr = expr "digest" in
+  let ir =
+    { M.contract_name = "DIRECT-DATA-CONSTR-HASH-PLAN";
+      compact_name = "direct_data_constr_hash_plan";
+      synthetic_values = [];
+      declarations = [ raw_decl; digest_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "HASH-DATA";
+            compact_name = "hash_data";
+            public_args = [ raw_decl ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = source_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "data-constr hash plan records eligible circuit"
+    {|"eligibleCircuits": [ "hash_data" ]|} direct_plan;
+  assert_contains "data-constr hash plan records ready circuit"
+    {|"emitterReadyCircuits": [ "hash_data" ]|} direct_plan;
+  assert_contains "data-constr hash plan records persistent hash node"
+    {|"kind": "persistent-hash"|} direct_plan;
+  assert_contains "data-constr hash plan records hash type argument"
+    {|"typeArguments": [ "Bytes<2>" ]|} direct_plan;
+  assert_contains "data-constr hash plan records data helper node"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "data-constr hash plan infers helper width"
+    {|"resultType": "Bytes<2>"|} direct_plan;
+  assert_not_contains "data-constr hash plan has no hash argument blocker"
+    "unsupported-persistent-hash-argument-type" direct_plan;
+  assert_not_contains "data-constr hash plan has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  assert_not_contains "data-constr hash plan has no fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "data-constr hash raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "data-constr hash raw artifact keeps data opcode"
+    "encode.expr.data-constr-call" direct_raw_artifact;
+  assert_contains "data-constr hash raw artifact keeps hash opcode"
+    "encode.expr.persistent-hash" direct_raw_artifact
+
 let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -22694,6 +22854,10 @@ let suite =
          >:: test_midnight_direct_plan_structures_data_constr_call_expression;
          "direct zkir plan infers concat data-constr byte width"
          >:: test_midnight_direct_plan_infers_concat_data_constr_byte_width;
+         "direct zkir plan infers conditional data-constr byte width"
+         >:: test_midnight_direct_plan_infers_conditional_data_constr_byte_width;
+         "direct zkir plan infers hash data-constr byte width"
+         >:: test_midnight_direct_plan_infers_hash_data_constr_byte_width;
          "direct zkir plan blocks malformed data-constr calls"
          >:: test_midnight_direct_plan_blocks_malformed_data_constr_calls;
          "direct zkir plan structures map lookup expression"

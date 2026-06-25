@@ -1609,7 +1609,13 @@ let add_type_hint hints expr typ =
 
 let compact_expr compact = { source = compact; compact }
 
+let expression_type_from_hints ir hints expr =
+  match Hashtbl.find_opt hints expr.compact with
+  | Some typ -> typ
+  | None -> expression_type ir expr
+
 let rec add_type_hints_for_target_type ir hints expr typ =
+  add_expression_internal_type_hints ir hints expr;
   match bytes_width_of_type typ with
   | None -> ()
   | Some target_width ->
@@ -1618,7 +1624,12 @@ let rec add_type_hints_for_target_type ir hints expr typ =
         match parse_bytes_concat expr.compact with
         | Some components ->
             add_bytes_concat_type_hints ir hints expr typ target_width components
-        | None -> ()
+        | None -> (
+            match parse_conditional expr.compact with
+            | Some (_condition, then_branch, else_branch) ->
+                add_conditional_type_hints ir hints expr typ then_branch
+                  else_branch
+            | None -> ())
 
 and add_bytes_concat_type_hints ir hints expr typ target_width components =
   let target_typed_components = ref [] in
@@ -1640,6 +1651,24 @@ and add_bytes_concat_type_hints ir hints expr typ target_width components =
         let component_type = Printf.sprintf "Bytes<%d>" remaining_width in
         add_type_hint hints component_expr component_type;
         add_type_hint hints expr typ)
+  | _ -> ()
+
+and add_conditional_type_hints ir hints expr typ then_branch else_branch =
+  let then_expr = compact_expr then_branch in
+  let else_expr = compact_expr else_branch in
+  add_type_hints_for_target_type ir hints then_expr typ;
+  add_type_hints_for_target_type ir hints else_expr typ;
+  if
+    String.equal (expression_type_from_hints ir hints then_expr) typ
+    && String.equal (expression_type_from_hints ir hints else_expr) typ
+  then add_type_hint hints expr typ
+
+and add_expression_internal_type_hints ir hints expr =
+  match parse_persistent_hash expr.compact with
+  | Some (type_args, args) when List.length type_args = List.length args ->
+      List.iter2
+        (fun typ arg -> add_type_hints_for_target_type ir hints (compact_expr arg) typ)
+        type_args args
   | _ -> ()
 
 let target_compact_type ir target =
