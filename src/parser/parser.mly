@@ -52,7 +52,7 @@ let expect_keyword expected actual =
    apart from a CABOL array-access operand, which admits ( ) grouping in
    theorem integer expressions. */
 %token TOTAL_QUANTITY ASSET_COUNT
-%token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCTET_VECTOR COMPUTATIONAL_X ZK_FIELD_ELEMENT OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES LOW_VALUES REDEFINES FIELD_INDEX
+%token PICTURE PIC USAGE DISPLAY COMP_5 BINARY OCTET_VECTOR OCTET_VECTOR_TYPO COMPUTATIONAL_X ZK_FIELD_ELEMENT OCCURS TIMES INDEXED BY VALUE ZERO ZEROS ZEROES SPACES LOW_VALUES REDEFINES FIELD_INDEX
 %token STAKE_CREDENTIAL REWARD_ADDRESS
 %token PROCEDURE ENTRY_POINT IF ELSE ELSIF END_IF EVALUATE WHEN OTHER END_EVALUATE PERFORM VARYING FROM UNTIL END_PERFORM EXIT EXIT_CIRCUIT CONTINUE MAP_OF BYTESTRING INTEGER MATCHING CONSTR CONSTR_TAG EACH END_FOR
 %token MOVE CORRESPONDING ADD SUBTRACT COMPUTE INSPECT TALLYING REPLACING LEADING FIRST FOR ANY ASSET OF
@@ -440,9 +440,18 @@ zk_storage_clause:
   | OCTET_VECTOR LENGTH n = INTEGER_LITERAL usage = option(zk_storage_usage_clause)
     { let usage = match usage with Some u -> u | None -> OctetVector in
       ("X(" ^ string_of_int n ^ ")", usage) }
+  | OCTET_VECTOR_TYPO bad_octet_vector_tail
+    { failwith
+        "Unknown storage shorthand OCTET-ECTOR. Did you mean OCTET-VECTOR LENGTH N? OCTET-ECTOR is not an alias."
+    }
   | ZK_FIELD_ELEMENT usage = option(zk_storage_usage_clause)
     { let usage = match usage with Some u -> u | None -> ComputationalX in
       ("9(78)", usage) }
+
+bad_octet_vector_tail:
+  | /* empty */ { () }
+  | LENGTH INTEGER_LITERAL { () }
+  | LENGTH INTEGER_LITERAL zk_storage_usage_clause { () }
 
 zk_storage_usage_clause:
   | USAGE usage = zk_storage_usage_type { usage }

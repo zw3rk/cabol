@@ -278,6 +278,7 @@ rule token = parse
       | "COMP-5" -> COMP_5
       | "BINARY" -> BINARY
       | "OCTET-VECTOR" -> OCTET_VECTOR
+      | "OCTET-ECTOR" -> OCTET_VECTOR_TYPO
       | "COMPUTATIONAL-X" -> COMPUTATIONAL_X
       | "ZK-FIELD-ELEMENT" -> ZK_FIELD_ELEMENT
       | "STAKE-CREDENTIAL" -> STAKE_CREDENTIAL
@@ -650,6 +651,7 @@ let string_of_token = function
   | Parser.DISPLAY -> "DISPLAY"
   | Parser.COMP_5 -> "COMP-5"
   | Parser.OCTET_VECTOR -> "OCTET-VECTOR"
+  | Parser.OCTET_VECTOR_TYPO -> "OCTET-ECTOR"
   | Parser.COMPUTATIONAL_X -> "COMPUTATIONAL-X"
   | Parser.ZK_FIELD_ELEMENT -> "ZK-FIELD-ELEMENT"
   | Parser.STAKE_CREDENTIAL -> "STAKE-CREDENTIAL"

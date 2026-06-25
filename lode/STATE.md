@@ -827,6 +827,9 @@ property shrinker keep that intent. `ZK-FIELD-ELEMENT` and
 `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and the mixed
 `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` spelling remains
 reserved until explicit bytes-to-field conversion semantics exist.
+The misspelled `OCTET-ECTOR` shorthand is rejected by the parser with a
+targeted suggestion to use `OCTET-VECTOR`; it is not accepted as an
+alias.
 Explicit `PIC ... USAGE IS COMPUTATIONAL-X` /
 `PIC ... USAGE IS ZK-FIELD-ELEMENT` declarations must use exactly
 `PIC 9(78)`; byte or wrong-width numeric PIC shapes report

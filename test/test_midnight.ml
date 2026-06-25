@@ -14281,6 +14281,39 @@ END CONTRACT ZK-STORAGE-SUGAR-DISPLAY-USAGE.
         "OCTET-VECTOR shorthand must not accept non-ZK USAGE clauses"
   | Error _ -> ()
 
+let test_midnight_octet_vector_typo_is_targeted_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OCTET-VECTOR-TYPO.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SECRET-KEY OCTET-ECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT OCTET-VECTOR-TYPO.
+|}
+  in
+  match
+    Cabol_parser.Parse.parse_string ~filename:"octet_vector_typo.cabol"
+      source
+  with
+  | Ok _ -> assert_failure "OCTET-ECTOR must remain invalid"
+  | Error err ->
+      assert_contains "typo diagnostic names bad spelling" "OCTET-ECTOR"
+        err.message;
+      assert_contains "typo diagnostic suggests valid spelling" "OCTET-VECTOR"
+        err.message;
+      assert_contains "typo diagnostic rejects alias" "not an alias" err.message
+
 let test_midnight_persistent_hash_requires_bytes32_target _ =
   let source =
     {|
@@ -24296,6 +24329,8 @@ let suite =
          >:: test_midnight_rejects_mixed_zk_storage_sugar;
          "zk storage sugar rejects non-zk usage"
          >:: test_midnight_zk_storage_sugar_rejects_non_zk_usage;
+         "octet vector typo is targeted diagnostic"
+         >:: test_midnight_octet_vector_typo_is_targeted_diagnostic;
          "persistent hash requires bytes32 target"
          >:: test_midnight_persistent_hash_requires_bytes32_target;
          "persistent hash requires arguments"
