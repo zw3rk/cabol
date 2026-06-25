@@ -1201,11 +1201,16 @@ The proof-boundary metadata records the vector kind, element type, and
 arguments recursively, including exact occurrence count and element
 width. Source-level
 exact-width `STRING ... DELIMITED BY SIZE` now reaches the same handoff
-as direct `bytes-concat` plus padded byte literals, and source-level
+as direct `bytes-concat` plus padded byte literals. Source-level
+fixed-width runtime `STRING ... DELIMITED BY operand` now reaches the
+same handoff when the target width determines the required first
+delimiter position: the plan preserves the delimiter guard as `slice`,
+`binary-op`, `unary-op`, branch/reject, assignment, and return rows
+through the final experimental raw-artifact stage. Source-level
 fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte
 reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
-`bytes-concat` rows. Source-level fixed-byte `INSPECT ... REPLACING`
-over public linkage bytes also reaches the handoff as bounded `slice`,
+`bytes-concat` rows. Source-level fixed-byte `INSPECT ... REPLACING` over
+public linkage bytes also reaches the handoff as bounded `slice`,
 `conditional`, `binary-op`, and `bytes-concat` rows.
 Source-level ordinary `EVALUATE` over public values now reaches the same
 handoff path for pure circuits with literal `WHEN`, `WHEN ... THRU ...`

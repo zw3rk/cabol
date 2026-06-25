@@ -13505,6 +13505,85 @@ END CONTRACT STRING-DIRECT-HANDOFF.
   assert_contains "source STRING raw artifact keeps pad opcode"
     "encode.expr.pad-bytes-literal" direct_raw_artifact
 
+let test_midnight_source_runtime_string_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. RUNTIME-STRING-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SOURCE-VALUE PIC X(5) VALUE "AB-CD".
+01 JOINED PIC X(2).
+
+LINKAGE SECTION.
+01 INPUTS.
+   05 DELIM PIC X(1).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING DELIM.
+    STRING SOURCE-VALUE DELIMITED BY DELIM INTO JOINED END-STRING.
+    GOBACK RETURNING JOINED.
+
+END CONTRACT RUNTIME-STRING-DIRECT-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"runtime_string_direct_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source runtime STRING returns fixed bytes"
+    "export pure circuit run(delim: Bytes<1>): Bytes<2>" compact;
+  assert_contains "source runtime STRING checks required delimiter"
+    "slice<1>(source_value, 2) == delim" compact;
+  assert_contains "source runtime STRING rejects wrong delimiter position"
+    "assert(false, \"STRING-DELIMITER-RANGE: STRING delimiter DELIM must first occur at byte 2\");"
+    compact;
+  assert_contains "source runtime STRING slices fixed prefix"
+    "const joined: Bytes<2> = slice<2>(source_value, 0);" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains
+    "source runtime STRING direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source runtime STRING direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source runtime STRING direct plan records slice nodes"
+    {|"kind": "slice"|} direct_plan;
+  assert_contains "source runtime STRING direct plan records binary guards"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_contains "source runtime STRING direct plan records unary guards"
+    {|"kind": "unary-op"|} direct_plan;
+  assert_contains "source runtime STRING direct plan records rejection operation"
+    {|"op": "reject"|} direct_plan;
+  assert_not_contains
+    "source runtime STRING direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source runtime STRING direct plan has no slice blocker"
+    "unsupported-slice" direct_plan;
+  assert_not_contains "source runtime STRING direct plan has no binary blocker"
+    "unsupported-binary" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source runtime STRING raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source runtime STRING raw artifact keeps slice opcode"
+    "encode.expr.slice" direct_raw_artifact;
+  assert_contains "source runtime STRING raw artifact keeps binary opcode"
+    "encode.expr.binary-op" direct_raw_artifact;
+  assert_contains "source runtime STRING raw artifact keeps unary opcode"
+    "encode.expr.unary-op" direct_raw_artifact;
+  assert_contains "source runtime STRING raw artifact keeps reject opcode"
+    "encode.reject" direct_raw_artifact;
+  assert_contains "source runtime STRING raw artifact keeps return opcode"
+    "encode.return" direct_raw_artifact
+
 let test_midnight_string_literal_delimiter_lowers _ =
   let source =
     {|
@@ -22434,6 +22513,8 @@ let suite =
          "string exact width lowers" >:: test_midnight_string_exact_width_lowers;
          "source string lowers to direct handoff"
          >:: test_midnight_source_string_lowers_to_direct_handoff;
+         "source runtime string lowers to direct handoff"
+         >:: test_midnight_source_runtime_string_lowers_to_direct_handoff;
          "string literal delimiter lowers"
          >:: test_midnight_string_literal_delimiter_lowers;
          "string result feeds static inspect tallying"
