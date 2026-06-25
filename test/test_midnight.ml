@@ -472,8 +472,14 @@ let test_midnight_artifacts_are_written _ =
     manifest;
   assert_contains "manifest records public proof argument"
     {|"publicArgs": [ "passing_message" ]|} manifest;
+  assert_contains "manifest proof plan records public argument boundaries"
+    {|"publicArgBoundaries": [|} manifest;
   assert_contains "manifest records proof witness callback"
     {|"witnessCallbacks": [ "get_local_witness" ]|} manifest;
+  assert_contains "manifest proof plan records witness callback boundaries"
+    {|"witnessCallbackBoundaries": [|} manifest;
+  assert_contains "manifest proof plan records typed return boundary"
+    {|"returnBoundary": {|} manifest;
   assert_contains "manifest records ledger proof writes"
     {|"ledgerWrites": [|} manifest;
   assert_contains "manifest records status ledger write"
@@ -1054,6 +1060,12 @@ let test_midnight_artifacts_are_written _ =
     {|"proofCircuits": [ "post_message", "clear_message" ]|} proof_index;
   assert_contains "proof artifact index records proof plan"
     {|"proofPlan": {|} proof_index;
+  assert_contains "proof artifact index proof plan records public argument boundaries"
+    {|"publicArgBoundaries": [|} proof_index;
+  assert_contains "proof artifact index proof plan records witness callback boundaries"
+    {|"witnessCallbackBoundaries": [|} proof_index;
+  assert_contains "proof artifact index proof plan records typed return boundary"
+    {|"returnBoundary": {|} proof_index;
   assert_contains "proof artifact index links direct boundary artifact"
     {|"directZkirBoundaryArtifact": "contract.direct-zkir-boundary.json"|}
     proof_index;

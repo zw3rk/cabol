@@ -1228,8 +1228,25 @@ let proof_io_of_body ledger_names body =
   body |> List.map (proof_io_of_statement ledger_names)
   |> List.fold_left merge_proof_io empty_proof_io
 
+let find_compact_row rows compact_name =
+  List.find_opt
+    (fun row ->
+      match assoc_string "compactName" row with
+      | Some row_name -> String.equal row_name compact_name
+      | None -> false)
+    rows
+
+let boundary_list_field boundary name =
+  match boundary with Some row -> assoc_list name row | None -> []
+
+let proof_return_boundary_json compact_type =
+  `Assoc
+    ([ ("compactType", `String compact_type);
+       ("exactByteLength", exact_byte_length_json compact_type) ]
+    @ abi_boundary_fields compact_type)
+
 let proof_plan_circuit_json ledger_names proof_circuit_names
-    (circuit : Midnight_ir.circuit) =
+    boundary (circuit : Midnight_ir.circuit) =
   let io = proof_io_of_body ledger_names circuit.body in
   let proof_required =
     List.exists (String.equal circuit.compact_name) proof_circuit_names
@@ -1257,18 +1274,34 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
           (List.map
              (fun (decl : Midnight_ir.declaration) -> decl.compact_name)
              circuit.public_args) );
+      ( "publicArgBoundaries",
+        `List (boundary_list_field boundary "publicInputs") );
       ("witnessCallbacks", string_list_json io.witness_callbacks);
+      ( "witnessCallbackBoundaries",
+        `List (boundary_list_field boundary "witnessCallbacks") );
       ("ledgerReads", string_list_json io.ledger_reads);
+      ( "ledgerReadBoundaries",
+        `List (boundary_list_field boundary "ledgerReadBoundaries") );
       ("ledgerWrites", string_list_json io.ledger_writes);
+      ( "ledgerWriteBoundaries",
+        `List (boundary_list_field boundary "ledgerWriteBoundaries") );
       ("returnType", `String circuit.return_type);
+      ("returnExactByteLength", exact_byte_length_json circuit.return_type);
+      ("returnBoundary", proof_return_boundary_json circuit.return_type);
     ]
 
 let proof_plan_json (ir : Midnight_ir.t) =
   let ledger_names = names_for_storage Midnight_ir.Ledger ir in
   let proof_circuit_names = proof_circuits ir in
+  let boundary_rows =
+    Direct_zkir_boundary.to_yojson ir |> assoc_list "circuits"
+  in
   let circuit_rows =
     List.map
-      (proof_plan_circuit_json ledger_names proof_circuit_names)
+      (fun (circuit : Midnight_ir.circuit) ->
+        proof_plan_circuit_json ledger_names proof_circuit_names
+          (find_compact_row boundary_rows circuit.compact_name)
+          circuit)
       ir.circuits
   in
   let names_with_surface surface =

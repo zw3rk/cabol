@@ -1447,7 +1447,9 @@ The manifest's `proofPlan` object is CABOL-owned and derived from
 Midnight IR rather than Compact output. It records every exported
 circuit's public argument names, whether a proof is required, observed
 witness callbacks, ledger reads, ledger writes, return type,
-`proofSurface`, and `proofArtifactPolicy`, plus a
+typed `publicArgBoundaries`, `witnessCallbackBoundaries`,
+`ledgerReadBoundaries`, `ledgerWriteBoundaries`, typed
+`returnBoundary`, `proofSurface`, and `proofArtifactPolicy`, plus a
 `proofSurfaceSummary` split into provable ZKIR circuits, witness-only
 impure runtime circuits, and pure runtime circuits. This is the stable
 pre-proof handoff for local proof runners and a later raw-ZKIR emitter:
