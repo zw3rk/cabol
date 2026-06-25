@@ -1,6 +1,6 @@
 # CABOL Architecture
 
-> Last updated: 2026-05-13
+> Last updated: 2026-06-25
 
 ## Compilation Pipeline
 
@@ -22,27 +22,57 @@ CABOL Source (.cabol)
   ├─ Validation ───── Semantic checks (naming, data, statements)
   │   (src/validation/validator.ml)
   │
-  ├─ CPS Transform ── Continuation-Passing Style conversion
-  │   (src/cps/transform.ml + transform_expr.ml + transform_validate.ml + transform_context.ml)
-  │
-  ├─ Field Analysis ─ Record field position resolution
-  │   (src/cps/field_analysis.ml, field_resolver.ml)
-  │
-  ├─ CPS Optimize ─── Dead code, constant folding, inlining
-  │   (src/cps/optimize.ml)
-  │
-  ├─ UPLC Codegen ─── CPS → UPLC term generation
-  │   (src/uplc/codegen_textual.ml)
-  │
-  ├─ UPLC Validate ── Free variable detection, structural checks
-  │   (src/uplc/structural_validator.ml — runs BEFORE optimization)
-  │
-  ├─ UPLC Optimize ── Dead binding elimination, force-delay, beta reduction
-  │   (src/uplc/optimize.ml)
-  │
-  └─ Output ──────── .uplc text + .uplc.map source map
-      (src/uplc/uplc_pp.ml, source_map_v3.ml, span_final_complete.ml)
+  └─ Target Dispatch ─ COMPILER-TARGET is required
+      │
+      ├─ CARDANO-UPLC-V3
+      │    ├─ CPS Transform ── Continuation-Passing Style conversion
+      │    │   (src/cps/transform.ml + transform_expr.ml + transform_validate.ml + transform_context.ml)
+      │    ├─ Field Analysis ─ Record field position resolution
+      │    │   (src/cps/field_analysis.ml, field_resolver.ml)
+      │    ├─ CPS Optimize ─── Dead code, constant folding, inlining
+      │    │   (src/cps/optimize.ml)
+      │    ├─ UPLC Codegen ─── CPS → UPLC term generation
+      │    │   (src/uplc/codegen_textual.ml)
+      │    ├─ UPLC Validate ── Free variable detection, structural checks
+      │    │   (src/uplc/structural_validator.ml — runs BEFORE optimization)
+      │    ├─ UPLC Optimize ── Dead binding elimination, force-delay, beta reduction
+      │    │   (src/uplc/optimize.ml)
+      │    └─ Output ──────── .uplc text + .uplc.map source map
+      │        (src/uplc/uplc_pp.ml, source_map_v3.ml, span_final_complete.ml)
+      │
+      └─ MIDNIGHT-ZKIR-V1
+           ├─ Midnight validation / privacy analysis
+           ├─ CABOL-owned Midnight IR and proof-boundary metadata
+           ├─ Compact source emission and managed artifact validation
+           ├─ Direct-ZKIR eligibility, draft/wire/encoder artifacts
+           └─ Output ──────── .midnight-ir.json, .compact,
+                              .midnight-artifacts.json,
+                              direct-zkir sidecars and source maps
 ```
+
+`CARDANO-UPLC-V3` names the current Cardano ledger / Plutus V3 context
+backend. `MIDNIGHT-ZKIR-V1` names the Midnight zero-knowledge backend.
+`PLUTUS-UPLC-V3` is not a target alias: UPLC already names the Plutus
+core artifact, while `CARDANO` records the host ledger semantics that
+shape validation and script-context lowering.
+
+The frontend must normalize target-sensitive CABOL syntax before either
+backend lowers it:
+
+- deterministic Midnight cryptography such as `PERSISTENT-HASH` is a
+  COBOL-85-style `FUNCTION` expression, not a string-named host `CALL`;
+- `PIC` plus `USAGE` is the canonical storage record. `OCTET-VECTOR
+  LENGTH N` expands to `PIC X(N) USAGE IS OCTET-VECTOR`; `ZK-FIELD-ELEMENT`
+  expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. These are different
+  semantic domains, not interchangeable backend encodings;
+- ledger disclosure is source-to-target movement:
+  `MOVE source TO ledger-target WITH DISCLOSURE`, with
+  `DISCLOSE source TO ledger-target` as an alias. The reversed
+  `DISCLOSE ledger-target FROM source` sketch is invalid;
+- fixed-width Midnight boundary violations are local diagnostics. An
+  overwide entry argument fails in `input-adapter`, an overwide witness
+  value fails in `proof-setup`, and neither path silently truncates or
+  becomes an on-chain rejection.
 
 ## Module Inventory
 

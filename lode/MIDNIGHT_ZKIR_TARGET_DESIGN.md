@@ -166,6 +166,16 @@ first performs an explicit, future bytes-to-field conversion with visible
 range-checking semantics. Likewise, the misspelling `OCTET-ECTOR` may get
 a diagnostic suggestion, but it is not a compatibility spelling.
 
+That distinction affects diagnostics. `PIC 9(78) USAGE IS
+COMPUTATIONAL-X` is valid scalar-field storage; it is not a declaration
+syntax error. It becomes the wrong type when the value is used where a
+byte vector is required, for example as the preimage argument to
+`FUNCTION PERSISTENT-HASH(...)`. The compiler should then report the
+type/domain mismatch at the hash expression or assignment that requires
+bytes. By contrast, `OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT`
+is itself an invalid mixed declaration in v1 because it combines byte
+transport and scalar-field usage without an explicit conversion.
+
 The canonical bulletin-board procedure fragment is:
 
 ```cobol
@@ -243,6 +253,13 @@ Failure-phase vocabulary is also normative:
 | `proof-setup` | witness value does not match ABI metadata | witness returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
 | `contract-reject` | CABOL procedure reached `REJECT-TRANSACTION CODE ...` | author hash mismatch |
 | `verifier-reject` | submitted public proof/input fails verifier checks | malformed public proof artifact |
+
+Only `verifier-reject` is an on-chain rejection. `input-adapter` and
+`proof-setup` failures are local ZK circuit generation failures before a
+proof exists, and `contract-reject` is a deliberate CABOL circuit branch
+that lowers to a public assertion failure with a stable code. Keeping
+these phases separate is mandatory for logs, property expectations, and
+artifact manifests.
 
 A 100-byte value supplied for `PIC X(64)` is the value the caller
 supplied. The local adapter must reject that original value before proof

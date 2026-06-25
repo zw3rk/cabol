@@ -11,7 +11,7 @@
 > materialized OCCURS INSPECT TALLYING; source-level direct handoff now
 > covers materialized dynamic OCCURS returns, branch conditions, and
 > arithmetic COMPUTE/ADD reads plus fixed-byte indexed reads;
-> target/property docs now pin canonical hash, disclosure,
+> target/property/architecture docs now pin canonical hash, disclosure,
 > byte-vector/scalar, size-error spellings, and failure-phase reporting;
 > Compact toolchain success now requires generated ZKIR/key files and
 > records generated artifact file lists in the manifest; target/property

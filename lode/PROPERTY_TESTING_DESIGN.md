@@ -1292,6 +1292,15 @@ for the first form, but it should reserve parser/type diagnostics for
 the second form. That keeps legal scalar-field programs from being
 confused with invalid mixed byte/scalar declarations.
 
+The oracle should mirror the compiler's diagnostic boundary. A generated
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` field is legal scalar storage, so a
+failure caused by passing it to `FUNCTION PERSISTENT-HASH(...)` is a
+byte/scalar domain mismatch at the intrinsic expression or assignment.
+The invalid mixed spelling
+`OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` fails earlier, at the
+declaration. Shrinking must not move a counterexample from one class to
+the other just because both examples mention a 32-byte-looking value.
+
 The generator should therefore track the canonical type after desugaring
 and the source-level intent that produced it. `OCTET-VECTOR LENGTH 32`
 and `ZK-FIELD-ELEMENT` may both have compact encodings in backend
