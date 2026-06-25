@@ -40,6 +40,10 @@
 > equivalent no-whitespace Compact expressions such as `a+b`,
 > `a==b`, and `a&&b` are structured the same way without confusing
 > generic type arguments like `identity<Bytes<32>>(x)` for comparisons,
+> indexed reads over nested supported byte expressions now derive their
+> result type from the receiver expression, so
+> `slice<3>(source_value, 1)[input_idx]` remains a ready `Bytes<1>`
+> handoff instead of blocking as a `Field` assignment,
 > and direct unsigned literal readiness now blocks negative `Uint<64>`
 > rows with `unsupported-uint-literal-value` instead of treating them as
 > raw-emitter-ready;

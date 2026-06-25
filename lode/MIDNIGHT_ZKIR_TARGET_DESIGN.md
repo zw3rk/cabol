@@ -1503,7 +1503,11 @@ is the remaining boolean expression.
 Pure indexed Compact reads such as `receiver[index]` are also
 structured as `index-access` nodes with result type, receiver/index
 expression IDs, receiver/index operand types, and nested receiver/index
-expression nodes. Collection and byte expression nodes preserve the
+expression nodes. The result type is derived from the receiver expression
+type, not only from declared receiver names, so nested supported byte
+expressions such as `slice<3>(source_value, 1)[input_idx]` type as
+`Bytes<1>` and can remain direct-handoff ready. Collection and byte
+expression nodes preserve the
 operand type metadata needed by later raw lowering: map/key types for
 `map.lookup`, receiver/needle types for `.length`, `.includes`, and
 indexed reads, source type for bounded `slice<N>(expr, offset)` calls,

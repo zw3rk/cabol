@@ -3909,6 +3909,90 @@ let test_midnight_direct_plan_structures_slice _ =
   assert_contains "direct encoder input validates slice payloads"
     {|"payloadsComplete": true|} direct_encoder_input
 
+let test_midnight_direct_plan_types_indexed_slice_receiver _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let bytes width =
+    { M.picture = Some (Printf.sprintf "X(%d)" width);
+      usage = None;
+      compact_type = Printf.sprintf "Bytes<%d>" width }
+  in
+  let uint =
+    { M.picture = Some "9(18)"; usage = None; compact_type = "Uint<64>" }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let source_decl = decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5) in
+  let index_decl = decl M.Linkage "INPUT-IDX" "input_idx" uint in
+  let target_decl = decl M.Working "SELECTED-BYTE" "selected_byte" (bytes 1) in
+  let expr compact = { M.source = compact; compact } in
+  let source_expr = expr "slice<3>(source_value, 1)[input_idx]" in
+  let target_expr = expr "selected_byte" in
+  let ir =
+    { M.contract_name = "DIRECT-INDEXED-SLICE-PLAN";
+      compact_name = "direct_indexed_slice_plan";
+      synthetic_values = [];
+      declarations = [ source_decl; index_decl; target_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "INDEX-SLICE";
+            compact_name = "index_slice";
+            public_args = [ source_decl; index_decl ];
+            return_type = "Bytes<1>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = source_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<1>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "indexed slice plan records eligible circuit"
+    {|"eligibleCircuits": [ "index_slice" ]|} direct_plan;
+  assert_contains "indexed slice plan records ready circuit"
+    {|"emitterReadyCircuits": [ "index_slice" ]|} direct_plan;
+  assert_contains "indexed slice plan records index node"
+    {|"kind": "index-access"|} direct_plan;
+  assert_contains "indexed slice plan records slice receiver"
+    {|"kind": "slice"|} direct_plan;
+  assert_contains "indexed slice plan types receiver slice"
+    {|"receiverType": "Bytes<3>"|} direct_plan;
+  assert_contains "indexed slice plan types index expression"
+    {|"indexType": "Uint<64>"|} direct_plan;
+  assert_contains "indexed slice plan types selected byte"
+    {|"resultType": "Bytes<1>"|} direct_plan;
+  assert_not_contains "indexed slice plan has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  assert_not_contains "indexed slice plan has no index receiver blocker"
+    "unsupported-index-access-receiver-type" direct_plan;
+  assert_not_contains "indexed slice plan has no compact fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "indexed slice raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "indexed slice raw artifact keeps slice opcode"
+    "encode.expr.slice" direct_raw_artifact;
+  assert_contains "indexed slice raw artifact keeps index opcode"
+    "encode.expr.index-access" direct_raw_artifact
+
 let test_midnight_direct_plan_blocks_malformed_slice _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -22520,6 +22604,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_empty_bytes_concat;
          "direct zkir plan structures slice"
          >:: test_midnight_direct_plan_structures_slice;
+         "direct zkir plan types indexed slice receiver"
+         >:: test_midnight_direct_plan_types_indexed_slice_receiver;
          "direct zkir plan blocks malformed slice"
          >:: test_midnight_direct_plan_blocks_malformed_slice;
          "direct zkir plan structures conditional expression"

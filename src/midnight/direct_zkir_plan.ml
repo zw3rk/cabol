@@ -922,16 +922,7 @@ let bytes_width_of_type compact_type =
     |> int_of_string_opt
   else None
 
-let rec index_access_result_type ir receiver =
-  let receiver_type =
-    match find_decl_by_compact ir receiver with
-    | Some decl -> decl.value_type.compact_type
-    | None -> (
-        match parse_index_access receiver with
-        | Some (nested_receiver, _nested_index) ->
-            index_access_result_type ir nested_receiver
-        | None -> "Field")
-  in
+let index_access_result_type_from_receiver receiver_type =
   match vector_element_type receiver_type with
   | Some element_type -> element_type
   | None ->
@@ -1408,8 +1399,10 @@ let rec expression_type ir expr =
                                                       parse_index_access compact
                                                     with
                                                     | Some (receiver, _index) ->
-                                                        index_access_result_type ir
-                                                          receiver
+                                                        expression_type ir
+                                                          { source = receiver;
+                                                            compact = receiver }
+                                                        |> index_access_result_type_from_receiver
                                                     | None -> (
                                                         match
                                                           parse_function_call
