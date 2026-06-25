@@ -665,7 +665,8 @@ Every failing property should print enough information to reproduce it:
   not a proof-system security boundary. The
   `contract.proof-artifacts.json` proof-runner index keeps the compact
   view of `proofCircuits`, `proofPlan`, `proofArtifactStatus`,
-  generated artifacts, and toolchain status.
+  generated artifacts, toolchain status, `directZkirBoundaryArtifact`,
+  and embedded `directZkirBoundary` proof-boundary metadata.
 
 Environment controls:
 

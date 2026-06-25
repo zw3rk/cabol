@@ -1349,6 +1349,13 @@ contract in a `compactSource` object with the `contract.compact` path,
 rendered pragma, source pragma requirement, and normalized
 language-version requirement so local proof runners do not need to
 scrape Compact source or failure messages.
+They also expose the direct proof-boundary projection through
+`directZkirBoundaryArtifact: "contract.direct-zkir-boundary.json"` and
+`directZkirBoundary`. That embedded boundary carries the same
+non-official `cabol-direct-zkir-proof-boundary` JSON shape written as a
+side artifact, including public input boundaries, ledger read/write
+boundaries, witness callbacks, and return boundary metadata for local
+proof runners.
 
 `success` is stronger than "the process returned exit code 0". CABOL
 must verify that the toolchain produced the managed compiler metadata
@@ -1406,10 +1413,12 @@ witness callbacks alone.
 `contract.proof-artifacts.json` is a smaller proof-runner index derived
 from the same data. It repeats the target, contract name,
 Compact-managed backend mode, `proofCircuits`, CABOL-owned `proofPlan`,
+`directZkirBoundaryArtifact`, embedded `directZkirBoundary`,
 `proofArtifactStatus`, generated artifact lists, and toolchain status
 without the full ABI and direct-ZKIR analysis. Tools that only need to
-locate `.zkir`, `.bzkir`, `.prover`, and `.verifier` files should prefer
-this index over scraping the larger manifest.
+locate `.zkir`, `.bzkir`, `.prover`, and `.verifier` files or inspect
+the public/private proof boundary should prefer this index over scraping
+the larger manifest.
 
 The manifest's `proofPlan` object is CABOL-owned and derived from
 Midnight IR rather than Compact output. It records every exported

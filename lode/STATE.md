@@ -882,6 +882,7 @@ sidecars under
 `contract.proof-artifacts.json`, and
 `diagnostics.json`; the proof artifact index records the compact
 proof-runner view of `proofCircuits`, `proofPlan`,
+`directZkirBoundaryArtifact`, embedded `directZkirBoundary`,
 `proofArtifactStatus`, generated artifacts, and toolchain status, while
 the manifest records fixed
 artifact filenames, the current backend mode (`compact-managed-zkir`),
@@ -1041,6 +1042,12 @@ source contract as structured `compactSource` metadata, including the
 `contract.compact` path, rendered language pragma, pragma requirement
 spelling, and normalized language-version requirement used by the
 compatibility check.
+They also expose `directZkirBoundaryArtifact` plus an embedded
+`directZkirBoundary` object with the same non-official proof-boundary
+JSON written to `contract.direct-zkir-boundary.json`, so proof runners
+can inspect public inputs, ledger read/write boundaries, witness
+callbacks, and return metadata without scraping the full manifest or
+reopening the side artifact.
 A zero exit code from Compact is not
 enough for success: CABOL always verifies that managed compiler metadata and
 contract/API artifacts exist at the documented paths:

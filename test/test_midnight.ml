@@ -529,6 +529,11 @@ let test_midnight_artifacts_are_written _ =
     {|"path": "contract.direct-zkir-plan.json"|} manifest;
   assert_contains "manifest records direct boundary status path"
     {|"path": "contract.direct-zkir-boundary.json"|} manifest;
+  assert_contains "manifest links embedded direct boundary artifact"
+    {|"directZkirBoundaryArtifact": "contract.direct-zkir-boundary.json"|}
+    manifest;
+  assert_contains "manifest embeds direct proof boundary"
+    {|"directZkirBoundary": {|} manifest;
   assert_contains "manifest records direct draft status path"
     {|"path": "contract.direct-zkir-draft.json"|} manifest;
   assert_contains "manifest records direct wire-program status path"
@@ -1015,6 +1020,28 @@ let test_midnight_artifacts_are_written _ =
     {|"proofCircuits": [ "post_message", "clear_message" ]|} proof_index;
   assert_contains "proof artifact index records proof plan"
     {|"proofPlan": {|} proof_index;
+  assert_contains "proof artifact index links direct boundary artifact"
+    {|"directZkirBoundaryArtifact": "contract.direct-zkir-boundary.json"|}
+    proof_index;
+  assert_contains "proof artifact index embeds direct boundary"
+    {|"directZkirBoundary": {|} proof_index;
+  assert_contains "proof artifact index embeds boundary format"
+    {|"format": "cabol-direct-zkir-boundary"|} proof_index;
+  assert_contains "proof artifact index keeps direct boundary non-official"
+    {|"officialZkir": false|} proof_index;
+  assert_contains "proof artifact index keeps direct boundary non-emitting"
+    {|"rawZkirEmitted": false|} proof_index;
+  assert_contains "proof artifact index embeds boundary proof circuits"
+    {|"proofCircuits": [ "post_message", "clear_message" ]|}
+    proof_index;
+  assert_contains "proof artifact index embeds witness callback boundary"
+    {|"witnessCallbacks": [|} proof_index;
+  assert_contains "proof artifact index embeds witness callback name"
+    {|"compactName": "get_local_witness"|} proof_index;
+  assert_contains "proof artifact index embeds witness callback return shape"
+    {|"returning": {|} proof_index;
+  assert_contains "proof artifact index embeds ledger write boundary"
+    {|"ledgerWriteBoundaries": [|} proof_index;
   assert_contains "proof artifact index records expected zkir path"
     {|"path": "zkir/post_message.zkir"|} proof_index;
   assert_contains "proof artifact index records missing artifacts"

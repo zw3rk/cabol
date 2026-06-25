@@ -1832,6 +1832,11 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain
       ("proofCircuits", string_list_json proof_circuit_names);
       ("compactSource", compact_source_contract_json);
       ("proofPlan", proof_plan_json ir);
+      ( "directZkirBoundaryArtifact",
+        `String "contract.direct-zkir-boundary.json" );
+      ( "directZkirBoundary",
+        Direct_zkir_boundary.to_yojson
+          ~source_plan:"contract.direct-zkir-plan.json" ir );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
       ( "directZkirEligibility",
@@ -1946,6 +1951,11 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain =
       ("proofCircuits", string_list_json proof_circuit_names);
       ("compactSource", compact_source_contract_json);
       ("proofPlan", proof_plan_json ir);
+      ( "directZkirBoundaryArtifact",
+        `String "contract.direct-zkir-boundary.json" );
+      ( "directZkirBoundary",
+        Direct_zkir_boundary.to_yojson
+          ~source_plan:"contract.direct-zkir-plan.json" ir );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
       ( "generatedArtifacts",
