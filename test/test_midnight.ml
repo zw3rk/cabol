@@ -4703,6 +4703,94 @@ let test_midnight_direct_plan_infers_hash_data_constr_byte_width _ =
   assert_contains "data-constr hash raw artifact keeps hash opcode"
     "encode.expr.persistent-hash" direct_raw_artifact
 
+let test_midnight_direct_plan_infers_equality_data_constr_byte_width _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let decl storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
+  let expected_decl = decl M.Linkage "EXPECTED" "expected" "Bytes<2>" in
+  let expr compact = { M.source = compact; compact } in
+  let condition =
+    expr {|data_constr_field_bytes(raw_datum, 0) == expected|}
+  in
+  let ir =
+    { M.contract_name = "DIRECT-DATA-CONSTR-EQUALITY-PLAN";
+      compact_name = "direct_data_constr_equality_plan";
+      synthetic_values = [];
+      declarations = [ raw_decl; expected_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "CHECK-DATA";
+            compact_name = "check_data";
+            public_args = [ raw_decl; expected_decl ];
+            return_type = "Uint<64>";
+            body =
+              [
+                M.If
+                  { condition;
+                    then_body =
+                      [
+                        M.Return
+                          { value = expr "1"; value_type = "Uint<64>"; loc };
+                      ];
+                    else_body =
+                      [
+                        M.Return
+                          { value = expr "0"; value_type = "Uint<64>"; loc };
+                      ];
+                    loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "data-constr equality plan records eligible circuit"
+    {|"eligibleCircuits": [ "check_data" ]|} direct_plan;
+  assert_contains "data-constr equality plan records ready circuit"
+    {|"emitterReadyCircuits": [ "check_data" ]|} direct_plan;
+  assert_contains "data-constr equality plan records binary node"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_contains "data-constr equality plan records equality operator"
+    {|"operator": "=="|} direct_plan;
+  assert_contains "data-constr equality plan records data helper node"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "data-constr equality plan infers helper width"
+    {|"resultType": "Bytes<2>"|} direct_plan;
+  assert_contains "data-constr equality plan records left type"
+    {|"leftType": "Bytes<2>"|} direct_plan;
+  assert_contains "data-constr equality plan records right type"
+    {|"rightType": "Bytes<2>"|} direct_plan;
+  assert_not_contains "data-constr equality plan has no equality blocker"
+    "unsupported-binary-equality-operand-type" direct_plan;
+  assert_not_contains "data-constr equality plan has no if blocker"
+    "unsupported-if-condition-type" direct_plan;
+  assert_not_contains "data-constr equality plan has no fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "data-constr equality raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "data-constr equality raw artifact keeps data opcode"
+    "encode.expr.data-constr-call" direct_raw_artifact;
+  assert_contains "data-constr equality raw artifact keeps binary opcode"
+    "encode.expr.binary-op" direct_raw_artifact
+
 let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -22858,6 +22946,8 @@ let suite =
          >:: test_midnight_direct_plan_infers_conditional_data_constr_byte_width;
          "direct zkir plan infers hash data-constr byte width"
          >:: test_midnight_direct_plan_infers_hash_data_constr_byte_width;
+         "direct zkir plan infers equality data-constr byte width"
+         >:: test_midnight_direct_plan_infers_equality_data_constr_byte_width;
          "direct zkir plan blocks malformed data-constr calls"
          >:: test_midnight_direct_plan_blocks_malformed_data_constr_calls;
          "direct zkir plan structures map lookup expression"

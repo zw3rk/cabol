@@ -1669,7 +1669,27 @@ and add_expression_internal_type_hints ir hints expr =
       List.iter2
         (fun typ arg -> add_type_hints_for_target_type ir hints (compact_expr arg) typ)
         type_args args
-  | _ -> ()
+  | _ -> (
+      match parse_top_level_binary expr.compact with
+      | Some (left, ("==" | "!="), right) ->
+          add_binary_equality_type_hints ir hints left right
+      | _ -> ())
+
+and add_binary_equality_type_hints ir hints left right =
+  let left_expr = compact_expr left in
+  let right_expr = compact_expr right in
+  add_expression_internal_type_hints ir hints left_expr;
+  add_expression_internal_type_hints ir hints right_expr;
+  let left_type = expression_type_from_hints ir hints left_expr in
+  let right_type = expression_type_from_hints ir hints right_expr in
+  if
+    target_typed_data_constr_bytes left_expr
+    && Option.is_some (bytes_width_of_type right_type)
+  then add_type_hint hints left_expr right_type
+  else if
+    target_typed_data_constr_bytes right_expr
+    && Option.is_some (bytes_width_of_type left_type)
+  then add_type_hint hints right_expr left_type
 
 let target_compact_type ir target =
   match find_decl_by_compact ir target.compact with
@@ -1691,7 +1711,8 @@ let rec collect_type_hints_for_operation ir hints = function
   | Assign { target; source; _ } ->
       target_compact_type ir target
       |> Option.iter (add_type_hints_for_target_type ir hints source)
-  | If { condition = _; then_body; else_body; _ } ->
+  | If { condition; then_body; else_body; _ } ->
+      add_expression_internal_type_hints ir hints condition;
       List.iter (collect_type_hints_for_operation ir hints) then_body;
       List.iter (collect_type_hints_for_operation ir hints) else_body
   | Return { value; value_type; _ } ->

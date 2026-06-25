@@ -1652,6 +1652,13 @@ stay structured but block with `unsupported-unary-operand-type`,
 `unsupported-binary-numeric-operand-type`,
 `unsupported-binary-equality-operand-type`, or
 `unsupported-binary-operator`.
+Equality and inequality conditions may also target-type one
+`data_constr_field_bytes(...)` operand from the opposite fixed
+`Bytes<N>` operand, so common predicates such as
+`data_constr_field_bytes(raw, 0) == expected_bytes` remain typed
+`Bytes<N> == Bytes<N>` instead of blocking as `Bytes<32> == Bytes<N>`.
+If both sides need inference, or the opposite side is not fixed-width
+bytes, the expression remains blocked rather than guessed.
 Binary splitting is not allowed to depend on pretty-printer whitespace:
 `a+b`, `a == b`, and `a&&b` are the same expression family after
 normalization. The splitter must still treat generic type arguments such
@@ -1672,7 +1679,8 @@ direct plan preserves `Bytes<N>` rather than falling back to a fixed
 default width. The same target-typing metadata is propagated through the
 single-unknown-component `Bytes[...]` rule, fixed-width conditional
 branches, and `persistentHash<Bytes<N>>(...)` /
-`persistentHash<[Bytes<N>, ...]>(...)` argument positions
+`persistentHash<[Bytes<N>, ...]>(...)` argument positions, plus
+fixed-width byte equality/inequality operands
 above.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes

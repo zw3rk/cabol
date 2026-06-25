@@ -49,7 +49,8 @@
 > width from the fixed byte target when every other component width is
 > known, and the same target typing now propagates through fixed-width
 > conditional branches plus `persistentHash<Bytes<N>>(...)` and
-> multi-argument `persistentHash<[Bytes<N>, ...]>(...)` positions,
+> multi-argument `persistentHash<[Bytes<N>, ...]>(...)` positions and
+> fixed-width byte equality/inequality operands,
 > and direct unsigned literal readiness now blocks negative `Uint<64>`
 > rows with `unsupported-uint-literal-value` instead of treating them as
 > raw-emitter-ready;
