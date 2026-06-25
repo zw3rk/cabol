@@ -4465,6 +4465,84 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
   assert_contains "direct encoder input validates data-constr payloads"
     {|"payloadsComplete": true|} direct_encoder_input
 
+let test_midnight_direct_plan_infers_concat_data_constr_byte_width _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let decl storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
+  let joined_decl = decl M.Working "JOINED" "joined" "Bytes<3>" in
+  let expr compact = { M.source = compact; compact } in
+  let source_expr =
+    expr {|Bytes[...data_constr_field_bytes(raw_datum, 0), ...pad(1, "!")]|}
+  in
+  let target_expr = expr "joined" in
+  let ir =
+    { M.contract_name = "DIRECT-DATA-CONSTR-CONCAT-PLAN";
+      compact_name = "direct_data_constr_concat_plan";
+      synthetic_values = [];
+      declarations = [ raw_decl; joined_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "JOIN-DATA";
+            compact_name = "join_data";
+            public_args = [ raw_decl ];
+            return_type = "Bytes<3>";
+            body =
+              [
+                M.Assign
+                  { target = target_expr;
+                    source = source_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = target_expr; value_type = "Bytes<3>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "data-constr concat plan records eligible circuit"
+    {|"eligibleCircuits": [ "join_data" ]|} direct_plan;
+  assert_contains "data-constr concat plan records ready circuit"
+    {|"emitterReadyCircuits": [ "join_data" ]|} direct_plan;
+  assert_contains "data-constr concat plan records concat node"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "data-constr concat plan records data helper node"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "data-constr concat plan infers helper width"
+    {|"resultType": "Bytes<2>"|} direct_plan;
+  assert_contains "data-constr concat plan records component widths"
+    {|"componentTypes": [ "Bytes<2>", "Bytes<1>" ]|} direct_plan;
+  assert_not_contains "data-constr concat plan has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  assert_not_contains "data-constr concat plan has no concat blocker"
+    "unsupported-bytes-concat-component-type" direct_plan;
+  assert_not_contains "data-constr concat plan has no fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "data-constr concat raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "data-constr concat raw artifact keeps data opcode"
+    "encode.expr.data-constr-call" direct_raw_artifact;
+  assert_contains "data-constr concat raw artifact keeps concat opcode"
+    "encode.expr.bytes-concat" direct_raw_artifact
+
 let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -22614,6 +22692,8 @@ let suite =
          >:: test_midnight_direct_plan_structures_unary_not_expression;
          "direct zkir plan structures data-constr call expression"
          >:: test_midnight_direct_plan_structures_data_constr_call_expression;
+         "direct zkir plan infers concat data-constr byte width"
+         >:: test_midnight_direct_plan_infers_concat_data_constr_byte_width;
          "direct zkir plan blocks malformed data-constr calls"
          >:: test_midnight_direct_plan_blocks_malformed_data_constr_calls;
          "direct zkir plan structures map lookup expression"

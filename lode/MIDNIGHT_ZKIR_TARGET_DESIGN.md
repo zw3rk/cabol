@@ -66,6 +66,29 @@ values may be accepted when the ABI marks the field as max-width. Values
 longer than `N` bytes still fail before proof construction; exact
 `OCTET-VECTOR` values must be exactly `N` bytes.
 
+Applied to the bulletin-board sketch, the review resolution is:
+
+- write deterministic hash computation as an intrinsic expression, for
+  example `MOVE FUNCTION PERSISTENT-HASH(...) TO DERIVED-KEY`; reject the older
+  `CALL "PERSISTENT-HASH" ... RETURNING ...` spelling under
+  `MIDNIGHT-ZKIR-V1`;
+- keep `PIC` / `USAGE` as the canonical type record. A hash preimage or
+  public key is byte storage, so use `PIC X(32) USAGE IS OCTET-VECTOR`
+  or the exact sugar `OCTET-VECTOR LENGTH 32`. A scalar field value uses
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`, `ZK-FIELD-ELEMENT`, or
+  `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT`;
+- do not combine those domains. `OCTET-VECTOR LENGTH 32 USAGE IS
+  ZK-FIELD-ELEMENT` is invalid in v1, and `OCTET-VECTOR LENGTH 32`
+  never desugars to `PIC 9(78)`;
+- write disclosure as ordinary source-to-target movement:
+  `MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE`, with
+  `DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE` accepted as source
+  sugar. Reject `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE`;
+- reject overwide public or witness boundary values locally before proof
+  construction. A 100-byte argument for `PASSING-MESSAGE PIC X(64)` is
+  `MIDNIGHT-SIZE-001` in the `input-adapter` phase, not a truncated
+  64-byte success and not an on-chain rejection.
+
 Canonical bulletin-board procedure fragments therefore look like this:
 
 ```cobol
@@ -1547,6 +1570,16 @@ spread component has a fixed `Bytes<N>` type; empty `Bytes[]` remains
 ready as `Bytes<0>`. Malformed concatenations stay structured
 `bytes-concat` nodes but block direct emission with
 `unsupported-bytes-concat-component-type`.
+When a concat is assigned to, returned as, or inserted into a target with
+a fixed byte width, the direct plan may infer the width of exactly one
+target-typed `data_constr_field_bytes(...)` component from the target
+width minus the other known component widths. This keeps source shapes
+such as `Bytes[...data_constr_field_bytes(raw, 0), ...pad(1, "!")]`
+direct-ready for a `Bytes<3>` target by recording the data-field
+component as `Bytes<2>` instead of defaulting the helper to `Bytes<32>`.
+The rule is deliberately not a general solver: if more than one component
+needs target typing, or if any other component width is unknown, the
+concat remains blocked rather than guessed.
 Bounded `slice<N>(expr, offset)` expressions are direct-handoff ready
 only when `expr` is a fixed `Bytes<M>` value, `N` and `offset` are
 non-negative literals, and `offset + N <= M`. Malformed slices remain
@@ -1625,7 +1658,8 @@ for diagnostics and replay, but block direct emission with
 target-typed: when source lowering assigns
 `data_constr_field_bytes(...)` into `PIC X(N)` / `Bytes<N>` storage, the
 direct plan preserves `Bytes<N>` rather than falling back to a fixed
-default width.
+default width. The same target-typing metadata is propagated through the
+single-unknown-component `Bytes[...]` rule above.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes
 with `functionName`, argument expression IDs, argument types, and nested

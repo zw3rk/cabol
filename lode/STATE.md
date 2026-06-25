@@ -44,6 +44,10 @@
 > result type from the receiver expression, so
 > `slice<3>(source_value, 1)[input_idx]` remains a ready `Bytes<1>`
 > handoff instead of blocking as a `Field` assignment,
+> target-typed `data_constr_field_bytes(...)` components inside
+> `Bytes[...]` concatenations now infer the single missing component
+> width from the fixed byte target when every other component width is
+> known,
 > and direct unsigned literal readiness now blocks negative `Uint<64>`
 > rows with `unsupported-uint-literal-value` instead of treating them as
 > raw-emitter-ready;

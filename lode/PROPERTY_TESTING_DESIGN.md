@@ -129,6 +129,19 @@ Initial regression properties should name these decisions directly:
 | `prop_midnight_disclosure_direction_is_not_repaired` | `MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target` normalize to the same disclosure move, while `DISCLOSE target FROM source` stays an invalid-profile fixture instead of being operand-swapped |
 | `prop_midnight_overwide_inputs_are_input_errors` | a scenario value wider than its declared boundary field shrinks only to the shortest still-overwide value and expects `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`, never `EXPECT REJECTS` |
 
+Generated cases have two explicit rendering modes. The positive renderer
+emits v1 CABOL source, normalizing the discussion sketch to
+`FUNCTION PERSISTENT-HASH(...)`, `PIC X(N) USAGE IS OCTET-VECTOR` or
+`OCTET-VECTOR LENGTH N` for byte-vector values,
+`ZK-FIELD-ELEMENT` / `PIC 9(78) USAGE IS COMPUTATIONAL-X` for scalar
+fields, and `MOVE source TO target WITH DISCLOSURE` or
+`DISCLOSE source TO target` for disclosure. The invalid-profile renderer
+may emit old spellings such as `CALL "PERSISTENT-HASH"`,
+`OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT`, or
+`DISCLOSE target FROM source`, but only when the expected result is the
+corresponding diagnostic. Shrinking and replay must not migrate a case
+from one mode to the other.
+
 Direct-ZKIR artifact replay has one additional preservation rule:
 unsupported generic Compact-style calls must remain structured
 `function-call` rows carrying `functionName`, argument expression IDs,

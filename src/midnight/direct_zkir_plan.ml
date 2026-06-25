@@ -1602,9 +1602,45 @@ let target_typed_data_constr_bytes expr =
   | Some ("data_constr_field_bytes", _result_type, _args) -> true
   | _ -> false
 
-let add_type_hint_if_target_typed_bytes hints expr typ =
-  if target_typed_data_constr_bytes expr && Option.is_some (bytes_width_of_type typ)
-  then Hashtbl.replace hints expr.compact typ
+let add_type_hint hints expr typ =
+  match Hashtbl.find_opt hints expr.compact with
+  | Some existing when not (String.equal existing typ) -> ()
+  | _ -> Hashtbl.replace hints expr.compact typ
+
+let compact_expr compact = { source = compact; compact }
+
+let rec add_type_hints_for_target_type ir hints expr typ =
+  match bytes_width_of_type typ with
+  | None -> ()
+  | Some target_width ->
+      if target_typed_data_constr_bytes expr then add_type_hint hints expr typ
+      else
+        match parse_bytes_concat expr.compact with
+        | Some components ->
+            add_bytes_concat_type_hints ir hints expr typ target_width components
+        | None -> ()
+
+and add_bytes_concat_type_hints ir hints expr typ target_width components =
+  let target_typed_components = ref [] in
+  let known_width = ref 0 in
+  let unresolved = ref false in
+  components
+  |> List.iter (fun component ->
+         let component_expr = compact_expr component in
+         if target_typed_data_constr_bytes component_expr then
+           target_typed_components := component_expr :: !target_typed_components
+         else
+           match expression_type ir component_expr |> bytes_width_of_type with
+           | Some width -> known_width := !known_width + width
+           | None -> unresolved := true);
+  match (!unresolved, !target_typed_components) with
+  | false, [ component_expr ] ->
+      let remaining_width = target_width - !known_width in
+      if remaining_width >= 0 then (
+        let component_type = Printf.sprintf "Bytes<%d>" remaining_width in
+        add_type_hint hints component_expr component_type;
+        add_type_hint hints expr typ)
+  | _ -> ()
 
 let target_compact_type ir target =
   match find_decl_by_compact ir target.compact with
@@ -1625,17 +1661,17 @@ let map_key_value_types ir map_name =
 let rec collect_type_hints_for_operation ir hints = function
   | Assign { target; source; _ } ->
       target_compact_type ir target
-      |> Option.iter (add_type_hint_if_target_typed_bytes hints source)
+      |> Option.iter (add_type_hints_for_target_type ir hints source)
   | If { condition = _; then_body; else_body; _ } ->
       List.iter (collect_type_hints_for_operation ir hints) then_body;
       List.iter (collect_type_hints_for_operation ir hints) else_body
   | Return { value; value_type; _ } ->
-      add_type_hint_if_target_typed_bytes hints value value_type
+      add_type_hints_for_target_type ir hints value value_type
   | MapInsert { map_name; key; value; _ } -> (
       match map_key_value_types ir map_name with
       | Some (key_type, value_type) ->
-          add_type_hint_if_target_typed_bytes hints key key_type;
-          add_type_hint_if_target_typed_bytes hints value value_type
+          add_type_hints_for_target_type ir hints key key_type;
+          add_type_hints_for_target_type ir hints value value_type
       | None -> ())
   | HostCall _ | Display _ | Reject _ | ExitCircuit _ -> ()
 
