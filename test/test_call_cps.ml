@@ -4853,6 +4853,153 @@ END CONTRACT test-input-count-multislot-keeps-value-decode.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_not_equal_reject_guard_uses_direct_equality_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-not-equal-reject-direct-equality.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 1.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 2.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        IF WS-A IS NOT EQUAL TO WS-B
+           REJECT BECAUSE "mismatch"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-not-equal-reject-direct-equality.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_not_equal_reject_direct_equality.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"direct reject guard should compare equality once"
+        1
+        (count_primop Cps_ast.PEq cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"direct reject guard should not materialize a NotEqual boolean"
+        0
+        (count_let_binding_prefix "eq_result" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_not_equal_non_reject_keeps_boolean_inversion_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-not-equal-non-reject-keeps-bool.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 1.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 2.
+77 WS-FLAG PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        IF WS-A IS NOT EQUAL TO WS-B
+           MOVE 1 TO WS-FLAG
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-not-equal-non-reject-keeps-bool.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_not_equal_non_reject_keeps_bool.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"non-reject NotEqual should still produce a boolean value"
+        1
+        (count_let_binding_prefix "eq_result" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_not_equal_reject_with_else_keeps_boolean_inversion_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-not-equal-reject-with-else-keeps-bool.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 1.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 2.
+77 WS-FLAG PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 FILLER PIC X(1).
+
+PROCEDURE DIVISION.
+    MAIN.
+        IF WS-A IS NOT EQUAL TO WS-B
+           REJECT BECAUSE "mismatch"
+        ELSE
+           MOVE 1 TO WS-FLAG
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-not-equal-reject-with-else-keeps-bool.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_not_equal_reject_with_else_keeps_bool.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"reject IF with ELSE should keep normal NotEqual condition"
+        1
+        (count_let_binding_prefix "eq_result" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_indexed_asset_value_caches_are_per_index_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -6844,6 +6991,12 @@ let suite =
       test_exact_input_count_guard_skips_unused_field_cache_cps;
     "test_input_count_guard_keeps_multislot_value_decode_cps" >::
       test_input_count_guard_keeps_multislot_value_decode_cps;
+    "test_not_equal_reject_guard_uses_direct_equality_cps" >::
+      test_not_equal_reject_guard_uses_direct_equality_cps;
+    "test_not_equal_non_reject_keeps_boolean_inversion_cps" >::
+      test_not_equal_non_reject_keeps_boolean_inversion_cps;
+    "test_not_equal_reject_with_else_keeps_boolean_inversion_cps" >::
+      test_not_equal_reject_with_else_keeps_boolean_inversion_cps;
     "test_indexed_asset_value_caches_are_per_index_cps" >::
       test_indexed_asset_value_caches_are_per_index_cps;
     "test_indexed_input_output_lovelace_values_use_direct_lovelace_cps" >::

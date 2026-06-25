@@ -401,6 +401,16 @@ let reject_message = function
   | Some msg -> msg
   | None -> "Transaction rejected"
 
+let reject_guard_success_condition condition =
+  match condition.node with
+  | CondCompare (left, NotEqual, right) ->
+      Some { condition with node = CondCompare (left, Equal, right) }
+  | CondCompare (left, NotLessThan, right) ->
+      Some { condition with node = CondCompare (left, LessThan, right) }
+  | CondCompare (left, NotGreaterThan, right) ->
+      Some { condition with node = CondCompare (left, GreaterThan, right) }
+  | _ -> None
+
 let literal_call_name call =
   match call.call_target with
   | CallLiteral name -> Some (String.lowercase_ascii name)
@@ -1780,6 +1790,20 @@ and transform_stmt ctx stmt =
 
 and transform_stmt_body ctx stmt =
   match stmt.node with
+  | IfStmt {
+      condition;
+      then_stmts = [{ node = RejectStmt reason; _ }];
+      else_stmts = None;
+    } -> (
+      match reject_guard_success_condition condition with
+      | Some success_condition ->
+          let test =
+            Transform_expr.transform_condition ctx success_condition
+          in
+          TIf (test, mk_value VUnit, TError (reject_message reason))
+      | None ->
+          let test = Transform_expr.transform_condition ctx condition in
+          TIf (test, TError (reject_message reason), mk_value VUnit))
   | IfStmt { condition; then_stmts; else_stmts } ->
       let test = Transform_expr.transform_condition ctx condition in
       let then_branch = transform_stmts ctx then_stmts in
