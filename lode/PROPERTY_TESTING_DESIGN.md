@@ -172,6 +172,29 @@ declaration, or the overwide boundary payload. Shrinking that "fixes" the
 source or truncates the payload has found a bug in the property
 framework, not a smaller counterexample.
 
+Property harness implementation checkpoints:
+
+- positive generators emit only the v1 forms for these decisions:
+  `FUNCTION PERSISTENT-HASH(...)`, `CALL "GET-LOCAL-WITNESS" RETURNING
+  target`, `OCTET-VECTOR LENGTH N` or explicit
+  `PIC X(N) USAGE IS OCTET-VECTOR`, scalar-field declarations using
+  `ZK-FIELD-ELEMENT` or `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and
+  source-to-target disclosure;
+- invalid-profile generators may emit the older sketches only when the
+  expected result is the matching parser, target, type, or local adapter
+  diagnostic. The renderer should label those cases as invalid fixtures,
+  not alternate CABOL styles;
+- shrinkers preserve the semantic case under test. They may delete
+  unrelated declarations or shorten an overwide payload to the smallest
+  still-overwide value, but they must not change hash `CALL` into
+  intrinsic `FUNCTION`, change bytes into field scalars, swap disclosure
+  operands, or truncate a failing boundary value into an accepted value;
+- replay files store the original scenario value, canonical PIC/USAGE
+  record, semantic domain, and failure phase. A replayed
+  `MIDNIGHT-SIZE-001` case must still reach the `input-adapter` or
+  `proof-setup` path before any proof, transaction, or
+  `REJECT-TRANSACTION` branch exists.
+
 Generated cases have two explicit rendering modes. The positive renderer
 emits v1 CABOL source, normalizing the discussion sketch to
 `FUNCTION PERSISTENT-HASH(...)`, `PIC X(N) USAGE IS OCTET-VECTOR` or

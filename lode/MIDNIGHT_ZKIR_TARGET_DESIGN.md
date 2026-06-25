@@ -245,6 +245,31 @@ Implementation artifacts must preserve the same distinctions:
   than inferring byte/scalar domains from names or backend-sized
   encodings.
 
+Implementation checkpoints for these decisions:
+
+- parser diagnostics reject `CALL "PERSISTENT-HASH"` and
+  `CALL PERSISTENT-HASH` under `MIDNIGHT-ZKIR-V1` with a fix-it to
+  `FUNCTION PERSISTENT-HASH(...)`; the same intrinsic expression node is
+  accepted in procedure expressions and property `EXPECT` expressions;
+- declaration expansion records both source spelling and canonical
+  storage intent. `OCTET-VECTOR LENGTH N` expands only to
+  `PIC X(N) USAGE IS OCTET-VECTOR`; `ZK-FIELD-ELEMENT` expands only to
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`; mixed forms are typed errors,
+  not heuristic coercions;
+- disclosure parsing creates one normalized `DisclosureMove(source,
+  target)` node for `MOVE source TO target WITH DISCLOSURE` and
+  `DISCLOSE source TO target`. The rejected `DISCLOSE target FROM
+  source` form must remain visible in diagnostics and invalid-profile
+  tests; it is never recovered by swapping operands;
+- the local input adapter and witness setup validate the original value
+  supplied at the proof boundary. They report phase-qualified diagnostics
+  such as `MIDNIGHT-SIZE-001` before proof construction and never produce
+  a truncated value for the circuit to prove;
+- Compact, direct-ZKIR, ABI, sourcemap, manifest, and property replay
+  artifacts all carry enough canonical metadata to distinguish byte
+  vectors, field scalars, ordinary `PIC X(N)` storage, source-level
+  rejection paths, and local adapter/proof-setup failures.
+
 ## Target Names
 
 Every CABOL source file must declare its compiler target in the
