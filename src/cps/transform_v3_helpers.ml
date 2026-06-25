@@ -104,6 +104,59 @@ let construct_script_credential hash_data_var result_var body =
         (bind_primop PConstrData [TVar tag_var; TVar fields_var]
           result_var body)))
 
+let cached_script_credential ctx = function
+  | TVar hash_var ->
+      List.find_opt
+        (fun cache -> cache.script_credential_hash_var = hash_var)
+        ctx.script_credential_caches
+  | _ -> None
+
+let rec replace_var_ref old_var new_var = function
+  | TVar var when var = old_var -> TVar new_var
+  | TVar _ | TValue _ | TError _ as term -> term
+  | TLet (var, value, body) ->
+      let value = replace_var_ref old_var new_var value in
+      let body =
+        if var = old_var then body else replace_var_ref old_var new_var body
+      in
+      TLet (var, value, body)
+  | TLetCont (cont, params, cont_body, in_body) ->
+      let cont_body =
+        if List.mem old_var params then cont_body
+        else replace_var_ref old_var new_var cont_body
+      in
+      TLetCont (cont, params, cont_body,
+        replace_var_ref old_var new_var in_body)
+  | TApp (fn, args) -> (
+      match fn, args with
+      | TValue (VBuiltin "lambda"), [TVar param; body] ->
+          if param = old_var then
+            TApp (fn, args)
+          else
+            TApp (fn, [TVar param; replace_var_ref old_var new_var body])
+      | _ ->
+          TApp (replace_var_ref old_var new_var fn,
+            List.map (replace_var_ref old_var new_var) args))
+  | TContApp (cont, args) ->
+      TContApp (cont, List.map (replace_var_ref old_var new_var) args)
+  | TPrimApp (op, args, cont) ->
+      TPrimApp (op, List.map (replace_var_ref old_var new_var) args, cont)
+  | TIf (cond, then_body, else_body) ->
+      TIf
+        ( replace_var_ref old_var new_var cond,
+          replace_var_ref old_var new_var then_body,
+          replace_var_ref old_var new_var else_body )
+  | TSelect (record, field) ->
+      TSelect (replace_var_ref old_var new_var record, field)
+  | THalt value -> THalt (replace_var_ref old_var new_var value)
+
+let with_script_credential ctx ~hash_data_term ~hash_var ~script_cred body =
+  match cached_script_credential ctx hash_data_term with
+  | Some cache -> replace_var_ref script_cred cache.script_credential_var body
+  | None ->
+      TLet (hash_var, hash_data_term,
+        construct_script_credential hash_var script_cred body)
+
 let script_credential_equals cred_var script_cred_var result_var body =
   let k = fresh_cont "script_cred_eq" in
   TLetCont (k, [result_var], body,
@@ -1030,14 +1083,13 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
         TIf (TVar is_empty, acc_term, inspect_head),
         TPrimApp (PNullList, [TVar current_list], k_empty))
   in
-  TLet (hash_var, hash_data_term,
-    construct_script_credential hash_var script_cred
-      (TLet (one_v, mk_value (VInt 1),
-        extract_txinfo_field_cached ctx txinfo_var
-          Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-          (bind_primop PUnListData [TVar inputs_d] inputs_l
-            (TLet (zero_v, mk_value (VInt 0),
-              scan inputs_l limit (TVar zero_v)))))))
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (TLet (one_v, mk_value (VInt 1),
+      extract_txinfo_field_cached ctx txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        (bind_primop PUnListData [TVar inputs_d] inputs_l
+          (TLet (zero_v, mk_value (VInt 0),
+            scan inputs_l limit (TVar zero_v))))))
 
 let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
   let txinfo_var = find_txinfo_var ctx.linkage_param_names in
@@ -1090,12 +1142,11 @@ let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
             TIf (TVar matched, continue_tail, mk_value (VBool false)))),
         TPrimApp (PNullList, [TVar current_list], k_empty))
   in
-  TLet (hash_var, hash_data_term,
-    construct_script_credential hash_var script_cred
-      (extract_txinfo_field_cached ctx txinfo_var
-        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-        (bind_primop PUnListData [TVar inputs_d] inputs_l
-          (scan inputs_l limit))))
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (extract_txinfo_field_cached ctx txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+      (bind_primop PUnListData [TVar inputs_d] inputs_l
+        (scan inputs_l limit)))
 
 let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
     ~expected limit =
@@ -1152,12 +1203,11 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
               TIf (TVar matched, mk_value (VBool false), continue_tail))),
           TPrimApp (PNullList, [TVar current_list], k_empty))
     in
-    TLet (hash_var, hash_data_term,
-      construct_script_credential hash_var script_cred
-        (extract_txinfo_field_cached ctx txinfo_var
-          Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-          (bind_primop PUnListData [TVar inputs_d] inputs_l
-            (scan inputs_l limit))))
+    with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+      (extract_txinfo_field_cached ctx txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        (bind_primop PUnListData [TVar inputs_d] inputs_l
+          (scan inputs_l limit)))
   else if expected = 1 && limit = 2 then
     let txinfo_var = find_txinfo_var ctx.linkage_param_names in
     let inputs_d = fresh_var "cti_one2_ins_d" in
@@ -1211,14 +1261,13 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
             TPrimApp (PNullList, [TVar tail_l], k_second_empty)),
           TPrimApp (PTailList, [TVar inputs_l], k_tail)))
     in
-    TLet (hash_var, hash_data_term,
-      construct_script_credential hash_var script_cred
-        (extract_txinfo_field_cached ctx txinfo_var
-          Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-          (bind_primop PUnListData [TVar inputs_d] inputs_l
-            (TLetCont (k_first_empty, [first_empty],
-              TIf (TVar first_empty, mk_value (VBool false), exactly_one),
-              TPrimApp (PNullList, [TVar inputs_l], k_first_empty))))))
+    with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+      (extract_txinfo_field_cached ctx txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        (bind_primop PUnListData [TVar inputs_d] inputs_l
+          (TLetCont (k_first_empty, [first_empty],
+            TIf (TVar first_empty, mk_value (VBool false), exactly_one),
+            TPrimApp (PNullList, [TVar inputs_l], k_first_empty)))))
   else
     let count = fresh_var "cti_eq_count" in
     let expected_var = fresh_var "cti_eq_expected" in
@@ -1304,24 +1353,19 @@ let bounded_two_inputs_at_script_count_one_status_lookup ctx
         inspect_second first_a second_a,
         TPrimApp (PTailList, [TVar inputs_l], k_tail)))
   in
-  TLet
-    ( first_hash_var,
-      first_hash_data_term,
-      TLet
-        ( second_hash_var,
-          second_hash_data_term,
-          construct_script_credential first_hash_var first_script_cred
-            (construct_script_credential second_hash_var second_script_cred
-               (extract_txinfo_field_cached ctx txinfo_var
-                  Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-                  (bind_primop PUnListData [ TVar inputs_d ] inputs_l
-                     (TLetCont
-                        ( k_first_empty,
-                          [ first_empty ],
-                          TIf (TVar first_empty, first_failure, inspect_first),
-                          TPrimApp
-                            (PNullList, [ TVar inputs_l ], k_first_empty) ))))
-        )))
+  with_script_credential ctx ~hash_data_term:first_hash_data_term
+    ~hash_var:first_hash_var ~script_cred:first_script_cred
+    (with_script_credential ctx ~hash_data_term:second_hash_data_term
+       ~hash_var:second_hash_var ~script_cred:second_script_cred
+       (extract_txinfo_field_cached ctx txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+          (bind_primop PUnListData [ TVar inputs_d ] inputs_l
+             (TLetCont
+                ( k_first_empty,
+                  [ first_empty ],
+                  TIf (TVar first_empty, first_failure, inspect_first),
+                  TPrimApp
+                    (PNullList, [ TVar inputs_l ], k_first_empty) )))))
 
 (** Combined status for a common CTF-shaped bounded input guard
     sequence:
@@ -1451,40 +1495,34 @@ let bounded_two_inputs_at_script_count_one_value_status_lookup ctx
         inspect_second first_a second_a amount_a,
         TPrimApp (PTailList, [TVar inputs_l], k_tail)))
   in
-  TLet
-    ( first_hash_var,
-      first_hash_data_term,
-      TLet
-        ( second_hash_var,
-          second_hash_data_term,
-          TLet
-            ( policy_var,
-              policy_data_term,
-              TLet
-                ( name_var,
-                  name_data_term,
-	                  TLet
-	                    ( expected_var,
-	                      mk_value (VInt expected),
-	                      construct_script_credential first_hash_var
-	                        first_script_cred
-	                        (construct_script_credential second_hash_var
-	                           second_script_cred
-	                           (extract_txinfo_field_cached ctx txinfo_var
-	                              Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-	                              (bind_primop PUnListData
-	                                 [ TVar inputs_d ] inputs_l
-	                                 (TLetCont
-	                                    ( k_first_empty,
-	                                      [ first_empty ],
-	                                      TIf
-	                                        ( TVar first_empty,
-	                                          first_failure,
-	                                          inspect_first ),
-	                                      TPrimApp
-	                                        ( PNullList,
-	                                          [ TVar inputs_l ],
-	                                          k_first_empty ) )))) ) )))))
+  with_script_credential ctx ~hash_data_term:first_hash_data_term
+    ~hash_var:first_hash_var ~script_cred:first_script_cred
+    (with_script_credential ctx ~hash_data_term:second_hash_data_term
+       ~hash_var:second_hash_var ~script_cred:second_script_cred
+       (TLet
+          ( policy_var,
+            policy_data_term,
+            TLet
+              ( name_var,
+                name_data_term,
+                TLet
+                  ( expected_var,
+                    mk_value (VInt expected),
+                    extract_txinfo_field_cached ctx txinfo_var
+                      Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+                      (bind_primop PUnListData
+                         [ TVar inputs_d ] inputs_l
+                         (TLetCont
+                            ( k_first_empty,
+                              [ first_empty ],
+                              TIf
+                                ( TVar first_empty,
+                                  first_failure,
+                                  inspect_first ),
+                              TPrimApp
+                                ( PNullList,
+                                  [ TVar inputs_l ],
+                                  k_first_empty ) )))) ))))
 
 (** {2 count-tx-inputs-at-script lookup}
 
@@ -1803,21 +1841,18 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
           TIf (TVar is_empty, acc_term, with_delta inspect_head_delta),
           TPrimApp (PNullList, [ TVar current_list ], k_empty) )
   in
-  TLet
-    ( hash_var,
-      hash_data_term,
-      construct_script_credential hash_var script_cred
-        (TLet
-          ( empty_bs,
-            mk_value (VByteString Bytes.empty),
-            bind_primop PBData [ TVar empty_bs ] ada_data
-              (extract_txinfo_field_cached ctx txinfo_var
-                 Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-                 (bind_primop PUnListData [ TVar inputs_d ] inputs_l
-                    (TLet
-                       ( zero_v,
-                         mk_value (VInt 0),
-                         scan inputs_l limit (TVar zero_v) )))) )))
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (TLet
+      ( empty_bs,
+        mk_value (VByteString Bytes.empty),
+        bind_primop PBData [ TVar empty_bs ] ada_data
+          (extract_txinfo_field_cached ctx txinfo_var
+             Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+             (bind_primop PUnListData [ TVar inputs_d ] inputs_l
+                (TLet
+                   ( zero_v,
+                     mk_value (VInt 0),
+                     scan inputs_l limit (TVar zero_v) )))) ))
 
 let bounded_sum_input_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term limit =
@@ -1912,19 +1947,16 @@ let bounded_sum_input_value_at_script_lookup ctx
           TIf (TVar is_empty, acc_term, with_delta inspect_head_delta),
           TPrimApp (PNullList, [ TVar current_list ], k_empty) )
   in
-  TLet
-    ( hash_var,
-      hash_data_term,
-      TLet (policy_var, policy_data_term,
-        TLet (name_var, name_data_term,
-          construct_script_credential hash_var script_cred
-            (extract_txinfo_field_cached ctx txinfo_var
-              Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-              (bind_primop PUnListData [ TVar inputs_d ] inputs_l
-                 (TLet
-                    ( zero_v,
-                      mk_value (VInt 0),
-                      scan inputs_l limit (TVar zero_v) )))) )))
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (TLet (policy_var, policy_data_term,
+      TLet (name_var, name_data_term,
+        extract_txinfo_field_cached ctx txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+          (bind_primop PUnListData [ TVar inputs_d ] inputs_l
+             (TLet
+                ( zero_v,
+                  mk_value (VInt 0),
+                  scan inputs_l limit (TVar zero_v) ))))))
 
 (** {2 tx-valid-from / tx-valid-to lookups}
 
@@ -2679,13 +2711,12 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
         TIf (TVar is_empty, acc_term, inspect_head),
         TPrimApp (PNullList, [TVar current_list], k_empty))
   in
-  TLet (hash_var, hash_data_term,
-    construct_script_credential hash_var script_cred
-      (TLet (one_v, mk_value (VInt 1),
-        with_txinfo_list_field ctx txinfo_var
-          Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-          (TLet (zero_v, mk_value (VInt 0),
-            scan outs_l limit (TVar zero_v))))))
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (TLet (one_v, mk_value (VInt 1),
+      with_txinfo_list_field ctx txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+        (TLet (zero_v, mk_value (VInt 0),
+          scan outs_l limit (TVar zero_v)))))
 
 let count_outputs_at_script_lookup ctx ~hash_data_term =
   match txinfo_occurs_bound ctx.linkage_records
@@ -2828,11 +2859,10 @@ let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
             TIf (TVar matched, continue_tail, mk_value (VBool false)))),
         TPrimApp (PNullList, [TVar current_list], k_empty))
   in
-  TLet (hash_var, hash_data_term,
-    construct_script_credential hash_var script_cred
-      (with_txinfo_list_field ctx txinfo_var
-        Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-        (scan outs_l limit)))
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (with_txinfo_list_field ctx txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+      (scan outs_l limit))
 
 let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
     ~expected limit =
@@ -2886,11 +2916,10 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
               TIf (TVar matched, mk_value (VBool false), continue_tail))),
           TPrimApp (PNullList, [TVar current_list], k_empty))
     in
-    TLet (hash_var, hash_data_term,
-      construct_script_credential hash_var script_cred
-        (with_txinfo_list_field ctx txinfo_var
-          Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-          (scan outs_l limit)))
+    with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+      (with_txinfo_list_field ctx txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+        (scan outs_l limit))
   else if expected = 1 && limit = 2 then
     let txinfo_var = find_txinfo_var ctx.linkage_param_names in
     let outs_d = fresh_var "cto_one2_outs_d" in
@@ -2941,13 +2970,12 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
             TPrimApp (PNullList, [TVar tail_l], k_second_empty)),
           TPrimApp (PTailList, [TVar outs_l], k_tail)))
     in
-    TLet (hash_var, hash_data_term,
-      construct_script_credential hash_var script_cred
-        (with_txinfo_list_field ctx txinfo_var
-          Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-          (TLetCont (k_first_empty, [first_empty],
-            TIf (TVar first_empty, mk_value (VBool false), exactly_one),
-            TPrimApp (PNullList, [TVar outs_l], k_first_empty)))))
+    with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+      (with_txinfo_list_field ctx txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+        (TLetCont (k_first_empty, [first_empty],
+          TIf (TVar first_empty, mk_value (VBool false), exactly_one),
+          TPrimApp (PNullList, [TVar outs_l], k_first_empty))))
   else
     let count = fresh_var "cto_eq_count" in
     let expected_var = fresh_var "cto_eq_expected" in
@@ -3979,20 +4007,17 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
           TIf (TVar is_empty, acc_term, with_delta inspect_head_delta),
           TPrimApp (PNullList, [ TVar current_list ], k_empty) )
   in
-  TLet
-    ( hash_var,
-      hash_data_term,
-      construct_script_credential hash_var script_cred
-        (TLet
-          ( empty_bs,
-            mk_value (VByteString Bytes.empty),
-            bind_primop PBData [ TVar empty_bs ] ada_data
-              (with_txinfo_list_field ctx txinfo_var
-                 Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-                 (TLet
-                    ( zero_v,
-                      mk_value (VInt 0),
-                      scan outs_l limit (TVar zero_v) ))) )))
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (TLet
+      ( empty_bs,
+        mk_value (VByteString Bytes.empty),
+        bind_primop PBData [ TVar empty_bs ] ada_data
+          (with_txinfo_list_field ctx txinfo_var
+             Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+             (TLet
+                ( zero_v,
+                  mk_value (VInt 0),
+                  scan outs_l limit (TVar zero_v) ))) ))
 
 let bounded_sum_output_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term limit =
@@ -4081,22 +4106,19 @@ let bounded_sum_output_value_at_script_lookup ctx
           TIf (TVar is_empty, acc_term, with_delta inspect_head_delta),
           TPrimApp (PNullList, [ TVar current_list ], k_empty) )
   in
-  TLet
-    ( hash_var,
-      hash_data_term,
-      TLet
-        ( policy_var,
-          policy_data_term,
-          TLet
-            ( name_var,
-              name_data_term,
-              construct_script_credential hash_var script_cred
-                (with_txinfo_list_field ctx txinfo_var
-                   Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-                   (TLet
-                      ( zero_v,
-                        mk_value (VInt 0),
-                        scan outs_l limit (TVar zero_v) )))) ))
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (TLet
+      ( policy_var,
+        policy_data_term,
+        TLet
+          ( name_var,
+            name_data_term,
+            with_txinfo_list_field ctx txinfo_var
+              Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+              (TLet
+                 ( zero_v,
+                   mk_value (VInt 0),
+                   scan outs_l limit (TVar zero_v) )))))
 
 (** Combined status for the common bounded guard sequence:
 
@@ -4249,22 +4271,19 @@ let bounded_outputs_at_script_count_one_value_status_lookup ctx
           TIf (TVar is_empty, finish_seen value_ok_term, inspect_nonempty),
           TPrimApp (PNullList, [ TVar current_list ], k_empty) )
   in
-  TLet
-    ( hash_var,
-      hash_data_term,
-      TLet
-        ( policy_var,
-          policy_data_term,
-          TLet
-            ( name_var,
-              name_data_term,
-              TLet
-                ( expected_var,
-                  mk_value (VInt expected),
-                  construct_script_credential hash_var script_cred
-                    (with_txinfo_list_field ctx txinfo_var
-                       Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-                       (scan_unseen outs_l limit)) ))))
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (TLet
+      ( policy_var,
+        policy_data_term,
+        TLet
+          ( name_var,
+            name_data_term,
+            TLet
+              ( expected_var,
+                mk_value (VInt expected),
+                with_txinfo_list_field ctx txinfo_var
+                  Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+                  (scan_unseen outs_l limit) ))))
 
 (** read-output-datum-field-{int,bytes,data}: find the FIRST output at
     [hash_data_term], assert its datum is an inline OutputDatum

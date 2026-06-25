@@ -1563,19 +1563,24 @@ END CONTRACT test-bounded-script-count-calls.
         "bounded script count helpers should compare script hashes"
         (contains_primop Cps_ast.PEqualsData cps.body);
       assert_bool
-        "bounded script count helpers should construct ScriptCredential data"
-        (count_primop Cps_ast.PConstrData cps.body >= 2
-         && count_primop Cps_ast.PMkCons cps.body >= 2
-         && count_primop Cps_ast.PMkNilData cps.body >= 2);
+        "bounded script count helpers should construct one cached ScriptCredential"
+        (count_primop Cps_ast.PConstrData cps.body >= 1
+         && count_primop Cps_ast.PMkCons cps.body >= 1
+         && count_primop Cps_ast.PMkNilData cps.body >= 1);
       assert_equal
         ~printer:string_of_int
-        ~msg:"bounded input count should build one ScriptCredential"
+        ~msg:"selected script hash should build one cached ScriptCredential"
         1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded input count should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "cti_bound_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"bounded output count should build one ScriptCredential"
-        1
+        ~msg:"bounded output count should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "cto_bound_script_cred" cps.body);
       assert_bool
         "bounded script count calls should still materialize integer counts"
@@ -1590,6 +1595,57 @@ END CONTRACT test-bounded-script-count-calls.
         ~msg:"three bounded outputs should skip only the final tail"
         2
         (count_letcont_param_prefix "cto_bound_tail" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_dynamic_script_count_uses_local_script_credential_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-dynamic-script-count-call.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-SCRIPT-HASH PIC X(56) USAGE SCRIPT-HASH.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING EXPECTED-SCRIPT-HASH OF SPEND-REDEEMER
+             RETURNING WS-INPUTS.
+        ACCEPT.
+
+END CONTRACT test-dynamic-script-count-call.
+|} in
+  match Parse.parse_string ~filename:"test_dynamic_script_count_call.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"dynamic script hash should not create selected credential cache"
+        0
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"dynamic script hash should build a local ScriptCredential"
+        1
+        (count_letcont_param_prefix "cti_bound_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded dynamic script count should avoid recursive walkers"
+        0
+        (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -1843,13 +1899,18 @@ END CONTRACT test-bounded-script-count-guards.
         (contains_primop Cps_ast.PEqualsData cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"exact input count guard should build one ScriptCredential"
+        ~msg:"selected script hash should build one cached ScriptCredential"
         1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"exact input count guard should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "cti_exact_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"exact output count guard should build one ScriptCredential"
-        1
+        ~msg:"exact output count guard should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "cto_exact_script_cred" cps.body);
       assert_bool
         "bounded count reject guards should null-check declared slots"
@@ -1930,13 +1991,18 @@ END CONTRACT test-bounded-script-count-zero-guards.
         (contains_primop Cps_ast.PEqualsData cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"zero input count guard should build one ScriptCredential"
+        ~msg:"selected script hash should build one cached ScriptCredential"
         1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"zero input count guard should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "cti_eq_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"zero output count guard should build one ScriptCredential"
-        1
+        ~msg:"zero output count guard should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "cto_eq_script_cred" cps.body);
       assert_bool
         "zero count reject guards should null-check declared slots"
@@ -2014,13 +2080,18 @@ END CONTRACT test-bounded-script-count-nonzero-guard.
         (count_primop Cps_ast.PAdd cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"one-of-two input count guard should build one ScriptCredential"
+        ~msg:"selected script hash should build one cached ScriptCredential"
         1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-of-two input count guard should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "cti_one2_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"one-of-two output count guard should build one ScriptCredential"
-        1
+        ~msg:"one-of-two output count guard should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "cto_one2_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
@@ -2105,13 +2176,18 @@ END CONTRACT test-bounded-input-script-two-count-guards.
         (count_letcont_param_prefix "cti_one2_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"two input count guards should build the first ScriptCredential once"
+        ~msg:"single-use selected script hashes should not build credential caches"
+        0
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two input count guards should build the first local ScriptCredential"
         1
         (count_letcont_param_prefix
            "cti_two_one_first_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"two input count guards should build the second ScriptCredential once"
+        ~msg:"two input count guards should build the second local ScriptCredential"
         1
         (count_letcont_param_prefix
            "cti_two_one_second_script_cred" cps.body);
@@ -2289,20 +2365,25 @@ END CONTRACT test-bounded-input-count-output-count-value-guards.
         (count_letcont_param_prefix "siv_bound_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"count/count/value fusion should build first ScriptCredential once"
+        ~msg:"only the repeatedly used selected script should build a credential cache"
         1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count/count/value fusion should reuse first cached ScriptCredential"
+        0
         (count_letcont_param_prefix
            "cti_two_value_first_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"count/count/value fusion should build second ScriptCredential once"
+        ~msg:"single-use second script should build a local ScriptCredential"
         1
         (count_letcont_param_prefix
            "cti_two_value_second_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"intervening output guard should remain a bounded zero-count check"
-        1
+        ~msg:"intervening output guard should reuse cached ScriptCredential"
+        0
         (count_letcont_param_prefix "cto_eq_script_cred" cps.body);
       assert_bool
         "fused input counts and value should compare script and asset keys"
@@ -2394,13 +2475,18 @@ END CONTRACT test-bounded-input-count-output-value-different-hash.
            "cti_two_value_first_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"fallback should still fuse the adjacent two input counts"
+        ~msg:"only the repeatedly used selected script should build a credential cache"
         1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fallback should still fuse the adjacent two input counts with cached credentials"
+        0
         (count_letcont_param_prefix
            "cti_two_one_first_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"different value hash should keep the standalone input value scan"
+        ~msg:"different single-use value hash should keep a local input value scan credential"
         1
         (count_letcont_param_prefix "siv_bound_script_cred" cps.body)
   | Error err ->
@@ -2566,7 +2652,12 @@ END CONTRACT test-bounded-script-count-value-guard.
         (count_letcont_param_prefix "sov_bound_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"count+value fused guard should build one ScriptCredential"
+        ~msg:"single fused count+value use should not build a selected credential cache"
+        0
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count+value fused guard should build one local ScriptCredential"
         1
         (count_letcont_param_prefix
            "sov_one_value_script_cred" cps.body);
@@ -2655,8 +2746,13 @@ END CONTRACT test-bounded-script-count-value-guard-no-value-bounds.
            "sov_one_value_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"standalone exact-one count guard should still fuse"
+        ~msg:"selected script hash should build one cached ScriptCredential"
         1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"standalone exact-one count guard should still fuse with cached credential"
+        0
         (count_letcont_param_prefix "cto_one2_script_cred" cps.body);
       assert_bool
         "unbounded output value map should retain the recursive asset scan"
@@ -2879,13 +2975,18 @@ END CONTRACT test-bounded-script-lovelace-sums.
         (contains_primop Cps_ast.PEqualsData cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"bounded input lovelace sum should build one ScriptCredential"
+        ~msg:"selected script hash should build one cached ScriptCredential"
         1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded input lovelace sum should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "siv_lov_bound_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"bounded output lovelace sum should build one ScriptCredential"
-        1
+        ~msg:"bounded output lovelace sum should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "sov_lov_bound_script_cred" cps.body);
       assert_bool
         "bounded script lovelace sums should add matching lovelace"
@@ -3023,10 +3124,21 @@ END CONTRACT test-bounded-script-asset-sums.
       assert_bool
         "bounded script asset sums should compare script hashes and asset keys"
         (contains_primop Cps_ast.PEqualsData cps.body);
-      assert_bool
-        "bounded script asset sums should build ScriptCredential data"
-        (count_letcont_param_prefix "siv_bound_script_cred" cps.body >= 1
-         && count_letcont_param_prefix "sov_bound_script_cred" cps.body >= 1);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"selected script hash should build one cached ScriptCredential"
+        1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded input asset sums should reuse the cached ScriptCredential"
+        0
+        (count_letcont_param_prefix "siv_bound_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output asset sums should reuse the cached ScriptCredential"
+        0
+        (count_letcont_param_prefix "sov_bound_script_cred" cps.body);
       assert_bool
         "bounded script asset sums should decode nested value maps"
         (contains_primop Cps_ast.PUnMapData cps.body);
@@ -3204,13 +3316,18 @@ END CONTRACT test-bounded-value-sum-guards.
         (contains_primop Cps_ast.PEqualsData cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"fused input value-sum guard should build one ScriptCredential"
+        ~msg:"selected script hash should build one cached ScriptCredential"
         1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused input value-sum guard should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "siv_bound_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
-        ~msg:"fused output value-sum guard should build one ScriptCredential"
-        1
+        ~msg:"fused output value-sum guard should reuse the cached ScriptCredential"
+        0
         (count_letcont_param_prefix "sov_bound_script_cred" cps.body);
       assert_bool
         "fused value-sum guards should compare summed amounts with expected literals"
@@ -6012,6 +6129,8 @@ let suite =
       test_validate_signature_falls_back_to_list_contains_cps;
     "test_script_count_calls_use_bounded_txinfo_fields_cps" >::
       test_script_count_calls_use_bounded_txinfo_fields_cps;
+    "test_dynamic_script_count_uses_local_script_credential_cps" >::
+      test_dynamic_script_count_uses_local_script_credential_cps;
     "test_bounded_outputs_cache_txinfo_field_cps" >::
       test_bounded_outputs_cache_txinfo_field_cps;
     "test_single_input_cache_txinfo_field_cps" >::

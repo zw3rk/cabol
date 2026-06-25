@@ -4276,12 +4276,237 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
     * ASSET-NAME → raw Data ByteString constant ([B bytes])
     * REFERENCE-INPUT → handled separately in
       [wrap_reference_input_lookups], not here. *)
-let wrap_select_stmts (select_stmts : Cabol_common.Ast.select_stmt list) body =
+let selected_script_credential_cache caches name =
+  List.find_opt
+    (fun cache -> same_ident cache.script_credential_hash_var name)
+    caches
+
+let selected_script_hash_operand_name selected_names = function
+  | OpIdentifier name when List.exists (same_ident name) selected_names ->
+      Some name
+  | _ -> None
+
+let bump_selected_script_hash_use selected_names operand counts =
+  match selected_script_hash_operand_name selected_names operand with
+  | Some name ->
+      List.map
+        (fun (selected_name, count) ->
+          if same_ident selected_name name then (selected_name, count + 1)
+          else (selected_name, count))
+        counts
+  | None -> counts
+
+let script_hash_helper_uses_in_function selected_names name args counts =
+  match String.uppercase_ascii name, args with
+  | ("COUNT-TX-INPUTS-AT-SCRIPT" | "COUNT_TX_INPUTS_AT_SCRIPT"), [hash_op]
+  | ("COUNT-TX-OUTPUTS-AT-SCRIPT" | "COUNT_TX_OUTPUTS_AT_SCRIPT"), [hash_op]
+  | ("SUM-INPUT-VALUE-AT-SCRIPT" | "SUM_INPUT_VALUE_AT_SCRIPT"),
+    [hash_op; _; _]
+  | ("SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT"),
+    [hash_op; _; _] ->
+      bump_selected_script_hash_use selected_names hash_op counts
+  | _ -> counts
+
+let rec selected_script_hash_uses_in_operand selected_names operand counts =
+  match operand with
+  | OpFunctionCall (name, args) ->
+      let counts =
+        script_hash_helper_uses_in_function selected_names name args counts
+      in
+      List.fold_left
+        (fun acc arg ->
+          selected_script_hash_uses_in_operand selected_names arg acc)
+        counts args
+  | OpArrayAccess (_, indices) | OpQualifiedArray (_, _, indices) ->
+      List.fold_left
+        (fun acc index ->
+          selected_script_hash_uses_in_operand selected_names index acc)
+        counts indices
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
+  | OpInteger _ | OpBool _ ->
+      counts
+
+let rec selected_script_hash_uses_in_arithmetic selected_names expr counts =
+  match expr with
+  | AEOperand operand ->
+      selected_script_hash_uses_in_operand selected_names operand counts
+  | AEBinary (left, _, right) ->
+      let counts =
+        selected_script_hash_uses_in_arithmetic selected_names left.node counts
+      in
+      selected_script_hash_uses_in_arithmetic selected_names right.node counts
+  | AELengthOf _ -> counts
+
+let selected_script_hash_uses_in_call selected_names call counts =
+  match call.call_target with
+  | CallLiteral name ->
+      script_hash_helper_uses_in_function selected_names name call.using_params
+        counts
+  | CallIdentifier _ -> counts
+
+let output_count_value_fusion_hash_operand ctx count_stmt count_if_stmt sum_stmt
+    sum_if_stmt rest_after =
+  match count_stmt.node, sum_stmt.node with
+  | CallStmt count_call, CallStmt sum_call -> (
+      match
+        ( literal_call_name count_call,
+          literal_call_name sum_call,
+          count_call.returning,
+          sum_call.returning,
+          count_call.using_params,
+          sum_call.using_params,
+          reject_if_payload count_if_stmt,
+          reject_if_payload sum_if_stmt )
+      with
+      | ( Some "count-tx-outputs-at-script",
+          Some "sum-output-value-at-script",
+          Some count_result,
+          Some sum_result,
+          [count_hash_op],
+          [sum_hash_op; policy_op; name_op],
+          Some (count_condition, _),
+          Some (sum_condition, _) )
+        when operand_equal count_hash_op sum_hash_op
+             && not (is_empty_literal_operand policy_op)
+             && not (is_empty_literal_operand name_op)
+             && Option.is_some
+                  (Transform_v3_helpers.output_value_map_bounds
+                     ctx.linkage_records)
+             && not (stmts_mention count_result
+                       (sum_stmt :: sum_if_stmt :: rest_after))
+             && not (stmts_mention sum_result rest_after) -> (
+          match
+            ( exact_count_reject_value count_result count_condition,
+              exact_count_reject_value sum_result sum_condition,
+              Transform_v3_helpers.txinfo_occurs_bound
+                ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.outputs )
+          with
+          | Some 1, Some expected, Some _ when expected >= 0 ->
+              Some count_hash_op
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
+let selected_script_credential_use_counts ctx selected_names procedure =
+  let initial_counts = List.map (fun name -> (name, 0)) selected_names in
+  let rec count_one_stmt stmt counts =
+    match stmt.node with
+    | CallStmt call -> selected_script_hash_uses_in_call selected_names call counts
+    | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
+        let counts =
+          selected_script_hash_uses_in_operand selected_names src.node counts
+        in
+        selected_script_hash_uses_in_operand selected_names dest counts
+    | ComputeStmt { expr; _ } ->
+        selected_script_hash_uses_in_arithmetic selected_names expr.node counts
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        let counts = count_stmts then_stmts counts in
+        Option.fold ~none:counts ~some:(fun stmts -> count_stmts stmts counts)
+          else_stmts
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        let counts =
+          List.fold_left
+            (fun acc (_, stmts) -> count_stmts stmts acc)
+            counts when_clauses
+        in
+        Option.fold ~none:counts ~some:(fun stmts -> count_stmts stmts counts)
+          when_other
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        let counts =
+          List.fold_left
+            (fun acc arm -> count_stmts arm.arm_stmts acc)
+            counts arms
+        in
+        Option.fold ~none:counts ~some:(fun stmts -> count_stmts stmts counts)
+          when_other
+    | PerformStmt
+        (PerformVarying { body; _ } | PerformUntil { body; _ }
+        | PerformVaryingMap { body; _ }) ->
+        count_stmts body counts
+    | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+        let counts = count_stmts at_end counts in
+        List.fold_left
+          (fun acc (_, stmts) -> count_stmts stmts acc)
+          counts when_clauses
+    | SearchStmt (SearchAll { at_end; when_clause = _, stmts; _ }) ->
+        count_stmts stmts (count_stmts at_end counts)
+    | AddStmt { source; dest; _ } | SubtractStmt { source; dest; _ } ->
+        let counts =
+          selected_script_hash_uses_in_operand selected_names source.node counts
+        in
+        selected_script_hash_uses_in_operand selected_names dest counts
+    | InspectReplacingStmt { search; replacement; _ } ->
+        let counts =
+          selected_script_hash_uses_in_operand selected_names search counts
+        in
+        selected_script_hash_uses_in_operand selected_names replacement counts
+    | DisplayStmt operand ->
+        selected_script_hash_uses_in_operand selected_names operand counts
+    | StringStmt { sources; _ } ->
+        List.fold_left
+          (fun acc (operand, delimiter) ->
+            let acc =
+              selected_script_hash_uses_in_operand selected_names operand acc
+            in
+            match delimiter with
+            | Some (DelimitedBy delimiter_operand) ->
+                selected_script_hash_uses_in_operand selected_names
+                  delimiter_operand acc
+            | Some DelimitedSize | None -> acc)
+          counts sources
+    | UnstringStmt { source; delimiters; _ } ->
+        List.fold_left
+          (fun acc operand ->
+            selected_script_hash_uses_in_operand selected_names operand acc)
+          (selected_script_hash_uses_in_operand selected_names source counts)
+          delimiters
+    | SetStmt (SetIndex (_, operand)) ->
+        selected_script_hash_uses_in_operand selected_names operand counts
+    | PerformStmt (PerformParagraph _ | PerformThru _)
+    | InspectStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
+    | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | SetStmt _
+    | ExitCircuitStmt | ExitPerformStmt | ContinueStmt
+    | MoveCorresponding _ ->
+        counts
+  and count_stmts stmts counts =
+    match stmts with
+    | count_call_stmt :: count_if_stmt :: sum_call_stmt :: sum_if_stmt :: rest -> (
+        match
+          output_count_value_fusion_hash_operand ctx count_call_stmt
+            count_if_stmt sum_call_stmt sum_if_stmt rest
+        with
+        | Some hash_op ->
+            let counts =
+              bump_selected_script_hash_use selected_names hash_op counts
+            in
+            count_stmts rest counts
+        | None ->
+            count_stmts (count_if_stmt :: sum_call_stmt :: sum_if_stmt :: rest)
+              (count_one_stmt count_call_stmt counts))
+    | stmt :: rest ->
+        count_stmts rest (count_one_stmt stmt counts)
+    | [] -> counts
+  in
+  List.fold_left
+    (fun counts paragraph ->
+      count_stmts (List.concat paragraph.node.sentences) counts)
+    initial_counts procedure.node.paragraphs
+
+let wrap_select_stmts
+    (script_credential_caches : script_credential_cache list)
+    (select_stmts : Cabol_common.Ast.select_stmt list) body =
   List.fold_right (fun stmt acc ->
     match stmt with
     | Cabol_common.Ast.SelectUtxo (name, lit) ->
         bind_utxo_reference name lit acc
     | Cabol_common.Ast.SelectScript (name, hash) ->
+        let acc =
+          match selected_script_credential_cache script_credential_caches name with
+          | Some cache ->
+              Transform_v3_helpers.construct_script_credential
+                name cache.script_credential_var acc
+          | None -> acc
+        in
         bind_script_hash name hash acc
     | Cabol_common.Ast.SelectKeyHash (name, hash) ->
         bind_script_hash name hash acc
@@ -4351,6 +4576,24 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       | _ -> None)
       prog.environment.node.reference_scripts
   in
+  let script_credential_use_counts =
+    selected_script_credential_use_counts ctx select_script_names prog.procedure
+  in
+  let selected_script_credential_use_count name =
+    List.assoc_opt name script_credential_use_counts
+    |> Option.value ~default:0
+  in
+  let script_credential_caches =
+    List.filter_map (function
+      | Cabol_common.Ast.SelectScript (name, _)
+          when selected_script_credential_use_count name >= 2 ->
+          Some {
+            script_credential_hash_var = name;
+            script_credential_var = fresh_var "selected_script_cred";
+          }
+      | _ -> None)
+      prog.environment.node.reference_scripts
+  in
   let txinfo_field_caches =
     Transform_v3_helpers.txinfo_field_caches_for_linkage_records
       ctx.linkage_records
@@ -4367,6 +4610,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       select_script_names;
       txinfo_field_caches;
       txinfo_list_caches;
+      script_credential_caches;
     }
   in
 
@@ -4458,7 +4702,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
        division is the most precise anchor available; the offending hex
        string is included in the message to disambiguate the clause. *)
     Utils.with_stmt_loc prog.environment.loc (fun () ->
-      wrap_select_stmts selects v3_body)
+      wrap_select_stmts ctx.script_credential_caches selects v3_body)
   in
   let v3_body =
     List.fold_left

@@ -29,6 +29,11 @@ type indexed_txout_fields_cache = {
   txout_fields_var : var;
 }
 
+type script_credential_cache = {
+  script_credential_hash_var : var;
+  script_credential_var : var;
+}
+
 type linkage_record_fields_cache = {
   linkage_record_param_name : identifier;
   linkage_record_fields_var : var;
@@ -100,6 +105,10 @@ type context = {
       same reachable sequence. These let value/datum/assertion helpers
       share the same output/input-resolved field list once a statement has
       already reached that exact indexed [TxOut]. *)
+  script_credential_caches : script_credential_cache list;
+  (** [ScriptCredential] Data values constructed once for selected
+      script-hash constants. Bounded script-hash scans reuse these instead
+      of rebuilding [Constr 1 [hash]] at every helper call. *)
   linkage_record_fields_caches : linkage_record_fields_cache list;
   (** LINKAGE record Constr field lists decoded at a previous statement in
       the same reachable sequence. These are first-use caches: they share
@@ -138,6 +147,7 @@ let empty_context =
     txinfo_list_caches = [];
     indexed_value_pair_caches = [];
     indexed_txout_fields_caches = [];
+    script_credential_caches = [];
     linkage_record_fields_caches = [];
     current_loop_exit_flag = None;
   }
