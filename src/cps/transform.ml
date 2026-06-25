@@ -940,6 +940,54 @@ let context_with_proven_output_script_hash ctx ~index ~script_hash =
         :: ctx.proven_output_script_hashes;
     }
 
+let rec stmt_requires_indexed_txout_fields txinfo_idx n stmt =
+  let here =
+    match indexed_txout_field_stmt_cache_spec stmt.node with
+    | Some (idx, pos) -> idx = txinfo_idx && pos = n
+    | None -> false
+  in
+  here
+  || match stmt.node with
+     | IfStmt { then_stmts; else_stmts; _ } ->
+         stmts_require_indexed_txout_fields txinfo_idx n then_stmts
+         || Option.fold ~none:false
+              ~some:(stmts_require_indexed_txout_fields txinfo_idx n)
+              else_stmts
+     | EvaluateStmt { when_clauses; when_other; _ } ->
+         List.exists
+           (fun (_voc, stmts) ->
+              stmts_require_indexed_txout_fields txinfo_idx n stmts)
+           when_clauses
+         || Option.fold ~none:false
+              ~some:(stmts_require_indexed_txout_fields txinfo_idx n)
+              when_other
+     | EvaluateMatchingStmt { arms; when_other; _ } ->
+         List.exists
+           (fun arm ->
+              stmts_require_indexed_txout_fields txinfo_idx n arm.arm_stmts)
+           arms
+         || Option.fold ~none:false
+              ~some:(stmts_require_indexed_txout_fields txinfo_idx n)
+              when_other
+     | PerformStmt
+         (PerformVarying { body; _ } | PerformUntil { body; _ }
+         | PerformVaryingMap { body; _ }) ->
+         stmts_require_indexed_txout_fields txinfo_idx n body
+     | PerformStmt (PerformParagraph _ | PerformThru _) -> false
+     | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+         stmts_require_indexed_txout_fields txinfo_idx n at_end
+         || List.exists
+              (fun (_cond, stmts) ->
+                 stmts_require_indexed_txout_fields txinfo_idx n stmts)
+              when_clauses
+     | SearchStmt (SearchAll { at_end; when_clause = _, stmts; _ }) ->
+         stmts_require_indexed_txout_fields txinfo_idx n at_end
+         || stmts_require_indexed_txout_fields txinfo_idx n stmts
+     | _ -> false
+
+and stmts_require_indexed_txout_fields txinfo_idx n stmts =
+  List.exists (stmt_requires_indexed_txout_fields txinfo_idx n) stmts
+
 let continuing_clause_requires_output_fields = function
   | ContinuingCount _ -> false
   | ContinuingDatumConstr _ | ContinuingDatumFrom _ | ContinuingValue _ -> true
@@ -1124,7 +1172,48 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                               .bounded_inputs_at_script_count_equals_lookup
                               ctx ~hash_data_term ~expected limit)
                         in
-                        mk_guard check)
+                        let should_cache_input_fields =
+                          expected = 1
+                          && limit = 1
+                          && Transform_v3_helpers.cached_indexed_txout_fields
+                               ctx Cabol_common.Plutus_v3.TxInfo.inputs 0
+                             = None
+                          && stmts_require_indexed_txout_fields
+                               Cabol_common.Plutus_v3.TxInfo.inputs 0
+                               rest_after
+                        in
+                        if should_cache_input_fields then
+                          let cache_var =
+                            fresh_var
+                              (indexed_txout_fields_cache_prefix
+                                 Cabol_common.Plutus_v3.TxInfo.inputs)
+                          in
+                          let cache = {
+                            txout_fields_txinfo_field_index =
+                              Cabol_common.Plutus_v3.TxInfo.inputs;
+                            txout_fields_position = 0;
+                            txout_fields_var = cache_var;
+                          } in
+                          let cached_ctx = {
+                            ctx with
+                            indexed_txout_fields_caches =
+                              cache :: ctx.indexed_txout_fields_caches;
+                          } in
+                          let rest_term = rest_thunk cached_ctx in
+                          Some
+                            (Utils.with_stmt_loc producer_stmt.loc (fun () ->
+                               let hash_data_term =
+                                 Transform_expr.lift_operand_to_data
+                                   ctx hash_op
+                               in
+                               Transform_v3_helpers
+                                 .input_zero_at_script_exact_one_guard_with_fields
+                                 ctx ~hash_data_term ~fields_var:cache_var
+                                 ~success_term:rest_term
+                                 ~failure_term:
+                                   (TError (reject_message reason))))
+                        else
+                          mk_guard check)
                      |> Option.join
                  | None -> None)
             | Some "count-tx-outputs-at-script", [hash_op] ->

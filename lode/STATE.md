@@ -230,8 +230,13 @@ datum/value clauses still run normally. A later refinement binds the
 output 0 TxOut field list already decoded by that exact-count guard in
 the guard success branch, so following indexed output value/datum
 clauses reuse it without moving any `headList` before the guard's
-`nullList`. The current profile is 36,204 UPLC bytes, 457
-manifest-counted UPLC lines, and 65 manifest-counted builtins.
+`nullList`. A matching input-side refinement binds the
+`inputs[0].resolved` TxOut field list decoded by an exact
+`count-tx-inputs-at-script == 1` guard in the guard success branch, so
+following indexed input value clauses reuse it without moving any
+`headList` before the guard's `nullList`. The current profile is 35,329
+UPLC bytes, 445 manifest-counted UPLC lines, and 62 manifest-counted
+builtins.
 Runtime
 script-hash native-asset sums can use declared input/output `Value` map
 bounds, Blaster script-hash native-asset total predicates lower to
@@ -257,9 +262,11 @@ Nix rerun against the then-current 41,853-byte / 525-line /
 then-current 36,910-byte / 466-line / 66-builtin profile still timed
 out in
 `CabolBlaster.Prepared` after 300 seconds. A focused rerun against the
-current 36,204-byte / 457-line / 65-builtin profile still timed out in
-`CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
-established for CTF-06.
+then-current 36,204-byte / 457-line / 65-builtin profile still timed
+out in `CabolBlaster.Prepared` after 300 seconds. A focused rerun
+against the current 35,329-byte / 445-line / 62-builtin profile still
+timed out in `CabolBlaster.Prepared` after 300 seconds. Strict `Valid`
+is not yet established for CTF-06.
 Discarded single-destination `COMPUTE` temporaries now fuse into
 immediate reject guards, including the CTF-06 minimum-tip guard. The
 current open item remains Blaster preparation/proof scale, so CTF-06 is

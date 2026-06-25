@@ -1147,6 +1147,42 @@ let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
       (bind_primop PUnListData [TVar inputs_d] inputs_l
         (scan inputs_l limit)))
 
+let input_zero_at_script_exact_one_guard_with_fields ctx ~hash_data_term
+    ~fields_var ~success_term ~failure_term =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d = fresh_var "cti_exact1_ins_d" in
+  let inputs_l = fresh_var "cti_exact1_ins_l" in
+  let hash_var = fresh_var "cti_exact1_hash_b" in
+  let script_cred = fresh_var "cti_exact1_script_cred" in
+  let head_in = fresh_var "cti_exact1_head" in
+  let in_flds = fresh_var "cti_exact1_iflds" in
+  let txout_d = fresh_var "cti_exact1_txout" in
+  let addr_d = fresh_var "cti_exact1_addr" in
+  let addr_flds = fresh_var "cti_exact1_aflds" in
+  let cred_d = fresh_var "cti_exact1_cred" in
+  let is_empty = fresh_var "cti_exact1_empty" in
+  let cred_eq = fresh_var "cti_exact1_credeq" in
+  let k_empty = fresh_cont "cti_exact1_empk" in
+
+  let check_head =
+    bind_primop PHeadList [TVar inputs_l] head_in
+      (unpack_constr_fields head_in in_flds
+        (access_field_at in_flds 1 txout_d
+          (unpack_constr_fields txout_d fields_var
+            (access_field_at fields_var
+               Cabol_common.Plutus_v3.TxOut.address addr_d
+              (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                  (script_credential_equals cred_d script_cred cred_eq
+                    (TIf (TVar cred_eq, success_term, failure_term)))))))))
+  in
+  with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
+    (with_txinfo_list_field ctx txinfo_var
+      Cabol_common.Plutus_v3.TxInfo.inputs inputs_d inputs_l
+      (TLetCont (k_empty, [is_empty],
+        TIf (TVar is_empty, failure_term, check_head),
+        TPrimApp (PNullList, [TVar inputs_l], k_empty))))
+
 let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
     ~expected limit =
   if expected = limit then

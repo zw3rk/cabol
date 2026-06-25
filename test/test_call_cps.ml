@@ -4672,6 +4672,187 @@ END CONTRACT test-output-count-proves-continuing-script-only.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_exact_input_count_guard_caches_following_value_fields_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-input-count-caches-following-value.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad spend"
+        END-IF.
+        CALL "value-of-input-asset"
+             USING 0 "" ""
+             RETURNING WS-LOVELACE.
+        ACCEPT.
+
+END CONTRACT test-input-count-caches-following-value.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_input_count_caches_following_value.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"exact input guard should keep the empty-list rejection check"
+        1
+        (count_letcont_param_prefix "cti_exact1_empty" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"exact input guard should bind one reusable TxOut field cache"
+        1
+        (count_letcont_param_prefix "via_cached_toflds" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"following input value lookup should not re-decode resolved fields"
+        0
+        (count_letcont_param_prefix "via_out_fields" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_exact_input_count_guard_skips_unused_field_cache_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-input-count-skips-unused-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad spend"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-input-count-skips-unused-cache.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_input_count_skips_unused_cache.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"script-only input count guard should not bind an unused field cache"
+        0
+        (count_letcont_param_prefix "via_cached_toflds" cps.body
+         + count_let_binding_prefix "via_cached_toflds" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_input_count_guard_keeps_multislot_value_decode_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-input-count-multislot-keeps-value-decode.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad spend"
+        END-IF.
+        CALL "value-of-input-asset"
+             USING 0 "" ""
+             RETURNING WS-LOVELACE.
+        ACCEPT.
+
+END CONTRACT test-input-count-multislot-keeps-value-decode.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_input_count_multislot_keeps_value_decode.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"multi-slot count guard should not bind exact-one field cache"
+        0
+        (count_letcont_param_prefix "via_cached_toflds" cps.body
+         + count_let_binding_prefix "via_cached_toflds" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"multi-slot following input value lookup should decode fields itself"
+        1
+        (count_letcont_param_prefix "via_out_fields" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_indexed_asset_value_caches_are_per_index_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -6657,6 +6838,12 @@ let suite =
       test_output_count_guard_does_not_prove_mutable_hash_assert_cps;
     "test_exact_output_count_guard_keeps_continuing_datum_assertion_cps" >::
       test_exact_output_count_guard_keeps_continuing_datum_assertion_cps;
+    "test_exact_input_count_guard_caches_following_value_fields_cps" >::
+      test_exact_input_count_guard_caches_following_value_fields_cps;
+    "test_exact_input_count_guard_skips_unused_field_cache_cps" >::
+      test_exact_input_count_guard_skips_unused_field_cache_cps;
+    "test_input_count_guard_keeps_multislot_value_decode_cps" >::
+      test_input_count_guard_keeps_multislot_value_decode_cps;
     "test_indexed_asset_value_caches_are_per_index_cps" >::
       test_indexed_asset_value_caches_are_per_index_cps;
     "test_indexed_input_output_lovelace_values_use_direct_lovelace_cps" >::

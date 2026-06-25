@@ -2907,12 +2907,16 @@ dependencies.
   refinement binds the output 0 TxOut field list decoded by that
   exact-count guard in the guard success branch, so later indexed
   output value/datum clauses reuse it without moving partial list access
-  ahead of the guard's `nullList`.
+  ahead of the guard's `nullList`. A matching input-side refinement
+  binds the `inputs[0].resolved` TxOut field list decoded by an exact
+  `count-tx-inputs-at-script == 1` guard in the guard success branch,
+  so later indexed input value clauses reuse it without moving partial
+  list access ahead of the guard's `nullList`.
   Regenerating
   `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 36,204 UPLC text bytes, 457 manifest lines, and 65
+  with 35,329 UPLC text bytes, 445 manifest lines, and 62
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -2935,9 +2939,11 @@ dependencies.
   timed out in `CabolBlaster.Prepared` after 300 seconds. A focused Nix
   rerun against the then-current 36,910-byte / 466-line / 66-builtin
   profile still timed out in `CabolBlaster.Prepared` after 300 seconds. A
-  focused Nix rerun against the current 36,204-byte / 457-line /
+  focused Nix rerun against the then-current 36,204-byte / 457-line /
   65-builtin profile still timed out in `CabolBlaster.Prepared` after
-  300 seconds. Strict `Valid` is not yet
+  300 seconds. A focused Nix rerun against the current 35,329-byte /
+  445-line / 62-builtin profile still timed out in
+  `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
   established for CTF-06, so its remaining blocker is still Blaster
   preparation scale,
   not missing source syntax, missing value-map lowering, cold
