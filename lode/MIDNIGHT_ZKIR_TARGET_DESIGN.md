@@ -126,6 +126,20 @@ DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
 05 SECRET-KEY OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
 ```
 
+The compiler must not treat those invalid-profile forms as a lenient
+normalization problem. The correct response is a targeted diagnostic,
+with a fix-it when the intended v1 source is obvious:
+
+| Source form | Compiler response | Forbidden recovery |
+| --- | --- | --- |
+| `CALL "PERSISTENT-HASH" ... RETURNING target` | `MIDNIGHT-INTRINSIC-001`; suggest `MOVE FUNCTION PERSISTENT-HASH(...) TO target` | lowering it as a host callback or silently rewriting the AST |
+| `CALL "GET-LOCAL-WITNESS" USING target` | `MIDNIGHT-WITNESS-002`; suggest explicit `RETURNING target` | treating the `USING` argument as an implicit by-reference output |
+| `OCTET-ECTOR LENGTH N` | spelling diagnostic that suggests `OCTET-VECTOR LENGTH N` | accepting the misspelling as a compatibility alias |
+| `OCTET-VECTOR LENGTH N` | canonicalize to `PIC X(N) USAGE IS OCTET-VECTOR` | canonicalizing to `PIC 9(78)` or any scalar-field storage |
+| `OCTET-VECTOR LENGTH N USAGE IS ZK-FIELD-ELEMENT` | Midnight type diagnostic because byte transport and scalar arithmetic are mixed | choosing either side of the conflict implicitly |
+| `DISCLOSE target FROM source` | parser/target diagnostic; suggest `MOVE source TO target WITH DISCLOSURE` or `DISCLOSE source TO target` | swapping operands and continuing |
+| overwide boundary value | local `MIDNIGHT-SIZE-001` in `input-adapter` or `proof-setup` | truncating to fit, reporting `REJECT-TRANSACTION`, or submitting an on-chain verifier failure |
+
 Failure-phase vocabulary is also normative:
 
 | Phase | Meaning | Example |

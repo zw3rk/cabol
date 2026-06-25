@@ -127,7 +127,16 @@ Initial regression properties should name these decisions directly:
 | `prop_midnight_hash_is_intrinsic_expression` | positive generated sources print `FUNCTION PERSISTENT-HASH(...)`; invalid-profile `CALL "PERSISTENT-HASH" ... RETURNING ...` sources keep that spelling through shrinking and expect the intrinsic diagnostic |
 | `prop_midnight_octet_vector_stays_byte_domain` | `OCTET-VECTOR LENGTH N` replays as byte-vector storage, desugars to `PIC X(N) USAGE IS OCTET-VECTOR`, and never shrinks or pretty-prints as `PIC 9(78) USAGE IS COMPUTATIONAL-X` |
 | `prop_midnight_disclosure_direction_is_not_repaired` | `MOVE source TO target WITH DISCLOSURE` and `DISCLOSE source TO target` normalize to the same disclosure move, while `DISCLOSE target FROM source` stays an invalid-profile fixture instead of being operand-swapped |
-| `prop_midnight_overwide_inputs_are_input_errors` | a scenario value wider than its declared boundary field shrinks only to the shortest still-overwide value and expects `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`, never `EXPECT REJECTS` |
+| `prop_midnight_overwide_boundary_values_are_local_errors` | an entry argument or ledger snapshot wider than its declared boundary field expects `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`; an overwide witness return expects the same code with `PHASE "proof-setup"`; both shrink only to the shortest still-overwide value and never to `EXPECT REJECTS` |
+
+These properties are regression locks for the source-language decisions,
+not merely examples for a pretty-printer. A minimized positive-profile
+case must still be valid v1 CABOL. A minimized invalid-profile case must
+still contain the construct whose diagnostic is under test: the old hash
+`CALL`, the reversed disclosure form, the byte/scalar mixed
+declaration, or the overwide boundary payload. Shrinking that "fixes" the
+source or truncates the payload has found a bug in the property
+framework, not a smaller counterexample.
 
 Generated cases have two explicit rendering modes. The positive renderer
 emits v1 CABOL source, normalizing the discussion sketch to
