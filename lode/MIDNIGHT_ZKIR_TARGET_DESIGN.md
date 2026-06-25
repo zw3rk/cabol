@@ -2759,6 +2759,11 @@ Backend tests:
   pure circuits after Compact unrolling, preserving local assignment,
   typed `binary-op`, and return opcodes without falling back to opaque
   Compact text;
+- source-level `GOBACK RETURNING OCCURS(runtime-index)` over
+  materialized local `OCCURS` tables reaches the experimental direct
+  raw-artifact handoff for pure circuits, preserving the public range
+  guard as a branch plus `OCCURS-INDEX-RANGE` rejection and the selected
+  value as a finite `conditional` expression feeding the direct return;
 - source-level fixed-byte `INSPECT ... TALLYING` over public linkage
   bytes reaches the experimental direct raw-artifact handoff for pure
   circuits, preserving bounded `slice`, `conditional`, and `binary-op`

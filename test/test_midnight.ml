@@ -4865,6 +4865,85 @@ END CONTRACT SOURCE-PERFORM-UNTIL-DIRECT-HANDOFF.
   assert_contains "source PERFORM UNTIL raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact
 
+let test_midnight_source_dynamic_occurs_return_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-DYNAMIC-OCCURS-RETURN-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    GOBACK RETURNING NUMS(INPUT-IDX).
+
+END CONTRACT SOURCE-DYNAMIC-OCCURS-RETURN-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_dynamic_occurs_return_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source dynamic OCCURS return circuit type"
+    "export pure circuit run(input_idx: Uint<64>): Uint<64>" compact;
+  assert_contains "source dynamic OCCURS return has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "source dynamic OCCURS return has guard rejection"
+    {|assert(false, "OCCURS-INDEX-RANGE: OCCURS index for NUMS must be between 1 and 3");|}
+    compact;
+  assert_contains "source dynamic OCCURS return uses finite conditional"
+    "return (input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13));" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source dynamic OCCURS return records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source dynamic OCCURS return records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source dynamic OCCURS return records branch guard"
+    {|"op": "if"|} direct_plan;
+  assert_contains "source dynamic OCCURS return records rejection"
+    {|"op": "reject"|} direct_plan;
+  assert_contains "source dynamic OCCURS return preserves rejection code"
+    {|"code": "OCCURS-INDEX-RANGE"|} direct_plan;
+  assert_contains "source dynamic OCCURS return records conditional expression"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "source dynamic OCCURS return records return"
+    {|"op": "return"|} direct_plan;
+  assert_not_contains "source dynamic OCCURS return has no fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source dynamic OCCURS return has no branch blocker"
+    "unsupported-if-condition-type" direct_plan;
+  assert_not_contains "source dynamic OCCURS return has no return blocker"
+    "unsupported-return-value-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source dynamic OCCURS return raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source dynamic OCCURS return raw artifact keeps branch opcode"
+    "encode.branch" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS return raw artifact keeps reject opcode"
+    "encode.reject" direct_raw_artifact;
+  assert_contains
+    "source dynamic OCCURS return raw artifact keeps conditional opcode"
+    "encode.expr.conditional" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS return raw artifact keeps return opcode"
+    "encode.return" direct_raw_artifact
+
 let test_midnight_source_crypto_function_rejects_bad_arity _ =
   let source =
     {|
@@ -20616,6 +20695,8 @@ let suite =
          >:: test_midnight_source_perform_varying_static_lowers_to_direct_handoff;
          "source static perform until lowers to direct handoff"
          >:: test_midnight_source_perform_until_static_lowers_to_direct_handoff;
+         "source dynamic occurs return lowers to direct handoff"
+         >:: test_midnight_source_dynamic_occurs_return_lowers_to_direct_handoff;
          "source crypto function rejects bad arity"
          >:: test_midnight_source_crypto_function_rejects_bad_arity;
          "source crypto function rejects non-bytes argument"

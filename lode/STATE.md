@@ -1102,6 +1102,11 @@ over public/local integer state now reach the same handoff path for pure
 circuits after Compact unrolling: the direct plan sees ordinary local
 assignment rows, typed `binary-op` additions, and the final `return`,
 with no opaque Compact expression fallback.
+Source-level `GOBACK RETURNING OCCURS(runtime-index)` over materialized
+local `OCCURS` tables now reaches the same handoff path for pure
+circuits: the public range check is preserved as a branch plus
+`OCCURS-INDEX-RANGE` rejection, and the selected value is preserved as a
+finite `conditional` expression feeding the direct `return`.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has
