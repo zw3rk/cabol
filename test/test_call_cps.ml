@@ -2165,6 +2165,296 @@ END CONTRACT test-bounded-input-script-two-count-guard-reuse.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_bounded_input_count_output_count_value_guards_fuse_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-input-count-output-count-value-guards.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT FIRST-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+    SELECT SECOND-SCRIPT ASSIGN TO
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-FIRST-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-SECOND-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-FIRST-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING FIRST-SCRIPT
+             RETURNING WS-FIRST-INPUTS.
+        IF WS-FIRST-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad first script input count"
+        END-IF.
+        CALL "count-tx-inputs-at-script"
+             USING SECOND-SCRIPT
+             RETURNING WS-SECOND-INPUTS.
+        IF WS-SECOND-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad second script input count"
+        END-IF.
+        CALL "count-tx-outputs-at-script"
+             USING FIRST-SCRIPT
+             RETURNING WS-FIRST-OUTPUTS.
+        IF WS-FIRST-OUTPUTS IS NOT EQUAL TO 0
+           REJECT BECAUSE "bad first script output count"
+        END-IF.
+        CALL "sum-input-value-at-script"
+             USING FIRST-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        IF WS-INPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad input token total"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-input-count-output-count-value-guards.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_input_count_output_count_value_guards.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count/count/output/value fusion should avoid fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count/count/value fusion should avoid standalone two-count scan"
+        0
+        (count_letcont_param_prefix
+           "cti_two_one_first_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count/count/value fusion should avoid standalone input value scan"
+        0
+        (count_letcont_param_prefix "siv_bound_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count/count/value fusion should build first ScriptCredential once"
+        1
+        (count_letcont_param_prefix
+           "cti_two_value_first_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count/count/value fusion should build second ScriptCredential once"
+        1
+        (count_letcont_param_prefix
+           "cti_two_value_second_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"intervening output guard should remain a bounded zero-count check"
+        1
+        (count_letcont_param_prefix "cto_eq_script_cred" cps.body);
+      assert_bool
+        "fused input counts and value should compare script and asset keys"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "fused input counts and value should preserve ordered reject branches"
+        (count_primop Cps_ast.PEq cps.body >= 4)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_input_count_output_value_fusion_requires_same_value_hash _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-input-count-output-value-different-hash.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT FIRST-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+    SELECT SECOND-SCRIPT ASSIGN TO
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+    SELECT THIRD-SCRIPT ASSIGN TO
+        SCRIPT-HASH "efefefefefefefefefefefefefefefefefefefefefefefefefef".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-FIRST-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-SECOND-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-FIRST-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING FIRST-SCRIPT
+             RETURNING WS-FIRST-INPUTS.
+        IF WS-FIRST-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad first script input count"
+        END-IF.
+        CALL "count-tx-inputs-at-script"
+             USING SECOND-SCRIPT
+             RETURNING WS-SECOND-INPUTS.
+        IF WS-SECOND-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad second script input count"
+        END-IF.
+        CALL "count-tx-outputs-at-script"
+             USING FIRST-SCRIPT
+             RETURNING WS-FIRST-OUTPUTS.
+        IF WS-FIRST-OUTPUTS IS NOT EQUAL TO 0
+           REJECT BECAUSE "bad first script output count"
+        END-IF.
+        CALL "sum-input-value-at-script"
+             USING THIRD-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        IF WS-INPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad input token total"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-input-count-output-value-different-hash.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_input_count_output_value_different_hash.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"broader count/value fusion should require a counted value hash"
+        0
+        (count_letcont_param_prefix
+           "cti_two_value_first_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fallback should still fuse the adjacent two input counts"
+        1
+        (count_letcont_param_prefix
+           "cti_two_one_first_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"different value hash should keep the standalone input value scan"
+        1
+        (count_letcont_param_prefix "siv_bound_script_cred" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_input_count_output_value_fusion_keeps_reused_result_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-input-count-output-value-reuse.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT FIRST-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+    SELECT SECOND-SCRIPT ASSIGN TO
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-FIRST-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-SECOND-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-FIRST-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING FIRST-SCRIPT
+             RETURNING WS-FIRST-INPUTS.
+        IF WS-FIRST-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad first script input count"
+        END-IF.
+        CALL "count-tx-inputs-at-script"
+             USING SECOND-SCRIPT
+             RETURNING WS-SECOND-INPUTS.
+        IF WS-SECOND-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad second script input count"
+        END-IF.
+        CALL "count-tx-outputs-at-script"
+             USING FIRST-SCRIPT
+             RETURNING WS-FIRST-OUTPUTS.
+        IF WS-FIRST-OUTPUTS IS NOT EQUAL TO 0
+           REJECT BECAUSE "bad first script output count"
+        END-IF.
+        CALL "sum-input-value-at-script"
+             USING FIRST-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        IF WS-INPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad input token total"
+        END-IF.
+        DISPLAY WS-FIRST-INPUTS.
+        ACCEPT.
+
+END CONTRACT test-bounded-input-count-output-value-reuse.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_input_count_output_value_reuse.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count/value fusion should not fire when a count result is reused"
+        0
+        (count_letcont_param_prefix
+           "cti_two_value_first_script_cred" cps.body);
+      assert_bool
+        "reused input count should keep materialized count arithmetic"
+        (count_primop Cps_ast.PAdd cps.body > 0)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_bounded_script_count_then_value_guard_fuses_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -5693,6 +5983,12 @@ let suite =
       test_bounded_input_script_two_count_guards_fuse_cps;
     "test_bounded_input_script_two_count_guard_keeps_reused_result_cps" >::
       test_bounded_input_script_two_count_guard_keeps_reused_result_cps;
+    "test_bounded_input_count_output_count_value_guards_fuse_cps" >::
+      test_bounded_input_count_output_count_value_guards_fuse_cps;
+    "test_bounded_input_count_output_value_fusion_requires_same_value_hash" >::
+      test_bounded_input_count_output_value_fusion_requires_same_value_hash;
+    "test_bounded_input_count_output_value_fusion_keeps_reused_result_cps" >::
+      test_bounded_input_count_output_value_fusion_keeps_reused_result_cps;
     "test_bounded_script_count_then_value_guard_fuses_cps" >::
       test_bounded_script_count_then_value_guard_fuses_cps;
     "test_bounded_script_count_then_value_guard_requires_value_bounds" >::

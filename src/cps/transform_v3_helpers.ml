@@ -1323,6 +1323,169 @@ let bounded_two_inputs_at_script_count_one_status_lookup ctx
                             (PNullList, [ TVar inputs_l ], k_first_empty) ))))
         )))
 
+(** Combined status for a common CTF-shaped bounded input guard
+    sequence:
+
+    {[
+      count-tx-inputs-at-script(first_hash) == 1
+      count-tx-inputs-at-script(second_hash) == 1
+      sum-input-value-at-script(value_hash, policy, name) == expected
+    ]}
+
+    The caller may still place other guards between the count rejects and
+    the value reject. Return 0 when all three checks pass, 1 for the first
+    count failure, 2 for the second count failure, and 3 for the value
+    failure after both count checks pass. *)
+let bounded_two_inputs_at_script_count_one_value_status_lookup ctx
+    ~first_hash_data_term ~second_hash_data_term ~value_for_first
+    ~policy_data_term ~name_data_term ~expected =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let value_bounds = input_value_map_bounds ctx.linkage_records in
+  let inputs_d = fresh_var "cti_two_value_ins_d" in
+  let inputs_l = fresh_var "cti_two_value_ins_l" in
+  let first_hash_var = fresh_var "cti_two_value_first_hash_b" in
+  let second_hash_var = fresh_var "cti_two_value_second_hash_b" in
+  let first_script_cred = fresh_var "cti_two_value_first_script_cred" in
+  let second_script_cred = fresh_var "cti_two_value_second_script_cred" in
+  let policy_var = fresh_var "cti_two_value_policy_b" in
+  let name_var = fresh_var "cti_two_value_name_b" in
+  let expected_var = fresh_var "cti_two_value_expected" in
+  let first_empty = fresh_var "cti_two_value_first_empty" in
+  let tail_l = fresh_var "cti_two_value_tail" in
+  let second_empty = fresh_var "cti_two_value_second_empty" in
+
+  let k_first_empty = fresh_cont "cti_two_value_first_empk" in
+  let k_tail = fresh_cont "cti_two_value_tailk" in
+  let k_second_empty = fresh_cont "cti_two_value_second_empk" in
+
+  let success = mk_value (VInt 0) in
+  let first_failure = mk_value (VInt 1) in
+  let second_failure = mk_value (VInt 2) in
+  let value_failure = mk_value (VInt 3) in
+
+  let exact_one first_match second_match =
+    TIf (first_match,
+      TIf (second_match, mk_value (VBool false), mk_value (VBool true)),
+      second_match)
+  in
+  let finish first_ok second_ok total_term =
+    let amount_ok = fresh_var "cti_two_value_amount_ok" in
+    let k_amount = fresh_cont "cti_two_value_amountk" in
+    TIf (first_ok,
+      TIf (second_ok,
+        TLetCont (k_amount, [amount_ok],
+          TIf (TVar amount_ok, success, value_failure),
+          TPrimApp (PEq, [total_term; TVar expected_var], k_amount)),
+        second_failure),
+      first_failure)
+  in
+  let finish_single first_match second_match amount =
+    finish first_match second_match amount
+  in
+  let finish_pair first_a second_a amount_a first_b second_b amount_b =
+    let target_a = if value_for_first then first_a else second_a in
+    let total = TIf (target_a, amount_a, amount_b) in
+    finish
+      (exact_one first_a first_b)
+      (exact_one second_a second_b)
+      total
+  in
+  let inspect_head current_list continue =
+    let head_in = fresh_var "cti_two_value_head" in
+    let in_flds = fresh_var "cti_two_value_iflds" in
+    let txout_d = fresh_var "cti_two_value_txout" in
+    let to_flds = fresh_var "cti_two_value_toflds" in
+    let addr_d = fresh_var "cti_two_value_addr" in
+    let addr_flds = fresh_var "cti_two_value_aflds" in
+    let cred_d = fresh_var "cti_two_value_cred" in
+    let value_d = fresh_var "cti_two_value_val" in
+    let outer_pairs = fresh_var "cti_two_value_outer" in
+    let amount = fresh_var "cti_two_value_amt" in
+    let first_eq = fresh_var "cti_two_value_first_eq" in
+    let second_eq = fresh_var "cti_two_value_second_eq" in
+
+    let read_amount =
+      access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
+        (bind_primop PUnMapData [TVar value_d] outer_pairs
+          (TLet (amount,
+            (match value_bounds with
+             | Some (policy_limit, token_limit) ->
+                 bounded_value_of_asset_lookup
+                   ~policy_data_term:(TVar policy_var)
+                   ~name_data_term:(TVar name_var)
+                   ~policy_limit ~token_limit
+                   (TVar outer_pairs)
+             | None ->
+                 value_of_asset_lookup
+                   ~policy_data_term:(TVar policy_var)
+                   ~name_data_term:(TVar name_var)
+                   (TVar outer_pairs)),
+            TVar amount)))
+    in
+    bind_primop PHeadList [TVar current_list] head_in
+      (unpack_constr_fields head_in in_flds
+        (access_field_at in_flds 1 txout_d
+          (unpack_constr_fields txout_d to_flds
+            (access_field_at to_flds 0 addr_d
+              (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                  (script_credential_equals cred_d first_script_cred first_eq
+                    (script_credential_equals cred_d second_script_cred
+                       second_eq
+	                      (continue
+	                         (TVar first_eq)
+	                         (TVar second_eq)
+	                         read_amount)))))))))
+  in
+  let inspect_second first_a second_a amount_a =
+    TLetCont (k_second_empty, [second_empty],
+      TIf (TVar second_empty,
+        finish_single first_a second_a amount_a,
+        inspect_head tail_l (fun first_b second_b amount_b ->
+          finish_pair first_a second_a amount_a first_b second_b amount_b)),
+      TPrimApp (PNullList, [TVar tail_l], k_second_empty))
+  in
+  let inspect_first =
+    inspect_head inputs_l (fun first_a second_a amount_a ->
+      TLetCont (k_tail, [tail_l],
+        inspect_second first_a second_a amount_a,
+        TPrimApp (PTailList, [TVar inputs_l], k_tail)))
+  in
+  TLet
+    ( first_hash_var,
+      first_hash_data_term,
+      TLet
+        ( second_hash_var,
+          second_hash_data_term,
+          TLet
+            ( policy_var,
+              policy_data_term,
+              TLet
+                ( name_var,
+                  name_data_term,
+	                  TLet
+	                    ( expected_var,
+	                      mk_value (VInt expected),
+	                      construct_script_credential first_hash_var
+	                        first_script_cred
+	                        (construct_script_credential second_hash_var
+	                           second_script_cred
+	                           (extract_txinfo_field_cached ctx txinfo_var
+	                              Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+	                              (bind_primop PUnListData
+	                                 [ TVar inputs_d ] inputs_l
+	                                 (TLetCont
+	                                    ( k_first_empty,
+	                                      [ first_empty ],
+	                                      TIf
+	                                        ( TVar first_empty,
+	                                          first_failure,
+	                                          inspect_first ),
+	                                      TPrimApp
+	                                        ( PNullList,
+	                                          [ TVar inputs_l ],
+	                                          k_first_empty ) )))) ) )))))
+
 (** {2 count-tx-inputs-at-script lookup}
 
     Folds over [txInfo.inputs] counting entries whose

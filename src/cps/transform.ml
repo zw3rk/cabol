@@ -1305,6 +1305,165 @@ let try_input_script_two_count_one_guard_fusion ctx
       | _ -> None)
   | _ -> None
 
+let try_input_script_two_count_output_value_guard_fusion ctx
+    first_stmt first_if_stmt second_stmt second_if_stmt output_stmt
+    output_if_stmt value_stmt value_if_stmt rest_after rest_thunk =
+  match first_stmt.node, second_stmt.node, output_stmt.node, value_stmt.node with
+  | CallStmt first_call, CallStmt second_call, CallStmt output_call,
+    CallStmt value_call -> (
+      match
+        ( literal_call_name first_call,
+          literal_call_name second_call,
+          literal_call_name output_call,
+          literal_call_name value_call,
+          first_call.returning,
+          second_call.returning,
+          output_call.returning,
+          value_call.returning,
+          first_call.using_params,
+          second_call.using_params,
+          output_call.using_params,
+          value_call.using_params,
+          reject_if_payload first_if_stmt,
+          reject_if_payload second_if_stmt,
+          reject_if_payload output_if_stmt,
+          reject_if_payload value_if_stmt )
+      with
+      | ( Some "count-tx-inputs-at-script",
+          Some "count-tx-inputs-at-script",
+          Some "count-tx-outputs-at-script",
+          Some "sum-input-value-at-script",
+          Some first_result,
+          Some second_result,
+          Some output_result,
+          Some value_result,
+          [first_hash_op],
+          [second_hash_op],
+          [output_hash_op],
+          [value_hash_op; policy_op; name_op],
+          Some (first_condition, first_reason),
+          Some (second_condition, second_reason),
+          Some (output_condition, output_reason),
+          Some (value_condition, value_reason) ) ->
+          let value_for_first =
+            if operand_equal value_hash_op first_hash_op then
+              Some true
+            else if operand_equal value_hash_op second_hash_op then
+              Some false
+            else
+              None
+          in
+          let first_rest =
+            second_stmt :: second_if_stmt :: output_stmt :: output_if_stmt ::
+            value_stmt :: value_if_stmt :: rest_after
+          in
+          let second_rest =
+            output_stmt :: output_if_stmt :: value_stmt :: value_if_stmt ::
+            rest_after
+          in
+          let output_rest = value_stmt :: value_if_stmt :: rest_after in
+          if Option.is_none value_for_first
+             || is_empty_literal_operand policy_op
+             || is_empty_literal_operand name_op
+             || Option.is_none
+                  (Transform_v3_helpers.input_value_map_bounds
+                     ctx.linkage_records)
+             || stmts_mention first_result first_rest
+             || stmts_mention second_result second_rest
+             || stmts_mention output_result output_rest
+             || stmts_mention value_result rest_after
+          then None
+          else (
+            match
+              ( exact_count_reject_value first_result first_condition,
+                exact_count_reject_value second_result second_condition,
+                exact_count_reject_value output_result output_condition,
+                exact_count_reject_value value_result value_condition,
+                Transform_v3_helpers.txinfo_occurs_bound
+                  ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.inputs,
+                Transform_v3_helpers.txinfo_occurs_bound
+                  ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.outputs )
+            with
+            | Some 1, Some 1, Some 0, Some expected, Some 2,
+              Some output_limit
+                when expected >= 0 && output_limit >= 0 ->
+                let value_for_first =
+                  match value_for_first with Some v -> v | None -> false
+                in
+                let status =
+                  Utils.with_stmt_loc first_stmt.loc (fun () ->
+                    let first_hash_data_term =
+                      Transform_expr.lift_operand_to_data ctx first_hash_op
+                    in
+                    let second_hash_data_term =
+                      Transform_expr.lift_operand_to_data ctx second_hash_op
+                    in
+                    let policy_data_term =
+                      Transform_expr.lift_operand_to_data ctx policy_op
+                    in
+                    let name_data_term =
+                      Transform_expr.lift_operand_to_data ctx name_op
+                    in
+                    Transform_v3_helpers
+                      .bounded_two_inputs_at_script_count_one_value_status_lookup
+                      ctx ~first_hash_data_term ~second_hash_data_term
+                      ~value_for_first ~policy_data_term ~name_data_term
+                      ~expected)
+                in
+                let output_check =
+                  Utils.with_stmt_loc output_stmt.loc (fun () ->
+                    let output_hash_data_term =
+                      Transform_expr.lift_operand_to_data ctx output_hash_op
+                    in
+                    Transform_v3_helpers
+                      .bounded_outputs_at_script_count_equals_lookup
+                      ctx ~hash_data_term:output_hash_data_term
+                      ~expected:0 output_limit)
+                in
+                let status_var = fresh_var "cti_two_value_status" in
+                let is_first_failure =
+                  fresh_var "cti_two_value_first_failure"
+                in
+                let is_second_failure =
+                  fresh_var "cti_two_value_second_failure"
+                in
+                let is_value_failure =
+                  fresh_var "cti_two_value_value_failure"
+                in
+                let k_first = fresh_cont "cti_two_value_first" in
+                let k_second = fresh_cont "cti_two_value_second" in
+                let k_value = fresh_cont "cti_two_value_value" in
+                let rest_term = rest_thunk () in
+                let after_input_counts =
+                  TIf (output_check,
+                    TLetCont (k_value, [is_value_failure],
+                      TIf (TVar is_value_failure,
+                        TError (reject_message value_reason),
+                        rest_term),
+                      TPrimApp (PEq,
+                        [TVar status_var; mk_value (VInt 3)],
+                        k_value)),
+                    TError (reject_message output_reason))
+                in
+                Some
+                  (TLet (status_var, status,
+                    TLetCont (k_first, [is_first_failure],
+                      TIf (TVar is_first_failure,
+                        TError (reject_message first_reason),
+                        TLetCont (k_second, [is_second_failure],
+                          TIf (TVar is_second_failure,
+                            TError (reject_message second_reason),
+                            after_input_counts),
+                          TPrimApp (PEq,
+                            [TVar status_var; mk_value (VInt 2)],
+                            k_second))),
+                      TPrimApp (PEq,
+                        [TVar status_var; mk_value (VInt 1)],
+                        k_first))))
+            | _ -> None)
+      | _ -> None)
+  | _ -> None
+
 (* {1 Loop accumulator helpers and PERFORM transforms}
 
    Moved to {!Transform_perform}. The functions there take a
@@ -2917,6 +3076,20 @@ and transform_stmts ctx stmts =
     | [ s ] -> transform_stmt ctx s
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
+          let fused_two_count_output_value_guard =
+            match rest with
+            | first_if_stmt :: second_stmt :: second_if_stmt ::
+              output_stmt :: output_if_stmt :: value_stmt ::
+              value_if_stmt :: after_value ->
+                try_input_script_two_count_output_value_guard_fusion ctx
+                  s first_if_stmt second_stmt second_if_stmt output_stmt
+                  output_if_stmt value_stmt value_if_stmt after_value
+                  (fun () -> go ctx after_value)
+            | _ -> None
+          in
+          match fused_two_count_output_value_guard with
+          | Some term -> term
+          | None -> (
           let fused_two_count_guard =
             match rest with
             | first_if_stmt :: second_stmt :: second_if_stmt :: after_second ->
@@ -3013,7 +3186,7 @@ and transform_stmts ctx stmts =
                   if Utils.has_terminal_unit s_term then
                     Utils.replace_terminal_unit s_term rest_term
                   else
-                    TLet (Utils.fresh_var "ignore", s_term, rest_term))))))
+                    TLet (Utils.fresh_var "ignore", s_term, rest_term)))))))
         in
         let with_leaf_cache ctx =
           let linkage_leaf_candidates =

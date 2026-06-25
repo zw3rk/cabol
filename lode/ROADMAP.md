@@ -2957,24 +2957,30 @@ dependencies.
   vs second count reject reason while avoiding a second input-list pass.
   The one-slot bounded `sum-output-value-at-address` asset path also
   returns the matched amount directly instead of materializing an
-  accumulator add. Regenerating
+  accumulator add. Another 2026-06-25 follow-up fuses that two-input
+  count status scan with the later validation-token
+  `sum-input-value-at-script` guard when the value hash is one of the
+  counted scripts. The intervening zero-output guard still runs before
+  the value reject, preserving source reject ordering while avoiding the
+  standalone input value scan. Regenerating
   `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 41,229 UPLC text bytes, 520 manifest
-  lines, and 74 manifest-counted builtins after the UPLC optimizer
+  recursiveListWalker=False` with 41,205 UPLC text bytes, 520 manifest
+  lines, and 66 manifest-counted builtins after the UPLC optimizer
   stopped duplicating multi-use partial decoder bindings. The focused
   Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-07. A focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
-  `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
+  `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the earlier
   50,056-byte / 632-line / 106-builtin nonrecursive profile. A
-  2026-06-25 rerun against the current 41,229-byte / 520-line /
+  2026-06-25 rerun against the previous 41,229-byte / 520-line /
   74-builtin profile still timed out in `CabolBlaster.Prepared` after
-  300 seconds. Strict `Valid` is not yet established for the current
-  smaller profile. Treat
-  the open item as proof-preparation scale for this validator shape,
-  not a missing source predicate or recursive runtime lowering.
+  300 seconds. A Prepared rerun against the current 41,205-byte /
+  520-line / 66-builtin profile remains open. Strict `Valid` is not yet
+  established for the current smaller profile. Treat the open item as
+  proof-preparation scale for this validator shape, not a missing source
+  predicate or recursive runtime lowering.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
