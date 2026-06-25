@@ -242,8 +242,12 @@ following indexed input value clauses reuse it without moving any
 `IF ... IS NOT EQUAL ... REJECT` guards now lower through the direct
 positive equality branch instead of materializing a negated boolean,
 which removes the two CTF-06 theorem witness-mismatch inversions. The
-current profile is 34,369 UPLC bytes, 433 manifest-counted UPLC lines,
-and 62 manifest-counted builtins.
+CTF-06 theorem now carries the input lovelace and input junk quantity
+facts directly as source predicates, using grouped theorem arithmetic
+for `REQUIRED-LOVELACE - 5000000`; the validator no longer emits
+runtime-only theorem witness mismatch guards. The current profile is
+31,930 UPLC bytes, 404 manifest-counted UPLC lines, and 58
+manifest-counted builtins.
 Runtime
 script-hash native-asset sums can use declared input/output `Value` map
 bounds, Blaster script-hash native-asset total predicates lower to
@@ -273,9 +277,11 @@ then-current 36,204-byte / 457-line / 65-builtin profile still timed
 out in `CabolBlaster.Prepared` after 300 seconds. A focused rerun
 against the then-current 35,329-byte / 445-line / 62-builtin profile
 still timed out in `CabolBlaster.Prepared` after 300 seconds. A focused
-rerun against the current 34,369-byte / 433-line / 62-builtin profile
-still timed out in `CabolBlaster.Prepared` after 300 seconds. Strict
-`Valid` is not yet established for CTF-06.
+rerun against the then-current 34,369-byte / 433-line / 62-builtin
+profile still timed out in `CabolBlaster.Prepared` after 300 seconds.
+A focused rerun against the current 31,930-byte / 404-line /
+58-builtin profile still timed out in `CabolBlaster.Prepared` after
+300 seconds. Strict `Valid` is not yet established for CTF-06.
 Discarded single-destination `COMPUTE` temporaries now fuse into
 immediate reject guards, including the CTF-06 minimum-tip guard. The
 current open item remains Blaster preparation/proof scale, so CTF-06 is

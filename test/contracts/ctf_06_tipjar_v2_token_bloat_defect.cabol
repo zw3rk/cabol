@@ -61,6 +61,10 @@
           FOR SPENDING.
           ASSUME VALID LEDGER CONTEXT.
           IF OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT COUNT 1
+             AND INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                CONTAINING ASSET "" ""
+                TOTAL-QUANTITY
+                   (REQUIRED-LOVELACE OF TIP-REDEEMER - 5000000)
              AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
                 WITH DATUM-FIELD 0 EQUAL TO OWNER-PKH OF TIP-DATUM
                 COUNT 1
@@ -71,6 +75,10 @@
                 CONTAINING ASSET "" ""
                 TOTAL-QUANTITY REQUIRED-LOVELACE OF TIP-REDEEMER
              AND OUTPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
+                CONTAINING ASSET JUNK-POLICY-ID OF TIP-REDEEMER
+                                 JUNK-ASSET-NAME OF TIP-REDEEMER
+                TOTAL-QUANTITY JUNK-QUANTITY OF TIP-REDEEMER
+             AND INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT
                 CONTAINING ASSET JUNK-POLICY-ID OF TIP-REDEEMER
                                  JUNK-ASSET-NAME OF TIP-REDEEMER
                 TOTAL-QUANTITY JUNK-QUANTITY OF TIP-REDEEMER
@@ -104,9 +112,6 @@
            IF WS-OUTPUT-LOVELACE < WS-REQUIRED-LOVELACE
               REJECT BECAUSE "minimum tip not added"
            END-IF.
-           IF WS-OUTPUT-LOVELACE IS NOT EQUAL TO REQUIRED-LOVELACE
-              REJECT BECAUSE "theorem value witness mismatch"
-           END-IF.
 
            CALL "value-of-input-asset"
                 USING 0 JUNK-POLICY-ID JUNK-ASSET-NAME
@@ -116,9 +121,6 @@
                 RETURNING WS-OUTPUT-JUNK.
            IF WS-OUTPUT-JUNK < WS-INPUT-JUNK
               REJECT BECAUSE "native token quantity decreased"
-           END-IF.
-           IF WS-OUTPUT-JUNK IS NOT EQUAL TO JUNK-QUANTITY
-              REJECT BECAUSE "theorem token witness mismatch"
            END-IF.
 
            ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH TIPJAR-SCRIPT

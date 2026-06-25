@@ -2917,12 +2917,16 @@ dependencies.
   lowering now handles single-branch `IF ... IS NOT EQUAL ... REJECT`
   by branching on the positive equality check instead of materializing
   a negated boolean, removing the two CTF-06 theorem witness-mismatch
-  inversions.
+  inversions. The CTF-06 theorem now carries the input lovelace and
+  input junk quantity facts directly as source predicates, using
+  grouped theorem arithmetic for `REQUIRED-LOVELACE - 5000000`; the
+  validator no longer emits runtime-only theorem witness mismatch
+  guards.
   Regenerating
   `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 34,369 UPLC text bytes, 433 manifest lines, and 62
+  with 31,930 UPLC text bytes, 404 manifest lines, and 58
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -2950,10 +2954,12 @@ dependencies.
   300 seconds. A focused Nix rerun against the then-current
   35,329-byte / 445-line / 62-builtin profile still timed out in
   `CabolBlaster.Prepared` after 300 seconds. A focused Nix rerun
-  against the current 34,369-byte / 433-line / 62-builtin profile still
-  timed out in `CabolBlaster.Prepared` after 300 seconds. Strict
-  `Valid` is not yet established for CTF-06, so its remaining blocker
-  is still Blaster
+  against the then-current 34,369-byte / 433-line / 62-builtin profile
+  still timed out in `CabolBlaster.Prepared` after 300 seconds. A
+  focused Nix rerun against the current 31,930-byte / 404-line /
+  58-builtin profile still timed out in `CabolBlaster.Prepared` after
+  300 seconds. Strict `Valid` is not yet established for CTF-06, so its
+  remaining blocker is still Blaster
   preparation scale,
   not missing source syntax, missing value-map lowering, cold
   dependency-cache setup, or a recursive UPLC list walker.
