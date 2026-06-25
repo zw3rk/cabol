@@ -4744,6 +4744,66 @@ END CONTRACT SOURCE-LENGTH-OF-HANDOFF.
   assert_contains "source LENGTH OF raw artifact keeps length opcode"
     "encode.expr.length-property" direct_raw_artifact
 
+let test_midnight_source_linkage_occurs_length_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-LINKAGE-OCCURS-LENGTH-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-LENGTH PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS.
+    COMPUTE OUT-LENGTH = LENGTH OF ALLOWED-KEYS.
+    GOBACK RETURNING OUT-LENGTH.
+
+END CONTRACT SOURCE-LINKAGE-OCCURS-LENGTH-HANDOFF.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"source_linkage_occurs_length_handoff.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source linkage OCCURS LENGTH renders vector public argument"
+    "export pure circuit run(allowed_keys: Vector<Bytes<32>>): Uint<64>"
+    compact;
+  assert_contains "source linkage OCCURS LENGTH renders Compact length"
+    "const out_length__1: Uint<64> = allowed_keys.length;" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source linkage OCCURS LENGTH records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source linkage OCCURS LENGTH records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source linkage OCCURS LENGTH records length node"
+    {|"kind": "length-property"|} direct_plan;
+  assert_contains "source linkage OCCURS LENGTH records receiver type"
+    {|"receiverType": "Vector<Bytes<32>>"|} direct_plan;
+  assert_not_contains "source linkage OCCURS LENGTH has no fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source linkage OCCURS LENGTH has no length blocker"
+    "unsupported-length-receiver-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source linkage OCCURS LENGTH raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source linkage OCCURS LENGTH raw artifact keeps length"
+    "encode.expr.length-property" direct_raw_artifact
+
 let test_midnight_source_fixed_byte_index_lowers_to_direct_handoff _ =
   let source =
     {|
@@ -21339,6 +21399,8 @@ let suite =
          >:: test_midnight_source_verify_function_condition_lowers_to_direct_handoff;
          "source length of lowers to direct handoff"
          >:: test_midnight_source_length_of_lowers_to_direct_handoff;
+         "source linkage occurs length lowers to direct handoff"
+         >:: test_midnight_source_linkage_occurs_length_lowers_to_direct_handoff;
          "source fixed byte index lowers to direct handoff"
          >:: test_midnight_source_fixed_byte_index_lowers_to_direct_handoff;
          "source linkage occurs contains lowers to direct handoff"

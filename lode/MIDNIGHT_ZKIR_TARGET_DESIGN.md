@@ -1741,6 +1741,9 @@ occurrence values. A condition such as
 needle. The proof boundary records the vector element type and declared
 `OCCURS` count so adapters can reject malformed public inputs before
 proof construction.
+`LENGTH OF ALLOWED-KEYS` renders as `allowed_keys.length` and can reach
+the same direct `length-property` handoff; its result is a public
+`Uint<64>` count of the declared vector argument length.
 An indexed source read such as `ALLOWED-KEYS(INPUT-IDX)` uses the same
 public-vector declaration metadata but keeps CABOL's 1-based table
 indexing at the source boundary. The lowerer emits an
@@ -2869,10 +2872,14 @@ Backend tests:
   zero-based Compact `index-access` expression rows with result type
   `Bytes<1>`;
 - source-level `LINKAGE SECTION` elementary `OCCURS N TIMES` fields
-  lower as public `Vector<T>` arguments under `MIDNIGHT-ZKIR-V1`, and
-  `CONTAINS` / `IN` membership over those arguments reaches the
-  experimental direct raw-artifact handoff as a typed `includes-call`
-  expression with branch, rejection, and return rows;
+  lower as public `Vector<T>` arguments under `MIDNIGHT-ZKIR-V1`;
+- source-level `LENGTH OF` over `LINKAGE OCCURS` vectors reaches the
+  experimental direct raw-artifact handoff as a typed `length-property`
+  row over `Vector<T>`;
+- source-level `CONTAINS` / `IN` membership over `LINKAGE OCCURS`
+  vectors reaches the experimental direct raw-artifact handoff as a
+  typed `includes-call` expression with branch, rejection, and return
+  rows;
 - source-level `LINKAGE OCCURS` indexed reads such as
   `ALLOWED-KEYS(INPUT-IDX)` reach the same direct handoff as typed
   `Vector<T>[Uint<64>]` `index-access` rows, preserving CABOL's 1-based

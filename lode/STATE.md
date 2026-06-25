@@ -11,7 +11,7 @@
 > materialized OCCURS INSPECT TALLYING; source-level direct handoff now
 > covers materialized dynamic OCCURS returns, branch conditions, and
 > arithmetic COMPUTE/ADD reads, fixed-byte indexed reads, and public
-> `LINKAGE OCCURS` vector membership plus indexed reads;
+> `LINKAGE OCCURS` vector length, membership, and indexed reads;
 > target/property/architecture docs now pin canonical hash, disclosure,
 > byte-vector/scalar, size-error spellings, and failure-phase reporting;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -1129,6 +1129,9 @@ such as `ALLOWED-KEYS CONTAINS ACCOUNT-KEY` lower to
 `allowed_keys.includes(account_key)` with a direct `includes-call`
 expression row, typed `Vector<Bytes<N>>` receiver metadata, matching
 needle type checks, and raw-artifact-ready branch/reject/return rows.
+Source arithmetic such as `LENGTH OF ALLOWED-KEYS` renders as
+`allowed_keys.length` and reaches the same direct handoff as a typed
+`length-property` row over `Vector<Bytes<N>>`.
 Source reads such as `ALLOWED-KEYS(INPUT-IDX)` also lower through this
 public vector path: CABOL's 1-based index is guarded with
 `OCCURS-INDEX-RANGE`, Compact receives a zero-based `Vector<T>[index]`

@@ -370,12 +370,13 @@ The first generated subset should be deliberately small:
   `OCCURS` diagnostics;
 - public `LINKAGE SECTION` elementary `OCCURS N TIMES` fields as
   `Vector<T>` entry arguments under `MIDNIGHT-ZKIR-V1`, including
-  `CONTAINS` / `IN` membership properties that lower to
-  `.includes(value)` when the generated needle has exactly the element
-  type, and indexed-read properties such as `ALLOWED-KEYS(INPUT-IDX)`
-  that preserve CABOL's 1-based range guard while expecting zero-based
-  Compact `Vector<T>` access. Generators must keep this separate from
-  materialized local `WORKING-STORAGE OCCURS` tables;
+  `LENGTH OF` properties that lower to `.length`, `CONTAINS` / `IN`
+  membership properties that lower to `.includes(value)` when the
+  generated needle has exactly the element type, and indexed-read
+  properties such as `ALLOWED-KEYS(INPUT-IDX)` that preserve CABOL's
+  1-based range guard while expecting zero-based Compact `Vector<T>`
+  access. Generators must keep this separate from materialized local
+  `WORKING-STORAGE OCCURS` tables;
 - `MOVE`, `COMPUTE`, `ADD`, `SUBTRACT`;
 - exact-width `STRING ... DELIMITED BY SIZE` where source byte widths
   add up to the target width;
@@ -839,8 +840,8 @@ This profile uses `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` and may generate:
 - direct deterministic Data-destructuring calls such as
   `CALL "data-constr-tag"` and `CALL "data-constr-field-int"`;
 - `EVALUATE MATCHING` constructor dispatch;
-- public `LINKAGE OCCURS` vector arguments plus `CONTAINS` / `IN`
-  membership checks and guarded `NAME(index)` reads;
+- public `LINKAGE OCCURS` vector arguments plus `LENGTH OF`,
+  `CONTAINS` / `IN` membership checks, and guarded `NAME(index)` reads;
 - `MOVE ... WITH DISCLOSURE`;
 - rejected privacy-flow programs for negative testing.
 
