@@ -1135,6 +1135,9 @@ let pad_bytes_unsupported_reasons ~width ~payload =
   if String.length payload <= width then []
   else [ "unsupported-pad-bytes-payload-width" ]
 
+let uint_literal_unsupported_reasons value =
+  if value >= 0 then [] else [ "unsupported-uint-literal-value" ]
+
 let persistent_hash_unsupported_reasons type_args args arg_types =
   let arity_reasons =
     if type_args = [] || args = [] || List.length type_args <> List.length args
@@ -1445,7 +1448,9 @@ let expression_emitter_kind ctx expr =
                                     )
                                 | compact -> (
                                     match int_of_string_opt compact with
-                                    | Some _ -> ("uint-literal", [])
+                                    | Some value ->
+                                        ( "uint-literal",
+                                          uint_literal_unsupported_reasons value )
                                     | None ->
                                         ( "compact-expression",
                                           [ "compact-expression-fallback" ] )))))))))

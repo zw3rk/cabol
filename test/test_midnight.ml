@@ -7221,6 +7221,76 @@ let test_midnight_direct_plan_blocks_malformed_operator_expressions _ =
     ]
     direct_encoder_input
 
+let test_midnight_direct_plan_blocks_negative_uint_literal _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let count =
+    decl M.Working "COUNT" "count" (value_type ~picture:"9(18)" "Uint<64>")
+  in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-NEGATIVE-UINT-LITERAL";
+      compact_name = "direct_negative_uint_literal";
+      synthetic_values = [];
+      declarations = [ count ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "RUN";
+            compact_name = "run";
+            public_args = [];
+            return_type = "Uint<64>";
+            body =
+              [
+                assign "count" "-1";
+                M.Return { value = expr "count"; value_type = "Uint<64>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "negative uint plan keeps pure circuit eligible"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "negative uint plan records no emitter-ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "negative uint plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "run" ]|} direct_plan;
+  assert_contains "negative uint plan structures uint literal"
+    {|"kind": "uint-literal"|} direct_plan;
+  assert_contains "negative uint plan preserves literal value"
+    {|"value": -1|} direct_plan;
+  assert_contains "negative uint plan reports literal blocker"
+    {|"unsupported-uint-literal-value"|} direct_plan;
+  assert_contains "negative uint plan is not expression-ready"
+    {|"allExpressionsSupported": false|} direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "negative uint encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains "negative uint encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains "negative uint encoder input keeps literal reason"
+    {|"unsupported-uint-literal-value"|} direct_encoder_input
+
 let test_midnight_direct_raw_artifact_covers_return_unit_circuit _ =
   let source =
     {|
@@ -22328,6 +22398,8 @@ let suite =
          >:: test_midnight_direct_plan_blocks_malformed_operations;
          "direct zkir plan blocks malformed operator expressions"
          >:: test_midnight_direct_plan_blocks_malformed_operator_expressions;
+         "direct zkir plan blocks negative uint literal"
+         >:: test_midnight_direct_plan_blocks_negative_uint_literal;
          "direct zkir raw artifact covers return-unit circuit"
          >:: test_midnight_direct_raw_artifact_covers_return_unit_circuit;
          "direct zkir raw artifact covers branch operation"

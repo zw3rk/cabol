@@ -36,7 +36,10 @@
 > direct-ZKIR expression plans now parse top-level binary operators with
 > precedence-aware splitting, so ordinary `EVALUATE` range conditions such
 > as `(mode >= low && mode <= high)` stay as supported boolean/comparison
-> `binary-op` trees through the experimental direct raw-artifact handoff;
+> `binary-op` trees through the experimental direct raw-artifact handoff,
+> and direct unsigned literal readiness now blocks negative `Uint<64>`
+> rows with `unsupported-uint-literal-value` instead of treating them as
+> raw-emitter-ready;
 > pure source-level statically bounded `PERFORM VARYING` and
 > `PERFORM UNTIL` loops now reach that same handoff after unrolling into
 > assignment, `binary-op`, and return rows;

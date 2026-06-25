@@ -1503,6 +1503,11 @@ operand type metadata needed by later raw lowering: map/key types for
 indexed reads, source type for bounded `slice<N>(expr, offset)` calls,
 and component types for `Bytes[...]` concatenation.
 Core intrinsic and literal nodes are type-gated before direct handoff.
+Unsigned integer literals are direct-ready only when they are
+non-negative. A negative literal may remain a structured `uint-literal`
+row for diagnostics and replay, but it blocks raw handoff with
+`unsupported-uint-literal-value` because `Uint<64>` has no negative
+inhabitants.
 `persistentHash<T>(value)` is direct-ready only when it has at least one
 argument, the type-argument count matches the argument count, every type
 argument is a fixed `Bytes<N>`, and each argument expression has exactly
