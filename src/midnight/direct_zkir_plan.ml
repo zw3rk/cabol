@@ -1684,7 +1684,32 @@ and add_expression_internal_type_hints ir hints expr =
       match parse_top_level_binary expr.compact with
       | Some (left, ("==" | "!="), right) ->
           add_binary_equality_type_hints ir hints left right
-      | _ -> ())
+      | Some (left, _op, right) ->
+          add_expression_internal_type_hints ir hints (compact_expr left);
+          add_expression_internal_type_hints ir hints (compact_expr right)
+      | None -> (
+          match parse_unary_not expr.compact with
+          | Some operand ->
+              add_expression_internal_type_hints ir hints (compact_expr operand)
+          | None -> (
+              match parse_conditional expr.compact with
+              | Some (condition, then_branch, else_branch) ->
+                  add_expression_internal_type_hints ir hints
+                    (compact_expr condition);
+                  add_expression_internal_type_hints ir hints
+                    (compact_expr then_branch);
+                  add_expression_internal_type_hints ir hints
+                    (compact_expr else_branch)
+              | None -> (
+                  match parse_bytes_concat expr.compact with
+                  | Some components ->
+                      List.iter
+                        (fun component ->
+                          add_expression_internal_type_hints ir hints
+                            (compact_expr component))
+                        components
+                  | None -> ())))
+      )
 
 and add_binary_equality_type_hints ir hints left right =
   let left_expr = compact_expr left in

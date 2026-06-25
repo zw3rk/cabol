@@ -1664,6 +1664,13 @@ Equality and inequality conditions may also target-type one
 `Bytes<N> == Bytes<N>` instead of blocking as `Bytes<32> == Bytes<N>`.
 If both sides need inference, or the opposite side is not fixed-width
 bytes, the expression remains blocked rather than guessed.
+That hint propagation recurses through already-supported boolean,
+unary-not, and conditional guard expressions. For example,
+`!(data_constr_field_bytes(raw, 0) != expected) && allowed` keeps the
+inner byte-field helper typed as `Bytes<N>` before the outer `!` and
+`&&` checks run. This is not a general fallback for arbitrary Compact
+calls: unsupported operators and malformed operand types still block
+with their existing `unsupported-*` reasons.
 Binary splitting is not allowed to depend on pretty-printer whitespace:
 `a+b`, `a == b`, and `a&&b` are the same expression family after
 normalization. The splitter must still treat generic type arguments such
@@ -1685,7 +1692,8 @@ default width. The same target-typing metadata is propagated through the
 single-unknown-component `Bytes[...]` rule, fixed-width conditional
 branches, and `persistentHash<Bytes<N>>(...)` /
 `persistentHash<[Bytes<N>, ...]>(...)` argument positions, plus
-fixed-width byte equality/inequality operands
+fixed-width byte equality/inequality operands, including those nested
+under supported boolean and unary guard operators
 above.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes

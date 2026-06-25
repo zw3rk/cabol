@@ -51,7 +51,8 @@
 > typing now propagates through fixed-width
 > conditional branches plus `persistentHash<Bytes<N>>(...)` and
 > multi-argument `persistentHash<[Bytes<N>, ...]>(...)` positions and
-> fixed-width byte equality/inequality operands,
+> fixed-width byte equality/inequality operands, including those nested
+> inside boolean, unary-not, or conditional guard expressions,
 > and direct unsigned literal readiness now blocks negative `Uint<64>`
 > rows with `unsupported-uint-literal-value` instead of treating them as
 > raw-emitter-ready;
@@ -1377,6 +1378,14 @@ expressions stay structured but block with
 `unsupported-binary-numeric-operand-type`,
 `unsupported-binary-equality-operand-type`, or
 `unsupported-binary-operator`.
+Internal target-typing hints now recurse through already-supported
+operator nodes before readiness is checked. A fixed-width byte equality
+such as `data_constr_field_bytes(raw, 0) != expected` therefore keeps
+its inferred `Bytes<N>` helper type when it appears under `!`, `&&`,
+`||`, or inside a conditional guard expression, rather than only when it
+is the top-level `IF` condition. This propagation does not make unknown
+operator families ready; malformed operands still report the same
+operator-specific blockers.
 Deterministic `data_constr_*` helper calls are direct-ready only for
 their validated source-lowering shapes; wrong arity blocks with
 `unsupported-data-constr-call-arity`, wrong subject/index types block
