@@ -235,11 +235,13 @@ let instruction_payload_summary instr opcode =
               (payload_literal payload)
               (expression_output_wire instr payload)
         | "wire.assign" ->
-            Printf.sprintf "assign %s:%s = %s source-wire=%s expr-inputs=%s"
+            Printf.sprintf
+              "assign %s:%s = %s source-wire=%s target-wire=%s expr-inputs=%s"
               (payload_scalar payload "target")
               (payload_scalar payload "targetType")
               (payload_scalar payload "expressionId")
               (payload_scalar payload "sourceExpressionInputWireId")
+              (payload_scalar payload "targetValueOutputWireId")
               (payload_wire_list payload "expressionInputWireIds")
         | "wire.branch" ->
             Printf.sprintf "branch %s wire=%s then=%s else=%s"
@@ -265,11 +267,13 @@ let instruction_payload_summary instr opcode =
               (payload_scalar payload "valueExpressionInputWireId")
               (payload_scalar payload "disclosure")
         | "wire.host-call" ->
-            Printf.sprintf "host-call %s(%s) arg-wires=%s returning=%s"
+            Printf.sprintf
+              "host-call %s(%s) arg-wires=%s returning=%s returning-wire=%s"
               (payload_scalar payload "target")
               (join_csv (assoc_string_list "argumentExpressionIds" payload))
               (payload_wire_list payload "argumentExpressionInputWireIds")
               (payload_scalar payload "returning")
+              (payload_scalar payload "returningValueOutputWireId")
         | "wire.reject" ->
             Printf.sprintf "reject code=%s reason=%s"
               (payload_scalar payload "code")

@@ -49,6 +49,7 @@ let required_payload_fields = function
         "targetType";
         "expressionId";
         "sourceExpressionInputWireId";
+        "targetValueOutputWireId";
         "disclosure";
       ]
   | "wire.branch" ->
@@ -202,6 +203,8 @@ let payload_field_names opcode =
       "expressionInputWireIds";
       "valueInputWireIds";
       "valueOutputWireIds";
+      "targetValueOutputWireId";
+      "returningValueOutputWireId";
     ]
   |> unique_strings
 

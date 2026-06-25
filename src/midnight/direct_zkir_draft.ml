@@ -407,6 +407,7 @@ let instruction_json value_lookup wire_lookup idx op =
   in
   let value_input_wires = wire_ids wire_lookup.value_wires value_reads in
   let value_output_wires = wire_ids wire_lookup.value_wires value_writes in
+  let first_value_output_wire = first_string value_output_wires in
   let base =
     [
       ("instructionId", `String (instruction_id idx));
@@ -433,6 +434,7 @@ let instruction_json value_lookup wire_lookup idx op =
         @ opt_string_field "targetType" (assoc_string "targetType" op)
         @ opt_string_field "expressionId" (first_string expression_reads)
         @ opt_string_field "sourceExpressionInputWireId" first_expression_wire
+        @ opt_string_field "targetValueOutputWireId" first_value_output_wire
         @ opt_json_field "disclosure" (assoc "disclosure" op)
     | "if" ->
         opt_string_field "conditionExpressionId" (first_string expression_reads)
@@ -467,6 +469,7 @@ let instruction_json value_lookup wire_lookup idx op =
               string_list_json expression_input_wires );
             ("argumentTypes", string_list_json (assoc_string_list "argumentTypes" op));
           ]
+        @ opt_string_field "returningValueOutputWireId" first_value_output_wire
         @ opt_json_field "returning" (assoc "returning" op)
     | "display" ->
         opt_string_field "messageExpressionId"

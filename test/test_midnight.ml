@@ -1362,31 +1362,43 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
     {|"opcode": "draft.host-call"|} direct_draft;
   assert_contains "direct draft records witness host-call argument wires"
     {|"argumentExpressionInputWireIds": [ "wire-|} direct_draft;
+  assert_contains "direct draft records witness host-call returning wire"
+    {|"returningValueOutputWireId": "wire-|} direct_draft;
   let direct_wire_program =
     read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
   in
   assert_contains "direct wire program preserves witness host-call argument wires"
     {|"argumentExpressionInputWireIds": [ "wire-|} direct_wire_program;
+  assert_contains "direct wire program preserves witness host-call returning wire"
+    {|"returningValueOutputWireId": "wire-|} direct_wire_program;
   let direct_encoder_input =
     read_file (Filename.concat dir "contract.direct-zkir-encoder-input.json")
   in
   assert_contains "direct encoder input preserves witness host-call argument wires"
     {|"argumentExpressionInputWireIds": [ "wire-|} direct_encoder_input;
+  assert_contains "direct encoder input preserves witness host-call returning wire"
+    {|"returningValueOutputWireId": "wire-|} direct_encoder_input;
   let direct_raw_preview =
     read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
   in
   assert_contains "direct raw preview summarizes witness host-call argument wires"
     "arg-wires=[wire-" direct_raw_preview;
+  assert_contains "direct raw preview summarizes witness host-call returning wire"
+    "returning-wire=wire-" direct_raw_preview;
   let direct_raw_encoder =
     read_file (Filename.concat dir "contract.direct-zkir-raw-encoder.json")
   in
   assert_contains "direct raw encoder preserves witness host-call argument wires"
     {|"argumentExpressionInputWireIds": [ "wire-|} direct_raw_encoder;
+  assert_contains "direct raw encoder preserves witness host-call returning wire"
+    {|"returningValueOutputWireId": "wire-|} direct_raw_encoder;
   let direct_raw_artifact =
     read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
   in
   assert_contains "direct raw artifact preserves witness host-call argument wires"
     {|"argumentExpressionInputWireIds": [ "wire-|} direct_raw_artifact;
+  assert_contains "direct raw artifact preserves witness host-call returning wire"
+    {|"returningValueOutputWireId": "wire-|} direct_raw_artifact;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -1838,6 +1850,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"expressionInputWireIds": [ "wire-0004" ]|} direct_draft;
   assert_contains "direct draft records assign source expression wire"
     {|"sourceExpressionInputWireId": "wire-0004"|} direct_draft;
+  assert_contains "direct draft records assign target output wire"
+    {|"targetValueOutputWireId": "wire-0003"|} direct_draft;
   assert_contains "direct draft records assign value input wires"
     {|"valueInputWireIds": [ "wire-0002", "wire-0001" ]|}
     direct_draft;
@@ -1965,6 +1979,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"targetType": "Bytes<32>"|} direct_encoder_input;
   assert_contains "direct encoder input records assign source wire"
     {|"sourceExpressionInputWireId": "wire-0004"|} direct_encoder_input;
+  assert_contains "direct encoder input records assign target output wire"
+    {|"targetValueOutputWireId": "wire-0003"|} direct_encoder_input;
   assert_contains "direct encoder input records return type"
     {|"returnType": "Bytes<32>"|} direct_encoder_input;
   assert_contains "direct encoder input records return expression wire"
@@ -2083,7 +2099,7 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004|}
     direct_raw_preview;
   assert_contains "direct raw preview records assign payload summary"
-    {|assign derived_key:Bytes<32> = expr-0001 source-wire=wire-0004 expr-inputs=[wire-0004]|}
+    {|assign derived_key:Bytes<32> = expr-0001 source-wire=wire-0004 target-wire=wire-0003 expr-inputs=[wire-0004]|}
     direct_raw_preview;
   assert_contains "direct raw preview records return payload summary"
     {|return Bytes<32> expr-0004 return-wire=wire-0007 expr-inputs=[wire-0007]|}
@@ -2106,7 +2122,7 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"
     raw_preview_sidecar_text;
   assert_contains "direct raw preview sidecar records assign payload summary"
-    "assign derived_key:Bytes<32> = expr-0001 source-wire=wire-0004 expr-inputs=[wire-0004]"
+    "assign derived_key:Bytes<32> = expr-0001 source-wire=wire-0004 target-wire=wire-0003 expr-inputs=[wire-0004]"
     raw_preview_sidecar_text;
   assert_contains "direct raw preview sidecar records return payload summary"
     "return Bytes<32> expr-0004 return-wire=wire-0007 expr-inputs=[wire-0007]"
@@ -2239,6 +2255,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"encoderPayload": {|} direct_raw_encoder;
   assert_contains "direct raw encoder carries assign source wire"
     {|"sourceExpressionInputWireId": "wire-0004"|} direct_raw_encoder;
+  assert_contains "direct raw encoder carries assign target output wire"
+    {|"targetValueOutputWireId": "wire-0003"|} direct_raw_encoder;
   assert_contains "direct raw encoder carries return expression wire"
     {|"returnExpressionInputWireId": "wire-0007"|} direct_raw_encoder;
   assert_contains "direct raw encoder carries payload digest"
@@ -2275,6 +2293,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"sourceInstructionRef": {|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries assign source wire"
     {|"sourceExpressionInputWireId": "wire-0004"|} raw_encoder_sidecar_text;
+  assert_contains "direct raw encoder sidecar carries assign target output wire"
+    {|"targetValueOutputWireId": "wire-0003"|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar carries return expression wire"
     {|"returnExpressionInputWireId": "wire-0007"|} raw_encoder_sidecar_text;
   assert_contains "direct raw encoder sidecar validates rows"
@@ -2388,7 +2408,7 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"
     raw_text_sidecar_text;
   assert_contains "direct raw text candidate sidecar records assign source wire"
-    "assign derived_key:Bytes<32> = expr-0001 source-wire=wire-0004 expr-inputs=[wire-0004]"
+    "assign derived_key:Bytes<32> = expr-0001 source-wire=wire-0004 target-wire=wire-0003 expr-inputs=[wire-0004]"
     raw_text_sidecar_text;
   assert_contains "direct raw text candidate sidecar records return expression wire"
     "return Bytes<32> expr-0004 return-wire=wire-0007 expr-inputs=[wire-0007]"
@@ -2561,6 +2581,8 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"returnExactByteLength": 32|} direct_raw_artifact;
   assert_contains "direct raw artifact carries assign source wire"
     {|"sourceExpressionInputWireId": "wire-0004"|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries assign target output wire"
+    {|"targetValueOutputWireId": "wire-0003"|} direct_raw_artifact;
   assert_contains "direct raw artifact carries return expression wire"
     {|"returnExpressionInputWireId": "wire-0007"|} direct_raw_artifact;
   assert_contains "direct raw artifact validates source line mappings"
