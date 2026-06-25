@@ -73,6 +73,13 @@ minimized counterexample must keep the same syntactic category, storage
 domain, and failure phase that the real compiler sees from hand-written
 CABOL.
 
+The generator therefore has no "helpful" compatibility mode for the old
+bulletin-board sketch. It must not convert an invalid hash `CALL` into a
+valid intrinsic `FUNCTION`, swap a reversed disclosure, reinterpret an
+octet vector as a scalar field, or shorten an overwide adapter payload.
+Those transformations would produce a smaller string, but they would also
+test a different program and erase the diagnostic under review.
+
 | Generated concept | Positive generated form | Invalid-profile form | Replay and shrinking invariant |
 | --- | --- | --- | --- |
 | compiler target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target, unknown target, or aliases such as `PLUTUS-UPLC-V3` | target choice is part of the source, not a test-runner override |
@@ -1086,6 +1093,13 @@ is an authoring convenience that expands into those layers before type
 checking. It is not a third runtime type and it is not a backend
 coercion.
 
+This is the PIC-first compromise for Midnight sources. Authors can write
+`OCTET-VECTOR LENGTH 32` or `ZK-FIELD-ELEMENT` instead of the fully
+spelled-out PIC/USAGE form, but the expansion is still source typing:
+octet-vector sugar fills in byte storage, field-element sugar fills in
+scalar storage. The property framework must preserve that distinction in
+its typed model before it ever pretty-prints a `.cabol` counterexample.
+
 The generated model should therefore store both facts explicitly: the
 canonical post-desugaring PIC/USAGE type and the source spelling that
 produced it. The canonical type drives checking and oracle execution; the
@@ -1283,6 +1297,10 @@ The property model must not treat this as a `.cabol` runtime `MOVE` that
 classic-COBOL-truncates before evaluation. The original generated
 payload is the adapter input, and the adapter either accepts it exactly
 under the lowered ABI or returns the phase-qualified diagnostic.
+In user-facing terms this may be reported as a local ZK circuit
+generation error, but replay metadata must still say which local phase
+failed: `input-adapter` for public entry arguments and ledger snapshots,
+or `proof-setup` for witness callback returns.
 The current Midnight input-adapter module exposes this distinction with
 phase-aware validation entry points: entry arguments and ledger snapshots
 are returned as `input-adapter` diagnostics, while witness callback

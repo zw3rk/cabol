@@ -37,6 +37,15 @@ COBOL-85 style `FUNCTION` expressions; host or witness effects use
 `USAGE` / semantic-domain record; and every public ledger write reads
 left-to-right as `source TO target`.
 
+These are compiler contract rules, not interchangeable style choices. A
+positive example, golden fixture, generated property replay, or
+direct-ZKIR handoff must use the v1 form. Older discussion spellings may
+appear only in invalid-profile tests whose expected result is the
+corresponding parser, target, type, or local adapter diagnostic. A
+frontend, lowerer, property generator, or replay tool that silently
+accepts the old spelling has changed the source program instead of
+helping the author.
+
 | Concern | Positive v1 source | Rejected or invalid-profile source | Reason |
 | --- | --- | --- | --- |
 | required target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target, unknown target, or `PLUTUS-UPLC-V3` | The target is part of the language contract. `CARDANO` names the current host ledger and Plutus V3 script-context semantics; `UPLC` already names Untyped Plutus Core. |
@@ -72,6 +81,14 @@ In other words, `OCTET-VECTOR LENGTH 32` is shorthand for
 for `PIC 9(78) USAGE IS COMPUTATIONAL-X`. They are two different source
 domains with different adapter checks, intrinsic signatures, oracle
 generators, and shrinkers.
+
+That keeps the convenient ZK spelling without abandoning the PIC model:
+the sugar fills in the missing `PIC` and `USAGE` fields, then the rest of
+the compiler reasons over the canonical record. It does not select a
+backend wire encoding by size. A 32-byte value can be hash input,
+public-key material, a digest, or a scalar candidate; the declaration must
+say which semantic domain is intended, and any bytes-to-field conversion
+must be explicit source code.
 
 The word "maximum" in the ordinary `PIC X(N)` row does not preserve
 classic COBOL truncation. It only means shorter externally supplied byte
