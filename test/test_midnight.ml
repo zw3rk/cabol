@@ -15322,6 +15322,79 @@ END CONTRACT SEARCH-STATIC-OCCURS.
   assert_contains "search match disclosure" "out_value = disclose(7);" compact;
   assert_contains "search at end disclosure" "out_value = disclose(99);" compact
 
+let test_midnight_source_search_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES INDEXED BY IDX VALUE 7.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NEEDLE.
+    SEARCH NUMS VARYING IDX
+        AT END
+            MOVE 99 TO RESULT-VALUE
+        WHEN NUMS(IDX) = NEEDLE
+            MOVE NUMS(IDX) TO RESULT-VALUE
+    END-SEARCH.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT SEARCH-DIRECT-HANDOFF.
+|}
+  in
+  let program = parse_source ~filename:"search_direct_handoff.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source SEARCH direct handoff returns public integer"
+    "export pure circuit run(needle: Uint<64>): Uint<64>" compact;
+  assert_contains "source SEARCH direct handoff lowers first branch"
+    "if (7 == needle) {" compact;
+  assert_contains "source SEARCH direct handoff lowers at-end assignment"
+    "const result_value" compact;
+  assert_not_contains "source SEARCH direct handoff does not render array access"
+    "nums[" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source SEARCH direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source SEARCH direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source SEARCH direct plan records branch operations"
+    {|"op": "if"|} direct_plan;
+  assert_contains "source SEARCH direct plan records comparison expressions"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_contains "source SEARCH direct plan records assignments"
+    {|"op": "assign"|} direct_plan;
+  assert_not_contains "source SEARCH direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source SEARCH direct plan has no branch blocker"
+    "unsupported-if-condition-type" direct_plan;
+  assert_not_contains "source SEARCH direct plan has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source SEARCH raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source SEARCH raw artifact keeps branch opcode"
+    "encode.branch" direct_raw_artifact;
+  assert_contains "source SEARCH raw artifact keeps assignment opcode"
+    "encode.assign" direct_raw_artifact;
+  assert_contains "source SEARCH raw artifact keeps binary opcode"
+    "encode.expr.binary-op" direct_raw_artifact
+
 let test_midnight_search_static_table_value_lowers _ =
   let source =
     {|
@@ -22204,6 +22277,8 @@ let suite =
          >:: test_midnight_unstring_runtime_pointer_trailing_lowers;
          "search static occurs lowers"
          >:: test_midnight_search_static_occurs_lowers;
+         "source search lowers to direct handoff"
+         >:: test_midnight_source_search_lowers_to_direct_handoff;
          "search static table value lowers"
          >:: test_midnight_search_static_table_value_lowers;
          "search static per-element table values lower"

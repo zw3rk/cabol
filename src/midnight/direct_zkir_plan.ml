@@ -25,6 +25,28 @@ let find_decl_by_compact (ir : t) name : declaration option =
     (fun (decl : declaration) -> String.equal decl.compact_name name)
     ir.declarations
 
+let synthetic_occurs_index_entries (ir : t) =
+  let seen = Hashtbl.create 16 in
+  ir.declarations
+  |> List.filter_map (fun (decl : declaration) ->
+         match decl.occurs with
+         | Some (_, Some index_name) ->
+             let compact_name = compact_name_of_identifier index_name in
+             if Hashtbl.mem seen compact_name then None
+             else (
+               Hashtbl.add seen compact_name ();
+               Some (index_name, compact_name))
+         | _ -> None)
+
+let is_synthetic_occurs_index ir name =
+  synthetic_occurs_index_entries ir
+  |> List.exists (fun (_source_name, compact_name) ->
+         String.equal compact_name name)
+
+let is_known_value_name ir name =
+  Option.is_some (find_decl_by_compact ir name)
+  || is_synthetic_occurs_index ir name
+
 let expression_references_names names expr =
   Compact_gen.identifiers_in_compact expr.compact
   |> List.filter (fun name -> Hashtbl.mem names name)
@@ -1178,6 +1200,9 @@ let known_value_names ir circuit =
   ir.declarations
   |> List.iter (fun (decl : declaration) ->
          Hashtbl.replace names decl.compact_name ());
+  synthetic_occurs_index_entries ir
+  |> List.iter (fun (_source_name, compact_name) ->
+         Hashtbl.replace names compact_name ());
   circuit.public_args
   |> List.iter (fun (decl : declaration) ->
          Hashtbl.replace names decl.compact_name ());
@@ -1283,7 +1308,7 @@ let expression_emitter_kind ctx expr =
   | Some (width, payload) ->
       ("pad-bytes-literal", pad_bytes_unsupported_reasons ~width ~payload)
   | None ->
-  if Option.is_some (find_decl_by_compact ctx.ir compact) then
+  if is_known_value_name ctx.ir compact then
     ("reference", [])
   else match parse_map_lookup compact with
   | Some (receiver, key) ->
@@ -2015,7 +2040,9 @@ let declaration_ref_json (decl : declaration) =
 let target_type ir target =
   match find_decl_by_compact ir target.compact with
   | Some decl -> Some decl.value_type.compact_type
-  | None -> None
+  | None ->
+      if is_synthetic_occurs_index ir target.compact then Some "Uint<64>"
+      else None
 
 let target_type_json ir target =
   match target_type ir target with
@@ -2293,10 +2320,36 @@ let value_json ir public_names (decl : declaration) =
       );
     ]
 
+let synthetic_occurs_index_value_json (source_name, compact_name) =
+  `Assoc
+    [
+      ("sourceName", `String source_name);
+      ("compactName", `String compact_name);
+      ("type", `String "Uint<64>");
+      ("storage", `String "working");
+      ("role", `String "working");
+      ("constantValue", `Null);
+      ("synthetic", `Bool true);
+      ("syntheticKind", `String "occurs-index");
+    ]
+
 let value_table_json ir (circuit : circuit) =
   let public_names = public_arg_names circuit in
-  unique_declarations_by_compact (circuit.public_args @ ir.declarations)
-  |> List.map (value_json ir public_names)
+  let declarations =
+    unique_declarations_by_compact (circuit.public_args @ ir.declarations)
+  in
+  let declared_names =
+    let names = Hashtbl.create 32 in
+    declarations
+    |> List.iter (fun (decl : declaration) ->
+           Hashtbl.replace names decl.compact_name ());
+    names
+  in
+  List.map (value_json ir public_names) declarations
+  @ (synthetic_occurs_index_entries ir
+    |> List.filter (fun (_source_name, compact_name) ->
+           not (Hashtbl.mem declared_names compact_name))
+    |> List.map synthetic_occurs_index_value_json)
 
 let build_value_lookup values =
   let lookup = Hashtbl.create 32 in
