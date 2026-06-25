@@ -35,6 +35,71 @@ external compatibility contract. They should be reflected in parser
 diagnostics, source maps, generated examples, property generators,
 shrinking, and replay artifacts.
 
+## Canonical Authoring Profile
+
+Positive Midnight examples should be read through one PIC-first source
+profile. The explicit PIC/USAGE form is the canonical compiler record;
+the shorter ZK forms are source sugar for that record, not independent
+runtime types and not implicit conversions.
+
+```cobol
+05 SECRET-KEY    PIC X(32) USAGE IS OCTET-VECTOR.
+05 SECRET-SCALAR PIC 9(78) USAGE IS COMPUTATIONAL-X.
+```
+
+Accepted sugar for the same two domains is:
+
+```cobol
+05 SECRET-KEY    OCTET-VECTOR LENGTH 32.
+05 SECRET-SCALAR ZK-FIELD-ELEMENT.
+```
+
+The first declaration is byte transport data and desugars to
+`PIC X(32) USAGE IS OCTET-VECTOR`. The second declaration is scalar
+field data and desugars to `PIC 9(78) USAGE IS COMPUTATIONAL-X`.
+`OCTET-VECTOR LENGTH 32` never means `PIC 9(78)`, even if a future
+backend internally packs bytes through field limbs. A value that must
+move from bytes to a field element needs an explicit conversion
+intrinsic with visible failure semantics.
+
+Pure deterministic circuit work uses COBOL-85 intrinsic-function
+syntax:
+
+```cobol
+MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)
+    TO DERIVED-KEY.
+```
+
+The string-call spelling stays reserved for host or witness effects:
+
+```cobol
+CALL "GET-LOCAL-WITNESS"
+    RETURNING SECRET-KEY.
+```
+
+`CALL "PERSISTENT-HASH" ... RETURNING ...` is therefore invalid under
+`MIDNIGHT-ZKIR-V1`, except as a negative fixture expecting the intrinsic
+diagnostic. This keeps executable CABOL, property `EXPECT` clauses, and
+oracle evaluation on the same expression grammar.
+
+Disclosure also has one source-to-target meaning:
+
+```cobol
+MOVE PASSING-MESSAGE TO CURRENT-MESSAGE WITH DISCLOSURE.
+DISCLOSE PASSING-MESSAGE TO CURRENT-MESSAGE.
+```
+
+Both accepted spellings normalize to the same checked disclosure move.
+The draft form `DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE` is not an
+alias; it is invalid because it reverses the direction at a public-state
+boundary.
+
+Fixed-width ZK boundaries validate the original supplied ABI value. A
+100-byte value supplied for a `PIC X(64)` entry argument is a local
+`input-adapter` error before proof construction, not a successful
+64-byte truncation, not a `REJECT-TRANSACTION`, and not an on-chain
+verifier rejection.
+
 ## Normative Syntax Contract
 
 This section is the single source of truth for the review decisions that
@@ -2665,6 +2730,11 @@ requiring the external Compact toolchain. It includes:
 - structured rejection codes.
 
 Sketch:
+
+The sketch uses `OCTET-VECTOR LENGTH N` where that improves readability.
+That source form desugars to the canonical PIC/USAGE record
+`PIC X(N) USAGE IS OCTET-VECTOR`; it is not a field-element declaration.
+The equivalent explicit PIC form may be used in type-focused examples.
 
 ```cobol
        IDENTIFICATION DIVISION.

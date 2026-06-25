@@ -57,6 +57,28 @@ typed generator, shrinker, replay harness, and oracle must preserve the
 same syntactic category, storage domain, and failure phase that the real
 compiler sees from hand-written CABOL.
 
+The property model should therefore generate from normalized compiler
+intent and only then choose a source spelling. For the Midnight review
+surface, the normalized choices are:
+
+| Model choice | Positive source rendering | Canonical metadata |
+| --- | --- | --- |
+| deterministic persistent hash | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)` | intrinsic expression; byte-vector arguments; byte-vector result |
+| witness fetch | `CALL "GET-LOCAL-WITNESS" RETURNING SECRET-KEY` | host/witness effect; private-tainted return |
+| byte-vector secret or digest | `PIC X(N) USAGE IS OCTET-VECTOR` or `OCTET-VECTOR LENGTH N` | `PIC X(N)`, `USAGE OCTET-VECTOR`, exact byte-vector domain |
+| scalar field element | `PIC 9(78) USAGE IS COMPUTATIONAL-X` or `ZK-FIELD-ELEMENT` | `PIC 9(78)`, `USAGE COMPUTATIONAL-X`, scalar-field domain and modulus check |
+| disclosed ledger write | `MOVE source TO target WITH DISCLOSURE`; alias `DISCLOSE source TO target` | checked `DisclosureMove(source, target)` |
+| overwide boundary value | phase-qualified `EXPECT INPUT-ERROR` | original supplied byte width and local phase, not a truncated prefix |
+
+This model makes the old bulletin-board inconsistencies unrepresentable
+in positive profiles. `CALL "PERSISTENT-HASH"` is not an alternate
+property spelling for the hash expression; `OCTET-VECTOR LENGTH N` is
+not a compact way to ask for `PIC 9(78)`; `DISCLOSE target FROM source`
+is not an operand-order variant; and a `PIC X(64)` boundary failure is
+not shrinkable to the first 64 bytes. Invalid-profile generators may
+still emit those old forms, but only with the matching parser, target,
+type, or local adapter diagnostic as the expected result.
+
 The latest bulletin-board review turns into five generator-level
 obligations:
 
@@ -1555,6 +1577,14 @@ rather than a field scalar, ledger writes use `MOVE ... WITH
 DISCLOSURE`, and an overwide `PIC X(64)` entry argument is asserted with
 `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`, not
 `EXPECT REJECTS`.
+
+The example uses `OCTET-VECTOR LENGTH N` in a few declarations for
+readability. That is accepted source sugar for
+`PIC X(N) USAGE IS OCTET-VECTOR`; the compiler, generator, and shrinker
+still store the canonical PIC/USAGE/domain metadata. A type-focused
+property may render the explicit PIC form instead, but it must not
+render the same byte-vector role as `PIC 9(78) USAGE IS
+COMPUTATIONAL-X` or `ZK-FIELD-ELEMENT`.
 
 The property runner must preserve those categories during generation,
 shrinking, and replay. In particular, the overwide-input property below
