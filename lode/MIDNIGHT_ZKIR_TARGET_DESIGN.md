@@ -195,6 +195,26 @@ with a fix-it when the intended v1 source is obvious:
 | `DISCLOSE target FROM source` | parser/target diagnostic; suggest `MOVE source TO target WITH DISCLOSURE` or `DISCLOSE source TO target` | swapping operands and continuing |
 | overwide boundary value | local `MIDNIGHT-SIZE-001` in `input-adapter` or `proof-setup` | truncating to fit, reporting `REJECT-TRANSACTION`, or submitting an on-chain verifier failure |
 
+Compiler records must preserve those distinctions after parsing. The
+normalized AST/IR should not just remember that a value is "32 bytes" or
+that a statement is a "ledger write"; it should carry the source form
+that matters for diagnostics:
+
+- `FUNCTION PERSISTENT-HASH(...)` is an intrinsic-expression node, never
+  a string-named host-call node with a special callee;
+- `OCTET-VECTOR LENGTH N` desugars to a byte-vector
+  `PIC X(N) USAGE IS OCTET-VECTOR` record, while `ZK-FIELD-ELEMENT`
+  desugars to a scalar-field `PIC 9(78) USAGE IS COMPUTATIONAL-X`
+  record;
+- `MOVE source TO target WITH DISCLOSURE` and
+  `DISCLOSE source TO target` normalize to the same source-to-target
+  disclosure node, while `DISCLOSE target FROM source` never reaches
+  that node;
+- local boundary diagnostics carry the original supplied width/kind,
+  expected canonical type, normalized boundary name, source span, stable
+  code, and failure phase. They must not carry a silently truncated value
+  into later proof artifacts.
+
 Failure-phase vocabulary is also normative:
 
 | Phase | Meaning | Example |

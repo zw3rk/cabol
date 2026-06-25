@@ -92,6 +92,24 @@ minimized counterexample must keep the same syntactic category, storage
 domain, and failure phase that the real compiler sees from hand-written
 CABOL.
 
+The replay artifact should therefore record both the printed source and
+the normalized compiler intent for each generated value or statement.
+For the Midnight review cases, that means at least:
+
+- intrinsic-expression intent for `FUNCTION PERSISTENT-HASH(...)`;
+- canonical byte-vector or scalar-field storage metadata after sugar
+  expansion;
+- disclosure source and target identifiers in source-to-target order;
+- the original overwide payload length and its local failure phase when
+  testing adapter or proof-setup errors.
+
+Shrinking may simplify around those records, but it must not rewrite
+them into a different language construct. A failing case that changes
+`FUNCTION PERSISTENT-HASH(...)` into `CALL "PERSISTENT-HASH"`, turns
+`OCTET-VECTOR LENGTH 32` into `PIC 9(78)`, swaps disclosure operands, or
+truncates a 100-byte adapter input to 64 bytes is not smaller; it is a
+different test.
+
 The generator therefore has no "helpful" compatibility mode for the old
 bulletin-board sketch. It must not convert an invalid hash `CALL` into a
 valid intrinsic `FUNCTION`, swap a reversed disclosure, reinterpret an
