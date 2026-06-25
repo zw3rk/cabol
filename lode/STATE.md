@@ -10,7 +10,7 @@
 > OCCURS tables, fixed-byte INSPECT TALLYING/REPLACING assignments, and
 > materialized OCCURS INSPECT TALLYING; source-level direct handoff now
 > covers materialized dynamic OCCURS returns, branch conditions, and
-> arithmetic COMPUTE reads; target/property docs now pin canonical
+> arithmetic COMPUTE/ADD reads; target/property docs now pin canonical
 > hash, disclosure, byte-vector/scalar, size-error spellings, and
 > failure-phase reporting;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -1132,13 +1132,13 @@ Source-level `IF OCCURS(runtime-index) = value` over materialized local
 range guard and explicit rejection remain structured, the branch
 condition keeps the finite table-selection `conditional` plus comparison
 `binary-op`, and each branch assignment feeds the direct `return`.
-Source-level `COMPUTE target = OCCURS(runtime-index) + literal` over a
-materialized local `OCCURS` table now reaches the same handoff path: the
-public index range guard remains a branch plus `OCCURS-INDEX-RANGE`
-rejection, the table read remains a finite `conditional`, the arithmetic
-stays a typed `binary-op`, and the assignment plus public return value
-are accepted by the experimental direct raw-artifact stage without
-Compact fallback.
+Source-level arithmetic statements over materialized local `OCCURS`
+tables now reach the same handoff path for both COMPUTE-from-table and
+ADD-from-table forms: the public index range guard remains a branch plus
+`OCCURS-INDEX-RANGE` rejection, the table read remains a finite
+`conditional`, the arithmetic stays a typed `binary-op`, and the
+assignment plus public return value are accepted by the experimental
+direct raw-artifact stage without Compact fallback.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has

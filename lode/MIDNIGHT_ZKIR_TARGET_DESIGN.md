@@ -2785,12 +2785,12 @@ Backend tests:
   branch condition's finite table-selection `conditional` plus
   comparison `binary-op`, and branch assignments feeding the direct
   return;
-- source-level `COMPUTE target = OCCURS(runtime-index) + literal` over
-  materialized local `OCCURS` tables reaches the experimental direct
-  raw-artifact handoff for pure circuits, preserving the range guard
-  rejection, finite table-selection `conditional`, arithmetic
-  `binary-op`, assignment, and direct return opcodes without falling
-  back to opaque Compact text;
+- source-level arithmetic statements over materialized local `OCCURS`
+  tables, including COMPUTE-from-table and ADD-from-table forms, reach
+  the experimental direct raw-artifact handoff for pure circuits,
+  preserving the range guard rejection, finite table-selection
+  `conditional`, arithmetic `binary-op`, assignment, and direct return
+  opcodes without falling back to opaque Compact text;
 - source-level fixed-byte `INSPECT ... TALLYING` over public linkage
   bytes reaches the experimental direct raw-artifact handoff for pure
   circuits, preserving bounded `slice`, `conditional`, and `binary-op`
