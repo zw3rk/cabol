@@ -1346,6 +1346,8 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   in
   assert_contains "direct plan records witness-only ineligibility"
     {|"witness-callback"|} direct_plan;
+  assert_contains "direct plan records witness host-call argument ids"
+    {|"argumentExpressionIds": [ "expr-|} direct_plan;
   let direct_boundary =
     read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
   in
@@ -1353,6 +1355,38 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
     {|"proofRequired": false|} direct_boundary;
   assert_contains "direct boundary records witness callback"
     {|"compactName": "get_local_witness"|} direct_boundary;
+  let direct_draft =
+    read_file (Filename.concat dir "contract.direct-zkir-draft.json")
+  in
+  assert_contains "direct draft records witness host-call opcode"
+    {|"opcode": "draft.host-call"|} direct_draft;
+  assert_contains "direct draft records witness host-call argument wires"
+    {|"argumentExpressionInputWireIds": [ "wire-|} direct_draft;
+  let direct_wire_program =
+    read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
+  in
+  assert_contains "direct wire program preserves witness host-call argument wires"
+    {|"argumentExpressionInputWireIds": [ "wire-|} direct_wire_program;
+  let direct_encoder_input =
+    read_file (Filename.concat dir "contract.direct-zkir-encoder-input.json")
+  in
+  assert_contains "direct encoder input preserves witness host-call argument wires"
+    {|"argumentExpressionInputWireIds": [ "wire-|} direct_encoder_input;
+  let direct_raw_preview =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
+  in
+  assert_contains "direct raw preview summarizes witness host-call argument wires"
+    "arg-wires=[wire-" direct_raw_preview;
+  let direct_raw_encoder =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-encoder.json")
+  in
+  assert_contains "direct raw encoder preserves witness host-call argument wires"
+    {|"argumentExpressionInputWireIds": [ "wire-|} direct_raw_encoder;
+  let direct_raw_artifact =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
+  in
+  assert_contains "direct raw artifact preserves witness host-call argument wires"
+    {|"argumentExpressionInputWireIds": [ "wire-|} direct_raw_artifact;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in

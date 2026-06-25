@@ -461,6 +461,8 @@ let instruction_json value_lookup wire_lookup idx op =
         @ [
             ( "argumentExpressionIds",
               string_list_json (assoc_string_list "argumentExpressionIds" op) );
+            ( "argumentExpressionInputWireIds",
+              string_list_json expression_input_wires );
             ("argumentTypes", string_list_json (assoc_string_list "argumentTypes" op));
           ]
         @ opt_json_field "returning" (assoc "returning" op)

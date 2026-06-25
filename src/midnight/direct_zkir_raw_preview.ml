@@ -263,9 +263,10 @@ let instruction_payload_summary instr opcode =
               (payload_scalar payload "valueExpressionInputWireId")
               (payload_scalar payload "disclosure")
         | "wire.host-call" ->
-            Printf.sprintf "host-call %s(%s) returning=%s"
+            Printf.sprintf "host-call %s(%s) arg-wires=%s returning=%s"
               (payload_scalar payload "target")
               (join_csv (assoc_string_list "argumentExpressionIds" payload))
+              (payload_wire_list payload "argumentExpressionInputWireIds")
               (payload_scalar payload "returning")
         | "wire.reject" ->
             Printf.sprintf "reject code=%s reason=%s"

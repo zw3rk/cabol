@@ -1343,10 +1343,10 @@ length/includes receiver and
 needle types, binary operand types, unary operand types, conditional
 child types, indexed receiver/index types and payloads, bytes-concat
 component types, generic function-call names and argument types/wires,
-display message expression input wires, host-call targets/arguments/returns,
-map-insert key/value expression IDs plus resolved key/value expression input
-wire IDs and disclosure metadata, and common expression/value dependency
-wire IDs.
+display message expression input wires, host-call targets/argument
+expression input wires/returns, map-insert key/value expression IDs plus
+resolved key/value expression input wire IDs and disclosure metadata, and
+common expression/value dependency wire IDs.
 The full `sourceInstruction` debug body remains in the wire-program
 artifact; later handoff layers carry only the compact reference.
 It also records top-level and per-circuit `encoderInputValidation`

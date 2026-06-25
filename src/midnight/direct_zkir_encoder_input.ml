@@ -68,6 +68,7 @@ let required_payload_fields = function
         "target";
         "compactTarget";
         "argumentExpressionIds";
+        "argumentExpressionInputWireIds";
         "argumentTypes";
         "returning";
       ]
