@@ -427,7 +427,7 @@
             "source": "CURRENT-MESSAGE",
             "compact": "current_message"
           },
-          "source": { "source": "\"\"", "compact": "\"\"" },
+          "source": { "source": "\"\"", "compact": "pad(64, \"\")" },
           "disclosure": true,
           "location": {
             "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
@@ -443,7 +443,7 @@
             "source": "AUTHOR-PUBLIC-KEY",
             "compact": "author_public_key"
           },
-          "source": { "source": "LOW-VALUES", "compact": "low_values" },
+          "source": { "source": "LOW-VALUES", "compact": "pad(32, \"\")" },
           "disclosure": true,
           "location": {
             "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",

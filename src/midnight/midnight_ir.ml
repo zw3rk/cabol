@@ -862,6 +862,16 @@ let function_type_arg_of_operand declarations = function
   | OpBool _ -> "Boolean"
   | op -> compact_type_of_indexed_operand declarations op
 
+let figurative_low_values_identifier id =
+  match String.uppercase_ascii id with
+  | "LOW-VALUE" | "LOW-VALUES" -> true
+  | _ -> false
+
+let zero_bytes_for_type compact_type =
+  match bytes_width compact_type with
+  | Some width -> Some (Printf.sprintf "pad(%d, \"\")" width)
+  | None -> None
+
 let compact_of_function_call declarations fname args compact_args =
   let type_args = List.map (function_type_arg_of_operand declarations) args in
   if is_persistent_hash_name fname then
@@ -954,6 +964,11 @@ let expression_of_operand_with_type declarations expected_type op =
       expression
         (Cabol_common.Ast_pp.show_operand op)
         (literal_to_compact ~expected_type lit)
+  | OpIdentifier id when figurative_low_values_identifier id -> (
+      match zero_bytes_for_type expected_type with
+      | Some compact ->
+          expression (Cabol_common.Ast_pp.show_operand op) compact
+      | None -> expression_of_operand declarations op)
   | _ -> expression_of_operand declarations op
 
 let map_lookup_expression compact_name key_expr =
@@ -1110,11 +1125,6 @@ let kind_of_compact_type compact_type =
   else if compact_type = "Field" then KindField
   else if compact_type = "Boolean" then KindBool
   else KindUnknown
-
-let figurative_low_values_identifier id =
-  match String.uppercase_ascii id with
-  | "LOW-VALUE" | "LOW-VALUES" -> true
-  | _ -> false
 
 let kind_of_map_type = function
   | MapBytestring -> KindBytes (Some 32)
@@ -7645,6 +7655,27 @@ let combine_guarded expr parts =
     diagnostics = List.concat_map (fun part -> part.diagnostics) parts;
   }
 
+let source_needs_target_type = function
+  | OpLiteral _ -> true
+  | OpIdentifier id when figurative_low_values_identifier id -> true
+  | _ -> false
+
+let target_typed_source_expression declarations target_decl source source_read =
+  match
+    ( source_needs_target_type source,
+      target_decl,
+      source_read.guards,
+      source_read.diagnostics )
+  with
+  | true, Some decl, [], [] ->
+      {
+        source_read with
+        expr =
+          expression_of_operand_with_type declarations decl.value_type.compact_type
+            source;
+      }
+  | _ -> source_read
+
 let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
     op =
   match op with
@@ -8301,8 +8332,9 @@ let lower_assignment env declarations loc source target disclosure =
   let target_decl = decl_of_operand declarations target in
   let allow_dynamic_source = target_allows_dynamic_source declarations target in
   let source_expr =
-    guarded_operand_expression ~allow_dynamic:allow_dynamic_source env
-      declarations loc source
+    guarded_operand_expression ~allow_dynamic:allow_dynamic_source env declarations
+      loc source
+    |> target_typed_source_expression declarations target_decl source
   in
   let source_private = operand_is_private env declarations source in
   let source_static =

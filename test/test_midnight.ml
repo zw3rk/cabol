@@ -436,10 +436,10 @@ let test_midnight_artifacts_are_written _ =
     {|"proofPlan": {|} manifest;
   assert_contains "manifest records direct ZKIR eligibility"
     {|"directZkirEligibility": {|} manifest;
-  assert_contains "manifest records no direct eligible bulletin circuits"
-    {|"eligibleCircuits": []|} manifest;
-  assert_contains "manifest records ineligible bulletin circuits"
-    {|"ineligibleCircuits": [ "post_message", "clear_message" ]|} manifest;
+  assert_contains "manifest records direct eligible bulletin circuits"
+    {|"eligibleCircuits": [ "post_message", "clear_message" ]|} manifest;
+  assert_contains "manifest records no direct ineligible bulletin circuits"
+    {|"ineligibleCircuits": []|} manifest;
   assert_contains "manifest records direct emitter unavailable"
     {|"directEmitterAvailable": false|} manifest;
   assert_contains "manifest records experimental direct handoff stage"
@@ -447,18 +447,14 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest records experimental direct handoff artifact"
     {|"directHandoffArtifact": "contract.direct-zkir-raw-artifact.json"|}
     manifest;
-  assert_contains "manifest marks direct handoff unavailable for bulletin"
-    {|"directHandoffStageAvailable": false|} manifest;
+  assert_contains "manifest marks direct handoff available for bulletin"
+    {|"directHandoffStageAvailable": true|} manifest;
   assert_contains "manifest records direct handoff stage availability"
     {|"stageAvailability": {|} manifest;
-  assert_contains "manifest records raw artifact stage unavailable for bulletin"
-    {|"rawArtifactAvailable": false|} manifest;
-  assert_contains "manifest records direct ineligible circuit"
-    {|"eligible": false|} manifest;
-  assert_contains "manifest records witness-storage ineligibility reason"
-    {|"reasons": [ "witness-storage" ]|} manifest;
-  assert_contains "manifest records witness-storage ineligibility"
-    {|"witness-storage"|} manifest;
+  assert_contains "manifest records raw artifact stage available for bulletin"
+    {|"rawArtifactAvailable": true|} manifest;
+  assert_contains "manifest records direct eligible circuit"
+    {|"eligible": true|} manifest;
   assert_not_contains "manifest no longer treats callback return sink as blocker"
     {|"witness-callback"|} manifest;
   assert_not_contains "manifest does not treat simple disclosure as direct blocker"
@@ -572,12 +568,16 @@ let test_midnight_artifacts_are_written _ =
     {|"path": "contract.direct-zkir-raw-encoder.json"|} manifest;
   assert_contains "manifest records direct raw-text status path"
     {|"path": "contract.direct-zkir-raw-text.json"|} manifest;
-  assert_contains "manifest records raw-preview file status list"
-    {|"directZkirRawPreviewFileStatus": []|} manifest;
-  assert_contains "manifest records raw-encoder file status list"
-    {|"directZkirRawEncoderFileStatus": []|} manifest;
-  assert_contains "manifest records raw-text candidate file status list"
-    {|"directZkirRawTextCandidateFileStatus": []|} manifest;
+  assert_contains "manifest records raw-preview post sidecar status"
+    {|"path": "direct-zkir/raw-preview/post_message.zkir.preview"|} manifest;
+  assert_contains "manifest records raw-preview clear sidecar status"
+    {|"path": "direct-zkir/raw-preview/clear_message.zkir.preview"|} manifest;
+  assert_contains "manifest records raw-encoder post sidecar status"
+    {|"path": "direct-zkir/raw-encoder/post_message.zkir.encoder.json"|}
+    manifest;
+  assert_contains "manifest records raw-text clear sidecar status"
+    {|"path": "direct-zkir/raw-text/clear_message.zkir.candidate"|}
+    manifest;
   assert_contains "manifest records direct comparison status path"
     {|"path": "contract.direct-zkir-comparison.json"|} manifest;
   assert_contains "manifest records direct handoff status summary"
@@ -592,12 +592,14 @@ let test_midnight_artifacts_are_written _ =
     {|"comparisonArtifact": "contract.direct-zkir-comparison.json"|} manifest;
   assert_contains "manifest direct handoff summary does not require managed refs"
     {|"managedReferenceRequiredForHandoff": false|} manifest;
-  assert_contains "manifest direct handoff summary records no eligible circuits"
-    {|"status": "no-direct-eligible-circuits"|} manifest;
-  assert_contains "manifest direct handoff summary records no handoff-ready circuits"
-    {|"handoffReadyCircuitCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary is ready"
+    {|"status": "ready-for-experimental-handoff"|} manifest;
+  assert_contains "manifest direct handoff summary records ready circuits"
+    {|"handoffReadyCircuitCount": 2|} manifest;
   assert_contains "manifest direct handoff summary records no blocked eligible circuits"
     {|"handoffBlockedCircuitCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary lists ready post circuit"
+    {|"handoffReadyCircuits": [ "post_message", "clear_message" ]|} manifest;
   assert_contains "manifest direct handoff summarizes public input boundaries"
     {|"rawArtifactPublicInputBoundaryCount": 1|} manifest;
   assert_contains "manifest direct handoff summarizes ledger read boundaries"
@@ -620,16 +622,16 @@ let test_midnight_artifacts_are_written _ =
     {|"rawArtifactLocalProofLedgerWriteCount": 6|} manifest;
   assert_contains "manifest direct handoff summarizes no return values"
     {|"rawArtifactLocalProofReturnValuePresentCount": 0|} manifest;
-  assert_contains "manifest direct handoff summary records skipped circuit not ready"
-    {|"directReadyForHandoff": false|} manifest;
+  assert_contains "manifest direct handoff summary records ready circuits"
+    {|"directReadyForHandoff": true|} manifest;
   assert_contains "manifest records direct comparison status summary"
     {|"directZkirComparisonStatus": {|} manifest;
-  assert_contains "manifest comparison summary records no eligible circuits"
-    {|"status": "no-direct-eligible-circuits"|} manifest;
-  assert_contains "manifest comparison summary records skipped result"
-    {|"comparisonResult": "skipped-ineligible"|} manifest;
-  assert_contains "manifest comparison summary records skipped count"
-    {|"skippedCircuitCount": 2|} manifest;
+  assert_contains "manifest comparison summary waits for managed reference"
+    {|"status": "waiting-for-managed-zkir-reference"|} manifest;
+  assert_contains "manifest comparison summary records unavailable byte comparison"
+    {|"comparisonResult": "byte-comparison-unavailable"|} manifest;
+  assert_contains "manifest comparison summary records no skipped circuits"
+    {|"skippedCircuitCount": 0|} manifest;
   assert_contains "manifest comparison summary records return boundaries"
     {|"rawArtifactReturnBoundaryPresentCount": 2|} manifest;
   assert_contains "manifest records non-empty direct artifacts"
@@ -650,47 +652,62 @@ let test_midnight_artifacts_are_written _ =
     {|"status": "plan-only"|} direct_plan;
   assert_contains "direct plan does not emit raw ZKIR"
     {|"rawZkirEmitted": false|} direct_plan;
-  assert_contains "direct plan skips post circuit"
-    {|"compactName": "post_message"|} direct_plan;
-  assert_contains "direct plan records skipped witness storage reason"
-    {|"reasons": [ "witness-storage" ]|} direct_plan;
-  assert_contains "direct plan records blocked witness storage reason"
-    {|"blockingReasons": [ "witness-storage" ]|} direct_plan;
+  assert_contains "direct plan records eligible bulletin circuits"
+    {|"eligibleCircuits": [ "post_message", "clear_message" ]|} direct_plan;
+  assert_contains "direct plan marks both bulletin circuits emitter-ready"
+    {|"emitterReadyCircuits": [ "post_message", "clear_message" ]|}
+    direct_plan;
+  assert_contains "direct plan records no emitter-blocked bulletin circuits"
+    {|"emitterBlockedCircuits": []|} direct_plan;
+  assert_contains "direct plan records no skipped bulletin circuits"
+    {|"skippedCircuits": []|} direct_plan;
   assert_not_contains "direct plan does not block witness return sink callbacks"
     {|"witness-callback"|} direct_plan;
-  assert_contains "direct plan records blocked circuit plan"
-    {|"blockedPlan": {|} direct_plan;
-  assert_contains "direct plan marks blocked plan ineligible"
-    {|"eligible": false|} direct_plan;
-  assert_contains "direct plan records blocked host call"
+  assert_contains "direct plan marks circuits eligible"
+    {|"eligible": true|} direct_plan;
+  assert_contains "direct plan records host call"
     {|"op": "host-call"|} direct_plan;
-  assert_contains "direct plan records blocked witness target"
+  assert_contains "direct plan records witness target"
     {|"compactTarget": "get_local_witness"|} direct_plan;
-  assert_contains "direct plan marks host call as structurally supported"
-    {|"emitterKind": "host-call",
-              "unsupportedReasons": []|} direct_plan;
+  assert_contains "direct plan marks host call kind"
+    {|"emitterKind": "host-call"|} direct_plan;
+  assert_contains "direct plan marks host call as supported"
+    {|"supported": true|} direct_plan;
+  assert_contains "direct plan records no host-call unsupported reasons"
+    {|"unsupportedReasons": []|} direct_plan;
   assert_contains "direct plan records disclosure assignments"
     {|"disclosure": true|} direct_plan;
   assert_not_contains "direct plan does not block simple disclosure assignments"
     {|"unsupportedReasons": [ "disclosure-boundary" ]|} direct_plan;
-  assert_contains "direct plan records blocked rejection operation"
+  assert_contains "direct plan records rejection operation"
     {|"op": "reject"|} direct_plan;
-  assert_contains "direct plan records blocked readiness"
-    {|"allOperationsSupported": false|} direct_plan;
+  assert_contains "direct plan records ready operations"
+    {|"allOperationsSupported": true|} direct_plan;
+  assert_contains "direct plan records ready expressions"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_contains "direct plan records typed spaces reset"
+    {|"compact": "pad(64, \"\")"|} direct_plan;
+  assert_contains "direct plan records typed low-values reset"
+    {|"compact": "pad(32, \"\")"|} direct_plan;
   let direct_boundary =
     read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
   in
   assert_contains "direct boundary format"
     {|"format": "cabol-direct-zkir-boundary"|} direct_boundary;
   assert_contains "direct boundary status"
-    {|"status": "proof-boundary-ready"|} direct_boundary;
+    {|"status": "direct-boundary-ready"|} direct_boundary;
   assert_contains "direct boundary does not emit raw ZKIR"
     {|"rawZkirEmitted": false|} direct_boundary;
   assert_contains "direct boundary records proof circuit"
     {|"proofCircuits": [ "post_message", "clear_message" ]|}
     direct_boundary;
-  assert_contains "direct boundary records ineligible post circuit"
-    {|"directEligibleForRawTextCandidate": false|} direct_boundary;
+  assert_contains "direct boundary records eligible bulletin circuits"
+    {|"directEligibleCircuits": [ "post_message", "clear_message" ]|}
+    direct_boundary;
+  assert_contains "direct boundary records raw text candidate eligibility"
+    {|"directEligibleForRawTextCandidate": true|} direct_boundary;
+  assert_contains "direct boundary records no direct ineligibility"
+    {|"directIneligibilityReasons": []|} direct_boundary;
   assert_contains "direct boundary records witness callback"
     {|"compactName": "get_local_witness"|} direct_boundary;
   assert_contains "direct boundary records witness callback returning field"
@@ -714,19 +731,15 @@ let test_midnight_artifacts_are_written _ =
     {|"status": "draft-only"|} direct_draft;
   assert_contains "direct draft does not emit raw ZKIR"
     {|"rawZkirEmitted": false|} direct_draft;
-  assert_contains "direct draft skips ineligible bulletin circuits"
-    {|"skippedCircuits": [|} direct_draft;
-  assert_contains "direct draft records blocked draft availability"
-    {|"blockedDraftAvailable": true|} direct_draft;
-  assert_contains "direct draft records blocked draft object"
-    {|"blockedDraft": {|} direct_draft;
-  assert_contains "direct draft marks blocked circuit not ready"
-    {|"draftReady": false|} direct_draft;
-  assert_contains "direct draft records blocked host call opcode"
+  assert_contains "direct draft records no skipped bulletin circuits"
+    {|"skippedCircuits": []|} direct_draft;
+  assert_contains "direct draft marks bulletin circuits ready"
+    {|"draftReady": true|} direct_draft;
+  assert_contains "direct draft records host call opcode"
     {|"opcode": "draft.host-call"|} direct_draft;
-  assert_contains "direct draft records blocked host call target"
+  assert_contains "direct draft records host call target"
     {|"compactTarget": "get_local_witness"|} direct_draft;
-  assert_contains "direct draft records direct reject opcode in blocked draft"
+  assert_contains "direct draft records direct reject opcode"
     {|"opcode": "draft.reject"|} direct_draft;
   assert_contains "direct draft records disclosure assignment payload"
     {|"disclosure": true|} direct_draft;
@@ -735,21 +748,22 @@ let test_midnight_artifacts_are_written _ =
   in
   assert_contains "direct wire program format"
     {|"format": "cabol-direct-zkir-wire-program"|} direct_wire_program;
-  assert_contains "direct wire program records no eligible bulletin circuits"
-    {|"status": "no-wire-program-circuits"|} direct_wire_program;
+  assert_contains "direct wire program is ready for bulletin circuits"
+    {|"status": "wire-program-ready"|} direct_wire_program;
   assert_contains "direct wire program records internal artifact kind"
     {|"artifactKind": "cabol-internal-wire-program"|} direct_wire_program;
   assert_contains "direct wire program does not claim official zkir"
     {|"officialZkir": false|} direct_wire_program;
   assert_contains "direct wire program does not emit raw zkir"
     {|"rawZkirEmitted": false|} direct_wire_program;
-  assert_contains "direct wire program skips bulletin circuits"
-    {|"skippedCircuits": [|} direct_wire_program;
-  assert_contains "direct wire program records blocked availability"
-    {|"blockedWireProgramAvailable": true|} direct_wire_program;
-  assert_contains "direct wire program carries blocked program"
-    {|"blockedWireProgram": {|} direct_wire_program;
-  assert_contains "direct wire program carries typed blocked host calls"
+  assert_contains "direct wire program records ready circuits"
+    {|"wireProgramCircuits": [ "post_message", "clear_message" ]|}
+    direct_wire_program;
+  assert_contains "direct wire program records no skipped circuits"
+    {|"skippedCircuits": []|} direct_wire_program;
+  assert_contains "direct wire program validates supported opcodes"
+    {|"supportedWireOpcodes": true|} direct_wire_program;
+  assert_contains "direct wire program carries typed host calls"
     {|"wireOpcode": "wire.host-call"|} direct_wire_program;
   assert_contains "direct wire program carries witness argument wire ids"
     {|"witnessCallbackArgumentWireIds": []|} direct_wire_program;
@@ -761,28 +775,27 @@ let test_midnight_artifacts_are_written _ =
     {|"witnessStorageWires": [|} direct_wire_program;
   assert_contains "direct wire program identifies witness secret value"
     {|"valueName": "secret_key"|} direct_wire_program;
-  assert_contains "direct wire program carries typed blocked disclosure assigns"
+  assert_contains "direct wire program carries typed disclosure assigns"
     {|"wireOpcode": "wire.assign"|} direct_wire_program;
   let direct_encoder_input =
     read_file (Filename.concat dir "contract.direct-zkir-encoder-input.json")
   in
   assert_contains "direct encoder input format"
     {|"format": "cabol-direct-zkir-encoder-input"|} direct_encoder_input;
-  assert_contains "direct encoder input records no eligible bulletin circuits"
-    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
-  assert_contains "direct encoder input is not raw-encoder-ready without circuits"
-    {|"readyForRawEncoder": false|} direct_encoder_input;
+  assert_contains "direct encoder input is ready for bulletin circuits"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "direct encoder input is raw-encoder-ready"
+    {|"readyForRawEncoder": true|} direct_encoder_input;
   assert_contains "direct encoder input does not claim official zkir"
     {|"officialZkir": false|} direct_encoder_input;
-  assert_contains "direct encoder input skips bulletin circuits"
-    {|"skippedCircuits": [|} direct_encoder_input;
-  assert_contains "direct encoder input records blocked availability"
-    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
-  assert_contains "direct encoder input carries blocked input"
-    {|"blockedEncoderInput": {|} direct_encoder_input;
-  assert_contains "direct encoder input marks blocked raw encoder handoff"
-    {|"blockedForRawEncoder": true|} direct_encoder_input;
-  assert_contains "direct encoder input carries typed blocked host calls"
+  assert_contains "direct encoder input records ready circuits"
+    {|"encoderInputCircuits": [ "post_message", "clear_message" ]|}
+    direct_encoder_input;
+  assert_contains "direct encoder input records no skipped circuits"
+    {|"skippedCircuits": []|} direct_encoder_input;
+  assert_contains "direct encoder input has complete payloads"
+    {|"payloadsComplete": true|} direct_encoder_input;
+  assert_contains "direct encoder input carries typed host calls"
     {|"wireOpcode": "wire.host-call"|} direct_encoder_input;
   assert_contains "direct encoder input carries host call payload"
     {|"encoderPayload": {|} direct_encoder_input;
@@ -795,31 +808,27 @@ let test_midnight_artifacts_are_written _ =
   in
   assert_contains "direct raw preview format"
     {|"format": "cabol-direct-zkir-raw-preview"|} direct_raw_preview;
-  assert_contains "direct raw preview records no eligible bulletin circuits"
-    {|"status": "no-raw-preview-circuits"|} direct_raw_preview;
-  assert_contains "direct raw preview emits no preview text for bulletin"
-    {|"rawPreviewEmitted": false|} direct_raw_preview;
+  assert_contains "direct raw preview is ready for bulletin circuits"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "direct raw preview emits preview text for bulletin"
+    {|"rawPreviewEmitted": true|} direct_raw_preview;
   assert_contains "direct raw preview validation is present"
     {|"rawPreviewValidation": {|} direct_raw_preview;
-  assert_contains "direct raw preview is not comparison-ready without circuits"
-    {|"readyForComparison": false|} direct_raw_preview;
-  assert_contains "direct raw preview records zero preview circuits"
-    {|"rawPreviewCircuitCount": 0|} direct_raw_preview;
+  assert_contains "direct raw preview is comparison-ready"
+    {|"readyForComparison": true|} direct_raw_preview;
+  assert_contains "direct raw preview records post sidecar"
+    {|"rawPreviewPath": "direct-zkir/raw-preview/post_message.zkir.preview"|}
+    direct_raw_preview;
+  assert_contains "direct raw preview records clear sidecar"
+    {|"rawPreviewPath": "direct-zkir/raw-preview/clear_message.zkir.preview"|}
+    direct_raw_preview;
   assert_contains "direct raw preview does not claim official zkir"
     {|"officialZkir": false|} direct_raw_preview;
   assert_contains "direct raw preview does not emit raw zkir"
     {|"rawZkirEmitted": false|} direct_raw_preview;
-  assert_contains "direct raw preview skips bulletin circuits"
-    {|"skippedCircuits": [|} direct_raw_preview;
-  assert_contains "direct raw preview records blocked availability"
-    {|"blockedRawPreviewAvailable": true|} direct_raw_preview;
-  assert_contains "direct raw preview carries blocked preview"
-    {|"blockedRawPreview": {|} direct_raw_preview;
-  assert_contains "direct raw preview marks blocked preview"
-    {|"blockedForRawPreview": true|} direct_raw_preview;
-  assert_contains "direct raw preview does not assign blocked sidecar path"
-    {|"rawPreviewPath": null|} direct_raw_preview;
-  assert_contains "direct raw preview carries typed blocked host calls"
+  assert_contains "direct raw preview records no skipped circuits"
+    {|"skippedCircuits": []|} direct_raw_preview;
+  assert_contains "direct raw preview carries typed host calls"
     {|"wireOpcode": "wire.host-call"|} direct_raw_preview;
   assert_contains "direct raw preview carries witness callback return wires"
     {|"witnessCallbackReturnWires": [|} direct_raw_preview;
@@ -830,29 +839,25 @@ let test_midnight_artifacts_are_written _ =
   in
   assert_contains "direct raw encoder format"
     {|"format": "cabol-direct-zkir-raw-encoder"|} direct_raw_encoder;
-  assert_contains "direct raw encoder records no eligible bulletin circuits"
-    {|"status": "no-raw-encoder-circuits"|} direct_raw_encoder;
-  assert_contains "direct raw encoder emits no program for bulletin"
-    {|"rawEncoderEmitted": false|} direct_raw_encoder;
+  assert_contains "direct raw encoder is ready for bulletin circuits"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
+  assert_contains "direct raw encoder emits program for bulletin"
+    {|"rawEncoderEmitted": true|} direct_raw_encoder;
   assert_contains "direct raw encoder validation is present"
     {|"rawEncoderValidation": {|} direct_raw_encoder;
-  assert_contains "direct raw encoder has no sidecar files"
-    {|"rawEncoderFiles": []|} direct_raw_encoder;
+  assert_contains "direct raw encoder records post sidecar"
+    {|"rawEncoderPath": "direct-zkir/raw-encoder/post_message.zkir.encoder.json"|}
+    direct_raw_encoder;
+  assert_contains "direct raw encoder records clear sidecar"
+    {|"rawEncoderPath": "direct-zkir/raw-encoder/clear_message.zkir.encoder.json"|}
+    direct_raw_encoder;
   assert_contains "direct raw encoder does not claim official zkir"
     {|"officialZkir": false|} direct_raw_encoder;
   assert_contains "direct raw encoder does not emit raw zkir"
     {|"rawZkirEmitted": false|} direct_raw_encoder;
-  assert_contains "direct raw encoder skips bulletin circuits"
-    {|"skippedCircuits": [|} direct_raw_encoder;
-  assert_contains "direct raw encoder records blocked availability"
-    {|"blockedRawEncoderAvailable": true|} direct_raw_encoder;
-  assert_contains "direct raw encoder carries blocked encoder"
-    {|"blockedRawEncoder": {|} direct_raw_encoder;
-  assert_contains "direct raw encoder marks blocked encoder"
-    {|"blockedForRawEncoder": true|} direct_raw_encoder;
-  assert_contains "direct raw encoder keeps blocked sidecar path null"
-    {|"rawEncoderPath": null|} direct_raw_encoder;
-  assert_contains "direct raw encoder carries typed blocked host call"
+  assert_contains "direct raw encoder records no skipped circuits"
+    {|"skippedCircuits": []|} direct_raw_encoder;
+  assert_contains "direct raw encoder carries typed host call"
     {|"encoderOpcode": "encode.host-call"|} direct_raw_encoder;
   assert_contains "direct raw encoder carries witness callback return wires"
     {|"witnessCallbackReturnWires": [|} direct_raw_encoder;
@@ -863,31 +868,25 @@ let test_midnight_artifacts_are_written _ =
   in
   assert_contains "direct raw text candidate format"
     {|"format": "cabol-direct-zkir-raw-text-candidate"|} direct_raw_text;
-  assert_contains "direct raw text candidate records no eligible bulletin circuits"
-    {|"status": "no-raw-text-candidate-circuits"|} direct_raw_text;
-  assert_contains "direct raw text candidate emits no sidecar for bulletin"
-    {|"rawTextCandidateEmitted": false|} direct_raw_text;
+  assert_contains "direct raw text candidate is ready for bulletin circuits"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
+  assert_contains "direct raw text candidate emits sidecars for bulletin"
+    {|"rawTextCandidateEmitted": true|} direct_raw_text;
   assert_contains "direct raw text candidate validation is present"
     {|"rawTextCandidateValidation": {|} direct_raw_text;
-  assert_contains "direct raw text candidate has no sidecar files"
-    {|"rawTextCandidateFiles": []|} direct_raw_text;
-  assert_contains "direct raw text candidate has no map sidecar files"
-    {|"rawTextCandidateMapFiles": []|} direct_raw_text;
+  assert_contains "direct raw text candidate records post sidecar"
+    {|"rawTextCandidatePath": "direct-zkir/raw-text/post_message.zkir.candidate"|}
+    direct_raw_text;
+  assert_contains "direct raw text candidate records clear sidecar"
+    {|"rawTextCandidatePath": "direct-zkir/raw-text/clear_message.zkir.candidate"|}
+    direct_raw_text;
   assert_contains "direct raw text candidate does not claim official zkir"
     {|"officialZkir": false|} direct_raw_text;
   assert_contains "direct raw text candidate does not emit raw zkir"
     {|"rawZkirEmitted": false|} direct_raw_text;
-  assert_contains "direct raw text candidate skips bulletin circuits"
-    {|"skippedCircuits": [|} direct_raw_text;
-  assert_contains "direct raw text candidate records blocked availability"
-    {|"blockedRawTextCandidateAvailable": true|} direct_raw_text;
-  assert_contains "direct raw text candidate carries blocked candidate"
-    {|"blockedRawTextCandidate": {|} direct_raw_text;
-  assert_contains "direct raw text candidate marks blocked candidate"
-    {|"blockedForRawTextCandidate": true|} direct_raw_text;
-  assert_contains "direct raw text candidate keeps blocked sidecar path null"
-    {|"rawTextCandidatePath": null|} direct_raw_text;
-  assert_contains "direct raw text candidate carries typed blocked host call"
+  assert_contains "direct raw text candidate records no skipped circuits"
+    {|"skippedCircuits": []|} direct_raw_text;
+  assert_contains "direct raw text candidate carries typed host call"
     {|"encoderOpcode": "encode.host-call"|} direct_raw_text;
   assert_contains "direct raw text candidate carries witness callback return wires"
     {|"witnessCallbackReturnWires": [|} direct_raw_text;
@@ -898,32 +897,25 @@ let test_midnight_artifacts_are_written _ =
   in
   assert_contains "direct raw artifact format"
     {|"format": "cabol-direct-zkir-raw-artifact"|} direct_raw_artifact;
-  assert_contains "direct raw artifact records no eligible bulletin circuits"
-    {|"status": "no-direct-raw-artifact-circuits"|} direct_raw_artifact;
-  assert_contains "direct raw artifact emits no sidecar for bulletin"
-    {|"directRawArtifactEmitted": false|} direct_raw_artifact;
-  assert_contains "direct raw artifact has no sidecar files"
-    {|"directRawArtifactFiles": []|} direct_raw_artifact;
-  assert_contains "direct raw artifact has no map sidecar files"
-    {|"directRawArtifactMapFiles": []|} direct_raw_artifact;
+  assert_contains "direct raw artifact is ready for bulletin circuits"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "direct raw artifact emits sidecars for bulletin"
+    {|"directRawArtifactEmitted": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact records post sidecar"
+    {|"directRawArtifactPath": "direct-zkir/raw-artifact/post_message.zkir.experimental"|}
+    direct_raw_artifact;
+  assert_contains "direct raw artifact records clear sidecar"
+    {|"directRawArtifactPath": "direct-zkir/raw-artifact/clear_message.zkir.experimental"|}
+    direct_raw_artifact;
   assert_contains "direct raw artifact does not claim official zkir"
     {|"officialZkir": false|} direct_raw_artifact;
   assert_contains "direct raw artifact does not emit raw zkir"
     {|"rawZkirEmitted": false|} direct_raw_artifact;
-  assert_contains "direct raw artifact skips bulletin circuits"
-    {|"skippedCircuits": [|} direct_raw_artifact;
-  assert_contains "direct raw artifact records blocked availability"
-    {|"blockedDirectRawArtifactAvailable": true|} direct_raw_artifact;
-  assert_contains "direct raw artifact carries blocked artifact"
-    {|"blockedDirectRawArtifact": {|} direct_raw_artifact;
-  assert_contains "direct raw artifact marks blocked artifact"
-    {|"blockedForDirectRawArtifact": true|} direct_raw_artifact;
-  assert_contains "direct raw artifact keeps blocked artifact path null"
-    {|"directRawArtifactPath": null|} direct_raw_artifact;
-  assert_contains "direct raw artifact derives blocked line map"
-    {|"sourceRawTextCandidateMapSource": "derived-blocked-row"|}
-    direct_raw_artifact;
-  assert_contains "direct raw artifact carries typed blocked host call"
+  assert_contains "direct raw artifact records no skipped circuits"
+    {|"skippedCircuits": []|} direct_raw_artifact;
+  assert_contains "direct raw artifact validates boundary metadata"
+    {|"directRawArtifactBoundaryMetadataPresent": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries typed host call"
     {|"encoderOpcode": "encode.host-call"|} direct_raw_artifact;
   assert_contains "direct raw artifact carries witness callback boundary"
     {|"witnessCallbacks": [|} direct_raw_artifact;
@@ -931,31 +923,27 @@ let test_midnight_artifacts_are_written _ =
     {|"witnessCallbackReturnWires": [|} direct_raw_artifact;
   assert_contains "direct raw artifact carries witness storage wires"
     {|"witnessStorageWires": [|} direct_raw_artifact;
-  assert_bool "ineligible bulletin circuits do not write preview sidecars"
-    (not
-       (Sys.file_exists
-          (Filename.concat dir
-             "direct-zkir/raw-preview/post_message.zkir.preview")));
-  assert_bool "ineligible bulletin circuits do not write raw encoder sidecars"
-    (not
-       (Sys.file_exists
-          (Filename.concat dir
-             "direct-zkir/raw-encoder/post_message.zkir.encoder.json")));
-  assert_bool "ineligible bulletin circuits do not write raw text sidecars"
-    (not
-       (Sys.file_exists
-          (Filename.concat dir
-             "direct-zkir/raw-text/post_message.zkir.candidate")));
-  assert_bool "ineligible bulletin circuits do not write raw text map sidecars"
-    (not
-       (Sys.file_exists
-          (Filename.concat dir
-             "direct-zkir/raw-text/post_message.zkir.candidate.map.json")));
-  assert_bool "ineligible bulletin circuits do not write raw artifact sidecars"
-    (not
-       (Sys.file_exists
-          (Filename.concat dir
-             "direct-zkir/raw-artifact/post_message.zkir.experimental")));
+  assert_bool "bulletin post circuit writes preview sidecar"
+    (Sys.file_exists
+       (Filename.concat dir "direct-zkir/raw-preview/post_message.zkir.preview"));
+  assert_bool "bulletin clear circuit writes preview sidecar"
+    (Sys.file_exists
+       (Filename.concat dir "direct-zkir/raw-preview/clear_message.zkir.preview"));
+  assert_bool "bulletin post circuit writes raw encoder sidecar"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/raw-encoder/post_message.zkir.encoder.json"));
+  assert_bool "bulletin clear circuit writes raw text sidecar"
+    (Sys.file_exists
+       (Filename.concat dir "direct-zkir/raw-text/clear_message.zkir.candidate"));
+  assert_bool "bulletin post circuit writes raw artifact sidecar"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/raw-artifact/post_message.zkir.experimental"));
+  assert_bool "bulletin clear circuit writes raw artifact sidecar"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/raw-artifact/clear_message.zkir.experimental"));
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -984,30 +972,54 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "direct comparison links raw artifact artifact"
     {|"rawArtifactArtifact": "contract.direct-zkir-raw-artifact.json"|}
     direct_comparison;
-  assert_contains "direct comparison records no raw preview files"
-    {|"rawPreviewFiles": []|} direct_comparison;
-  assert_contains "direct comparison records no raw encoder files"
-    {|"rawEncoderFiles": []|} direct_comparison;
-  assert_contains "direct comparison records no raw text candidate files"
-    {|"rawTextCandidateFiles": []|} direct_comparison;
-  assert_contains "direct comparison records no raw text candidate map files"
-    {|"rawTextCandidateMapFiles": []|} direct_comparison;
-  assert_contains "direct comparison records no eligible bulletin circuits"
-    {|"status": "no-direct-eligible-circuits"|} direct_comparison;
-  assert_contains "direct comparison skips ineligible bulletin circuits"
-    {|"comparisonState": "skipped-ineligible"|} direct_comparison;
-  assert_contains "direct comparison marks skipped comparison kind"
-    {|"comparisonKind": "skipped-ineligible"|} direct_comparison;
-  assert_contains "direct comparison records skipped proof reference kind"
+  assert_contains "direct comparison records raw preview files"
+    {|"rawPreviewFiles": [|} direct_comparison;
+  assert_contains "direct comparison records post raw preview file"
+    {|"direct-zkir/raw-preview/post_message.zkir.preview"|} direct_comparison;
+  assert_contains "direct comparison records clear raw preview file"
+    {|"direct-zkir/raw-preview/clear_message.zkir.preview"|} direct_comparison;
+  assert_contains "direct comparison records raw encoder files"
+    {|"rawEncoderFiles": [|} direct_comparison;
+  assert_contains "direct comparison records post raw encoder file"
+    {|"direct-zkir/raw-encoder/post_message.zkir.encoder.json"|}
+    direct_comparison;
+  assert_contains "direct comparison records clear raw encoder file"
+    {|"direct-zkir/raw-encoder/clear_message.zkir.encoder.json"|}
+    direct_comparison;
+  assert_contains "direct comparison records raw text candidate files"
+    {|"rawTextCandidateFiles": [|} direct_comparison;
+  assert_contains "direct comparison records post raw text candidate file"
+    {|"direct-zkir/raw-text/post_message.zkir.candidate"|} direct_comparison;
+  assert_contains "direct comparison records clear raw text candidate file"
+    {|"direct-zkir/raw-text/clear_message.zkir.candidate"|} direct_comparison;
+  assert_contains "direct comparison records raw text candidate map files"
+    {|"rawTextCandidateMapFiles": [|} direct_comparison;
+  assert_contains "direct comparison records post raw text map file"
+    {|"direct-zkir/raw-text/post_message.zkir.candidate.map.json"|}
+    direct_comparison;
+  assert_contains "direct comparison records clear raw text map file"
+    {|"direct-zkir/raw-text/clear_message.zkir.candidate.map.json"|}
+    direct_comparison;
+  assert_contains "direct comparison waits for managed ZKIR references"
+    {|"status": "waiting-for-managed-zkir-reference"|} direct_comparison;
+  assert_contains "direct comparison records eligible bulletin circuits"
+    {|"eligibleCircuits": [ "post_message", "clear_message" ]|}
+    direct_comparison;
+  assert_contains "direct comparison waits per circuit"
+    {|"comparisonState": "waiting-for-managed-zkir-reference"|}
+    direct_comparison;
+  assert_contains "direct comparison records proof comparison kind"
+    {|"comparisonKind": "proof-zkir-byte-reference"|} direct_comparison;
+  assert_contains "direct comparison records proof reference kind"
     {|"managedReferenceKind": "proof-zkir"|} direct_comparison;
-  assert_contains "direct comparison records skipped proof requirement"
+  assert_contains "direct comparison records proof requirement"
     {|"requiredForProof": true|} direct_comparison;
-  assert_contains "direct comparison blocks skipped byte comparison"
+  assert_contains "direct comparison awaits byte comparison"
     {|"byteComparisonAvailable": false|} direct_comparison;
-  assert_contains "direct comparison records skipped result"
-    {|"comparisonResult": "skipped-ineligible"|} direct_comparison;
-  assert_contains "direct comparison summarizes skipped circuits"
-    {|"skippedCircuitCount": 2|} direct_comparison;
+  assert_contains "direct comparison records unavailable byte result"
+    {|"comparisonResult": "byte-comparison-unavailable"|} direct_comparison;
+  assert_contains "direct comparison summarizes no skipped circuits"
+    {|"skippedCircuitCount": 0|} direct_comparison;
   assert_contains "direct comparison summarizes public input boundaries"
     {|"rawArtifactPublicInputBoundaryCount": 1|} direct_comparison;
   assert_contains "direct comparison summarizes ledger read boundaries"
@@ -1032,46 +1044,49 @@ let test_midnight_artifacts_are_written _ =
     {|"rawArtifactLocalProofReturnValuePresentCount": 0|} direct_comparison;
   assert_contains "direct comparison summarizes return boundaries"
     {|"rawArtifactReturnBoundaryPresentCount": 2|} direct_comparison;
-  assert_contains "direct comparison records blocked plan availability"
-    {|"blockedPlanAvailable": true|} direct_comparison;
-  assert_contains "direct comparison carries skipped circuit boundary"
+  assert_contains "direct comparison carries circuit boundary"
     {|"directBoundary": {|} direct_comparison;
-  assert_contains "direct comparison records blocked draft availability"
-    {|"blockedDraftAvailable": true|} direct_comparison;
-  assert_contains "direct comparison records blocked wire availability"
-    {|"blockedWireProgramAvailable": true|} direct_comparison;
-  assert_contains "direct comparison carries blocked wire program"
+  assert_contains "direct comparison records ready wire program"
+    {|"wireProgramReady": true|} direct_comparison;
+  assert_contains "direct comparison carries ready wire program"
     {|"directWireProgram": {|} direct_comparison;
-  assert_contains "direct comparison records blocked encoder availability"
-    {|"blockedEncoderInputAvailable": true|} direct_comparison;
-  assert_contains "direct comparison carries blocked encoder input"
+  assert_contains "direct comparison records ready raw preview"
+    {|"rawPreviewReady": true|} direct_comparison;
+  assert_contains "direct comparison carries ready encoder input"
     {|"directEncoderInput": {|} direct_comparison;
-  assert_contains "direct comparison records blocked raw preview availability"
-    {|"blockedRawPreviewAvailable": true|} direct_comparison;
-  assert_contains "direct comparison carries blocked raw preview"
+  assert_contains "direct comparison carries ready raw preview"
     {|"directRawPreview": {|} direct_comparison;
-  assert_contains "direct comparison records blocked raw encoder availability"
-    {|"blockedRawEncoderAvailable": true|} direct_comparison;
-  assert_contains "direct comparison carries blocked raw encoder"
+  assert_contains "direct comparison records ready raw encoder"
+    {|"rawEncoderReady": true|} direct_comparison;
+  assert_contains "direct comparison carries ready raw encoder"
     {|"directRawEncoder": {|} direct_comparison;
-  assert_contains "direct comparison records blocked raw text availability"
-    {|"blockedRawTextCandidateAvailable": true|} direct_comparison;
-  assert_contains "direct comparison carries blocked raw text candidate"
+  assert_contains "direct comparison records ready raw text candidate"
+    {|"rawTextCandidateReady": true|} direct_comparison;
+  assert_contains "direct comparison carries ready raw text candidate"
     {|"directRawTextCandidate": {|} direct_comparison;
-  assert_contains "direct comparison records blocked raw artifact availability"
-    {|"blockedDirectRawArtifactAvailable": true|} direct_comparison;
-  assert_contains "direct comparison carries blocked raw artifact"
+  assert_contains "direct comparison records ready raw artifact"
+    {|"rawArtifactReady": true|} direct_comparison;
+  assert_contains "direct comparison carries ready raw artifact"
     {|"directRawArtifact": {|} direct_comparison;
-  assert_contains "direct comparison records blocked readiness"
-    {|"allOperationsSupported": false|} direct_comparison;
-  assert_contains "direct comparison marks host call as structurally supported"
-    {|"emitterKind": "host-call",
-              "unsupportedReasons": []|} direct_comparison;
-  assert_contains "direct comparison carries blocked draft instructions"
+  assert_contains "direct comparison records supported operations"
+    {|"allOperationsSupported": true|} direct_comparison;
+  assert_contains "direct comparison records complete payload digests"
+    {|"directPayloadDigestsComplete": true|} direct_comparison;
+  assert_contains "direct comparison records payload digest integrity"
+    {|"directPayloadDigestIntegrity": true|} direct_comparison;
+  assert_contains "direct comparison records complete source refs"
+    {|"directSourceInstructionRefsComplete": true|} direct_comparison;
+  assert_contains "direct comparison records source ref integrity"
+    {|"directSourceInstructionRefIntegrity": true|} direct_comparison;
+  assert_contains "direct comparison records boundary metadata"
+    {|"rawArtifactBoundaryMetadataPresent": true|} direct_comparison;
+  assert_contains "direct comparison carries host call operation kind"
+    {|"operationKind": "host-call"|} direct_comparison;
+  assert_contains "direct comparison carries ready draft instructions"
     {|"opcode": "draft.host-call"|} direct_comparison;
-  assert_contains "direct comparison carries blocked wire instructions"
+  assert_contains "direct comparison carries ready wire instructions"
     {|"wireOpcode": "wire.host-call"|} direct_comparison;
-  assert_contains "direct comparison carries blocked encoder payload"
+  assert_contains "direct comparison carries ready encoder payload"
     {|"encoderPayload": {|} direct_comparison;
   assert_contains "direct comparison carries witness callback return wires"
     {|"witnessCallbackReturnWires": [|} direct_comparison;

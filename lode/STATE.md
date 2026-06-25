@@ -68,28 +68,28 @@
 > `ledgerWriteWires` through wire-program, encoder-input, raw-preview,
 > raw-encoder, raw-text, and final direct raw-artifact rows plus
 > `ledgerReadBoundaries` and `ledgerWriteBoundaries` in the final
-> artifact; circuits that remain blocked by witness-storage reads now
-> also preserve
+> artifact; privacy-validated witness-storage reads and callback returns
+> now preserve
 > explicit `witnessCallbackArgumentWireIds`,
 > `witnessCallbackReturnWireIds`,
 > `witnessCallbackReturnWires`, and `witnessStorageWires` through that
-> same blocked handoff chain and copy boundary `witnessCallbacks` into
-> final raw-artifact rows without changing eligibility; host-call
+> same direct handoff chain and copy boundary `witnessCallbacks` into
+> final raw-artifact rows; host-call
 > operation rows are now structurally supported by the experimental
 > direct emitter, and callbacks that return into `WITNESS-STORAGE`
-> without any later witness read may proceed as witness-return proof
-> inputs through the experimental direct raw-artifact handoff, while
-> later witness-storage reads and unsupported host-callback shapes remain
-> explicit privacy/boundary eligibility gates; comparison
+> may proceed as witness-return proof inputs through the experimental
+> direct raw-artifact handoff, while unsupported host-callback shapes and
+> witness-tainted callback arguments remain explicit privacy/boundary
+> eligibility gates; comparison
 > and manifest summaries now count raw-artifact public input,
 > ledger-read, ledger-write, witness-callback, witness wire, witness
 > storage wire, local proof input/output template, and return-boundary
 > metadata per circuit and in aggregate;
 > non-disclosed
 > ledger map writes, non-ledger/invalid
-> disclosure moves, witness-storage reads, callbacks with witness-tainted
-> arguments, and callbacks without a typed witness-storage return sink
-> still block the current direct handoff;
+> disclosure moves, callbacks with witness-tainted arguments, and
+> callbacks without a typed witness-storage return sink still block the
+> current direct handoff;
 > pure source-level statically bounded `PERFORM VARYING` and
 > `PERFORM UNTIL` loops now reach that same handoff after unrolling into
 > assignment, `binary-op`, and return rows;
@@ -997,10 +997,11 @@ references may proceed as explicit public proof-boundary inputs, simple
 `MOVE source TO ledger-target WITH DISCLOSURE` assignments may proceed
 as explicit public ledger-write boundary outputs, and a host callback
 that returns into `WITNESS-STORAGE` may proceed when the witness value
-is only a proof-setup input sink. Ledger map writes, non-ledger
-disclosure shapes, later witness-storage reads, witness-tainted callback
-arguments, and host callbacks without a typed witness-storage return
-sink remain blocked. The proof plan distinguishes ordinary witness-only
+is a proof-boundary input. Privacy-validated later witness-storage reads
+now stay in the direct handoff as local proof inputs. Ledger map writes,
+non-ledger disclosure shapes, witness-tainted callback arguments, and
+host callbacks without a typed witness-storage return sink remain
+blocked. The proof plan distinguishes ordinary witness-only
 runtime circuits from ledger-touching provable circuits:
 witness-only circuits are `impure-witness-runtime` and do not require
 `.zkir` / key outputs, whereas ledger-touching circuits are
@@ -1300,9 +1301,9 @@ missing boundaries rather than opaque skipped names. Witness callbacks
 are also represented explicitly as typed `host-call` rows; the
 operation shape is now structurally supported by the experimental
 direct emitter. A callback whose return is a witness-storage sink can be
-direct-eligible when the witness value is not subsequently read, while
-later witness-storage reads still block with `witness-storage` and
-unsupported callback shapes still block with `witness-callback`.
+direct-eligible, and privacy-validated later reads of that witness value
+remain local proof inputs instead of `witness-storage` blockers.
+Unsupported callback shapes still block with `witness-callback`.
 Non-disclosure `map-insert` rows and disclosed
 ledger map writes are now supported by the experimental direct handoff
 through the raw-artifact stage; non-disclosed ledger map writes and
@@ -1591,10 +1592,11 @@ structured but block with `unsupported-assignment-target`,
 `unsupported-map-insert-receiver`, `unsupported-map-insert-key-type`, or
 `unsupported-map-insert-value-type`. Host calls are structurally
 supported operation rows. A callback returning into witness storage is
-eligible as a proof-setup input sink when no later operation reads that
-witness value; callbacks with witness-tainted arguments, callbacks
-without a typed return sink, and later witness-storage reads still keep
-the circuit out of the direct handoff. This is an
+eligible as a proof-setup input, and later privacy-validated
+witness-storage reads remain in the direct handoff as local proof input
+wires. Callbacks with witness-tainted arguments and callbacks without a
+typed return sink still keep the circuit out of the direct handoff. This
+is an
 emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
 also writes `contract.direct-zkir-wire-program.json`, an internal
 wire-program artifact derived from draft-ready direct circuits and blocked
@@ -1673,10 +1675,13 @@ ledger circuits can now reach this stage and the preview text includes a
 circuits can now reach this stage too, with preview text that includes
 `ledger-writes [...]` boundary lines and final experimental raw-artifact
 metadata for the ledger-write proof output. Witness-callback circuits
-such as the full privacy bulletin board still report
-`no-raw-preview-circuits`, because their blocked host-call rows do not
-yet satisfy raw-encoder readiness, but skipped rows may now carry a
-diagnostic `blockedRawPreview` when a `blockedEncoderInput` exists.
+whose callbacks have typed witness-storage return sinks can now reach
+this stage as well. The full privacy bulletin board reaches raw-preview,
+raw-encoder, raw-text candidate, and final experimental raw-artifact
+handoff for both `post_message` and `clear_message`; when the Compact
+toolchain is not invoked or proof artifacts are absent, comparison still
+waits for managed proof ZKIR references instead of claiming byte
+equivalence.
 The artifact records `rawPreviewEmitted`, `rawPreviewCircuits`,
 top-level `rawPreviewValidation`, per-circuit wire/instruction counts,
 `rawPreviewPath`, `rawPreviewNonEmpty`, `rawPreviewByteLength`,

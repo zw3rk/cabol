@@ -1588,11 +1588,15 @@ ineligibility reasons such as
 is a candidate for the later raw-ZKIR comparison spike; it is not yet
 emitted as raw ZKIR by CABOL. A witness callback whose return is a
 typed `WITNESS-STORAGE` sink is not by itself a direct blocker; it is
-modeled as a witness-return proof-setup input. The privacy bulletin
-board remains ineligible because it later reads witness storage after
-the callback return. Its rejection points, witness callback boundary,
-and simple disclosure assignments remain proof-boundary metadata but
-are no longer direct-emitter blockers for otherwise eligible circuits.
+modeled as a witness-return proof-setup input. Later privacy-validated
+reads of that witness value are modeled as local proof inputs instead of
+direct-emitter blockers. The full privacy bulletin board now reaches the
+experimental direct raw-artifact handoff for both `post_message` and
+`clear_message`; when Compact-managed proof artifacts are absent, its
+comparison status waits for managed proof ZKIR references instead of
+claiming byte equivalence. Its rejection points, witness callback
+boundary, and simple disclosure assignments remain proof-boundary
+metadata.
 contract rejection branches. The pure hash commitment circuit is
 eligible because it is a deterministic public-input to public-output
 circuit with no ledger, witness, disclosure, map, display, or rejection
@@ -1942,14 +1946,15 @@ by `ledger-state` and non-ledger disclosure shapes remain blocked by
 `disclosure-boundary`. The host-call operation shape is also no longer
 an emitter blocker: witness callbacks keep typed `host-call` rows with
 empty operation-level unsupported reasons. A callback that returns into
-witness storage can remain eligible when the returned witness value is
-not subsequently read; later witness-storage reads still block with
-`witness-storage`, and unsupported callback shapes still block with
+witness storage can remain eligible, and later privacy-validated reads
+of that witness value remain local proof inputs rather than
+`witness-storage` blockers. Unsupported callback shapes still block with
 `witness-callback`. These rows are implementation work items for a
-future raw-ZKIR emitter, not permission to treat invalid disclosure or
-private witness-boundary circuits as eligible under the current
-direct-emitter gate. Read-only ledger references, simple disclosed
-ledger assignments, and disclosed ledger map inserts can remain eligible
+future raw-ZKIR emitter, not permission to treat invalid disclosure,
+witness-tainted callback arguments, or unsupported private boundary
+shapes as eligible under the current direct-emitter gate. Read-only
+ledger references, simple disclosed ledger assignments, and disclosed
+ledger map inserts can remain eligible
 when represented as public ledger-read inputs or ledger-write outputs.
 Operation rows are also type-gated before direct handoff. Local
 assignments require a known target declaration and exact source/target
@@ -2051,9 +2056,9 @@ non-ledger maps still keep the enclosing circuit blocked through
 supported `draft.host-call` operation rows, preserving callback target,
 argument, and returning-wire metadata for the downstream wire/encoder
 chain. A callback returning into witness storage can proceed as a local
-proof-setup input sink when the returned witness value is not otherwise
-used; callbacks with witness-tainted arguments, callbacks without a
-typed return sink, and later witness-storage reads remain
+proof-setup input, and later privacy-validated reads of that witness
+value remain local proof input wires. Callbacks with witness-tainted
+arguments and callbacks without a typed return sink remain
 direct-ineligible privacy/boundary cases. Disclosure assignments keep
 the assignment opcode and remain blocked through their
 `emitterReadiness` reasons. This

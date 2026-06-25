@@ -255,9 +255,8 @@ let expression_references_names names expr =
   |> List.filter (fun name -> Hashtbl.mem names name)
   |> unique_strings
 
-let expr_read_reasons witness_names expr =
-  let witness_refs = expression_references_names witness_names expr in
-  if witness_refs = [] then [] else [ "witness-storage" ]
+let expr_read_reasons _witness_names _expr =
+  []
 
 let host_call_return_reasons ledger_names witness_names = function
   | None -> [ "witness-callback" ]
@@ -268,11 +267,8 @@ let host_call_return_reasons ledger_names witness_names = function
       else if witness_refs <> [] then []
       else [ "witness-callback" ]
 
-let assignment_target_reasons ledger_names witness_names ~disclosure target =
+let assignment_target_reasons ledger_names _witness_names ~disclosure target =
   let ledger_refs = expression_references_names ledger_names target in
-  let witness_refs = expression_references_names witness_names target in
-  (if witness_refs = [] then [] else [ "witness-storage" ])
-  @
   if ledger_refs = [] then
     if disclosure then [ "disclosure-boundary" ] else []
   else if disclosure then []
