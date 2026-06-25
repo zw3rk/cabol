@@ -1092,7 +1092,12 @@ calls, `map.lookup(key)` expressions, `persistent-hash`, top-level
 emitted by CABOL, including left/right operand types, node-specific
 argument / component / source / condition / then / else / operand / map
 / key / left / right expression IDs, unary operand types, and
-conditional condition/branch types, and skipped ineligible circuits.
+conditional condition/branch types. Nested child payloads inside
+expression nodes and operation payloads are shallow expression references
+(`id`, source, Compact text, and type) rather than recursively embedded
+expression-table rows; the expression table remains the authoritative
+graph. This keeps runtime-pointer `STRING` plans from ballooning while
+preserving explicit child IDs for draft/wire/raw handoff stages.
 Skipped circuits now include a
 structured `blockedPlan` instead of only a reason list: the blocked plan
 keeps the same values, expression table, operation table, value-flow
@@ -1207,6 +1212,10 @@ same handoff when the target width determines the required first
 delimiter position: the plan preserves the delimiter guard as `slice`,
 `binary-op`, `unary-op`, branch/reject, assignment, and return rows
 through the final experimental raw-artifact stage. Source-level
+runtime `STRING ... WITH POINTER` over public pointer inputs now reaches
+the same handoff as guarded pointer/delimiter finite selection with
+`conditional`, `slice`, `binary-op`, `unary-op`, assignment, reject, and
+return rows while keeping the direct-plan JSON compact. Source-level
 fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte
 reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
 `bytes-concat` rows. Source-level fixed-byte `INSPECT ... REPLACING` over
