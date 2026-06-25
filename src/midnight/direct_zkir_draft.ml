@@ -399,6 +399,12 @@ let instruction_json value_lookup wire_lookup idx op =
   let expression_input_wires =
     wire_ids wire_lookup.expression_wires expression_reads
   in
+  let first_expression_wire = first_string expression_input_wires in
+  let second_expression_wire =
+    match expression_input_wires with
+    | _first :: second :: _ -> Some second
+    | _ -> None
+  in
   let value_input_wires = wire_ids wire_lookup.value_wires value_reads in
   let value_output_wires = wire_ids wire_lookup.value_wires value_writes in
   let base =
@@ -443,8 +449,10 @@ let instruction_json value_lookup wire_lookup idx op =
         opt_string_field "mapName" (assoc_string "mapName" op)
         @ opt_json_field "mapValueType" (assoc "mapValueType" op)
         @ opt_string_field "keyExpressionId" (assoc_string "keyExpressionId" op)
+        @ opt_string_field "keyExpressionInputWireId" first_expression_wire
         @ opt_string_field "valueExpressionId"
             (assoc_string "valueExpressionId" op)
+        @ opt_string_field "valueExpressionInputWireId" second_expression_wire
         @ opt_json_field "disclosure" (assoc "disclosure" op)
     | "host-call" ->
         opt_string_field "target" (assoc_string "target" op)

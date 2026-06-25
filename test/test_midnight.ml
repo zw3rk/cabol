@@ -1040,6 +1040,10 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"opcode": "draft.map-insert"|} direct_draft;
   assert_contains "direct draft records map insert name"
     {|"mapName": "balances"|} direct_draft;
+  assert_contains "direct draft records map key input wire"
+    {|"keyExpressionInputWireId": "wire-|} direct_draft;
+  assert_contains "direct draft records map value input wire"
+    {|"valueExpressionInputWireId": "wire-|} direct_draft;
   assert_not_contains "direct draft does not use unsupported map-insert opcode"
     {|"opcode": "draft.unsupported.map-insert"|} direct_draft;
   let direct_wire_program =
@@ -1066,6 +1070,10 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"wireOpcode": "wire.map-insert"|} direct_encoder_input;
   assert_contains "direct encoder input records map-insert payload"
     {|"mapName": "balances"|} direct_encoder_input;
+  assert_contains "direct encoder input records map key input wire"
+    {|"keyExpressionInputWireId": "wire-|} direct_encoder_input;
+  assert_contains "direct encoder input records map value input wire"
+    {|"valueExpressionInputWireId": "wire-|} direct_encoder_input;
   let direct_raw_preview =
     read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
   in
@@ -1090,6 +1098,10 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"blockedForRawEncoder": true|} direct_raw_encoder;
   assert_contains "direct raw encoder records typed map-insert encoder opcode"
     {|"encoderOpcode": "encode.map-insert"|} direct_raw_encoder;
+  assert_contains "direct raw encoder preserves map key input wire"
+    {|"keyExpressionInputWireId": "wire-|} direct_raw_encoder;
+  assert_contains "direct raw encoder preserves map value input wire"
+    {|"valueExpressionInputWireId": "wire-|} direct_raw_encoder;
   assert_contains "direct raw encoder keeps blocked map encoder path null"
     {|"rawEncoderPath": null|} direct_raw_encoder;
   let direct_raw_text =
@@ -1116,6 +1128,10 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
     {|"blockedForDirectRawArtifact": true|} direct_raw_artifact;
   assert_contains "direct raw artifact records typed map-insert artifact opcode"
     {|"encoderOpcode": "encode.map-insert"|} direct_raw_artifact;
+  assert_contains "direct raw artifact preserves map key input wire"
+    {|"keyExpressionInputWireId": "wire-|} direct_raw_artifact;
+  assert_contains "direct raw artifact preserves map value input wire"
+    {|"valueExpressionInputWireId": "wire-|} direct_raw_artifact;
   assert_contains "direct raw artifact keeps blocked map artifact path null"
     {|"directRawArtifactPath": null|} direct_raw_artifact;
   assert_contains "direct raw artifact derives blocked map line map"
@@ -1214,6 +1230,10 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
     {|"opcode": "draft.map-insert"|} direct_draft;
   assert_contains "non-disclosure map-insert draft records map"
     {|"mapName": "balances"|} direct_draft;
+  assert_contains "non-disclosure map-insert draft records key wire"
+    {|"keyExpressionInputWireId": "wire-|} direct_draft;
+  assert_contains "non-disclosure map-insert draft records value wire"
+    {|"valueExpressionInputWireId": "wire-|} direct_draft;
   let direct_wire_program =
     Cabol_midnight.Direct_zkir_wire_program.render ir
   in
@@ -1230,6 +1250,10 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
     {|"payloadsComplete": true|} direct_encoder_input;
   assert_contains "non-disclosure map-insert encoder input records map"
     {|"mapName": "balances"|} direct_encoder_input;
+  assert_contains "non-disclosure map-insert encoder input records key wire"
+    {|"keyExpressionInputWireId": "wire-|} direct_encoder_input;
+  assert_contains "non-disclosure map-insert encoder input records value wire"
+    {|"valueExpressionInputWireId": "wire-|} direct_encoder_input;
   let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
   assert_contains "non-disclosure map-insert raw preview is ready"
     {|"status": "raw-preview-ready"|} direct_raw_preview;
@@ -1251,7 +1275,11 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
   assert_contains "non-disclosure map-insert raw artifact is ready"
     {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
   assert_contains "non-disclosure map-insert raw artifact records opcode"
-    "encode.map-insert" direct_raw_artifact
+    "encode.map-insert" direct_raw_artifact;
+  assert_contains "non-disclosure map-insert raw artifact preserves key wire"
+    {|"keyExpressionInputWireId": "wire-|} direct_raw_artifact;
+  assert_contains "non-disclosure map-insert raw artifact preserves value wire"
+    {|"valueExpressionInputWireId": "wire-|} direct_raw_artifact
 
 let test_midnight_manifest_classifies_witness_only_runtime _ =
   let source =

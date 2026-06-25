@@ -253,10 +253,13 @@ let instruction_payload_summary instr opcode =
         | "wire.return-unit" ->
             Printf.sprintf "return-unit %s" (payload_scalar payload "returnType")
         | "wire.map-insert" ->
-            Printf.sprintf "map-insert map=%s key=%s value=%s disclosure=%s"
+            Printf.sprintf
+              "map-insert map=%s key=%s key-wire=%s value=%s value-wire=%s disclosure=%s"
               (payload_scalar payload "mapName")
               (payload_scalar payload "keyExpressionId")
+              (payload_scalar payload "keyExpressionInputWireId")
               (payload_scalar payload "valueExpressionId")
+              (payload_scalar payload "valueExpressionInputWireId")
               (payload_scalar payload "disclosure")
         | "wire.host-call" ->
             Printf.sprintf "host-call %s(%s) returning=%s"

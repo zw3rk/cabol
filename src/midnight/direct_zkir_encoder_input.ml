@@ -53,7 +53,9 @@ let required_payload_fields = function
         "mapName";
         "mapValueType";
         "keyExpressionId";
+        "keyExpressionInputWireId";
         "valueExpressionId";
+        "valueExpressionInputWireId";
         "disclosure";
       ]
   | "wire.host-call" ->

@@ -1984,7 +1984,8 @@ inputs plus map/key types, property receiver types, method-call
 receiver/needle types and inputs, indexed receiver/index types and
 inputs, bytes-concat component types, data-constr call argument types
 and input wires,
-map-insert key/value expression IDs and disclosure flags,
+map-insert key/value expression IDs plus resolved key/value expression
+input wires and disclosure flags,
 host-call targets, arguments, argument types, returning metadata, and
 common dependency/input/output wire IDs.
 It also records top-level and per-circuit `encoderInputValidation`
