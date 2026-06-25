@@ -760,6 +760,11 @@ let data_constr_call_unsupported_reasons name args arg_types =
                 | _ -> [ "unsupported-data-constr-field-index" ])
             | _ -> [ "unsupported-data-constr-call-arity" ])
 
+let data_constr_byte_width_context_reasons ~has_type_hint name =
+  if String.equal name "data_constr_field_bytes" && not has_type_hint then
+    [ "unsupported-data-constr-byte-width-context" ]
+  else []
+
 let parse_map_lookup compact =
   let suffix = ".lookup" in
   let suffix_len = String.length suffix in
@@ -1565,8 +1570,10 @@ let expression_emitter_kind ctx expr =
       match parse_data_constr_call compact with
       | Some (name, _result_type, args) ->
           let arg_types = List.map compact_type args in
+          let has_type_hint = Hashtbl.mem ctx.type_hints compact in
           ( "data-constr-call",
-            data_constr_call_unsupported_reasons name args arg_types )
+            data_constr_call_unsupported_reasons name args arg_types
+            @ data_constr_byte_width_context_reasons ~has_type_hint name )
       | None -> (
           match parse_slice compact with
           | Some (width, source, offset) ->

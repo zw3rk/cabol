@@ -54,6 +54,10 @@
 > fixed-width byte equality/inequality operands, including those nested
 > inside boolean, unary-not, or conditional guard expressions, as well
 > as vector `.includes(...)` needles and declared map lookup keys,
+> while uncontextualized `data_constr_field_bytes(...)` expressions now
+> block direct emission with
+> `unsupported-data-constr-byte-width-context` instead of silently
+> inheriting an assumed `Bytes<32>` width,
 > and direct unsigned literal readiness now blocks negative `Uint<64>`
 > rows with `unsupported-uint-literal-value` instead of treating them as
 > raw-emitter-ready;
@@ -1409,13 +1413,17 @@ Deterministic `data_constr_*` helper calls are direct-ready only for
 their validated source-lowering shapes; wrong arity blocks with
 `unsupported-data-constr-call-arity`, wrong subject/index types block
 with `unsupported-data-constr-argument-type`, and nonliteral or negative
-field indexes block with `unsupported-data-constr-field-index`. The
-direct plan now carries target-type hints for source-lowered
-`data_constr_field_bytes(...)` expressions, so byte field extraction into
-`PIC X(N)` / `Bytes<N>` storage keeps the target width through plan,
-draft, wire, encoder, raw-text, and experimental direct raw-artifact
-handoff. Source-level coverage includes pure `EVALUATE MATCHING` tag
-dispatch returning a `Bytes<2>` extracted field.
+field indexes block with `unsupported-data-constr-field-index`. Byte
+field extraction also requires an explicit fixed-width context; an
+uncontextualized `data_constr_field_bytes(...)` expression, for example
+as a bare `.length` receiver, remains structured but blocks with
+`unsupported-data-constr-byte-width-context` instead of assuming
+`Bytes<32>`. The direct plan now carries target-type hints for
+source-lowered `data_constr_field_bytes(...)` expressions, so byte field
+extraction into `PIC X(N)` / `Bytes<N>` storage keeps the target width
+through plan, draft, wire, encoder, raw-text, and experimental direct
+raw-artifact handoff. Source-level coverage includes pure
+`EVALUATE MATCHING` tag dispatch returning a `Bytes<2>` extracted field.
 The draft also records operation `instructionOrder`, normalized draft opcodes such as
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a

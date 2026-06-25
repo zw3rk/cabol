@@ -1696,17 +1696,22 @@ for diagnostics and replay, but block direct emission with
 `unsupported-data-constr-call-arity`,
 `unsupported-data-constr-argument-type`, or
 `unsupported-data-constr-field-index`. Byte-field extraction is
-target-typed: when source lowering assigns
+target-typed and requires a fixed-width context for direct emission:
+when source lowering assigns
 `data_constr_field_bytes(...)` into `PIC X(N)` / `Bytes<N>` storage, the
 direct plan preserves `Bytes<N>` rather than falling back to a fixed
-default width. The same target-typing metadata is propagated through the
-single-unknown-component `Bytes[...]` rule, fixed-width conditional
+default width. The same target-typing metadata is propagated through
+the single-unknown-component `Bytes[...]` rule, fixed-width conditional
 branches, and `persistentHash<Bytes<N>>(...)` /
 `persistentHash<[Bytes<N>, ...]>(...)` argument positions, plus
 fixed-width byte equality/inequality operands, including those nested
 under supported boolean and unary guard operators, vector
-`.includes(...)` needles, and declared map lookup keys
-above.
+`.includes(...)` needles, and declared map lookup keys above.
+If no such context exists, for example
+`data_constr_field_bytes(raw, 0).length`, the helper remains structured
+for diagnostics but blocks direct emission with
+`unsupported-data-constr-byte-width-context`; the direct emitter must not
+silently treat the byte field as `Bytes<32>`.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes
 with `functionName`, argument expression IDs, argument types, and nested

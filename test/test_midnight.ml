@@ -5167,6 +5167,76 @@ let test_midnight_direct_plan_infers_map_lookup_key_data_constr_byte_width
   assert_contains "data-constr map lookup raw artifact keeps lookup opcode"
     "encode.expr.map-lookup" direct_raw_artifact
 
+let test_midnight_direct_plan_blocks_untyped_data_constr_byte_width _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let decl storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
+  let expr compact = { M.source = compact; compact } in
+  let length_expr =
+    expr {|data_constr_field_bytes(raw_datum, 0).length|}
+  in
+  let ir =
+    { M.contract_name = "DIRECT-UNTYPED-DATA-CONSTR-BYTES-PLAN";
+      compact_name = "direct_untyped_data_constr_bytes_plan";
+      synthetic_values = [];
+      declarations = [ raw_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "MEASURE-DATA";
+            compact_name = "measure_data";
+            public_args = [ raw_decl ];
+            return_type = "Uint<64>";
+            body =
+              [
+                M.Return
+                  { value = length_expr; value_type = "Uint<64>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "untyped data-constr byte plan records eligible circuit"
+    {|"eligibleCircuits": [ "measure_data" ]|} direct_plan;
+  assert_contains "untyped data-constr byte plan records no ready circuits"
+    {|"emitterReadyCircuits": []|} direct_plan;
+  assert_contains "untyped data-constr byte plan records blocked circuit"
+    {|"emitterBlockedCircuits": [ "measure_data" ]|} direct_plan;
+  assert_contains "untyped data-constr byte plan records length node"
+    {|"kind": "length-property"|} direct_plan;
+  assert_contains "untyped data-constr byte plan records data helper node"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "untyped data-constr byte plan reports width-context blocker"
+    {|"unsupported-data-constr-byte-width-context"|} direct_plan;
+  assert_contains "untyped data-constr byte plan marks expressions unsupported"
+    {|"allExpressionsSupported": false|} direct_plan;
+  let direct_encoder_input =
+    Cabol_midnight.Direct_zkir_encoder_input.render ir
+  in
+  assert_contains "untyped data-constr byte encoder input has no ready circuits"
+    {|"status": "no-encoder-input-circuits"|} direct_encoder_input;
+  assert_contains
+    "untyped data-constr byte encoder input records blocked handoff"
+    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
+  assert_contains
+    "untyped data-constr byte encoder input keeps width-context blocker"
+    {|"unsupported-data-constr-byte-width-context"|} direct_encoder_input
+
 let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -23332,6 +23402,8 @@ let suite =
          >:: test_midnight_direct_plan_infers_includes_data_constr_byte_width;
          "direct zkir plan infers map lookup data-constr key byte width"
          >:: test_midnight_direct_plan_infers_map_lookup_key_data_constr_byte_width;
+         "direct zkir plan blocks untyped data-constr byte width"
+         >:: test_midnight_direct_plan_blocks_untyped_data_constr_byte_width;
          "direct zkir plan blocks malformed data-constr calls"
          >:: test_midnight_direct_plan_blocks_malformed_data_constr_calls;
          "direct zkir plan structures map lookup expression"
