@@ -3092,10 +3092,16 @@ dependencies.
   and attacker-output checks. Another 2026-06-25 follow-up compares
   bounded output script-hash credentials directly against constructed
   `ScriptCredential` data instead of destructuring each credential.
+  Another 2026-06-25 follow-up fuses the runtime
+  `count-tx-outputs-at-script == 1` guard with the following bounded
+  `sum-output-value-at-script == expected` guard when both use the same
+  script hash and the output `Value` map bounds are declared; the fused
+  helper returns a small status code so the generated UPLC still selects
+  the original count or value reject reason.
   Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 39,888 UPLC text
-  bytes, 498 manifest lines, and 62 manifest-counted builtins after the
+  recursiveUplc=False, recursiveListWalker=False` with 39,331 UPLC text
+  bytes, 491 manifest lines, and 61 manifest-counted builtins after the
   exact-one two-output script-count guard path, immediate bounded
   minted-token / output asset-sum reject guard paths, fused-guard
   linkage cache reuse, and after the UPLC optimizer stopped duplicating
@@ -3109,8 +3115,10 @@ dependencies.
   Nix-built Blaster dependency closure was realized locally, a
   2026-06-25 rerun of `CabolBlaster.Prepared` against the earlier
   46,700-byte / 581-line / 87-builtin profile also timed out after
-  300 seconds. Strict `Valid` is not yet established for the current
-  smaller CTF-09 profile. Treat
+  300 seconds. A 2026-06-25 rerun against the current 39,331-byte /
+  491-line / 61-builtin profile still timed out in
+  `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
+  established for the current smaller CTF-09 profile. Treat
   the open item as proof-preparation scale for this validator shape,
   not a missing mint/output source predicate, cold dependency-cache
   issue, or recursive runtime lowering.

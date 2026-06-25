@@ -2000,6 +2000,170 @@ END CONTRACT test-bounded-script-count-nonzero-guard.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_bounded_script_count_then_value_guard_fuses_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-script-count-value-guard.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-OUTPUTS.
+        IF WS-OUTPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad script output count"
+        END-IF.
+        CALL "sum-output-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        IF WS-OUTPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad script output token total"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-script-count-value-guard.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_script_count_value_guard.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count+value fused guard should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count+value fused guard should not materialize sums"
+        0
+        (count_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count+value fused guard should avoid standalone count helper"
+        0
+        (count_letcont_param_prefix "cto_one2_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count+value fused guard should avoid standalone value helper"
+        0
+        (count_letcont_param_prefix "sov_bound_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"count+value fused guard should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix
+           "sov_one_value_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-output count+value fused guard should tail once"
+        1
+        (count_letcont_param_prefix "sov_one_value_tail" cps.body);
+      assert_bool
+        "count+value fused guard should still compare script and asset keys"
+        (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "count+value fused guard should preserve distinct reject branches"
+        (count_primop Cps_ast.PEq cps.body >= 3)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_script_count_then_value_guard_requires_value_bounds _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-script-count-value-guard-no-value-bounds.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-OUTPUTS.
+        IF WS-OUTPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad script output count"
+        END-IF.
+        CALL "sum-output-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        IF WS-OUTPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad script output token total"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-script-count-value-guard-no-value-bounds.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_script_count_value_guard_no_value_bounds.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:
+          "count+value fused guard should require bounded output value maps"
+        0
+        (count_letcont_param_prefix
+           "sov_one_value_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"standalone exact-one count guard should still fuse"
+        1
+        (count_letcont_param_prefix "cto_one2_script_cred" cps.body);
+      assert_bool
+        "unbounded output value map should retain the recursive asset scan"
+        (count_builtin "fix" cps.body > 0)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_bounded_script_count_guard_keeps_count_when_result_reused _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -5302,6 +5466,10 @@ let suite =
       test_bounded_script_count_reject_guards_allow_zero_below_bound;
     "test_bounded_script_count_reject_guards_fuse_nonzero_below_bound" >::
       test_bounded_script_count_reject_guards_fuse_nonzero_below_bound;
+    "test_bounded_script_count_then_value_guard_fuses_cps" >::
+      test_bounded_script_count_then_value_guard_fuses_cps;
+    "test_bounded_script_count_then_value_guard_requires_value_bounds" >::
+      test_bounded_script_count_then_value_guard_requires_value_bounds;
     "test_bounded_script_count_guard_keeps_count_when_result_reused" >::
       test_bounded_script_count_guard_keeps_count_when_result_reused;
     "test_unbounded_script_count_reject_guard_keeps_recursive_cps" >::

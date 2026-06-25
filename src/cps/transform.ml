@@ -52,6 +52,34 @@ let rec operand_mentions id = function
   | OpFunctionCall (name, args) ->
       same_ident id name || List.exists (operand_mentions id) args
 
+let rec list_equal eq xs ys =
+  match xs, ys with
+  | [], [] -> true
+  | x :: xs, y :: ys -> eq x y && list_equal eq xs ys
+  | _ -> false
+
+let rec operand_equal left right =
+  match left, right with
+  | OpIdentifier a, OpIdentifier b -> same_ident a b
+  | OpQualified (field_a, record_a), OpQualified (field_b, record_b) ->
+      same_ident field_a field_b && same_ident record_a record_b
+  | OpQualifiedMulti (field_a, records_a),
+    OpQualifiedMulti (field_b, records_b) ->
+      same_ident field_a field_b && list_equal same_ident records_a records_b
+  | OpLiteral a, OpLiteral b -> String.equal a b
+  | OpInteger a, OpInteger b -> Int.equal a b
+  | OpBool a, OpBool b -> Bool.equal a b
+  | OpArrayAccess (arr_a, indices_a), OpArrayAccess (arr_b, indices_b) ->
+      same_ident arr_a arr_b && list_equal operand_equal indices_a indices_b
+  | OpQualifiedArray (field_a, record_a, indices_a),
+    OpQualifiedArray (field_b, record_b, indices_b) ->
+      same_ident field_a field_b
+      && same_ident record_a record_b
+      && list_equal operand_equal indices_a indices_b
+  | OpFunctionCall (name_a, args_a), OpFunctionCall (name_b, args_b) ->
+      same_ident name_a name_b && list_equal operand_equal args_a args_b
+  | _ -> false
+
 let rec arith_mentions id expr =
   match expr.node with
   | AEOperand op -> operand_mentions id op
@@ -372,6 +400,19 @@ let rejects_when_count_below_one result cond =
 let reject_message = function
   | Some msg -> msg
   | None -> "Transaction rejected"
+
+let literal_call_name call =
+  match call.call_target with
+  | CallLiteral name -> Some (String.lowercase_ascii name)
+  | CallIdentifier _ -> None
+
+let reject_if_payload stmt =
+  match stmt.node with
+  | IfStmt { condition; then_stmts = [reject_stmt]; else_stmts = None } ->
+      (match reject_stmt.node with
+       | RejectStmt reason -> Some (condition, reason)
+       | _ -> None)
+  | _ -> None
 
 let minimum_operand_term ctx minimum_op =
   let minimum_raw = Transform_expr.transform_operand ctx minimum_op in
@@ -1101,6 +1142,92 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                 Some (TIf (check, rest_term, TError (reject_message reason)))
             | None -> None)
        | _ -> None)
+  | _ -> None
+
+let try_output_script_count_one_value_guard_fusion ctx
+    count_stmt count_if_stmt sum_stmt sum_if_stmt rest_after rest_thunk =
+  match count_stmt.node, sum_stmt.node with
+  | CallStmt count_call, CallStmt sum_call -> (
+      match
+        ( literal_call_name count_call,
+          literal_call_name sum_call,
+          count_call.returning,
+          sum_call.returning,
+          count_call.using_params,
+          sum_call.using_params,
+          reject_if_payload count_if_stmt,
+          reject_if_payload sum_if_stmt )
+      with
+      | ( Some "count-tx-outputs-at-script",
+          Some "sum-output-value-at-script",
+          Some count_result,
+          Some sum_result,
+          [count_hash_op],
+          [sum_hash_op; policy_op; name_op],
+          Some (count_condition, count_reason),
+          Some (sum_condition, sum_reason) )
+        when operand_equal count_hash_op sum_hash_op
+             && not (is_empty_literal_operand policy_op)
+             && not (is_empty_literal_operand name_op)
+             && Option.is_some
+                  (Transform_v3_helpers.output_value_map_bounds
+                     ctx.linkage_records)
+             && not (stmts_mention count_result
+                       (sum_stmt :: sum_if_stmt :: rest_after))
+             && not (stmts_mention sum_result rest_after) -> (
+          match
+            ( exact_count_reject_value count_result count_condition,
+              exact_count_reject_value sum_result sum_condition,
+              Transform_v3_helpers.txinfo_occurs_bound
+                ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.outputs )
+          with
+          | Some 1, Some expected, Some limit
+              when expected >= 0 && expected <= max_int ->
+              let status =
+                Utils.with_stmt_loc count_stmt.loc (fun () ->
+                  let hash_data_term =
+                    Transform_expr.lift_operand_to_data ctx count_hash_op
+                  in
+                  let policy_data_term =
+                    Transform_expr.lift_operand_to_data ctx policy_op
+                  in
+                  let name_data_term =
+                    Transform_expr.lift_operand_to_data ctx name_op
+                  in
+                  Transform_v3_helpers
+                    .bounded_outputs_at_script_count_one_value_status_lookup
+                    ctx ~hash_data_term ~policy_data_term ~name_data_term
+                    ~expected limit)
+              in
+              let status_var =
+                fresh_var "sov_count_value_status"
+              in
+              let is_success =
+                fresh_var "sov_count_value_success"
+              in
+              let is_count_failure =
+                fresh_var "sov_count_value_count_failure"
+              in
+              let k_success = fresh_cont "sov_count_value_success" in
+              let k_count = fresh_cont "sov_count_value_count" in
+              let rest_term = rest_thunk () in
+              Some
+                (TLet (status_var, status,
+                  TLetCont (k_success, [is_success],
+                    TIf (TVar is_success,
+                      rest_term,
+                      TLetCont (k_count, [is_count_failure],
+                        TIf (TVar is_count_failure,
+                          TError (reject_message count_reason),
+                          TError (reject_message sum_reason)),
+                        TPrimApp (PEq,
+                          [TVar status_var; mk_value (VInt 1)],
+                          k_count))),
+                    TPrimApp (PEq,
+                      [TVar status_var; mk_value (VInt 0)],
+                      k_success))))
+          | _ -> None)
+      | _ -> None)
   | _ -> None
 
 (* {1 Loop accumulator helpers and PERFORM transforms}
@@ -2715,6 +2842,17 @@ and transform_stmts ctx stmts =
     | [ s ] -> transform_stmt ctx s
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
+          let fused_count_value_guard =
+            match rest with
+            | count_if_stmt :: sum_stmt :: sum_if_stmt :: after_sum ->
+                try_output_script_count_one_value_guard_fusion ctx
+                  s count_if_stmt sum_stmt sum_if_stmt after_sum
+                  (fun () -> go ctx after_sum)
+            | _ -> None
+          in
+          match fused_count_value_guard with
+          | Some term -> term
+          | None -> (
           match
             try_reject_guard_fusion ctx s next rest_after
               (fun () -> go ctx rest_after)
@@ -2789,7 +2927,7 @@ and transform_stmts ctx stmts =
                   if Utils.has_terminal_unit s_term then
                     Utils.replace_terminal_unit s_term rest_term
                   else
-                    TLet (Utils.fresh_var "ignore", s_term, rest_term))))
+                    TLet (Utils.fresh_var "ignore", s_term, rest_term)))))
         in
         let with_leaf_cache ctx =
           let linkage_leaf_candidates =

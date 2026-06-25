@@ -3802,14 +3802,143 @@ let bounded_sum_output_value_at_script_lookup ctx
       TLet
         ( policy_var,
           policy_data_term,
-          TLet (name_var, name_data_term,
-            construct_script_credential hash_var script_cred
-              (with_txinfo_list_field ctx txinfo_var
-                Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-                (TLet
-                   ( zero_v,
-                     mk_value (VInt 0),
-                     scan outs_l limit (TVar zero_v) )))) ))
+          TLet
+            ( name_var,
+              name_data_term,
+              construct_script_credential hash_var script_cred
+                (with_txinfo_list_field ctx txinfo_var
+                   Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+                   (TLet
+                      ( zero_v,
+                        mk_value (VInt 0),
+                        scan outs_l limit (TVar zero_v) )))) ))
+
+(** Combined status for the common bounded guard sequence:
+
+    {[
+      count-tx-outputs-at-script(hash) == 1
+      sum-output-value-at-script(hash, policy, name) == expected
+    ]}
+
+    Return 0 when both guards pass, 1 when the count guard would reject,
+    and 2 when the count passes but the value guard would reject. This
+    preserves source reject ordering while scanning the bounded output
+    list only once. *)
+let bounded_outputs_at_script_count_one_value_status_lookup ctx
+    ~hash_data_term ~policy_data_term ~name_data_term ~expected limit =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let value_bounds = output_value_map_bounds ctx.linkage_records in
+  let outs_d = fresh_var "sov_one_value_outs_d" in
+  let outs_l = fresh_var "sov_one_value_outs_l" in
+  let hash_var = fresh_var "sov_one_value_hash_b" in
+  let script_cred = fresh_var "sov_one_value_script_cred" in
+  let policy_var = fresh_var "sov_one_value_policy_b" in
+  let name_var = fresh_var "sov_one_value_name_b" in
+  let expected_var = fresh_var "sov_one_value_expected" in
+
+  let count_failure = mk_value (VInt 1) in
+  let value_failure = mk_value (VInt 2) in
+  let success = mk_value (VInt 0) in
+
+  let finish seen_term value_ok_term =
+    TIf (seen_term, TIf (value_ok_term, success, value_failure), count_failure)
+  in
+
+  let rec scan current_list remaining seen_term value_ok_term =
+    if remaining <= 0 then finish seen_term value_ok_term
+    else
+      let head_out = fresh_var "sov_one_value_head" in
+      let to_flds = fresh_var "sov_one_value_toflds" in
+      let addr_d = fresh_var "sov_one_value_addr" in
+      let addr_flds = fresh_var "sov_one_value_aflds" in
+      let cred_d = fresh_var "sov_one_value_cred" in
+      let value_d = fresh_var "sov_one_value_val" in
+      let outer_pairs = fresh_var "sov_one_value_outer" in
+      let amount = fresh_var "sov_one_value_amt" in
+      let amount_ok = fresh_var "sov_one_value_amount_ok" in
+      let tail_lst = fresh_var "sov_one_value_tail" in
+      let is_empty = fresh_var "sov_one_value_empty" in
+      let cred_eq = fresh_var "sov_one_value_credeq" in
+
+      let k_empty = fresh_cont "sov_one_value_empk" in
+      let k_amount = fresh_cont "sov_one_value_amountk" in
+
+      let read_asset_and_continue continue_with =
+        access_field_at to_flds Cabol_common.Plutus_v3.TxOut.value value_d
+          (bind_primop PUnMapData [ TVar value_d ] outer_pairs
+             (TLet
+                ( amount,
+                  (match value_bounds with
+                   | Some (policy_limit, token_limit) ->
+                       bounded_value_of_asset_lookup
+                         ~policy_data_term:(TVar policy_var)
+                         ~name_data_term:(TVar name_var)
+                         ~policy_limit ~token_limit
+                         (TVar outer_pairs)
+                   | None ->
+                       value_of_asset_lookup
+                         ~policy_data_term:(TVar policy_var)
+                         ~name_data_term:(TVar name_var)
+                         (TVar outer_pairs)),
+                  TLetCont
+                    ( k_amount,
+                      [ amount_ok ],
+                      continue_with (mk_value (VBool true)) (TVar amount_ok),
+                      TPrimApp
+                        (PEq, [ TVar amount; TVar expected_var ], k_amount) )
+                )))
+      in
+      let inspect_head continue_with =
+        let on_script_match =
+          TIf (seen_term, count_failure, read_asset_and_continue continue_with)
+        in
+        let check_credential =
+          script_credential_equals cred_d script_cred cred_eq
+            (TIf
+               ( TVar cred_eq,
+                 on_script_match,
+                 continue_with seen_term value_ok_term ))
+        in
+        bind_primop PHeadList [ TVar current_list ] head_out
+          (unpack_constr_fields head_out to_flds
+             (access_field_at to_flds Cabol_common.Plutus_v3.TxOut.address
+                addr_d
+                (unpack_constr_fields addr_d addr_flds
+                   (access_field_at addr_flds 0 cred_d check_credential))))
+      in
+      let inspect_nonempty =
+        if remaining = 1 then
+          inspect_head (fun seen_next value_ok_next ->
+            finish seen_next value_ok_next)
+        else
+          bind_primop PTailList [ TVar current_list ] tail_lst
+            (inspect_head (fun seen_next value_ok_next ->
+              scan tail_lst (remaining - 1) seen_next value_ok_next))
+      in
+      TLetCont
+        ( k_empty,
+          [ is_empty ],
+          TIf (TVar is_empty, finish seen_term value_ok_term, inspect_nonempty),
+          TPrimApp (PNullList, [ TVar current_list ], k_empty) )
+  in
+  TLet
+    ( hash_var,
+      hash_data_term,
+      TLet
+        ( policy_var,
+          policy_data_term,
+          TLet
+            ( name_var,
+              name_data_term,
+              TLet
+                ( expected_var,
+                  mk_value (VInt expected),
+                  construct_script_credential hash_var script_cred
+                    (with_txinfo_list_field ctx txinfo_var
+                       Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+                       (scan outs_l limit
+                          (mk_value (VBool false))
+                          (mk_value (VBool false)))) ))))
 
 (** read-output-datum-field-{int,bytes,data}: find the FIRST output at
     [hash_data_term], assert its datum is an inline OutputDatum
