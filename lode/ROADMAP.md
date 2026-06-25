@@ -3132,7 +3132,15 @@ dependencies.
   exact-one two-output script-count guard path, immediate bounded
   minted-token / output asset-sum reject guard paths, fused-guard
   linkage cache reuse, and after the UPLC optimizer stopped duplicating
-  multi-use partial decoder bindings. The
+  multi-use partial decoder bindings. A 2026-06-25 experiment tried to
+  fuse the adjacent CTF-09 output script-count/script-value guard and
+  attacker-address value guard into one bounded output scan. The first
+  single-pass status helper inflated the profile to 77,175 bytes / 954
+  manifest lines / 99 builtins; a continuation-shared rewrite still
+  emitted 77,177 bytes / 954 manifest lines / 99 builtins. Do not
+  re-open that fused output-scan shape without a materially different
+  lowering strategy that preserves source reject ordering without
+  duplicating scan states. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for the current CTF-09 profile. A focused Nix-backed
