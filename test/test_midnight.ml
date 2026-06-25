@@ -572,6 +572,18 @@ let test_midnight_artifacts_are_written _ =
     {|"handoffReadyCircuitCount": 0|} manifest;
   assert_contains "manifest direct handoff summary records no blocked eligible circuits"
     {|"handoffBlockedCircuitCount": 0|} manifest;
+  assert_contains "manifest direct handoff summarizes public input boundaries"
+    {|"rawArtifactPublicInputBoundaryCount": 1|} manifest;
+  assert_contains "manifest direct handoff summarizes ledger read boundaries"
+    {|"rawArtifactLedgerReadBoundaryCount": 3|} manifest;
+  assert_contains "manifest direct handoff summarizes ledger write boundaries"
+    {|"rawArtifactLedgerWriteBoundaryCount": 6|} manifest;
+  assert_contains "manifest direct handoff summarizes witness callbacks"
+    {|"rawArtifactWitnessCallbackCount": 2|} manifest;
+  assert_contains "manifest direct handoff summarizes witness return wires"
+    {|"rawArtifactWitnessCallbackReturnWireCount": 2|} manifest;
+  assert_contains "manifest direct handoff summarizes witness storage wires"
+    {|"rawArtifactWitnessStorageWireCount": 4|} manifest;
   assert_contains "manifest direct handoff summary records skipped circuit not ready"
     {|"directReadyForHandoff": false|} manifest;
   assert_contains "manifest records direct comparison status summary"
@@ -582,6 +594,8 @@ let test_midnight_artifacts_are_written _ =
     {|"comparisonResult": "skipped-ineligible"|} manifest;
   assert_contains "manifest comparison summary records skipped count"
     {|"skippedCircuitCount": 2|} manifest;
+  assert_contains "manifest comparison summary records return boundaries"
+    {|"rawArtifactReturnBoundaryPresentCount": 2|} manifest;
   assert_contains "manifest records non-empty direct artifacts"
     {|"nonEmpty": true|} manifest;
   assert_contains "manifest records direct artifact digest algorithm"
@@ -951,6 +965,20 @@ let test_midnight_artifacts_are_written _ =
     {|"comparisonResult": "skipped-ineligible"|} direct_comparison;
   assert_contains "direct comparison summarizes skipped circuits"
     {|"skippedCircuitCount": 2|} direct_comparison;
+  assert_contains "direct comparison summarizes public input boundaries"
+    {|"rawArtifactPublicInputBoundaryCount": 1|} direct_comparison;
+  assert_contains "direct comparison summarizes ledger read boundaries"
+    {|"rawArtifactLedgerReadBoundaryCount": 3|} direct_comparison;
+  assert_contains "direct comparison summarizes ledger write boundaries"
+    {|"rawArtifactLedgerWriteBoundaryCount": 6|} direct_comparison;
+  assert_contains "direct comparison summarizes witness callbacks"
+    {|"rawArtifactWitnessCallbackCount": 2|} direct_comparison;
+  assert_contains "direct comparison summarizes witness return wires"
+    {|"rawArtifactWitnessCallbackReturnWireCount": 2|} direct_comparison;
+  assert_contains "direct comparison summarizes witness storage wires"
+    {|"rawArtifactWitnessStorageWireCount": 4|} direct_comparison;
+  assert_contains "direct comparison summarizes return boundaries"
+    {|"rawArtifactReturnBoundaryPresentCount": 2|} direct_comparison;
   assert_contains "direct comparison records blocked plan availability"
     {|"blockedPlanAvailable": true|} direct_comparison;
   assert_contains "direct comparison carries skipped circuit boundary"
@@ -993,6 +1021,12 @@ let test_midnight_artifacts_are_written _ =
     {|"witnessCallbackReturnWires": [|} direct_comparison;
   assert_contains "direct comparison carries witness storage wires"
     {|"witnessStorageWires": [|} direct_comparison;
+  assert_contains "direct comparison records per-circuit witness callback count"
+    {|"rawArtifactWitnessCallbackCount": 1|} direct_comparison;
+  assert_contains "direct comparison records per-circuit witness return wire count"
+    {|"rawArtifactWitnessCallbackReturnWireCount": 1|} direct_comparison;
+  assert_contains "direct comparison records per-circuit witness storage wire count"
+    {|"rawArtifactWitnessStorageWireCount": 2|} direct_comparison;
   assert_contains "direct comparison carries managed reference policy"
     {|"referenceArtifactPolicy":|} direct_comparison;
   assert_contains_content_digest "manifest records direct plan digest"

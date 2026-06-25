@@ -73,7 +73,11 @@
 > `witnessCallbackReturnWireIds`,
 > `witnessCallbackReturnWires`, and `witnessStorageWires` through that
 > same blocked handoff chain and copy boundary `witnessCallbacks` into
-> final raw-artifact rows without changing eligibility; non-disclosed
+> final raw-artifact rows without changing eligibility, while comparison
+> and manifest summaries now count raw-artifact public input,
+> ledger-read, ledger-write, witness-callback, witness wire, witness
+> storage wire, and return-boundary metadata per circuit and in aggregate;
+> non-disclosed
 > ledger map writes, non-ledger/invalid
 > disclosure moves, witness storage, and witness callbacks still block
 > the current direct handoff;
@@ -1694,6 +1698,18 @@ raw-artifact validation records
 rows, public-input, ledger-read, and ledger-write boundary declarations,
 `witnessCallbacks`, witness callback wire-group fields, witness storage
 wire rows, and return boundary metadata.
+The direct comparison artifact, manifest handoff summary, and embedded
+comparison summary now project that boundary footprint as
+`rawArtifactPublicInputBoundaryCount`,
+`rawArtifactLedgerReadBoundaryCount`,
+`rawArtifactLedgerWriteBoundaryCount`,
+`rawArtifactWitnessCallbackCount`,
+`rawArtifactWitnessCallbackArgumentWireCount`,
+`rawArtifactWitnessCallbackReturnWireCount`,
+`rawArtifactWitnessStorageWireCount`, and
+`rawArtifactReturnBoundaryPresentCount`, including blocked witness
+circuits, so proof-runner tooling can triage the boundary shape without
+walking every embedded raw-artifact row.
 Per-circuit rows and the final map sidecar now also expose
 `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,

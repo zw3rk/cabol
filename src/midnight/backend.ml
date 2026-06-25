@@ -432,6 +432,18 @@ let direct_handoff_circuit_summary row =
             `Bool (assoc_bool "rawArtifactBoundaryMetadataPresent" row) );
           ( "rawArtifactPublicInputBoundaryCount",
             field_or_null "rawArtifactPublicInputBoundaryCount" row );
+          ( "rawArtifactLedgerReadBoundaryCount",
+            field_or_null "rawArtifactLedgerReadBoundaryCount" row );
+          ( "rawArtifactLedgerWriteBoundaryCount",
+            field_or_null "rawArtifactLedgerWriteBoundaryCount" row );
+          ( "rawArtifactWitnessCallbackCount",
+            field_or_null "rawArtifactWitnessCallbackCount" row );
+          ( "rawArtifactWitnessCallbackArgumentWireCount",
+            field_or_null "rawArtifactWitnessCallbackArgumentWireCount" row );
+          ( "rawArtifactWitnessCallbackReturnWireCount",
+            field_or_null "rawArtifactWitnessCallbackReturnWireCount" row );
+          ( "rawArtifactWitnessStorageWireCount",
+            field_or_null "rawArtifactWitnessStorageWireCount" row );
           ( "rawArtifactReturnBoundaryPresent",
             `Bool (assoc_bool "rawArtifactReturnBoundaryPresent" row) );
           ( "rawArtifactRejectionPointCount",
@@ -610,6 +622,24 @@ let direct_zkir_handoff_manifest_summary_json ~raw_artifact comparison =
       ( "rawArtifactDisplayDiagnosticCount",
         `Int
           (sum_json_int "rawArtifactDisplayDiagnosticCount" eligible_rows) );
+      ( "rawArtifactPublicInputBoundaryCount",
+        `Int (sum_json_int "rawArtifactPublicInputBoundaryCount" circuits) );
+      ( "rawArtifactLedgerReadBoundaryCount",
+        `Int (sum_json_int "rawArtifactLedgerReadBoundaryCount" circuits) );
+      ( "rawArtifactLedgerWriteBoundaryCount",
+        `Int (sum_json_int "rawArtifactLedgerWriteBoundaryCount" circuits) );
+      ( "rawArtifactWitnessCallbackCount",
+        `Int (sum_json_int "rawArtifactWitnessCallbackCount" circuits) );
+      ( "rawArtifactWitnessCallbackArgumentWireCount",
+        `Int
+          (sum_json_int "rawArtifactWitnessCallbackArgumentWireCount" circuits)
+      );
+      ( "rawArtifactWitnessCallbackReturnWireCount",
+        `Int
+          (sum_json_int "rawArtifactWitnessCallbackReturnWireCount" circuits)
+      );
+      ( "rawArtifactWitnessStorageWireCount",
+        `Int (sum_json_int "rawArtifactWitnessStorageWireCount" circuits) );
       ( "sidecarIntegrityReadyCircuitCount",
         `Int
           (count_json_rows
@@ -705,6 +735,12 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "directSourceInstructionRefIntegrity";
                   "rawArtifactBoundaryMetadataPresent";
                   "rawArtifactPublicInputBoundaryCount";
+                  "rawArtifactLedgerReadBoundaryCount";
+                  "rawArtifactLedgerWriteBoundaryCount";
+                  "rawArtifactWitnessCallbackCount";
+                  "rawArtifactWitnessCallbackArgumentWireCount";
+                  "rawArtifactWitnessCallbackReturnWireCount";
+                  "rawArtifactWitnessStorageWireCount";
                   "rawArtifactReturnBoundaryPresent";
                   "rawArtifactRejectionPointCount";
                   "rawArtifactDisplayDiagnosticCount";

@@ -1373,6 +1373,12 @@ non-official `cabol-direct-zkir-proof-boundary` JSON shape written as a
 side artifact, including public input boundaries, ledger read/write
 boundaries, witness callbacks, and return boundary metadata for local
 proof runners.
+The direct comparison summary and manifest handoff summaries also expose
+per-circuit and aggregate counts for raw-artifact public input, ledger
+read, ledger write, witness callback, witness callback wire, witness
+storage wire, and return-boundary metadata. That gives proof runners a
+small index of the boundary footprint without requiring them to traverse
+each embedded `directRawArtifact` row first.
 
 `success` is stronger than "the process returned exit code 0". CABOL
 must verify that the toolchain produced the managed compiler metadata
@@ -2196,7 +2202,16 @@ wire-level handoff and the ABI declaration shape from the final
 experimental artifact. They also copy boundary `rejectionPoints`,
 `rejectionPointCount`, `displayDiagnostics`, and
 `displayDiagnosticCount`, so local proof failure reporting remains tied
-to the final experimental handoff artifact. The wire rows retain
+to the final experimental handoff artifact. The comparison artifact and
+manifest projections summarize the same final rows with
+`rawArtifactPublicInputBoundaryCount`,
+`rawArtifactLedgerReadBoundaryCount`,
+`rawArtifactLedgerWriteBoundaryCount`,
+`rawArtifactWitnessCallbackCount`,
+`rawArtifactWitnessCallbackArgumentWireCount`,
+`rawArtifactWitnessCallbackReturnWireCount`,
+`rawArtifactWitnessStorageWireCount`, and
+`rawArtifactReturnBoundaryPresentCount`. The wire rows retain
 source/Compact names, storage role, type, and expression metadata when
 available. Per-row
 validation reports `directRawArtifactBoundaryMetadataPresent` and

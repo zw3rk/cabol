@@ -228,10 +228,31 @@ let raw_artifact_validation_bool name raw_artifact =
       | None -> false)
   | None -> false
 
-let raw_artifact_public_input_boundary_count raw_artifact =
+let raw_artifact_list_count list_field raw_artifact =
   match raw_artifact with
-  | Some json -> List.length (assoc_list "publicInputBoundaries" json)
+  | Some json -> List.length (assoc_list list_field json)
   | None -> 0
+
+let raw_artifact_public_input_boundary_count raw_artifact =
+  raw_artifact_list_count "publicInputBoundaries" raw_artifact
+
+let raw_artifact_ledger_read_boundary_count raw_artifact =
+  raw_artifact_list_count "ledgerReadBoundaries" raw_artifact
+
+let raw_artifact_ledger_write_boundary_count raw_artifact =
+  raw_artifact_list_count "ledgerWriteBoundaries" raw_artifact
+
+let raw_artifact_witness_callback_count raw_artifact =
+  raw_artifact_list_count "witnessCallbacks" raw_artifact
+
+let raw_artifact_witness_callback_argument_wire_count raw_artifact =
+  raw_artifact_list_count "witnessCallbackArgumentWires" raw_artifact
+
+let raw_artifact_witness_callback_return_wire_count raw_artifact =
+  raw_artifact_list_count "witnessCallbackReturnWires" raw_artifact
+
+let raw_artifact_witness_storage_wire_count raw_artifact =
+  raw_artifact_list_count "witnessStorageWires" raw_artifact
 
 let raw_artifact_return_boundary_present raw_artifact =
   match raw_artifact with
@@ -530,6 +551,24 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
   in
   let raw_artifact_public_input_boundary_count =
     raw_artifact_public_input_boundary_count raw_artifact
+  in
+  let raw_artifact_ledger_read_boundary_count =
+    raw_artifact_ledger_read_boundary_count raw_artifact
+  in
+  let raw_artifact_ledger_write_boundary_count =
+    raw_artifact_ledger_write_boundary_count raw_artifact
+  in
+  let raw_artifact_witness_callback_count =
+    raw_artifact_witness_callback_count raw_artifact
+  in
+  let raw_artifact_witness_callback_argument_wire_count =
+    raw_artifact_witness_callback_argument_wire_count raw_artifact
+  in
+  let raw_artifact_witness_callback_return_wire_count =
+    raw_artifact_witness_callback_return_wire_count raw_artifact
+  in
+  let raw_artifact_witness_storage_wire_count =
+    raw_artifact_witness_storage_wire_count raw_artifact
   in
   let raw_artifact_return_boundary_present =
     raw_artifact_return_boundary_present raw_artifact
@@ -930,6 +969,18 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
          `Bool raw_artifact_boundary_metadata_present );
        ( "rawArtifactPublicInputBoundaryCount",
          `Int raw_artifact_public_input_boundary_count );
+       ( "rawArtifactLedgerReadBoundaryCount",
+         `Int raw_artifact_ledger_read_boundary_count );
+       ( "rawArtifactLedgerWriteBoundaryCount",
+         `Int raw_artifact_ledger_write_boundary_count );
+       ( "rawArtifactWitnessCallbackCount",
+         `Int raw_artifact_witness_callback_count );
+       ( "rawArtifactWitnessCallbackArgumentWireCount",
+         `Int raw_artifact_witness_callback_argument_wire_count );
+       ( "rawArtifactWitnessCallbackReturnWireCount",
+         `Int raw_artifact_witness_callback_return_wire_count );
+       ( "rawArtifactWitnessStorageWireCount",
+         `Int raw_artifact_witness_storage_wire_count );
        ( "rawArtifactReturnBoundaryPresent",
          `Bool raw_artifact_return_boundary_present );
        ( "rawArtifactRejectionPointCount",
@@ -1134,6 +1185,30 @@ let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
     | None -> None
     | Some artifact -> assoc "blockedDirectRawArtifact" artifact
   in
+  let raw_artifact_public_input_boundary_count =
+    raw_artifact_public_input_boundary_count blocked_raw_artifact
+  in
+  let raw_artifact_ledger_read_boundary_count =
+    raw_artifact_ledger_read_boundary_count blocked_raw_artifact
+  in
+  let raw_artifact_ledger_write_boundary_count =
+    raw_artifact_ledger_write_boundary_count blocked_raw_artifact
+  in
+  let raw_artifact_witness_callback_count =
+    raw_artifact_witness_callback_count blocked_raw_artifact
+  in
+  let raw_artifact_witness_callback_argument_wire_count =
+    raw_artifact_witness_callback_argument_wire_count blocked_raw_artifact
+  in
+  let raw_artifact_witness_callback_return_wire_count =
+    raw_artifact_witness_callback_return_wire_count blocked_raw_artifact
+  in
+  let raw_artifact_witness_storage_wire_count =
+    raw_artifact_witness_storage_wire_count blocked_raw_artifact
+  in
+  let raw_artifact_return_boundary_present =
+    raw_artifact_return_boundary_present blocked_raw_artifact
+  in
   `Assoc
     ([
        ( "sourceName",
@@ -1166,6 +1241,22 @@ let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
          `Bool (blocked_raw_text_candidate <> None) );
        ( "blockedDirectRawArtifactAvailable",
          `Bool (blocked_raw_artifact <> None) );
+       ( "rawArtifactPublicInputBoundaryCount",
+         `Int raw_artifact_public_input_boundary_count );
+       ( "rawArtifactLedgerReadBoundaryCount",
+         `Int raw_artifact_ledger_read_boundary_count );
+       ( "rawArtifactLedgerWriteBoundaryCount",
+         `Int raw_artifact_ledger_write_boundary_count );
+       ( "rawArtifactWitnessCallbackCount",
+         `Int raw_artifact_witness_callback_count );
+       ( "rawArtifactWitnessCallbackArgumentWireCount",
+         `Int raw_artifact_witness_callback_argument_wire_count );
+       ( "rawArtifactWitnessCallbackReturnWireCount",
+         `Int raw_artifact_witness_callback_return_wire_count );
+       ( "rawArtifactWitnessStorageWireCount",
+         `Int raw_artifact_witness_storage_wire_count );
+       ( "rawArtifactReturnBoundaryPresent",
+         `Bool raw_artifact_return_boundary_present );
      ]
     @ opt_json_field "directPlan" (Option.map readiness_json blocked_plan)
     @ opt_json_field "directBoundary" boundary
@@ -1240,8 +1331,16 @@ let row_string_field name = function
       match List.assoc_opt name fields with Some (`String value) -> Some value | _ -> None)
   | _ -> None
 
+let row_int_field name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with Some (`Int value) -> value | _ -> 0)
+  | _ -> 0
+
 let count_rows pred rows =
   rows |> List.fold_left (fun count row -> if pred row then count + 1 else count) 0
+
+let sum_row_int name rows =
+  List.fold_left (fun sum row -> sum + row_int_field name row) 0 rows
 
 let comparison_summary_json circuit_rows =
   let result_is expected row =
@@ -1342,6 +1441,31 @@ let comparison_summary_json circuit_rows =
         `Int
           (count_rows
              (row_bool_field "directSourceInstructionRefIntegrity")
+             circuit_rows) );
+      ( "rawArtifactPublicInputBoundaryCount",
+        `Int (sum_row_int "rawArtifactPublicInputBoundaryCount" circuit_rows) );
+      ( "rawArtifactLedgerReadBoundaryCount",
+        `Int (sum_row_int "rawArtifactLedgerReadBoundaryCount" circuit_rows) );
+      ( "rawArtifactLedgerWriteBoundaryCount",
+        `Int (sum_row_int "rawArtifactLedgerWriteBoundaryCount" circuit_rows) );
+      ( "rawArtifactWitnessCallbackCount",
+        `Int (sum_row_int "rawArtifactWitnessCallbackCount" circuit_rows) );
+      ( "rawArtifactWitnessCallbackArgumentWireCount",
+        `Int
+          (sum_row_int
+             "rawArtifactWitnessCallbackArgumentWireCount"
+             circuit_rows) );
+      ( "rawArtifactWitnessCallbackReturnWireCount",
+        `Int
+          (sum_row_int
+             "rawArtifactWitnessCallbackReturnWireCount"
+             circuit_rows) );
+      ( "rawArtifactWitnessStorageWireCount",
+        `Int (sum_row_int "rawArtifactWitnessStorageWireCount" circuit_rows) );
+      ( "rawArtifactReturnBoundaryPresentCount",
+        `Int
+          (count_rows
+             (row_bool_field "rawArtifactReturnBoundaryPresent")
              circuit_rows) );
     ]
 
