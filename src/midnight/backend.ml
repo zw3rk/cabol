@@ -421,6 +421,12 @@ let direct_handoff_circuit_summary row =
           ("comparisonResult", field_or_null "comparisonResult" row);
           ("managedReferenceKind", field_or_null "managedReferenceKind" row);
           ("requiredForProof", `Bool (assoc_bool "requiredForProof" row));
+          ( "rawArtifactProofRequired",
+            field_or_null "rawArtifactProofRequired" row );
+          ( "rawArtifactProofSurface",
+            field_or_null "rawArtifactProofSurface" row );
+          ( "rawArtifactProofArtifactPolicy",
+            field_or_null "rawArtifactProofArtifactPolicy" row );
           ("draftReady", `Bool (assoc_bool "draftReady" row));
           ("wireProgramReady", `Bool (assoc_bool "wireProgramReady" row));
           ("rawPreviewReady", `Bool (assoc_bool "rawPreviewReady" row));
@@ -617,6 +623,30 @@ let direct_zkir_handoff_manifest_summary_json ~raw_artifact comparison =
           (count_json_rows
              (assoc_bool "rawArtifactBoundaryMetadataPresent")
              eligible_rows) );
+      ( "rawArtifactProvableZkirCircuitCount",
+        `Int
+          (count_json_rows
+             (fun row ->
+               match assoc_string "rawArtifactProofSurface" row with
+               | Some value -> String.equal value "provable-zkir"
+               | None -> false)
+             circuits) );
+      ( "rawArtifactPureRuntimeCircuitCount",
+        `Int
+          (count_json_rows
+             (fun row ->
+               match assoc_string "rawArtifactProofSurface" row with
+               | Some value -> String.equal value "pure-runtime"
+               | None -> false)
+             circuits) );
+      ( "rawArtifactImpureWitnessRuntimeCircuitCount",
+        `Int
+          (count_json_rows
+             (fun row ->
+               match assoc_string "rawArtifactProofSurface" row with
+               | Some value -> String.equal value "impure-witness-runtime"
+               | None -> false)
+             circuits) );
       ( "rawArtifactRejectionPointCount",
         `Int (sum_json_int "rawArtifactRejectionPointCount" eligible_rows) );
       ( "rawArtifactDisplayDiagnosticCount",
@@ -884,6 +914,10 @@ let direct_zkir_raw_artifact_file_statuses_json ~output_dir ~raw_artifact_json
                        (validation_bool
                           "directRawArtifactBoundaryMetadataPresent"
                           row) );
+                   ("rawArtifactProofRequired", field_or_null "proofRequired" row);
+                   ("rawArtifactProofSurface", field_or_null "proofSurface" row);
+                   ( "rawArtifactProofArtifactPolicy",
+                     field_or_null "proofArtifactPolicy" row );
                    ( "rawArtifactPublicInputBoundaryCount",
                      `Int (List.length (assoc_list "publicInputBoundaries" row))
                    );
@@ -1358,16 +1392,30 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
   let proof_required =
     List.exists (String.equal circuit.compact_name) proof_circuit_names
   in
-  let proof_surface =
+  let computed_proof_surface =
     if proof_required then "provable-zkir"
     else if io.witness_callbacks <> [] then "impure-witness-runtime"
     else "pure-runtime"
   in
-  let proof_artifact_policy =
+  let proof_surface =
+    match boundary with
+    | Some row ->
+        Option.value (assoc_string "proofSurface" row)
+          ~default:computed_proof_surface
+    | None -> computed_proof_surface
+  in
+  let computed_proof_artifact_policy =
     match proof_surface with
     | "provable-zkir" -> "prover-verifier-required"
     | "impure-witness-runtime" -> "runtime-only-witness-impure"
     | _ -> "runtime-only-pure"
+  in
+  let proof_artifact_policy =
+    match boundary with
+    | Some row ->
+        Option.value (assoc_string "proofArtifactPolicy" row)
+          ~default:computed_proof_artifact_policy
+    | None -> computed_proof_artifact_policy
   in
   let public_arg_boundaries = boundary_list_field boundary "publicInputs" in
   let witness_callback_boundaries =

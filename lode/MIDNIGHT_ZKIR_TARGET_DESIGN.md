@@ -1933,13 +1933,15 @@ cabol-direct-zkir-proof-boundary`, `officialZkir: false`,
 plan artifact, all ledger-state and witness-storage declarations, proof
 circuit names, direct-eligible circuit names, and per-circuit boundary
 rows. Each circuit row records public argument boundaries, return
-boundary metadata, `proofRequired`, `directEligibleForRawTextCandidate`,
+boundary metadata, `proofRequired`, `proofSurface`,
+`proofArtifactPolicy`, `directEligibleForRawTextCandidate`,
 `directIneligibilityReasons`, ledger reads/writes plus typed boundary
 entries, witness callbacks with argument/return boundary metadata,
-disclosure moves, rejection points, display diagnostics, and source
-locations. This artifact is the handoff a future raw ZKIR emitter needs
-before it can handle ledger-touching and witness-touching circuits; it
-does not make the current pipeline a raw ZKIR emitter.
+local proof input/output templates, disclosure moves, rejection points,
+display diagnostics, and source locations. This artifact is the handoff
+a future raw ZKIR emitter needs before it can handle ledger-touching and
+witness-touching circuits; it does not make the current pipeline a raw
+ZKIR emitter.
 
 `contract.direct-zkir-draft.json` is the third direct-ZKIR-owned
 artifact. It is also deliberately not named `.zkir`: it is a draft-only
@@ -2264,12 +2266,14 @@ raw-text-candidate stages propagate `publicInputWireIds`,
 normalized wire table; the final raw-artifact row plus map sidecar
 preserve them. The final rows also copy
 `publicInputBoundaries`, `ledgerReadBoundaries`, and
-`ledgerWriteBoundaries` plus `witnessCallbacks`, `localProofInputs`, and
+`ledgerWriteBoundaries` plus `witnessCallbacks`, `proofRequired`,
+`proofSurface`, `proofArtifactPolicy`, `localProofInputs`, and
 `localProofOutputs` from `contract.direct-zkir-boundary.json` and
 synthesize `returnBoundary` from the same circuit boundary row, so
-consumers can recover both the wire-level handoff, the ABI declaration
-shape, and the phase-qualified proof-runner templates from the final
-experimental artifact. They also copy boundary `rejectionPoints`,
+consumers can recover the wire-level handoff, the ABI declaration shape,
+proof/runtime classification, and the phase-qualified proof-runner
+templates from the final experimental artifact. They also copy boundary
+`rejectionPoints`,
 `rejectionPointCount`, `displayDiagnostics`, and
 `displayDiagnosticCount`, so local proof failure reporting remains tied
 to the final experimental handoff artifact. The comparison artifact and
@@ -2505,6 +2509,8 @@ rows are the manifest-only check for the final experimental handoff:
 they record artifact/map disk status, generated-content digest,
 disk-vs-generated digest match, `sourceBoundary`,
 `rawArtifactBoundaryMetadataPresent`,
+`rawArtifactProofRequired`, `rawArtifactProofSurface`,
+`rawArtifactProofArtifactPolicy`,
 `rawArtifactPublicInputBoundaryCount`, and
 `rawArtifactReturnBoundaryPresent`, plus
 `rawArtifactRejectionPointCount` and

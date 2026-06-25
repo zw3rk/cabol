@@ -1497,6 +1497,10 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   in
   assert_contains "direct boundary does not require proof"
     {|"proofRequired": false|} direct_boundary;
+  assert_contains "direct boundary classifies witness-only proof surface"
+    {|"proofSurface": "impure-witness-runtime"|} direct_boundary;
+  assert_contains "direct boundary records witness-only artifact policy"
+    {|"proofArtifactPolicy": "runtime-only-witness-impure"|} direct_boundary;
   assert_contains "direct boundary records witness callback"
     {|"compactName": "get_local_witness"|} direct_boundary;
   let direct_draft =
@@ -1600,6 +1604,12 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"proofArtifactPolicy": "runtime-only-pure"|} manifest;
   assert_contains "manifest summarizes pure runtime circuit"
     {|"pureRuntimeCircuits": [ "commit" ]|} manifest;
+  assert_contains "manifest direct handoff summary counts pure runtime raw artifact"
+    {|"rawArtifactPureRuntimeCircuitCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary counts no provable raw artifacts"
+    {|"rawArtifactProvableZkirCircuitCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary counts no impure raw artifacts"
+    {|"rawArtifactImpureWitnessRuntimeCircuitCount": 0|} manifest;
   assert_contains "manifest records pure circuit eligibility"
     {|"eligible": true|} manifest;
   assert_contains "manifest records no pure ineligibility reasons"
@@ -1674,6 +1684,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     manifest;
   assert_contains "manifest raw artifact status records boundary metadata"
     {|"rawArtifactBoundaryMetadataPresent": true|} manifest;
+  assert_contains "manifest raw artifact status records proof surface"
+    {|"rawArtifactProofSurface": "pure-runtime"|} manifest;
+  assert_contains "manifest raw artifact status records proof artifact policy"
+    {|"rawArtifactProofArtifactPolicy": "runtime-only-pure"|} manifest;
   assert_contains "manifest raw artifact status records public boundary count"
     {|"rawArtifactPublicInputBoundaryCount": 1|} manifest;
   assert_contains "manifest raw artifact status records return boundary"
@@ -1819,6 +1833,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"proofCircuits": []|} direct_boundary;
   assert_contains "direct boundary records no proof requirement"
     {|"proofRequired": false|} direct_boundary;
+  assert_contains "direct boundary classifies pure proof surface"
+    {|"proofSurface": "pure-runtime"|} direct_boundary;
+  assert_contains "direct boundary records pure artifact policy"
+    {|"proofArtifactPolicy": "runtime-only-pure"|} direct_boundary;
   assert_contains "direct boundary records public argument"
     {|"role": "public-argument"|} direct_boundary;
   assert_contains "direct boundary records no disclosure moves"
@@ -2691,6 +2709,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact links boundary source"
     {|"sourceBoundary": "contract.direct-zkir-boundary.json"|}
     direct_raw_artifact;
+  assert_contains "direct raw artifact carries proof surface"
+    {|"proofSurface": "pure-runtime"|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries proof artifact policy"
+    {|"proofArtifactPolicy": "runtime-only-pure"|} direct_raw_artifact;
   assert_contains "direct raw artifact carries public input wires"
     {|"publicInputWireIds": [|} direct_raw_artifact;
   assert_contains "direct raw artifact carries public input wire rows"
@@ -2858,6 +2880,10 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct raw artifact map links boundary source"
     {|"sourceBoundary": "contract.direct-zkir-boundary.json"|}
     raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries proof surface"
+    {|"proofSurface": "pure-runtime"|} raw_artifact_map_sidecar_text;
+  assert_contains "direct raw artifact map carries proof artifact policy"
+    {|"proofArtifactPolicy": "runtime-only-pure"|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries public input wires"
     {|"publicInputWireIds": [|} raw_artifact_map_sidecar_text;
   assert_contains "direct raw artifact map carries public input wire rows"
@@ -3027,6 +3053,11 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactBoundaryMetadataPresent": true|} direct_comparison;
   assert_contains "direct comparison records public boundary count"
     {|"rawArtifactPublicInputBoundaryCount": 1|} direct_comparison;
+  assert_contains "direct comparison records raw artifact proof surface"
+    {|"rawArtifactProofSurface": "pure-runtime"|} direct_comparison;
+  assert_contains "direct comparison records raw artifact policy"
+    {|"rawArtifactProofArtifactPolicy": "runtime-only-pure"|}
+    direct_comparison;
   assert_contains "direct comparison records return boundary"
     {|"rawArtifactReturnBoundaryPresent": true|} direct_comparison;
   assert_contains "direct comparison records no rejection points"
@@ -3244,6 +3275,10 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
   in
   assert_contains "read-only ledger boundary still requires proof input"
     {|"proofRequired": true|} direct_boundary;
+  assert_contains "read-only ledger boundary classifies proof surface"
+    {|"proofSurface": "provable-zkir"|} direct_boundary;
+  assert_contains "read-only ledger boundary records proof artifact policy"
+    {|"proofArtifactPolicy": "prover-verifier-required"|} direct_boundary;
   assert_contains "read-only ledger proof circuit is recorded"
     {|"proofCircuits": [ "read_value" ]|} direct_boundary;
   assert_contains "read-only ledger direct boundary is eligible"
@@ -3292,6 +3327,10 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
     {|"ledgerReadBoundaries": [|} direct_raw_artifact;
   assert_contains "read-only ledger raw artifact keeps field name"
     {|"compactName": "current_value"|} direct_raw_artifact;
+  assert_contains "read-only ledger raw artifact carries proof surface"
+    {|"proofSurface": "provable-zkir"|} direct_raw_artifact;
+  assert_contains "read-only ledger raw artifact carries proof artifact policy"
+    {|"proofArtifactPolicy": "prover-verifier-required"|} direct_raw_artifact;
   assert_contains "read-only ledger raw artifact carries local proof inputs"
     {|"localProofInputs": {|} direct_raw_artifact;
   assert_contains "read-only ledger raw artifact keeps ledger snapshot input"
@@ -3370,6 +3409,10 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
   in
   assert_contains "disclosed write boundary requires proof"
     {|"proofRequired": true|} direct_boundary;
+  assert_contains "disclosed write boundary classifies proof surface"
+    {|"proofSurface": "provable-zkir"|} direct_boundary;
+  assert_contains "disclosed write boundary records proof artifact policy"
+    {|"proofArtifactPolicy": "prover-verifier-required"|} direct_boundary;
   assert_contains "disclosed write proof circuit is recorded"
     {|"proofCircuits": [ "set_value" ]|} direct_boundary;
   assert_contains "disclosed write direct boundary is eligible"
@@ -3420,6 +3463,10 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
     {|"ledgerWriteBoundaries": [|} direct_raw_artifact;
   assert_contains "disclosed write raw artifact keeps field name"
     {|"compactName": "current_value"|} direct_raw_artifact;
+  assert_contains "disclosed write raw artifact carries proof surface"
+    {|"proofSurface": "provable-zkir"|} direct_raw_artifact;
+  assert_contains "disclosed write raw artifact carries proof artifact policy"
+    {|"proofArtifactPolicy": "prover-verifier-required"|} direct_raw_artifact;
   assert_contains "disclosed write raw artifact carries local proof outputs"
     {|"localProofOutputs": {|} direct_raw_artifact;
   assert_contains "disclosed write raw artifact keeps ledger write output"

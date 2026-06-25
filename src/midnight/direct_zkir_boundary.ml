@@ -554,6 +554,16 @@ let local_proof_outputs_json return_type return_boundary ledger_write_boundaries
       ("returnValue", local_proof_return_output_json return_type return_boundary);
     ]
 
+let proof_surface ~proof_required ~witness_callbacks =
+  if proof_required then "provable-zkir"
+  else if witness_callbacks <> [] then "impure-witness-runtime"
+  else "pure-runtime"
+
+let proof_artifact_policy = function
+  | "provable-zkir" -> "prover-verifier-required"
+  | "impure-witness-runtime" -> "runtime-only-witness-impure"
+  | _ -> "runtime-only-pure"
+
 let circuit_boundary_json ir ledger_names witness_names circuit =
   let boundary = boundary_of_circuit ir ledger_names circuit in
   let direct_reasons =
@@ -580,6 +590,9 @@ let circuit_boundary_json ir ledger_names witness_names circuit =
   let witness_callback_boundaries =
     unique_json_by_string "compactName" boundary.witness_callbacks
   in
+  let proof_surface =
+    proof_surface ~proof_required ~witness_callbacks:witness_callback_boundaries
+  in
   let return_boundary = proof_return_boundary_json circuit.return_type in
   `Assoc
     [
@@ -588,6 +601,8 @@ let circuit_boundary_json ir ledger_names witness_names circuit =
       ("returnType", `String circuit.return_type);
       ("returnExactByteLength", exact_byte_length_json circuit.return_type);
       ("proofRequired", `Bool proof_required);
+      ("proofSurface", `String proof_surface);
+      ("proofArtifactPolicy", `String (proof_artifact_policy proof_surface));
       ("directEligibleForRawTextCandidate", `Bool (direct_reasons = []));
       ("directIneligibilityReasons", string_list_json direct_reasons);
       ( "publicInputs",

@@ -250,6 +250,11 @@ let raw_artifact_ready raw_artifact =
   | Some json -> bool_field_or_false "readyForDirectRawArtifact" json
   | None -> false
 
+let raw_artifact_field name raw_artifact =
+  match raw_artifact with
+  | Some json -> Option.value (assoc name json) ~default:`Null
+  | None -> `Null
+
 let raw_artifact_validation_bool name raw_artifact =
   match raw_artifact with
   | Some json -> (
@@ -1003,6 +1008,12 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
          `Bool raw_artifact_map_sidecar_matches_digest );
        ( "rawArtifactBoundaryMetadataPresent",
          `Bool raw_artifact_boundary_metadata_present );
+       ( "rawArtifactProofRequired",
+         raw_artifact_field "proofRequired" raw_artifact );
+       ( "rawArtifactProofSurface",
+         raw_artifact_field "proofSurface" raw_artifact );
+       ( "rawArtifactProofArtifactPolicy",
+         raw_artifact_field "proofArtifactPolicy" raw_artifact );
        ( "rawArtifactPublicInputBoundaryCount",
          `Int raw_artifact_public_input_boundary_count );
        ( "rawArtifactLedgerReadBoundaryCount",
@@ -1277,6 +1288,12 @@ let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
          `Bool (blocked_raw_text_candidate <> None) );
        ( "blockedDirectRawArtifactAvailable",
          `Bool (blocked_raw_artifact <> None) );
+       ( "rawArtifactProofRequired",
+         raw_artifact_field "proofRequired" blocked_raw_artifact );
+       ( "rawArtifactProofSurface",
+         raw_artifact_field "proofSurface" blocked_raw_artifact );
+       ( "rawArtifactProofArtifactPolicy",
+         raw_artifact_field "proofArtifactPolicy" blocked_raw_artifact );
        ( "rawArtifactPublicInputBoundaryCount",
          `Int raw_artifact_public_input_boundary_count );
        ( "rawArtifactLedgerReadBoundaryCount",

@@ -1727,24 +1727,27 @@ source/Compact names, type, storage role, and expression metadata from
 the normalized wire table.
 Final raw-artifact rows and their map sidecars also carry
 `sourceBoundary`, `publicInputBoundaries`, `ledgerReadBoundaries`,
-`ledgerWriteBoundaries`, `witnessCallbacks`, `returnBoundary`,
+`ledgerWriteBoundaries`, `witnessCallbacks`, `proofRequired`,
+`proofSurface`, `proofArtifactPolicy`, `returnBoundary`,
 `localProofInputs`, and `localProofOutputs`, copied or derived from
 `contract.direct-zkir-boundary.json`, so a consumer of the final
-experimental handoff can recover both boundary wires, ABI declaration
-shape, and the phase-qualified proof-runner templates without reopening
-the boundary, proof-plan, raw-preview, or encoder-input artifacts. They
-also carry boundary `rejectionPoints`,
+experimental handoff can recover boundary wires, ABI declaration shape,
+proof/runtime classification, and the phase-qualified proof-runner
+templates without reopening the boundary, proof-plan, raw-preview, or
+encoder-input artifacts. They also carry boundary `rejectionPoints`,
 `rejectionPointCount`, `displayDiagnostics`, and
 `displayDiagnosticCount`, preserving local proof-failure and diagnostic
 metadata alongside the exact experimental handoff artifact. The final
 raw-artifact validation records
 `directRawArtifactBoundaryMetadataPresent` and requires wire IDs, wire
 rows, public-input, ledger-read, and ledger-write boundary declarations,
-`witnessCallbacks`, `localProofInputs`, `localProofOutputs`, witness
-callback wire-group fields, witness storage
+`witnessCallbacks`, proof-surface fields, `localProofInputs`,
+`localProofOutputs`, witness callback wire-group fields, witness storage
 wire rows, and return boundary metadata.
 The direct comparison artifact, manifest handoff summary, and embedded
 comparison summary now project that boundary footprint as
+`rawArtifactProofRequired`, `rawArtifactProofSurface`,
+`rawArtifactProofArtifactPolicy`,
 `rawArtifactPublicInputBoundaryCount`,
 `rawArtifactLedgerReadBoundaryCount`,
 `rawArtifactLedgerWriteBoundaryCount`,
@@ -1753,8 +1756,12 @@ comparison summary now project that boundary footprint as
 `rawArtifactWitnessCallbackReturnWireCount`,
 `rawArtifactWitnessStorageWireCount`, and
 `rawArtifactReturnBoundaryPresentCount`, including blocked witness
-circuits, so proof-runner tooling can triage the boundary shape without
-walking every embedded raw-artifact row.
+circuits. The handoff summary also counts
+`rawArtifactProvableZkirCircuitCount`,
+`rawArtifactPureRuntimeCircuitCount`, and
+`rawArtifactImpureWitnessRuntimeCircuitCount`, so proof-runner tooling
+can triage proof vs runtime handoff shape without walking every embedded
+raw-artifact row.
 Per-circuit rows and the final map sidecar now also expose
 `directRawArtifactPayloadDigestExpectedCount`,
 `directRawArtifactPayloadDigestCount`,
