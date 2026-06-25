@@ -2873,10 +2873,13 @@ dependencies.
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` run with
   `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out in
   `CabolBlaster.Prepared` against the previous larger nonrecursive
-  profile. Strict `Valid` is not yet established for the current
-  smaller profile, so CTF-06's remaining blocker is still Blaster
-  preparation scale, not missing source syntax, missing value-map
-  lowering, or a recursive UPLC list walker.
+  profile. After the Nix-built Blaster dependency closure was realized
+  locally, a 2026-06-25 rerun against the current 46,031-byte /
+  578-line / 104-builtin profile also timed out after 300 seconds.
+  Strict `Valid` is not yet established for CTF-06, so its remaining
+  blocker is still Blaster preparation scale, not missing source syntax,
+  missing value-map lowering, cold dependency-cache setup, or a
+  recursive UPLC list walker.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and
