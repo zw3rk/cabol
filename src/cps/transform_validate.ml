@@ -494,7 +494,9 @@ let transform_assert ctx atype =
               TPrimApp (PEq, [TVar actual; TVar expected], k_cmp))))
       in
       let sequence check next =
-        TLet (fresh_var "assert_unit", check, next)
+        match next with
+        | TValue VUnit -> check
+        | _ -> TLet (fresh_var "assert_unit", check, next)
       in
       let script_hash_term =
         Transform_expr.lift_operand_to_data ctx (OpIdentifier id)

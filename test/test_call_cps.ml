@@ -4767,6 +4767,12 @@ END CONTRACT test-output-count-proves-continuing-script-only.
         (count_let_binding_prefix "adatum_tag" cps.body);
       assert_equal
         ~printer:string_of_int
+        ~msg:
+          "final continuing datum clause should avoid an extra sequence binder"
+        1
+        (count_let_binding_prefix "assert_unit" cps.body);
+      assert_equal
+        ~printer:string_of_int
         ~msg:"continuing output should reuse fields decoded by the exact count guard"
         1
         (count_letcont_param_prefix "voa_cached_toflds" cps.body);
@@ -4775,6 +4781,64 @@ END CONTRACT test-output-count-proves-continuing-script-only.
         ~msg:"continuing output should not re-decode output fields after the guard"
         0
         (count_letcont_param_prefix "voa_out_fields" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_continuing_datum_clause_sequences_following_value_clause_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-continuing-datum-sequences-value.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 OWNER-PKH PIC X(28) USAGE PKH.
+   05 AMOUNT PIC S9(18) USAGE COMP-5.
+01 SPEND-REDEEMER.
+   05 NEW-AMOUNT PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad continuation"
+        END-IF.
+        ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+           HAS-DATUM FROM SPEND-DATUM
+              REPLACING AMOUNT BY NEW-AMOUNT
+           HAS-VALUE "" "" IS EXPECTED-LOVELACE.
+        ACCEPT.
+
+END CONTRACT test-continuing-datum-sequences-value.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_continuing_datum_sequences_value.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"datum clause followed by value clause should keep sequencing binders"
+        2
+        (count_let_binding_prefix "assert_unit" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -7095,6 +7159,8 @@ let suite =
       test_output_count_guard_does_not_prove_mutable_hash_assert_cps;
     "test_exact_output_count_guard_keeps_continuing_datum_assertion_cps" >::
       test_exact_output_count_guard_keeps_continuing_datum_assertion_cps;
+    "test_continuing_datum_clause_sequences_following_value_clause_cps" >::
+      test_continuing_datum_clause_sequences_following_value_clause_cps;
     "test_exact_input_count_guard_caches_following_value_fields_cps" >::
       test_exact_input_count_guard_caches_following_value_fields_cps;
     "test_exact_input_count_guard_skips_unused_field_cache_cps" >::

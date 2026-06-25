@@ -2860,9 +2860,11 @@ dependencies.
   from one to two after review showed that bounded indexed asset
   lookups scan total serialized `Value` map policy entries, so a
   one-policy input bound could miss the selected native policy when ADA
-  occupies the first slot. The corrected CTF-06 profile is 35,859 bytes
-  / 451 lines / 62 builtins. A follow-up replaced the fixture's
-  aggregate single-script value reads with indexed
+  occupies the first slot. The corrected CTF-06 profile was 35,859 bytes
+  / 451 lines / 62 builtins; a follow-up elides a dead final
+  `ASSERT CONTINUING OUTPUT` sequence binder, reducing the current
+  profile to 35,685 bytes / 449 lines / 62 builtins. A follow-up
+  replaced the fixture's aggregate single-script value reads with indexed
   `value-of-input-asset` / `value-of-output-asset` calls, relying on
   the existing exact script input/output count guards and declared
   value-map bounds. A later
@@ -2968,7 +2970,9 @@ dependencies.
   300 seconds. After the input `Value` policy bound was corrected from
   one total policy slot to two, a focused Nix rerun against the
   35,859-byte / 451-line / 62-builtin profile also timed out in
-  `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
+  `CabolBlaster.Prepared` after 300 seconds. A focused Nix rerun against
+  the current 35,685-byte / 449-line / 62-builtin profile also timed out
+  in `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
   established for CTF-06, so its remaining blocker is still Blaster
   preparation scale,
   not missing source syntax, missing value-map lowering, cold
