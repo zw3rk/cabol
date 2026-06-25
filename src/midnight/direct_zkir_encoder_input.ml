@@ -45,7 +45,12 @@ let unique_strings values =
 let required_payload_fields = function
   | "wire.assign" -> [ "target"; "targetType"; "expressionId"; "disclosure" ]
   | "wire.branch" ->
-      [ "conditionExpressionId"; "thenOperationIds"; "elseOperationIds" ]
+      [
+        "conditionExpressionId";
+        "conditionExpressionInputWireId";
+        "thenOperationIds";
+        "elseOperationIds";
+      ]
   | "wire.return" -> [ "expressionId"; "returnType" ]
   | "wire.return-unit" -> [ "returnType" ]
   | "wire.map-insert" ->

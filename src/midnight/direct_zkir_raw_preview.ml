@@ -241,8 +241,9 @@ let instruction_payload_summary instr opcode =
               (payload_scalar payload "expressionId")
               (payload_wire_list payload "expressionInputWireIds")
         | "wire.branch" ->
-            Printf.sprintf "branch %s then=%s else=%s"
+            Printf.sprintf "branch %s wire=%s then=%s else=%s"
               (payload_scalar payload "conditionExpressionId")
+              (payload_scalar payload "conditionExpressionInputWireId")
               (payload_wire_list payload "thenOperationIds")
               (payload_wire_list payload "elseOperationIds")
         | "wire.return" ->

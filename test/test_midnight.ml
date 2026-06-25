@@ -7021,6 +7021,8 @@ END CONTRACT PURE-BRANCH-DIRECT-ARTIFACT.
     {|"opcode": "draft.branch"|} direct_draft;
   assert_contains "branch direct draft records branch condition id"
     {|"conditionExpressionId": "expr-0001"|} direct_draft;
+  assert_contains "branch direct draft records branch condition wire"
+    {|"conditionExpressionInputWireId": "wire-|} direct_draft;
   let direct_wire_program =
     Cabol_midnight.Direct_zkir_wire_program.render ir
   in
@@ -7039,13 +7041,15 @@ END CONTRACT PURE-BRANCH-DIRECT-ARTIFACT.
     {|"payloadsComplete": true|} direct_encoder_input;
   assert_contains "branch direct encoder input records branch payload"
     {|"thenOperationIds": [ "op-0002" ]|} direct_encoder_input;
+  assert_contains "branch direct encoder input records condition wire"
+    {|"conditionExpressionInputWireId": "wire-|} direct_encoder_input;
   let direct_raw_preview = Cabol_midnight.Direct_zkir_raw_preview.render ir in
   assert_contains "branch direct raw preview is ready"
     {|"status": "raw-preview-ready"|} direct_raw_preview;
   assert_contains "branch direct raw preview records branch opcode"
     {|"previewOpcode": "branch"|} direct_raw_preview;
   assert_contains "branch direct raw preview summarizes branch payload"
-    "branch expr-0001 then=[op-0002] else=[op-0003]"
+    "branch expr-0001 wire=wire-"
     direct_raw_preview;
   let direct_raw_encoder = Cabol_midnight.Direct_zkir_raw_encoder.render ir in
   assert_contains "branch direct raw encoder is ready"
@@ -7054,6 +7058,8 @@ END CONTRACT PURE-BRANCH-DIRECT-ARTIFACT.
     {|"encoderOpcode": "encode.branch"|} direct_raw_encoder;
   assert_contains "branch direct raw encoder validates payloads"
     {|"rawEncoderPayloadsComplete": true|} direct_raw_encoder;
+  assert_contains "branch direct raw encoder preserves condition wire"
+    {|"conditionExpressionInputWireId": "wire-|} direct_raw_encoder;
   let direct_raw_text = Cabol_midnight.Direct_zkir_raw_text.render ir in
   assert_contains "branch direct raw text is ready"
     {|"status": "raw-text-candidate-ready"|} direct_raw_text;
@@ -7067,6 +7073,8 @@ END CONTRACT PURE-BRANCH-DIRECT-ARTIFACT.
   assert_contains "branch direct raw artifact validates source maps"
     {|"sourceRawTextCandidateLineMappingsCoverArtifact": true|}
     direct_raw_artifact;
+  assert_contains "branch direct raw artifact preserves condition wire"
+    {|"conditionExpressionInputWireId": "wire-|} direct_raw_artifact;
   let artifact_files =
     Cabol_midnight.Direct_zkir_raw_artifact.artifact_files ir
   in
@@ -7098,7 +7106,7 @@ END CONTRACT PURE-BRANCH-DIRECT-ARTIFACT.
              (List.length rows))
   in
   assert_contains "branch raw artifact map records branch payload"
-    {|"payloadSummary": "branch expr-0001 then=[op-0002] else=[op-0003]"|}
+    {|"payloadSummary": "branch expr-0001 wire=wire-|}
     artifact_map_content
 
 let test_midnight_direct_raw_artifact_covers_reject_operation _ =

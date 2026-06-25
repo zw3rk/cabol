@@ -1979,8 +1979,9 @@ preserve opcode-specific fields such as `typeArguments`, hash argument
 expression and input wires, reference source wires, assignment targets
 and target types, return expression/type metadata, literal values,
 operators, binary operand types, unary operand types, conditional child
-types, slice bounds plus source type, branch operation IDs, map-lookup
-inputs plus map/key types, property receiver types, method-call
+types, slice bounds plus source type, branch condition expression input
+wires plus operation IDs, map-lookup inputs plus map/key types, property
+receiver types, method-call
 receiver/needle types and inputs, indexed receiver/index types and
 inputs, bytes-concat component types, data-constr call argument types
 and input wires,

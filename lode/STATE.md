@@ -1328,8 +1328,9 @@ sidecar emission. Each normalized instruction may now carry an
 future raw encoder: hash type arguments and argument/input wires,
 reference source wires, assignment target/type metadata, return
 expression/type metadata, literal/operator payloads, slice bounds,
-branch operation IDs, data-constr call argument types/payloads,
-map-lookup map/key types and payloads, length/includes receiver and
+branch condition expression input wires plus operation IDs, data-constr
+call argument types/payloads, map-lookup map/key types and payloads,
+length/includes receiver and
 needle types, binary operand types, unary operand types, conditional
 child types, indexed receiver/index types and payloads, bytes-concat
 component types, generic function-call names and argument types/wires,

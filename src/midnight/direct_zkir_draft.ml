@@ -435,6 +435,7 @@ let instruction_json value_lookup wire_lookup idx op =
         @ opt_json_field "disclosure" (assoc "disclosure" op)
     | "if" ->
         opt_string_field "conditionExpressionId" (first_string expression_reads)
+        @ opt_string_field "conditionExpressionInputWireId" first_expression_wire
         @ [
             ( "thenOperationIds",
               string_list_json (assoc_string_list "thenOperationIds" op) );
