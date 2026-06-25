@@ -2873,11 +2873,15 @@ dependencies.
   reads before the original program point. A later 2026-06-25 UPLC
   optimizer follow-up keeps multi-use non-total decoder bindings shared
   instead of inlining and duplicating partial `UnListData` /
-  `UnConstrData` work. Regenerating
+  `UnConstrData` work. Another 2026-06-25 follow-up caches repeated
+  linkage leaf asset-key operands at their first value-lookup use, so
+  the CTF-06 `JUNK-POLICY-ID` and `JUNK-ASSET-NAME` redeemer fields are
+  decoded once and shared by both input/output indexed asset checks.
+  Regenerating
   `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 43,275 UPLC text bytes, 545 manifest lines, and 83
+  with 41,937 UPLC text bytes, 527 manifest lines, and 79
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -2891,10 +2895,12 @@ dependencies.
   A follow-up 2026-06-25 rerun against the then-current 43,769-byte /
   551-line / 93-builtin profile still timed out in
   `CabolBlaster.Prepared` after 300 seconds. A later 2026-06-25 focused
-  Nix rerun against the current 43,275-byte / 545-line / 83-builtin
+  Nix rerun against the then-current 43,275-byte / 545-line / 83-builtin
   profile still timed out in `CabolBlaster.Prepared` after 300 seconds.
-  Strict `Valid` is not yet established for CTF-06, so its remaining
-  blocker is still Blaster
+  A current 2026-06-25 focused Nix rerun against the 41,937-byte /
+  527-line / 79-builtin profile still timed out in
+  `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
+  established for CTF-06, so its remaining blocker is still Blaster
   preparation scale,
   not missing source syntax, missing value-map lowering, cold
   dependency-cache setup, or a recursive UPLC list walker.

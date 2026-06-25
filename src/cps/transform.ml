@@ -487,6 +487,211 @@ let indexed_txout_fields_cache_prefix txinfo_idx =
   else
     "voa_cached_toflds"
 
+let linkage_leaf_cache_prefix id =
+  let normalized =
+    String.map
+      (function
+        | '-' -> '_'
+        | c -> Char.lowercase_ascii c)
+      id
+  in
+  "link_cached_" ^ normalized
+
+let linkage_leaf_cache_candidate ctx id =
+  if List.exists (fun (name, _) -> same_ident name id) ctx.local_overrides then
+    None
+  else
+    match
+      ( Transform_expr.find_pic ctx id,
+        Field_resolver.find_field_hierarchical
+          ctx.linkage_records ctx.linkage_param_names id )
+    with
+    | Some _, Some result -> Some result
+    | _ -> None
+
+let rec operand_bare_mentions id = function
+  | OpIdentifier name -> same_ident id name
+  | OpArrayAccess (_arr, indices) ->
+      List.exists (operand_bare_mentions id) indices
+  | OpQualifiedArray (_field, _record, indices) ->
+      List.exists (operand_bare_mentions id) indices
+  | OpFunctionCall (_name, args) ->
+      List.exists (operand_bare_mentions id) args
+  | OpQualified _ | OpQualifiedMulti _
+  | OpLiteral _ | OpInteger _ | OpBool _ -> false
+
+let rec arith_bare_mentions id expr =
+  match expr.node with
+  | AEOperand op -> operand_bare_mentions id op
+  | AEBinary (left, _, right) ->
+      arith_bare_mentions id left || arith_bare_mentions id right
+  | AELengthOf name -> same_ident id name
+
+let rec condition_bare_mentions id cond =
+  match cond.node with
+  | CondCompare (left, _, right) ->
+      arith_bare_mentions id left || arith_bare_mentions id right
+  | CondContainsOp (_list_id, op)
+  | CondIn (op, _list_id) ->
+      operand_bare_mentions id op
+  | CondNot inner -> condition_bare_mentions id inner
+  | CondAnd (left, right) | CondOr (left, right) ->
+      condition_bare_mentions id left || condition_bare_mentions id right
+  | CondIdentifier _ | CondQualified _ | CondContains _
+  | CondTrue | CondFalse -> false
+
+let value_or_condition_bare_mentions id voc =
+  match voc.node with
+  | ValueCond op -> operand_bare_mentions id op
+  | Condition cond -> condition_bare_mentions id cond
+  | RangeCond (low, high) ->
+      operand_bare_mentions id low || operand_bare_mentions id high
+
+let datum_replacement_bare_mentions id repl =
+  operand_bare_mentions id repl.replace_value
+
+let continuing_clause_bare_mentions id = function
+  | ContinuingCount op -> operand_bare_mentions id op
+  | ContinuingDatumConstr (_, ops) ->
+      List.exists (operand_bare_mentions id) ops
+  | ContinuingDatumFrom (_datum_id, replacements) ->
+      List.exists (datum_replacement_bare_mentions id) replacements
+  | ContinuingValue (policy, name, amount) ->
+      operand_bare_mentions id policy
+      || operand_bare_mentions id name
+      || operand_bare_mentions id amount
+
+let rec assert_bare_mentions id = function
+  | AssertWithReason (inner, _) -> assert_bare_mentions id inner
+  | AssertOutputDatumConstr (_, _, ops) ->
+      List.exists (operand_bare_mentions id) ops
+  | AssertOutputDatumFrom (_, _datum_id, replacements) ->
+      List.exists (datum_replacement_bare_mentions id) replacements
+  | AssertContinuingOutput (_, _script_hash, clauses) ->
+      List.exists (continuing_clause_bare_mentions id) clauses
+  | AssertOutputHasValue _ | AssertOutputAtScriptHash _
+  | AssertOutputHasDatum _ | AssertOutputMatches _
+  | AssertMintedValue _ | AssertTxInputAtScriptHash _ -> false
+
+let validate_bare_mentions id = function
+  | ValidateSignatureThreshold threshold ->
+      operand_bare_mentions id threshold.threshold_at_least
+  | ValidateSignature _ | ValidateTimeAfter _
+  | ValidateTimeBefore _ | ValidateRangeEndAfter _ -> false
+
+let inspect_delimiter_bare_mentions id = function
+  | DelimitedSize -> false
+  | DelimitedBy op -> operand_bare_mentions id op
+
+let rec perform_bare_mentions id = function
+  | PerformVarying { from; by; until; body; _ } ->
+      operand_bare_mentions id from.node
+      || operand_bare_mentions id by.node
+      || condition_bare_mentions id until
+      || stmts_bare_mention id body
+  | PerformUntil { until; body } ->
+      condition_bare_mentions id until || stmts_bare_mention id body
+  | PerformVaryingMap { body; _ } -> stmts_bare_mention id body
+  | PerformParagraph _ | PerformThru _ -> false
+
+and stmt_bare_mentions id stmt =
+  match stmt.node with
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      condition_bare_mentions id condition
+      || stmts_bare_mention id then_stmts
+      || Option.fold ~none:false ~some:(stmts_bare_mention id) else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.exists
+        (fun (voc, stmts) ->
+           value_or_condition_bare_mentions id voc
+           || stmts_bare_mention id stmts)
+        when_clauses
+      || Option.fold ~none:false ~some:(stmts_bare_mention id) when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.exists (fun arm -> stmts_bare_mention id arm.arm_stmts) arms
+      || Option.fold ~none:false ~some:(stmts_bare_mention id) when_other
+  | PerformStmt perform -> perform_bare_mentions id perform
+  | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
+      operand_bare_mentions id src.node || operand_bare_mentions id dest
+  | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
+      operand_bare_mentions id source.node
+      || operand_bare_mentions id dest
+      || Option.fold ~none:false ~some:(stmts_bare_mention id) on_size_error
+      || Option.fold ~none:false ~some:(stmts_bare_mention id) not_on_size_error
+  | ComputeStmt { expr; on_size_error; not_on_size_error; _ } ->
+      arith_bare_mentions id expr
+      || Option.fold ~none:false ~some:(stmts_bare_mention id) on_size_error
+      || Option.fold ~none:false ~some:(stmts_bare_mention id) not_on_size_error
+  | ValidateStmt v -> validate_bare_mentions id v
+  | AssertStmt a -> assert_bare_mentions id a
+  | GobackStmt op ->
+      Option.fold ~none:false ~some:(operand_bare_mentions id) op
+  | DisplayStmt op -> operand_bare_mentions id op
+  | StringStmt s ->
+      List.exists
+        (fun (op, delim) ->
+           operand_bare_mentions id op
+           || Option.fold
+                ~none:false
+                ~some:(inspect_delimiter_bare_mentions id)
+                delim)
+        s.sources
+  | UnstringStmt u ->
+      operand_bare_mentions id u.source
+      || List.exists (operand_bare_mentions id) u.delimiters
+  | SetStmt (SetIndex (_name, op)) -> operand_bare_mentions id op
+  | CallStmt call ->
+      List.exists (operand_bare_mentions id) call.using_params
+  | InspectStmt _ | InspectReplacingStmt _ | MoveCorresponding _
+  | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
+  | ExitPerformStmt | ContinueStmt | SetStmt (SetCondition _)
+  | SearchStmt _ -> false
+
+and stmts_bare_mention id stmts =
+  List.exists (stmt_bare_mentions id) stmts
+
+let rec operand_linkage_leaf_cache_candidates ctx = function
+  | OpIdentifier id -> (
+      match linkage_leaf_cache_candidate ctx id with
+      | Some result -> [ (id, result) ]
+      | None -> [])
+  | OpArrayAccess (_arr, indices) ->
+      List.concat_map (operand_linkage_leaf_cache_candidates ctx) indices
+  | OpQualifiedArray (_field, _record, indices) ->
+      List.concat_map (operand_linkage_leaf_cache_candidates ctx) indices
+  | OpFunctionCall (_name, args) ->
+      List.concat_map (operand_linkage_leaf_cache_candidates ctx) args
+  | OpQualified _ | OpQualifiedMulti _
+  | OpLiteral _ | OpInteger _ | OpBool _ -> []
+
+let value_lookup_function_name = function
+  | "VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET"
+  | "VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET"
+  | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" -> true
+  | _ -> false
+
+let linkage_leaf_cache_stmt_candidates ctx = function
+  | CallStmt
+      { call_target = CallLiteral name; using_params; returning = Some _ }
+      when value_lookup_function_name (String.uppercase_ascii name) ->
+      List.concat_map (operand_linkage_leaf_cache_candidates ctx) using_params
+  | MoveStmt ({ node = OpFunctionCall (name, args); _ }, _dest)
+      when value_lookup_function_name (String.uppercase_ascii name) ->
+      List.concat_map (operand_linkage_leaf_cache_candidates ctx) args
+  | _ -> []
+
+let dedup_linkage_leaf_candidates candidates =
+  let rec go seen acc = function
+    | [] -> List.rev acc
+    | (id, result) :: rest ->
+        if List.exists (same_ident id) seen then
+          go seen acc rest
+        else
+          go (id :: seen) ((id, result) :: acc) rest
+  in
+  go [] [] candidates
+
 let mint_asset_value_lookup ctx policy_op name_op =
   let policy_data_term = Transform_expr.lift_operand_to_data ctx policy_op in
   let name_data_term = Transform_expr.lift_operand_to_data ctx name_op in
@@ -2341,6 +2546,43 @@ and transform_stmts ctx stmts =
         with
         | Some term -> term
         | None -> (
+            let linkage_leaf_candidates =
+              linkage_leaf_cache_stmt_candidates ctx s.node
+              |> List.filter
+                   (fun (id, _result) -> stmts_bare_mention id rest)
+              |> dedup_linkage_leaf_candidates
+            in
+            match linkage_leaf_candidates with
+            | _ :: _ ->
+                let bindings =
+                  List.map
+                    (fun (id, result) ->
+                       let cache_var =
+                         fresh_var (linkage_leaf_cache_prefix id)
+                       in
+                       ( id,
+                         cache_var,
+                         Field_resolver.build_field_access_from_result
+                           result ))
+                    linkage_leaf_candidates
+                in
+                let cached_ctx =
+                  {
+                    ctx with
+                    local_overrides =
+                      List.fold_left
+                        (fun acc (id, cache_var, _) ->
+                           (id, cache_var) :: acc)
+                        ctx.local_overrides
+                        bindings;
+                  }
+                in
+                List.fold_right
+                  (fun (_id, cache_var, term) acc ->
+                     TLet (cache_var, term, acc))
+                  bindings
+                  (go cached_ctx (s :: rest))
+            | [] -> (
             match indexed_txout_field_stmt_cache_spec s.node with
             | Some (txinfo_idx, n)
               when stmts_contain_non_value_indexed_txout_fields
@@ -2408,7 +2650,7 @@ and transform_stmts ctx stmts =
                 if Utils.has_terminal_unit s_term then
                   Utils.replace_terminal_unit s_term rest_term
                 else
-                  TLet (Utils.fresh_var "ignore", s_term, rest_term)))))
+                  TLet (Utils.fresh_var "ignore", s_term, rest_term))))))
   in
   go ctx stmts
 

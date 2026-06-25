@@ -3023,6 +3023,71 @@ END CONTRACT test-repeated-indexed-asset-value-cache.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_repeated_indexed_asset_values_cache_linkage_keys_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-repeated-indexed-asset-key-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        CALL "value-of-output-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-repeated-indexed-asset-key-cache.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_repeated_indexed_asset_key_cache.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"repeated linkage policy key should bind one first-use cache"
+        1
+        (count_let_binding_prefix "link_cached_expected_policy_id" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"repeated linkage asset key should bind one first-use cache"
+        1
+        (count_let_binding_prefix "link_cached_expected_asset_name" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"linkage key caches should not add recursive walkers"
+        0
+        (count_builtin "fix" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_single_indexed_asset_value_does_not_cache_pair_list_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -3072,7 +3137,13 @@ END CONTRACT test-single-indexed-asset-value-no-cache.
         ~printer:string_of_int
         ~msg:"single-use indexed value lookup should still decode its value map"
         1
-        (count_letcont_param_prefix "voa_outer_unmap" cps.body)
+        (count_letcont_param_prefix "voa_outer_unmap" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single-use linkage asset keys should not add first-use caches"
+        0
+        (count_let_binding_prefix "link_cached_expected_policy_id" cps.body
+         + count_let_binding_prefix "link_cached_expected_asset_name" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4951,6 +5022,8 @@ let suite =
       test_indexed_input_output_asset_values_use_bounded_maps_cps;
     "test_repeated_indexed_asset_values_cache_pair_lists_cps" >::
       test_repeated_indexed_asset_values_cache_pair_lists_cps;
+    "test_repeated_indexed_asset_values_cache_linkage_keys_cps" >::
+      test_repeated_indexed_asset_values_cache_linkage_keys_cps;
     "test_single_indexed_asset_value_does_not_cache_pair_list_cps" >::
       test_single_indexed_asset_value_does_not_cache_pair_list_cps;
     "test_indexed_output_value_then_assert_caches_txout_fields_cps" >::

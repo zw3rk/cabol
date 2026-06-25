@@ -130,7 +130,7 @@ unbounded.
 
 2026-06-20 — CTF-06 tipjar-v2 token-bloat transcription now generates a
 nonrecursive Blaster project profile for the bounded exploit shape:
-43,275 UPLC bytes, 545 UPLC lines, and 83 manifest-counted builtins
+41,937 UPLC bytes, 527 UPLC lines, and 79 manifest-counted builtins
 after switching its single script-input/script-output value reads to
 indexed `value-of-input-asset` / `value-of-output-asset` calls,
 routing literal `"" ""` indexed ADA reads through the direct lovelace
@@ -147,7 +147,11 @@ assertion can reuse the field list already decoded by the indexed value
 read. A later 2026-06-25 UPLC optimizer follow-up keeps multi-use
 non-total decoder bindings shared instead of inlining and duplicating
 partial `UnListData` / `UnConstrData` work, which trims the prepared
-validator profile without changing the source lowering.
+validator profile without changing the source lowering. Another
+2026-06-25 follow-up caches repeated linkage leaf asset-key operands at
+their first value-lookup use, so the CTF-06 `JUNK-POLICY-ID` and
+`JUNK-ASSET-NAME` redeemer fields are decoded once and shared by both
+input/output indexed asset checks.
 Runtime
 script-hash native-asset sums can use declared input/output `Value` map
 bounds, Blaster script-hash native-asset total predicates lower to
@@ -162,10 +166,12 @@ after the Nix-built Blaster dependency closure was realized locally, a
 104-builtin profile also timed out after 300 seconds. A follow-up
 2026-06-25 rerun against the then-current 43,769-byte / 551-line /
 93-builtin profile still timed out in `CabolBlaster.Prepared` after
-300 seconds. A later 2026-06-25 focused Nix rerun against the current
+300 seconds. A later 2026-06-25 focused Nix rerun against the then-current
 43,275-byte / 545-line / 83-builtin profile still timed out in
-`CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
-established for CTF-06.
+`CabolBlaster.Prepared` after 300 seconds. A current 2026-06-25 focused
+Nix rerun against the 41,937-byte / 527-line / 79-builtin profile still
+timed out in `CabolBlaster.Prepared` after 300 seconds. Strict `Valid`
+is not yet established for CTF-06.
 Discarded single-destination `COMPUTE` temporaries now fuse into
 immediate reject guards, including the CTF-06 minimum-tip guard. The
 current open item remains Blaster preparation/proof scale, so CTF-06 is
