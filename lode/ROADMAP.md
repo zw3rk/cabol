@@ -2862,8 +2862,12 @@ dependencies.
   one-policy input bound could miss the selected native policy when ADA
   occupies the first slot. The corrected CTF-06 profile was 35,859 bytes
   / 451 lines / 62 builtins; a follow-up elides a dead final
-  `ASSERT CONTINUING OUTPUT` sequence binder, reducing the current
-  profile to 35,685 bytes / 449 lines / 62 builtins. A follow-up
+  `ASSERT CONTINUING OUTPUT` sequence binder, reducing that profile to
+  35,685 bytes / 449 lines / 62 builtins. A subsequent follow-up shares
+  the bounded non-lovelace asset lookup function when the same already
+  bound policy/token operands and map bounds are used more than once,
+  reducing the current CTF-06 profile to 28,553 bytes / 363 lines / 54
+  builtins. A follow-up
   replaced the fixture's aggregate single-script value reads with indexed
   `value-of-input-asset` / `value-of-output-asset` calls, relying on
   the existing exact script input/output count guards and declared
@@ -2935,7 +2939,7 @@ dependencies.
   `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 31,930 UPLC text bytes, 404 manifest lines, and 58
+  with 28,553 UPLC text bytes, 363 manifest lines, and 54
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -2971,8 +2975,11 @@ dependencies.
   one total policy slot to two, a focused Nix rerun against the
   35,859-byte / 451-line / 62-builtin profile also timed out in
   `CabolBlaster.Prepared` after 300 seconds. A focused Nix rerun against
-  the current 35,685-byte / 449-line / 62-builtin profile also timed out
-  in `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
+  the then-current 35,685-byte / 449-line / 62-builtin profile also
+  timed out in `CabolBlaster.Prepared` after 300 seconds. A focused Nix
+  rerun against the current 28,553-byte / 363-line / 54-builtin profile
+  also timed out in `CabolBlaster.Prepared` after 300 seconds. Strict
+  `Valid` is not yet
   established for CTF-06, so its remaining blocker is still Blaster
   preparation scale,
   not missing source syntax, missing value-map lowering, cold

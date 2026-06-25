@@ -193,6 +193,39 @@ let rec count_var_ref name = function
   | Cps_ast.THalt term -> count_var_ref name term
   | _ -> 0
 
+let rec count_app_callee_prefix prefix = function
+  | Cps_ast.TApp (Cps_ast.TVar callee, args) ->
+      (if has_prefix prefix callee then 1 else 0)
+      + List.fold_left
+          (fun acc arg -> acc + count_app_callee_prefix prefix arg)
+          0 args
+  | Cps_ast.TApp (fn, args) ->
+      count_app_callee_prefix prefix fn
+      + List.fold_left
+          (fun acc arg -> acc + count_app_callee_prefix prefix arg)
+          0 args
+  | Cps_ast.TLet (_, e1, e2) ->
+      count_app_callee_prefix prefix e1
+      + count_app_callee_prefix prefix e2
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc arg -> acc + count_app_callee_prefix prefix arg)
+        0 args
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      count_app_callee_prefix prefix e1
+      + count_app_callee_prefix prefix e2
+  | Cps_ast.TIf (c, t, f) ->
+      count_app_callee_prefix prefix c
+      + count_app_callee_prefix prefix t
+      + count_app_callee_prefix prefix f
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun acc arg -> acc + count_app_callee_prefix prefix arg)
+        0 args
+  | Cps_ast.TSelect (term, _) -> count_app_callee_prefix prefix term
+  | Cps_ast.THalt term -> count_app_callee_prefix prefix term
+  | _ -> 0
+
 let rec count_letcont_prefix prefix = function
   | Cps_ast.TLetCont (cont, _, e1, e2) ->
       (if has_prefix prefix cont then 1 else 0)
@@ -4154,6 +4187,184 @@ END CONTRACT test-repeated-indexed-asset-key-cache.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_repeated_bounded_asset_values_share_lookup_function_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-repeated-bounded-asset-lookup-function.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        CALL "value-of-output-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-repeated-bounded-asset-lookup-function.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_repeated_bounded_asset_lookup_function.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"repeated bounded asset lookups should bind one shared function"
+        1
+        (count_let_binding_prefix "voab_lookup_fn" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"shared bounded lookup function should be applied at both sites"
+        2
+        (count_app_callee_prefix "voab_lookup_fn" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"policy scan body should be emitted once for the shared function"
+        2
+        (count_letcont_prefix "voab_pol_null" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_single_bounded_asset_value_does_not_share_lookup_function_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-single-bounded-asset-lookup-function.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-output-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-single-bounded-asset-lookup-function.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_single_bounded_asset_lookup_function.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single bounded lookup should remain open-coded"
+        0
+        (count_let_binding_prefix "voab_lookup_fn" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single bounded lookup should still emit the bounded scan"
+        2
+        (count_letcont_prefix "voab_pol_null" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_asset_values_with_different_bounds_do_not_share_function_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-asset-lookup-different-bounds.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+77 WS-OUTPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        CALL "value-of-output-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-OUTPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-bounded-asset-lookup-different-bounds.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_asset_lookup_different_bounds.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded lookups with different declared limits must not share"
+        0
+        (count_let_binding_prefix "voab_lookup_fn" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"different bounds should keep both policy scan shapes"
+        3
+        (count_letcont_prefix "voab_pol_null" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_repeated_linkage_record_siblings_cache_fields_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -7139,6 +7350,12 @@ let suite =
       test_repeated_indexed_asset_values_cache_pair_lists_cps;
     "test_repeated_indexed_asset_values_cache_linkage_keys_cps" >::
       test_repeated_indexed_asset_values_cache_linkage_keys_cps;
+    "test_repeated_bounded_asset_values_share_lookup_function_cps" >::
+      test_repeated_bounded_asset_values_share_lookup_function_cps;
+    "test_single_bounded_asset_value_does_not_share_lookup_function_cps" >::
+      test_single_bounded_asset_value_does_not_share_lookup_function_cps;
+    "test_bounded_asset_values_with_different_bounds_do_not_share_function_cps" >::
+      test_bounded_asset_values_with_different_bounds_do_not_share_function_cps;
     "test_repeated_linkage_record_siblings_cache_fields_cps" >::
       test_repeated_linkage_record_siblings_cache_fields_cps;
     "test_single_linkage_record_field_does_not_cache_fields_cps" >::

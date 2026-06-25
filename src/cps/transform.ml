@@ -483,6 +483,68 @@ let indexed_value_source_of_name name =
       Some Cabol_common.Plutus_v3.TxInfo.outputs
   | _ -> None
 
+let indexed_value_bounds_for_source ctx txinfo_idx =
+  if txinfo_idx = Cabol_common.Plutus_v3.TxInfo.inputs then
+    Transform_v3_helpers.input_value_map_bounds ctx.linkage_records
+  else if txinfo_idx = Cabol_common.Plutus_v3.TxInfo.outputs then
+    Transform_v3_helpers.output_value_map_bounds ctx.linkage_records
+  else
+    None
+
+let string_has_prefix prefix value =
+  let prefix_len = String.length prefix in
+  String.length value >= prefix_len
+  && String.sub value 0 prefix_len = prefix
+
+let operand_data_var ctx = function
+  | OpIdentifier id -> (
+      match List.assoc_opt id ctx.local_overrides with
+      | Some var when string_has_prefix "link_cached_" var -> Some var
+      | Some _ -> None
+      | None when List.mem id ctx.select_script_names -> Some id
+      | _ -> None)
+  | _ -> None
+
+let bounded_asset_lookup_call_spec ctx = function
+  | CallStmt
+      {
+        call_target = CallLiteral name;
+        using_params = [ OpInteger _n; policy_op; name_op ];
+        returning = Some _;
+      }
+    when not (is_empty_literal_operand policy_op
+              && is_empty_literal_operand name_op) -> (
+      match indexed_value_source_of_name name with
+      | None -> None
+      | Some txinfo_idx -> (
+          match
+            ( indexed_value_bounds_for_source ctx txinfo_idx,
+              operand_data_var ctx policy_op,
+              operand_data_var ctx name_op )
+          with
+          | Some (policy_limit, token_limit), Some policy_var, Some name_var ->
+              Some (policy_var, name_var, policy_limit, token_limit)
+          | _ -> None))
+  | MoveStmt
+      ( { node =
+            OpFunctionCall (name, [ OpInteger _n; policy_op; name_op ]);
+          _ },
+        _dest )
+    when not (is_empty_literal_operand policy_op
+              && is_empty_literal_operand name_op) -> (
+      match indexed_value_source_of_name name with
+      | None -> None
+      | Some txinfo_idx -> (
+          match
+            ( indexed_value_bounds_for_source ctx txinfo_idx,
+              operand_data_var ctx policy_op,
+              operand_data_var ctx name_op )
+          with
+          | Some (policy_limit, token_limit), Some policy_var, Some name_var ->
+              Some (policy_var, name_var, policy_limit, token_limit)
+          | _ -> None))
+  | _ -> None
+
 let indexed_value_call_cache_spec = function
   | CallStmt
       {
@@ -541,6 +603,65 @@ let rec stmt_contains_indexed_value_call txinfo_idx n stmt =
 
 and stmts_contain_indexed_value_call txinfo_idx n stmts =
   List.exists (stmt_contains_indexed_value_call txinfo_idx n) stmts
+
+let bounded_asset_lookup_cache_already_bound ctx
+    (policy_var, name_var, policy_limit, token_limit) =
+  List.exists
+    (fun cache ->
+       cache.bounded_asset_policy_var = policy_var
+       && cache.bounded_asset_name_var = name_var
+       && cache.bounded_asset_policy_limit = policy_limit
+       && cache.bounded_asset_token_limit = token_limit)
+    ctx.bounded_asset_lookup_fn_caches
+
+let rec stmt_contains_bounded_asset_lookup ctx key stmt =
+  let here =
+    match bounded_asset_lookup_call_spec ctx stmt.node with
+    | Some candidate -> candidate = key
+    | None -> false
+  in
+  here
+  || match stmt.node with
+     | IfStmt { then_stmts; else_stmts; _ } ->
+         stmts_contain_bounded_asset_lookup ctx key then_stmts
+         || Option.fold ~none:false
+              ~some:(stmts_contain_bounded_asset_lookup ctx key)
+              else_stmts
+     | EvaluateStmt { when_clauses; when_other; _ } ->
+         List.exists
+           (fun (_voc, stmts) ->
+              stmts_contain_bounded_asset_lookup ctx key stmts)
+           when_clauses
+         || Option.fold ~none:false
+              ~some:(stmts_contain_bounded_asset_lookup ctx key)
+              when_other
+     | EvaluateMatchingStmt { arms; when_other; _ } ->
+         List.exists
+           (fun arm ->
+              stmts_contain_bounded_asset_lookup ctx key arm.arm_stmts)
+           arms
+         || Option.fold ~none:false
+              ~some:(stmts_contain_bounded_asset_lookup ctx key)
+              when_other
+     | PerformStmt (PerformVarying { body; _ })
+     | PerformStmt (PerformUntil { body; _ })
+     | PerformStmt (PerformVaryingMap { body; _ }) ->
+         stmts_contain_bounded_asset_lookup ctx key body
+     | PerformStmt (PerformParagraph _ | PerformThru _) -> false
+     | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+         stmts_contain_bounded_asset_lookup ctx key at_end
+         || List.exists
+              (fun (_cond, stmts) ->
+                 stmts_contain_bounded_asset_lookup ctx key stmts)
+              when_clauses
+     | SearchStmt (SearchAll { at_end; when_clause; _ }) ->
+         let _cond, stmts = when_clause in
+         stmts_contain_bounded_asset_lookup ctx key at_end
+         || stmts_contain_bounded_asset_lookup ctx key stmts
+     | _ -> false
+
+and stmts_contain_bounded_asset_lookup ctx key stmts =
+  List.exists (stmt_contains_bounded_asset_lookup ctx key) stmts
 
 let indexed_value_pair_cache_prefix txinfo_idx =
   if txinfo_idx = Cabol_common.Plutus_v3.TxInfo.inputs then
@@ -3412,6 +3533,36 @@ and transform_stmts ctx stmts =
           with
           | Some term -> term
           | None -> (
+              match bounded_asset_lookup_call_spec ctx s.node with
+              | Some
+                  (policy_var, name_var, policy_limit, token_limit as key)
+                when stmts_contain_bounded_asset_lookup ctx key rest
+                     && not (bounded_asset_lookup_cache_already_bound ctx key) ->
+                  let lookup_fn =
+                    fresh_var "voab_lookup_fn"
+                  in
+                  let cache = {
+                    bounded_asset_policy_var = policy_var;
+                    bounded_asset_name_var = name_var;
+                    bounded_asset_policy_limit = policy_limit;
+                    bounded_asset_token_limit = token_limit;
+                    bounded_asset_lookup_fn_var = lookup_fn;
+                  } in
+                  let cached_ctx = {
+                    ctx with
+                    bounded_asset_lookup_fn_caches =
+                      cache :: ctx.bounded_asset_lookup_fn_caches;
+                  } in
+                  let lookup_lambda =
+                    Transform_v3_helpers.bounded_value_of_asset_lookup_lambda
+                      ~policy_data_term:(TVar policy_var)
+                      ~name_data_term:(TVar name_var)
+                      ~policy_limit
+                      ~token_limit
+                  in
+                  TLet (lookup_fn, lookup_lambda,
+                    continue_with_statement cached_ctx)
+              | _ -> (
               match indexed_txout_field_stmt_cache_spec s.node with
               | Some (txinfo_idx, n)
                 when stmts_contain_non_value_indexed_txout_fields
@@ -3480,7 +3631,7 @@ and transform_stmts ctx stmts =
                   if Utils.has_terminal_unit s_term then
                     Utils.replace_terminal_unit s_term rest_term
                   else
-                    TLet (Utils.fresh_var "ignore", s_term, rest_term)))))))
+                    TLet (Utils.fresh_var "ignore", s_term, rest_term))))))))
         in
         let with_leaf_cache ctx =
           let linkage_leaf_candidates =

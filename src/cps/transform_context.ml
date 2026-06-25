@@ -34,6 +34,14 @@ type script_credential_cache = {
   script_credential_var : var;
 }
 
+type bounded_asset_lookup_fn_cache = {
+  bounded_asset_policy_var : var;
+  bounded_asset_name_var : var;
+  bounded_asset_policy_limit : int;
+  bounded_asset_token_limit : int;
+  bounded_asset_lookup_fn_var : var;
+}
+
 type linkage_record_fields_cache = {
   linkage_record_param_name : identifier;
   linkage_record_fields_var : var;
@@ -114,6 +122,10 @@ type context = {
   (** [ScriptCredential] Data values constructed once for selected
       script-hash constants. Bounded script-hash scans reuse these instead
       of rebuilding [Constr 1 [hash]] at every helper call. *)
+  bounded_asset_lookup_fn_caches : bounded_asset_lookup_fn_cache list;
+  (** Shared bounded Value lookup functions keyed by already-bound Data
+      policy/token variables and declared map bounds. These factor repeated
+      non-lovelace asset scans without hoisting operand evaluation. *)
   ada_data_cache_var : var option;
   (** Shared [B ""] Data value for repeated lovelace lookups. This avoids
       rebuilding the ADA policy/token empty bytestring key across multiple
@@ -162,6 +174,7 @@ let empty_context =
     indexed_value_pair_caches = [];
     indexed_txout_fields_caches = [];
     script_credential_caches = [];
+    bounded_asset_lookup_fn_caches = [];
     ada_data_cache_var = None;
     linkage_record_fields_caches = [];
     proven_output_script_hashes = [];

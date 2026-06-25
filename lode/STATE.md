@@ -258,8 +258,11 @@ runtime-only theorem witness mismatch guards. A 2026-06-25 correctness
 follow-up changed the CTF-06 input `Value` policy bound from one total
 policy slot to two, matching ADA plus the selected native policy. A
 later 2026-06-25 CPS refinement elides a dead final
-`ASSERT CONTINUING OUTPUT` sequence binder. The current profile is
-35,685 UPLC bytes, 449 manifest-counted UPLC lines, and 62
+`ASSERT CONTINUING OUTPUT` sequence binder. A subsequent CPS
+refinement shares the bounded non-lovelace asset lookup function when
+the same already-bound policy/token operands and map bounds are used
+more than once. The current profile is 28,553 UPLC bytes, 363
+manifest-counted UPLC lines, and 54
 manifest-counted builtins.
 Runtime
 script-hash native-asset sums can use declared input/output `Value` map
@@ -297,9 +300,11 @@ A focused rerun against the then-current 31,930-byte / 404-line /
 300 seconds. After the input `Value` policy bound was corrected, a
 focused rerun against the 35,859-byte / 451-line / 62-builtin profile
 also timed out in `CabolBlaster.Prepared` after 300 seconds. A focused
-rerun against the current 35,685-byte / 449-line / 62-builtin profile
-also timed out in `CabolBlaster.Prepared` after 300 seconds. Strict
-`Valid` is not yet established for CTF-06.
+rerun against the then-current 35,685-byte / 449-line / 62-builtin
+profile also timed out in `CabolBlaster.Prepared` after 300 seconds. A
+focused rerun against the current 28,553-byte / 363-line / 54-builtin
+profile also timed out in `CabolBlaster.Prepared` after 300 seconds.
+Strict `Valid` is not yet established for CTF-06.
 Discarded single-destination `COMPUTE` temporaries now fuse into
 immediate reject guards, including the CTF-06 minimum-tip guard. The
 current open item remains Blaster preparation/proof scale, so CTF-06 is

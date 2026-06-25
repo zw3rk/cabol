@@ -649,6 +649,60 @@ let bounded_value_of_asset_lookup
   TLet (outer_pairs, outer_pairs_term,
     scan_policies outer_pairs policy_limit)
 
+let bounded_asset_lookup_key ~policy_data_term ~name_data_term
+    ~policy_limit ~token_limit =
+  match policy_data_term, name_data_term with
+  | TVar policy_var, TVar name_var ->
+      Some (policy_var, name_var, policy_limit, token_limit)
+  | _ -> None
+
+let cached_bounded_asset_lookup_fn ctx
+    ~policy_data_term ~name_data_term ~policy_limit ~token_limit =
+  match
+    bounded_asset_lookup_key
+      ~policy_data_term ~name_data_term ~policy_limit ~token_limit
+  with
+  | None -> None
+  | Some (policy_var, name_var, policy_limit, token_limit) ->
+      List.find_opt
+        (fun cache ->
+           cache.bounded_asset_policy_var = policy_var
+           && cache.bounded_asset_name_var = name_var
+           && cache.bounded_asset_policy_limit = policy_limit
+           && cache.bounded_asset_token_limit = token_limit)
+        ctx.bounded_asset_lookup_fn_caches
+
+let bounded_value_of_asset_lookup_lambda
+    ~policy_data_term ~name_data_term ~policy_limit ~token_limit =
+  let pairs_var = fresh_var "voab_lookup_pairs" in
+  TApp (TValue (VBuiltin "lambda"),
+    [
+      TVar pairs_var;
+      bounded_value_of_asset_lookup
+        ~policy_data_term
+        ~name_data_term
+        ~policy_limit
+        ~token_limit
+        (TVar pairs_var);
+    ])
+
+let bounded_or_cached_value_of_asset_lookup ctx
+    ~policy_data_term ~name_data_term ~policy_limit ~token_limit
+    outer_pairs_term =
+  match
+    cached_bounded_asset_lookup_fn ctx
+      ~policy_data_term ~name_data_term ~policy_limit ~token_limit
+  with
+  | Some cache ->
+      TApp (TVar cache.bounded_asset_lookup_fn_var, [ outer_pairs_term ])
+  | None ->
+      bounded_value_of_asset_lookup
+        ~policy_data_term
+        ~name_data_term
+        ~policy_limit
+        ~token_limit
+        outer_pairs_term
+
 (** Specialized ADA lookup for ledger-normalized Value maps. In valid
     ledger values, the empty currency-symbol entry (when present) is the
     first outer map key, and the empty token-name entry is the first inner
@@ -760,7 +814,7 @@ let output_asset_value_at_index_lookup ctx n
   let value_pairs = outputs_value_pair_list ctx n in
   match output_value_map_bounds ctx.linkage_records with
   | Some (policy_limit, token_limit) ->
-      bounded_value_of_asset_lookup
+      bounded_or_cached_value_of_asset_lookup ctx
         ~policy_data_term
         ~name_data_term
         ~policy_limit
@@ -844,7 +898,7 @@ let input_asset_value_at_index_lookup ctx n
   let value_pairs = inputs_value_pair_list ctx n in
   match input_value_map_bounds ctx.linkage_records with
   | Some (policy_limit, token_limit) ->
-      bounded_value_of_asset_lookup
+      bounded_or_cached_value_of_asset_lookup ctx
         ~policy_data_term
         ~name_data_term
         ~policy_limit
@@ -871,7 +925,7 @@ let mint_asset_value_lookup ctx ~policy_data_term ~name_data_term =
   let value_pairs = mint_value_pair_list ctx in
   match mint_value_map_bounds ctx.linkage_records with
   | Some (policy_limit, token_limit) ->
-      bounded_value_of_asset_lookup
+      bounded_or_cached_value_of_asset_lookup ctx
         ~policy_data_term
         ~name_data_term
         ~policy_limit
