@@ -56,6 +56,12 @@ This is a conformance requirement, not a pretty-printer preference:
 `MIDNIGHT_ZKIR_TARGET_DESIGN.md` is the source of truth for Midnight
 syntax, and property generation consumes that contract instead of
 inventing a property-only dialect.
+In particular, the generator must not turn `FUNCTION
+PERSISTENT-HASH(...)` into `CALL "PERSISTENT-HASH"`, must not shrink or
+pretty-print `OCTET-VECTOR LENGTH N` as `PIC 9(78)`, must not repair
+`DISCLOSE target FROM source` by swapping operands, and must not model
+overwide boundary inputs by applying classic COBOL truncation before the
+adapter sees the value.
 
 The property model therefore stores typed intent before it stores text.
 A generator may choose explicit PIC/USAGE or accepted sugar, but the
@@ -81,6 +87,9 @@ adapter, so the expected result is a local `input-adapter` error before
 proof construction. The smallest valid shrink for that class is still
 overwide, such as 65 bytes, because a 64-byte replay is a different
 property.
+Test output may present this class as a local ZK circuit generation
+error for humans, but replay metadata and `EXPECT` clauses must keep the
+phase-qualified `input-adapter` or `proof-setup` classification.
 
 The `FUNCTION PERSISTENT-HASH(...)` form in an `EXPECT` clause is not an
 alternate property syntax. It is the same COBOL-85 intrinsic-function

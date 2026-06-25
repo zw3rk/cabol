@@ -20,9 +20,14 @@ explicit diagnostics.
 ## Normative Syntax Contract
 
 This section is the single source of truth for the review decisions that
-settled the early bulletin-board sketches. CABOL is unreleased, so these
-are v1 language choices rather than compatibility deprecations. Older
-sketches remain useful only as invalid-profile tests with explicit
+settled the early bulletin-board sketches. It resolves four common false
+equivalences: deterministic hashes are intrinsic `FUNCTION` expressions,
+not host `CALL`s; octet vectors are exact byte vectors, not field
+scalars; disclosure is source-to-target movement, not reversed
+`FROM` syntax; and fixed-width ZK boundary failures are local circuit
+generation failures, not classic COBOL truncations. CABOL is unreleased,
+so these are v1 language choices rather than compatibility deprecations.
+Older sketches remain useful only as invalid-profile tests with explicit
 diagnostics.
 
 | Concern | Positive v1 source | Rejected or invalid-profile source | Reason |
@@ -106,6 +111,9 @@ Only `verifier-reject` is an on-chain rejection. `input-adapter` and
 `proof-setup` failures are local ZK circuit generation failures before a
 proof exists, and `contract-reject` is a deliberate CABOL circuit branch
 that lowers to a public assertion failure with a stable code.
+User-facing tooling may summarize `input-adapter` and `proof-setup`
+failures as "ZK circuit generation errors", but artifacts, diagnostics,
+and property expectations must still preserve the exact phase.
 
 For a source or scenario string literal, the checked width is the lowered
 ABI byte width after the configured source encoding. A 100-byte ASCII
