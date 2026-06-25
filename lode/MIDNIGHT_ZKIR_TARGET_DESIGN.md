@@ -1609,7 +1609,12 @@ direct plan also structures top-level Compact infix expressions emitted
 by CABOL as `binary-op` nodes for arithmetic, comparison, and boolean
 operators, with raw operator text, normalized operator kind, result
 type, left/right expression IDs, left/right operand types, and nested
-left/right expression nodes.
+left/right expression nodes. Top-level binary splitting must follow
+Compact operator precedence rather than the first operator in source
+order. Parenthesized range conditions emitted by ordinary `EVALUATE`,
+such as `(mode_in >= 2 && mode_in <= 4)`, should structure as an `&&`
+node with two comparison children, not as a `>=` node whose right operand
+is the remaining boolean expression.
 Pure indexed Compact reads such as `receiver[index]` are also
 structured as `index-access` nodes with result type, receiver/index
 expression IDs, receiver/index operand types, and nested receiver/index
@@ -2733,6 +2738,11 @@ Backend tests:
   experimental direct raw-artifact handoff for pure circuits, including
   target-typed `data_constr_field_bytes(...)` extraction into fixed
   `Bytes<N>` storage;
+- source-level ordinary `EVALUATE` over public scalar values reaches the
+  experimental direct raw-artifact handoff for pure circuits, including
+  literal `WHEN`, `WHEN ... THRU ...` range, comparison `WHEN`, and
+  `WHEN OTHER` branches represented as branch operations and
+  precedence-aware `binary-op` expression rows;
 - source-level fixed-byte `INSPECT ... TALLYING` over public linkage
   bytes reaches the experimental direct raw-artifact handoff for pure
   circuits, preserving bounded `slice`, `conditional`, and `binary-op`

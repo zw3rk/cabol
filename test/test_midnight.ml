@@ -10268,6 +10268,74 @@ END CONTRACT EVALUATE-LOWERS.
   assert_contains "other branch discloses"
     "current_count = disclose(40);" compact
 
+let test_midnight_source_evaluate_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. EVALUATE-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+    05 MODE-IN PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING MODE-IN.
+    EVALUATE MODE-IN
+        WHEN 1
+            MOVE 10 TO RESULT-VALUE
+        WHEN 2 THRU 4
+            MOVE 20 TO RESULT-VALUE
+        WHEN MODE-IN IS GREATER THAN 4
+            MOVE 30 TO RESULT-VALUE
+        WHEN OTHER
+            MOVE 40 TO RESULT-VALUE
+    END-EVALUATE.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT EVALUATE-DIRECT-HANDOFF.
+|}
+  in
+  let program = parse_source ~filename:"evaluate_direct_handoff.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source EVALUATE direct handoff returns public integer"
+    "export pure circuit run(mode_in: Uint<64>): Uint<64>" compact;
+  assert_contains "source EVALUATE direct handoff lowers first branch"
+    "if (mode_in == 1) {" compact;
+  assert_contains "source EVALUATE direct handoff lowers range branch"
+    "if ((mode_in >= 2 && mode_in <= 4)) {" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source EVALUATE direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source EVALUATE direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source EVALUATE direct plan records branch operations"
+    {|"op": "if"|} direct_plan;
+  assert_contains "source EVALUATE direct plan records comparison expressions"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_not_contains "source EVALUATE direct plan has no expression fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source EVALUATE direct plan has no branch blocker"
+    "unsupported-if-condition-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source EVALUATE raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source EVALUATE raw artifact keeps branch opcode"
+    "encode.branch" direct_raw_artifact;
+  assert_contains "source EVALUATE raw artifact keeps binary opcode"
+    "encode.expr.binary-op" direct_raw_artifact
+
 let test_midnight_evaluate_matching_lowers_to_tag_dispatch _ =
   let source =
     {|
@@ -20590,6 +20658,8 @@ let suite =
          >:: test_midnight_set_to_ledger_requires_disclosure;
          "evaluate lowers to nested ifs"
          >:: test_midnight_evaluate_lowers_to_nested_ifs;
+         "source evaluate lowers to direct handoff"
+         >:: test_midnight_source_evaluate_lowers_to_direct_handoff;
          "evaluate matching lowers to tag dispatch"
          >:: test_midnight_evaluate_matching_lowers_to_tag_dispatch;
          "source evaluate matching lowers to direct handoff"

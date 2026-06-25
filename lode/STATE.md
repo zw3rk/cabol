@@ -22,11 +22,15 @@
 > preview now dispatches `cabol.compileToUplc` only for
 > `CARDANO-UPLC-V3` and `cabol.compileToMidnight` for in-memory
 > Midnight Compact/IR output;
-> direct-ZKIR expression plans now infer exact `Bytes<N>` widths for
-> quoted Compact byte literals such as `"domain"`, use that width when
-> checking `persistentHash<[Bytes<N>, ...]>` arguments, and preserve the
-> literal value/type through draft, wire, encoder, raw-preview,
-> raw-encoder, raw-text candidate, and direct raw-artifact artifacts;
+> direct-ZKIR expression plans now parse top-level binary operators with
+> precedence-aware splitting, so ordinary `EVALUATE` range conditions such
+> as `(mode >= low && mode <= high)` stay as supported boolean/comparison
+> `binary-op` trees through the experimental direct raw-artifact handoff;
+> they also infer exact `Bytes<N>` widths for quoted Compact byte literals
+> such as `"domain"`, use that width when checking
+> `persistentHash<[Bytes<N>, ...]>` arguments, and preserve the literal
+> value/type through draft, wire, encoder, raw-preview, raw-encoder,
+> raw-text candidate, and direct raw-artifact artifacts;
 > Tiers 1–4 shipped + the full
 > post-Tier-4 plan + five quick wins + post-QW bug fixes &
 > compiler extensions. All six V3 script purposes wired
@@ -1082,6 +1086,14 @@ reconstruction reaches it as guarded `slice`, `binary-op`, `reject`, and
 `bytes-concat` rows. Source-level fixed-byte `INSPECT ... REPLACING`
 over public linkage bytes also reaches the handoff as bounded `slice`,
 `conditional`, `binary-op`, and `bytes-concat` rows.
+Source-level ordinary `EVALUATE` over public values now reaches the same
+handoff path for pure circuits with literal `WHEN`, `WHEN ... THRU ...`
+range branches, comparison `WHEN` branches, and `WHEN OTHER` fallback.
+Range branches lower through Compact as parenthesized boolean expressions
+such as `(mode_in >= 2 && mode_in <= 4)`; the direct plan now splits
+those by operator precedence so `&&` owns the two comparison children,
+instead of misclassifying the right comparison as an operand and blocking
+the enclosing `IF`.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has

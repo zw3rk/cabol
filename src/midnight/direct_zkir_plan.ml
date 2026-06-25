@@ -817,6 +817,15 @@ let parse_unary_not compact =
 let compact_binary_operators =
   [ "||"; "&&"; "=="; "!="; ">="; "<="; "+"; "-"; "*"; "/"; "<"; ">" ]
 
+let compact_operator_precedence = function
+  | "||" -> 1
+  | "&&" -> 2
+  | "==" | "!=" -> 3
+  | "<" | "<=" | ">" | ">=" -> 4
+  | "+" | "-" -> 5
+  | "*" | "/" -> 6
+  | _ -> max_int
+
 let compact_operator_kind = function
   | "||" -> "or"
   | "&&" -> "and"
@@ -862,46 +871,85 @@ let binary_at text len idx operators =
       in
       if left = "" || right = "" then None else Some (left, op, right)
 
+let better_binary_candidate current candidate =
+  match current with
+  | None -> Some candidate
+  | Some (_idx, _left, current_op, _right) ->
+      let _idx, _left, candidate_op, _right = candidate in
+      let current_prec = compact_operator_precedence current_op in
+      let candidate_prec = compact_operator_precedence candidate_op in
+      if candidate_prec <= current_prec then Some candidate
+      else current
+
 let parse_top_level_binary compact =
   let text = strip_balanced_outer_parens compact in
   let len = String.length text in
-  let rec loop i paren_depth bracket_depth angle_depth in_string escaped =
-    if i >= len then None
+  let rec loop i paren_depth bracket_depth angle_depth in_string escaped candidate =
+    if i >= len then
+      Option.map (fun (_idx, left, op, right) -> (left, op, right)) candidate
     else
       let ch = text.[i] in
       if in_string then
-        if escaped then loop (i + 1) paren_depth bracket_depth angle_depth true false
+        if escaped then loop (i + 1) paren_depth bracket_depth angle_depth true false candidate
         else if ch = '\\' then
-          loop (i + 1) paren_depth bracket_depth angle_depth true true
+          loop (i + 1) paren_depth bracket_depth angle_depth true true candidate
         else if ch = '"' then
-          loop (i + 1) paren_depth bracket_depth angle_depth false false
-        else loop (i + 1) paren_depth bracket_depth angle_depth true false
+          loop (i + 1) paren_depth bracket_depth angle_depth false false candidate
+        else loop (i + 1) paren_depth bracket_depth angle_depth true false candidate
       else
         match ch with
-        | '"' -> loop (i + 1) paren_depth bracket_depth angle_depth true false
-        | '(' -> loop (i + 1) (paren_depth + 1) bracket_depth angle_depth false false
-        | ')' -> loop (i + 1) (paren_depth - 1) bracket_depth angle_depth false false
-        | '[' -> loop (i + 1) paren_depth (bracket_depth + 1) angle_depth false false
-        | ']' -> loop (i + 1) paren_depth (bracket_depth - 1) angle_depth false false
+        | '"' -> loop (i + 1) paren_depth bracket_depth angle_depth true false candidate
+        | '(' ->
+            loop (i + 1) (paren_depth + 1) bracket_depth angle_depth false false
+              candidate
+        | ')' ->
+            loop (i + 1) (paren_depth - 1) bracket_depth angle_depth false false
+              candidate
+        | '[' ->
+            loop (i + 1) paren_depth (bracket_depth + 1) angle_depth false false
+              candidate
+        | ']' ->
+            loop (i + 1) paren_depth (bracket_depth - 1) angle_depth false false
+              candidate
         | '<' when paren_depth = 0 && bracket_depth = 0 -> (
             match binary_at text len i [ "<="; "<" ] with
-            | Some binary -> Some binary
+            | Some (left, op, right) ->
+                let candidate =
+                  better_binary_candidate candidate (i, left, op, right)
+                in
+                loop (i + String.length op) paren_depth bracket_depth angle_depth
+                  false false candidate
             | None ->
                 loop (i + 1) paren_depth bracket_depth (angle_depth + 1) false
-                  false)
+                  false candidate)
         | '>' when paren_depth = 0 && bracket_depth = 0 -> (
             match binary_at text len i [ ">="; ">" ] with
-            | Some binary -> Some binary
+            | Some (left, op, right) ->
+                let candidate =
+                  better_binary_candidate candidate (i, left, op, right)
+                in
+                loop (i + String.length op) paren_depth bracket_depth angle_depth
+                  false false candidate
             | None ->
                 let angle_depth = if angle_depth > 0 then angle_depth - 1 else 0 in
-                loop (i + 1) paren_depth bracket_depth angle_depth false false)
+                loop (i + 1) paren_depth bracket_depth angle_depth false false
+                  candidate)
         | _ when paren_depth = 0 && bracket_depth = 0 && angle_depth = 0 -> (
             match binary_at text len i compact_binary_operators with
-            | Some binary -> Some binary
-            | None -> loop (i + 1) paren_depth bracket_depth angle_depth false false)
-        | _ -> loop (i + 1) paren_depth bracket_depth angle_depth false false
+            | Some (left, op, right) ->
+                let candidate =
+                  better_binary_candidate candidate (i, left, op, right)
+                in
+                loop (i + String.length op) paren_depth bracket_depth angle_depth
+                  false false candidate
+            | None ->
+                loop (i + 1) paren_depth bracket_depth angle_depth false false
+                  candidate)
+        | _ ->
+            loop (i + 1) paren_depth bracket_depth angle_depth false false
+              candidate
   in
-  loop 0 0 0 0 false false
+  loop 0 0 0 0 false false None
 
 let slice_unsupported_reasons ~width ~offset ~source_type =
   let range_reasons =
