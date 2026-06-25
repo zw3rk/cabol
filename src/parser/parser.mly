@@ -198,6 +198,9 @@ compiler_target_paragraph:
     { match String.uppercase_ascii target with
       | "CARDANO-UPLC-V3" -> CardanoUplcV3
       | "MIDNIGHT-ZKIR-V1" -> MidnightZkirV1
+      | "PLUTUS-UPLC-V3" ->
+          failwith
+            "Unknown COMPILER-TARGET PLUTUS-UPLC-V3. PLUTUS-UPLC-V3 is not an alias; use CARDANO-UPLC-V3 for the Cardano UPLC backend or MIDNIGHT-ZKIR-V1 for Midnight."
       | other ->
           failwith (Printf.sprintf
             "Unknown COMPILER-TARGET %s. Expected CARDANO-UPLC-V3 or MIDNIGHT-ZKIR-V1"

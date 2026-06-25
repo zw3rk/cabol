@@ -34,6 +34,13 @@ let assert_compiles source =
   | Error err ->
       assert_failure (Cabol_parser.Parse.format_error err)
 
+let assert_contains ~msg haystack needle =
+  assert_bool msg
+    (try
+       ignore (Str.search_forward (Str.regexp_string needle) haystack 0);
+       true
+     with Not_found -> false)
+
 let test_basic_parse _ =
   let source = {|
 IDENTIFICATION DIVISION.
@@ -151,12 +158,35 @@ END CONTRACT MissingTarget.
   match Cabol_parser.Parse.parse_string source with
   | Ok _ -> assert_failure "parse unexpectedly accepted missing COMPILER-TARGET"
   | Error err ->
-      assert_bool "diagnostic should mention COMPILER-TARGET"
-        (try
-           ignore (Str.search_forward
-         (Str.regexp_string "COMPILER-TARGET") err.message 0);
-           true
-         with Not_found -> false)
+      assert_contains ~msg:"diagnostic should mention COMPILER-TARGET"
+        err.message "COMPILER-TARGET"
+
+let test_compiler_target_rejects_plutus_uplc_alias _ =
+  let source = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PlutusAlias.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. PLUTUS-UPLC-V3.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+END CONTRACT PlutusAlias.
+|} in
+  match Cabol_parser.Parse.parse_string source with
+  | Ok _ -> assert_failure "parse unexpectedly accepted PLUTUS-UPLC-V3 alias"
+  | Error err ->
+      assert_contains ~msg:"diagnostic should name rejected alias"
+        err.message "Unknown COMPILER-TARGET PLUTUS-UPLC-V3";
+      assert_contains ~msg:"diagnostic should say PLUTUS-UPLC-V3 is not alias"
+        err.message "PLUTUS-UPLC-V3 is not an alias";
+      assert_contains ~msg:"diagnostic should mention CARDANO-UPLC-V3"
+        err.message "CARDANO-UPLC-V3";
+      assert_contains ~msg:"diagnostic should mention MIDNIGHT-ZKIR-V1"
+        err.message "MIDNIGHT-ZKIR-V1"
 
 let test_midnight_disclose_alias_parse _ =
   let source = {|
@@ -225,7 +255,13 @@ END CONTRACT DisclosureFrom.
   match Cabol_parser.Parse.parse_string source with
   | Ok _ ->
       assert_failure "parse unexpectedly accepted DISCLOSE target FROM source"
-  | Error _ -> ()
+  | Error err ->
+      assert_contains ~msg:"diagnostic should explain reversed DISCLOSE"
+        err.message "DISCLOSE target FROM source is invalid";
+      assert_contains ~msg:"diagnostic should suggest DISCLOSE source TO target"
+        err.message "DISCLOSE source TO target";
+      assert_contains ~msg:"diagnostic should suggest MOVE WITH DISCLOSURE"
+        err.message "MOVE source TO target WITH DISCLOSURE"
 
 let test_midnight_arithmetic_disclosure_parse _ =
   let source = {|
@@ -513,6 +549,8 @@ let suite =
     "compiler target cardano parse" >:: test_compiler_target_cardano_parse;
     "compiler target midnight parse" >:: test_compiler_target_midnight_parse;
     "compiler target required" >:: test_compiler_target_required;
+    "compiler target rejects plutus uplc alias"
+    >:: test_compiler_target_rejects_plutus_uplc_alias;
     "midnight disclose alias parse" >:: test_midnight_disclose_alias_parse;
     "midnight disclose from rejected" >:: test_midnight_disclose_from_rejected;
     "midnight arithmetic disclosure parse"
