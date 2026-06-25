@@ -176,7 +176,9 @@ delete unrelated code but must remain a `CALL "PERSISTENT-HASH"` fixture.
 An oversized message supplied to `POST-MESSAGE` may shrink from 100 bytes
 to 65 bytes when the entry field is `PIC X(64)`, but it must never shrink
 to the first accepted 64 bytes or become a source-level assignment that
-would ask the COBOL runtime to truncate.
+would rely on classic COBOL truncation semantics. The failing value is
+an adapter input, not a value that entered executable CABOL procedure
+code.
 
 Initial regression properties should name these decisions directly:
 
@@ -1366,11 +1368,11 @@ submitted, and no contract-level `REJECT-TRANSACTION` branch runs.
 `PIC X(N)` boundary width is checked after source encoding against the
 lowered ABI byte width. Property fixtures may use ASCII strings to make
 character and byte counts line up, but the generator and shrinker must
-track the byte count because that is what the adapter rejects.
-The property model must not treat this as a `.cabol` runtime `MOVE` that
-classic-COBOL-truncates before evaluation. The original generated
-payload is the adapter input, and the adapter either accepts it exactly
-under the lowered ABI or returns the phase-qualified diagnostic.
+track the encoded byte count because that is what the adapter rejects.
+The property model must not treat this as a `.cabol` runtime `MOVE`,
+assignment, or `ON SIZE ERROR` situation. The original generated payload
+is the adapter input, and the adapter either accepts it exactly under the
+lowered ABI or returns the phase-qualified diagnostic.
 In user-facing terms this may be reported as a local ZK circuit
 generation error, but replay metadata must still say which local phase
 failed: `input-adapter` for public entry arguments and ledger snapshots,
@@ -1388,15 +1390,15 @@ For generated properties:
 
 - a compile-time literal wider than its declared field is a compile
   error;
-- a positive-profile generated runtime input must fit its declared
+- a positive-profile generated scenario input must fit its declared
   field exactly, or fit the field's declared max-width/padding policy
   when that policy is explicit in the lowered ABI;
-- an invalid-profile generated runtime input may deliberately be wider
+- an invalid-profile generated scenario input may deliberately be wider
   than its declared entry-point field, but it must be preserved as an
   overwide value and classified as a local ZK circuit generation
   diagnostic in the `input-adapter` phase, never silently truncated by
   the generator and never reclassified as a contract rejection;
-- invalid-profile generated runtime inputs may deliberately duplicate
+- invalid-profile generated scenario inputs may deliberately duplicate
   an entry-point argument or ledger snapshot field, including normalized
   aliases such as `PASSING-MESSAGE` and `passing_message`. These are
   `MIDNIGHT-INPUT-004` local input-adapter diagnostics; generators and

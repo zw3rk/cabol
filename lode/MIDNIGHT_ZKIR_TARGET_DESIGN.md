@@ -262,12 +262,13 @@ witness is assembled, no proof is produced, no transaction is submitted,
 and contract code cannot catch or reclassify the failure with
 `REJECT-TRANSACTION`.
 
-When this document says the compiler or runtime "throws a ZK circuit
-generation error", it means that local toolchain phase returns a
-structured diagnostic such as `MIDNIGHT-SIZE-001` and stops proof
-construction. It does not mean a CABOL procedure exception, a
-COBOL-style `ON SIZE ERROR` branch, a contract-level
-`REJECT-TRANSACTION`, or an on-chain verifier rejection.
+When this document says the local CABOL/Midnight toolchain "throws a ZK
+circuit generation error", it means the boundary adapter or proof setup
+returns a structured diagnostic such as `MIDNIGHT-SIZE-001` and stops
+before witness assembly or proof construction. It does not mean a
+`.cabol` procedure exception, a COBOL-style `ON SIZE ERROR` branch, a
+contract-level `REJECT-TRANSACTION`, a truncating runtime move, or an
+on-chain verifier rejection.
 
 Implementation artifacts must preserve the same distinctions:
 
