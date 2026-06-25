@@ -1904,7 +1904,8 @@ normalized operation instructions such as
 `draft.assign-expression`, `draft.return-expression`,
 `draft.return-unit`, and `draft.branch`. Each instruction keeps the
 source operation ID, expression-read IDs, typed value reads/writes, and
-operation-specific fields such as assignment target values, return type,
+operation-specific fields such as assignment target values plus source
+expression input wires, return type plus return expression input wire,
 or branch child operation IDs. The draft also allocates a deterministic
 per-circuit `wireTable`: value wires are assigned first in value-table
 order, expression wires follow in expression-table order, and each
@@ -1994,7 +1995,8 @@ inputs, bytes-concat component types, data-constr call argument types
 and input wires,
 map-insert key/value expression IDs plus resolved key/value expression
 input wires and disclosure flags,
-display message expression input wires, host-call targets, argument
+display message expression input wires, assignment source expression
+input wires, return expression input wires, host-call targets, argument
 expression IDs, argument expression input wires, argument types, returning
 metadata, and common dependency/input/output wire IDs.
 It also records top-level and per-circuit `encoderInputValidation`

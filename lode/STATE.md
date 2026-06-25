@@ -1269,7 +1269,8 @@ The draft also records operation `instructionOrder`, normalized draft opcodes su
 `draft.assign-expression` and `draft.return-expression`, source
 operation IDs, expression-read IDs, typed value reads/writes, a
 deterministic `wireTable`, expression child input wires, value
-dependency wires, collection/byte operand type metadata,
+dependency wires, collection/byte operand type metadata, assignment
+source expression input wires, return expression input wires,
 per-instruction expression/value input wire IDs, per-instruction value
 output wire IDs, and aggregate input/output wire IDs. Skipped circuits
 stay in `skippedCircuits`, but now include a
@@ -1343,7 +1344,8 @@ length/includes receiver and
 needle types, binary operand types, unary operand types, conditional
 child types, indexed receiver/index types and payloads, bytes-concat
 component types, generic function-call names and argument types/wires,
-display message expression input wires, host-call targets/argument
+display message expression input wires, assignment source expression
+input wires, return expression input wires, host-call targets/argument
 expression input wires/returns, map-insert key/value expression IDs plus
 resolved key/value expression input wire IDs and disclosure metadata, and
 common expression/value dependency wire IDs.

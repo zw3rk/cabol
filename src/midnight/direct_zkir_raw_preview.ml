@@ -235,10 +235,11 @@ let instruction_payload_summary instr opcode =
               (payload_literal payload)
               (expression_output_wire instr payload)
         | "wire.assign" ->
-            Printf.sprintf "assign %s:%s = %s expr-inputs=%s"
+            Printf.sprintf "assign %s:%s = %s source-wire=%s expr-inputs=%s"
               (payload_scalar payload "target")
               (payload_scalar payload "targetType")
               (payload_scalar payload "expressionId")
+              (payload_scalar payload "sourceExpressionInputWireId")
               (payload_wire_list payload "expressionInputWireIds")
         | "wire.branch" ->
             Printf.sprintf "branch %s wire=%s then=%s else=%s"
@@ -247,9 +248,10 @@ let instruction_payload_summary instr opcode =
               (payload_wire_list payload "thenOperationIds")
               (payload_wire_list payload "elseOperationIds")
         | "wire.return" ->
-            Printf.sprintf "return %s %s expr-inputs=%s"
+            Printf.sprintf "return %s %s return-wire=%s expr-inputs=%s"
               (payload_scalar payload "returnType")
               (payload_scalar payload "expressionId")
+              (payload_scalar payload "returnExpressionInputWireId")
               (payload_wire_list payload "expressionInputWireIds")
         | "wire.return-unit" ->
             Printf.sprintf "return-unit %s" (payload_scalar payload "returnType")

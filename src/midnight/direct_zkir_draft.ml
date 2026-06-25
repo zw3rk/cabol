@@ -432,6 +432,7 @@ let instruction_json value_lookup wire_lookup idx op =
             (Option.map (value_ref_json value_lookup) (assoc_string "target" op))
         @ opt_string_field "targetType" (assoc_string "targetType" op)
         @ opt_string_field "expressionId" (first_string expression_reads)
+        @ opt_string_field "sourceExpressionInputWireId" first_expression_wire
         @ opt_json_field "disclosure" (assoc "disclosure" op)
     | "if" ->
         opt_string_field "conditionExpressionId" (first_string expression_reads)
@@ -444,6 +445,7 @@ let instruction_json value_lookup wire_lookup idx op =
           ]
     | "return" ->
         opt_string_field "expressionId" (first_string expression_reads)
+        @ opt_string_field "returnExpressionInputWireId" first_expression_wire
         @ opt_string_field "returnType" (assoc_string "returnType" op)
     | "return-unit" -> opt_string_field "returnType" (assoc_string "returnType" op)
     | "map-insert" ->
