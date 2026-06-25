@@ -4917,6 +4917,95 @@ END CONTRACT SOURCE-LINKAGE-OCCURS-CONTAINS-HANDOFF.
   assert_contains "source linkage OCCURS includes raw artifact keeps return"
     "encode.return" direct_raw_artifact
 
+let test_midnight_source_linkage_occurs_index_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-LINKAGE-OCCURS-INDEX-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-KEY PIC X(32).
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) OCCURS 3 TIMES.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS INPUT-IDX.
+    MOVE ALLOWED-KEYS(INPUT-IDX) TO SELECTED-KEY.
+    GOBACK RETURNING SELECTED-KEY.
+
+END CONTRACT SOURCE-LINKAGE-OCCURS-INDEX-HANDOFF.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"source_linkage_occurs_index_handoff.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source linkage OCCURS index renders vector public argument"
+    "export pure circuit run(allowed_keys: Vector<Bytes<32>>, input_idx: Uint<64>): Bytes<32>"
+    compact;
+  assert_contains "source linkage OCCURS index has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "source linkage OCCURS index has guard rejection"
+    {|assert(false, "OCCURS-INDEX-RANGE: OCCURS index for ALLOWED-KEYS must be between 1 and 3");|}
+    compact;
+  assert_contains "source linkage OCCURS index lowers to zero-based vector read"
+    "const selected_key: Bytes<32> = allowed_keys[(input_idx - 1)];"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source linkage OCCURS index records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source linkage OCCURS index records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source linkage OCCURS index records branch"
+    {|"op": "if"|} direct_plan;
+  assert_contains "source linkage OCCURS index records rejection"
+    {|"op": "reject"|} direct_plan;
+  assert_contains "source linkage OCCURS index records index-access"
+    {|"kind": "index-access"|} direct_plan;
+  assert_contains "source linkage OCCURS index records receiver type"
+    {|"receiverType": "Vector<Bytes<32>>"|} direct_plan;
+  assert_contains "source linkage OCCURS index records index type"
+    {|"indexType": "Uint<64>"|} direct_plan;
+  assert_contains "source linkage OCCURS index records result type"
+    {|"resultType": "Bytes<32>"|} direct_plan;
+  assert_contains "source linkage OCCURS index records assignment"
+    {|"op": "assign"|} direct_plan;
+  assert_contains "source linkage OCCURS index records return"
+    {|"op": "return"|} direct_plan;
+  assert_not_contains "source linkage OCCURS index has no fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source linkage OCCURS index has no receiver blocker"
+    "unsupported-index-access-receiver-type" direct_plan;
+  assert_not_contains "source linkage OCCURS index has no index blocker"
+    "unsupported-index-access-index-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source linkage OCCURS index raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source linkage OCCURS index raw artifact keeps branch"
+    "encode.branch" direct_raw_artifact;
+  assert_contains "source linkage OCCURS index raw artifact keeps reject"
+    "encode.reject" direct_raw_artifact;
+  assert_contains "source linkage OCCURS index raw artifact keeps index"
+    "encode.expr.index-access" direct_raw_artifact;
+  assert_contains "source linkage OCCURS index raw artifact keeps assign"
+    "encode.assign" direct_raw_artifact;
+  assert_contains "source linkage OCCURS index raw artifact keeps return"
+    "encode.return" direct_raw_artifact
+
 let test_midnight_source_perform_varying_static_lowers_to_direct_handoff _ =
   let source =
     {|
@@ -21254,6 +21343,8 @@ let suite =
          >:: test_midnight_source_fixed_byte_index_lowers_to_direct_handoff;
          "source linkage occurs contains lowers to direct handoff"
          >:: test_midnight_source_linkage_occurs_contains_lowers_to_direct_handoff;
+         "source linkage occurs index lowers to direct handoff"
+         >:: test_midnight_source_linkage_occurs_index_lowers_to_direct_handoff;
          "source static perform varying lowers to direct handoff"
          >:: test_midnight_source_perform_varying_static_lowers_to_direct_handoff;
          "source static perform until lowers to direct handoff"

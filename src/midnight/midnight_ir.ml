@@ -2887,6 +2887,24 @@ let fixed_byte_index_access declarations = function
     ->
       None
 
+let linkage_occurs_vector_index_access declarations = function
+  | OpArrayAccess (id, [ index ]) -> (
+      match find_decl declarations id with
+      | Some ({ storage = Linkage; map_of = None; occurs = Some (count, _); _ } as decl)
+        when Option.is_some (vector_element_type decl.value_type.compact_type) ->
+          Some (decl, count, index)
+      | _ -> None)
+  | OpQualifiedArray (_field, _record, [ index ]) as op -> (
+      match decl_of_operand declarations op with
+      | Some ({ storage = Linkage; map_of = None; occurs = Some (count, _); _ } as decl)
+        when Option.is_some (vector_element_type decl.value_type.compact_type) ->
+          Some (decl, count, index)
+      | _ -> None)
+  | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
+  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _
+    ->
+      None
+
 let zero_based_byte_index_compact index index_expr =
   match index with
   | OpInteger n -> string_of_int (n - 1)
@@ -2923,6 +2941,37 @@ let fixed_byte_index_range_guard ?active loc (decl : declaration) width index_ex
       condition = expression "byte index range check" condition;
       then_body =
         [ Reject { code = "BYTE-INDEX-RANGE"; reason = Some reason; loc } ];
+      else_body = [];
+      loc;
+    }
+
+let linkage_occurs_vector_index_expression op (decl : declaration) index
+    index_expr =
+  expression
+    (Cabol_common.Ast_pp.show_operand op)
+    (Printf.sprintf "%s[%s]" decl.compact_name
+       (zero_based_byte_index_compact index index_expr))
+
+let linkage_occurs_vector_index_range_guard ?active loc (decl : declaration)
+    count index_expr =
+  let reason =
+    Printf.sprintf "OCCURS index for %s must be between 1 and %d"
+      decl.source_name count
+  in
+  let range_check =
+    Printf.sprintf "(%s < 1 || %s > %d)" index_expr.compact
+      index_expr.compact count
+  in
+  let condition =
+    match active with
+    | None -> range_check
+    | Some active -> Printf.sprintf "(%s && %s)" active.compact range_check
+  in
+  If
+    {
+      condition = expression "OCCURS index range check" condition;
+      then_body =
+        [ Reject { code = "OCCURS-INDEX-RANGE"; reason = Some reason; loc } ];
       else_body = [];
       loc;
     }
@@ -3082,11 +3131,34 @@ let rec dynamic_loop_guarded_operand_expression env declarations loc active op =
                 dynamic_operand_diags = index_read.dynamic_operand_diags;
               }
           | None -> (
-          match dynamic_loop_occurs_binding_for_decl env decl with
-          | Some binding ->
-              dynamic_loop_occurs_guarded_operand env declarations loc active id
-                decl binding key
-          | None -> dynamic_loop_plain_guarded_operand env declarations op))
+              match linkage_occurs_vector_index_access declarations op with
+              | Some (decl, count, index) ->
+                  let index_read =
+                    dynamic_loop_guarded_operand_expression env declarations loc
+                      active index
+                  in
+                  {
+                    dynamic_operand_expr =
+                      linkage_occurs_vector_index_expression op decl index
+                        index_read.dynamic_operand_expr;
+                    dynamic_operand_guards =
+                      index_read.dynamic_operand_guards
+                      @ [
+                          linkage_occurs_vector_index_range_guard ~active loc
+                            decl count index_read.dynamic_operand_expr;
+                        ];
+                    dynamic_operand_private =
+                      operand_decl_is_private env decl
+                      || index_read.dynamic_operand_private;
+                    dynamic_operand_diags = index_read.dynamic_operand_diags;
+                  }
+              | None -> (
+                  match dynamic_loop_occurs_binding_for_decl env decl with
+                  | Some binding ->
+                      dynamic_loop_occurs_guarded_operand env declarations loc
+                        active id decl binding key
+                  | None ->
+                      dynamic_loop_plain_guarded_operand env declarations op)))
       | None -> dynamic_loop_plain_guarded_operand env declarations op)
   | OpQualifiedArray (field, record, [ index ]) -> (
       match decl_of_operand declarations (OpQualifiedArray (field, record, [ index ])) with
@@ -3116,11 +3188,37 @@ let rec dynamic_loop_guarded_operand_expression env declarations loc active op =
                 dynamic_operand_diags = index_read.dynamic_operand_diags;
               }
           | None -> (
-          match dynamic_loop_occurs_binding_for_decl env decl with
-          | Some binding ->
-              dynamic_loop_occurs_guarded_operand env declarations loc active
-                field decl binding index
-          | None -> dynamic_loop_plain_guarded_operand env declarations op))
+              match
+                linkage_occurs_vector_index_access declarations
+                  (OpQualifiedArray (field, record, [ index ]))
+              with
+              | Some (decl, count, index) ->
+                  let index_read =
+                    dynamic_loop_guarded_operand_expression env declarations loc
+                      active index
+                  in
+                  {
+                    dynamic_operand_expr =
+                      linkage_occurs_vector_index_expression op decl index
+                        index_read.dynamic_operand_expr;
+                    dynamic_operand_guards =
+                      index_read.dynamic_operand_guards
+                      @ [
+                          linkage_occurs_vector_index_range_guard ~active loc
+                            decl count index_read.dynamic_operand_expr;
+                        ];
+                    dynamic_operand_private =
+                      operand_decl_is_private env decl
+                      || index_read.dynamic_operand_private;
+                    dynamic_operand_diags = index_read.dynamic_operand_diags;
+                  }
+              | None -> (
+                  match dynamic_loop_occurs_binding_for_decl env decl with
+                  | Some binding ->
+                      dynamic_loop_occurs_guarded_operand env declarations loc
+                        active field decl binding index
+                  | None ->
+                      dynamic_loop_plain_guarded_operand env declarations op)))
       | None -> dynamic_loop_plain_guarded_operand env declarations op)
   | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
   | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ ->
@@ -7438,8 +7536,8 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
           in
           let expr = map_lookup_expression compact_name key_read.expr in
           combine_guarded expr [ key_read ]
-      | _ ->
-          (match fixed_byte_index_access declarations op with
+      | _ -> (
+          match fixed_byte_index_access declarations op with
           | Some (decl, width, index) ->
               let index_read =
                 guarded_operand_expression ~allow_dynamic env declarations loc
@@ -7455,10 +7553,85 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
                     ];
                 diagnostics = index_read.diagnostics;
               }
+          | None -> (
+              match linkage_occurs_vector_index_access declarations op with
+              | Some (decl, count, index) ->
+                  let index_read =
+                    guarded_operand_expression ~allow_dynamic env declarations
+                      loc index
+                  in
+                  {
+                    expr =
+                      linkage_occurs_vector_index_expression op decl index
+                        index_read.expr;
+                    guards =
+                      index_read.guards
+                      @ [
+                          linkage_occurs_vector_index_range_guard loc decl count
+                            index_read.expr;
+                        ];
+                    diagnostics = index_read.diagnostics;
+                  }
+              | None ->
+                  let dynamic_read =
+                    if allow_dynamic then
+                      dynamic_occurs_read_plan env declarations loc op
+                    else Not_dynamic_occurs_read
+                  in
+                  (match dynamic_read with
+                  | Dynamic_occurs_read
+                      { guards; source = Some source; diagnostics = []; _ } ->
+                      { expr = source; guards; diagnostics = [] }
+                  | Dynamic_occurs_read { diagnostics; _ } ->
+                      {
+                        expr = expression_of_operand_static env declarations op;
+                        guards = [];
+                        diagnostics;
+                      }
+                  | Not_dynamic_occurs_read ->
+                      {
+                        expr = expression_of_operand_static env declarations op;
+                        guards = [];
+                        diagnostics =
+                          validate_operand_static_occurs_access env declarations
+                            loc op;
+                      }))))
+  | _ ->
+      (match fixed_byte_index_access declarations op with
+      | Some (decl, width, index) ->
+          let index_read =
+            guarded_operand_expression ~allow_dynamic env declarations loc index
+          in
+          {
+            expr = fixed_byte_index_expression op decl index index_read.expr;
+            guards =
+              index_read.guards
+              @ [ fixed_byte_index_range_guard loc decl width index_read.expr ];
+            diagnostics = index_read.diagnostics;
+          }
+      | None -> (
+          match linkage_occurs_vector_index_access declarations op with
+          | Some (decl, count, index) ->
+              let index_read =
+                guarded_operand_expression ~allow_dynamic env declarations loc
+                  index
+              in
+              {
+                expr =
+                  linkage_occurs_vector_index_expression op decl index
+                    index_read.expr;
+                guards =
+                  index_read.guards
+                  @ [
+                      linkage_occurs_vector_index_range_guard loc decl count
+                        index_read.expr;
+                    ];
+                diagnostics = index_read.diagnostics;
+              }
           | None ->
               let dynamic_read =
-                if allow_dynamic then dynamic_occurs_read_plan env declarations
-                    loc op
+                if allow_dynamic then
+                  dynamic_occurs_read_plan env declarations loc op
                 else Not_dynamic_occurs_read
               in
               (match dynamic_read with
@@ -7479,41 +7652,6 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
                       validate_operand_static_occurs_access env declarations loc
                         op;
                   })))
-  | _ ->
-      (match fixed_byte_index_access declarations op with
-      | Some (decl, width, index) ->
-          let index_read =
-            guarded_operand_expression ~allow_dynamic env declarations loc index
-          in
-          {
-            expr = fixed_byte_index_expression op decl index index_read.expr;
-            guards =
-              index_read.guards
-              @ [ fixed_byte_index_range_guard loc decl width index_read.expr ];
-            diagnostics = index_read.diagnostics;
-          }
-      | None ->
-          let dynamic_read =
-            if allow_dynamic then dynamic_occurs_read_plan env declarations loc op
-            else Not_dynamic_occurs_read
-          in
-          (match dynamic_read with
-          | Dynamic_occurs_read
-              { guards; source = Some source; diagnostics = []; _ } ->
-              { expr = source; guards; diagnostics = [] }
-          | Dynamic_occurs_read { diagnostics; _ } ->
-              {
-                expr = expression_of_operand_static env declarations op;
-                guards = [];
-                diagnostics;
-              }
-          | Not_dynamic_occurs_read ->
-              {
-                expr = expression_of_operand_static env declarations op;
-                guards = [];
-                diagnostics =
-                  validate_operand_static_occurs_access env declarations loc op;
-              }))
 
 and guarded_map_key_expression ?(allow_dynamic = true) env declarations loc
     map_decl key =

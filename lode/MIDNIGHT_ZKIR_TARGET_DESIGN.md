@@ -202,7 +202,10 @@ This is the consistency rule that resolves the apparent mismatch between
 procedure examples and property examples: `EQUAL TO FUNCTION
 PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)` is valid because CABOL adopts
 COBOL-85 intrinsic functions. It is not a Compact-style helper pasted
-into the property language.
+into the property language. Any positive bulletin-board example that
+needs a derived key should use this same `FUNCTION` expression, whether
+the surrounding statement is a procedure `MOVE`, an `IF` comparison, or
+a property `EXPECT`.
 
 The matching invalid-profile fragment is:
 
@@ -219,7 +222,9 @@ DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
 
 Those invalid forms are useful for parser, target, and fix-it tests. The
 compiler must not silently rewrite them and continue as if the source had
-used the positive v1 spelling.
+used the positive v1 spelling. In particular, the reversed disclosure
+form is not a harmless operand-order variant; it conflicts with COBOL's
+ordinary `MOVE source TO target` direction and stays invalid.
 
 The decisions above intentionally prefer one COBOL-shaped spelling for
 each semantic category:
@@ -1736,6 +1741,14 @@ occurrence values. A condition such as
 needle. The proof boundary records the vector element type and declared
 `OCCURS` count so adapters can reject malformed public inputs before
 proof construction.
+An indexed source read such as `ALLOWED-KEYS(INPUT-IDX)` uses the same
+public-vector declaration metadata but keeps CABOL's 1-based table
+indexing at the source boundary. The lowerer emits an
+`OCCURS-INDEX-RANGE` guard for indexes outside `1..OCCURS-COUNT`, then
+renders the Compact read as `allowed_keys[(input_idx - 1)]`. That guard
+is a circuit/contract range rejection for a well-typed integer index; it
+is separate from adapter errors for malformed vector arguments, wrong
+element widths, or wrong occurrence counts.
 Malformed collection expressions stay structured but block with
 `unsupported-length-receiver-type`,
 `unsupported-includes-receiver-type`,
@@ -2860,6 +2873,10 @@ Backend tests:
   `CONTAINS` / `IN` membership over those arguments reaches the
   experimental direct raw-artifact handoff as a typed `includes-call`
   expression with branch, rejection, and return rows;
+- source-level `LINKAGE OCCURS` indexed reads such as
+  `ALLOWED-KEYS(INPUT-IDX)` reach the same direct handoff as typed
+  `Vector<T>[Uint<64>]` `index-access` rows, preserving CABOL's 1-based
+  range guard and zero-based Compact read;
 - source-level exact-width `STRING ... DELIMITED BY SIZE` reaches the
   experimental direct raw-artifact handoff for pure circuits, preserving
   direct `bytes-concat` rows and padded byte literal rows;
