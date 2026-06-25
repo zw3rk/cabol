@@ -286,6 +286,10 @@ let circuit_raw_encoder_json ?(blocked_for_raw_encoder = false) contract row =
          Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
        ( "publicInputWires",
          Option.value (assoc "publicInputWires" row) ~default:(`List []) );
+       ( "ledgerReadWireIds",
+         Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
+       ( "ledgerReadWires",
+         Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
        ( "returnWireIds",
          Option.value (assoc "returnWireIds" row) ~default:(`List []) );
        ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
@@ -382,6 +386,10 @@ let circuit_raw_encoder_program_json ~source_plan ~source_draft
         Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
       ( "publicInputWires",
         Option.value (assoc "publicInputWires" row) ~default:(`List []) );
+      ( "ledgerReadWireIds",
+        Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
+      ( "ledgerReadWires",
+        Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));

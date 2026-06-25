@@ -351,6 +351,10 @@ let circuit_raw_text_candidate_json ?(blocked_for_raw_text_candidate = false)
          Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
        ( "publicInputWires",
          Option.value (assoc "publicInputWires" row) ~default:(`List []) );
+       ( "ledgerReadWireIds",
+         Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
+       ( "ledgerReadWires",
+         Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
        ( "returnWireIds",
          Option.value (assoc "returnWireIds" row) ~default:(`List []) );
        ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
@@ -471,6 +475,10 @@ let circuit_raw_text_candidate_map_json ~source_plan ~source_draft
         Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
       ( "publicInputWires",
         Option.value (assoc "publicInputWires" row) ~default:(`List []) );
+      ( "ledgerReadWireIds",
+        Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
+      ( "ledgerReadWires",
+        Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));

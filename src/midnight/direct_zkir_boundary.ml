@@ -179,24 +179,28 @@ let expression_references_names names expr =
   |> List.filter (fun name -> Hashtbl.mem names name)
   |> unique_strings
 
-let expr_reasons ledger_names witness_names expr =
+let expr_read_reasons witness_names expr =
+  let witness_refs = expression_references_names witness_names expr in
+  if witness_refs = [] then [] else [ "witness-storage" ]
+
+let expr_write_reasons ledger_names witness_names expr =
   let ledger_refs = expression_references_names ledger_names expr in
   let witness_refs = expression_references_names witness_names expr in
   (if ledger_refs = [] then [] else [ "ledger-state" ])
-  @ (if witness_refs = [] then [] else [ "witness-storage" ])
+  @ if witness_refs = [] then [] else [ "witness-storage" ]
 
 let rec direct_ineligibility_reasons ledger_names witness_names = function
   | Assign { target; source; disclosure; _ } ->
       (if disclosure then [ "disclosure-boundary" ] else [])
-      @ expr_reasons ledger_names witness_names target
-      @ expr_reasons ledger_names witness_names source
+      @ expr_write_reasons ledger_names witness_names target
+      @ expr_read_reasons witness_names source
   | MapInsert { map_name; key; value; disclosure; _ } ->
       (if disclosure then [ "disclosure-boundary" ] else [])
       @ (if Hashtbl.mem ledger_names map_name then [ "ledger-state" ] else [])
-      @ expr_reasons ledger_names witness_names key
-      @ expr_reasons ledger_names witness_names value
+      @ expr_read_reasons witness_names key
+      @ expr_read_reasons witness_names value
   | If { condition; then_body; else_body; _ } ->
-      expr_reasons ledger_names witness_names condition
+      expr_read_reasons witness_names condition
       @ (then_body
         |> List.concat_map
              (direct_ineligibility_reasons ledger_names witness_names))
@@ -205,12 +209,12 @@ let rec direct_ineligibility_reasons ledger_names witness_names = function
              (direct_ineligibility_reasons ledger_names witness_names))
   | HostCall { args; returning; _ } ->
       [ "witness-callback" ]
-      @ (args |> List.concat_map (expr_reasons ledger_names witness_names))
+      @ (args |> List.concat_map (expr_read_reasons witness_names))
       @ Option.value
-          (Option.map (expr_reasons ledger_names witness_names) returning)
+          (Option.map (expr_write_reasons ledger_names witness_names) returning)
           ~default:[]
-  | Display { message; _ } -> expr_reasons ledger_names witness_names message
-  | Return { value; _ } -> expr_reasons ledger_names witness_names value
+  | Display { message; _ } -> expr_read_reasons witness_names message
+  | Return { value; _ } -> expr_read_reasons witness_names value
   | Reject _ -> []
   | ExitCircuit _ -> []
 

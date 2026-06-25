@@ -350,6 +350,7 @@ let circuit_preview_lines contract circuit =
     Option.value (assoc_string "returnType" circuit) ~default:"[]"
   in
   let public_input_wire_ids = assoc_string_list "publicInputWireIds" circuit in
+  let ledger_read_wire_ids = assoc_string_list "ledgerReadWireIds" circuit in
   let return_wire_ids = assoc_string_list "returnWireIds" circuit in
   let wires = assoc_list "wires" circuit in
   let instructions = assoc_list "instructions" circuit in
@@ -360,6 +361,7 @@ let circuit_preview_lines contract circuit =
     Printf.sprintf "; contract=%s" contract;
     Printf.sprintf "circuit %s returns %s {" compact_name return_type;
     Printf.sprintf "  public-inputs [%s]" (join_csv public_input_wire_ids);
+    Printf.sprintf "  ledger-reads [%s]" (join_csv ledger_read_wire_ids);
     Printf.sprintf "  returns [%s]" (join_csv return_wire_ids);
     "  wires {";
   ]
@@ -377,7 +379,7 @@ let opt_string_map_field name = function
   | None -> []
   | Some value -> [ (name, `String value) ]
 
-let instruction_start_line wire_count = 11 + wire_count
+let instruction_start_line wire_count = 12 + wire_count
 
 let raw_preview_program_row line instr =
   let opcode =
@@ -546,17 +548,22 @@ let circuit_preview_map_json ~source_plan ~source_draft ~source_wire_program
           ( "wireIds",
             Option.value (assoc "publicInputWireIds" circuit) ~default:(`List []) );
         ];
-      map_row 7 "returns"
+      map_row 7 "ledger-reads"
+        [
+          ( "wireIds",
+            Option.value (assoc "ledgerReadWireIds" circuit) ~default:(`List []) );
+        ];
+      map_row 8 "returns"
         [
           ("wireIds", Option.value (assoc "returnWireIds" circuit) ~default:(`List []));
         ];
-      map_row 8 "wires-open" [];
+      map_row 9 "wires-open" [];
     ]
   in
   let wire_rows =
-    wires |> List.mapi (fun index wire -> wire_map_row (9 + index) wire)
+    wires |> List.mapi (fun index wire -> wire_map_row (10 + index) wire)
   in
-  let after_wires_line = 9 + List.length wires in
+  let after_wires_line = 10 + List.length wires in
   let instruction_start_line = instruction_start_line (List.length wires) in
   let instruction_rows =
     instructions
@@ -635,6 +642,7 @@ let circuit_preview_json ?(blocked_for_raw_preview = false) contract circuit =
   let wires = assoc_list "wires" circuit in
   let instructions = assoc_list "instructions" circuit in
   let public_input_wire_ids = assoc_string_list "publicInputWireIds" circuit in
+  let ledger_read_wire_ids = assoc_string_list "ledgerReadWireIds" circuit in
   let return_wire_ids = assoc_string_list "returnWireIds" circuit in
   let preview_text = if ready then circuit_preview_text contract circuit else "" in
   let raw_preview_program =
@@ -674,6 +682,10 @@ let circuit_preview_json ?(blocked_for_raw_preview = false) contract circuit =
          string_list_json public_input_wire_ids );
        ( "publicInputWires",
          `List (wire_rows_by_ids wires public_input_wire_ids) );
+       ( "ledgerReadWireIds",
+         string_list_json ledger_read_wire_ids );
+       ( "ledgerReadWires",
+         `List (wire_rows_by_ids wires ledger_read_wire_ids) );
        ("returnWireIds", string_list_json return_wire_ids);
        ("returnWires", `List (wire_rows_by_ids wires return_wire_ids));
        ("rawPreviewLineCount", `Int (line_count preview_text));

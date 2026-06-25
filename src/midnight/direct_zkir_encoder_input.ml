@@ -448,6 +448,7 @@ let encoder_circuit_json ?(blocked_for_raw_encoder = false)
     ~source_wire_program circuit =
   let wire_table = assoc_list "wireTable" circuit in
   let public_input_wires = assoc_list "publicInputWires" circuit in
+  let ledger_read_wires = assoc_list "ledgerReadWires" circuit in
   let constant_wires = assoc_list "constantWires" circuit in
   let working_wires = assoc_list "workingWires" circuit in
   let return_wire_ids = assoc_string_list "returnWireIds" circuit in
@@ -474,6 +475,9 @@ let encoder_circuit_json ?(blocked_for_raw_encoder = false)
        ("publicInputWireIds", string_list_json (wire_ids public_input_wires));
        ( "publicInputWires",
          `List (List.map normalized_wire_json public_input_wires) );
+       ("ledgerReadWireIds", string_list_json (wire_ids ledger_read_wires));
+       ( "ledgerReadWires",
+         `List (List.map normalized_wire_json ledger_read_wires) );
        ("constantWireIds", string_list_json (wire_ids constant_wires));
        ("workingWireIds", string_list_json (wire_ids working_wires));
        ("returnWireIds", string_list_json return_wire_ids);

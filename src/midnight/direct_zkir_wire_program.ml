@@ -251,6 +251,7 @@ let circuit_wire_program_json ~source_wire_program circuit =
       ("wireTable", `List wire_table);
       ( "publicInputWires",
         `List (wire_table_refs_by_role "public-input" wire_table) );
+      ("ledgerReadWires", `List (wire_table_refs_by_role "ledger" wire_table));
       ("constantWires", `List (wire_table_refs_by_role "constant" wire_table));
       ("workingWires", `List (wire_table_refs_by_role "working" wire_table));
       ("returnWireIds", string_list_json (return_wire_ids operation_instructions));

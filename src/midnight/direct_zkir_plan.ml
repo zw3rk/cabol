@@ -255,34 +255,38 @@ let expression_references_names names expr =
   |> List.filter (fun name -> Hashtbl.mem names name)
   |> unique_strings
 
-let expr_reasons ledger_names witness_names expr =
+let expr_read_reasons witness_names expr =
+  let witness_refs = expression_references_names witness_names expr in
+  if witness_refs = [] then [] else [ "witness-storage" ]
+
+let expr_write_reasons ledger_names witness_names expr =
   let ledger_refs = expression_references_names ledger_names expr in
   let witness_refs = expression_references_names witness_names expr in
   (if ledger_refs = [] then [] else [ "ledger-state" ])
-  @ (if witness_refs = [] then [] else [ "witness-storage" ])
+  @ if witness_refs = [] then [] else [ "witness-storage" ]
 
 let rec statement_reasons ledger_names witness_names = function
   | Assign { target; source; disclosure; _ } ->
       (if disclosure then [ "disclosure-boundary" ] else [])
-      @ expr_reasons ledger_names witness_names target
-      @ expr_reasons ledger_names witness_names source
+      @ expr_write_reasons ledger_names witness_names target
+      @ expr_read_reasons witness_names source
   | MapInsert { map_name; key; value; disclosure; _ } ->
       (if disclosure then [ "disclosure-boundary" ] else [])
       @ (if Hashtbl.mem ledger_names map_name then [ "ledger-state" ] else [])
-      @ expr_reasons ledger_names witness_names key
-      @ expr_reasons ledger_names witness_names value
+      @ expr_read_reasons witness_names key
+      @ expr_read_reasons witness_names value
   | If { condition; then_body; else_body; _ } ->
-      expr_reasons ledger_names witness_names condition
+      expr_read_reasons witness_names condition
       @ (then_body |> List.concat_map (statement_reasons ledger_names witness_names))
       @ (else_body |> List.concat_map (statement_reasons ledger_names witness_names))
   | HostCall { args; returning; _ } ->
       [ "witness-callback" ]
-      @ (args |> List.concat_map (expr_reasons ledger_names witness_names))
+      @ (args |> List.concat_map (expr_read_reasons witness_names))
       @ Option.value
-          (Option.map (expr_reasons ledger_names witness_names) returning)
+          (Option.map (expr_write_reasons ledger_names witness_names) returning)
           ~default:[]
-  | Display { message; _ } -> expr_reasons ledger_names witness_names message
-  | Return { value; _ } -> expr_reasons ledger_names witness_names value
+  | Display { message; _ } -> expr_read_reasons witness_names message
+  | Return { value; _ } -> expr_read_reasons witness_names value
   | Reject _ -> []
   | ExitCircuit _ -> []
 
@@ -2733,12 +2737,9 @@ let public_arg_names (circuit : circuit) =
 let role_for_value public_names constant_value (decl : declaration) =
   if Hashtbl.mem public_names decl.compact_name then "public-input"
   else
-    match constant_value with
-    | Some _ -> "constant"
-    | None -> (
-        match decl.storage with
-        | Working -> "working"
-        | Ledger | Witness | Linkage -> storage_to_string decl.storage)
+    match decl.storage with
+    | Working -> (match constant_value with Some _ -> "constant" | None -> "working")
+    | Ledger | Witness | Linkage -> storage_to_string decl.storage
 
 let value_json ir public_names (decl : declaration) =
   let constant_value = Compact_gen.compact_value_for_decl ir decl in

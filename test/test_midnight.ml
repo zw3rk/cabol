@@ -3038,6 +3038,99 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
   assert_contains "direct comparison records not-requested toolchain"
     {|"status": "not-requested"|} direct_comparison
 
+let test_midnight_direct_handoff_allows_read_only_ledger_state _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. READ-ONLY-LEDGER-DIRECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT READ-VALUE.
+    GOBACK RETURNING CURRENT-VALUE.
+
+END CONTRACT READ-ONLY-LEDGER-DIRECT.
+|}
+  in
+  let program =
+    parse_source ~filename:"read_only_ledger_direct.cabol" source
+  in
+  let dir = make_temp_dir "cabol_midnight_read_only_ledger_direct" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "read-only ledger direct handoff should compile"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let direct_plan =
+    read_file (Filename.concat dir "contract.direct-zkir-plan.json")
+  in
+  assert_contains "read-only ledger circuit is direct eligible"
+    {|"eligibleCircuits": [ "read_value" ]|} direct_plan;
+  assert_contains "read-only ledger circuit is emitter ready"
+    {|"emitterReadyCircuits": [ "read_value" ]|} direct_plan;
+  assert_contains "read-only ledger value keeps ledger role"
+    {|"role": "ledger"|} direct_plan;
+  assert_contains "read-only ledger value read is explicit"
+    {|"valueReads": [ "current_value" ]|} direct_plan;
+  let direct_boundary =
+    read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "read-only ledger boundary still requires proof input"
+    {|"proofRequired": true|} direct_boundary;
+  assert_contains "read-only ledger proof circuit is recorded"
+    {|"proofCircuits": [ "read_value" ]|} direct_boundary;
+  assert_contains "read-only ledger direct boundary is eligible"
+    {|"directEligibleCircuits": [ "read_value" ]|} direct_boundary;
+  assert_contains "read-only ledger boundary records read"
+    {|"ledgerReads": [ "current_value" ]|} direct_boundary;
+  assert_contains "read-only ledger boundary records no writes"
+    {|"ledgerWrites": []|} direct_boundary;
+  assert_contains "read-only ledger boundary classifies read"
+    {|"role": "ledger-read"|} direct_boundary;
+  let direct_wire_program =
+    read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
+  in
+  assert_contains "read-only ledger wire program is ready"
+    {|"status": "wire-program-ready"|} direct_wire_program;
+  assert_contains "read-only ledger wire program carries ledger read wires"
+    {|"ledgerReadWires": [|} direct_wire_program;
+  let direct_encoder_input =
+    read_file (Filename.concat dir "contract.direct-zkir-encoder-input.json")
+  in
+  assert_contains "read-only ledger encoder input is ready"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
+  assert_contains "read-only ledger encoder input carries ledger read wire ids"
+    {|"ledgerReadWireIds": [ "wire-|} direct_encoder_input;
+  let direct_raw_preview =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
+  in
+  assert_contains "read-only ledger raw preview is ready"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
+  assert_contains "read-only ledger preview text lists ledger read wires"
+    "ledger-reads [wire-" direct_raw_preview;
+  let direct_raw_artifact =
+    read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
+  in
+  assert_contains "read-only ledger raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "read-only ledger raw artifact carries read wire ids"
+    {|"ledgerReadWireIds": [ "wire-|} direct_raw_artifact;
+  assert_contains "read-only ledger raw artifact carries read boundary"
+    {|"ledgerReadBoundaries": [|} direct_raw_artifact;
+  assert_contains "read-only ledger raw artifact keeps field name"
+    {|"compactName": "current_value"|} direct_raw_artifact;
+  assert_contains "read-only ledger raw artifact keeps proof metadata"
+    {|"directRawArtifactBoundaryMetadataPresent": true|}
+    direct_raw_artifact
+
 let test_midnight_direct_plan_structures_binary_nodes _ =
   let source =
     {|
@@ -23358,6 +23451,8 @@ let suite =
          >:: test_midnight_manifest_classifies_witness_only_runtime;
          "manifest records pure direct zkir eligibility"
          >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
+         "direct handoff allows read-only ledger state"
+         >:: test_midnight_direct_handoff_allows_read_only_ledger_state;
          "direct zkir plan structures binary nodes"
          >:: test_midnight_direct_plan_structures_binary_nodes;
          "direct zkir plan structures unspaced binary nodes"

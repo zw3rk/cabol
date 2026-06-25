@@ -1405,7 +1405,9 @@ generated JavaScript.
 
 The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the
-`pure-deterministic-circuit` subset: it records
+current deterministic direct-emitter subset: it covers pure public-input
+circuits and read-only ledger-state circuits whose ledger references can
+be modeled as explicit public proof-boundary inputs. It records
 `directEmitterAvailable: false`,
 `directHandoffStage: experimental-raw-artifact`,
 `directHandoffArtifact`, `directHandoffStageAvailable`,
@@ -1418,14 +1420,13 @@ derived from Midnight IR. Version 1 is an analysis-only gate for the
 `comparisonArtifact`, `eligibleCircuits`, and `ineligibleCircuits`, and
 gives per-circuit
 ineligibility reasons such as
-`ledger-state`, `witness-callback`, `disclosure-boundary`,
-and `witness-storage`. A circuit with no reasons is a
-candidate for the
-later raw-ZKIR comparison spike; it is not yet emitted as raw ZKIR by
-CABOL. The privacy bulletin board is ineligible because it touches
-ledger state, uses a witness callback, and discloses values. Its
-rejection points remain proof-boundary metadata but are no longer a
-direct-emitter blocker for otherwise pure circuits.
+`ledger-state` for ledger writes, `witness-callback`,
+`disclosure-boundary`, and `witness-storage`. A circuit with no reasons
+is a candidate for the later raw-ZKIR comparison spike; it is not yet
+emitted as raw ZKIR by CABOL. The privacy bulletin board is ineligible
+because it writes ledger state, uses a witness callback, and discloses
+values. Its rejection points remain proof-boundary metadata but are no
+longer a direct-emitter blocker for otherwise eligible circuits.
 contract rejection branches. The pure hash commitment circuit is
 eligible because it is a deterministic public-input to public-output
 circuit with no ledger, witness, disclosure, map, display, or rejection
@@ -1469,16 +1470,18 @@ carry the ABI-boundary gate fields used by
 `contract.direct-zkir-plan.json` is the first direct-ZKIR-owned
 artifact. It is deliberately named a plan, not `.zkir`: it is a
 versioned JSON operation graph derived from Midnight IR for circuits
-that are eligible under the `pure-deterministic-circuit` analysis. It
-records top-level pure-candidate and emitter-readiness aggregates:
+that are eligible under the current deterministic direct-emitter
+analysis. It records top-level candidate and emitter-readiness
+aggregates:
 `eligibleCircuits` / `eligibleCircuitCount` preserve the
-ledger/witness/disclosure eligibility result, while
+direct-eligibility result, while
 `emitterReadyCircuits`, `emitterReadyCircuitCount`,
 `emitterBlockedCircuits`, and `emitterBlockedCircuitCount` distinguish
-which pure candidates are ready for the current raw-emitter subset. It
-also records public inputs, working constants, a per-circuit `values` table
-that classifies public inputs, constants, and working values by role,
-storage, Compact type, and constant payload, assignment operations,
+which candidates are ready for the current raw-emitter subset. It
+also records public inputs, ledger reads, working constants, a
+per-circuit `values` table that classifies public inputs, ledger reads,
+constants, and working values by role, storage, Compact type, and
+constant payload, assignment operations,
 conditions, returns, stable operation IDs, a flattened `operationOrder`
 for deterministic emitter traversal, a flat `operationTable` keyed by
 those IDs, a typed `valueFlow` table keyed by operation ID with
@@ -1771,8 +1774,9 @@ experimental direct handoff to the raw-artifact stage, while ledger map
 writes remain blocked by `ledger-state` and disclosed map writes remain
 blocked by `disclosure-boundary`. These rows are implementation work
 items for a future raw-ZKIR emitter, not permission to treat
-ledger/disclosure circuits as eligible under the current
-`pure-deterministic-circuit` gate.
+ledger-write or disclosure circuits as eligible under the current
+direct-emitter gate. Read-only ledger references are different: they can
+remain eligible when represented as public ledger-read boundary inputs.
 Operation rows are also type-gated before direct handoff. Local
 assignments require a known target declaration and exact source/target
 Compact type equality. `IF` operations require a `Boolean` condition.
@@ -1797,7 +1801,7 @@ production raw-ZKIR emission.
 `contract.direct-zkir-boundary.json` is the second direct-ZKIR-owned
 artifact. It records the public/private proof boundary for every
 exported Midnight circuit, including circuits that are ineligible for
-the current pure raw-text candidate path. Its top level records
+the current raw-text candidate path. Its top level records
 `format: cabol-direct-zkir-boundary`, `artifactKind:
 cabol-direct-zkir-proof-boundary`, `officialZkir: false`,
 `rawZkirEmitted: false`, `directEmitterAvailable: false`, the source
@@ -1815,7 +1819,7 @@ does not make the current pipeline a raw ZKIR emitter.
 `contract.direct-zkir-draft.json` is the third direct-ZKIR-owned
 artifact. It is also deliberately not named `.zkir`: it is a draft-only
 instruction stream derived from `contract.direct-zkir-plan.json` for the
-same eligible pure circuits and from skipped circuits' `blockedPlan`
+same eligible direct circuits and from skipped circuits' `blockedPlan`
 objects. It records
 `format: cabol-direct-zkir-draft`, `draftOnly: true`,
 `rawZkirEmitted: false`, the source plan artifact name,
@@ -1859,11 +1863,13 @@ shape as a ready draft. Supported pure rejection assertions use
 `draft.reject` with code/reason payloads, and public diagnostics use
 `draft.display` with message-expression payloads. Host callbacks and map
 writes use typed draft opcodes, `draft.host-call` and
-`draft.map-insert`. Non-disclosure map inserts can now be draft-ready and
-continue through wire-program, encoder-input, raw-preview, raw-encoder,
-raw-text candidate, and raw-artifact handoff. Map inserts that touch
-ledger state or disclose values still keep the enclosing circuit blocked
-through `emitterReadiness` reasons such as `ledger-state` or
+`draft.map-insert`. Read-only ledger-state references can now remain
+draft-ready because they are public proof-boundary inputs.
+Non-disclosure map inserts can also be draft-ready and continue through
+wire-program, encoder-input, raw-preview, raw-encoder, raw-text
+candidate, and raw-artifact handoff. Map inserts that write ledger state
+or disclose values still keep the enclosing circuit blocked through
+`emitterReadiness` reasons such as `ledger-state` or
 `disclosure-boundary`; host callbacks remain blocked through
 `witness-callback`. Disclosure assignments keep the assignment opcode and
 remain blocked through their `emitterReadiness` reasons. This
@@ -1878,9 +1884,9 @@ It records `format: cabol-direct-zkir-wire-program`,
 `rawZkirEmitted: false`, the source plan/draft filenames, emitted
 `wireProgramCircuits`, skipped circuits, skipped-circuit
 `blockedWireProgram` rows when a blocked draft is available, each ready
-circuit's typed `wireTable`, public-input / constant / working wire
-groups, return wire IDs, expression and operation instruction orders,
-and normalized `wireOpcode` rows such as
+circuit's typed `wireTable`, public-input / ledger-read / constant /
+working wire groups, return wire IDs, expression and operation
+instruction orders, and normalized `wireOpcode` rows such as
 `wire.expr.persistent-hash`, `wire.assign`, `wire.return`,
 `wire.host-call`, and `wire.map-insert` while retaining the source draft
 instruction beside each row. It also records `readyForEncoder` and a
@@ -1906,9 +1912,9 @@ ref records the source artifact path, source instruction ID, wire/draft
 opcodes, and an md5 digest of the original full `sourceInstruction`
 object, giving a stable fingerprint without copying debug-heavy source
 instruction bodies into every downstream handoff. The artifact also
-records ordered wires, public-input / constant / working wire IDs,
-return wire IDs, normalized wire opcodes, input/output wire IDs, and
-expression/operation identity metadata. Its
+records ordered wires, public-input / ledger-read / constant / working
+wire IDs, return wire IDs, normalized wire opcodes, input/output wire
+IDs, and expression/operation identity metadata. Its
 skipped-circuit rows also carry `blockedEncoderInput` when a
 `blockedWireProgram` is available. Those blocked encoder inputs are
 marked `blockedForRawEncoder: true`, normalize the same instruction
@@ -2109,14 +2115,17 @@ cabol-experimental-direct-zkir-raw-artifact`, `officialZkir: false`,
 `directRawArtifactMapFiles`, `directRawArtifactCircuits`, and
 per-circuit source-candidate paths, byte/line counts, digest metadata,
 the source raw-text-candidate map digest, source line mappings, public
-input wire IDs, public input wire rows, return wire IDs, return wire
-rows, source boundary artifact path, public input boundary declaration
-rows, return boundary metadata, and copied artifact text. The
+input wire IDs, public input wire rows, ledger-read wire IDs,
+ledger-read wire rows, return wire IDs, return wire rows, source
+boundary artifact path, public input boundary declaration rows,
+ledger-read boundary declaration rows, return boundary metadata, and
+copied artifact text. The
 raw-preview, raw-encoder, and
 raw-text-candidate stages propagate `publicInputWireIds`,
-`publicInputWires`, `returnWireIds`, and `returnWires` from the
-normalized wire table; the final raw-artifact row plus map sidecar
-preserve them. The final rows also copy `publicInputBoundaries` from
+`publicInputWires`, `ledgerReadWireIds`, `ledgerReadWires`,
+`returnWireIds`, and `returnWires` from the normalized wire table; the
+final raw-artifact row plus map sidecar preserve them. The final rows
+also copy `publicInputBoundaries` and `ledgerReadBoundaries` from
 `contract.direct-zkir-boundary.json` and synthesize `returnBoundary`
 from the same circuit boundary row, so consumers can recover both the
 wire-level handoff and the ABI declaration shape from the final
@@ -2127,8 +2136,9 @@ to the final experimental handoff artifact. The wire rows retain
 source/Compact names, storage role, type, and expression metadata when
 available. Per-row
 validation reports `directRawArtifactBoundaryMetadataPresent` and
-requires wire IDs, wire rows, public input boundary declarations, and
-return boundary metadata before setting `readyForDirectRawArtifact`, so
+requires wire IDs, wire rows, public input and ledger-read boundary
+declarations, and return boundary metadata before setting
+`readyForDirectRawArtifact`, so
 a future direct proof runner can consume the final handoff without
 reopening earlier intermediate artifacts only to discover boundary
 wires or ABI declarations. The per-circuit rows and the final
@@ -2684,8 +2694,11 @@ emitter because its circuit behavior is deterministic and does not
 depend on ledger state encoding or Compact-managed witness plumbing. The
 generated Compact source marks this circuit as `export pure circuit`,
 while ledger/witness/disclosure circuits remain plain `export circuit`.
-Its
-artifact manifest now marks the `commit` circuit as eligible under
+The direct-ZKIR handoff is intentionally broader than Compact purity:
+read-only ledger circuits can also be represented when the ledger reads
+are recorded as public boundary inputs, but this fixture avoids ledger
+state so it remains the smallest raw-ZKIR comparison case. Its artifact
+manifest now marks the `commit` circuit as eligible under
 `directZkirEligibility`, while still reporting
 `directEmitterAvailable: false`. The companion direct-ZKIR artifacts
 record the `commit` circuit's public `passing_secret` input,
@@ -2736,11 +2749,15 @@ deterministic wire IDs, a ready internal wire program, and the
 7. **Direct ZKIR research**
 
    Build on the existing `directZkirEligibility` manifest analysis.
-   The first emitter spike should accept only circuits marked eligible
-   for the `pure-deterministic-circuit` scope, compare the raw-ZKIR
-   behavior against the Compact-backed pure hash commitment golden, and
-   leave ledger/witness/disclosure circuits on the Compact-managed path
-   until their ABI and proof-runner conventions are specified.
+   The first emitter spike should accept circuits marked eligible for
+   the current deterministic direct-emitter scope: pure public-input
+   circuits plus read-only ledger circuits whose ledger reads are
+   explicit public proof-boundary inputs. Compare the raw-ZKIR behavior
+   against the Compact-backed pure hash commitment golden first, then
+   against read-only ledger fixtures. Ledger writes, disclosure
+   transitions, witness callbacks, and witness storage remain on the
+   Compact-managed path until their ABI and proof-runner conventions are
+   specified.
 
 ## Test Plan
 

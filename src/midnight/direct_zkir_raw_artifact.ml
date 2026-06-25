@@ -133,8 +133,15 @@ let public_input_boundaries boundary =
 let boundary_list name boundary =
   match boundary with Some row -> assoc_list name row | None -> []
 
+let ledger_read_boundaries boundary =
+  boundary_list "ledgerReadBoundaries" boundary
+
 let boundary_has_public_inputs_field = function
   | Some row -> has_field "publicInputs" row
+  | None -> false
+
+let boundary_has_ledger_read_boundaries_field = function
+  | Some row -> has_field "ledgerReadBoundaries" row
   | None -> false
 
 let return_boundary_json = function
@@ -578,6 +585,7 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
       wire_program_instruction_rows
   in
   let public_input_boundaries = public_input_boundaries boundary in
+  let ledger_read_boundaries = ledger_read_boundaries boundary in
   let return_boundary = return_boundary_json boundary in
   let rejection_points = boundary_list "rejectionPoints" boundary in
   let display_diagnostics = boundary_list "displayDiagnostics" boundary in
@@ -611,7 +619,10 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
   let boundary_metadata_present =
     has_field "publicInputWireIds" row && has_field "returnWireIds" row
     && has_field "publicInputWires" row && has_field "returnWires" row
+    && has_field "ledgerReadWireIds" row
+    && has_field "ledgerReadWires" row
     && boundary_has_public_inputs_field boundary
+    && boundary_has_ledger_read_boundaries_field boundary
     && boundary_has_return_metadata boundary
   in
   let validation =
@@ -649,11 +660,16 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
         Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
       ( "publicInputWires",
         Option.value (assoc "publicInputWires" row) ~default:(`List []) );
+      ( "ledgerReadWireIds",
+        Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
+      ( "ledgerReadWires",
+        Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
       ("sourceBoundary", `String source_boundary);
       ("publicInputBoundaries", `List public_input_boundaries);
+      ("ledgerReadBoundaries", `List ledger_read_boundaries);
       ("returnBoundary", return_boundary);
       ("rejectionPoints", `List rejection_points);
       ("rejectionPointCount", `Int (List.length rejection_points));
@@ -942,11 +958,17 @@ let raw_artifact_map_json ~source_raw_text ~source_boundary contract row =
         Option.value (assoc "publicInputWireIds" row) ~default:(`List []) );
       ( "publicInputWires",
         Option.value (assoc "publicInputWires" row) ~default:(`List []) );
+      ( "ledgerReadWireIds",
+        Option.value (assoc "ledgerReadWireIds" row) ~default:(`List []) );
+      ( "ledgerReadWires",
+        Option.value (assoc "ledgerReadWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
       ( "publicInputBoundaries",
         Option.value (assoc "publicInputBoundaries" row) ~default:(`List []) );
+      ( "ledgerReadBoundaries",
+        Option.value (assoc "ledgerReadBoundaries" row) ~default:(`List []) );
       ( "returnBoundary",
         Option.value (assoc "returnBoundary" row) ~default:`Null );
       ( "rejectionPoints",
