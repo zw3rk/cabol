@@ -9,11 +9,14 @@ type resolution_result = {
   field_path : string list; (* Path to the field from the parameter *)
 }
 
+let same_ident a b =
+  String.uppercase_ascii a = String.uppercase_ascii b
+
 (** Check if a data entry contains a field (recursively) *)
 let rec contains_field field_name entry =
   match entry.node with
   | DataDescription desc ->
-      if desc.name = field_name then
+      if same_ident desc.name field_name then
         true
       else
         (* Check subordinates *)
@@ -24,7 +27,7 @@ let rec contains_field field_name entry =
 let rec find_field_path field_name entry =
   match entry.node with
   | DataDescription desc ->
-      if desc.name = field_name then
+      if same_ident desc.name field_name then
         Some [desc.name]
       else
         (* Search in subordinates *)
@@ -70,6 +73,39 @@ let build_field_access_from_result result =
   in
   build (mk_var result.param_name) result.field_path
 
+let position_chain_for_result linkage_records linkage_param_names result =
+  let rec find_entries records params =
+    match records, params with
+    | (_record_name, _, entries) :: rest_records, param_name :: rest_params ->
+        if same_ident param_name result.param_name then
+          Some entries
+        else
+          find_entries rest_records rest_params
+    | _ -> None
+  in
+  let rec position_in_entries path entries =
+    match path with
+    | [] -> Some []
+    | field :: rest ->
+        let rec scan pos = function
+          | [] -> None
+          | entry :: tail -> (
+              match entry.node with
+              | DataDescription desc ->
+                  if same_ident desc.name field then
+                    (match position_in_entries rest desc.subordinates with
+                     | Some sub_chain -> Some (pos :: sub_chain)
+                     | None -> None)
+                  else
+                    scan (pos + 1) tail
+              | ConditionName _ -> scan pos tail)
+        in
+        scan 0 entries
+  in
+  match find_entries linkage_records linkage_param_names with
+  | Some entries -> position_in_entries result.field_path entries
+  | None -> None
+
 (** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX") *)
 let resolve_qualified_field linkage_records linkage_param_names field_name qualifiers =
   (* For "TX-FEE OF TX-INFO OF SCRIPT-CTX":
@@ -84,7 +120,7 @@ let resolve_qualified_field linkage_records linkage_param_names field_name quali
       let rec find_base records params =
         match (records, params) with
         | (record_name, _, _) :: rest_records, param_name :: rest_params ->
-            if record_name = base_record then
+            if same_ident record_name base_record then
               Some param_name
             else
               find_base rest_records rest_params

@@ -19,6 +19,13 @@ val find_field_hierarchical :
 (** Build nested field access from a resolution result *)
 val build_field_access_from_result : resolution_result -> term
 
+(** Resolve the positional field chain for a hierarchical field result. *)
+val position_chain_for_result :
+  (string * loc * data_entry node list) list ->
+  string list ->
+  resolution_result ->
+  int list option
+
 (** Resolve a qualified field (e.g., "TX-FEE OF TX-INFO OF SCRIPT-CTX") *)
 val resolve_qualified_field :
   (string * loc * data_entry node list) list ->

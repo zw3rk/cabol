@@ -24,6 +24,11 @@ type indexed_txout_fields_cache = {
   txout_fields_var : var;
 }
 
+type linkage_record_fields_cache = {
+  linkage_record_param_name : identifier;
+  linkage_record_fields_var : var;
+}
+
 (** Transformation context passed through all CPS transforms *)
 type context = {
   vars : (identifier * var) list;
@@ -86,6 +91,11 @@ type context = {
       same reachable sequence. These let value/datum/assertion helpers
       share the same output/input-resolved field list once a statement has
       already reached that exact indexed [TxOut]. *)
+  linkage_record_fields_caches : linkage_record_fields_cache list;
+  (** LINKAGE record Constr field lists decoded at a previous statement in
+      the same reachable sequence. These are first-use caches: they share
+      sibling field access without moving the partial [UnConstrData] decode
+      before the first source statement that reads that record. *)
   current_loop_exit_flag : var option;
   (** When transforming the body of a PERFORM whose static body
       contains EXIT PERFORM, set to [Some flag_var] — the CPS var
@@ -118,6 +128,7 @@ let empty_context =
     txinfo_field_caches = [];
     indexed_value_pair_caches = [];
     indexed_txout_fields_caches = [];
+    linkage_record_fields_caches = [];
     current_loop_exit_flag = None;
   }
 

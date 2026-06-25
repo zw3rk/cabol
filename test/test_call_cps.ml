@@ -3088,6 +3088,161 @@ END CONTRACT test-repeated-indexed-asset-key-cache.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_repeated_linkage_record_siblings_cache_fields_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-repeated-linkage-record-field-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-A PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-B PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        IF WS-A IS NOT EQUAL TO EXPECTED-A
+           REJECT
+        END-IF.
+        IF WS-B IS NOT EQUAL TO EXPECTED-B
+           REJECT
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-repeated-linkage-record-field-cache.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_repeated_linkage_record_field_cache.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"sibling linkage fields should share one record field-list cache"
+        1
+        (count_let_binding_prefix
+           "link_fields_cached_spend_redeemer"
+           cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_single_linkage_record_field_does_not_cache_fields_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-single-linkage-record-field-no-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-A PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-B PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        IF WS-A IS NOT EQUAL TO EXPECTED-A
+           REJECT
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-single-linkage-record-field-no-cache.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_single_linkage_record_field_no_cache.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single linkage field use should not add a record field-list cache"
+        0
+        (count_let_binding_prefix
+           "link_fields_cached_spend_redeemer"
+           cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_short_circuit_linkage_field_does_not_cache_fields_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-short-circuit-linkage-record-field-no-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-A PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-B PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-GUARD PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-A PIC S9(18) USAGE COMP-5.
+   05 EXPECTED-B PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        IF WS-GUARD IS EQUAL TO 1
+           AND WS-A IS NOT EQUAL TO EXPECTED-A
+           REJECT
+        END-IF.
+        IF WS-B IS NOT EQUAL TO EXPECTED-B
+           REJECT
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-short-circuit-linkage-record-field-no-cache.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_short_circuit_linkage_record_field_no_cache.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:
+          "field use behind AND short-circuit should not hoist record cache"
+        0
+        (count_let_binding_prefix
+           "link_fields_cached_spend_redeemer"
+           cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_single_indexed_asset_value_does_not_cache_pair_list_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -5024,6 +5179,12 @@ let suite =
       test_repeated_indexed_asset_values_cache_pair_lists_cps;
     "test_repeated_indexed_asset_values_cache_linkage_keys_cps" >::
       test_repeated_indexed_asset_values_cache_linkage_keys_cps;
+    "test_repeated_linkage_record_siblings_cache_fields_cps" >::
+      test_repeated_linkage_record_siblings_cache_fields_cps;
+    "test_single_linkage_record_field_does_not_cache_fields_cps" >::
+      test_single_linkage_record_field_does_not_cache_fields_cps;
+    "test_short_circuit_linkage_field_does_not_cache_fields_cps" >::
+      test_short_circuit_linkage_field_does_not_cache_fields_cps;
     "test_single_indexed_asset_value_does_not_cache_pair_list_cps" >::
       test_single_indexed_asset_value_does_not_cache_pair_list_cps;
     "test_indexed_output_value_then_assert_caches_txout_fields_cps" >::

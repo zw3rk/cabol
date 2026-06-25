@@ -243,6 +243,103 @@ and stmt_mentions id stmt =
 and stmts_mention id stmts =
   List.exists (stmt_mentions id) stmts
 
+let rec condition_immediate_mentions id cond =
+  match cond.node with
+  | CondCompare (left, _, right) ->
+      arith_mentions id left || arith_mentions id right
+  | CondIdentifier (cond_name, var_name) ->
+      same_ident id cond_name || same_ident id var_name
+  | CondQualified (cond_name, field, record) ->
+      same_ident id cond_name || same_ident id field || same_ident id record
+  | CondContains (list_id, item_id) ->
+      same_ident id list_id || same_ident id item_id
+  | CondContainsOp (list_id, op) ->
+      same_ident id list_id || operand_mentions id op
+  | CondIn (op, list_id) ->
+      operand_mentions id op || same_ident id list_id
+  | CondNot inner -> condition_immediate_mentions id inner
+  | CondAnd _ | CondOr _ | CondTrue | CondFalse -> false
+
+let stmt_immediate_mentions id stmt =
+  match stmt.node with
+  | IfStmt { condition; _ } -> condition_immediate_mentions id condition
+  | EvaluateStmt { expr; when_clauses; _ } ->
+      same_ident id expr
+      || List.exists
+           (fun (voc, _) -> value_or_condition_mentions id voc)
+           when_clauses
+  | EvaluateMatchingStmt { scrutinee; arms; _ } ->
+      same_ident id scrutinee
+      || List.exists
+           (fun arm -> List.exists (same_ident id) arm.arm_binds)
+           arms
+  | PerformStmt (PerformVarying { varying; from; by; until; _ }) ->
+      same_ident id varying
+      || operand_mentions id from.node
+      || operand_mentions id by.node
+      || condition_immediate_mentions id until
+  | PerformStmt (PerformUntil { until; _ }) ->
+      condition_immediate_mentions id until
+  | PerformStmt (PerformVaryingMap { key_var; value_var; map_name; _ }) ->
+      same_ident id key_var || same_ident id value_var
+      || same_ident id map_name
+  | PerformStmt (PerformParagraph _ | PerformThru _) -> false
+  | MoveStmt (src, dest) | MoveDisclosureStmt (src, dest) ->
+      operand_mentions id src.node || operand_mentions id dest
+  | MoveCorresponding (src, dest, _) ->
+      same_ident id src || same_ident id dest
+  | AddStmt { source; dest; _ }
+  | SubtractStmt { source; dest; _ } ->
+      operand_mentions id source.node || operand_mentions id dest
+  | ComputeStmt { dest; extra_dests; expr; _ } ->
+      same_ident id dest || List.exists (same_ident id) extra_dests
+      || arith_mentions id expr
+  | InspectStmt { target; tallying; for_what } ->
+      same_ident id target || same_ident id tallying
+      || inspect_for_mentions id for_what
+  | InspectReplacingStmt { target; search; replacement; _ } ->
+      same_ident id target || operand_mentions id search
+      || operand_mentions id replacement
+  | ValidateStmt v -> validate_mentions id v
+  | AssertStmt a -> assert_mentions id a
+  | GobackStmt op -> Option.fold ~none:false ~some:(operand_mentions id) op
+  | DisplayStmt op -> operand_mentions id op
+  | StringStmt s ->
+      List.exists
+        (fun (op, delim) ->
+          operand_mentions id op
+          || Option.fold ~none:false ~some:(string_delimiter_mentions id) delim)
+        s.sources
+      || same_ident id s.target
+      || Option.fold ~none:false ~some:(same_ident id) s.string_pointer
+  | UnstringStmt u ->
+      operand_mentions id u.source
+      || List.exists (operand_mentions id) u.delimiters
+      || List.exists (same_ident id) u.targets
+      || Option.fold ~none:false ~some:(same_ident id) u.unstring_pointer
+      || Option.fold ~none:false ~some:(same_ident id) u.tallying
+  | SetStmt (SetIndex (name, op)) ->
+      same_ident id name || operand_mentions id op
+  | SetStmt (SetCondition (name, _)) -> same_ident id name
+  | SearchStmt (SearchBasic { table_name; varying; when_clauses; _ }) ->
+      same_ident id table_name
+      || Option.fold ~none:false ~some:(same_ident id) varying
+      || List.exists
+           (fun (cond, _) -> condition_immediate_mentions id cond)
+           when_clauses
+  | SearchStmt (SearchAll { table_name; when_clause; _ }) ->
+      let cond, _ = when_clause in
+      same_ident id table_name || condition_immediate_mentions id cond
+  | CallStmt call ->
+      (match call.call_target with
+       | CallLiteral _ -> false
+       | CallIdentifier name -> same_ident id name)
+      || List.exists (operand_mentions id) call.using_params
+      || Option.fold ~none:false ~some:(same_ident id) call.returning
+  | RejectStmt _ | RejectTransactionStmt _ | AcceptStmt | ExitCircuitStmt
+  | ExitPerformStmt | ContinueStmt ->
+      false
+
 let arith_is_identifier id expr =
   match expr.node with
   | AEOperand (OpIdentifier name) -> same_ident id name
@@ -497,6 +594,16 @@ let linkage_leaf_cache_prefix id =
   in
   "link_cached_" ^ normalized
 
+let linkage_record_fields_cache_prefix param_name =
+  let normalized =
+    String.map
+      (function
+        | '-' -> '_'
+        | c -> Char.lowercase_ascii c)
+      param_name
+  in
+  "link_fields_cached_" ^ normalized
+
 let linkage_leaf_cache_candidate ctx id =
   if List.exists (fun (name, _) -> same_ident name id) ctx.local_overrides then
     None
@@ -508,6 +615,64 @@ let linkage_leaf_cache_candidate ctx id =
     with
     | Some _, Some result -> Some result
     | _ -> None
+
+let linkage_field_cache_candidate ctx id =
+  if List.exists (fun (name, _) -> same_ident name id) ctx.local_overrides then
+    None
+  else
+    match
+      Field_resolver.find_field_hierarchical
+        ctx.linkage_records ctx.linkage_param_names id
+    with
+    | Some result when result.field_path <> [] -> Some (id, result)
+    | Some _ | None -> None
+
+let linkage_field_cache_candidates ctx =
+  Field_resolver.flatten_linkage_fields ctx.linkage_records
+  |> List.concat_map (fun (_record_name, fields) ->
+       List.map (fun (field_name, _pos) -> field_name) fields)
+  |> List.fold_left
+       (fun acc id ->
+          if List.exists (same_ident id) acc then acc else id :: acc)
+       []
+  |> List.filter_map (linkage_field_cache_candidate ctx)
+
+let linkage_record_cache_already_bound ctx param_name =
+  List.exists
+    (fun cache -> same_ident cache.linkage_record_param_name param_name)
+    ctx.linkage_record_fields_caches
+
+let linkage_record_fields_term param_name =
+  let pair_var = fresh_var "link_record_pair" in
+  let fields_var = fresh_var "link_record_fields" in
+  bind_primop PUnConstrData [TVar param_name] pair_var
+    (bind_primop PSndPair [TVar pair_var] fields_var (TVar fields_var))
+
+let dedup_linkage_record_params candidates =
+  let rec go seen acc = function
+    | [] -> List.rev acc
+    | (result : Field_resolver.resolution_result) :: rest ->
+        if List.exists (same_ident result.param_name) seen then
+          go seen acc rest
+        else
+          go (result.param_name :: seen) (result :: acc) rest
+  in
+  go [] [] candidates
+
+let linkage_record_cache_stmt_candidates ctx stmt rest =
+  let candidates = linkage_field_cache_candidates ctx in
+  candidates
+  |> List.filter (fun (id, (result : Field_resolver.resolution_result)) ->
+       stmt_immediate_mentions id stmt
+       && not (linkage_record_cache_already_bound ctx result.param_name)
+       && List.exists
+            (fun (later_id,
+                  (later_result : Field_resolver.resolution_result)) ->
+               same_ident result.param_name later_result.param_name
+               && stmts_mention later_id rest)
+            candidates)
+  |> List.map snd
+  |> dedup_linkage_record_params
 
 let rec operand_bare_mentions id = function
   | OpIdentifier name -> same_ident id name
@@ -2546,6 +2711,44 @@ and transform_stmts ctx stmts =
         with
         | Some term -> term
         | None -> (
+            let linkage_record_candidates =
+              linkage_record_cache_stmt_candidates ctx s rest
+            in
+            match linkage_record_candidates with
+            | _ :: _ ->
+                let bindings =
+                  List.map
+                    (fun (result : Field_resolver.resolution_result) ->
+                       let param_name = result.param_name in
+                       let cache_var =
+                         fresh_var
+                           (linkage_record_fields_cache_prefix param_name)
+                       in
+                       (param_name, cache_var,
+                        linkage_record_fields_term param_name))
+                    linkage_record_candidates
+                in
+                let cached_ctx =
+                  {
+                    ctx with
+                    linkage_record_fields_caches =
+                      List.fold_left
+                        (fun acc (param_name, cache_var, _) ->
+                           {
+                             linkage_record_param_name = param_name;
+                             linkage_record_fields_var = cache_var;
+                           }
+                           :: acc)
+                        ctx.linkage_record_fields_caches
+                        bindings;
+                  }
+                in
+                List.fold_right
+                  (fun (_param_name, cache_var, term) acc ->
+                     TLet (cache_var, term, acc))
+                  bindings
+                  (go cached_ctx (s :: rest))
+            | [] -> (
             let linkage_leaf_candidates =
               linkage_leaf_cache_stmt_candidates ctx s.node
               |> List.filter
@@ -2650,7 +2853,7 @@ and transform_stmts ctx stmts =
                 if Utils.has_terminal_unit s_term then
                   Utils.replace_terminal_unit s_term rest_term
                 else
-                  TLet (Utils.fresh_var "ignore", s_term, rest_term))))))
+                  TLet (Utils.fresh_var "ignore", s_term, rest_term)))))))
   in
   go ctx stmts
 

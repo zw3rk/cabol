@@ -2877,11 +2877,16 @@ dependencies.
   linkage leaf asset-key operands at their first value-lookup use, so
   the CTF-06 `JUNK-POLICY-ID` and `JUNK-ASSET-NAME` redeemer fields are
   decoded once and shared by both input/output indexed asset checks.
+  Another 2026-06-25 follow-up caches repeated linkage record field
+  lists at the first simple statement that reads a sibling field, so the
+  CTF-06 redeemer field list is decoded once for `REQUIRED-LOVELACE`,
+  `JUNK-*`, and `UPDATED-MESSAGES` field reads without hoisting that
+  partial decode ahead of the first redeemer-field guard.
   Regenerating
   `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 41,937 UPLC text bytes, 527 manifest lines, and 79
+  with 41,853 UPLC text bytes, 525 manifest lines, and 77
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -2897,8 +2902,8 @@ dependencies.
   `CabolBlaster.Prepared` after 300 seconds. A later 2026-06-25 focused
   Nix rerun against the then-current 43,275-byte / 545-line / 83-builtin
   profile still timed out in `CabolBlaster.Prepared` after 300 seconds.
-  A current 2026-06-25 focused Nix rerun against the 41,937-byte /
-  527-line / 79-builtin profile still timed out in
+  A current 2026-06-25 focused Nix rerun against the 41,853-byte /
+  525-line / 77-builtin profile still timed out in
   `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
   established for CTF-06, so its remaining blocker is still Blaster
   preparation scale,

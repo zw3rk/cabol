@@ -19,10 +19,64 @@ let is_empty_literal_operand = function
   | OpLiteral "" -> true
   | _ -> false
 
+let same_ident a b =
+  String.uppercase_ascii a = String.uppercase_ascii b
+
 (** Bind a primop result to a variable via a fresh continuation *)
 let bind_primop op args result_var body =
   let k = fresh_cont "v3" in
   TLetCont (k, [result_var], body, TPrimApp (op, args, k))
+
+let select_from_cached_fields fields_term position_chain =
+  let rec select_list_at list_term pos body_fn =
+    if pos <= 0 then
+      let field_var = fresh_var "link_record_field" in
+      bind_primop PHeadList [list_term] field_var (body_fn (TVar field_var))
+    else
+      let tail_var = fresh_var "link_record_tail" in
+      bind_primop PTailList [list_term] tail_var
+        (select_list_at (TVar tail_var) (pos - 1) body_fn)
+  in
+  let rec go current_fields = function
+    | [] -> current_fields
+    | [pos] ->
+        select_list_at current_fields pos (fun selected -> selected)
+    | pos :: rest ->
+        select_list_at current_fields pos (fun selected ->
+          let pair_var = fresh_var "link_record_pair" in
+          let fields_var = fresh_var "link_record_fields" in
+          bind_primop PUnConstrData [selected] pair_var
+            (bind_primop PSndPair [TVar pair_var] fields_var
+               (go (TVar fields_var) rest)))
+  in
+  go fields_term position_chain
+
+let cached_linkage_field_access ctx
+    (result : Field_resolver.resolution_result) =
+  match
+    List.find_opt
+      (fun cache ->
+         same_ident cache.linkage_record_param_name result.param_name)
+      ctx.linkage_record_fields_caches
+  with
+  | None -> None
+  | Some cache -> (
+      match
+        Field_resolver.position_chain_for_result
+          ctx.linkage_records ctx.linkage_param_names result
+      with
+      | Some (_ :: _ as position_chain) ->
+          Some
+            (select_from_cached_fields
+               (TVar cache.linkage_record_fields_var)
+               position_chain)
+      | Some [] | None -> None)
+
+let field_access_from_result ctx
+    (result : Field_resolver.resolution_result) =
+  match cached_linkage_field_access ctx result with
+  | Some term -> term
+  | None -> Field_resolver.build_field_access_from_result result
 
 (** Classification for an OCCURS group's underlying Plutus representation. *)
 type occurs_shape =
@@ -132,7 +186,7 @@ let rec transform_identifier ctx id =
       generate_numeric_extraction base_term redef_info.offset redef_info.length
   | None ->
       match Field_resolver.find_field_hierarchical ctx.linkage_records ctx.linkage_param_names id with
-      | Some result -> Field_resolver.build_field_access_from_result result
+      | Some result -> field_access_from_result ctx result
       | None -> mk_var (lookup_var ctx id)
 
 (** Transform operand to CPS term *)
@@ -280,7 +334,7 @@ and transform_operand ctx = function
              3. Destructure element to extract sub-field (UnConstrData chain,
                 or UnMapData for Map-typed groups like MINT). *)
           let group_term =
-            Field_resolver.build_field_access_from_result occurs_info.group_result in
+            field_access_from_result ctx occurs_info.group_result in
           let sub_pos = occurs_info.sub_field_position in
           (* The group's COBOL name lives at the end of field_path. *)
           let group_name =
@@ -512,7 +566,7 @@ and transform_operand ctx = function
                 arr_term indices)
   | OpQualified (field, record) ->
       (match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field [record] with
-       | Some result -> Field_resolver.build_field_access_from_result result
+      | Some result -> field_access_from_result ctx result
        | None ->
            (* Not a LINKAGE field. Check whether [record] is a WS
               level-01 group whose subordinates include [field]; if so,
@@ -538,7 +592,7 @@ and transform_operand ctx = function
              transform_identifier ctx field)
   | OpQualifiedMulti (field, records) -> (
       match Field_resolver.resolve_qualified_field ctx.linkage_records ctx.linkage_param_names field records with
-      | Some result -> Field_resolver.build_field_access_from_result result
+      | Some result -> field_access_from_result ctx result
       | None -> transform_identifier ctx field)
   | OpQualifiedArray (field, record, indices) -> (
       let field_term = TSelect (transform_identifier ctx record, field) in
