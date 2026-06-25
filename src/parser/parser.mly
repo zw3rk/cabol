@@ -1621,6 +1621,9 @@ move_statement:
   | DISCLOSE src = operand TO dest = operand
     { mk_node (MoveDisclosureStmt (mk_node src $startpos(src) $endpos(src), dest))
               $startpos $endpos }
+  | DISCLOSE _dest = operand FROM _src = operand
+    { failwith
+        "DISCLOSE target FROM source is invalid. Use DISCLOSE source TO target or MOVE source TO target WITH DISCLOSURE." }
   | MOVE src = operand TO dest = operand
     { mk_node (MoveStmt (mk_node src $startpos(src) $endpos(src), dest))
               $startpos $endpos }

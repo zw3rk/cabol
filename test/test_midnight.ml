@@ -11682,6 +11682,46 @@ let test_midnight_missing_disclosure_is_diagnostic _ =
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-DISCLOSURE-001" ir.diagnostics
 
+let test_midnight_reversed_disclose_form_is_parse_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. REVERSED-DISCLOSE-FORM.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01  BOARD-STATE.
+    05 CURRENT-MESSAGE PIC X(64).
+
+LINKAGE SECTION.
+01  POST-INPUTS.
+    05 PASSING-MESSAGE PIC X(64).
+
+PROCEDURE DIVISION.
+ENTRY-POINT POST USING PASSING-MESSAGE.
+    DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.
+    EXIT-CIRCUIT.
+
+END CONTRACT REVERSED-DISCLOSE-FORM.
+|}
+  in
+  match
+    Cabol_parser.Parse.parse_string ~filename:"reversed_disclose.cabol"
+      source
+  with
+  | Ok _ -> assert_failure "reversed DISCLOSE FROM form should not parse"
+  | Error err ->
+      assert_contains "reversed disclose has targeted diagnostic"
+        "DISCLOSE target FROM source is invalid" err.message;
+      assert_contains "reversed disclose suggests DISCLOSE TO"
+        "DISCLOSE source TO target" err.message;
+      assert_contains "reversed disclose suggests MOVE WITH DISCLOSURE"
+        "MOVE source TO target WITH DISCLOSURE" err.message
+
 let test_midnight_ir_errors_skip_toolchain _ =
   let program =
     parse_source ~filename:"missing_disclosure.cabol" missing_disclosure_source
@@ -21573,6 +21613,8 @@ let suite =
          >:: test_midnight_compact_toolchain_rejects_empty_required_artifacts;
          "compact toolchain success without artifacts is error"
          >:: test_midnight_compact_toolchain_success_without_artifacts_is_error;
+         "reversed disclose form is parse diagnostic"
+         >:: test_midnight_reversed_disclose_form_is_parse_diagnostic;
          "missing disclosure is diagnostic"
          >:: test_midnight_missing_disclosure_is_diagnostic;
          "IR errors skip toolchain" >:: test_midnight_ir_errors_skip_toolchain;
