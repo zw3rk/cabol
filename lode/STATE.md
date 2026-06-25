@@ -1243,11 +1243,17 @@ disclosure write, so it is the first stable comparison fixture for a
 later direct raw-ZKIR emitter. The manifest now marks its `commit`
 circuit as direct-ZKIR eligible, and witness-only callback sink circuits
 can also be direct-ZKIR eligible as `impure-witness-runtime` handoff
-rows. The privacy bulletin-board circuits remain ineligible with
-explicit `witness-storage` reasons because they later read the callback
-return. Read-only ledger circuits and simple disclosed ledger-write
-circuits may also be direct-ZKIR eligible when their ledger reads/writes
-are represented as public proof-boundary inputs/outputs.
+rows. The privacy bulletin-board `post_message` and `clear_message`
+circuits now reach the experimental direct raw-artifact handoff as
+proof-required circuits with witness callback, ledger read, ledger
+write, and local proof input/output boundary metadata. When
+Compact-managed `.zkir` / `.bzkir` files plus prover/verifier keys are
+present, the direct comparison layer can compare both bulletin proof
+circuits against the managed text `.zkir` references; otherwise it waits
+for managed proof ZKIR references. Read-only ledger circuits and simple
+disclosed ledger-write circuits may also be direct-ZKIR eligible when
+their ledger reads/writes are represented as public proof-boundary
+inputs/outputs.
 CABOL also emits `contract.direct-zkir-plan.json`, a
 plan-only JSON operation graph for eligible direct circuits that records
 top-level candidate and emitter-readiness aggregates:

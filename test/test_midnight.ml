@@ -10088,6 +10088,91 @@ let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
   assert_contains "mismatch comparison summary counts byte mismatch"
     {|"byteComparisonMismatchCount": 1|} mismatch
 
+let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
+  let program = parse_bulletin_board () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let root = make_temp_dir "cabol_midnight_bulletin_byte_comparison" in
+  let out_dir = Filename.concat root "out" in
+  Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+    ~output_dir:out_dir program
+  |> ignore;
+  let direct_artifact circuit =
+    read_file
+      (Filename.concat out_dir
+         (Printf.sprintf "direct-zkir/raw-artifact/%s.zkir.experimental"
+            circuit))
+  in
+  let post_artifact = direct_artifact "post_message" in
+  let clear_artifact = direct_artifact "clear_message" in
+  Unix.mkdir (Filename.concat out_dir "zkir") 0o755;
+  Unix.mkdir (Filename.concat out_dir "keys") 0o755;
+  List.iter
+    (fun (circuit, text) ->
+      write_text_file
+        (Filename.concat out_dir (Printf.sprintf "zkir/%s.zkir" circuit))
+        text;
+      write_text_file
+        (Filename.concat out_dir (Printf.sprintf "zkir/%s.bzkir" circuit))
+        "fake-binary-zkir\n";
+      write_text_file
+        (Filename.concat out_dir (Printf.sprintf "keys/%s.prover" circuit))
+        "fake-prover-key\n";
+      write_text_file
+        (Filename.concat out_dir (Printf.sprintf "keys/%s.verifier" circuit))
+        "fake-verifier-key\n")
+    [ ("post_message", post_artifact); ("clear_message", clear_artifact) ];
+  let comparison =
+    Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
+      ~proof_circuits:[ "post_message"; "clear_message" ]
+      ir
+  in
+  assert_contains "bulletin comparison reaches proof byte comparison state"
+    {|"status": "ready-for-byte-comparison"|} comparison;
+  assert_contains "bulletin comparison records both eligible proof circuits"
+    {|"eligibleCircuits": [ "post_message", "clear_message" ]|} comparison;
+  assert_contains "bulletin comparison records byte availability"
+    {|"byteComparisonAvailable": true|} comparison;
+  assert_contains "bulletin comparison records proof reference kind"
+    {|"managedReferenceKind": "proof-zkir"|} comparison;
+  assert_contains "bulletin comparison records proof requirement"
+    {|"requiredForProof": true|} comparison;
+  assert_contains "bulletin comparison reports byte matches"
+    {|"comparisonResult": "byte-match"|} comparison;
+  assert_contains "bulletin comparison counts both byte matches"
+    {|"byteComparisonMatchCount": 2|} comparison;
+  assert_contains "bulletin comparison counts no byte mismatches"
+    {|"byteComparisonMismatchCount": 0|} comparison;
+  assert_contains "bulletin comparison keeps witness callback boundary"
+    {|"rawArtifactWitnessCallbackCount": 2|} comparison;
+  assert_contains "bulletin comparison keeps ledger write boundary"
+    {|"rawArtifactLedgerWriteBoundaryCount": 6|} comparison;
+  assert_contains_content_digest
+    "bulletin comparison pins post direct artifact digest"
+    post_artifact comparison;
+  assert_contains_content_digest
+    "bulletin comparison pins clear direct artifact digest"
+    clear_artifact comparison;
+  write_text_file (Filename.concat out_dir "zkir/clear_message.zkir")
+    "different-managed-clear-zkir\n";
+  let mixed =
+    Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
+      ~proof_circuits:[ "post_message"; "clear_message" ]
+      ir
+  in
+  assert_contains "mixed bulletin comparison stays byte-comparison ready"
+    {|"status": "ready-for-byte-comparison"|} mixed;
+  assert_contains "mixed bulletin comparison keeps byte comparison available"
+    {|"byteComparisonAvailable": true|} mixed;
+  assert_contains "mixed bulletin comparison records a byte match"
+    {|"byteComparisonMatchCount": 1|} mixed;
+  assert_contains "mixed bulletin comparison records a byte mismatch"
+    {|"byteComparisonMismatchCount": 1|} mixed;
+  assert_contains "mixed bulletin comparison reports mismatch result"
+    {|"comparisonResult": "byte-mismatch"|} mixed
+
 let assert_midnight_golden_matches name source_file =
   let dir = midnight_golden_dir name in
   let program = parse_midnight_golden name source_file in
@@ -24147,6 +24232,9 @@ let suite =
          >:: test_midnight_direct_comparison_requires_proof_keys_for_reference;
          "direct zkir comparison compares direct artifact to text zkir"
          >:: test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir;
+         "direct zkir comparison compares bulletin proof artifacts"
+         >::
+         test_midnight_direct_comparison_compares_bulletin_proof_artifacts;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"
