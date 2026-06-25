@@ -130,7 +130,7 @@ unbounded.
 
 2026-06-20 — CTF-06 tipjar-v2 token-bloat transcription now generates a
 nonrecursive Blaster project profile for the bounded exploit shape:
-43,769 UPLC bytes, 551 UPLC lines, and 93 manifest-counted builtins
+43,275 UPLC bytes, 545 UPLC lines, and 83 manifest-counted builtins
 after switching its single script-input/script-output value reads to
 indexed `value-of-input-asset` / `value-of-output-asset` calls,
 routing literal `"" ""` indexed ADA reads through the direct lovelace
@@ -144,7 +144,10 @@ lovelace/native-asset reads at the same slot reuse the same decoded
 Another 2026-06-25 follow-up caches indexed `outputs[n]`/`inputs[n]`
 `TxOut` field lists at first value/assertion use, so a later output
 assertion can reuse the field list already decoded by the indexed value
-read.
+read. A later 2026-06-25 UPLC optimizer follow-up keeps multi-use
+non-total decoder bindings shared instead of inlining and duplicating
+partial `UnListData` / `UnConstrData` work, which trims the prepared
+validator profile without changing the source lowering.
 Runtime
 script-hash native-asset sums can use declared input/output `Value` map
 bounds, Blaster script-hash native-asset total predicates lower to
@@ -157,9 +160,12 @@ run timed out after 300 seconds against the previous larger profile;
 after the Nix-built Blaster dependency closure was realized locally, a
 2026-06-25 rerun against the earlier 46,031-byte / 578-line /
 104-builtin profile also timed out after 300 seconds. A follow-up
-2026-06-25 rerun against the current 43,769-byte / 551-line /
+2026-06-25 rerun against the then-current 43,769-byte / 551-line /
 93-builtin profile still timed out in `CabolBlaster.Prepared` after
-300 seconds. Strict `Valid` is not yet established for CTF-06.
+300 seconds. A later 2026-06-25 focused Nix rerun against the current
+43,275-byte / 545-line / 83-builtin profile still timed out in
+`CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
+established for CTF-06.
 Discarded single-destination `COMPUTE` temporaries now fuse into
 immediate reject guards, including the CTF-06 minimum-tip guard. The
 current open item remains Blaster preparation/proof scale, so CTF-06 is
@@ -179,10 +185,11 @@ guard without rebinding the discarded `RETURNING` variable. Exact
 finite exact-one boolean checks instead of materialized integer counts.
 It records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 49,991 UPLC bytes, 628 UPLC lines, and
-105 manifest-counted builtins after the V3 preamble caches bounded
+recursiveListWalker=False` with 49,003 UPLC bytes, 617 UPLC lines, and
+89 manifest-counted builtins after the V3 preamble caches bounded
 `txInfo.outputs` while deliberately leaving two-slot `txInfo.inputs`
-scans local. The focused Nix CTF obligations gate
+scans local, and after the UPLC optimizer stopped duplicating multi-use
+partial decoder bindings. The focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
 Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
 `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
@@ -202,19 +209,21 @@ minted-token and output asset-sum reject guards. Its exact
 two-output `COUNT 1` script-output guard uses the finite exact-one
 boolean path instead of materializing an integer count, and records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 46,700 UPLC bytes, 581 UPLC lines, and
-87 manifest-counted builtins after the V3 preamble caches bounded
-`txInfo.outputs` for the script-output and attacker-output checks. The
+recursiveListWalker=False` with 45,542 UPLC bytes, 568 UPLC lines, and
+74 manifest-counted builtins after the V3 preamble caches bounded
+`txInfo.outputs` for the script-output and attacker-output checks, and
+after the UPLC optimizer stopped duplicating multi-use partial decoder
+bindings. The
 focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
 Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
 `BLASTER_LAKE_TIMEOUT_SECONDS=300` first timed out against the previous
 47,039-byte / 587-line / 89-builtin nonrecursive profile. After the
 Nix-built Blaster dependency closure was realized locally, a 2026-06-25
-rerun of `CabolBlaster.Prepared` against the current 46,700-byte /
+rerun of `CabolBlaster.Prepared` against the earlier 46,700-byte /
 581-line / 87-builtin profile also timed out after 300 seconds. Strict
-`Valid` is not yet established for CTF-09 and the open blocker remains
-Blaster preparation scale.
+`Valid` is not yet established for the current smaller CTF-09 profile
+and the open blocker remains Blaster preparation scale.
 
 2026-06-20 — CTF-10 king-of-cardano extra-continuation defect now
 reaches strict Blaster `Valid` under the Nix-backed CTF driver. The

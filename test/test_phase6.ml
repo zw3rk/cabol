@@ -90,6 +90,93 @@ let test_source_map_printer_preserves_bytestring_hex _ =
   assert_bool "source-map UPLC should not split high and low nibbles"
     (not (contains_substring text "#aceaceaceacebdfbdfbdfbdf"))
 
+let rec count_uplc_builtin target =
+  let open Cabol_uplc.Uplc_ast in
+  function
+  | Builtin b when b = target -> 1
+  | Builtin _ | Var _ | Constant _ | Error -> 0
+  | Delay t | Force t | Lambda (_, t) -> count_uplc_builtin target t
+  | Apply (f, x) -> count_uplc_builtin target f + count_uplc_builtin target x
+
+let rec has_lambda_named expected =
+  let open Cabol_uplc.Uplc_ast in
+  function
+  | Lambda (Name (actual, _), body) ->
+      actual = expected || has_lambda_named expected body
+  | Lambda (DeBruijn _, body) | Delay body | Force body ->
+      has_lambda_named expected body
+  | Apply (f, x) -> has_lambda_named expected f || has_lambda_named expected x
+  | Builtin _ | Var _ | Constant _ | Error -> false
+
+let test_optimizer_shares_multi_use_non_total_bindings _ =
+  let open Cabol_uplc.Uplc_ast in
+  let decoded = Name ("decoded-shared", 0) in
+  let source = Var (Name ("source-data", 0)) in
+  let sink = Var (Name ("sink", 0)) in
+  let non_total_arg = Apply (Builtin UnListData, source) in
+  let term =
+    Apply
+      ( Lambda
+          ( decoded,
+            Apply
+              (Apply (sink, Var decoded), Var decoded) ),
+        non_total_arg )
+  in
+  let optimized =
+    Cabol_uplc.Optimize.optimize_at_level
+      Cabol_common.Optimization_level.O3 term
+  in
+  assert_equal
+    ~printer:string_of_int
+    ~msg:"multi-use non-total decoder should stay shared"
+    1
+    (count_uplc_builtin UnListData optimized);
+  assert_bool
+    "shared non-total decoder should keep its binding"
+    (has_lambda_named "decoded-shared" optimized)
+
+let test_optimizer_still_inlines_single_use_non_total_bindings _ =
+  let open Cabol_uplc.Uplc_ast in
+  let decoded = Name ("decoded-single", 0) in
+  let source = Var (Name ("source-data", 0)) in
+  let sink = Var (Name ("sink", 0)) in
+  let non_total_arg = Apply (Builtin UnListData, source) in
+  let term =
+    Apply (Lambda (decoded, Apply (sink, Var decoded)), non_total_arg)
+  in
+  let optimized =
+    Cabol_uplc.Optimize.optimize_at_level
+      Cabol_common.Optimization_level.O3 term
+  in
+  assert_equal
+    ~printer:string_of_int
+    ~msg:"single-use non-total decoder should not duplicate"
+    1
+    (count_uplc_builtin UnListData optimized);
+  assert_bool
+    "single-use non-total decoder should still inline"
+    (not (has_lambda_named "decoded-single" optimized))
+
+let test_optimizer_still_inlines_multi_use_total_bindings _ =
+  let open Cabol_uplc.Uplc_ast in
+  let small = Name ("small-total", 0) in
+  let sink = Var (Name ("sink", 0)) in
+  let term =
+    Apply
+      ( Lambda
+          ( small,
+            Apply
+              (Apply (sink, Var small), Var small) ),
+        Constant (Integer (Z.of_int 42)) )
+  in
+  let optimized =
+    Cabol_uplc.Optimize.optimize_at_level
+      Cabol_common.Optimization_level.O3 term
+  in
+  assert_bool
+    "small multi-use total binding should still inline"
+    (not (has_lambda_named "small-total" optimized))
+
 let test_no_parser_conflicts _ =
   (* This test passes if the parser was built without conflicts - 
      the fact that we can parse anything means no conflicts *)
@@ -122,6 +209,12 @@ let suite =
     "test_uplc_builtins" >:: test_uplc_builtins;
     "test_source_map_printer_preserves_bytestring_hex"
     >:: test_source_map_printer_preserves_bytestring_hex;
+    "test_optimizer_shares_multi_use_non_total_bindings"
+    >:: test_optimizer_shares_multi_use_non_total_bindings;
+    "test_optimizer_still_inlines_single_use_non_total_bindings"
+    >:: test_optimizer_still_inlines_single_use_non_total_bindings;
+    "test_optimizer_still_inlines_multi_use_total_bindings"
+    >:: test_optimizer_still_inlines_multi_use_total_bindings;
     "test_no_parser_conflicts" >:: test_no_parser_conflicts;
   ]
 

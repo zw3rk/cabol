@@ -2870,11 +2870,14 @@ dependencies.
   follow-up caches indexed `outputs[n]`/`inputs[n]` `TxOut` field lists
   at first value/assertion use, so later output assertions can reuse the
   field list already decoded by the indexed value read without moving
-  reads before the original program point. Regenerating
+  reads before the original program point. A later 2026-06-25 UPLC
+  optimizer follow-up keeps multi-use non-total decoder bindings shared
+  instead of inlining and duplicating partial `UnListData` /
+  `UnConstrData` work. Regenerating
   `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 43,769 UPLC text bytes, 551 manifest lines, and 93
+  with 43,275 UPLC text bytes, 545 manifest lines, and 83
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -2885,10 +2888,13 @@ dependencies.
   profile. After the Nix-built Blaster dependency closure was realized
   locally, a 2026-06-25 rerun against the earlier 46,031-byte /
   578-line / 104-builtin profile also timed out after 300 seconds.
-  A follow-up 2026-06-25 rerun against the current 43,769-byte /
+  A follow-up 2026-06-25 rerun against the then-current 43,769-byte /
   551-line / 93-builtin profile still timed out in
-  `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
-  established for CTF-06, so its remaining blocker is still Blaster
+  `CabolBlaster.Prepared` after 300 seconds. A later 2026-06-25 focused
+  Nix rerun against the current 43,275-byte / 545-line / 83-builtin
+  profile still timed out in `CabolBlaster.Prepared` after 300 seconds.
+  Strict `Valid` is not yet established for CTF-06, so its remaining
+  blocker is still Blaster
   preparation scale,
   not missing source syntax, missing value-map lowering, cold
   dependency-cache setup, or a recursive UPLC list walker.
@@ -2918,8 +2924,10 @@ dependencies.
   scans local, because caching that input shape worsened the CTF-07
   byte profile. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 49,991 UPLC text bytes, 628 manifest
-  lines, and 105 manifest-counted builtins. The focused Nix-backed
+  recursiveListWalker=False` with 49,003 UPLC text bytes, 617 manifest
+  lines, and 89 manifest-counted builtins after the UPLC optimizer
+  stopped duplicating multi-use partial decoder bindings. The focused
+  Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-07. A focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
@@ -3054,10 +3062,11 @@ dependencies.
   `txInfo.outputs` in the V3 preamble for the script-output and
   attacker-output checks. Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 46,700 UPLC text
-  bytes, 581 manifest lines, and 87 manifest-counted builtins after the
+  recursiveUplc=False, recursiveListWalker=False` with 45,542 UPLC text
+  bytes, 568 manifest lines, and 74 manifest-counted builtins after the
   exact-one two-output script-count guard path and immediate bounded
-  minted-token / output asset-sum reject guard paths. The
+  minted-token / output asset-sum reject guard paths, and after the UPLC
+  optimizer stopped duplicating multi-use partial decoder bindings. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-09. A focused Nix-backed
@@ -3065,9 +3074,10 @@ dependencies.
   `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
   47,039-byte / 587-line / 89-builtin nonrecursive profile. After the
   Nix-built Blaster dependency closure was realized locally, a
-  2026-06-25 rerun of `CabolBlaster.Prepared` against the current
+  2026-06-25 rerun of `CabolBlaster.Prepared` against the earlier
   46,700-byte / 581-line / 87-builtin profile also timed out after
-  300 seconds. Strict `Valid` is not yet established for CTF-09. Treat
+  300 seconds. Strict `Valid` is not yet established for the current
+  smaller CTF-09 profile. Treat
   the open item as proof-preparation scale for this validator shape,
   not a missing mint/output source predicate, cold dependency-cache
   issue, or recursive runtime lowering.

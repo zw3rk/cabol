@@ -168,9 +168,12 @@ let is_inline_profitable ~weight:w ~uses:n =
   2 + w > n * (w - 1)
 
 (** Beta reduction for UPLC — single-pass, safe.
-    Inlines single-use bindings unconditionally, and multi-use bindings
-    when the argument is small enough that duplication costs less than
-    the let-binding overhead. Never drops error-containing arguments.
+    Inlines single-use bindings unconditionally, and multi-use total
+    bindings when the argument is small enough that duplication costs
+    less than the let-binding overhead. Multi-use non-total bindings stay
+    shared, even when duplication is byte-cheaper, because duplicating
+    partial decoders such as UnListData/UnConstrData expands Blaster's
+    proof-preparation workload. Never drops error-containing arguments.
     Unused bindings with Error are left to eliminate_dead_bindings. *)
 let rec beta_reduce = function
   | Apply (Lambda (name, body), arg) ->
@@ -191,10 +194,11 @@ let rec beta_reduce = function
            evaluation unconditional.
          - Capture: uplc_subst does not alpha-rename, so refuse to
            substitute when it would capture a free variable of arg'. *)
-      let strictness_ok = is_total arg' || occurs_strict var_name body' in
+      let arg_is_total = is_total arg' in
+      let strictness_ok = arg_is_total || occurs_strict var_name body' in
       if uses >= 1 && strictness_ok && subst_is_safe var_name arg' body' then
         let w = term_weight arg' in
-        if uses = 1 || is_inline_profitable ~weight:w ~uses then
+        if uses = 1 || (arg_is_total && is_inline_profitable ~weight:w ~uses) then
           (* Inline: either single use or small enough arg that
              duplication is cheaper than the let-binding overhead.
              Don't recurse into the result — the fixpoint loop handles it. *)
