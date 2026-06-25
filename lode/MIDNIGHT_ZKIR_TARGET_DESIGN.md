@@ -2631,20 +2631,22 @@ ordinary bytes, field scalar, map, witness return, or public argument.
 Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`
 document, then returns rendered Compact, Midnight IR JSON, the
-direct plan, proof-boundary JSON, draft instruction JSON, wire-program
-JSON, encoder-input JSON, raw-preview JSON, in-memory raw-preview map
-sidecars as path/content pairs plus in-memory raw-preview program
-sidecars as path/content pairs, raw-encoder JSON and sidecars,
-raw-text-candidate JSON and text/map sidecars, direct raw-artifact JSON
-and artifact/map sidecars, direct-ZKIR comparison JSON, and diagnostics
-without invoking Compact and without writing `zkir/` or `keys/`
-artifacts. The success and error response objects both include the same
-direct-ZKIR keys, including `directZkirBoundary`, so editor clients can
-preserve a stable schema while reporting parse or target errors. The
-direct plan, boundary, draft, wire program, encoder input, raw preview,
-raw-preview maps/programs, raw encoder, raw-text candidate text/maps,
-raw-artifact files/maps, and comparison returned by the LSP are the same
-JSON shapes as
+proof plan JSON, direct plan, proof-boundary JSON, draft instruction
+JSON, wire-program JSON, encoder-input JSON, raw-preview JSON,
+in-memory raw-preview map sidecars as path/content pairs plus in-memory
+raw-preview program sidecars as path/content pairs, raw-encoder JSON and
+sidecars, raw-text-candidate JSON and text/map sidecars, direct
+raw-artifact JSON and artifact/map sidecars, direct-ZKIR comparison
+JSON, and diagnostics without invoking Compact and without writing
+`zkir/` or `keys/` artifacts. The success and error response objects
+both include the same direct-ZKIR keys, including `proofPlan` and
+`directZkirBoundary`, so editor clients can preserve a stable schema
+while reporting parse or target errors. The proof plan returned by the
+LSP carries the same `localProofInputs` / `localProofOutputs` templates
+as the filesystem manifest. The direct plan, boundary, draft, wire
+program, encoder input, raw preview, raw-preview maps/programs, raw
+encoder, raw-text candidate text/maps, raw-artifact files/maps, and
+comparison returned by the LSP are the same JSON shapes as
 `contract.direct-zkir-plan.json`, `contract.direct-zkir-boundary.json`,
 `contract.direct-zkir-draft.json`,
 `contract.direct-zkir-wire-program.json`,

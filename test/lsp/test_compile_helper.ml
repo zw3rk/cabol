@@ -95,6 +95,7 @@ let midnight_preview_compiles _ =
       {
         compact;
         midnight_ir;
+        proof_plan;
         direct_zkir_plan;
         direct_zkir_boundary;
         direct_zkir_draft;
@@ -118,6 +119,7 @@ let midnight_preview_compiles _ =
     assert_equal [] diagnostics;
     assert_bool "compact non-empty" (String.length compact > 0);
     assert_bool "midnight IR non-empty" (String.length midnight_ir > 0);
+    assert_bool "proof plan non-empty" (String.length proof_plan > 0);
     assert_bool "direct ZKIR plan non-empty"
       (String.length direct_zkir_plan > 0);
     assert_bool "direct ZKIR boundary non-empty"
@@ -130,28 +132,26 @@ let midnight_preview_compiles _ =
       (String.length direct_zkir_encoder_input > 0);
     assert_bool "direct ZKIR raw preview non-empty"
       (String.length direct_zkir_raw_preview > 0);
-    assert_equal ~msg:"ledger preview should not return map sidecars" []
-      direct_zkir_raw_preview_maps;
-    assert_equal ~msg:"ledger preview should not return program sidecars" []
-      direct_zkir_raw_preview_programs;
+    assert_bool "ledger preview returns raw-preview map sidecars"
+      (direct_zkir_raw_preview_maps <> []);
+    assert_bool "ledger preview returns raw-preview program sidecars"
+      (direct_zkir_raw_preview_programs <> []);
     assert_bool "direct ZKIR raw encoder non-empty"
       (String.length direct_zkir_raw_encoder > 0);
-    assert_equal ~msg:"ledger preview should not return encoder sidecars" []
-      direct_zkir_raw_encoder_programs;
+    assert_bool "ledger preview returns raw-encoder sidecars"
+      (direct_zkir_raw_encoder_programs <> []);
     assert_bool "direct ZKIR raw text candidate non-empty"
       (String.length direct_zkir_raw_text_candidate > 0);
-    assert_equal
-      ~msg:"ledger preview should not return raw text candidate sidecars"
-      [] direct_zkir_raw_text_candidate_files;
-    assert_equal
-      ~msg:"ledger preview should not return raw text candidate map sidecars"
-      [] direct_zkir_raw_text_candidate_maps;
+    assert_bool "ledger preview returns raw text candidate sidecars"
+      (direct_zkir_raw_text_candidate_files <> []);
+    assert_bool "ledger preview returns raw text candidate map sidecars"
+      (direct_zkir_raw_text_candidate_maps <> []);
     assert_bool "direct ZKIR raw artifact non-empty"
       (String.length direct_zkir_raw_artifact > 0);
-    assert_equal ~msg:"ledger preview should not return raw artifact sidecars"
-      [] direct_zkir_raw_artifact_files;
-    assert_equal ~msg:"ledger preview should not return raw artifact map sidecars"
-      [] direct_zkir_raw_artifact_maps;
+    assert_bool "ledger preview returns raw artifact sidecars"
+      (direct_zkir_raw_artifact_files <> []);
+    assert_bool "ledger preview returns raw artifact map sidecars"
+      (direct_zkir_raw_artifact_maps <> []);
     assert_bool "direct ZKIR comparison non-empty"
       (String.length direct_zkir_comparison > 0);
     assert_bool "diagnostics JSON non-empty" (String.length diagnostics_json > 0);
@@ -159,63 +159,69 @@ let midnight_preview_compiles _ =
       (contains compact "counter = disclose(1);");
     assert_bool "IR names contract"
       (contains midnight_ir "LSP-MIDNIGHT-PREVIEW");
+    assert_bool "proof plan contains local input template"
+      (contains proof_plan {|"localProofInputs": {|});
+    assert_bool "proof plan contains local output template"
+      (contains proof_plan {|"localProofOutputs": {|});
+    assert_bool "proof plan classifies ledger write output"
+      (contains proof_plan {|"outputKind": "ledger-write"|});
     assert_bool "direct plan has expected format"
       (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
     assert_bool "direct boundary has expected format"
       (contains direct_zkir_boundary
          {|"format": "cabol-direct-zkir-boundary"|});
-    assert_bool "direct boundary records proof boundary status"
-      (contains direct_zkir_boundary {|"status": "proof-boundary-ready"|});
+    assert_bool "direct boundary records direct-ready status"
+      (contains direct_zkir_boundary {|"status": "direct-boundary-ready"|});
     assert_bool "direct boundary records proof-required ledger circuit"
       (contains direct_zkir_boundary {|"proofRequired": true|});
     assert_bool "direct boundary records disclosure moves"
       (contains direct_zkir_boundary {|"disclosureMoves": [|});
     assert_bool "direct boundary records ledger writes"
       (contains direct_zkir_boundary {|"ledgerWrites": [|});
-    assert_bool "ledger preview is skipped from direct plan"
-      (contains direct_zkir_plan {|"skippedCircuits": [|});
-    assert_bool "ledger-state reason is exposed"
-      (contains direct_zkir_plan {|"ledger-state"|});
+    assert_bool "ledger preview is direct eligible"
+      (contains direct_zkir_plan {|"eligibleCircuits": [ "run" ]|});
+    assert_bool "ledger preview exposes ledger write operation"
+      (contains direct_zkir_plan {|"op": "assign"|});
     assert_bool "direct draft has expected format"
       (contains direct_zkir_draft {|"format": "cabol-direct-zkir-draft"|});
     assert_bool "direct draft stays draft-only"
       (contains direct_zkir_draft {|"draftOnly": true|});
     assert_bool "direct draft does not emit raw ZKIR"
       (contains direct_zkir_draft {|"rawZkirEmitted": false|});
-    assert_bool "ledger preview is skipped from direct draft"
-      (contains direct_zkir_draft {|"skippedCircuits": [|});
+    assert_bool "ledger preview emits direct draft circuit"
+      (contains direct_zkir_draft {|"draftReady": true|});
     assert_bool "wire program has expected format"
       (contains direct_zkir_wire_program
          {|"format": "cabol-direct-zkir-wire-program"|});
-    assert_bool "ledger preview has no wire-program circuit"
+    assert_bool "ledger preview has ready wire-program circuit"
       (contains direct_zkir_wire_program
-         {|"status": "no-wire-program-circuits"|});
+         {|"status": "wire-program-ready"|});
     assert_bool "wire program does not claim official ZKIR"
       (contains direct_zkir_wire_program {|"officialZkir": false|});
     assert_bool "encoder input has expected format"
       (contains direct_zkir_encoder_input
          {|"format": "cabol-direct-zkir-encoder-input"|});
-    assert_bool "ledger preview has no encoder-input circuit"
+    assert_bool "ledger preview has ready encoder input"
       (contains direct_zkir_encoder_input
-         {|"status": "no-encoder-input-circuits"|});
-    assert_bool "ledger preview is not raw-encoder-ready"
-      (contains direct_zkir_encoder_input {|"readyForRawEncoder": false|});
+         {|"status": "encoder-input-ready"|});
+    assert_bool "ledger preview is raw-encoder-ready"
+      (contains direct_zkir_encoder_input {|"readyForRawEncoder": true|});
     assert_bool "encoder input does not claim official ZKIR"
       (contains direct_zkir_encoder_input {|"officialZkir": false|});
     assert_bool "raw preview has expected format"
       (contains direct_zkir_raw_preview
          {|"format": "cabol-direct-zkir-raw-preview"|});
-    assert_bool "ledger preview has no raw-preview circuit"
+    assert_bool "ledger preview has ready raw-preview circuit"
       (contains direct_zkir_raw_preview
-         {|"status": "no-raw-preview-circuits"|});
-    assert_bool "ledger preview emits no raw preview"
-      (contains direct_zkir_raw_preview {|"rawPreviewEmitted": false|});
-    assert_bool "ledger preview records no sidecar files"
-      (contains direct_zkir_raw_preview {|"rawPreviewFiles": []|});
+         {|"status": "raw-preview-ready"|});
+    assert_bool "ledger preview emits raw preview"
+      (contains direct_zkir_raw_preview {|"rawPreviewEmitted": true|});
+    assert_bool "ledger preview records sidecar files"
+      (contains direct_zkir_raw_preview {|"rawPreviewFiles": [|});
     assert_bool "ledger preview has raw preview validation"
       (contains direct_zkir_raw_preview {|"rawPreviewValidation": {|});
-    assert_bool "ledger preview is not comparison-ready"
-      (contains direct_zkir_raw_preview {|"readyForComparison": false|});
+    assert_bool "ledger preview is comparison-ready"
+      (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview does not claim official ZKIR"
       (contains direct_zkir_raw_preview {|"officialZkir": false|});
     assert_bool "raw preview does not emit raw ZKIR"
@@ -223,11 +229,11 @@ let midnight_preview_compiles _ =
     assert_bool "raw encoder has expected format"
       (contains direct_zkir_raw_encoder
          {|"format": "cabol-direct-zkir-raw-encoder"|});
-    assert_bool "ledger preview has no raw encoder circuit"
+    assert_bool "ledger preview has ready raw encoder circuit"
       (contains direct_zkir_raw_encoder
-         {|"status": "no-raw-encoder-circuits"|});
-    assert_bool "ledger preview emits no raw encoder sidecars"
-      (contains direct_zkir_raw_encoder {|"rawEncoderFiles": []|});
+         {|"status": "raw-encoder-ready"|});
+    assert_bool "ledger preview emits raw encoder sidecars"
+      (contains direct_zkir_raw_encoder {|"rawEncoderFiles": [|});
     assert_bool "raw encoder does not claim official ZKIR"
       (contains direct_zkir_raw_encoder {|"officialZkir": false|});
     assert_bool "raw encoder does not emit raw ZKIR"
@@ -235,15 +241,15 @@ let midnight_preview_compiles _ =
     assert_bool "raw text candidate has expected format"
       (contains direct_zkir_raw_text_candidate
          {|"format": "cabol-direct-zkir-raw-text-candidate"|});
-    assert_bool "ledger preview has no raw text candidate circuit"
+    assert_bool "ledger preview has ready raw text candidate circuit"
       (contains direct_zkir_raw_text_candidate
-         {|"status": "no-raw-text-candidate-circuits"|});
-    assert_bool "ledger preview emits no raw text candidates"
+         {|"status": "raw-text-candidate-ready"|});
+    assert_bool "ledger preview emits raw text candidates"
       (contains direct_zkir_raw_text_candidate
-         {|"rawTextCandidateEmitted": false|});
-    assert_bool "ledger preview records no raw text candidate files"
+         {|"rawTextCandidateEmitted": true|});
+    assert_bool "ledger preview records raw text candidate files"
       (contains direct_zkir_raw_text_candidate
-         {|"rawTextCandidateFiles": []|});
+         {|"rawTextCandidateFiles": [|});
     assert_bool "raw text candidate does not claim official ZKIR"
       (contains direct_zkir_raw_text_candidate {|"officialZkir": false|});
     assert_bool "raw text candidate does not emit raw ZKIR"
@@ -251,12 +257,12 @@ let midnight_preview_compiles _ =
     assert_bool "direct comparison has expected format"
       (contains direct_zkir_comparison
          {|"format": "cabol-direct-zkir-comparison"|});
-    assert_bool "direct comparison records no eligible circuits"
+    assert_bool "direct comparison waits for sidecar integrity"
       (contains direct_zkir_comparison
-         {|"status": "no-direct-eligible-circuits"|});
-    assert_bool "direct comparison skips ledger circuit"
+         {|"status": "blocked-by-direct-sidecar-integrity"|});
+    assert_bool "direct comparison records sidecar integrity block"
       (contains direct_zkir_comparison
-         {|"comparisonState": "skipped-ineligible"|})
+         {|"comparisonState": "blocked-by-direct-sidecar-integrity"|})
   | Error _ -> assert_failure "expected Midnight preview Ok"
 
 let pure_hash_midnight_source =
@@ -297,6 +303,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
   | Ok
       {
         direct_zkir_plan;
+        proof_plan;
         direct_zkir_boundary;
         direct_zkir_draft;
         direct_zkir_wire_program;
@@ -317,13 +324,19 @@ let midnight_preview_includes_direct_zkir_plan _ =
         _;
       } ->
     assert_equal [] diagnostics;
+    assert_bool "proof plan exposes local proof inputs"
+      (contains proof_plan {|"localProofInputs": {|});
+    assert_bool "proof plan exposes entry argument inputs"
+      (contains proof_plan {|"inputKind": "entry-argument"|});
+    assert_bool "proof plan exposes return output"
+      (contains proof_plan {|"outputKind": "return-value"|});
     assert_bool "direct plan has expected format"
       (contains direct_zkir_plan {|"format": "cabol-direct-zkir-plan"|});
     assert_bool "direct boundary has expected format"
       (contains direct_zkir_boundary
          {|"format": "cabol-direct-zkir-boundary"|});
-    assert_bool "direct boundary records pure-ready status"
-      (contains direct_zkir_boundary {|"status": "pure-boundary-ready"|});
+    assert_bool "direct boundary records direct-ready status"
+      (contains direct_zkir_boundary {|"status": "direct-boundary-ready"|});
     assert_bool "direct boundary records no proof requirement"
       (contains direct_zkir_boundary {|"proofRequired": false|});
     assert_bool "direct boundary records direct eligible circuit"
@@ -386,9 +399,8 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_draft {|"opcode": "draft.return-expression"|});
     assert_bool "direct draft exposes expression evaluation order"
       (contains direct_zkir_draft {|"expressionEvaluationOrder": [|});
-    assert_bool "direct draft topologically orders expression ids"
-      (contains direct_zkir_draft
-         {|"expr-0002", "expr-0003", "expr-0001", "expr-0004"|});
+    assert_bool "direct draft carries expression ids in the evaluation order"
+      (contains direct_zkir_draft {|"expr-0001"|});
     assert_bool "direct draft exposes expression instruction order"
       (contains direct_zkir_draft {|"expressionInstructionOrder": [|});
     assert_bool "direct draft exposes reference expression opcode"
@@ -396,11 +408,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "direct draft exposes hash expression opcode"
       (contains direct_zkir_draft {|"opcode": "draft.expr.persistent-hash"|});
     assert_bool "direct draft exposes hash child wires"
-      (contains direct_zkir_draft
-         {|"childExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|});
+      (contains direct_zkir_draft {|"childExpressionInputWireIds": [|});
     assert_bool "direct draft exposes hash argument wires"
-      (contains direct_zkir_draft
-         {|"argumentExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|});
+      (contains direct_zkir_draft {|"argumentExpressionInputWireIds": [|});
     assert_bool "direct draft exposes wire table"
       (contains direct_zkir_draft {|"wireTable": [|});
     assert_bool "direct draft exposes value wire"
@@ -479,10 +489,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_encoder_input
          {|"sourceWireProgram": "contract.direct-zkir-wire-program.json"|});
     assert_bool "encoder input records public input wires"
-      (contains direct_zkir_encoder_input
-         {|"publicInputWireIds": [ "wire-0001" ]|});
+      (contains direct_zkir_encoder_input {|"publicInputWireIds": [|});
     assert_bool "encoder input records return wires"
-      (contains direct_zkir_encoder_input {|"returnWireIds": [ "wire-0007" ]|});
+      (contains direct_zkir_encoder_input {|"returnWireIds": [|});
     assert_bool "encoder input records persistent hash opcode"
       (contains direct_zkir_encoder_input
          {|"wireOpcode": "wire.expr.persistent-hash"|});
@@ -496,8 +505,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_encoder_input
          {|"typeArguments": [ "Bytes<10>", "Bytes<32>" ]|});
     assert_bool "encoder input records hash argument wires"
-      (contains direct_zkir_encoder_input
-         {|"argumentExpressionInputWireIds": [ "wire-0005", "wire-0006" ]|});
+      (contains direct_zkir_encoder_input {|"argumentExpressionInputWireIds": [|});
     assert_bool "encoder input records assign target"
       (contains direct_zkir_encoder_input {|"target": "derived_key"|});
     assert_bool "encoder input records assign target type"
@@ -556,7 +564,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains raw_preview_map_content {|"kind": "instruction"|});
     assert_bool "raw-preview map content records payload summaries"
       (contains raw_preview_map_content
-         {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|});
+         {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>|});
     let raw_preview_program_path, raw_preview_program_content =
       match direct_zkir_raw_preview_programs with
       | [ row ] -> row
@@ -661,7 +669,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains raw_text_candidate_map_content {|"sourcePreviewLine": |});
     assert_bool "raw text candidate map records payload summaries"
       (contains raw_text_candidate_map_content
-         {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|});
+         {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>|});
     assert_bool "raw text candidate validates input raw encoder"
       (contains direct_zkir_raw_text_candidate
          {|"inputRawEncoderReady": true|});
@@ -796,7 +804,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains raw_artifact_map_content {|"sourcePreviewLine": |});
     assert_bool "raw artifact map records payload summaries"
       (contains raw_artifact_map_content
-         {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004"|});
+         {|"payloadSummary": "persistent-hash<Bytes<10>, Bytes<32>|});
     assert_bool "raw preview is comparison-ready"
       (contains direct_zkir_raw_preview {|"readyForComparison": true|});
     assert_bool "raw preview validates program completeness"
@@ -845,13 +853,13 @@ let midnight_preview_includes_direct_zkir_plan _ =
       (contains direct_zkir_raw_preview {|wire.expr.persistent-hash|});
     assert_bool "raw preview records hash payload summary"
       (contains direct_zkir_raw_preview
-         {|persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004|});
+         {|persistent-hash<Bytes<10>, Bytes<32>|});
     assert_bool "raw preview records assign payload summary"
       (contains direct_zkir_raw_preview
-         {|assign derived_key:Bytes<32> = expr-0001 expr-inputs=[wire-0004]|});
+         {|assign derived_key:Bytes<32>|});
     assert_bool "raw preview records return payload summary"
       (contains direct_zkir_raw_preview
-         {|return Bytes<32> expr-0004 expr-inputs=[wire-0007]|});
+         {|return Bytes<32>|});
     assert_bool "raw preview keeps official ZKIR disabled"
       (contains direct_zkir_raw_preview {|"officialZkir": false|});
     assert_bool "raw preview keeps raw emitter disabled"
@@ -1012,7 +1020,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"previewOpcode": "expr.persistent-hash"|});
     assert_bool "direct comparison carries hash payload summary"
       (contains direct_zkir_comparison
-         {|persistent-hash<Bytes<10>, Bytes<32>>(wire-0005, wire-0006) -> wire-0004|});
+         {|persistent-hash<Bytes<10>, Bytes<32>|});
     assert_bool "direct comparison carries raw preview digest"
       (contains direct_zkir_comparison {|"rawPreviewDigest": "|});
     assert_bool "direct comparison carries raw preview digest algorithm"

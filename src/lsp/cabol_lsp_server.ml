@@ -1070,6 +1070,7 @@ class cabol_lsp_server =
                 {
                   compact;
                   midnight_ir;
+                  proof_plan;
                   direct_zkir_plan;
                   direct_zkir_boundary;
                   direct_zkir_draft;
@@ -1093,6 +1094,7 @@ class cabol_lsp_server =
               `Assoc [
                 "compact", `String compact;
                 "midnightIr", `String midnight_ir;
+                "proofPlan", `String proof_plan;
                 "directZkirPlan", `String direct_zkir_plan;
                 "directZkirBoundary", `String direct_zkir_boundary;
                 "directZkirDraft", `String direct_zkir_draft;
@@ -1179,6 +1181,7 @@ class cabol_lsp_server =
               `Assoc [
                 "compact", `String "";
                 "midnightIr", `String "";
+                "proofPlan", `String "";
                 "directZkirPlan", `String "";
                 "directZkirBoundary", `String "";
                 "directZkirDraft", `String "";

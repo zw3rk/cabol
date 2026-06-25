@@ -1118,16 +1118,19 @@ available as a projection of the same checks.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,
-the direct-ZKIR plan JSON, proof-boundary JSON, draft instruction JSON,
-wire-program JSON, encoder-input JSON, raw-preview JSON, in-memory
-raw-preview map/program sidecars, raw-encoder JSON and sidecars,
-raw-text-candidate JSON and text/map sidecars, direct raw-artifact JSON
-and artifact/map sidecars, the direct-ZKIR comparison JSON, and Midnight
-diagnostics without invoking Compact or writing ZKIR/key artifacts. The
-success and error response objects both include the same direct-ZKIR
-keys, including `directZkirBoundary`, so editor clients can keep a
-stable preview schema while surfacing parse or target errors. Code
-lenses choose the preview command from `COMPILER-TARGET`.
+proof-plan JSON, the direct-ZKIR plan JSON, proof-boundary JSON, draft
+instruction JSON, wire-program JSON, encoder-input JSON, raw-preview
+JSON, in-memory raw-preview map/program sidecars, raw-encoder JSON and
+sidecars, raw-text-candidate JSON and text/map sidecars, direct
+raw-artifact JSON and artifact/map sidecars, the direct-ZKIR comparison
+JSON, and Midnight diagnostics without invoking Compact or writing
+ZKIR/key artifacts. The proof-plan preview contains the same
+`localProofInputs` / `localProofOutputs` templates as the filesystem
+manifest. The success and error response objects both include the same
+direct-ZKIR keys, including `proofPlan` and `directZkirBoundary`, so
+editor clients can keep a stable preview schema while surfacing parse or
+target errors. Code lenses choose the preview command from
+`COMPILER-TARGET`.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer
