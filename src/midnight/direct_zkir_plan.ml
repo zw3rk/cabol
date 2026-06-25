@@ -887,13 +887,18 @@ let map_lookup_result_type ir receiver =
       compact_type_of_map_type map_decl.value_type
   | _ -> "Field"
 
-let map_lookup_unsupported_reasons ir receiver key_type =
+let map_lookup_key_type ir receiver =
   match find_decl_by_compact ir receiver with
   | Some { map_of = Some map_decl; _ } ->
-      let expected_key_type = compact_type_of_map_type map_decl.key_type in
+      Some (compact_type_of_map_type map_decl.key_type)
+  | _ -> None
+
+let map_lookup_unsupported_reasons ir receiver key_type =
+  match map_lookup_key_type ir receiver with
+  | Some expected_key_type ->
       if String.equal expected_key_type key_type then []
       else [ "unsupported-map-lookup-key-type" ]
-  | _ -> [ "unsupported-map-lookup-receiver" ]
+  | None -> [ "unsupported-map-lookup-receiver" ]
 
 let vector_element_type compact_type =
   let prefix = "Vector<" in
@@ -1701,15 +1706,41 @@ and add_expression_internal_type_hints ir hints expr =
                   add_expression_internal_type_hints ir hints
                     (compact_expr else_branch)
               | None -> (
-                  match parse_bytes_concat expr.compact with
-                  | Some components ->
-                      List.iter
-                        (fun component ->
-                          add_expression_internal_type_hints ir hints
-                            (compact_expr component))
-                        components
-                  | None -> ())))
+                  match parse_includes_call expr.compact with
+                  | Some (receiver, needle) ->
+                      add_includes_call_type_hints ir hints receiver needle
+                  | None -> (
+                      match parse_map_lookup expr.compact with
+                      | Some (receiver, key) ->
+                          add_map_lookup_type_hints ir hints receiver key
+                      | None -> (
+                          match parse_bytes_concat expr.compact with
+                          | Some components ->
+                              List.iter
+                                (fun component ->
+                                  add_expression_internal_type_hints ir hints
+                                    (compact_expr component))
+                                components
+                          | None -> ())))))
       )
+
+and add_includes_call_type_hints ir hints receiver needle =
+  let receiver_expr = compact_expr receiver in
+  let needle_expr = compact_expr needle in
+  add_expression_internal_type_hints ir hints receiver_expr;
+  add_expression_internal_type_hints ir hints needle_expr;
+  match expression_type_from_hints ir hints receiver_expr |> vector_element_type with
+  | Some element_type -> add_type_hints_for_target_type ir hints needle_expr element_type
+  | None -> ()
+
+and add_map_lookup_type_hints ir hints receiver key =
+  let receiver_expr = compact_expr receiver in
+  let key_expr = compact_expr key in
+  add_expression_internal_type_hints ir hints receiver_expr;
+  add_expression_internal_type_hints ir hints key_expr;
+  match map_lookup_key_type ir receiver with
+  | Some key_type -> add_type_hints_for_target_type ir hints key_expr key_type
+  | None -> ()
 
 and add_binary_equality_type_hints ir hints left right =
   let left_expr = compact_expr left in

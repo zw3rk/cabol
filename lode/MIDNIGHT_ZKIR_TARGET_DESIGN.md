@@ -1607,6 +1607,12 @@ receiver is a declared `MAP-OF` value and the key expression type matches
 the map's declared key type. Malformed lookups remain structured
 `map-lookup` nodes but block direct emission with
 `unsupported-map-lookup-receiver` or `unsupported-map-lookup-key-type`.
+The declared key type is a target-typing context for the key expression.
+For example, a `MAP-OF BYTESTRING TO INTEGER` lookup can type
+`Bytes[...data_constr_field_bytes(raw, 0), ...pad(1, "!")]` as
+`Bytes<32>` by inferring the Data byte-field component as `Bytes<31>`.
+If the receiver is not a declared map, or the key expression cannot prove
+the declared key type after recursive hints, the lookup remains blocked.
 Collection helper expressions are also type-gated before direct handoff.
 `.length` is direct-ready only for fixed `Bytes<N>` values or
 `Vector<T>` values. `.includes(value)` is direct-ready only for
@@ -1614,6 +1620,11 @@ Collection helper expressions are also type-gated before direct handoff.
 are direct-ready only for `Vector<T>[index]` or fixed
 `Bytes<N>[index]` receivers with a `Uint<64>` index; `Vector<T>` reads
 return `T`, while fixed byte reads are represented as `Bytes<1>`.
+For `.includes(value)`, the receiver's `Vector<T>` element type is a
+target-typing context for the needle. This keeps narrowed Data byte-field
+needles, such as
+`allowed_fragments.includes(data_constr_field_bytes(raw, 0))`, direct
+ready when the receiver is `Vector<Bytes<N>>`.
 Source-level `LINKAGE SECTION` elementary `OCCURS N TIMES` fields lower
 as public `Vector<T>` values for Midnight entry points; this is distinct
 from `WORKING-STORAGE OCCURS`, which remains a materialized local table
@@ -1693,7 +1704,8 @@ single-unknown-component `Bytes[...]` rule, fixed-width conditional
 branches, and `persistentHash<Bytes<N>>(...)` /
 `persistentHash<[Bytes<N>, ...]>(...)` argument positions, plus
 fixed-width byte equality/inequality operands, including those nested
-under supported boolean and unary guard operators
+under supported boolean and unary guard operators, vector
+`.includes(...)` needles, and declared map lookup keys
 above.
 Generic Compact-style calls that are not one of CABOL's explicitly
 supported intrinsic families are now preserved as `function-call` nodes

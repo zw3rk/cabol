@@ -4979,6 +4979,194 @@ let test_midnight_direct_plan_infers_nested_guard_data_constr_byte_width _ =
   assert_contains "nested guard data-constr raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact
 
+let test_midnight_direct_plan_infers_includes_data_constr_byte_width _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let decl storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
+  let allowed_decl =
+    decl M.Linkage "ALLOWED-FRAGMENTS" "allowed_fragments"
+      "Vector<Bytes<2>>"
+  in
+  let expr compact = { M.source = compact; compact } in
+  let condition =
+    expr {|allowed_fragments.includes(data_constr_field_bytes(raw_datum, 0))|}
+  in
+  let ir =
+    { M.contract_name = "DIRECT-DATA-CONSTR-INCLUDES-PLAN";
+      compact_name = "direct_data_constr_includes_plan";
+      synthetic_values = [];
+      declarations = [ raw_decl; allowed_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "CHECK-DATA";
+            compact_name = "check_data";
+            public_args = [ raw_decl; allowed_decl ];
+            return_type = "Uint<64>";
+            body =
+              [
+                M.If
+                  { condition;
+                    then_body =
+                      [
+                        M.Return
+                          { value = expr "1"; value_type = "Uint<64>"; loc };
+                      ];
+                    else_body =
+                      [
+                        M.Return
+                          { value = expr "0"; value_type = "Uint<64>"; loc };
+                      ];
+                    loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "data-constr includes plan records eligible circuit"
+    {|"eligibleCircuits": [ "check_data" ]|} direct_plan;
+  assert_contains "data-constr includes plan records ready circuit"
+    {|"emitterReadyCircuits": [ "check_data" ]|} direct_plan;
+  assert_contains "data-constr includes plan records includes node"
+    {|"kind": "includes-call"|} direct_plan;
+  assert_contains "data-constr includes plan records receiver type"
+    {|"receiverType": "Vector<Bytes<2>>"|} direct_plan;
+  assert_contains "data-constr includes plan records needle type"
+    {|"needleType": "Bytes<2>"|} direct_plan;
+  assert_contains "data-constr includes plan records data helper node"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "data-constr includes plan infers helper width"
+    {|"resultType": "Bytes<2>"|} direct_plan;
+  assert_not_contains "data-constr includes plan has no needle blocker"
+    "unsupported-includes-needle-type" direct_plan;
+  assert_not_contains "data-constr includes plan has no receiver blocker"
+    "unsupported-includes-receiver-type" direct_plan;
+  assert_not_contains "data-constr includes plan has no if blocker"
+    "unsupported-if-condition-type" direct_plan;
+  assert_not_contains "data-constr includes plan has no fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "data-constr includes raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "data-constr includes raw artifact keeps data opcode"
+    "encode.expr.data-constr-call" direct_raw_artifact;
+  assert_contains "data-constr includes raw artifact keeps includes opcode"
+    "encode.expr.includes-call" direct_raw_artifact
+
+let test_midnight_direct_plan_infers_map_lookup_key_data_constr_byte_width
+    _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type compact_type =
+    { M.picture = None; usage = None; compact_type }
+  in
+  let map_decl : Cabol_common.Ast.map_decl =
+    { key_type = Cabol_common.Ast.MapBytestring;
+      value_type = Cabol_common.Ast.MapInteger }
+  in
+  let decl ?map_of storage source_name compact_name compact_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type = value_type compact_type;
+      map_of;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let balances_decl =
+    decl ~map_of:map_decl M.Linkage "BALANCES" "balances"
+      "Map<Bytes<32>, Uint<64>>"
+  in
+  let raw_decl = decl M.Linkage "RAW-DATUM" "raw_datum" "Field" in
+  let balance_decl = decl M.Working "BALANCE" "balance" "Uint<64>" in
+  let expr compact = { M.source = compact; compact } in
+  let lookup_expr =
+    expr
+      {|balances.lookup(Bytes[...data_constr_field_bytes(raw_datum, 0), ...pad(1, "!")])|}
+  in
+  let ir =
+    { M.contract_name = "DIRECT-DATA-CONSTR-MAP-LOOKUP-PLAN";
+      compact_name = "direct_data_constr_map_lookup_plan";
+      synthetic_values = [];
+      declarations = [ balances_decl; raw_decl; balance_decl ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "LOOKUP-DATA";
+            compact_name = "lookup_data";
+            public_args = [ balances_decl; raw_decl ];
+            return_type = "Uint<64>";
+            body =
+              [
+                M.Assign
+                  { target = expr "balance";
+                    source = lookup_expr;
+                    disclosure = false;
+                    loc };
+                M.Return { value = expr "balance"; value_type = "Uint<64>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "data-constr map lookup plan records eligible circuit"
+    {|"eligibleCircuits": [ "lookup_data" ]|} direct_plan;
+  assert_contains "data-constr map lookup plan records ready circuit"
+    {|"emitterReadyCircuits": [ "lookup_data" ]|} direct_plan;
+  assert_contains "data-constr map lookup plan records lookup node"
+    {|"kind": "map-lookup"|} direct_plan;
+  assert_contains "data-constr map lookup plan records map type"
+    {|"mapType": "Map<Bytes<32>, Uint<64>>"|} direct_plan;
+  assert_contains "data-constr map lookup plan records key type"
+    {|"keyType": "Bytes<32>"|} direct_plan;
+  assert_contains "data-constr map lookup plan records concat key"
+    {|"kind": "bytes-concat"|} direct_plan;
+  assert_contains "data-constr map lookup plan records concat widths"
+    {|"componentTypes": [ "Bytes<31>", "Bytes<1>" ]|} direct_plan;
+  assert_contains "data-constr map lookup plan records data helper node"
+    {|"functionName": "data_constr_field_bytes"|} direct_plan;
+  assert_contains "data-constr map lookup plan infers helper width"
+    {|"resultType": "Bytes<31>"|} direct_plan;
+  assert_not_contains "data-constr map lookup plan has no key blocker"
+    "unsupported-map-lookup-key-type" direct_plan;
+  assert_not_contains "data-constr map lookup plan has no concat blocker"
+    "unsupported-bytes-concat-component-type" direct_plan;
+  assert_not_contains "data-constr map lookup plan has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  assert_not_contains "data-constr map lookup plan has no fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "data-constr map lookup raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "data-constr map lookup raw artifact keeps data opcode"
+    "encode.expr.data-constr-call" direct_raw_artifact;
+  assert_contains "data-constr map lookup raw artifact keeps concat opcode"
+    "encode.expr.bytes-concat" direct_raw_artifact;
+  assert_contains "data-constr map lookup raw artifact keeps lookup opcode"
+    "encode.expr.map-lookup" direct_raw_artifact
+
 let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -23140,6 +23328,10 @@ let suite =
          >:: test_midnight_direct_plan_infers_equality_data_constr_byte_width;
          "direct zkir plan infers nested guard data-constr byte width"
          >:: test_midnight_direct_plan_infers_nested_guard_data_constr_byte_width;
+         "direct zkir plan infers includes data-constr byte width"
+         >:: test_midnight_direct_plan_infers_includes_data_constr_byte_width;
+         "direct zkir plan infers map lookup data-constr key byte width"
+         >:: test_midnight_direct_plan_infers_map_lookup_key_data_constr_byte_width;
          "direct zkir plan blocks malformed data-constr calls"
          >:: test_midnight_direct_plan_blocks_malformed_data_constr_calls;
          "direct zkir plan structures map lookup expression"

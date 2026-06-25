@@ -52,7 +52,8 @@
 > conditional branches plus `persistentHash<Bytes<N>>(...)` and
 > multi-argument `persistentHash<[Bytes<N>, ...]>(...)` positions and
 > fixed-width byte equality/inequality operands, including those nested
-> inside boolean, unary-not, or conditional guard expressions,
+> inside boolean, unary-not, or conditional guard expressions, as well
+> as vector `.includes(...)` needles and declared map lookup keys,
 > and direct unsigned literal readiness now blocks negative `Uint<64>`
 > rows with `unsupported-uint-literal-value` instead of treating them as
 > raw-emitter-ready;
@@ -1354,6 +1355,11 @@ Map lookups are direct-ready only when the receiver is a declared
 `MAP-OF` value and the key type matches the declared map key type;
 otherwise they stay structured but block with
 `unsupported-map-lookup-receiver` or `unsupported-map-lookup-key-type`.
+The declared key type is also a target-typing context for nested byte
+expressions, so a `MAP-OF BYTESTRING` lookup key can preserve a
+fixed-width `Bytes<32>` concat around `data_constr_field_bytes(...)`
+rather than defaulting the helper to `Bytes<32>` before the concat width
+is known.
 Collection helper expressions are direct-ready only for their typed
 collection domains: `.length` accepts fixed `Bytes<N>` and `Vector<T>`,
 `.includes(value)` accepts `Vector<T>` with a matching `T` value, and
@@ -1364,6 +1370,11 @@ block with `unsupported-length-receiver-type`,
 `unsupported-includes-needle-type`,
 `unsupported-index-access-receiver-type`, or
 `unsupported-index-access-index-type`.
+For `.includes(value)`, the receiver's `Vector<T>` element type is a
+target-typing context for the needle. That lets vector membership guards
+use narrowed byte-field extractions such as
+`allowed_fragments.includes(data_constr_field_bytes(raw, 0))` when
+`allowed_fragments` is `Vector<Bytes<N>>`.
 Operator expressions are direct-ready only for their typed operand
 domains: unary `!` requires `Boolean`, conditionals require a `Boolean`
 condition and matching branch types, boolean binary operators require
