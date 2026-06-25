@@ -14,6 +14,10 @@
 > `LINKAGE OCCURS` vector length, membership, and indexed reads;
 > target/property/architecture docs now pin canonical hash, disclosure,
 > byte-vector/scalar, size-error spellings, and failure-phase reporting;
+> mixed byte/scalar ZK storage sugar such as `OCTET-VECTOR LENGTH N
+> USAGE IS ZK-FIELD-ELEMENT` now parses and is rejected by the Midnight
+> type diagnostics instead of falling out as an unclassified parse
+> failure;
 > Compact toolchain success now requires generated ZKIR/key files and
 > records generated artifact file lists in the manifest; target/property
 > docs now also pin explicit `RETURNING` witness fetches and local

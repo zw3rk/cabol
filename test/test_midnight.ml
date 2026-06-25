@@ -12051,6 +12051,35 @@ END CONTRACT OCTET-VECTOR-BAD-PIC.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-TYPE-005" ir.diagnostics
 
+let test_midnight_rejects_mixed_zk_storage_sugar _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. MIXED-ZK-STORAGE-SUGAR.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BAD-BYTES OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.
+01 BAD-SCALAR ZK-FIELD-ELEMENT USAGE IS OCTET-VECTOR.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT MIXED-ZK-STORAGE-SUGAR.
+|}
+  in
+  let program =
+    parse_source ~filename:"mixed_zk_storage_sugar.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-004" ir.diagnostics;
+  assert_has_diagnostic "MIDNIGHT-TYPE-005" ir.diagnostics
+
 let test_midnight_persistent_hash_requires_bytes32_target _ =
   let source =
     {|
@@ -21654,6 +21683,8 @@ let suite =
          >:: test_midnight_field_usage_requires_field_pic;
          "octet vector usage requires byte pic"
          >:: test_midnight_octet_vector_usage_requires_byte_pic;
+         "mixed zk storage sugar is diagnostic"
+         >:: test_midnight_rejects_mixed_zk_storage_sugar;
          "persistent hash requires bytes32 target"
          >:: test_midnight_persistent_hash_requires_bytes32_target;
          "persistent hash requires arguments"
