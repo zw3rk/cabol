@@ -188,10 +188,13 @@ recursiveListWalker=False` with 46,700 UPLC bytes, 581 UPLC lines, and
 focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
 Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
-`BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
-47,039-byte / 587-line / 89-builtin nonrecursive profile; strict
-`Valid` is not yet established for the current smaller profile and the
-open blocker remains Blaster preparation scale.
+`BLASTER_LAKE_TIMEOUT_SECONDS=300` first timed out against the previous
+47,039-byte / 587-line / 89-builtin nonrecursive profile. After the
+Nix-built Blaster dependency closure was realized locally, a 2026-06-25
+rerun of `CabolBlaster.Prepared` against the current 46,700-byte /
+581-line / 87-builtin profile also timed out after 300 seconds. Strict
+`Valid` is not yet established for CTF-09 and the open blocker remains
+Blaster preparation scale.
 
 2026-06-20 — CTF-10 king-of-cardano extra-continuation defect now
 reaches strict Blaster `Valid` under the Nix-backed CTF driver. The

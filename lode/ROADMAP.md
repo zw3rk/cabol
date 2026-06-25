@@ -3048,11 +3048,14 @@ dependencies.
   gate builds both targets for CTF-09. A focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
   `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
-  47,039-byte / 587-line / 89-builtin nonrecursive profile. Strict
-  `Valid` is not yet established for the current smaller profile. Treat
+  47,039-byte / 587-line / 89-builtin nonrecursive profile. After the
+  Nix-built Blaster dependency closure was realized locally, a
+  2026-06-25 rerun of `CabolBlaster.Prepared` against the current
+  46,700-byte / 581-line / 87-builtin profile also timed out after
+  300 seconds. Strict `Valid` is not yet established for CTF-09. Treat
   the open item as proof-preparation scale for this validator shape,
-  not a missing mint/output source predicate or recursive runtime
-  lowering.
+  not a missing mint/output source predicate, cold dependency-cache
+  issue, or recursive runtime lowering.
   A 2026-06-20 CTF-10 king-of-cardano pass closed the
   extra-continuation proof path by declaring the bounded witness shape
   directly in the context: two outputs plus one output native-asset
