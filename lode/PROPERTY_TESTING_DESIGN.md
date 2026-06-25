@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-06-20
+> Last updated: 2026-06-25
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -76,6 +76,16 @@ invariants:
   local diagnostic, not truncated into a successful 64-byte value and not
   rewritten as `EXPECT REJECTS`.
 
+Property generation must mirror the compiler's `PIC` / `USAGE`
+canonicalization instead of choosing whatever representation is most
+compact for a counterexample. `OCTET-VECTOR LENGTH N` is byte-vector
+syntax and canonicalizes to `PIC X(N) USAGE IS OCTET-VECTOR`.
+`ZK-FIELD-ELEMENT` is scalar-field syntax and canonicalizes to
+`PIC 9(78) USAGE IS COMPUTATIONAL-X`. A shrinker that turns a generated
+byte-vector secret key into `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or
+combines `OCTET-VECTOR LENGTH N` with `USAGE IS ZK-FIELD-ELEMENT`, has
+changed the generated program and must be treated as a generator bug.
+
 `MIDNIGHT_ZKIR_TARGET_DESIGN.md` is the source of truth for Midnight
 syntax. Property generators consume that contract instead of inventing a
 property-only dialect:
@@ -89,6 +99,14 @@ property-only dialect:
 | field scalar | `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | combining scalar usage with `OCTET-VECTOR LENGTH N` |
 | disclosure write | `MOVE source TO ledger-target WITH DISCLOSURE` or alias `DISCLOSE source TO ledger-target` | `DISCLOSE ledger-target FROM source` |
 | overwide boundary value | positive profiles generate values that satisfy the boundary width | preserve the original overwide value and expect `EXPECT INPUT-ERROR ... PHASE "input-adapter"` or `PHASE "proof-setup"`; never model it as a successful truncated `MOVE` |
+
+This is the concrete rule for the bulletin-board example: when
+`PASSING-MESSAGE` is declared as `PIC X(64)`, a generated 100-character
+message is not a source-level COBOL move and not a contract rejection.
+It is the original scenario argument supplied to the entry-point adapter,
+so the expected result is a local input error before proof construction.
+The smallest valid shrink for that class is still overwide, such as 65
+characters, because a 64-character replay is a different property.
 
 The `FUNCTION PERSISTENT-HASH(...)` form in an `EXPECT` clause is not an
 alternate property syntax. It is the same COBOL intrinsic-function

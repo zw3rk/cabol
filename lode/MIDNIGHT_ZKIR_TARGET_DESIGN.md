@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-06-20
+> Last updated: 2026-06-25
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -35,6 +35,15 @@ declaration; scalar-field sugar expands to the numeric
 data movement from source to target. Fixed-width boundary violations are
 local ZK circuit generation failures, not successful truncated values.
 
+The compiler may be COBOL-authentic about `PIC`, but it must be strict
+about what each shorthand means. `PIC` plus `USAGE` is the canonical
+record; sugar only fills that record in when the expansion is
+lossless. `OCTET-VECTOR LENGTH 32` says "exactly 32 bytes" and expands
+to `PIC X(32) USAGE IS OCTET-VECTOR`. `ZK-FIELD-ELEMENT` says "backend
+scalar" and expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. Those
+forms are not aliases for each other, even when a backend later packs
+bytes into field limbs during lowering.
+
 Latest review resolution, stated as compiler decisions:
 
 - `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` is ordinary
@@ -58,6 +67,12 @@ Latest review resolution, stated as compiler decisions:
   entry argument, the adapter reports the original 100-byte value as
   invalid before proof construction. It is not truncated, not handled by
   `REJECT-TRANSACTION`, and not submitted as an on-chain verifier failure.
+- A fixed-width assignment that crosses a ZK boundary is checked before
+  the proof statement is built. For `PASSING-MESSAGE PIC X(64)`, a
+  100-character scenario argument fails as a local `MIDNIGHT-SIZE-001`
+  class diagnostic in phase `input-adapter`; a 100-byte witness return
+  for a 64-byte witness slot fails in phase `proof-setup`. Neither case
+  is a classic COBOL truncating move.
 
 The tempting rule `OCTET-VECTOR LENGTH 32 => PIC 9(78)` is explicitly
 not part of v1. It would hide a bytes-to-field conversion inside a

@@ -681,6 +681,15 @@ these review decisions: intrinsic hash expressions, byte-vector domain
 preservation, disclosure-direction preservation, and overwide-input
 classification as local ZK circuit generation errors with phase
 `input-adapter` or `proof-setup`.
+The 2026-06-25 wording also makes the `PIC` policy explicit: CABOL keeps
+`PIC` / `USAGE` as the canonical source record, but octet-vector and
+field-element sugar fill in different records. `OCTET-VECTOR LENGTH N`
+is exact byte storage (`PIC X(N) USAGE IS OCTET-VECTOR`);
+`ZK-FIELD-ELEMENT` is scalar field storage
+(`PIC 9(78) USAGE IS COMPUTATIONAL-X`). A 100-character scenario value
+supplied to `PASSING-MESSAGE PIC X(64)` remains the original overwide
+adapter input and must report a local size diagnostic, not a truncated
+success and not an on-chain rejection.
 The short conformance matrix is the current policy for positive examples
 and generated properties. The right-hand column may appear in negative
 fixtures only, where the expected result is a parser, target, type, or
