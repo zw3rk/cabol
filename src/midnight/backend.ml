@@ -1245,6 +1245,113 @@ let proof_return_boundary_json compact_type =
        ("exactByteLength", exact_byte_length_json compact_type) ]
     @ abi_boundary_fields compact_type)
 
+let local_proof_boundary_name_fields row =
+  [
+    ("sourceName", field_or_null "sourceName" row);
+    ("compactName", field_or_null "compactName" row);
+    ("storage", field_or_null "storage" row);
+    ("groupPath", field_or_null "groupPath" row);
+    ("compactType", field_or_null "compactType" row);
+    ("occursCount", field_or_null "occursCount" row);
+    ("picture", field_or_null "picture" row);
+    ("usage", field_or_null "usage" row);
+    ("exactByteLength", field_or_null "exactByteLength" row);
+    ("boundaryKind", field_or_null "boundaryKind" row);
+    ("byteLengthPolicy", field_or_null "byteLengthPolicy" row);
+    ("minimumInteger", field_or_null "minimumInteger" row);
+    ("fieldPayloadRequired", field_or_null "fieldPayloadRequired" row);
+    ("vectorElementType", field_or_null "vectorElementType" row);
+    ("vectorElementKind", field_or_null "vectorElementKind" row);
+    ("mapOf", field_or_null "mapOf" row);
+  ]
+
+let local_proof_input_row ~input_kind ~failure_phase row =
+  `Assoc
+    ([
+       ("inputKind", `String input_kind);
+       ("failurePhase", `String failure_phase);
+       ("required", `Bool true);
+     ]
+    @ local_proof_boundary_name_fields row
+    @ [ ("boundary", row) ])
+
+let local_proof_witness_return_row row =
+  let return_type =
+    Option.value (assoc_string "returnType" row) ~default:"[]"
+  in
+  `Assoc
+    [
+      ("inputKind", `String "witness-return");
+      ("failurePhase", `String "proof-setup");
+      ("required", `Bool (not (String.equal return_type "[]")));
+      ("callbackSourceName", field_or_null "sourceName" row);
+      ("callbackCompactName", field_or_null "compactName" row);
+      ("returnType", `String return_type);
+      ("returnExactByteLength", field_or_null "returnExactByteLength" row);
+      ("returnBoundaryKind", field_or_null "returnBoundaryKind" row);
+      ("returnByteLengthPolicy", field_or_null "returnByteLengthPolicy" row);
+      ("returnMinimumInteger", field_or_null "returnMinimumInteger" row);
+      ("returnFieldPayloadRequired", field_or_null "returnFieldPayloadRequired" row);
+      ("returnVectorElementType", field_or_null "returnVectorElementType" row);
+      ("returnVectorElementKind", field_or_null "returnVectorElementKind" row);
+      ("returning", field_or_null "returning" row);
+      ("boundary", row);
+    ]
+
+let local_proof_output_row ~output_kind row =
+  `Assoc
+    ([
+       ("outputKind", `String output_kind);
+       ("producedBy", `String "proof-circuit");
+     ]
+    @ local_proof_boundary_name_fields row
+    @ [ ("boundary", row) ])
+
+let local_proof_return_output_json return_type return_boundary =
+  `Assoc
+    [
+      ("outputKind", `String "return-value");
+      ("producedBy", `String "proof-circuit");
+      ("present", `Bool (not (String.equal return_type "[]")));
+      ("returnType", `String return_type);
+      ("returnExactByteLength", exact_byte_length_json return_type);
+      ("boundary", return_boundary);
+    ]
+
+let local_proof_inputs_json public_arg_boundaries ledger_read_boundaries
+    witness_callback_boundaries =
+  `Assoc
+    [
+      ("version", `Int 1);
+      ( "entryArguments",
+        `List
+          (List.map
+             (local_proof_input_row ~input_kind:"entry-argument"
+                ~failure_phase:"input-adapter")
+             public_arg_boundaries) );
+      ( "ledgerSnapshots",
+        `List
+          (List.map
+             (local_proof_input_row ~input_kind:"ledger-snapshot"
+                ~failure_phase:"input-adapter")
+             ledger_read_boundaries) );
+      ( "witnessReturns",
+        `List (List.map local_proof_witness_return_row witness_callback_boundaries)
+      );
+    ]
+
+let local_proof_outputs_json return_type return_boundary ledger_write_boundaries =
+  `Assoc
+    [
+      ("version", `Int 1);
+      ( "ledgerWrites",
+        `List
+          (List.map
+             (local_proof_output_row ~output_kind:"ledger-write")
+             ledger_write_boundaries) );
+      ("returnValue", local_proof_return_output_json return_type return_boundary);
+    ]
+
 let proof_plan_circuit_json ledger_names proof_circuit_names
     boundary (circuit : Midnight_ir.circuit) =
   let io = proof_io_of_body ledger_names circuit.body in
@@ -1262,6 +1369,17 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
     | "impure-witness-runtime" -> "runtime-only-witness-impure"
     | _ -> "runtime-only-pure"
   in
+  let public_arg_boundaries = boundary_list_field boundary "publicInputs" in
+  let witness_callback_boundaries =
+    boundary_list_field boundary "witnessCallbacks"
+  in
+  let ledger_read_boundaries =
+    boundary_list_field boundary "ledgerReadBoundaries"
+  in
+  let ledger_write_boundaries =
+    boundary_list_field boundary "ledgerWriteBoundaries"
+  in
+  let return_boundary = proof_return_boundary_json circuit.return_type in
   `Assoc
     [
       ("sourceName", `String circuit.source_name);
@@ -1274,20 +1392,22 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
           (List.map
              (fun (decl : Midnight_ir.declaration) -> decl.compact_name)
              circuit.public_args) );
-      ( "publicArgBoundaries",
-        `List (boundary_list_field boundary "publicInputs") );
+      ("publicArgBoundaries", `List public_arg_boundaries);
       ("witnessCallbacks", string_list_json io.witness_callbacks);
-      ( "witnessCallbackBoundaries",
-        `List (boundary_list_field boundary "witnessCallbacks") );
+      ("witnessCallbackBoundaries", `List witness_callback_boundaries);
       ("ledgerReads", string_list_json io.ledger_reads);
-      ( "ledgerReadBoundaries",
-        `List (boundary_list_field boundary "ledgerReadBoundaries") );
+      ("ledgerReadBoundaries", `List ledger_read_boundaries);
       ("ledgerWrites", string_list_json io.ledger_writes);
-      ( "ledgerWriteBoundaries",
-        `List (boundary_list_field boundary "ledgerWriteBoundaries") );
+      ("ledgerWriteBoundaries", `List ledger_write_boundaries);
       ("returnType", `String circuit.return_type);
       ("returnExactByteLength", exact_byte_length_json circuit.return_type);
-      ("returnBoundary", proof_return_boundary_json circuit.return_type);
+      ("returnBoundary", return_boundary);
+      ( "localProofInputs",
+        local_proof_inputs_json public_arg_boundaries ledger_read_boundaries
+          witness_callback_boundaries );
+      ( "localProofOutputs",
+        local_proof_outputs_json circuit.return_type return_boundary
+          ledger_write_boundaries );
     ]
 
 let proof_plan_json (ir : Midnight_ir.t) =

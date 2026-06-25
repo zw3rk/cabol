@@ -1449,13 +1449,25 @@ circuit's public argument names, whether a proof is required, observed
 witness callbacks, ledger reads, ledger writes, return type,
 typed `publicArgBoundaries`, `witnessCallbackBoundaries`,
 `ledgerReadBoundaries`, `ledgerWriteBoundaries`, typed
-`returnBoundary`, `proofSurface`, and `proofArtifactPolicy`, plus a
-`proofSurfaceSummary` split into provable ZKIR circuits, witness-only
-impure runtime circuits, and pure runtime circuits. This is the stable
-pre-proof handoff for local proof runners and a later raw-ZKIR emitter:
-it answers "what public state and private callbacks does this circuit
-need?" without re-parsing Compact or inferring dependencies from
-generated JavaScript.
+`returnBoundary`, local proof input/output templates, `proofSurface`,
+and `proofArtifactPolicy`, plus a `proofSurfaceSummary` split into
+provable ZKIR circuits, witness-only impure runtime circuits, and pure
+runtime circuits. This is the stable pre-proof handoff for local proof
+runners and a later raw-ZKIR emitter: it answers "what public state and
+private callbacks does this circuit need?" without re-parsing Compact or
+inferring dependencies from generated JavaScript.
+
+Each circuit row's `localProofInputs` object is the runner-facing bridge
+from boundary metadata to validation phases. `entryArguments` and
+`ledgerSnapshots` are marked with `failurePhase: "input-adapter"`;
+`witnessReturns` are marked with `failurePhase: "proof-setup"`. Each row
+carries the original typed boundary row and repeats the common
+name/storage/type/vector/map/byte-policy fields needed for direct
+validation. The companion `localProofOutputs` object classifies disclosed
+`ledgerWrites` and the `returnValue` as proof-circuit outputs. This
+prevents consumers from
+mistaking ledger writes for required local inputs while still exposing the
+shape of the public transaction boundary.
 
 The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the

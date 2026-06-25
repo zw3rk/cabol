@@ -480,6 +480,24 @@ let test_midnight_artifacts_are_written _ =
     {|"witnessCallbackBoundaries": [|} manifest;
   assert_contains "manifest proof plan records typed return boundary"
     {|"returnBoundary": {|} manifest;
+  assert_contains "manifest records local proof input template"
+    {|"localProofInputs": {|} manifest;
+  assert_contains "manifest classifies entry argument proof input"
+    {|"inputKind": "entry-argument"|} manifest;
+  assert_contains "manifest classifies ledger snapshot proof input"
+    {|"inputKind": "ledger-snapshot"|} manifest;
+  assert_contains "manifest classifies witness return proof input"
+    {|"inputKind": "witness-return"|} manifest;
+  assert_contains "manifest records input adapter proof phase"
+    {|"failurePhase": "input-adapter"|} manifest;
+  assert_contains "manifest records proof setup phase"
+    {|"failurePhase": "proof-setup"|} manifest;
+  assert_contains "manifest records local proof output template"
+    {|"localProofOutputs": {|} manifest;
+  assert_contains "manifest classifies ledger write proof output"
+    {|"outputKind": "ledger-write"|} manifest;
+  assert_contains "manifest classifies return proof output"
+    {|"outputKind": "return-value"|} manifest;
   assert_contains "manifest records ledger proof writes"
     {|"ledgerWrites": [|} manifest;
   assert_contains "manifest records status ledger write"
@@ -1066,6 +1084,16 @@ let test_midnight_artifacts_are_written _ =
     {|"witnessCallbackBoundaries": [|} proof_index;
   assert_contains "proof artifact index proof plan records typed return boundary"
     {|"returnBoundary": {|} proof_index;
+  assert_contains "proof artifact index records local proof input template"
+    {|"localProofInputs": {|} proof_index;
+  assert_contains "proof artifact index records local proof output template"
+    {|"localProofOutputs": {|} proof_index;
+  assert_contains "proof artifact index classifies witness return proof input"
+    {|"inputKind": "witness-return"|} proof_index;
+  assert_contains "proof artifact index records proof setup phase"
+    {|"failurePhase": "proof-setup"|} proof_index;
+  assert_contains "proof artifact index classifies ledger write proof output"
+    {|"outputKind": "ledger-write"|} proof_index;
   assert_contains "proof artifact index links direct boundary artifact"
     {|"directZkirBoundaryArtifact": "contract.direct-zkir-boundary.json"|}
     proof_index;

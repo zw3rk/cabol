@@ -895,6 +895,7 @@ circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
 for public arguments, witness callbacks, ledger reads/writes, return
 types, typed `publicArgBoundaries`, `witnessCallbackBoundaries`,
 `ledgerReadBoundaries`, `ledgerWriteBoundaries`, typed `returnBoundary`,
+runner-facing `localProofInputs` / `localProofOutputs` templates,
 `proofSurface`, `proofArtifactPolicy`, and summary lists for
 `provable-zkir`, `impure-witness-runtime`, and `pure-runtime` circuits,
 a CABOL-owned `directZkirEligibility` analysis for the current
@@ -1054,11 +1055,13 @@ JSON written to `contract.direct-zkir-boundary.json`, so proof runners
 can inspect public inputs, ledger read/write boundaries, witness
 callbacks, and return metadata without scraping the full manifest or
 reopening the side artifact.
-The `proofPlan` itself now also projects those typed boundary rows, so a
-proof runner that starts from `contract.proof-artifacts.json` can inspect
-the public argument boundary, ledger read/write boundary, witness callback
-boundary, and return boundary for each circuit without first walking the
-embedded direct-boundary object.
+The `proofPlan` itself now also projects those typed boundary rows and a
+local proof template, so a proof runner that starts from
+`contract.proof-artifacts.json` can inspect the public argument boundary,
+ledger read/write boundary, witness callback boundary, return boundary,
+phase-specific local inputs (`entryArguments`, `ledgerSnapshots`, and
+`witnessReturns`), and proof outputs (`ledgerWrites` and `returnValue`) for
+each circuit without first walking the embedded direct-boundary object.
 A zero exit code from Compact is not
 enough for success: CABOL always verifies that managed compiler metadata and
 contract/API artifacts exist at the documented paths:
