@@ -94,6 +94,21 @@ let with_txinfo_list_field ctx txinfo_var idx field_data list_var body =
       extract_txinfo_field_cached ctx txinfo_var idx field_data
         (bind_primop PUnListData [TVar field_data] list_var body)
 
+let construct_script_credential hash_data_var result_var body =
+  let tag_var = fresh_var "script_cred_tag" in
+  let nil_var = fresh_var "script_cred_nil" in
+  let fields_var = fresh_var "script_cred_fields" in
+  TLet (tag_var, mk_value (VInt 1),
+    bind_primop PMkNilData [mk_value VUnit] nil_var
+      (bind_primop PMkCons [TVar hash_data_var; TVar nil_var] fields_var
+        (bind_primop PConstrData [TVar tag_var; TVar fields_var]
+          result_var body)))
+
+let script_credential_equals cred_var script_cred_var result_var body =
+  let k = fresh_cont "script_cred_eq" in
+  TLetCont (k, [result_var], body,
+    TPrimApp (PEqualsData, [TVar cred_var; TVar script_cred_var], k))
+
 let txinfo_field_is_cache_candidate idx count =
   let open Cabol_common.Plutus_v3.TxInfo in
   idx = outputs
@@ -954,6 +969,7 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
   let zero_v = fresh_var "cti_bound_zero" in
   let one_v = fresh_var "cti_bound_one" in
   let hash_var = fresh_var "cti_bound_hash_b" in
+  let script_cred = fresh_var "cti_bound_script_cred" in
 
   let rec scan current_list remaining acc_term =
     if remaining <= 0 then acc_term
@@ -965,21 +981,13 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
       let addr_d = fresh_var "cti_bound_addr" in
       let addr_flds = fresh_var "cti_bound_aflds" in
       let cred_d = fresh_var "cti_bound_cred" in
-      let cred_pair = fresh_var "cti_bound_cpair" in
-      let cred_tag = fresh_var "cti_bound_ctag" in
-      let cred_flds = fresh_var "cti_bound_cflds" in
-      let actual_hash = fresh_var "cti_bound_hash" in
       let new_acc = fresh_var "cti_bound_acc1" in
       let tail_lst = fresh_var "cti_bound_tail" in
       let delta = fresh_var "cti_bound_delta" in
       let is_empty = fresh_var "cti_bound_empty" in
-      let is_script = fresh_var "cti_bound_isscr" in
-      let hash_eq = fresh_var "cti_bound_hashe" in
-      let one_int = fresh_var "cti_bound_scrone" in
+      let cred_eq = fresh_var "cti_bound_credeq" in
 
       let k_empty = fresh_cont "cti_bound_empk" in
-      let k_isscr = fresh_cont "cti_bound_iscr" in
-      let k_match = fresh_cont "cti_bound_mtk" in
       let k_add = fresh_cont "cti_bound_addk" in
 
       let after_add =
@@ -997,13 +1005,9 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
       let with_delta delta_term =
         TLet (delta, delta_term, continue_after_delta)
       in
-      let check_hash_delta =
-        bind_primop PSndPair [TVar cred_pair] cred_flds
-          (bind_primop PHeadList [TVar cred_flds] actual_hash
-            (TLetCont (k_match, [hash_eq],
-              TIf (TVar hash_eq, TVar one_v, TVar zero_v),
-              TPrimApp (PEqualsData,
-                [TVar actual_hash; TVar hash_var], k_match))))
+      let check_credential_delta =
+        script_credential_equals cred_d script_cred cred_eq
+          (TIf (TVar cred_eq, TVar one_v, TVar zero_v))
       in
       let inspect_head_delta =
         bind_primop PHeadList [TVar current_list] head_in
@@ -1013,15 +1017,7 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
                 (access_field_at to_flds 0 addr_d
                   (unpack_constr_fields addr_d addr_flds
                     (access_field_at addr_flds 0 cred_d
-                      (bind_primop PUnConstrData [TVar cred_d] cred_pair
-                        (bind_primop PFstPair [TVar cred_pair] cred_tag
-                          (TLet (one_int, mk_value (VInt 1),
-                            TLetCont (k_isscr, [is_script],
-                              TIf (TVar is_script, check_hash_delta,
-                                   TVar zero_v),
-                              TPrimApp (PEq,
-                                [TVar cred_tag; TVar one_int],
-                                k_isscr))))))))))))
+                      check_credential_delta))))))
       in
       let inspect_head =
         with_delta inspect_head_delta
@@ -1035,19 +1031,20 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
         TPrimApp (PNullList, [TVar current_list], k_empty))
   in
   TLet (hash_var, hash_data_term,
-    TLet (one_v, mk_value (VInt 1),
-      extract_txinfo_field_cached ctx txinfo_var
-        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-        (bind_primop PUnListData [TVar inputs_d] inputs_l
-          (TLet (zero_v, mk_value (VInt 0),
-            scan inputs_l limit (TVar zero_v))))))
+    construct_script_credential hash_var script_cred
+      (TLet (one_v, mk_value (VInt 1),
+        extract_txinfo_field_cached ctx txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+          (bind_primop PUnListData [TVar inputs_d] inputs_l
+            (TLet (zero_v, mk_value (VInt 0),
+              scan inputs_l limit (TVar zero_v)))))))
 
 let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
   let txinfo_var = find_txinfo_var ctx.linkage_param_names in
   let inputs_d = fresh_var "cti_exact_ins_d" in
   let inputs_l = fresh_var "cti_exact_ins_l" in
   let hash_var = fresh_var "cti_exact_hash_b" in
-  let one_int = fresh_var "cti_exact_scrone" in
+  let script_cred = fresh_var "cti_exact_script_cred" in
 
   let rec scan current_list remaining =
     if remaining <= 0 then mk_value (VBool true)
@@ -1059,19 +1056,12 @@ let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
       let addr_d = fresh_var "cti_exact_addr" in
       let addr_flds = fresh_var "cti_exact_aflds" in
       let cred_d = fresh_var "cti_exact_cred" in
-      let cred_pair = fresh_var "cti_exact_cpair" in
-      let cred_tag = fresh_var "cti_exact_ctag" in
-      let cred_flds = fresh_var "cti_exact_cflds" in
-      let actual_hash = fresh_var "cti_exact_hash" in
       let tail_lst = fresh_var "cti_exact_tail" in
       let matched = fresh_var "cti_exact_match" in
       let is_empty = fresh_var "cti_exact_empty" in
-      let is_script = fresh_var "cti_exact_isscr" in
-      let hash_eq = fresh_var "cti_exact_hashe" in
+      let cred_eq = fresh_var "cti_exact_credeq" in
 
       let k_empty = fresh_cont "cti_exact_empk" in
-      let k_isscr = fresh_cont "cti_exact_iscr" in
-      let k_match = fresh_cont "cti_exact_mtk" in
 
       let continue_tail =
         if remaining = 1 then
@@ -1080,13 +1070,8 @@ let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
           bind_primop PTailList [TVar current_list] tail_lst
             (scan tail_lst (remaining - 1))
       in
-      let check_hash_match =
-        bind_primop PSndPair [TVar cred_pair] cred_flds
-          (bind_primop PHeadList [TVar cred_flds] actual_hash
-            (TLetCont (k_match, [hash_eq],
-              TVar hash_eq,
-              TPrimApp (PEqualsData,
-                [TVar actual_hash; TVar hash_var], k_match))))
+      let check_credential_match =
+        script_credential_equals cred_d script_cred cred_eq (TVar cred_eq)
       in
       let inspect_head_match =
         bind_primop PHeadList [TVar current_list] head_in
@@ -1096,14 +1081,7 @@ let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
                 (access_field_at to_flds 0 addr_d
                   (unpack_constr_fields addr_d addr_flds
                     (access_field_at addr_flds 0 cred_d
-                      (bind_primop PUnConstrData [TVar cred_d] cred_pair
-                        (bind_primop PFstPair [TVar cred_pair] cred_tag
-                          (TLetCont (k_isscr, [is_script],
-                            TIf (TVar is_script, check_hash_match,
-                                 mk_value (VBool false)),
-                            TPrimApp (PEq,
-                              [TVar cred_tag; TVar one_int],
-                              k_isscr)))))))))))
+                      check_credential_match))))))
       in
       TLetCont (k_empty, [is_empty],
         TIf (TVar is_empty,
@@ -1113,8 +1091,8 @@ let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
         TPrimApp (PNullList, [TVar current_list], k_empty))
   in
   TLet (hash_var, hash_data_term,
-    TLet (one_int, mk_value (VInt 1),
-      extract_txinfo_field_cached ctx txinfo_var
+    construct_script_credential hash_var script_cred
+      (extract_txinfo_field_cached ctx txinfo_var
         Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
         (bind_primop PUnListData [TVar inputs_d] inputs_l
           (scan inputs_l limit))))
@@ -1128,7 +1106,7 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
     let inputs_d = fresh_var "cti_eq_ins_d" in
     let inputs_l = fresh_var "cti_eq_ins_l" in
     let hash_var = fresh_var "cti_eq_hash_b" in
-    let one_int = fresh_var "cti_eq_scrone" in
+    let script_cred = fresh_var "cti_eq_script_cred" in
 
     let rec scan current_list remaining =
       if remaining <= 0 then mk_value (VBool true)
@@ -1140,19 +1118,12 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
         let addr_d = fresh_var "cti_eq_addr" in
         let addr_flds = fresh_var "cti_eq_aflds" in
         let cred_d = fresh_var "cti_eq_cred" in
-        let cred_pair = fresh_var "cti_eq_cpair" in
-        let cred_tag = fresh_var "cti_eq_ctag" in
-        let cred_flds = fresh_var "cti_eq_cflds" in
-        let actual_hash = fresh_var "cti_eq_hash" in
         let tail_lst = fresh_var "cti_eq_tail" in
         let matched = fresh_var "cti_eq_match" in
         let is_empty = fresh_var "cti_eq_empty" in
-        let is_script = fresh_var "cti_eq_isscr" in
-        let hash_eq = fresh_var "cti_eq_hashe" in
+        let cred_eq = fresh_var "cti_eq_credeq" in
 
         let k_empty = fresh_cont "cti_eq_empk" in
-        let k_isscr = fresh_cont "cti_eq_iscr" in
-        let k_match = fresh_cont "cti_eq_mtk" in
 
         let continue_tail =
           if remaining = 1 then
@@ -1161,13 +1132,8 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
             bind_primop PTailList [TVar current_list] tail_lst
               (scan tail_lst (remaining - 1))
         in
-        let check_hash_match =
-          bind_primop PSndPair [TVar cred_pair] cred_flds
-            (bind_primop PHeadList [TVar cred_flds] actual_hash
-              (TLetCont (k_match, [hash_eq],
-                TVar hash_eq,
-                TPrimApp (PEqualsData,
-                  [TVar actual_hash; TVar hash_var], k_match))))
+        let check_credential_match =
+          script_credential_equals cred_d script_cred cred_eq (TVar cred_eq)
         in
         let inspect_head_match =
           bind_primop PHeadList [TVar current_list] head_in
@@ -1177,14 +1143,7 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
                   (access_field_at to_flds 0 addr_d
                     (unpack_constr_fields addr_d addr_flds
                       (access_field_at addr_flds 0 cred_d
-                        (bind_primop PUnConstrData [TVar cred_d] cred_pair
-                          (bind_primop PFstPair [TVar cred_pair] cred_tag
-                            (TLetCont (k_isscr, [is_script],
-                              TIf (TVar is_script, check_hash_match,
-                                   mk_value (VBool false)),
-                              TPrimApp (PEq,
-                                [TVar cred_tag; TVar one_int],
-                                k_isscr)))))))))))
+                        check_credential_match))))))
         in
         TLetCont (k_empty, [is_empty],
           TIf (TVar is_empty,
@@ -1194,8 +1153,8 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
           TPrimApp (PNullList, [TVar current_list], k_empty))
     in
     TLet (hash_var, hash_data_term,
-      TLet (one_int, mk_value (VInt 1),
-        extract_txinfo_field_cached ctx txinfo_var
+      construct_script_credential hash_var script_cred
+        (extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
           (bind_primop PUnListData [TVar inputs_d] inputs_l
             (scan inputs_l limit))))
@@ -1204,7 +1163,7 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
     let inputs_d = fresh_var "cti_one2_ins_d" in
     let inputs_l = fresh_var "cti_one2_ins_l" in
     let hash_var = fresh_var "cti_one2_hash_b" in
-    let one_int = fresh_var "cti_one2_scrone" in
+    let script_cred = fresh_var "cti_one2_script_cred" in
     let first_empty = fresh_var "cti_one2_first_empty" in
     let first_match = fresh_var "cti_one2_first_match" in
     let tail_l = fresh_var "cti_one2_tail" in
@@ -1223,23 +1182,10 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
       let addr_d = fresh_var "cti_one2_addr" in
       let addr_flds = fresh_var "cti_one2_aflds" in
       let cred_d = fresh_var "cti_one2_cred" in
-      let cred_pair = fresh_var "cti_one2_cpair" in
-      let cred_tag = fresh_var "cti_one2_ctag" in
-      let cred_flds = fresh_var "cti_one2_cflds" in
-      let actual_hash = fresh_var "cti_one2_hash" in
-      let is_script = fresh_var "cti_one2_isscr" in
-      let hash_eq = fresh_var "cti_one2_hashe" in
+      let cred_eq = fresh_var "cti_one2_credeq" in
 
-      let k_isscr = fresh_cont "cti_one2_iscr" in
-      let k_match = fresh_cont "cti_one2_mtk" in
-
-      let check_hash_match =
-        bind_primop PSndPair [TVar cred_pair] cred_flds
-          (bind_primop PHeadList [TVar cred_flds] actual_hash
-            (TLetCont (k_match, [hash_eq],
-              TVar hash_eq,
-              TPrimApp (PEqualsData,
-                [TVar actual_hash; TVar hash_var], k_match))))
+      let check_credential_match =
+        script_credential_equals cred_d script_cred cred_eq (TVar cred_eq)
       in
       bind_primop PHeadList [TVar current_list] head_in
         (unpack_constr_fields head_in in_flds
@@ -1248,14 +1194,7 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
               (access_field_at to_flds 0 addr_d
                 (unpack_constr_fields addr_d addr_flds
                   (access_field_at addr_flds 0 cred_d
-                    (bind_primop PUnConstrData [TVar cred_d] cred_pair
-                      (bind_primop PFstPair [TVar cred_pair] cred_tag
-                        (TLetCont (k_isscr, [is_script],
-                          TIf (TVar is_script, check_hash_match,
-                               mk_value (VBool false)),
-                          TPrimApp (PEq,
-                            [TVar cred_tag; TVar one_int],
-                            k_isscr)))))))))))
+                    check_credential_match))))))
     in
     let exactly_one =
       TLet (first_match, head_matches inputs_l,
@@ -1273,8 +1212,8 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
           TPrimApp (PTailList, [TVar inputs_l], k_tail)))
     in
     TLet (hash_var, hash_data_term,
-      TLet (one_int, mk_value (VInt 1),
-        extract_txinfo_field_cached ctx txinfo_var
+      construct_script_credential hash_var script_cred
+        (extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
           (bind_primop PUnListData [TVar inputs_d] inputs_l
             (TLetCont (k_first_empty, [first_empty],
@@ -1536,7 +1475,7 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
   let empty_bs = fresh_var "siv_lov_bound_empty_bs" in
   let ada_data = fresh_var "siv_lov_bound_ada_data" in
   let zero_v = fresh_var "siv_lov_bound_zero" in
-  let one_int = fresh_var "siv_lov_bound_one_t" in
+  let script_cred = fresh_var "siv_lov_bound_script_cred" in
 
   let rec scan current_list remaining acc_term =
     if remaining <= 0 then acc_term
@@ -1548,10 +1487,6 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
       let addr_d = fresh_var "siv_lov_bound_addr" in
       let addr_flds = fresh_var "siv_lov_bound_aflds" in
       let cred_d = fresh_var "siv_lov_bound_cred" in
-      let cred_pair = fresh_var "siv_lov_bound_cpair" in
-      let cred_tag = fresh_var "siv_lov_bound_ctag" in
-      let cred_flds = fresh_var "siv_lov_bound_cflds" in
-      let actual_hash = fresh_var "siv_lov_bound_ahash" in
       let value_d = fresh_var "siv_lov_bound_val" in
       let outer_pairs = fresh_var "siv_lov_bound_outer" in
       let amount = fresh_var "siv_lov_bound_amt" in
@@ -1559,12 +1494,9 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
       let new_acc = fresh_var "siv_lov_bound_acc1" in
       let tail_lst = fresh_var "siv_lov_bound_tail" in
       let is_empty = fresh_var "siv_lov_bound_empty" in
-      let is_script = fresh_var "siv_lov_bound_isscr" in
-      let hash_eq = fresh_var "siv_lov_bound_hashe" in
+      let cred_eq = fresh_var "siv_lov_bound_credeq" in
 
       let k_empty = fresh_cont "siv_lov_bound_empk" in
-      let k_isscr = fresh_cont "siv_lov_bound_iscr" in
-      let k_match = fresh_cont "siv_lov_bound_mtk" in
       let k_add = fresh_cont "siv_lov_bound_addk" in
 
       let after_add =
@@ -1593,16 +1525,9 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
                     ~ada_data_term:(TVar ada_data) (TVar outer_pairs),
                   TVar amount )))
       in
-      let check_hash_delta =
-        bind_primop PSndPair [ TVar cred_pair ] cred_flds
-          (bind_primop PHeadList [ TVar cred_flds ] actual_hash
-             (TLetCont
-                ( k_match,
-                  [ hash_eq ],
-                  TIf (TVar hash_eq, read_lovelace, TVar zero_v),
-                  TPrimApp
-                    (PEqualsData, [ TVar actual_hash; TVar hash_var ], k_match)
-                )))
+      let check_credential_delta =
+        script_credential_equals cred_d script_cred cred_eq
+          (TIf (TVar cred_eq, read_lovelace, TVar zero_v))
       in
       let inspect_resolved =
         unpack_constr_fields txout_d to_flds
@@ -1610,22 +1535,7 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
              addr_d
              (unpack_constr_fields addr_d addr_flds
                 (access_field_at addr_flds 0 cred_d
-                   (bind_primop PUnConstrData [ TVar cred_d ] cred_pair
-                      (bind_primop PFstPair [ TVar cred_pair ] cred_tag
-                         (TLet
-                            ( one_int,
-                              mk_value (VInt 1),
-                              TLetCont
-                                ( k_isscr,
-                                  [ is_script ],
-                                  TIf
-                                    ( TVar is_script,
-                                      check_hash_delta,
-                                      TVar zero_v ),
-                                  TPrimApp
-                                    ( PEq,
-                                      [ TVar cred_tag; TVar one_int ],
-                                      k_isscr ) ) )))))))
+                   check_credential_delta)))
       in
       let inspect_head_delta =
         bind_primop PHeadList [ TVar current_list ] head_in
@@ -1641,17 +1551,18 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
   TLet
     ( hash_var,
       hash_data_term,
-      TLet
-        ( empty_bs,
-          mk_value (VByteString Bytes.empty),
-          bind_primop PBData [ TVar empty_bs ] ada_data
-            (extract_txinfo_field_cached ctx txinfo_var
-               Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-               (bind_primop PUnListData [ TVar inputs_d ] inputs_l
-                  (TLet
-                     ( zero_v,
-                       mk_value (VInt 0),
-                       scan inputs_l limit (TVar zero_v) )))) ))
+      construct_script_credential hash_var script_cred
+        (TLet
+          ( empty_bs,
+            mk_value (VByteString Bytes.empty),
+            bind_primop PBData [ TVar empty_bs ] ada_data
+              (extract_txinfo_field_cached ctx txinfo_var
+                 Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+                 (bind_primop PUnListData [ TVar inputs_d ] inputs_l
+                    (TLet
+                       ( zero_v,
+                         mk_value (VInt 0),
+                         scan inputs_l limit (TVar zero_v) )))) )))
 
 let bounded_sum_input_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term limit =
@@ -1663,7 +1574,7 @@ let bounded_sum_input_value_at_script_lookup ctx
   let policy_var = fresh_var "siv_bound_policy_b" in
   let name_var = fresh_var "siv_bound_name_b" in
   let zero_v = fresh_var "siv_bound_zero" in
-  let one_int = fresh_var "siv_bound_one_t" in
+  let script_cred = fresh_var "siv_bound_script_cred" in
 
   let rec scan current_list remaining acc_term =
     if remaining <= 0 then acc_term
@@ -1675,10 +1586,6 @@ let bounded_sum_input_value_at_script_lookup ctx
       let addr_d = fresh_var "siv_bound_addr" in
       let addr_flds = fresh_var "siv_bound_aflds" in
       let cred_d = fresh_var "siv_bound_cred" in
-      let cred_pair = fresh_var "siv_bound_cpair" in
-      let cred_tag = fresh_var "siv_bound_ctag" in
-      let cred_flds = fresh_var "siv_bound_cflds" in
-      let actual_hash = fresh_var "siv_bound_ahash" in
       let value_d = fresh_var "siv_bound_val" in
       let outer_pairs = fresh_var "siv_bound_outer" in
       let amount = fresh_var "siv_bound_amt" in
@@ -1686,12 +1593,9 @@ let bounded_sum_input_value_at_script_lookup ctx
       let new_acc = fresh_var "siv_bound_acc1" in
       let tail_lst = fresh_var "siv_bound_tail" in
       let is_empty = fresh_var "siv_bound_empty" in
-      let is_script = fresh_var "siv_bound_isscr" in
-      let hash_eq = fresh_var "siv_bound_hashe" in
+      let cred_eq = fresh_var "siv_bound_credeq" in
 
       let k_empty = fresh_cont "siv_bound_empk" in
-      let k_isscr = fresh_cont "siv_bound_iscr" in
-      let k_match = fresh_cont "siv_bound_mtk" in
       let k_add = fresh_cont "siv_bound_addk" in
 
       let after_add =
@@ -1730,16 +1634,9 @@ let bounded_sum_input_value_at_script_lookup ctx
                          (TVar outer_pairs)),
                   TVar amount )))
       in
-      let check_hash_delta =
-        bind_primop PSndPair [ TVar cred_pair ] cred_flds
-          (bind_primop PHeadList [ TVar cred_flds ] actual_hash
-             (TLetCont
-                ( k_match,
-                  [ hash_eq ],
-                  TIf (TVar hash_eq, read_asset, TVar zero_v),
-                  TPrimApp
-                    (PEqualsData, [ TVar actual_hash; TVar hash_var ], k_match)
-                )))
+      let check_credential_delta =
+        script_credential_equals cred_d script_cred cred_eq
+          (TIf (TVar cred_eq, read_asset, TVar zero_v))
       in
       let inspect_resolved =
         unpack_constr_fields txout_d to_flds
@@ -1747,22 +1644,7 @@ let bounded_sum_input_value_at_script_lookup ctx
              addr_d
              (unpack_constr_fields addr_d addr_flds
                 (access_field_at addr_flds 0 cred_d
-                   (bind_primop PUnConstrData [ TVar cred_d ] cred_pair
-                      (bind_primop PFstPair [ TVar cred_pair ] cred_tag
-                         (TLet
-                            ( one_int,
-                              mk_value (VInt 1),
-                              TLetCont
-                                ( k_isscr,
-                                  [ is_script ],
-                                  TIf
-                                    ( TVar is_script,
-                                      check_hash_delta,
-                                      TVar zero_v ),
-                                  TPrimApp
-                                    ( PEq,
-                                      [ TVar cred_tag; TVar one_int ],
-                                      k_isscr ) ) )))))))
+                   check_credential_delta)))
       in
       let inspect_head_delta =
         bind_primop PHeadList [ TVar current_list ] head_in
@@ -1778,19 +1660,16 @@ let bounded_sum_input_value_at_script_lookup ctx
   TLet
     ( hash_var,
       hash_data_term,
-      TLet
-        ( policy_var,
-          policy_data_term,
-          TLet
-            ( name_var,
-              name_data_term,
-              extract_txinfo_field_cached ctx txinfo_var
-                Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-                (bind_primop PUnListData [ TVar inputs_d ] inputs_l
-                   (TLet
-                      ( zero_v,
-                        mk_value (VInt 0),
-                        scan inputs_l limit (TVar zero_v) ))) )))
+      TLet (policy_var, policy_data_term,
+        TLet (name_var, name_data_term,
+          construct_script_credential hash_var script_cred
+            (extract_txinfo_field_cached ctx txinfo_var
+              Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+              (bind_primop PUnListData [ TVar inputs_d ] inputs_l
+                 (TLet
+                    ( zero_v,
+                      mk_value (VInt 0),
+                      scan inputs_l limit (TVar zero_v) )))) )))
 
 (** {2 tx-valid-from / tx-valid-to lookups}
 
@@ -2491,6 +2370,7 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
   let zero_v = fresh_var "cto_bound_zero" in
   let one_v = fresh_var "cto_bound_one" in
   let hash_var = fresh_var "cto_bound_hash_b" in
+  let script_cred = fresh_var "cto_bound_script_cred" in
 
   let rec scan current_list remaining acc_term =
     if remaining <= 0 then acc_term
@@ -2500,21 +2380,13 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
       let addr_d = fresh_var "cto_bound_addr" in
       let addr_flds = fresh_var "cto_bound_aflds" in
       let cred_d = fresh_var "cto_bound_cred" in
-      let cred_pair = fresh_var "cto_bound_cpair" in
-      let cred_tag = fresh_var "cto_bound_ctag" in
-      let cred_flds = fresh_var "cto_bound_cflds" in
-      let actual_hash = fresh_var "cto_bound_hash" in
       let new_acc = fresh_var "cto_bound_acc1" in
       let tail_lst = fresh_var "cto_bound_tail" in
       let delta = fresh_var "cto_bound_delta" in
       let is_empty = fresh_var "cto_bound_empty" in
-      let is_script = fresh_var "cto_bound_isscr" in
-      let hash_eq = fresh_var "cto_bound_hashe" in
-      let one_int = fresh_var "cto_bound_scrone" in
+      let cred_eq = fresh_var "cto_bound_credeq" in
 
       let k_empty = fresh_cont "cto_bound_empk" in
-      let k_isscr = fresh_cont "cto_bound_iscr" in
-      let k_match = fresh_cont "cto_bound_mtk" in
       let k_add = fresh_cont "cto_bound_addk" in
 
       let after_add =
@@ -2532,13 +2404,9 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
       let with_delta delta_term =
         TLet (delta, delta_term, continue_after_delta)
       in
-      let check_hash_delta =
-        bind_primop PSndPair [TVar cred_pair] cred_flds
-          (bind_primop PHeadList [TVar cred_flds] actual_hash
-            (TLetCont (k_match, [hash_eq],
-              TIf (TVar hash_eq, TVar one_v, TVar zero_v),
-              TPrimApp (PEqualsData,
-                [TVar actual_hash; TVar hash_var], k_match))))
+      let check_credential_delta =
+        script_credential_equals cred_d script_cred cred_eq
+          (TIf (TVar cred_eq, TVar one_v, TVar zero_v))
       in
       let inspect_head_delta =
         bind_primop PHeadList [TVar current_list] head_out
@@ -2547,15 +2415,7 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
                Cabol_common.Plutus_v3.TxOut.address addr_d
               (unpack_constr_fields addr_d addr_flds
                 (access_field_at addr_flds 0 cred_d
-                  (bind_primop PUnConstrData [TVar cred_d] cred_pair
-                    (bind_primop PFstPair [TVar cred_pair] cred_tag
-                      (TLet (one_int, mk_value (VInt 1),
-                        TLetCont (k_isscr, [is_script],
-                          TIf (TVar is_script, check_hash_delta,
-                               TVar zero_v),
-                          TPrimApp (PEq,
-                            [TVar cred_tag; TVar one_int],
-                            k_isscr))))))))))
+                  check_credential_delta))))
       in
       let inspect_head =
         with_delta inspect_head_delta
@@ -2565,11 +2425,12 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
         TPrimApp (PNullList, [TVar current_list], k_empty))
   in
   TLet (hash_var, hash_data_term,
-    TLet (one_v, mk_value (VInt 1),
-      with_txinfo_list_field ctx txinfo_var
-        Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-        (TLet (zero_v, mk_value (VInt 0),
-          scan outs_l limit (TVar zero_v)))))
+    construct_script_credential hash_var script_cred
+      (TLet (one_v, mk_value (VInt 1),
+        with_txinfo_list_field ctx txinfo_var
+          Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+          (TLet (zero_v, mk_value (VInt 0),
+            scan outs_l limit (TVar zero_v))))))
 
 let count_outputs_at_script_lookup ctx ~hash_data_term =
   match txinfo_occurs_bound ctx.linkage_records
@@ -2669,7 +2530,7 @@ let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
   let outs_d = fresh_var "cto_exact_outs_d" in
   let outs_l = fresh_var "cto_exact_outs_l" in
   let hash_var = fresh_var "cto_exact_hash_b" in
-  let one_int = fresh_var "cto_exact_scrone" in
+  let script_cred = fresh_var "cto_exact_script_cred" in
 
   let rec scan current_list remaining =
     if remaining <= 0 then mk_value (VBool true)
@@ -2679,19 +2540,12 @@ let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
       let addr_d = fresh_var "cto_exact_addr" in
       let addr_flds = fresh_var "cto_exact_aflds" in
       let cred_d = fresh_var "cto_exact_cred" in
-      let cred_pair = fresh_var "cto_exact_cpair" in
-      let cred_tag = fresh_var "cto_exact_ctag" in
-      let cred_flds = fresh_var "cto_exact_cflds" in
-      let actual_hash = fresh_var "cto_exact_hash" in
       let tail_lst = fresh_var "cto_exact_tail" in
       let matched = fresh_var "cto_exact_match" in
       let is_empty = fresh_var "cto_exact_empty" in
-      let is_script = fresh_var "cto_exact_isscr" in
-      let hash_eq = fresh_var "cto_exact_hashe" in
+      let cred_eq = fresh_var "cto_exact_credeq" in
 
       let k_empty = fresh_cont "cto_exact_empk" in
-      let k_isscr = fresh_cont "cto_exact_iscr" in
-      let k_match = fresh_cont "cto_exact_mtk" in
 
       let continue_tail =
         if remaining = 1 then
@@ -2700,13 +2554,8 @@ let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
           bind_primop PTailList [TVar current_list] tail_lst
             (scan tail_lst (remaining - 1))
       in
-      let check_hash_match =
-        bind_primop PSndPair [TVar cred_pair] cred_flds
-          (bind_primop PHeadList [TVar cred_flds] actual_hash
-            (TLetCont (k_match, [hash_eq],
-              TVar hash_eq,
-              TPrimApp (PEqualsData,
-                [TVar actual_hash; TVar hash_var], k_match))))
+      let check_credential_match =
+        script_credential_equals cred_d script_cred cred_eq (TVar cred_eq)
       in
       let inspect_head_match =
         bind_primop PHeadList [TVar current_list] head_out
@@ -2715,14 +2564,7 @@ let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
                Cabol_common.Plutus_v3.TxOut.address addr_d
               (unpack_constr_fields addr_d addr_flds
                 (access_field_at addr_flds 0 cred_d
-                  (bind_primop PUnConstrData [TVar cred_d] cred_pair
-                    (bind_primop PFstPair [TVar cred_pair] cred_tag
-                      (TLetCont (k_isscr, [is_script],
-                        TIf (TVar is_script, check_hash_match,
-                             mk_value (VBool false)),
-                        TPrimApp (PEq,
-                          [TVar cred_tag; TVar one_int],
-                          k_isscr)))))))))
+                  check_credential_match))))
       in
       TLetCont (k_empty, [is_empty],
         TIf (TVar is_empty,
@@ -2732,8 +2574,8 @@ let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
         TPrimApp (PNullList, [TVar current_list], k_empty))
   in
   TLet (hash_var, hash_data_term,
-    TLet (one_int, mk_value (VInt 1),
-      with_txinfo_list_field ctx txinfo_var
+    construct_script_credential hash_var script_cred
+      (with_txinfo_list_field ctx txinfo_var
         Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
         (scan outs_l limit)))
 
@@ -2746,7 +2588,7 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
     let outs_d = fresh_var "cto_eq_outs_d" in
     let outs_l = fresh_var "cto_eq_outs_l" in
     let hash_var = fresh_var "cto_eq_hash_b" in
-    let one_int = fresh_var "cto_eq_scrone" in
+    let script_cred = fresh_var "cto_eq_script_cred" in
 
     let rec scan current_list remaining =
       if remaining <= 0 then mk_value (VBool true)
@@ -2756,19 +2598,12 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
         let addr_d = fresh_var "cto_eq_addr" in
         let addr_flds = fresh_var "cto_eq_aflds" in
         let cred_d = fresh_var "cto_eq_cred" in
-        let cred_pair = fresh_var "cto_eq_cpair" in
-        let cred_tag = fresh_var "cto_eq_ctag" in
-        let cred_flds = fresh_var "cto_eq_cflds" in
-        let actual_hash = fresh_var "cto_eq_hash" in
         let tail_lst = fresh_var "cto_eq_tail" in
         let matched = fresh_var "cto_eq_match" in
         let is_empty = fresh_var "cto_eq_empty" in
-        let is_script = fresh_var "cto_eq_isscr" in
-        let hash_eq = fresh_var "cto_eq_hashe" in
+        let cred_eq = fresh_var "cto_eq_credeq" in
 
         let k_empty = fresh_cont "cto_eq_empk" in
-        let k_isscr = fresh_cont "cto_eq_iscr" in
-        let k_match = fresh_cont "cto_eq_mtk" in
 
         let continue_tail =
           if remaining = 1 then
@@ -2777,13 +2612,8 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
             bind_primop PTailList [TVar current_list] tail_lst
               (scan tail_lst (remaining - 1))
         in
-        let check_hash_match =
-          bind_primop PSndPair [TVar cred_pair] cred_flds
-            (bind_primop PHeadList [TVar cred_flds] actual_hash
-              (TLetCont (k_match, [hash_eq],
-                TVar hash_eq,
-                TPrimApp (PEqualsData,
-                  [TVar actual_hash; TVar hash_var], k_match))))
+        let check_credential_match =
+          script_credential_equals cred_d script_cred cred_eq (TVar cred_eq)
         in
         let inspect_head_match =
           bind_primop PHeadList [TVar current_list] head_out
@@ -2792,14 +2622,7 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
                  Cabol_common.Plutus_v3.TxOut.address addr_d
                 (unpack_constr_fields addr_d addr_flds
                   (access_field_at addr_flds 0 cred_d
-                    (bind_primop PUnConstrData [TVar cred_d] cred_pair
-                      (bind_primop PFstPair [TVar cred_pair] cred_tag
-                        (TLetCont (k_isscr, [is_script],
-                          TIf (TVar is_script, check_hash_match,
-                               mk_value (VBool false)),
-                          TPrimApp (PEq,
-                            [TVar cred_tag; TVar one_int],
-                            k_isscr)))))))))
+                    check_credential_match))))
         in
         TLetCont (k_empty, [is_empty],
           TIf (TVar is_empty,
@@ -2809,8 +2632,8 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
           TPrimApp (PNullList, [TVar current_list], k_empty))
     in
     TLet (hash_var, hash_data_term,
-      TLet (one_int, mk_value (VInt 1),
-        with_txinfo_list_field ctx txinfo_var
+      construct_script_credential hash_var script_cred
+        (with_txinfo_list_field ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
           (scan outs_l limit)))
   else if expected = 1 && limit = 2 then
@@ -2818,7 +2641,7 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
     let outs_d = fresh_var "cto_one2_outs_d" in
     let outs_l = fresh_var "cto_one2_outs_l" in
     let hash_var = fresh_var "cto_one2_hash_b" in
-    let one_int = fresh_var "cto_one2_scrone" in
+    let script_cred = fresh_var "cto_one2_script_cred" in
     let first_empty = fresh_var "cto_one2_first_empty" in
     let first_match = fresh_var "cto_one2_first_match" in
     let tail_l = fresh_var "cto_one2_tail" in
@@ -2835,23 +2658,10 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
       let addr_d = fresh_var "cto_one2_addr" in
       let addr_flds = fresh_var "cto_one2_aflds" in
       let cred_d = fresh_var "cto_one2_cred" in
-      let cred_pair = fresh_var "cto_one2_cpair" in
-      let cred_tag = fresh_var "cto_one2_ctag" in
-      let cred_flds = fresh_var "cto_one2_cflds" in
-      let actual_hash = fresh_var "cto_one2_hash" in
-      let is_script = fresh_var "cto_one2_isscr" in
-      let hash_eq = fresh_var "cto_one2_hashe" in
+      let cred_eq = fresh_var "cto_one2_credeq" in
 
-      let k_isscr = fresh_cont "cto_one2_iscr" in
-      let k_match = fresh_cont "cto_one2_mtk" in
-
-      let check_hash_match =
-        bind_primop PSndPair [TVar cred_pair] cred_flds
-          (bind_primop PHeadList [TVar cred_flds] actual_hash
-            (TLetCont (k_match, [hash_eq],
-              TVar hash_eq,
-              TPrimApp (PEqualsData,
-                [TVar actual_hash; TVar hash_var], k_match))))
+      let check_credential_match =
+        script_credential_equals cred_d script_cred cred_eq (TVar cred_eq)
       in
       bind_primop PHeadList [TVar current_list] head_out
         (unpack_constr_fields head_out to_flds
@@ -2859,14 +2669,7 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
              Cabol_common.Plutus_v3.TxOut.address addr_d
             (unpack_constr_fields addr_d addr_flds
               (access_field_at addr_flds 0 cred_d
-                (bind_primop PUnConstrData [TVar cred_d] cred_pair
-                  (bind_primop PFstPair [TVar cred_pair] cred_tag
-                    (TLetCont (k_isscr, [is_script],
-                      TIf (TVar is_script, check_hash_match,
-                           mk_value (VBool false)),
-                      TPrimApp (PEq,
-                        [TVar cred_tag; TVar one_int],
-                        k_isscr)))))))))
+                check_credential_match))))
     in
     let exactly_one =
       TLet (first_match, head_matches outs_l,
@@ -2884,8 +2687,8 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
           TPrimApp (PTailList, [TVar outs_l], k_tail)))
     in
     TLet (hash_var, hash_data_term,
-      TLet (one_int, mk_value (VInt 1),
-        with_txinfo_list_field ctx txinfo_var
+      construct_script_credential hash_var script_cred
+        (with_txinfo_list_field ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
           (TLetCont (k_first_empty, [first_empty],
             TIf (TVar first_empty, mk_value (VBool false), exactly_one),
@@ -3611,9 +3414,9 @@ let bounded_sum_output_lovelace_at_address_lookup ctx
             (with_txinfo_list_field ctx txinfo_var
                Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
                (TLet
-                  ( zero_v,
-                    mk_value (VInt 0),
-                    scan outs_l limit (TVar zero_v) ))) ))
+                   ( zero_v,
+                     mk_value (VInt 0),
+                     scan outs_l limit (TVar zero_v) ))) ))
 
 (** sum-input-value-at-address: aggregate [(policy, name)] amount across
     every resolved spending input whose full Address Data equals
@@ -3824,7 +3627,7 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
   let empty_bs = fresh_var "sov_lov_bound_empty_bs" in
   let ada_data = fresh_var "sov_lov_bound_ada_data" in
   let zero_v = fresh_var "sov_lov_bound_zero" in
-  let one_int = fresh_var "sov_lov_bound_one_t" in
+  let script_cred = fresh_var "sov_lov_bound_script_cred" in
 
   let rec scan current_list remaining acc_term =
     if remaining <= 0 then acc_term
@@ -3834,10 +3637,6 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
       let addr_d = fresh_var "sov_lov_bound_addr" in
       let addr_flds = fresh_var "sov_lov_bound_aflds" in
       let cred_d = fresh_var "sov_lov_bound_cred" in
-      let cred_pair = fresh_var "sov_lov_bound_cpair" in
-      let cred_tag = fresh_var "sov_lov_bound_ctag" in
-      let cred_flds = fresh_var "sov_lov_bound_cflds" in
-      let actual_hash = fresh_var "sov_lov_bound_ahash" in
       let value_d = fresh_var "sov_lov_bound_val" in
       let outer_pairs = fresh_var "sov_lov_bound_outer" in
       let amount = fresh_var "sov_lov_bound_amt" in
@@ -3845,12 +3644,9 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
       let new_acc = fresh_var "sov_lov_bound_acc1" in
       let tail_lst = fresh_var "sov_lov_bound_tail" in
       let is_empty = fresh_var "sov_lov_bound_empty" in
-      let is_script = fresh_var "sov_lov_bound_isscr" in
-      let hash_eq = fresh_var "sov_lov_bound_hashe" in
+      let cred_eq = fresh_var "sov_lov_bound_credeq" in
 
       let k_empty = fresh_cont "sov_lov_bound_empk" in
-      let k_isscr = fresh_cont "sov_lov_bound_iscr" in
-      let k_match = fresh_cont "sov_lov_bound_mtk" in
       let k_add = fresh_cont "sov_lov_bound_addk" in
 
       let after_add =
@@ -3879,16 +3675,9 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
                     ~ada_data_term:(TVar ada_data) (TVar outer_pairs),
                   TVar amount )))
       in
-      let check_hash_delta =
-        bind_primop PSndPair [ TVar cred_pair ] cred_flds
-          (bind_primop PHeadList [ TVar cred_flds ] actual_hash
-             (TLetCont
-                ( k_match,
-                  [ hash_eq ],
-                  TIf (TVar hash_eq, read_lovelace, TVar zero_v),
-                  TPrimApp
-                    (PEqualsData, [ TVar actual_hash; TVar hash_var ], k_match)
-                )))
+      let check_credential_delta =
+        script_credential_equals cred_d script_cred cred_eq
+          (TIf (TVar cred_eq, read_lovelace, TVar zero_v))
       in
       let inspect_head_delta =
         bind_primop PHeadList [ TVar current_list ] head_out
@@ -3897,22 +3686,7 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
                 addr_d
                 (unpack_constr_fields addr_d addr_flds
                    (access_field_at addr_flds 0 cred_d
-                      (bind_primop PUnConstrData [ TVar cred_d ] cred_pair
-                         (bind_primop PFstPair [ TVar cred_pair ] cred_tag
-                            (TLet
-                               ( one_int,
-                                 mk_value (VInt 1),
-                                 TLetCont
-                                   ( k_isscr,
-                                     [ is_script ],
-                                     TIf
-                                       ( TVar is_script,
-                                         check_hash_delta,
-                                         TVar zero_v ),
-                                     TPrimApp
-                                       ( PEq,
-                                         [ TVar cred_tag; TVar one_int ],
-                                         k_isscr ) ) ))))))))
+                      check_credential_delta))))
       in
       TLetCont
         ( k_empty,
@@ -3923,16 +3697,17 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
   TLet
     ( hash_var,
       hash_data_term,
-      TLet
-        ( empty_bs,
-          mk_value (VByteString Bytes.empty),
-          bind_primop PBData [ TVar empty_bs ] ada_data
-            (with_txinfo_list_field ctx txinfo_var
-               Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-               (TLet
-                  ( zero_v,
-                    mk_value (VInt 0),
-                    scan outs_l limit (TVar zero_v) ))) ))
+      construct_script_credential hash_var script_cred
+        (TLet
+          ( empty_bs,
+            mk_value (VByteString Bytes.empty),
+            bind_primop PBData [ TVar empty_bs ] ada_data
+              (with_txinfo_list_field ctx txinfo_var
+                 Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+                 (TLet
+                    ( zero_v,
+                      mk_value (VInt 0),
+                      scan outs_l limit (TVar zero_v) ))) )))
 
 let bounded_sum_output_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term limit =
@@ -3944,7 +3719,7 @@ let bounded_sum_output_value_at_script_lookup ctx
   let policy_var = fresh_var "sov_bound_policy_b" in
   let name_var = fresh_var "sov_bound_name_b" in
   let zero_v = fresh_var "sov_bound_zero" in
-  let one_int = fresh_var "sov_bound_one_t" in
+  let script_cred = fresh_var "sov_bound_script_cred" in
 
   let rec scan current_list remaining acc_term =
     if remaining <= 0 then acc_term
@@ -3954,10 +3729,6 @@ let bounded_sum_output_value_at_script_lookup ctx
       let addr_d = fresh_var "sov_bound_addr" in
       let addr_flds = fresh_var "sov_bound_aflds" in
       let cred_d = fresh_var "sov_bound_cred" in
-      let cred_pair = fresh_var "sov_bound_cpair" in
-      let cred_tag = fresh_var "sov_bound_ctag" in
-      let cred_flds = fresh_var "sov_bound_cflds" in
-      let actual_hash = fresh_var "sov_bound_ahash" in
       let value_d = fresh_var "sov_bound_val" in
       let outer_pairs = fresh_var "sov_bound_outer" in
       let amount = fresh_var "sov_bound_amt" in
@@ -3965,12 +3736,9 @@ let bounded_sum_output_value_at_script_lookup ctx
       let new_acc = fresh_var "sov_bound_acc1" in
       let tail_lst = fresh_var "sov_bound_tail" in
       let is_empty = fresh_var "sov_bound_empty" in
-      let is_script = fresh_var "sov_bound_isscr" in
-      let hash_eq = fresh_var "sov_bound_hashe" in
+      let cred_eq = fresh_var "sov_bound_credeq" in
 
       let k_empty = fresh_cont "sov_bound_empk" in
-      let k_isscr = fresh_cont "sov_bound_iscr" in
-      let k_match = fresh_cont "sov_bound_mtk" in
       let k_add = fresh_cont "sov_bound_addk" in
 
       let after_add =
@@ -4009,16 +3777,9 @@ let bounded_sum_output_value_at_script_lookup ctx
                          (TVar outer_pairs)),
                   TVar amount )))
       in
-      let check_hash_delta =
-        bind_primop PSndPair [ TVar cred_pair ] cred_flds
-          (bind_primop PHeadList [ TVar cred_flds ] actual_hash
-             (TLetCont
-                ( k_match,
-                  [ hash_eq ],
-                  TIf (TVar hash_eq, read_asset, TVar zero_v),
-                  TPrimApp
-                    (PEqualsData, [ TVar actual_hash; TVar hash_var ], k_match)
-                )))
+      let check_credential_delta =
+        script_credential_equals cred_d script_cred cred_eq
+          (TIf (TVar cred_eq, read_asset, TVar zero_v))
       in
       let inspect_head_delta =
         bind_primop PHeadList [ TVar current_list ] head_out
@@ -4027,22 +3788,7 @@ let bounded_sum_output_value_at_script_lookup ctx
                 addr_d
                 (unpack_constr_fields addr_d addr_flds
                    (access_field_at addr_flds 0 cred_d
-                      (bind_primop PUnConstrData [ TVar cred_d ] cred_pair
-                         (bind_primop PFstPair [ TVar cred_pair ] cred_tag
-                            (TLet
-                               ( one_int,
-                                 mk_value (VInt 1),
-                                 TLetCont
-                                   ( k_isscr,
-                                     [ is_script ],
-                                     TIf
-                                       ( TVar is_script,
-                                         check_hash_delta,
-                                         TVar zero_v ),
-                                     TPrimApp
-                                       ( PEq,
-                                         [ TVar cred_tag; TVar one_int ],
-                                         k_isscr ) ) ))))))))
+                      check_credential_delta))))
       in
       TLetCont
         ( k_empty,
@@ -4056,15 +3802,14 @@ let bounded_sum_output_value_at_script_lookup ctx
       TLet
         ( policy_var,
           policy_data_term,
-          TLet
-            ( name_var,
-              name_data_term,
-              with_txinfo_list_field ctx txinfo_var
+          TLet (name_var, name_data_term,
+            construct_script_credential hash_var script_cred
+              (with_txinfo_list_field ctx txinfo_var
                 Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
                 (TLet
                    ( zero_v,
                      mk_value (VInt 0),
-                     scan outs_l limit (TVar zero_v) ))) ))
+                     scan outs_l limit (TVar zero_v) )))) ))
 
 (** read-output-datum-field-{int,bytes,data}: find the FIRST output at
     [hash_data_term], assert its datum is an inline OutputDatum

@@ -1528,6 +1528,21 @@ END CONTRACT test-bounded-script-count-calls.
         "bounded script count helpers should compare script hashes"
         (contains_primop Cps_ast.PEqualsData cps.body);
       assert_bool
+        "bounded script count helpers should construct ScriptCredential data"
+        (count_primop Cps_ast.PConstrData cps.body >= 2
+         && count_primop Cps_ast.PMkCons cps.body >= 2
+         && count_primop Cps_ast.PMkNilData cps.body >= 2);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded input count should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "cti_bound_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output count should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "cto_bound_script_cred" cps.body);
+      assert_bool
         "bounded script count calls should still materialize integer counts"
         (count_primop Cps_ast.PAdd cps.body > 0);
       assert_equal
@@ -1791,6 +1806,16 @@ END CONTRACT test-bounded-script-count-guards.
       assert_bool
         "bounded count reject guards should still compare script hashes"
         (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"exact input count guard should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "cti_exact_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"exact output count guard should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "cto_exact_script_cred" cps.body);
       assert_bool
         "bounded count reject guards should null-check declared slots"
         (count_primop Cps_ast.PNullList cps.body >= 5);
@@ -1868,6 +1893,16 @@ END CONTRACT test-bounded-script-count-zero-guards.
       assert_bool
         "zero count reject guards should still compare script hashes"
         (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"zero input count guard should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "cti_eq_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"zero output count guard should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "cto_eq_script_cred" cps.body);
       assert_bool
         "zero count reject guards should null-check declared slots"
         (count_primop Cps_ast.PNullList cps.body >= 4);
@@ -1942,6 +1977,16 @@ END CONTRACT test-bounded-script-count-nonzero-guard.
         ~msg:"exact-one-of-two count guards should not materialize integer counts"
         0
         (count_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-of-two input count guard should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "cti_one2_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-of-two output count guard should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "cto_one2_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"fused input count guard should not rebind the discarded RETURNING variable"
@@ -2168,6 +2213,16 @@ END CONTRACT test-bounded-script-lovelace-sums.
       assert_bool
         "bounded script lovelace sums should compare script hashes"
         (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded input lovelace sum should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "siv_lov_bound_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output lovelace sum should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "sov_lov_bound_script_cred" cps.body);
       assert_bool
         "bounded script lovelace sums should add matching lovelace"
         (contains_primop Cps_ast.PAdd cps.body);
@@ -2304,6 +2359,10 @@ END CONTRACT test-bounded-script-asset-sums.
       assert_bool
         "bounded script asset sums should compare script hashes and asset keys"
         (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_bool
+        "bounded script asset sums should build ScriptCredential data"
+        (count_letcont_param_prefix "siv_bound_script_cred" cps.body >= 1
+         && count_letcont_param_prefix "sov_bound_script_cred" cps.body >= 1);
       assert_bool
         "bounded script asset sums should decode nested value maps"
         (contains_primop Cps_ast.PUnMapData cps.body);
@@ -2479,6 +2538,16 @@ END CONTRACT test-bounded-value-sum-guards.
       assert_bool
         "fused value-sum guards should still compare addresses/script hashes and asset keys"
         (contains_primop Cps_ast.PEqualsData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused input value-sum guard should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "siv_bound_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused output value-sum guard should build one ScriptCredential"
+        1
+        (count_letcont_param_prefix "sov_bound_script_cred" cps.body);
       assert_bool
         "fused value-sum guards should compare summed amounts with expected literals"
         (contains_primop Cps_ast.PEq cps.body);

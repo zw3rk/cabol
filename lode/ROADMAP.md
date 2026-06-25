@@ -2887,11 +2887,15 @@ dependencies.
   record field-list cache when available. Another 2026-06-25 follow-up
   decodes cached bounded `txInfo.outputs` once in the V3 preamble and
   reuses that list across output scans and indexed `outputs[n]` access.
+  Another 2026-06-25 follow-up constructs the expected
+  `ScriptCredential` once per bounded script-hash scan and compares
+  ledger-origin credentials directly with `equalsData` instead of
+  destructuring each credential.
   Regenerating
   `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 41,261 UPLC text bytes, 518 manifest lines, and 74
+  with 39,916 UPLC text bytes, 502 manifest lines, and 76
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -2943,10 +2947,14 @@ dependencies.
   and leaf-key caches wrap immediate fused bounded value-sum guards, so
   the validation policy/name fields decode once at first use and the
   later attacker-output and signature checks reuse the cached redeemer
-  field list. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
+  field list. Another 2026-06-25 follow-up constructs expected
+  `ScriptCredential` data once for bounded script-hash input/output
+  scans and compares ledger-origin credentials directly, avoiding
+  repeated credential tag/hash destructuring. Regenerating
+  `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 47,952 UPLC text bytes, 602 manifest
-  lines, and 83 manifest-counted builtins after the UPLC optimizer
+  recursiveListWalker=False` with 42,110 UPLC text bytes, 531 manifest
+  lines, and 80 manifest-counted builtins after the UPLC optimizer
   stopped duplicating multi-use partial decoder bindings. The focused
   Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -3081,10 +3089,13 @@ dependencies.
   fixture now declares two outputs, one mint policy/token slot, and one
   output policy/token slot. A 2026-06-25 follow-up decodes cached
   bounded `txInfo.outputs` once in the V3 preamble for the script-output
-  and attacker-output checks. Regenerating `ctf-09-multisig-treasury-v3`
+  and attacker-output checks. Another 2026-06-25 follow-up compares
+  bounded output script-hash credentials directly against constructed
+  `ScriptCredential` data instead of destructuring each credential.
+  Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 44,022 UPLC text
-  bytes, 546 manifest lines, and 67 manifest-counted builtins after the
+  recursiveUplc=False, recursiveListWalker=False` with 39,888 UPLC text
+  bytes, 498 manifest lines, and 62 manifest-counted builtins after the
   exact-one two-output script-count guard path, immediate bounded
   minted-token / output asset-sum reject guard paths, fused-guard
   linkage cache reuse, and after the UPLC optimizer stopped duplicating

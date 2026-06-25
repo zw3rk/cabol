@@ -134,15 +134,16 @@ map scan. Non-lovelace output-address asset sums still use bounded
 `Value` map scans when declared and the recursive generic lookup when
 unbounded.
 
-2026-06-20 — CTF-06 tipjar-v2 token-bloat transcription now generates a
-nonrecursive Blaster project profile for the bounded exploit shape:
-41,261 UPLC bytes, 518 UPLC lines, and 74 manifest-counted builtins
-after switching its single script-input/script-output value reads to
+2026-06-20 — CTF-06 tipjar-v2 token-bloat transcription generates a
+nonrecursive Blaster project profile for the bounded exploit shape.
+After switching its single script-input/script-output value reads to
 indexed `value-of-input-asset` / `value-of-output-asset` calls,
 routing literal `"" ""` indexed ADA reads through the direct lovelace
 lookup instead of the generic native-asset map path, and caching the
 one-slot `txInfo.inputs` plus bounded `txInfo.outputs` fields once in
-the V3 preamble for helper/assertion reuse. A 2026-06-25 follow-up also
+the V3 preamble for helper/assertion reuse, the profile stood at
+41,261 UPLC bytes, 518 UPLC lines, and 74 manifest-counted builtins.
+A 2026-06-25 follow-up also
 caches repeated indexed `inputs[n].resolved.value` /
 `outputs[n].value` pair-list decodes at first use, so later indexed
 lovelace/native-asset reads at the same slot reuse the same decoded
@@ -167,7 +168,11 @@ immediate fused bounded value-sum guards and builds leaf caches from an
 in-scope record field-list cache when available. Another 2026-06-25
 follow-up decodes cached bounded `txInfo.outputs` once in the V3
 preamble and reuses that list across output scans and indexed
-`outputs[n]` access.
+`outputs[n]` access. Another 2026-06-25 follow-up constructs the
+expected `ScriptCredential` once per bounded script-hash scan and
+compares ledger-origin credentials directly with `equalsData` instead
+of destructuring each credential, bringing the current profile to
+39,916 UPLC bytes, 502 UPLC lines, and 76 manifest-counted builtins.
 Runtime
 script-hash native-asset sums can use declared input/output `Value` map
 bounds, Blaster script-hash native-asset total predicates lower to
@@ -212,11 +217,13 @@ attacker-output and signature checks reuse the cached redeemer field
 list.
 It records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 47,952 UPLC bytes, 602 UPLC lines, and
-83 manifest-counted builtins after the V3 preamble decodes cached
+recursiveListWalker=False` with 42,110 UPLC bytes, 531 UPLC lines, and
+80 manifest-counted builtins after the V3 preamble decodes cached
 bounded `txInfo.outputs` once for output scans while deliberately
-leaving two-slot `txInfo.inputs` scans local, and after the UPLC
-optimizer stopped duplicating multi-use partial decoder bindings. The
+leaving two-slot `txInfo.inputs` scans local, after the UPLC optimizer
+stopped duplicating multi-use partial decoder bindings, and after
+bounded script-hash input/output scans started comparing ledger-origin
+credentials directly against constructed `ScriptCredential` data. The
 focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
 Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
@@ -237,12 +244,14 @@ minted-token and output asset-sum reject guards. Its exact
 two-output `COUNT 1` script-output guard uses the finite exact-one
 boolean path instead of materializing an integer count, and records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 44,022 UPLC bytes, 546 UPLC lines, and
-67 manifest-counted builtins after the V3 preamble decodes cached
+recursiveListWalker=False` with 39,888 UPLC bytes, 498 UPLC lines, and
+62 manifest-counted builtins after the V3 preamble decodes cached
 bounded `txInfo.outputs` once for the script-output and attacker-output
-checks, and after fused bounded value-sum guards can reuse cached
-linkage keys and record field lists plus the UPLC optimizer stopped
-duplicating multi-use partial decoder bindings. The
+checks, after bounded output script-hash scans started comparing
+ledger-origin credentials directly against constructed
+`ScriptCredential` data, and after fused bounded value-sum guards can
+reuse cached linkage keys and record field lists plus the UPLC
+optimizer stopped duplicating multi-use partial decoder bindings. The
 focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
 Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
