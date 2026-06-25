@@ -57,7 +57,8 @@ Latest review resolution, stated as compiler decisions:
   canonicalizes to `PIC 9(78)`. `ZK-FIELD-ELEMENT` canonicalizes to
   `PIC 9(78) USAGE IS COMPUTATIONAL-X`, and `USAGE IS
   ZK-FIELD-ELEMENT` is accepted only on the matching field-sized numeric
-  PIC.
+  PIC. The only shorthand that fills in `PIC 9(78)` is scalar-field
+  shorthand; octet-vector sugar always fills in byte-shaped storage.
 - Disclosure order is source before target. The canonical spelling is
   `MOVE source TO ledger-target WITH DISCLOSURE`; `DISCLOSE source TO
   ledger-target` is an alias. `DISCLOSE ledger-target FROM source` is an
@@ -74,6 +75,12 @@ Latest review resolution, stated as compiler decisions:
   for a 64-byte witness slot fails in phase `proof-setup`. Neither case
   is a classic COBOL truncating move.
 
+This is a boundary validation contract, not a `.cabol` runtime option.
+The local adapter validates the value supplied by the caller, ledger
+snapshot, or witness callback. If that value is overwide, no circuit
+witness is assembled, no proof is produced, and no transaction is
+submitted.
+
 The tempting rule `OCTET-VECTOR LENGTH 32 => PIC 9(78)` is explicitly
 not part of v1. It would hide a bytes-to-field conversion inside a
 declaration and erase whether the value should be checked as exact byte
@@ -82,6 +89,18 @@ transport or as a scalar field element. Use `OCTET-VECTOR LENGTH 32` or
 preimages, hashes, and messages. Use `ZK-FIELD-ELEMENT` or
 `PIC 9(78) USAGE IS COMPUTATIONAL-X` only when the source value is
 semantically a backend scalar.
+
+When reviewing examples, classify declarations by semantic role before
+judging the spelling:
+
+- a hash preimage, digest, public key, signature, nonce, or message
+  fragment is byte transport data and should use `PIC X(N) USAGE IS
+  OCTET-VECTOR` or `OCTET-VECTOR LENGTH N`;
+- a backend arithmetic scalar should use `PIC 9(78) USAGE IS
+  COMPUTATIONAL-X`, `ZK-FIELD-ELEMENT`, or `PIC 9(78) USAGE IS
+  ZK-FIELD-ELEMENT`;
+- a future bytes-to-field coercion must be an explicit intrinsic with
+  visible failure semantics, not a declaration desugaring.
 
 The disclosure rule has the same source/target direction as normal
 COBOL data movement. The preferred spelling is therefore `MOVE source TO

@@ -86,6 +86,14 @@ byte-vector secret key into `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or
 combines `OCTET-VECTOR LENGTH N` with `USAGE IS ZK-FIELD-ELEMENT`, has
 changed the generated program and must be treated as a generator bug.
 
+The generator should label examples by role, not just by syntax
+validity. A scalar-field declaration such as
+`PIC 9(78) USAGE IS COMPUTATIONAL-X` is valid when the generated value is
+a backend scalar, but it is the wrong role for a bulletin-board
+`SECRET-KEY` hash preimage. A mixed declaration such as
+`OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT` is invalid-profile
+source until CABOL defines an explicit bytes-to-field conversion.
+
 `MIDNIGHT_ZKIR_TARGET_DESIGN.md` is the source of truth for Midnight
 syntax. Property generators consume that contract instead of inventing a
 property-only dialect:
@@ -1272,6 +1280,12 @@ The first form is legal for scalar-field values, but wrong for the
 bulletin-board `SECRET-KEY` because that value is a byte preimage. The
 second form is deferred until CABOL specifies explicit bytes-to-field
 conversion semantics.
+
+Property reports should keep that distinction visible. A minimized
+counterexample may say "role mismatch: hash preimage rendered as scalar"
+for the first form, but it should reserve parser/type diagnostics for
+the second form. That keeps legal scalar-field programs from being
+confused with invalid mixed byte/scalar declarations.
 
 The generator should therefore track the canonical type after desugaring
 and the source-level intent that produced it. `OCTET-VECTOR LENGTH 32`
