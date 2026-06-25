@@ -39,7 +39,11 @@ byte-vector / field-element declarations until explicit bytes-to-field
 conversion semantics exist, preserve the canonical `(PIC shape, USAGE
 interpretation, semantic domain)` triple through generation and
 diagnostics, and reject overwide fixed-width inputs with local ZK
-circuit generation diagnostics before proof construction
+circuit generation diagnostics before proof construction. These local
+diagnostics validate the original supplied adapter payload by lowered
+ABI byte width, so an oversized `PIC X(N)` entry argument is not first
+trimmed into a source-level COBOL `MOVE`; non-ASCII strings are judged
+by encoded byte length, not character count. This happens
 instead of preserving classic COBOL truncation or reporting those
 adapter failures as on-chain rejections; property examples use
 phase-qualified local assertions such as:

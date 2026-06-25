@@ -56,6 +56,10 @@ This is a conformance requirement, not a pretty-printer preference:
 `MIDNIGHT_ZKIR_TARGET_DESIGN.md` is the source of truth for Midnight
 syntax, and property generation consumes that contract instead of
 inventing a property-only dialect.
+The property model should therefore keep the same canonical source
+record the compiler keeps: original spelling, canonical `PIC` shape,
+canonical `USAGE`, semantic domain, and boundary phase. Syntactic sugar
+may change the printed form, but it must not change that record.
 In particular, the generator must not turn `FUNCTION
 PERSISTENT-HASH(...)` into `CALL "PERSISTENT-HASH"`, must not shrink or
 pretty-print `OCTET-VECTOR LENGTH N` as `PIC 9(78)`, must not repair
@@ -90,6 +94,10 @@ property.
 Test output may present this class as a local ZK circuit generation
 error for humans, but replay metadata and `EXPECT` clauses must keep the
 phase-qualified `input-adapter` or `proof-setup` classification.
+That terminology is precise: a local ZK circuit generation error stops
+scenario adaptation or proof setup before a witness, proof, or
+transaction exists. It is not an executable CABOL `REJECT-TRANSACTION`
+path and not a verifier rejection submitted to chain.
 
 The `FUNCTION PERSISTENT-HASH(...)` form in an `EXPECT` clause is not an
 alternate property syntax. It is the same COBOL-85 intrinsic-function
@@ -922,6 +930,8 @@ Illustrative Midnight property shape:
 
        PROPERTY POST-FAILS-OVERWIDE-MESSAGE-INPUT.
            GENERATE SK AS OCTET-VECTOR LENGTH 32.
+      *    MSG is a generated scenario value, not a linkage field.
+      *    It is intentionally wider than PASSING-MESSAGE PIC X(64).
            GENERATE MSG AS PIC X(100).
            INITIAL LEDGER BOARD-STATUS FROM VALUE 0.
            WITNESS SECRET-KEY FROM SK.

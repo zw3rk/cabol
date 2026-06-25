@@ -824,10 +824,13 @@ The 2026-06-25 wording also makes the `PIC` policy explicit: CABOL keeps
 field-element sugar fill in different records. `OCTET-VECTOR LENGTH N`
 is exact byte storage (`PIC X(N) USAGE IS OCTET-VECTOR`);
 `ZK-FIELD-ELEMENT` is scalar field storage
-(`PIC 9(78) USAGE IS COMPUTATIONAL-X`). A 100-character scenario value
+(`PIC 9(78) USAGE IS COMPUTATIONAL-X`). A 100-byte ASCII scenario value
 supplied to `PASSING-MESSAGE PIC X(64)` remains the original overwide
-adapter input and must report a local size diagnostic, not a truncated
-success and not an on-chain rejection.
+adapter input and must report a local size diagnostic before proof
+construction, not a truncated success and not an on-chain rejection.
+For non-ASCII source text, the check is against the lowered encoded byte
+width; character count may be useful local context, but it is not the
+adapter's acceptance rule.
 The short conformance matrix is the current policy for positive examples
 and generated properties. The right-hand column may appear in negative
 fixtures only, where the expected result is a parser, target, type, or

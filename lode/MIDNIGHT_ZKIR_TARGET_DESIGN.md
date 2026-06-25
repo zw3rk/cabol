@@ -30,6 +30,13 @@ so these are v1 language choices rather than compatibility deprecations.
 Older sketches remain useful only as invalid-profile tests with explicit
 diagnostics.
 
+The short rule is: keep the source COBOL-like, but make every
+privacy-critical direction explicit. Pure deterministic computation uses
+COBOL-85 style `FUNCTION` expressions; host or witness effects use
+`CALL ... RETURNING`; declaration sugar fills a canonical `PIC` /
+`USAGE` / semantic-domain record; and every public ledger write reads
+left-to-right as `source TO target`.
+
 | Concern | Positive v1 source | Rejected or invalid-profile source | Reason |
 | --- | --- | --- | --- |
 | required target | `COMPILER-TARGET. CARDANO-UPLC-V3.` or `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` | missing target, unknown target, or `PLUTUS-UPLC-V3` | The target is part of the language contract. `CARDANO` names the current host ledger and Plutus V3 script-context semantics; `UPLC` already names Untyped Plutus Core. |
@@ -43,11 +50,11 @@ diagnostics.
 The type model is PIC/USAGE-first. The compiler keeps a canonical
 `(PIC shape, USAGE interpretation, semantic domain)` record for every
 storage item. Sugar may fill in that record, but it must not change the
-domain:
+domain or perform a hidden conversion:
 
 | Source spelling | Canonical PIC / USAGE | Domain |
 | --- | --- | --- |
-| `PIC X(N)` | `PIC X(N)` | ordinary fixed byte/text field with checked maximum width at external boundaries |
+| `PIC X(N)` | `PIC X(N)` | ordinary fixed byte/text field with checked maximum width at external boundaries; cryptographic byte intent requires explicit `USAGE IS OCTET-VECTOR` or sugar |
 | `PIC X(N) USAGE IS OCTET-VECTOR` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector |
 | `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector |
 | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element |
@@ -59,6 +66,12 @@ not part of v1. It hides a bytes-to-field conversion inside a declaration
 and erases whether the value should be checked as exact byte transport or
 as a scalar field element. The misspelling `OCTET-ECTOR` may receive a
 spelling suggestion, but it is not a compatibility spelling.
+
+In other words, `OCTET-VECTOR LENGTH 32` is shorthand for
+`PIC X(32) USAGE IS OCTET-VECTOR`, while `ZK-FIELD-ELEMENT` is shorthand
+for `PIC 9(78) USAGE IS COMPUTATIONAL-X`. They are two different source
+domains with different adapter checks, intrinsic signatures, oracle
+generators, and shrinkers.
 
 The word "maximum" in the ordinary `PIC X(N)` row does not preserve
 classic COBOL truncation. It only means shorter externally supplied byte
@@ -165,6 +178,13 @@ message passed to `PASSING-MESSAGE PIC X(64)` is therefore an
 witness is assembled, no proof is produced, no transaction is submitted,
 and contract code cannot catch or reclassify the failure with
 `REJECT-TRANSACTION`.
+
+When this document says the compiler or runtime "throws a ZK circuit
+generation error", it means that local toolchain phase returns a
+structured diagnostic such as `MIDNIGHT-SIZE-001` and stops proof
+construction. It does not mean a CABOL procedure exception, a
+COBOL-style `ON SIZE ERROR` branch, a contract-level
+`REJECT-TRANSACTION`, or an on-chain verifier rejection.
 
 Implementation artifacts must preserve the same distinctions:
 
