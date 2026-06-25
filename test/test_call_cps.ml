@@ -2000,6 +2000,171 @@ END CONTRACT test-bounded-script-count-nonzero-guard.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_bounded_input_script_two_count_guards_fuse_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-input-script-two-count-guards.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT FIRST-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+    SELECT SECOND-SCRIPT ASSIGN TO
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-FIRST-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-SECOND-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING FIRST-SCRIPT
+             RETURNING WS-FIRST-INPUTS.
+        IF WS-FIRST-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad first script input count"
+        END-IF.
+        CALL "count-tx-inputs-at-script"
+             USING SECOND-SCRIPT
+             RETURNING WS-SECOND-INPUTS.
+        IF WS-SECOND-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad second script input count"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-bounded-input-script-two-count-guards.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_input_script_two_count_guards.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two input count guards should avoid fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two input count guards should avoid materialized integer counts"
+        0
+        (count_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two input count guards should avoid standalone exact-one scans"
+        0
+        (count_letcont_param_prefix "cti_one2_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two input count guards should build the first ScriptCredential once"
+        1
+        (count_letcont_param_prefix
+           "cti_two_one_first_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two input count guards should build the second ScriptCredential once"
+        1
+        (count_letcont_param_prefix
+           "cti_two_one_second_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two input count guards should tail only between declared slots"
+        1
+        (count_letcont_param_prefix "cti_two_one_tail" cps.body);
+      assert_bool
+        "two input count guards should preserve distinct reject branches"
+        (count_primop Cps_ast.PEq cps.body >= 2)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_input_script_two_count_guard_keeps_reused_result_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-input-script-two-count-guard-reuse.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT FIRST-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+    SELECT SECOND-SCRIPT ASSIGN TO
+        SCRIPT-HASH "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-FIRST-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-SECOND-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING FIRST-SCRIPT
+             RETURNING WS-FIRST-INPUTS.
+        IF WS-FIRST-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad first script input count"
+        END-IF.
+        CALL "count-tx-inputs-at-script"
+             USING SECOND-SCRIPT
+             RETURNING WS-SECOND-INPUTS.
+        IF WS-SECOND-INPUTS IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad second script input count"
+        END-IF.
+        IF WS-FIRST-INPUTS < 99
+           ACCEPT
+        ELSE
+           ACCEPT
+        END-IF.
+
+END CONTRACT test-bounded-input-script-two-count-guard-reuse.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_bounded_input_script_two_count_guard_reuse.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two input count fusion should not fire when a result is reused"
+        0
+        (count_letcont_param_prefix
+           "cti_two_one_first_script_cred" cps.body);
+      assert_bool
+        "reused input count should keep the materialized integer count"
+        (count_primop Cps_ast.PAdd cps.body > 0);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"reused-count fallback should still avoid recursive walkers"
+        0
+        (count_builtin "fix" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_bounded_script_count_then_value_guard_fuses_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -4649,9 +4814,12 @@ END CONTRACT test-bounded-output-address-asset-sum-call.
       assert_bool
         "bounded output-address asset sum should decode output values"
         (contains_primop Cps_ast.PUnMapData cps.body);
-      assert_bool
-        "bounded output-address asset sum should add matching quantities"
-        (contains_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:
+          "one-slot output-address asset sum should not materialize an accumulator add"
+        0
+        (count_primop Cps_ast.PAdd cps.body);
       assert_bool
         "bounded non-lovelace output-address asset sum should use asset map scans"
         (count_letcont_prefix "voab" cps.body > 0);
@@ -4659,6 +4827,61 @@ END CONTRACT test-bounded-output-address-asset-sum-call.
         ~printer:string_of_int
         ~msg:"one bounded output-address asset slot should not tail after its final add"
         0
+        (count_letcont_param_prefix "soad_bound_tail" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_address_asset_sum_two_slots_keeps_accumulator_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-output-address-asset-sum-two-slots.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-QUANTITY PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET  PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-output-value-at-address"
+             USING SELLER-ADDRESS EXPECTED-POLICY EXPECTED-ASSET
+             RETURNING WS-QUANTITY.
+        ACCEPT.
+
+END CONTRACT test-bounded-output-address-asset-sum-two-slots.
+|} in
+  match Parse.parse_string
+          ~filename:"test_bounded_output_address_asset_sum_two_slots.cabol"
+          code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-slot output-address asset sum should still avoid fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_bool
+        "two-slot output-address asset sum should keep the accumulator add"
+        (contains_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-slot output-address asset sum should tail only between slots"
+        1
         (count_letcont_param_prefix "soad_bound_tail" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
@@ -5466,6 +5689,10 @@ let suite =
       test_bounded_script_count_reject_guards_allow_zero_below_bound;
     "test_bounded_script_count_reject_guards_fuse_nonzero_below_bound" >::
       test_bounded_script_count_reject_guards_fuse_nonzero_below_bound;
+    "test_bounded_input_script_two_count_guards_fuse_cps" >::
+      test_bounded_input_script_two_count_guards_fuse_cps;
+    "test_bounded_input_script_two_count_guard_keeps_reused_result_cps" >::
+      test_bounded_input_script_two_count_guard_keeps_reused_result_cps;
     "test_bounded_script_count_then_value_guard_fuses_cps" >::
       test_bounded_script_count_then_value_guard_fuses_cps;
     "test_bounded_script_count_then_value_guard_requires_value_bounds" >::
@@ -5554,6 +5781,8 @@ let suite =
       test_output_address_lovelace_call_without_bounds_keeps_recursive_cps;
     "test_output_address_asset_sum_uses_bounded_outputs_cps" >::
       test_output_address_asset_sum_uses_bounded_outputs_cps;
+    "test_output_address_asset_sum_two_slots_keeps_accumulator_cps" >::
+      test_output_address_asset_sum_two_slots_keeps_accumulator_cps;
     "test_output_address_lovelace_sum_uses_direct_lovelace_cps" >::
       test_output_address_lovelace_sum_uses_direct_lovelace_cps;
     "test_nested_linkage_call_operands_keep_field_position_chain" >::

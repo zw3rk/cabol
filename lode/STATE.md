@@ -223,10 +223,17 @@ caches wrap immediate fused bounded value-sum reject guards, so the
 validation policy/name fields decode once at first use and the later
 attacker-output and signature checks reuse the cached redeemer field
 list.
+Another 2026-06-25 follow-up fuses adjacent exact-one
+`count-tx-inputs-at-script` guards over the declared two-input witness
+into one status-returning bounded scan, preserving the original first
+vs second count reject reason while avoiding a second input-list pass.
+The one-slot bounded `sum-output-value-at-address` asset path also
+returns the matched amount directly instead of materializing an
+accumulator add.
 It records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 42,110 UPLC bytes, 531 UPLC lines, and
-80 manifest-counted builtins after the V3 preamble decodes cached
+recursiveListWalker=False` with 41,229 UPLC bytes, 520 UPLC lines, and
+74 manifest-counted builtins after the V3 preamble decodes cached
 bounded `txInfo.outputs` once for output scans while deliberately
 leaving two-slot `txInfo.inputs` scans local, after the UPLC optimizer
 stopped duplicating multi-use partial decoder bindings, and after
@@ -236,7 +243,9 @@ focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
 Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
 `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
-50,056-byte / 632-line / 106-builtin nonrecursive profile; strict
+50,056-byte / 632-line / 106-builtin nonrecursive profile. A 2026-06-25
+rerun against the current 41,229-byte / 520-line / 74-builtin profile
+still timed out in `CabolBlaster.Prepared` after 300 seconds; strict
 `Valid` is not yet established for the current smaller profile and the
 open blocker remains Blaster preparation scale.
 

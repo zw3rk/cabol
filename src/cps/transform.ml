@@ -1230,6 +1230,81 @@ let try_output_script_count_one_value_guard_fusion ctx
       | _ -> None)
   | _ -> None
 
+let try_input_script_two_count_one_guard_fusion ctx
+    first_stmt first_if_stmt second_stmt second_if_stmt rest_after rest_thunk =
+  match first_stmt.node, second_stmt.node with
+  | CallStmt first_call, CallStmt second_call -> (
+      match
+        ( literal_call_name first_call,
+          literal_call_name second_call,
+          first_call.returning,
+          second_call.returning,
+          first_call.using_params,
+          second_call.using_params,
+          reject_if_payload first_if_stmt,
+          reject_if_payload second_if_stmt )
+      with
+      | ( Some "count-tx-inputs-at-script",
+          Some "count-tx-inputs-at-script",
+          Some first_result,
+          Some second_result,
+          [first_hash_op],
+          [second_hash_op],
+          Some (first_condition, first_reason),
+          Some (second_condition, second_reason) )
+        when not (stmts_mention first_result
+                    (second_stmt :: second_if_stmt :: rest_after))
+             && not (stmts_mention second_result rest_after) -> (
+          match
+            ( exact_count_reject_value first_result first_condition,
+              exact_count_reject_value second_result second_condition,
+              Transform_v3_helpers.txinfo_occurs_bound
+                ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.inputs )
+          with
+          | Some 1, Some 1, Some 2 ->
+              let status =
+                Utils.with_stmt_loc first_stmt.loc (fun () ->
+                  let first_hash_data_term =
+                    Transform_expr.lift_operand_to_data ctx first_hash_op
+                  in
+                  let second_hash_data_term =
+                    Transform_expr.lift_operand_to_data ctx second_hash_op
+                  in
+                  Transform_v3_helpers
+                    .bounded_two_inputs_at_script_count_one_status_lookup
+                    ctx ~first_hash_data_term ~second_hash_data_term)
+              in
+              let status_var =
+                fresh_var "cti_two_count_status"
+              in
+              let is_success =
+                fresh_var "cti_two_count_success"
+              in
+              let is_first_failure =
+                fresh_var "cti_two_count_first_failure"
+              in
+              let k_success = fresh_cont "cti_two_count_success" in
+              let k_first = fresh_cont "cti_two_count_first" in
+              let rest_term = rest_thunk () in
+              Some
+                (TLet (status_var, status,
+                  TLetCont (k_success, [is_success],
+                    TIf (TVar is_success,
+                      rest_term,
+                      TLetCont (k_first, [is_first_failure],
+                        TIf (TVar is_first_failure,
+                          TError (reject_message first_reason),
+                          TError (reject_message second_reason)),
+                        TPrimApp (PEq,
+                          [TVar status_var; mk_value (VInt 1)],
+                          k_first))),
+                    TPrimApp (PEq,
+                      [TVar status_var; mk_value (VInt 0)],
+                      k_success))))
+          | _ -> None)
+      | _ -> None)
+  | _ -> None
+
 (* {1 Loop accumulator helpers and PERFORM transforms}
 
    Moved to {!Transform_perform}. The functions there take a
@@ -2842,6 +2917,17 @@ and transform_stmts ctx stmts =
     | [ s ] -> transform_stmt ctx s
     | s :: ((next :: rest_after) as rest) -> (
         let rec continue_with_statement ctx =
+          let fused_two_count_guard =
+            match rest with
+            | first_if_stmt :: second_stmt :: second_if_stmt :: after_second ->
+                try_input_script_two_count_one_guard_fusion ctx
+                  s first_if_stmt second_stmt second_if_stmt after_second
+                  (fun () -> go ctx after_second)
+            | _ -> None
+          in
+          match fused_two_count_guard with
+          | Some term -> term
+          | None -> (
           let fused_count_value_guard =
             match rest with
             | count_if_stmt :: sum_stmt :: sum_if_stmt :: after_sum ->
@@ -2927,7 +3013,7 @@ and transform_stmts ctx stmts =
                   if Utils.has_terminal_unit s_term then
                     Utils.replace_terminal_unit s_term rest_term
                   else
-                    TLet (Utils.fresh_var "ignore", s_term, rest_term)))))
+                    TLet (Utils.fresh_var "ignore", s_term, rest_term))))))
         in
         let with_leaf_cache ctx =
           let linkage_leaf_candidates =

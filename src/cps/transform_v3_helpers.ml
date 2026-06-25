@@ -1228,8 +1228,100 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
       bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit,
       TLet (expected_var, mk_value (VInt expected),
         TLetCont (k_eq, [is_equal],
-          TVar is_equal,
-          TPrimApp (PEq, [TVar count; TVar expected_var], k_eq))))
+            TVar is_equal,
+            TPrimApp (PEq, [TVar count; TVar expected_var], k_eq))))
+
+let bounded_two_inputs_at_script_count_one_status_lookup ctx
+    ~first_hash_data_term ~second_hash_data_term =
+  let txinfo_var = find_txinfo_var ctx.linkage_param_names in
+  let inputs_d = fresh_var "cti_two_one_ins_d" in
+  let inputs_l = fresh_var "cti_two_one_ins_l" in
+  let first_hash_var = fresh_var "cti_two_one_first_hash_b" in
+  let second_hash_var = fresh_var "cti_two_one_second_hash_b" in
+  let first_script_cred = fresh_var "cti_two_one_first_script_cred" in
+  let second_script_cred = fresh_var "cti_two_one_second_script_cred" in
+  let first_empty = fresh_var "cti_two_one_first_empty" in
+  let tail_l = fresh_var "cti_two_one_tail" in
+  let second_empty = fresh_var "cti_two_one_second_empty" in
+
+  let k_first_empty = fresh_cont "cti_two_one_first_empk" in
+  let k_tail = fresh_cont "cti_two_one_tailk" in
+  let k_second_empty = fresh_cont "cti_two_one_second_empk" in
+
+  let success = mk_value (VInt 0) in
+  let first_failure = mk_value (VInt 1) in
+  let second_failure = mk_value (VInt 2) in
+
+  let exact_one first_match second_match =
+    TIf (first_match,
+      TIf (second_match, mk_value (VBool false), mk_value (VBool true)),
+      second_match)
+  in
+  let finish first_ok second_ok =
+    TIf (first_ok, TIf (second_ok, success, second_failure), first_failure)
+  in
+  let finish_single first_match second_match =
+    finish first_match second_match
+  in
+  let finish_pair first_a second_a first_b second_b =
+    finish
+      (exact_one first_a first_b)
+      (exact_one second_a second_b)
+  in
+  let inspect_head current_list continue =
+    let head_in = fresh_var "cti_two_one_head" in
+    let in_flds = fresh_var "cti_two_one_iflds" in
+    let txout_d = fresh_var "cti_two_one_txout" in
+    let to_flds = fresh_var "cti_two_one_toflds" in
+    let addr_d = fresh_var "cti_two_one_addr" in
+    let addr_flds = fresh_var "cti_two_one_aflds" in
+    let cred_d = fresh_var "cti_two_one_cred" in
+    let first_eq = fresh_var "cti_two_one_first_eq" in
+    let second_eq = fresh_var "cti_two_one_second_eq" in
+
+    bind_primop PHeadList [TVar current_list] head_in
+      (unpack_constr_fields head_in in_flds
+        (access_field_at in_flds 1 txout_d
+          (unpack_constr_fields txout_d to_flds
+            (access_field_at to_flds 0 addr_d
+              (unpack_constr_fields addr_d addr_flds
+                (access_field_at addr_flds 0 cred_d
+                  (script_credential_equals cred_d first_script_cred first_eq
+                    (script_credential_equals cred_d second_script_cred second_eq
+                      (continue (TVar first_eq) (TVar second_eq))))))))))
+  in
+  let inspect_second first_a second_a =
+    TLetCont (k_second_empty, [second_empty],
+      TIf (TVar second_empty,
+        finish_single first_a second_a,
+        inspect_head tail_l (fun first_b second_b ->
+          finish_pair first_a second_a first_b second_b)),
+      TPrimApp (PNullList, [TVar tail_l], k_second_empty))
+  in
+  let inspect_first =
+    inspect_head inputs_l (fun first_a second_a ->
+      TLetCont (k_tail, [tail_l],
+        inspect_second first_a second_a,
+        TPrimApp (PTailList, [TVar inputs_l], k_tail)))
+  in
+  TLet
+    ( first_hash_var,
+      first_hash_data_term,
+      TLet
+        ( second_hash_var,
+          second_hash_data_term,
+          construct_script_credential first_hash_var first_script_cred
+            (construct_script_credential second_hash_var second_script_cred
+               (extract_txinfo_field_cached ctx txinfo_var
+                  Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+                  (bind_primop PUnListData [ TVar inputs_d ] inputs_l
+                     (TLetCont
+                        ( k_first_empty,
+                          [ first_empty ],
+                          TIf (TVar first_empty, first_failure, inspect_first),
+                          TPrimApp
+                            (PNullList, [ TVar inputs_l ], k_first_empty) ))))
+        )))
 
 (** {2 count-tx-inputs-at-script lookup}
 
@@ -3173,15 +3265,60 @@ let bounded_sum_output_value_at_address_lookup ctx
   let policy_var = fresh_var "soad_bound_policy_b" in
   let name_var = fresh_var "soad_bound_name_b" in
 
+  let asset_amount_from_fields to_flds =
+    let value_d = fresh_var "soad_bound_value" in
+    let outer_pairs = fresh_var "soad_bound_outer" in
+    let amount = fresh_var "soad_bound_amount" in
+    access_field_at to_flds
+      Cabol_common.Plutus_v3.TxOut.value value_d
+      (bind_primop PUnMapData [TVar value_d] outer_pairs
+        (TLet (amount,
+          (match value_bounds with
+           | Some (policy_limit, token_limit) ->
+               bounded_value_of_asset_lookup
+                 ~policy_data_term:(TVar policy_var)
+                 ~name_data_term:(TVar name_var)
+                 ~policy_limit ~token_limit
+                 (TVar outer_pairs)
+           | None ->
+               value_of_asset_lookup
+                 ~policy_data_term:(TVar policy_var)
+                 ~name_data_term:(TVar name_var)
+                 (TVar outer_pairs)),
+          TVar amount)))
+  in
+  let single_slot_sum =
+    let head_out = fresh_var "soad_one_head" in
+    let to_flds = fresh_var "soad_one_toflds" in
+    let addr_d = fresh_var "soad_one_addr" in
+    let is_empty = fresh_var "soad_one_empty" in
+    let address_eq = fresh_var "soad_one_addreq" in
+
+    let k_empty = fresh_cont "soad_one_empk" in
+    let k_addr = fresh_cont "soad_one_addrk" in
+
+    let inspect_head =
+      bind_primop PHeadList [TVar outs_l] head_out
+        (unpack_constr_fields head_out to_flds
+          (access_field_at to_flds
+             Cabol_common.Plutus_v3.TxOut.address addr_d
+            (TLetCont (k_addr, [address_eq],
+              TIf (TVar address_eq, asset_amount_from_fields to_flds,
+                   TVar zero_v),
+              TPrimApp (PEqualsData,
+                [TVar addr_d; TVar address_var], k_addr)))))
+    in
+    TLetCont (k_empty, [is_empty],
+      TIf (TVar is_empty, TVar zero_v, inspect_head),
+      TPrimApp (PNullList, [TVar outs_l], k_empty))
+  in
+
   let rec scan current_list remaining acc_term =
     if remaining <= 0 then acc_term
     else
       let head_out = fresh_var "soad_bound_head" in
       let to_flds = fresh_var "soad_bound_toflds" in
       let addr_d = fresh_var "soad_bound_addr" in
-      let value_d = fresh_var "soad_bound_value" in
-      let outer_pairs = fresh_var "soad_bound_outer" in
-      let amount = fresh_var "soad_bound_amount" in
       let delta = fresh_var "soad_bound_delta" in
       let new_acc = fresh_var "soad_bound_acc1" in
       let tail_lst = fresh_var "soad_bound_tail" in
@@ -3207,32 +3344,14 @@ let bounded_sum_output_value_at_address_lookup ctx
       let with_delta delta_term =
         TLet (delta, delta_term, continue_after_delta)
       in
-      let read_asset_amount =
-        access_field_at to_flds
-          Cabol_common.Plutus_v3.TxOut.value value_d
-          (bind_primop PUnMapData [TVar value_d] outer_pairs
-            (TLet (amount,
-              (match value_bounds with
-               | Some (policy_limit, token_limit) ->
-                   bounded_value_of_asset_lookup
-                     ~policy_data_term:(TVar policy_var)
-                     ~name_data_term:(TVar name_var)
-                     ~policy_limit ~token_limit
-                     (TVar outer_pairs)
-               | None ->
-                   value_of_asset_lookup
-                     ~policy_data_term:(TVar policy_var)
-                     ~name_data_term:(TVar name_var)
-                     (TVar outer_pairs)),
-              TVar amount)))
-      in
       let inspect_head_delta =
         bind_primop PHeadList [TVar current_list] head_out
           (unpack_constr_fields head_out to_flds
             (access_field_at to_flds
                Cabol_common.Plutus_v3.TxOut.address addr_d
               (TLetCont (k_addr, [address_eq],
-                TIf (TVar address_eq, read_asset_amount, TVar zero_v),
+                TIf (TVar address_eq, asset_amount_from_fields to_flds,
+                     TVar zero_v),
                 TPrimApp (PEqualsData,
                   [TVar addr_d; TVar address_var], k_addr)))))
       in
@@ -3246,7 +3365,10 @@ let bounded_sum_output_value_at_address_lookup ctx
         with_txinfo_list_field ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
           (TLet (zero_v, mk_value (VInt 0),
-            scan outs_l limit (TVar zero_v))))))
+            if limit = 1 then
+              single_slot_sum
+            else
+              scan outs_l limit (TVar zero_v))))))
 
 let sum_output_lovelace_at_address_lookup ctx ~address_data_term =
   let txinfo_var = find_txinfo_var ctx.linkage_param_names in

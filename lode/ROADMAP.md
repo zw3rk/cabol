@@ -2950,19 +2950,29 @@ dependencies.
   field list. Another 2026-06-25 follow-up constructs expected
   `ScriptCredential` data once for bounded script-hash input/output
   scans and compares ledger-origin credentials directly, avoiding
-  repeated credential tag/hash destructuring. Regenerating
+  repeated credential tag/hash destructuring. Another 2026-06-25
+  follow-up fuses adjacent exact-one
+  `count-tx-inputs-at-script` guards over the declared two-input witness
+  into one status-returning bounded scan, preserving the original first
+  vs second count reject reason while avoiding a second input-list pass.
+  The one-slot bounded `sum-output-value-at-address` asset path also
+  returns the matched amount directly instead of materializing an
+  accumulator add. Regenerating
   `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 42,110 UPLC text bytes, 531 manifest
-  lines, and 80 manifest-counted builtins after the UPLC optimizer
+  recursiveListWalker=False` with 41,229 UPLC text bytes, 520 manifest
+  lines, and 74 manifest-counted builtins after the UPLC optimizer
   stopped duplicating multi-use partial decoder bindings. The focused
   Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-07. A focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
   `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
-  50,056-byte / 632-line / 106-builtin nonrecursive profile. Strict
-  `Valid` is not yet established for the current smaller profile. Treat
+  50,056-byte / 632-line / 106-builtin nonrecursive profile. A
+  2026-06-25 rerun against the current 41,229-byte / 520-line /
+  74-builtin profile still timed out in `CabolBlaster.Prepared` after
+  300 seconds. Strict `Valid` is not yet established for the current
+  smaller profile. Treat
   the open item as proof-preparation scale for this validator shape,
   not a missing source predicate or recursive runtime lowering.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
