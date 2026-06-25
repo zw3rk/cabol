@@ -60,11 +60,15 @@ The frontend must normalize target-sensitive CABOL syntax before either
 backend lowers it:
 
 - deterministic Midnight cryptography such as `PERSISTENT-HASH` is a
-  COBOL-85-style `FUNCTION` expression, not a string-named host `CALL`;
+  COBOL-85-style `FUNCTION` expression, not a string-named host `CALL`.
+  The same expression grammar is used in contract code and property
+  `EXPECT` clauses;
 - `PIC` plus `USAGE` is the canonical storage record. `OCTET-VECTOR
   LENGTH N` expands to `PIC X(N) USAGE IS OCTET-VECTOR`; `ZK-FIELD-ELEMENT`
   expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. These are different
-  semantic domains, not interchangeable backend encodings;
+  semantic domains, not interchangeable backend encodings. The
+  misspelled `OCTET-ECTOR` is a suggested correction, not accepted
+  sugar;
 - ledger disclosure is source-to-target movement:
   `MOVE source TO ledger-target WITH DISCLOSURE`, with
   `DISCLOSE source TO ledger-target` as an alias. The reversed

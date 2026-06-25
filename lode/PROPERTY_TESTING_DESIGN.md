@@ -47,6 +47,25 @@ miss:
 Property tests are off-chain verification metadata. They must never
 change generated UPLC, Compact, ZKIR, keys, or on-chain semantics.
 
+## Review Decisions for Generators
+
+Property generation, shrinking, and replay must follow the same
+CABOL/Midnight rules as hand-written source:
+
+- emit deterministic hashes as `FUNCTION PERSISTENT-HASH(...)`, never as
+  a host `CALL`, except in an explicit invalid-profile diagnostic test;
+- model `OCTET-VECTOR LENGTH N` as byte-vector storage
+  (`PIC X(N) USAGE IS OCTET-VECTOR`) and `ZK-FIELD-ELEMENT` as scalar
+  storage (`PIC 9(78) USAGE IS COMPUTATIONAL-X`);
+- preserve disclosure direction as `source TO target`, using either
+  `MOVE source TO target WITH DISCLOSURE` or
+  `DISCLOSE source TO target`;
+- classify overwide entry arguments and ledger snapshots as local
+  `input-adapter` failures, and overwide witness returns as local
+  `proof-setup` failures. Shrinking may reduce a 100-byte `PIC X(64)`
+  counterexample to 65 bytes, but never to a truncated 64-byte success
+  and never to `EXPECT REJECTS`.
+
 ## Source-Language Contract for Properties
 
 The property framework must use the same source language as the normal

@@ -17,6 +17,31 @@ source. Positive examples should be rewritten to the v1 forms in this
 document; the old spellings belong only in invalid-profile tests with
 explicit diagnostics.
 
+## Review Decisions Locked In
+
+The current design resolves the outstanding CABOL/Midnight syntax
+questions as v1 language rules:
+
+- `PERSISTENT-HASH` is a COBOL-85 style intrinsic function. The spelling
+  is `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)` anywhere an
+  expression is valid, including procedure `MOVE` sources and property
+  `EXPECT` clauses. It is not `CALL "PERSISTENT-HASH"`.
+- CABOL remains `PIC` / `USAGE` first. `OCTET-VECTOR LENGTH N` is sugar
+  for `PIC X(N) USAGE IS OCTET-VECTOR`; `ZK-FIELD-ELEMENT` is sugar for
+  `PIC 9(78) USAGE IS COMPUTATIONAL-X`. The misspelling
+  `OCTET-ECTOR` is a diagnostic with a suggestion, not an alias, and
+  octet-vector sugar never expands to `PIC 9(78)`.
+- Ledger disclosure is source-to-target movement:
+  `MOVE source TO ledger-target WITH DISCLOSURE`, with
+  `DISCLOSE source TO ledger-target` accepted as an alias. The older
+  `DISCLOSE ledger-target FROM source` draft form is invalid and must
+  not be repaired by swapping operands.
+- Fixed-width boundary failures are local ZK circuit generation errors.
+  A 100-byte value supplied to a `PIC X(64)` entry argument fails in the
+  `input-adapter` phase before proof construction. It is not silently
+  truncated, not a CABOL `REJECT-TRANSACTION`, and not an on-chain
+  verifier rejection.
+
 ## Normative Syntax Contract
 
 This section is the single source of truth for the review decisions that
