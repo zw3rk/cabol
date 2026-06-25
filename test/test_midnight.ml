@@ -4797,6 +4797,93 @@ END CONTRACT SOURCE-VERIFY-FUNCTION-HANDOFF.
   assert_contains "source verifier raw artifact preserves reject code"
     {|"code": "SIG-001"|} direct_raw_artifact
 
+let test_midnight_source_secp256k1_verify_aliases_lower_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-SECP-VERIFY-ALIASES-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 VERIFY-INPUTS.
+   05 ECDSA-PUBLIC-KEY     OCTET-VECTOR LENGTH 33.
+   05 SCHNORR-PUBLIC-KEY   OCTET-VECTOR LENGTH 32.
+   05 MESSAGE-BYTES        OCTET-VECTOR LENGTH 32.
+   05 ECDSA-SIGNATURE      OCTET-VECTOR LENGTH 64.
+   05 SCHNORR-SIGNATURE    OCTET-VECTOR LENGTH 64.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHECK-ECDSA USING ECDSA-PUBLIC-KEY MESSAGE-BYTES ECDSA-SIGNATURE.
+    IF NOT FUNCTION VERIFY-ECDSA-SECP256K1-SIGNATURE
+        (ECDSA-PUBLIC-KEY, MESSAGE-BYTES, ECDSA-SIGNATURE)
+        REJECT-TRANSACTION
+            BECAUSE "BAD ECDSA SIGNATURE"
+            CODE "ECDSA-001"
+    END-IF.
+    GOBACK RETURNING MESSAGE-BYTES.
+
+ENTRY-POINT CHECK-SCHNORR USING SCHNORR-PUBLIC-KEY MESSAGE-BYTES SCHNORR-SIGNATURE.
+    IF NOT FUNCTION VERIFY-SCHNORR-SECP256K1
+        (SCHNORR-PUBLIC-KEY, MESSAGE-BYTES, SCHNORR-SIGNATURE)
+        REJECT-TRANSACTION
+            BECAUSE "BAD SCHNORR SIGNATURE"
+            CODE "SCHNORR-001"
+    END-IF.
+    GOBACK RETURNING MESSAGE-BYTES.
+
+END CONTRACT SOURCE-SECP-VERIFY-ALIASES-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_secp_verify_aliases_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source ecdsa alias renders Compact verifier call"
+    "verify_ecdsa_secp256k1_signature(ecdsa_public_key, message_bytes, ecdsa_signature)"
+    compact;
+  assert_contains "source schnorr alias renders Compact verifier call"
+    "verify_schnorr_secp256k1(schnorr_public_key, message_bytes, schnorr_signature)"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source secp verifier plan records ecdsa circuit"
+    {|"check_ecdsa"|} direct_plan;
+  assert_contains "source secp verifier plan records schnorr circuit"
+    {|"check_schnorr"|} direct_plan;
+  assert_contains "source secp verifier plan preserves ecdsa function"
+    {|"functionName": "verify_ecdsa_secp256k1_signature"|} direct_plan;
+  assert_contains "source secp verifier plan preserves schnorr function"
+    {|"functionName": "verify_schnorr_secp256k1"|} direct_plan;
+  assert_contains "source secp verifier plan records Boolean result"
+    {|"resultType": "Boolean"|} direct_plan;
+  assert_contains "source secp verifier plan records ecdsa argument widths"
+    {|"argumentTypes": [ "Bytes<33>", "Bytes<32>", "Bytes<64>" ]|}
+    direct_plan;
+  assert_contains "source secp verifier plan records schnorr argument widths"
+    {|"argumentTypes": [ "Bytes<32>", "Bytes<32>", "Bytes<64>" ]|}
+    direct_plan;
+  assert_not_contains "source secp verifier plan has no function blocker"
+    "unsupported-function-call" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source secp verifier raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source secp verifier raw artifact preserves ecdsa function"
+    {|"functionName": "verify_ecdsa_secp256k1_signature"|}
+    direct_raw_artifact;
+  assert_contains "source secp verifier raw artifact preserves schnorr function"
+    {|"functionName": "verify_schnorr_secp256k1"|} direct_raw_artifact;
+  assert_contains "source secp verifier raw artifact preserves ecdsa reject"
+    {|"code": "ECDSA-001"|} direct_raw_artifact;
+  assert_contains "source secp verifier raw artifact preserves schnorr reject"
+    {|"code": "SCHNORR-001"|} direct_raw_artifact
+
 let test_midnight_source_length_of_lowers_to_direct_handoff _ =
   let source =
     {|
@@ -21623,6 +21710,9 @@ let suite =
          >:: test_midnight_source_blake2b_224_function_lowers_to_direct_handoff;
          "source verifier function condition lowers to direct handoff"
          >:: test_midnight_source_verify_function_condition_lowers_to_direct_handoff;
+         "source secp256k1 verifier aliases lower to direct handoff"
+         >::
+         test_midnight_source_secp256k1_verify_aliases_lower_to_direct_handoff;
          "source length of lowers to direct handoff"
          >:: test_midnight_source_length_of_lowers_to_direct_handoff;
          "source linkage occurs length lowers to direct handoff"
