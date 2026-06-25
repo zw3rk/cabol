@@ -2976,11 +2976,12 @@ dependencies.
   50,056-byte / 632-line / 106-builtin nonrecursive profile. A
   2026-06-25 rerun against the previous 41,229-byte / 520-line /
   74-builtin profile still timed out in `CabolBlaster.Prepared` after
-  300 seconds. A Prepared rerun against the current 41,205-byte /
-  520-line / 66-builtin profile remains open. Strict `Valid` is not yet
-  established for the current smaller profile. Treat the open item as
-  proof-preparation scale for this validator shape, not a missing source
-  predicate or recursive runtime lowering.
+  300 seconds. A rerun against the current 41,205-byte / 520-line /
+  66-builtin profile also timed out in `CabolBlaster.Prepared` after
+  300 seconds. Strict `Valid` is not yet established for the current
+  smaller profile. Treat the open item as proof-preparation scale for
+  this validator shape, not a missing source predicate or recursive
+  runtime lowering.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its

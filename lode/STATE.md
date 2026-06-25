@@ -262,10 +262,11 @@ Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
 `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
 50,056-byte / 632-line / 106-builtin nonrecursive profile. A 2026-06-25
 rerun against the previous 41,229-byte / 520-line / 74-builtin profile
-still timed out in `CabolBlaster.Prepared` after 300 seconds. A Prepared
-rerun against the current 41,205-byte / 520-line / 66-builtin profile
-remains open; strict `Valid` is not yet established and the open blocker
-remains Blaster preparation scale.
+still timed out in `CabolBlaster.Prepared` after 300 seconds. A rerun
+against the current 41,205-byte / 520-line / 66-builtin profile also
+timed out in `CabolBlaster.Prepared` after 300 seconds; strict `Valid`
+is not yet established and the open blocker remains Blaster preparation
+scale.
 
 2026-06-20 — CTF-09 multisig-treasury-v3 validation-token
 double-satisfaction now generates a nonrecursive Blaster project profile
