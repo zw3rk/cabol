@@ -390,6 +390,16 @@ let compact_type_of_description (desc : data_description) =
   | None, _ ->
       { picture = None; usage = desc.usage; compact_type = "Field" })
 
+let compact_type_of_storage_description storage (desc : data_description) =
+  let value_type = compact_type_of_description desc in
+  match (storage, desc.occurs, desc.map_of) with
+  | Linkage, Some _, None ->
+      {
+        value_type with
+        compact_type = Printf.sprintf "Vector<%s>" value_type.compact_type;
+      }
+  | _ -> value_type
+
 let has_elementary_shape (desc : data_description) =
   desc.picture <> None || desc.usage <> None || desc.map_of <> None || desc.value <> None
 
@@ -403,7 +413,7 @@ let collect_declarations storage entries =
         compact_name = compact_name_of_identifier desc.name;
         group_path;
         storage;
-        value_type = compact_type_of_description desc;
+        value_type = compact_type_of_storage_description storage desc;
         map_of = desc.map_of;
         occurs = desc.occurs;
         value = desc.value;
@@ -608,6 +618,20 @@ let bytes_width compact_type =
   else
     None
 
+let vector_element_type compact_type =
+  let prefix = "Vector<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact_type > prefix_len
+    && String.sub compact_type 0 prefix_len = prefix
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    Some
+      (String.sub compact_type prefix_len
+         (String.length compact_type - prefix_len - 1)
+      |> String.trim)
+  else None
+
 let declaration_is_occurs (decl : declaration) = Option.is_some decl.occurs
 
 let find_condition conditions name =
@@ -676,10 +700,13 @@ let indexed_access_type_of_decl (decl : declaration) =
   match decl.map_of with
   | Some map_decl -> compact_type_of_map_type map_decl.value_type
   | None ->
-      if (not (declaration_is_occurs decl))
-         && Option.is_some (bytes_width decl.value_type.compact_type)
-      then "Bytes<1>"
-      else decl.value_type.compact_type
+      (match vector_element_type decl.value_type.compact_type with
+      | Some element_type -> element_type
+      | None ->
+          if (not (declaration_is_occurs decl))
+             && Option.is_some (bytes_width decl.value_type.compact_type)
+          then "Bytes<1>"
+          else decl.value_type.compact_type)
 
 let compact_type_of_indexed_operand declarations = function
   | OpArrayAccess (arr, _) -> (
@@ -7341,6 +7368,8 @@ let dynamic_occurs_read_plan env declarations loc = function
           static_integer_of_operand_now env declarations index )
       with
       | Some { map_of = Some _; _ }, _ | _, Some _ -> Not_dynamic_occurs_read
+      | Some { storage = (Ledger | Witness | Linkage); _ }, None ->
+          Not_dynamic_occurs_read
       | Some decl, None -> (
           match find_occurs_binding_for_decl env decl with
           | Some binding ->
@@ -7355,6 +7384,8 @@ let dynamic_occurs_read_plan env declarations loc = function
           static_integer_of_operand_now env declarations index )
       with
       | _, Some _ -> Not_dynamic_occurs_read
+      | Some { storage = (Ledger | Witness | Linkage); _ }, None ->
+          Not_dynamic_occurs_read
       | Some decl, None -> (
           match find_occurs_binding_for_decl env decl with
           | Some binding ->

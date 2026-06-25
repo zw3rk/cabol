@@ -10,7 +10,8 @@
 > OCCURS tables, fixed-byte INSPECT TALLYING/REPLACING assignments, and
 > materialized OCCURS INSPECT TALLYING; source-level direct handoff now
 > covers materialized dynamic OCCURS returns, branch conditions, and
-> arithmetic COMPUTE/ADD reads plus fixed-byte indexed reads;
+> arithmetic COMPUTE/ADD reads, fixed-byte indexed reads, and public
+> `LINKAGE OCCURS` vector membership via `CONTAINS`;
 > target/property/architecture docs now pin canonical hash, disclosure,
 > byte-vector/scalar, size-error spellings, and failure-phase reporting;
 > Compact toolchain success now requires generated ZKIR/key files and
@@ -1119,6 +1120,17 @@ syntax lower through a public range guard plus zero-based Compact
 `Bytes<N>[Uint<64>]` access, and the direct handoff preserves the
 structured `index-access`, assignment, branch, rejection, and return
 rows without falling back to opaque Compact text. Source-level
+`LINKAGE SECTION` elementary `OCCURS N TIMES` declarations now lower as
+public `Vector<T>` circuit arguments, while `WORKING-STORAGE OCCURS`
+keeps the materialized local table model. This lets source conditions
+such as `ALLOWED-KEYS CONTAINS ACCOUNT-KEY` lower to
+`allowed_keys.includes(account_key)` with a direct `includes-call`
+expression row, typed `Vector<Bytes<N>>` receiver metadata, matching
+needle type checks, and raw-artifact-ready branch/reject/return rows.
+The proof-boundary metadata records the vector kind, element type, and
+`OCCURS` count, and the local input adapter validates supplied vector
+arguments recursively, including exact occurrence count and element
+width. Source-level
 exact-width `STRING ... DELIMITED BY SIZE` now reaches the same handoff
 as direct `bytes-concat` plus padded byte literals, and source-level
 fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte

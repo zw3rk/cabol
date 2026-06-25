@@ -4827,6 +4827,96 @@ END CONTRACT SOURCE-FIXED-BYTE-INDEX-HANDOFF.
   assert_contains "source fixed byte index raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact
 
+let test_midnight_source_linkage_occurs_contains_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-LINKAGE-OCCURS-CONTAINS-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) OCCURS 3 TIMES.
+   05 ACCOUNT-KEY PIC X(32).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS ACCOUNT-KEY.
+    IF ALLOWED-KEYS CONTAINS ACCOUNT-KEY
+        GOBACK RETURNING ACCOUNT-KEY
+    ELSE
+        REJECT-TRANSACTION
+            BECAUSE "MISSING KEY"
+            CODE "KEY-001"
+    END-IF.
+
+END CONTRACT SOURCE-LINKAGE-OCCURS-CONTAINS-HANDOFF.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"source_linkage_occurs_contains_handoff.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source linkage OCCURS renders vector public argument"
+    "export pure circuit run(allowed_keys: Vector<Bytes<32>>, account_key: Bytes<32>): Bytes<32>"
+    compact;
+  assert_contains "source linkage OCCURS CONTAINS renders includes"
+    "if (allowed_keys.includes(account_key)) {" compact;
+  let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
+  assert_contains "source linkage OCCURS boundary records vector type"
+    {|"compactType": "Vector<Bytes<32>>"|} direct_boundary;
+  assert_contains "source linkage OCCURS boundary records vector kind"
+    {|"boundaryKind": "vector"|} direct_boundary;
+  assert_contains "source linkage OCCURS boundary records element type"
+    {|"vectorElementType": "Bytes<32>"|} direct_boundary;
+  assert_contains "source linkage OCCURS boundary records element kind"
+    {|"vectorElementKind": "bytes"|} direct_boundary;
+  assert_contains "source linkage OCCURS boundary records occurs count"
+    {|"occursCount": 3|} direct_boundary;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source linkage OCCURS includes records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source linkage OCCURS includes records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source linkage OCCURS includes records branch"
+    {|"op": "if"|} direct_plan;
+  assert_contains "source linkage OCCURS includes records includes-call"
+    {|"kind": "includes-call"|} direct_plan;
+  assert_contains "source linkage OCCURS includes records receiver type"
+    {|"receiverType": "Vector<Bytes<32>>"|} direct_plan;
+  assert_contains "source linkage OCCURS includes records needle type"
+    {|"needleType": "Bytes<32>"|} direct_plan;
+  assert_contains "source linkage OCCURS includes records reject"
+    {|"op": "reject"|} direct_plan;
+  assert_contains "source linkage OCCURS includes records return"
+    {|"op": "return"|} direct_plan;
+  assert_not_contains "source linkage OCCURS includes has no fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source linkage OCCURS includes has no receiver blocker"
+    "unsupported-includes-receiver-type" direct_plan;
+  assert_not_contains "source linkage OCCURS includes has no needle blocker"
+    "unsupported-includes-needle-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source linkage OCCURS includes raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source linkage OCCURS includes raw artifact keeps branch"
+    "encode.branch" direct_raw_artifact;
+  assert_contains "source linkage OCCURS includes raw artifact keeps includes"
+    "encode.expr.includes-call" direct_raw_artifact;
+  assert_contains "source linkage OCCURS includes raw artifact keeps reject"
+    "encode.reject" direct_raw_artifact;
+  assert_contains "source linkage OCCURS includes raw artifact keeps return"
+    "encode.return" direct_raw_artifact
+
 let test_midnight_source_perform_varying_static_lowers_to_direct_handoff _ =
   let source =
     {|
@@ -8678,6 +8768,90 @@ let test_midnight_input_adapter_checks_octet_vector_exact_width _ =
       ]
   in
   assert_equal [] ok
+
+let test_midnight_input_adapter_checks_vector_arguments _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. VECTOR-INPUT-ADAPTER.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 ALLOWED-KEYS PIC X(32) USAGE IS OCTET-VECTOR OCCURS 3 TIMES.
+   05 ACCOUNT-KEY PIC X(32) USAGE IS OCTET-VECTOR.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING ALLOWED-KEYS ACCOUNT-KEY.
+    IF ALLOWED-KEYS CONTAINS ACCOUNT-KEY
+        GOBACK RETURNING ACCOUNT-KEY
+    ELSE
+        REJECT-TRANSACTION
+            BECAUSE "MISSING KEY"
+            CODE "KEY-001"
+    END-IF.
+
+END CONTRACT VECTOR-INPUT-ADAPTER.
+|}
+  in
+  let ir =
+    parse_source ~filename:"vector_input_adapter.cabol" source
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal [] ir.diagnostics;
+  let bytes32 ch = Cabol_midnight.Input_adapter.Bytes (String.make 32 ch) in
+  let valid =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
+      ~entry_name:"RUN"
+      [
+        ( "ALLOWED-KEYS",
+          Cabol_midnight.Input_adapter.Vector
+            [ bytes32 'a'; bytes32 'b'; bytes32 'c' ] );
+        ("ACCOUNT-KEY", bytes32 'b');
+      ]
+  in
+  assert_equal [] valid;
+  let wrong_count =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
+      ~entry_name:"RUN"
+      [
+        ( "ALLOWED-KEYS",
+          Cabol_midnight.Input_adapter.Vector [ bytes32 'a'; bytes32 'b' ] );
+        ("ACCOUNT-KEY", bytes32 'b');
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-003" wrong_count;
+  let wrong_element_width =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
+      ~entry_name:"RUN"
+      [
+        ( "ALLOWED-KEYS",
+          Cabol_midnight.Input_adapter.Vector
+            [
+              bytes32 'a';
+              Cabol_midnight.Input_adapter.Bytes (String.make 31 'b');
+              bytes32 'c';
+            ] );
+        ("ACCOUNT-KEY", bytes32 'b');
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-SIZE-001" wrong_element_width;
+  let not_vector =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_with_phase ir
+      ~entry_name:"RUN"
+      [
+        ("ALLOWED-KEYS", bytes32 'a');
+        ("ACCOUNT-KEY", bytes32 'b');
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-002" not_vector
 
 let test_midnight_input_adapter_rejects_overwide_witness_return _ =
   let ir =
@@ -21078,6 +21252,8 @@ let suite =
          >:: test_midnight_source_length_of_lowers_to_direct_handoff;
          "source fixed byte index lowers to direct handoff"
          >:: test_midnight_source_fixed_byte_index_lowers_to_direct_handoff;
+         "source linkage occurs contains lowers to direct handoff"
+         >:: test_midnight_source_linkage_occurs_contains_lowers_to_direct_handoff;
          "source static perform varying lowers to direct handoff"
          >:: test_midnight_source_perform_varying_static_lowers_to_direct_handoff;
          "source static perform until lowers to direct handoff"
@@ -21160,6 +21336,8 @@ let suite =
          >:: test_midnight_input_adapter_rejects_overwide_entry_argument;
          "input adapter checks octet-vector exact width"
          >:: test_midnight_input_adapter_checks_octet_vector_exact_width;
+         "input adapter checks vector arguments"
+         >:: test_midnight_input_adapter_checks_vector_arguments;
          "input adapter rejects overwide witness return"
          >:: test_midnight_input_adapter_rejects_overwide_witness_return;
          "input adapter checks integer and field types"

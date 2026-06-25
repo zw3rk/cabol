@@ -30,6 +30,20 @@ let bytes_length_of_compact_type compact_type =
     with _ -> None
   else None
 
+let vector_element_type compact_type =
+  let prefix = "Vector<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact_type > prefix_len
+    && String.sub compact_type 0 prefix_len = prefix
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    Some
+      (String.sub compact_type prefix_len
+         (String.length compact_type - prefix_len - 1)
+      |> String.trim)
+  else None
+
 let exact_byte_length_json compact_type =
   match bytes_length_of_compact_type compact_type with
   | None -> `Null
@@ -41,6 +55,7 @@ let boundary_kind compact_type =
   else if String.equal compact_type "Boolean" then "boolean"
   else if String.equal compact_type "Field" then "field"
   else if compact_type_starts_with compact_type "Map<" then "map"
+  else if Option.is_some (vector_element_type compact_type) then "vector"
   else if String.equal compact_type "[]" then "unit"
   else "unknown"
 
@@ -60,11 +75,20 @@ let field_payload_required_json compact_type =
   `Bool (String.equal compact_type "Field")
 
 let boundary_fields ?usage compact_type =
+  let vector_element_type = vector_element_type compact_type in
   [
     ("boundaryKind", `String (boundary_kind compact_type));
     ("byteLengthPolicy", byte_length_policy_json usage compact_type);
     ("minimumInteger", minimum_integer_json compact_type);
     ("fieldPayloadRequired", field_payload_required_json compact_type);
+    ( "vectorElementType",
+      match vector_element_type with
+      | None -> `Null
+      | Some element_type -> `String element_type );
+    ( "vectorElementKind",
+      match vector_element_type with
+      | None -> `Null
+      | Some element_type -> `String (boundary_kind element_type) );
   ]
 
 let declaration_boundary_json ?role (decl : declaration) =
@@ -79,6 +103,10 @@ let declaration_boundary_json ?role (decl : declaration) =
         ("storage", `String (storage_to_string decl.storage));
         ("groupPath", string_list_json decl.group_path);
         ("compactType", `String decl.value_type.compact_type);
+        ( "occursCount",
+          match decl.occurs with
+          | None -> `Null
+          | Some (count, _) -> `Int count );
         ( "picture",
           match decl.value_type.picture with
           | None -> `Null

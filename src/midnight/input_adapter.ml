@@ -6,6 +6,7 @@ type boundary_value =
   | Bool of bool
   | Field of string
   | MapEntries of (boundary_value * boundary_value) list
+  | Vector of boundary_value list
   | Unit
 
 type failure_phase = Input_adapter | Proof_setup
@@ -52,8 +53,23 @@ let bytes_width compact_type =
     with _ -> None
   else None
 
+let vector_element_type compact_type =
+  let prefix = "Vector<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact_type > prefix_len
+    && String.sub compact_type 0 prefix_len = prefix
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    Some
+      (String.sub compact_type prefix_len
+         (String.length compact_type - prefix_len - 1)
+      |> String.trim)
+  else None
+
 type compact_kind =
   | KindBytes of int
+  | KindVector of string
   | KindUint
   | KindBool
   | KindField
@@ -63,13 +79,16 @@ let compact_kind compact_type =
   match bytes_width compact_type with
   | Some width -> KindBytes width
   | None ->
-      if
-        String.length compact_type >= 5
-        && String.sub compact_type 0 5 = "Uint<"
-      then KindUint
-      else if String.equal compact_type "Boolean" then KindBool
-      else if String.equal compact_type "Field" then KindField
-      else KindUnknown
+      (match vector_element_type compact_type with
+      | Some element_type -> KindVector element_type
+      | None ->
+          if
+            String.length compact_type >= 5
+            && String.sub compact_type 0 5 = "Uint<"
+          then KindUint
+          else if String.equal compact_type "Boolean" then KindBool
+          else if String.equal compact_type "Field" then KindField
+          else KindUnknown)
 
 let value_kind = function
   | Bytes _ -> "bytes"
@@ -77,6 +96,7 @@ let value_kind = function
   | Bool _ -> "boolean"
   | Field _ -> "field"
   | MapEntries _ -> "map"
+  | Vector _ -> "vector"
   | Unit -> "unit"
 
 let type_error loc name expected actual =
@@ -99,6 +119,12 @@ let range_error loc name expected actual =
   diagnostic loc "MIDNIGHT-INPUT-003"
     (Printf.sprintf
        "Local Midnight input %s expects %s, but the supplied value %s is outside that range."
+       name expected actual)
+
+let vector_count_error loc name expected actual =
+  diagnostic loc "MIDNIGHT-INPUT-003"
+    (Printf.sprintf
+       "Local Midnight input %s expects exactly %d vector elements from OCCURS, but the supplied value has %d."
        name expected actual)
 
 let duplicate_map_key_error loc name first_index duplicate_index =
@@ -128,13 +154,21 @@ let boundary_key_fingerprint = function
   | Bool b -> Some ("boolean:" ^ string_of_bool b)
   | Field field -> Some ("field:" ^ field)
   | Unit -> Some "unit"
-  | MapEntries _ -> None
+  | MapEntries _ | Vector _ -> None
 
-let validate_compact_value loc name usage compact_type value =
+let rec validate_compact_value loc name usage compact_type value =
   match (compact_kind compact_type, value) with
   | KindBytes width, Bytes bytes ->
       validate_bytes_value loc name usage width (String.length bytes)
   | KindBytes _, _ -> [ type_error loc name "bytes" value ]
+  | KindVector element_type, Vector values ->
+      values
+      |> List.mapi (fun index element ->
+             validate_compact_value loc
+               (Printf.sprintf "%s element %d" name (index + 1))
+               usage element_type element)
+      |> List.concat
+  | KindVector _, _ -> [ type_error loc name "vector" value ]
   | KindUint, Integer n ->
       if n < 0 then [ range_error loc name compact_type (string_of_int n) ]
       else []
@@ -187,6 +221,17 @@ let validate_decl_value (decl : Midnight_ir.declaration) value =
   | Some _, _ -> [ type_error decl.loc decl.source_name "map" value ]
   | None, MapEntries _ ->
       [ type_error decl.loc decl.source_name decl.value_type.compact_type value ]
+  | None, Vector values ->
+      let length_diags =
+        match decl.occurs with
+        | Some (expected, _) when List.length values <> expected ->
+            [ vector_count_error decl.loc decl.source_name expected
+                (List.length values) ]
+        | _ -> []
+      in
+      length_diags
+      @ validate_compact_value decl.loc decl.source_name decl.value_type.usage
+          decl.value_type.compact_type value
   | None, _ ->
       validate_compact_value decl.loc decl.source_name decl.value_type.usage
         decl.value_type.compact_type value

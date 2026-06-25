@@ -368,6 +368,12 @@ The first generated subset should be deliberately small:
   expected Compact uses zero-based byte indexing, and invalid-profile
   indexes preserve local range-guard rejection rather than table
   `OCCURS` diagnostics;
+- public `LINKAGE SECTION` elementary `OCCURS N TIMES` fields as
+  `Vector<T>` entry arguments under `MIDNIGHT-ZKIR-V1`, including
+  `CONTAINS` / `IN` membership properties that lower to
+  `.includes(value)` when the generated needle has exactly the element
+  type. Generators must keep this separate from materialized local
+  `WORKING-STORAGE OCCURS` tables;
 - `MOVE`, `COMPUTE`, `ADD`, `SUBTRACT`;
 - exact-width `STRING ... DELIMITED BY SIZE` where source byte widths
   add up to the target width;
@@ -831,6 +837,8 @@ This profile uses `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` and may generate:
 - direct deterministic Data-destructuring calls such as
   `CALL "data-constr-tag"` and `CALL "data-constr-field-int"`;
 - `EVALUATE MATCHING` constructor dispatch;
+- public `LINKAGE OCCURS` vector arguments plus `CONTAINS` / `IN`
+  membership checks;
 - `MOVE ... WITH DISCLOSURE`;
 - rejected privacy-flow programs for negative testing.
 
@@ -860,6 +868,10 @@ Invalid generators should deliberately produce:
   `LINKAGE SECTION`; positive-profile generators must not promote
   `WORKING-STORAGE`, `LEDGER-STORAGE`, or `WITNESS-STORAGE` items into
   public entry arguments;
+- malformed public `LINKAGE OCCURS` vector inputs, including non-vector
+  supplied values, wrong occurrence counts, and elements whose width or
+  kind does not match the declared element type. These are local
+  `input-adapter` diagnostics, not contract rejections;
 - byte-vector and field-element sugar conflated in the same
   declaration, including fixtures that falsely expand
   `OCTET-VECTOR LENGTH N` to `PIC 9(78) USAGE IS COMPUTATIONAL-X`;

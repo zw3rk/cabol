@@ -1725,6 +1725,17 @@ Collection helper expressions are also type-gated before direct handoff.
 are direct-ready only for `Vector<T>[index]` or fixed
 `Bytes<N>[index]` receivers with a `Uint<64>` index; `Vector<T>` reads
 return `T`, while fixed byte reads are represented as `Bytes<1>`.
+Source-level `LINKAGE SECTION` elementary `OCCURS N TIMES` fields lower
+as public `Vector<T>` values for Midnight entry points; this is distinct
+from `WORKING-STORAGE OCCURS`, which remains a materialized local table
+and lowers through finite selection when the compiler can prove the
+occurrence values. A condition such as
+`ALLOWED-KEYS CONTAINS ACCOUNT-KEY` therefore renders as
+`allowed_keys.includes(account_key)` and can reach the direct
+`includes-call` handoff when the receiver's element type matches the
+needle. The proof boundary records the vector element type and declared
+`OCCURS` count so adapters can reject malformed public inputs before
+proof construction.
 Malformed collection expressions stay structured but block with
 `unsupported-length-receiver-type`,
 `unsupported-includes-receiver-type`,
@@ -2844,6 +2855,11 @@ Backend tests:
   for pure circuits, preserving CABOL's 1-based range guard plus
   zero-based Compact `index-access` expression rows with result type
   `Bytes<1>`;
+- source-level `LINKAGE SECTION` elementary `OCCURS N TIMES` fields
+  lower as public `Vector<T>` arguments under `MIDNIGHT-ZKIR-V1`, and
+  `CONTAINS` / `IN` membership over those arguments reaches the
+  experimental direct raw-artifact handoff as a typed `includes-call`
+  expression with branch, rejection, and return rows;
 - source-level exact-width `STRING ... DELIMITED BY SIZE` reaches the
   experimental direct raw-artifact handoff for pure circuits, preserving
   direct `bytes-concat` rows and padded byte literal rows;
@@ -2884,6 +2900,10 @@ Backend tests:
   input/proof-setup diagnostics such as `MIDNIGHT-SIZE-001`; tests must
   assert that no proof or transaction artifact is produced and that the
   error is not surfaced as contract-level `REJECT-TRANSACTION`;
+- `LINKAGE OCCURS` vector entry arguments validate in the local input
+  adapter as vectors, not as untyped payloads: the supplied element count
+  must match `OCCURS N TIMES`, and each element must satisfy the element
+  Compact type and `PIC` / `USAGE` width policy;
 - `ENTRY-POINT ... USING` accepts only `LINKAGE SECTION` fields:
   undeclared names report `MIDNIGHT-ENTRY-ARG-001`, and names declared
   in another storage section report `MIDNIGHT-ENTRY-ARG-002`;
