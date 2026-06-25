@@ -2305,6 +2305,12 @@ manifest projections summarize the same final rows with
 `rawArtifactWitnessCallbackArgumentWireCount`,
 `rawArtifactWitnessCallbackReturnWireCount`,
 `rawArtifactWitnessStorageWireCount`, and
+`rawArtifactLocalProofEntryArgumentCount`,
+`rawArtifactLocalProofLedgerSnapshotCount`,
+`rawArtifactLocalProofWitnessReturnCount`,
+`rawArtifactLocalProofLedgerWriteCount`, plus
+`rawArtifactLocalProofReturnValuePresentCount` for aggregate summaries
+or `rawArtifactLocalProofReturnValuePresent` for per-circuit rows, and
 `rawArtifactReturnBoundaryPresentCount`. The wire rows retain
 source/Compact names, storage role, type, and expression metadata when
 available. Per-row
@@ -2532,6 +2538,11 @@ disk-vs-generated digest match, `sourceBoundary`,
 `rawArtifactProofRequired`, `rawArtifactProofSurface`,
 `rawArtifactProofArtifactPolicy`,
 `rawArtifactPublicInputBoundaryCount`, and
+`rawArtifactLocalProofEntryArgumentCount`,
+`rawArtifactLocalProofLedgerSnapshotCount`,
+`rawArtifactLocalProofWitnessReturnCount`,
+`rawArtifactLocalProofLedgerWriteCount`,
+`rawArtifactLocalProofReturnValuePresent`, and
 `rawArtifactReturnBoundaryPresent`, plus
 `rawArtifactRejectionPointCount` and
 `rawArtifactDisplayDiagnosticCount`. They also echo the final
@@ -2568,6 +2579,11 @@ counts, including `rawArtifactBoundaryMetadataReadyCircuitCount`,
 per-circuit rows with `directReadyForHandoff`, `handoffBlockState`,
 stage readiness booleans, `rawArtifactBoundaryMetadataPresent`,
 `rawArtifactPublicInputBoundaryCount`,
+`rawArtifactLocalProofEntryArgumentCount`,
+`rawArtifactLocalProofLedgerSnapshotCount`,
+`rawArtifactLocalProofWitnessReturnCount`,
+`rawArtifactLocalProofLedgerWriteCount`,
+`rawArtifactLocalProofReturnValuePresent`,
 `rawArtifactReturnBoundaryPresent`, `rawArtifactRejectionPointCount`,
 `rawArtifactDisplayDiagnosticCount`, sidecar digest integrity, and
 payload digest plus source-instruction reference integrity. It also

@@ -268,6 +268,14 @@ let raw_artifact_list_count list_field raw_artifact =
   | Some json -> List.length (assoc_list list_field json)
   | None -> 0
 
+let raw_artifact_nested_list_count object_field list_field raw_artifact =
+  match raw_artifact with
+  | Some json -> (
+      match assoc object_field json with
+      | Some object_json -> List.length (assoc_list list_field object_json)
+      | None -> 0)
+  | None -> 0
+
 let raw_artifact_public_input_boundary_count raw_artifact =
   raw_artifact_list_count "publicInputBoundaries" raw_artifact
 
@@ -288,6 +296,29 @@ let raw_artifact_witness_callback_return_wire_count raw_artifact =
 
 let raw_artifact_witness_storage_wire_count raw_artifact =
   raw_artifact_list_count "witnessStorageWires" raw_artifact
+
+let raw_artifact_local_proof_entry_argument_count raw_artifact =
+  raw_artifact_nested_list_count "localProofInputs" "entryArguments" raw_artifact
+
+let raw_artifact_local_proof_ledger_snapshot_count raw_artifact =
+  raw_artifact_nested_list_count "localProofInputs" "ledgerSnapshots" raw_artifact
+
+let raw_artifact_local_proof_witness_return_count raw_artifact =
+  raw_artifact_nested_list_count "localProofInputs" "witnessReturns" raw_artifact
+
+let raw_artifact_local_proof_ledger_write_count raw_artifact =
+  raw_artifact_nested_list_count "localProofOutputs" "ledgerWrites" raw_artifact
+
+let raw_artifact_local_proof_return_value_present raw_artifact =
+  match raw_artifact with
+  | Some json -> (
+      match assoc "localProofOutputs" json with
+      | Some outputs -> (
+          match assoc "returnValue" outputs with
+          | Some return_value -> bool_field_or_false "present" return_value
+          | None -> false)
+      | None -> false)
+  | None -> false
 
 let raw_artifact_return_boundary_present raw_artifact =
   match raw_artifact with
@@ -604,6 +635,21 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
   in
   let raw_artifact_witness_storage_wire_count =
     raw_artifact_witness_storage_wire_count raw_artifact
+  in
+  let raw_artifact_local_proof_entry_argument_count =
+    raw_artifact_local_proof_entry_argument_count raw_artifact
+  in
+  let raw_artifact_local_proof_ledger_snapshot_count =
+    raw_artifact_local_proof_ledger_snapshot_count raw_artifact
+  in
+  let raw_artifact_local_proof_witness_return_count =
+    raw_artifact_local_proof_witness_return_count raw_artifact
+  in
+  let raw_artifact_local_proof_ledger_write_count =
+    raw_artifact_local_proof_ledger_write_count raw_artifact
+  in
+  let raw_artifact_local_proof_return_value_present =
+    raw_artifact_local_proof_return_value_present raw_artifact
   in
   let raw_artifact_return_boundary_present =
     raw_artifact_return_boundary_present raw_artifact
@@ -1028,6 +1074,16 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
          `Int raw_artifact_witness_callback_return_wire_count );
        ( "rawArtifactWitnessStorageWireCount",
          `Int raw_artifact_witness_storage_wire_count );
+       ( "rawArtifactLocalProofEntryArgumentCount",
+         `Int raw_artifact_local_proof_entry_argument_count );
+       ( "rawArtifactLocalProofLedgerSnapshotCount",
+         `Int raw_artifact_local_proof_ledger_snapshot_count );
+       ( "rawArtifactLocalProofWitnessReturnCount",
+         `Int raw_artifact_local_proof_witness_return_count );
+       ( "rawArtifactLocalProofLedgerWriteCount",
+         `Int raw_artifact_local_proof_ledger_write_count );
+       ( "rawArtifactLocalProofReturnValuePresent",
+         `Bool raw_artifact_local_proof_return_value_present );
        ( "rawArtifactReturnBoundaryPresent",
          `Bool raw_artifact_return_boundary_present );
        ( "rawArtifactRejectionPointCount",
@@ -1253,6 +1309,21 @@ let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
   let raw_artifact_witness_storage_wire_count =
     raw_artifact_witness_storage_wire_count blocked_raw_artifact
   in
+  let raw_artifact_local_proof_entry_argument_count =
+    raw_artifact_local_proof_entry_argument_count blocked_raw_artifact
+  in
+  let raw_artifact_local_proof_ledger_snapshot_count =
+    raw_artifact_local_proof_ledger_snapshot_count blocked_raw_artifact
+  in
+  let raw_artifact_local_proof_witness_return_count =
+    raw_artifact_local_proof_witness_return_count blocked_raw_artifact
+  in
+  let raw_artifact_local_proof_ledger_write_count =
+    raw_artifact_local_proof_ledger_write_count blocked_raw_artifact
+  in
+  let raw_artifact_local_proof_return_value_present =
+    raw_artifact_local_proof_return_value_present blocked_raw_artifact
+  in
   let raw_artifact_return_boundary_present =
     raw_artifact_return_boundary_present blocked_raw_artifact
   in
@@ -1308,6 +1379,16 @@ let skipped_circuit_json ~proof_circuits ~boundary_lookup ~draft_skipped_lookup
          `Int raw_artifact_witness_callback_return_wire_count );
        ( "rawArtifactWitnessStorageWireCount",
          `Int raw_artifact_witness_storage_wire_count );
+       ( "rawArtifactLocalProofEntryArgumentCount",
+         `Int raw_artifact_local_proof_entry_argument_count );
+       ( "rawArtifactLocalProofLedgerSnapshotCount",
+         `Int raw_artifact_local_proof_ledger_snapshot_count );
+       ( "rawArtifactLocalProofWitnessReturnCount",
+         `Int raw_artifact_local_proof_witness_return_count );
+       ( "rawArtifactLocalProofLedgerWriteCount",
+         `Int raw_artifact_local_proof_ledger_write_count );
+       ( "rawArtifactLocalProofReturnValuePresent",
+         `Bool raw_artifact_local_proof_return_value_present );
        ( "rawArtifactReturnBoundaryPresent",
          `Bool raw_artifact_return_boundary_present );
      ]
@@ -1515,6 +1596,31 @@ let comparison_summary_json circuit_rows =
              circuit_rows) );
       ( "rawArtifactWitnessStorageWireCount",
         `Int (sum_row_int "rawArtifactWitnessStorageWireCount" circuit_rows) );
+      ( "rawArtifactLocalProofEntryArgumentCount",
+        `Int
+          (sum_row_int
+             "rawArtifactLocalProofEntryArgumentCount"
+             circuit_rows) );
+      ( "rawArtifactLocalProofLedgerSnapshotCount",
+        `Int
+          (sum_row_int
+             "rawArtifactLocalProofLedgerSnapshotCount"
+             circuit_rows) );
+      ( "rawArtifactLocalProofWitnessReturnCount",
+        `Int
+          (sum_row_int
+             "rawArtifactLocalProofWitnessReturnCount"
+             circuit_rows) );
+      ( "rawArtifactLocalProofLedgerWriteCount",
+        `Int
+          (sum_row_int
+             "rawArtifactLocalProofLedgerWriteCount"
+             circuit_rows) );
+      ( "rawArtifactLocalProofReturnValuePresentCount",
+        `Int
+          (count_rows
+             (row_bool_field "rawArtifactLocalProofReturnValuePresent")
+             circuit_rows) );
       ( "rawArtifactReturnBoundaryPresentCount",
         `Int
           (count_rows

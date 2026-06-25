@@ -76,7 +76,8 @@
 > final raw-artifact rows without changing eligibility, while comparison
 > and manifest summaries now count raw-artifact public input,
 > ledger-read, ledger-write, witness-callback, witness wire, witness
-> storage wire, and return-boundary metadata per circuit and in aggregate;
+> storage wire, local proof input/output template, and return-boundary
+> metadata per circuit and in aggregate;
 > non-disclosed
 > ledger map writes, non-ledger/invalid
 > disclosure moves, witness storage, and witness callbacks still block
@@ -1762,6 +1763,12 @@ comparison summary now project that boundary footprint as
 `rawArtifactWitnessCallbackArgumentWireCount`,
 `rawArtifactWitnessCallbackReturnWireCount`,
 `rawArtifactWitnessStorageWireCount`, and
+`rawArtifactLocalProofEntryArgumentCount`,
+`rawArtifactLocalProofLedgerSnapshotCount`,
+`rawArtifactLocalProofWitnessReturnCount`,
+`rawArtifactLocalProofLedgerWriteCount`, plus
+`rawArtifactLocalProofReturnValuePresentCount` in aggregate summaries
+and `rawArtifactLocalProofReturnValuePresent` in per-circuit rows, and
 `rawArtifactReturnBoundaryPresentCount`, including blocked witness
 circuits. The handoff summary also counts
 `rawArtifactProvableZkirCircuitCount`,

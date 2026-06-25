@@ -378,6 +378,19 @@ let direct_zkir_sidecar_files_from_json ~encoder_input_json ~raw_preview_json
 
 let field_or_null name json = Option.value (assoc name json) ~default:`Null
 
+let nested_list_count object_field list_field json =
+  match assoc object_field json with
+  | Some object_json -> List.length (assoc_list list_field object_json)
+  | None -> 0
+
+let local_proof_return_value_present json =
+  match assoc "localProofOutputs" json with
+  | Some outputs -> (
+      match assoc "returnValue" outputs with
+      | Some return_value -> assoc_bool "present" return_value
+      | None -> false)
+  | None -> false
+
 let project_fields names = function
   | `Assoc fields ->
       `Assoc
@@ -450,6 +463,16 @@ let direct_handoff_circuit_summary row =
             field_or_null "rawArtifactWitnessCallbackReturnWireCount" row );
           ( "rawArtifactWitnessStorageWireCount",
             field_or_null "rawArtifactWitnessStorageWireCount" row );
+          ( "rawArtifactLocalProofEntryArgumentCount",
+            field_or_null "rawArtifactLocalProofEntryArgumentCount" row );
+          ( "rawArtifactLocalProofLedgerSnapshotCount",
+            field_or_null "rawArtifactLocalProofLedgerSnapshotCount" row );
+          ( "rawArtifactLocalProofWitnessReturnCount",
+            field_or_null "rawArtifactLocalProofWitnessReturnCount" row );
+          ( "rawArtifactLocalProofLedgerWriteCount",
+            field_or_null "rawArtifactLocalProofLedgerWriteCount" row );
+          ( "rawArtifactLocalProofReturnValuePresent",
+            `Bool (assoc_bool "rawArtifactLocalProofReturnValuePresent" row) );
           ( "rawArtifactReturnBoundaryPresent",
             `Bool (assoc_bool "rawArtifactReturnBoundaryPresent" row) );
           ( "rawArtifactRejectionPointCount",
@@ -670,6 +693,23 @@ let direct_zkir_handoff_manifest_summary_json ~raw_artifact comparison =
       );
       ( "rawArtifactWitnessStorageWireCount",
         `Int (sum_json_int "rawArtifactWitnessStorageWireCount" circuits) );
+      ( "rawArtifactLocalProofEntryArgumentCount",
+        `Int
+          (sum_json_int "rawArtifactLocalProofEntryArgumentCount" circuits) );
+      ( "rawArtifactLocalProofLedgerSnapshotCount",
+        `Int
+          (sum_json_int "rawArtifactLocalProofLedgerSnapshotCount" circuits) );
+      ( "rawArtifactLocalProofWitnessReturnCount",
+        `Int
+          (sum_json_int "rawArtifactLocalProofWitnessReturnCount" circuits) );
+      ( "rawArtifactLocalProofLedgerWriteCount",
+        `Int
+          (sum_json_int "rawArtifactLocalProofLedgerWriteCount" circuits) );
+      ( "rawArtifactLocalProofReturnValuePresentCount",
+        `Int
+          (count_json_rows
+             (assoc_bool "rawArtifactLocalProofReturnValuePresent")
+             circuits) );
       ( "sidecarIntegrityReadyCircuitCount",
         `Int
           (count_json_rows
@@ -771,6 +811,11 @@ let direct_zkir_comparison_manifest_summary_json comparison =
                   "rawArtifactWitnessCallbackArgumentWireCount";
                   "rawArtifactWitnessCallbackReturnWireCount";
                   "rawArtifactWitnessStorageWireCount";
+                  "rawArtifactLocalProofEntryArgumentCount";
+                  "rawArtifactLocalProofLedgerSnapshotCount";
+                  "rawArtifactLocalProofWitnessReturnCount";
+                  "rawArtifactLocalProofLedgerWriteCount";
+                  "rawArtifactLocalProofReturnValuePresent";
                   "rawArtifactReturnBoundaryPresent";
                   "rawArtifactRejectionPointCount";
                   "rawArtifactDisplayDiagnosticCount";
@@ -918,6 +963,24 @@ let direct_zkir_raw_artifact_file_statuses_json ~output_dir ~raw_artifact_json
                    ("rawArtifactProofSurface", field_or_null "proofSurface" row);
                    ( "rawArtifactProofArtifactPolicy",
                      field_or_null "proofArtifactPolicy" row );
+                   ( "rawArtifactLocalProofEntryArgumentCount",
+                     `Int
+                       (nested_list_count "localProofInputs" "entryArguments" row)
+                   );
+                   ( "rawArtifactLocalProofLedgerSnapshotCount",
+                     `Int
+                       (nested_list_count "localProofInputs" "ledgerSnapshots" row)
+                   );
+                   ( "rawArtifactLocalProofWitnessReturnCount",
+                     `Int
+                       (nested_list_count "localProofInputs" "witnessReturns" row)
+                   );
+                   ( "rawArtifactLocalProofLedgerWriteCount",
+                     `Int
+                       (nested_list_count "localProofOutputs" "ledgerWrites" row)
+                   );
+                   ( "rawArtifactLocalProofReturnValuePresent",
+                     `Bool (local_proof_return_value_present row) );
                    ( "rawArtifactPublicInputBoundaryCount",
                      `Int (List.length (assoc_list "publicInputBoundaries" row))
                    );

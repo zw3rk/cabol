@@ -608,6 +608,16 @@ let test_midnight_artifacts_are_written _ =
     {|"rawArtifactWitnessCallbackReturnWireCount": 2|} manifest;
   assert_contains "manifest direct handoff summarizes witness storage wires"
     {|"rawArtifactWitnessStorageWireCount": 4|} manifest;
+  assert_contains "manifest direct handoff summarizes local proof arguments"
+    {|"rawArtifactLocalProofEntryArgumentCount": 1|} manifest;
+  assert_contains "manifest direct handoff summarizes local proof snapshots"
+    {|"rawArtifactLocalProofLedgerSnapshotCount": 3|} manifest;
+  assert_contains "manifest direct handoff summarizes local proof witness returns"
+    {|"rawArtifactLocalProofWitnessReturnCount": 2|} manifest;
+  assert_contains "manifest direct handoff summarizes local proof writes"
+    {|"rawArtifactLocalProofLedgerWriteCount": 6|} manifest;
+  assert_contains "manifest direct handoff summarizes no return values"
+    {|"rawArtifactLocalProofReturnValuePresentCount": 0|} manifest;
   assert_contains "manifest direct handoff summary records skipped circuit not ready"
     {|"directReadyForHandoff": false|} manifest;
   assert_contains "manifest records direct comparison status summary"
@@ -1001,6 +1011,16 @@ let test_midnight_artifacts_are_written _ =
     {|"rawArtifactWitnessCallbackReturnWireCount": 2|} direct_comparison;
   assert_contains "direct comparison summarizes witness storage wires"
     {|"rawArtifactWitnessStorageWireCount": 4|} direct_comparison;
+  assert_contains "direct comparison summarizes local proof arguments"
+    {|"rawArtifactLocalProofEntryArgumentCount": 1|} direct_comparison;
+  assert_contains "direct comparison summarizes local proof snapshots"
+    {|"rawArtifactLocalProofLedgerSnapshotCount": 3|} direct_comparison;
+  assert_contains "direct comparison summarizes local proof witness returns"
+    {|"rawArtifactLocalProofWitnessReturnCount": 2|} direct_comparison;
+  assert_contains "direct comparison summarizes local proof writes"
+    {|"rawArtifactLocalProofLedgerWriteCount": 6|} direct_comparison;
+  assert_contains "direct comparison summarizes no return values"
+    {|"rawArtifactLocalProofReturnValuePresentCount": 0|} direct_comparison;
   assert_contains "direct comparison summarizes return boundaries"
     {|"rawArtifactReturnBoundaryPresentCount": 2|} direct_comparison;
   assert_contains "direct comparison records blocked plan availability"
@@ -1690,6 +1710,16 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactProofArtifactPolicy": "runtime-only-pure"|} manifest;
   assert_contains "manifest raw artifact status records public boundary count"
     {|"rawArtifactPublicInputBoundaryCount": 1|} manifest;
+  assert_contains "manifest raw artifact status records local proof argument count"
+    {|"rawArtifactLocalProofEntryArgumentCount": 1|} manifest;
+  assert_contains "manifest raw artifact status records no local proof snapshots"
+    {|"rawArtifactLocalProofLedgerSnapshotCount": 0|} manifest;
+  assert_contains "manifest raw artifact status records no local proof witness returns"
+    {|"rawArtifactLocalProofWitnessReturnCount": 0|} manifest;
+  assert_contains "manifest raw artifact status records no local proof writes"
+    {|"rawArtifactLocalProofLedgerWriteCount": 0|} manifest;
+  assert_contains "manifest raw artifact status records local proof return"
+    {|"rawArtifactLocalProofReturnValuePresent": true|} manifest;
   assert_contains "manifest raw artifact status records return boundary"
     {|"rawArtifactReturnBoundaryPresent": true|} manifest;
   assert_contains "manifest raw artifact status records no rejection points"
@@ -1780,6 +1810,19 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactBoundaryMetadataPresent": true|} manifest;
   assert_contains "manifest direct handoff summary records public boundary count"
     {|"rawArtifactPublicInputBoundaryCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary records local proof argument count"
+    {|"rawArtifactLocalProofEntryArgumentCount": 1|} manifest;
+  assert_contains "manifest direct handoff summary records no local proof snapshots"
+    {|"rawArtifactLocalProofLedgerSnapshotCount": 0|} manifest;
+  assert_contains
+    "manifest direct handoff summary records no local proof witness returns"
+    {|"rawArtifactLocalProofWitnessReturnCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary records no local proof writes"
+    {|"rawArtifactLocalProofLedgerWriteCount": 0|} manifest;
+  assert_contains "manifest direct handoff summary records local proof return"
+    {|"rawArtifactLocalProofReturnValuePresent": true|} manifest;
+  assert_contains "manifest direct handoff summary counts local proof return"
+    {|"rawArtifactLocalProofReturnValuePresentCount": 1|} manifest;
   assert_contains "manifest direct handoff summary records return boundary"
     {|"rawArtifactReturnBoundaryPresent": true|} manifest;
   assert_contains "manifest direct handoff summary records rejection count"
@@ -3053,6 +3096,18 @@ let test_midnight_manifest_records_pure_direct_zkir_eligibility _ =
     {|"rawArtifactBoundaryMetadataPresent": true|} direct_comparison;
   assert_contains "direct comparison records public boundary count"
     {|"rawArtifactPublicInputBoundaryCount": 1|} direct_comparison;
+  assert_contains "direct comparison records local proof argument count"
+    {|"rawArtifactLocalProofEntryArgumentCount": 1|} direct_comparison;
+  assert_contains "direct comparison records no local proof snapshots"
+    {|"rawArtifactLocalProofLedgerSnapshotCount": 0|} direct_comparison;
+  assert_contains "direct comparison records no local proof witness returns"
+    {|"rawArtifactLocalProofWitnessReturnCount": 0|} direct_comparison;
+  assert_contains "direct comparison records no local proof writes"
+    {|"rawArtifactLocalProofLedgerWriteCount": 0|} direct_comparison;
+  assert_contains "direct comparison records local proof return"
+    {|"rawArtifactLocalProofReturnValuePresent": true|} direct_comparison;
+  assert_contains "direct comparison summarizes local proof return"
+    {|"rawArtifactLocalProofReturnValuePresentCount": 1|} direct_comparison;
   assert_contains "direct comparison records raw artifact proof surface"
     {|"rawArtifactProofSurface": "pure-runtime"|} direct_comparison;
   assert_contains "direct comparison records raw artifact policy"
@@ -3339,7 +3394,16 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
     {|"localProofOutputs": {|} direct_raw_artifact;
   assert_contains "read-only ledger raw artifact keeps proof metadata"
     {|"directRawArtifactBoundaryMetadataPresent": true|}
-    direct_raw_artifact
+    direct_raw_artifact;
+  let direct_comparison =
+    read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
+  in
+  assert_contains "read-only ledger comparison records snapshot count"
+    {|"rawArtifactLocalProofLedgerSnapshotCount": 1|} direct_comparison;
+  assert_contains "read-only ledger comparison records no proof writes"
+    {|"rawArtifactLocalProofLedgerWriteCount": 0|} direct_comparison;
+  assert_contains "read-only ledger comparison records return value"
+    {|"rawArtifactLocalProofReturnValuePresent": true|} direct_comparison
 
 let test_midnight_direct_handoff_allows_disclosed_ledger_write _ =
   let source =
@@ -3475,7 +3539,18 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
     {|"localProofInputs": {|} direct_raw_artifact;
   assert_contains "disclosed write raw artifact keeps proof metadata"
     {|"directRawArtifactBoundaryMetadataPresent": true|}
-    direct_raw_artifact
+    direct_raw_artifact;
+  let direct_comparison =
+    read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
+  in
+  assert_contains "disclosed write comparison records entry argument count"
+    {|"rawArtifactLocalProofEntryArgumentCount": 1|} direct_comparison;
+  assert_contains "disclosed write comparison records no snapshots"
+    {|"rawArtifactLocalProofLedgerSnapshotCount": 0|} direct_comparison;
+  assert_contains "disclosed write comparison records ledger write count"
+    {|"rawArtifactLocalProofLedgerWriteCount": 1|} direct_comparison;
+  assert_contains "disclosed write comparison records no return value"
+    {|"rawArtifactLocalProofReturnValuePresent": false|} direct_comparison
 
 let test_midnight_direct_plan_structures_binary_nodes _ =
   let source =
