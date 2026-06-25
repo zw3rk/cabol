@@ -1137,8 +1137,12 @@ ZKIR/key artifacts. The proof-plan preview contains the same
 manifest. The success and error response objects both include the same
 direct-ZKIR keys, including `proofPlan` and `directZkirBoundary`, so
 editor clients can keep a stable preview schema while surfacing parse or
-target errors. Code lenses choose the preview command from
-`COMPILER-TARGET`.
+target errors. The direct-ZKIR comparison preview now treats generated
+sidecars as in-memory artifacts, records `source: "in-memory"` sidecar
+status rows, verifies their digests without touching the filesystem, and
+then waits for managed Compact runtime/ZKIR references when those
+references have not been generated. Code lenses choose the preview
+command from `COMPILER-TARGET`.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer
