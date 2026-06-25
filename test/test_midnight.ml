@@ -4793,6 +4793,78 @@ END CONTRACT SOURCE-PERFORM-VARYING-DIRECT-HANDOFF.
   assert_contains "source PERFORM VARYING raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact
 
+let test_midnight_source_perform_until_static_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-PERFORM-UNTIL-DIRECT-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 I PIC 9 VALUE 1.
+01 TOTAL PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 START-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING START-VALUE.
+    MOVE START-VALUE TO TOTAL.
+    PERFORM UNTIL I > 3
+        ADD I TO TOTAL
+        ADD 1 TO I
+    END-PERFORM.
+    GOBACK RETURNING TOTAL.
+
+END CONTRACT SOURCE-PERFORM-UNTIL-DIRECT-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_perform_until_direct_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source PERFORM UNTIL direct handoff returns public integer"
+    "export pure circuit run(start_value: Uint<64>): Uint<64>" compact;
+  assert_contains "source PERFORM UNTIL direct handoff keeps entry assignment"
+    "const total__1: Uint<64> = start_value;" compact;
+  assert_contains "source PERFORM UNTIL direct handoff unrolls first update"
+    "const total__2: Uint<64> = (total__1 + i);" compact;
+  assert_contains "source PERFORM UNTIL direct handoff unrolls final index"
+    "const i__3: Uint<64> = (i__2 + 1);" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source PERFORM UNTIL direct plan records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source PERFORM UNTIL direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source PERFORM UNTIL direct plan records assignments"
+    {|"op": "assign"|} direct_plan;
+  assert_contains "source PERFORM UNTIL direct plan records binary additions"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_contains "source PERFORM UNTIL direct plan records return"
+    {|"op": "return"|} direct_plan;
+  assert_not_contains "source PERFORM UNTIL direct plan has no fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source PERFORM UNTIL direct plan has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source PERFORM UNTIL raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source PERFORM UNTIL raw artifact keeps assignment opcode"
+    "encode.assign" direct_raw_artifact;
+  assert_contains "source PERFORM UNTIL raw artifact keeps binary opcode"
+    "encode.expr.binary-op" direct_raw_artifact;
+  assert_contains "source PERFORM UNTIL raw artifact keeps return opcode"
+    "encode.return" direct_raw_artifact
+
 let test_midnight_source_crypto_function_rejects_bad_arity _ =
   let source =
     {|
@@ -20542,6 +20614,8 @@ let suite =
          >:: test_midnight_source_length_of_lowers_to_direct_handoff;
          "source static perform varying lowers to direct handoff"
          >:: test_midnight_source_perform_varying_static_lowers_to_direct_handoff;
+         "source static perform until lowers to direct handoff"
+         >:: test_midnight_source_perform_until_static_lowers_to_direct_handoff;
          "source crypto function rejects bad arity"
          >:: test_midnight_source_crypto_function_rejects_bad_arity;
          "source crypto function rejects non-bytes argument"

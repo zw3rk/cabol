@@ -26,9 +26,9 @@
 > precedence-aware splitting, so ordinary `EVALUATE` range conditions such
 > as `(mode >= low && mode <= high)` stay as supported boolean/comparison
 > `binary-op` trees through the experimental direct raw-artifact handoff;
-> pure source-level statically bounded `PERFORM VARYING` loops now reach
-> that same handoff after unrolling into assignment, `binary-op`, and
-> return rows;
+> pure source-level statically bounded `PERFORM VARYING` and
+> `PERFORM UNTIL` loops now reach that same handoff after unrolling into
+> assignment, `binary-op`, and return rows;
 > they also infer exact `Bytes<N>` widths for quoted Compact byte literals
 > such as `"domain"`, use that width when checking
 > `persistentHash<[Bytes<N>, ...]>` arguments, and preserve the literal
@@ -1097,11 +1097,11 @@ such as `(mode_in >= 2 && mode_in <= 4)`; the direct plan now splits
 those by operator precedence so `&&` owns the two comparison children,
 instead of misclassifying the right comparison as an operand and blocking
 the enclosing `IF`.
-Source-level statically bounded `PERFORM VARYING` over public/local
-integer state now reaches the same handoff path for pure circuits after
-Compact unrolling: the direct plan sees ordinary local assignment rows,
-typed `binary-op` additions, and the final `return`, with no opaque
-Compact expression fallback.
+Source-level statically bounded `PERFORM VARYING` and `PERFORM UNTIL`
+over public/local integer state now reach the same handoff path for pure
+circuits after Compact unrolling: the direct plan sees ordinary local
+assignment rows, typed `binary-op` additions, and the final `return`,
+with no opaque Compact expression fallback.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has

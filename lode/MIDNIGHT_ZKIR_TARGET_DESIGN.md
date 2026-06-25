@@ -1157,7 +1157,10 @@ Required IR concepts:
   condition and body have compile-time-simulatable integer state,
   including integer condition-name predicates and valid local
   `SET condition-name TO TRUE` assignments, seeded by declaration values
-  or prior local static integer assignments;
+  or prior local static integer assignments; in pure `GOBACK RETURNING`
+  circuits the unrolled local assignments and integer arithmetic are
+  eligible for the experimental direct raw-artifact handoff as ordinary
+  `assign`, typed `binary-op`, and `return` rows;
 - bounded dynamic integer `PERFORM UNTIL` lowering when the condition
   is public runtime data, may read materialized local `OCCURS` tables
   through active-aware finite selection, and the body has local integer
@@ -2747,6 +2750,11 @@ Backend tests:
   `WHEN OTHER` branches represented as branch operations and
   precedence-aware `binary-op` expression rows;
 - source-level statically bounded `PERFORM VARYING` over public/local
+  integer state reaches the experimental direct raw-artifact handoff for
+  pure circuits after Compact unrolling, preserving local assignment,
+  typed `binary-op`, and return opcodes without falling back to opaque
+  Compact text;
+- source-level statically bounded `PERFORM UNTIL` over public/local
   integer state reaches the experimental direct raw-artifact handoff for
   pure circuits after Compact unrolling, preserving local assignment,
   typed `binary-op`, and return opcodes without falling back to opaque
