@@ -4468,7 +4468,13 @@ END CONTRACT test-output-count-proves-script-assert.
         ~printer:string_of_int
         ~msg:"proven output script assertion should skip cached credential equality"
         0
-        (count_letcont_param_prefix "ash_cred_eq" cps.body)
+        (count_letcont_param_prefix "ash_cred_eq" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"proven script-only assertion should not bind an unused TxOut field cache"
+        0
+        (count_letcont_param_prefix "voa_cached_toflds" cps.body
+         + count_let_binding_prefix "voa_cached_toflds" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4580,12 +4586,17 @@ END CONTRACT test-output-count-mutable-hash-keeps-script-assert.
         ~printer:string_of_int
         ~msg:"non-selected count guard should keep its local credential"
         1
-        (count_letcont_param_prefix "cto_exact_script_cred" cps.body);
+        (count_letcont_param_prefix "cto_exact1_script_cred" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"non-selected count guard should not prove the later assertion"
         1
-        (count_letcont_param_prefix "ash_pc_pair" cps.body)
+        (count_letcont_param_prefix "ash_pc_pair" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"non-selected assertion should reuse the count guard's TxOut fields"
+        1
+        (count_letcont_param_prefix "voa_cached_toflds" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4647,7 +4658,17 @@ END CONTRACT test-output-count-proves-continuing-script-only.
         ~printer:string_of_int
         ~msg:"continuing output should still build and compare the expected datum"
         1
-        (count_let_binding_prefix "adatum_tag" cps.body)
+        (count_let_binding_prefix "adatum_tag" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"continuing output should reuse fields decoded by the exact count guard"
+        1
+        (count_letcont_param_prefix "voa_cached_toflds" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"continuing output should not re-decode output fields after the guard"
+        0
+        (count_letcont_param_prefix "voa_out_fields" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 

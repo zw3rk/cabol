@@ -226,9 +226,12 @@ straight-line CPS context: with `OUTPUTS OCCURS 1`,
 `count-tx-outputs-at-script == 1` over an immutable selected script hash
 proves the later
 `ASSERT OUTPUT 0 AT SCRIPT-HASH ...` check, while continuing
-datum/value clauses still run normally. The current profile is 36,910
-UPLC bytes, 466 manifest-counted UPLC lines, and 66 manifest-counted
-builtins.
+datum/value clauses still run normally. A later refinement binds the
+output 0 TxOut field list already decoded by that exact-count guard in
+the guard success branch, so following indexed output value/datum
+clauses reuse it without moving any `headList` before the guard's
+`nullList`. The current profile is 36,204 UPLC bytes, 457
+manifest-counted UPLC lines, and 65 manifest-counted builtins.
 Runtime
 script-hash native-asset sums can use declared input/output `Value` map
 bounds, Blaster script-hash native-asset total predicates lower to
@@ -251,7 +254,10 @@ Nix rerun against the then-current 41,853-byte / 525-line /
 300 seconds. A focused rerun against the then-current 38,078-byte /
 480-line / 68-builtin profile still timed out in
 `CabolBlaster.Prepared` after 300 seconds. A focused rerun against the
-current 36,910-byte / 466-line / 66-builtin profile still timed out in
+then-current 36,910-byte / 466-line / 66-builtin profile still timed
+out in
+`CabolBlaster.Prepared` after 300 seconds. A focused rerun against the
+current 36,204-byte / 457-line / 65-builtin profile still timed out in
 `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
 established for CTF-06.
 Discarded single-destination `COMPUTE` temporaries now fuse into

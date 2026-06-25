@@ -940,6 +940,107 @@ let context_with_proven_output_script_hash ctx ~index ~script_hash =
         :: ctx.proven_output_script_hashes;
     }
 
+let continuing_clause_requires_output_fields = function
+  | ContinuingCount _ -> false
+  | ContinuingDatumConstr _ | ContinuingDatumFrom _ | ContinuingValue _ -> true
+
+let proven_script_hash_matches id = function
+  | Some proven -> same_ident id proven
+  | None -> false
+
+let rec assert_requires_output_fields_after_count_proof n proven_script_hash =
+  function
+  | AssertWithReason (inner, _) ->
+      assert_requires_output_fields_after_count_proof n proven_script_hash inner
+  | AssertOutputAtScriptHash (pos, id) ->
+      pos = n
+      && not (proven_script_hash_matches id proven_script_hash)
+  | AssertContinuingOutput (pos, id, clauses) ->
+      pos = n
+      && (not
+            (proven_script_hash_matches id proven_script_hash)
+          || List.exists continuing_clause_requires_output_fields clauses)
+  | AssertOutputHasValue (pos, _)
+  | AssertOutputHasDatum (pos, _)
+  | AssertOutputDatumConstr (pos, _, _)
+  | AssertOutputDatumFrom (pos, _, _) ->
+      pos = n
+  | AssertOutputMatches _
+  | AssertMintedValue _
+  | AssertTxInputAtScriptHash _ ->
+      false
+
+let rec stmt_requires_output_fields_after_count_proof n proven_script_hash stmt =
+  let here =
+    match stmt.node with
+    | AssertStmt atype ->
+        assert_requires_output_fields_after_count_proof
+          n proven_script_hash atype
+    | CallStmt _ | MoveStmt _ -> (
+        match indexed_txout_field_stmt_cache_spec stmt.node with
+        | Some (idx, pos) ->
+            idx = Cabol_common.Plutus_v3.TxInfo.outputs && pos = n
+        | None -> false)
+    | _ -> false
+  in
+  here
+  || match stmt.node with
+     | IfStmt { then_stmts; else_stmts; _ } ->
+         stmts_require_output_fields_after_count_proof
+           n proven_script_hash then_stmts
+         || Option.fold ~none:false
+              ~some:
+                (stmts_require_output_fields_after_count_proof
+                   n proven_script_hash)
+              else_stmts
+     | EvaluateStmt { when_clauses; when_other; _ } ->
+         List.exists
+           (fun (_voc, stmts) ->
+              stmts_require_output_fields_after_count_proof
+                n proven_script_hash stmts)
+           when_clauses
+         || Option.fold ~none:false
+              ~some:
+                (stmts_require_output_fields_after_count_proof
+                   n proven_script_hash)
+              when_other
+     | EvaluateMatchingStmt { arms; when_other; _ } ->
+         List.exists
+           (fun arm ->
+              stmts_require_output_fields_after_count_proof
+                n proven_script_hash arm.arm_stmts)
+           arms
+         || Option.fold ~none:false
+              ~some:
+                (stmts_require_output_fields_after_count_proof
+                   n proven_script_hash)
+              when_other
+     | PerformStmt
+         (PerformVarying { body; _ } | PerformUntil { body; _ }
+         | PerformVaryingMap { body; _ }) ->
+         stmts_require_output_fields_after_count_proof
+           n proven_script_hash body
+     | PerformStmt (PerformParagraph _ | PerformThru _) -> false
+     | SearchStmt (SearchBasic { at_end; when_clauses; _ }) ->
+         stmts_require_output_fields_after_count_proof
+           n proven_script_hash at_end
+         || List.exists
+              (fun (_cond, stmts) ->
+                 stmts_require_output_fields_after_count_proof
+                   n proven_script_hash stmts)
+              when_clauses
+     | SearchStmt (SearchAll { at_end; when_clause = _, stmts; _ }) ->
+         stmts_require_output_fields_after_count_proof
+           n proven_script_hash at_end
+         || stmts_require_output_fields_after_count_proof
+              n proven_script_hash stmts
+     | _ -> false
+
+and stmts_require_output_fields_after_count_proof n proven_script_hash stmts =
+  List.exists
+    (stmt_requires_output_fields_after_count_proof n proven_script_hash)
+    stmts
+
 let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
   match producer_stmt.node, if_stmt.node with
   | CallStmt call,
@@ -1042,18 +1143,64 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                               .bounded_outputs_at_script_count_equals_lookup
                               ctx ~hash_data_term ~expected limit)
                         in
-                        let next_ctx =
+                        let proven_script_hash =
                           match hash_op with
                           | OpIdentifier script_hash
                               when expected = 1
                                    && limit = 1
                                    && List.exists (same_ident script_hash)
                                         ctx.select_script_names ->
+                              Some script_hash
+                          | _ -> None
+                        in
+                        let next_ctx =
+                          match proven_script_hash with
+                          | Some script_hash ->
                               context_with_proven_output_script_hash ctx
                                 ~index:0 ~script_hash
-                          | _ -> ctx
+                          | None -> ctx
                         in
-                        mk_guard_with_ctx check next_ctx)
+                        let should_cache_output_fields =
+                          expected = 1
+                          && limit = 1
+                          && Transform_v3_helpers.cached_indexed_txout_fields
+                               ctx Cabol_common.Plutus_v3.TxInfo.outputs 0
+                             = None
+                          && stmts_require_output_fields_after_count_proof
+                               0 proven_script_hash rest_after
+                        in
+                        if should_cache_output_fields then
+                          let cache_var =
+                            fresh_var
+                              (indexed_txout_fields_cache_prefix
+                                 Cabol_common.Plutus_v3.TxInfo.outputs)
+                          in
+                          let cache = {
+                            txout_fields_txinfo_field_index =
+                              Cabol_common.Plutus_v3.TxInfo.outputs;
+                            txout_fields_position = 0;
+                            txout_fields_var = cache_var;
+                          } in
+                          let cached_ctx = {
+                            next_ctx with
+                            indexed_txout_fields_caches =
+                              cache :: next_ctx.indexed_txout_fields_caches;
+                          } in
+                          let rest_term = rest_thunk cached_ctx in
+                          Some
+                            (Utils.with_stmt_loc producer_stmt.loc (fun () ->
+                               let hash_data_term =
+                                 Transform_expr.lift_operand_to_data
+                                   ctx hash_op
+                               in
+                               Transform_v3_helpers
+                                 .output_zero_at_script_exact_one_guard_with_fields
+                                 ctx ~hash_data_term ~fields_var:cache_var
+                                 ~success_term:rest_term
+                                 ~failure_term:
+                                   (TError (reject_message reason))))
+                        else
+                          mk_guard_with_ctx check next_ctx)
                      |> Option.join
                  | None -> None)
             | Some "count-tx-outputs-at-address-with-lovelace-at-least",
