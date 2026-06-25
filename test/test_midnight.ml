@@ -4944,6 +4944,99 @@ END CONTRACT SOURCE-DYNAMIC-OCCURS-RETURN-HANDOFF.
   assert_contains "source dynamic OCCURS return raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact
 
+let test_midnight_source_dynamic_occurs_if_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-DYNAMIC-OCCURS-IF-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 5 TO NUMS(1).
+    MOVE 8 TO NUMS(2).
+    MOVE 13 TO NUMS(3).
+    IF NUMS(INPUT-IDX) = 8
+        MOVE 1 TO RESULT-VALUE
+    ELSE
+        MOVE 0 TO RESULT-VALUE
+    END-IF.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT SOURCE-DYNAMIC-OCCURS-IF-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_dynamic_occurs_if_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source dynamic OCCURS IF circuit type"
+    "export pure circuit run(input_idx: Uint<64>): Uint<64>" compact;
+  assert_contains "source dynamic OCCURS IF has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "source dynamic OCCURS IF has guard rejection"
+    {|assert(false, "OCCURS-INDEX-RANGE: OCCURS index for NUMS must be between 1 and 3");|}
+    compact;
+  assert_contains "source dynamic OCCURS IF uses finite conditional condition"
+    "if ((input_idx == 1 ? 5 : (input_idx == 2 ? 8 : 13)) == 8) {"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source dynamic OCCURS IF records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source dynamic OCCURS IF records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source dynamic OCCURS IF records branch operations"
+    {|"op": "if"|} direct_plan;
+  assert_contains "source dynamic OCCURS IF records rejection"
+    {|"op": "reject"|} direct_plan;
+  assert_contains "source dynamic OCCURS IF preserves rejection code"
+    {|"code": "OCCURS-INDEX-RANGE"|} direct_plan;
+  assert_contains "source dynamic OCCURS IF records conditional expression"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "source dynamic OCCURS IF records comparison"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_contains "source dynamic OCCURS IF records branch assignments"
+    {|"op": "assign"|} direct_plan;
+  assert_contains "source dynamic OCCURS IF records return"
+    {|"op": "return"|} direct_plan;
+  assert_not_contains "source dynamic OCCURS IF has no fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source dynamic OCCURS IF has no branch blocker"
+    "unsupported-if-condition-type" direct_plan;
+  assert_not_contains "source dynamic OCCURS IF has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source dynamic OCCURS IF raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source dynamic OCCURS IF raw artifact keeps branch opcode"
+    "encode.branch" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS IF raw artifact keeps reject opcode"
+    "encode.reject" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS IF raw artifact keeps conditional opcode"
+    "encode.expr.conditional" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS IF raw artifact keeps binary opcode"
+    "encode.expr.binary-op" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS IF raw artifact keeps assignment opcode"
+    "encode.assign" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS IF raw artifact keeps return opcode"
+    "encode.return" direct_raw_artifact
+
 let test_midnight_source_crypto_function_rejects_bad_arity _ =
   let source =
     {|
@@ -20697,6 +20790,8 @@ let suite =
          >:: test_midnight_source_perform_until_static_lowers_to_direct_handoff;
          "source dynamic occurs return lowers to direct handoff"
          >:: test_midnight_source_dynamic_occurs_return_lowers_to_direct_handoff;
+         "source dynamic occurs if lowers to direct handoff"
+         >:: test_midnight_source_dynamic_occurs_if_lowers_to_direct_handoff;
          "source crypto function rejects bad arity"
          >:: test_midnight_source_crypto_function_rejects_bad_arity;
          "source crypto function rejects non-bytes argument"

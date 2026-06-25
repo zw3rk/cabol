@@ -2764,6 +2764,12 @@ Backend tests:
   raw-artifact handoff for pure circuits, preserving the public range
   guard as a branch plus `OCCURS-INDEX-RANGE` rejection and the selected
   value as a finite `conditional` expression feeding the direct return;
+- source-level `IF OCCURS(runtime-index) = value` over materialized
+  local `OCCURS` tables reaches the experimental direct raw-artifact
+  handoff for pure circuits, preserving the range guard rejection, the
+  branch condition's finite table-selection `conditional` plus
+  comparison `binary-op`, and branch assignments feeding the direct
+  return;
 - source-level fixed-byte `INSPECT ... TALLYING` over public linkage
   bytes reaches the experimental direct raw-artifact handoff for pure
   circuits, preserving bounded `slice`, `conditional`, and `binary-op`

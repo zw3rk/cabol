@@ -1107,6 +1107,11 @@ local `OCCURS` tables now reaches the same handoff path for pure
 circuits: the public range check is preserved as a branch plus
 `OCCURS-INDEX-RANGE` rejection, and the selected value is preserved as a
 finite `conditional` expression feeding the direct `return`.
+Source-level `IF OCCURS(runtime-index) = value` over materialized local
+`OCCURS` tables now reaches the same handoff path for pure circuits: the
+range guard and explicit rejection remain structured, the branch
+condition keeps the finite table-selection `conditional` plus comparison
+`binary-op`, and each branch assignment feeds the direct `return`.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has
