@@ -12080,6 +12080,37 @@ END CONTRACT MIXED-ZK-STORAGE-SUGAR.
   assert_has_diagnostic "MIDNIGHT-TYPE-004" ir.diagnostics;
   assert_has_diagnostic "MIDNIGHT-TYPE-005" ir.diagnostics
 
+let test_midnight_zk_storage_sugar_rejects_non_zk_usage _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. ZK-STORAGE-SUGAR-DISPLAY-USAGE.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 BAD-BYTES OCTET-VECTOR LENGTH 32 USAGE IS DISPLAY.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    EXIT-CIRCUIT.
+
+END CONTRACT ZK-STORAGE-SUGAR-DISPLAY-USAGE.
+|}
+  in
+  match
+    Cabol_parser.Parse.parse_string
+      ~filename:"zk_storage_sugar_display_usage.cabol"
+      source
+  with
+  | Ok _ ->
+      assert_failure
+        "OCTET-VECTOR shorthand must not accept non-ZK USAGE clauses"
+  | Error _ -> ()
+
 let test_midnight_persistent_hash_requires_bytes32_target _ =
   let source =
     {|
@@ -21685,6 +21716,8 @@ let suite =
          >:: test_midnight_octet_vector_usage_requires_byte_pic;
          "mixed zk storage sugar is diagnostic"
          >:: test_midnight_rejects_mixed_zk_storage_sugar;
+         "zk storage sugar rejects non-zk usage"
+         >:: test_midnight_zk_storage_sugar_rejects_non_zk_usage;
          "persistent hash requires bytes32 target"
          >:: test_midnight_persistent_hash_requires_bytes32_target;
          "persistent hash requires arguments"

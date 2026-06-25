@@ -2921,6 +2921,12 @@ Backend tests:
   explicit `PIC ... USAGE IS COMPUTATIONAL-X` /
   `PIC ... USAGE IS ZK-FIELD-ELEMENT` declarations must use
   `PIC 9(78)`, otherwise report `MIDNIGHT-TYPE-004`;
+- when a shorthand declaration carries an explicit trailing usage, the
+  parser accepts only ZK storage usage words (`OCTET-VECTOR`,
+  `COMPUTATIONAL-X`, or `ZK-FIELD-ELEMENT`) so invalid byte/scalar mixes
+  can receive Midnight type diagnostics. General COBOL usages such as
+  `DISPLAY`, `BINARY`, or `COMP-5` are not valid trailing usages for
+  `OCTET-VECTOR LENGTH N` or `ZK-FIELD-ELEMENT` shorthand;
 - overwide entry-point arguments and witness values produce local
   input/proof-setup diagnostics such as `MIDNIGHT-SIZE-001`; tests must
   assert that no proof or transaction artifact is produced and that the

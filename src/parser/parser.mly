@@ -434,12 +434,21 @@ map_type:
   | DATA       { MapData }
 
 zk_storage_clause:
-  | OCTET_VECTOR LENGTH n = INTEGER_LITERAL usage = option(usage_clause)
+  | OCTET_VECTOR LENGTH n = INTEGER_LITERAL usage = option(zk_storage_usage_clause)
     { let usage = match usage with Some u -> u | None -> OctetVector in
       ("X(" ^ string_of_int n ^ ")", usage) }
-  | ZK_FIELD_ELEMENT usage = option(usage_clause)
+  | ZK_FIELD_ELEMENT usage = option(zk_storage_usage_clause)
     { let usage = match usage with Some u -> u | None -> ComputationalX in
       ("9(78)", usage) }
+
+zk_storage_usage_clause:
+  | USAGE usage = zk_storage_usage_type { usage }
+  | USAGE IS usage = zk_storage_usage_type { usage }
+
+zk_storage_usage_type:
+  | OCTET_VECTOR { OctetVector }
+  | COMPUTATIONAL_X { ComputationalX }
+  | ZK_FIELD_ELEMENT { ComputationalX }
 
 condition_name_entry:
   | LEVEL88 name = condition_name VALUE IS lit = STRING_LITERAL DOT
