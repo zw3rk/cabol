@@ -1674,11 +1674,12 @@ bindings. The `valueFlow` table joins those value names to the
 per-circuit `values` table, so downstream emitters and proof runners can
 consume typed read/write edges without re-inferring roles from
 identifiers. Compiler-introduced local `OCCURS` indices from `SEARCH`
-and `SEARCH ALL`, including both declared `INDEXED BY` names and the
-default `<table>-IDX` name, are represented in that same value table as
-synthetic `occurs-index` working `Uint<64>` values, so unrolled search
-branches can carry typed assignment and dependency wires without
-pretending that the index was a source data declaration. The
+and `SEARCH ALL`, including explicit `SEARCH ... VARYING name` indexes,
+declared `INDEXED BY` names, and the default `<table>-IDX` name, are
+represented in that same value table as synthetic `occurs-index` working
+`Uint<64>` values, so unrolled search branches can carry typed
+assignment and dependency wires without pretending that the index was a
+source data declaration. The
 `emitterSupport` fields
 classify each normalized
 operation or expression as supported by the planned direct-emitter subset
@@ -3183,9 +3184,10 @@ Backend tests:
   are not treated as constants; Cardano `INSPECT ... FOR ANY ASSET`
   reports `MIDNIGHT-TARGET-001` under `MIDNIGHT-ZKIR-V1`;
 - statically counted `SEARCH` and `SEARCH ALL` lower to nested `if`
-  chains, bind the explicit `VARYING` index or the table's `INDEXED BY`
-  name at each one-based position, run `AT END` only after all positions
-  fail, substitute exact repeated static `OCCURS VALUE` table accesses
+  chains, bind the explicit `VARYING` index, the table's `INDEXED BY`
+  name, or the compiler-default `<table>-IDX` name at each one-based
+  position, run `AT END` only after all positions fail, substitute exact
+  repeated static `OCCURS VALUE` table accesses
   in matching branches, substitute per-element local static `OCCURS`
   values from literal-index `MOVE`, `ADD`, and `SUBTRACT` updates such
   as `MOVE 13 TO TABLE(3)` or `ADD 2 TO TABLE(3)`, preserve group-path

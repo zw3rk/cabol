@@ -1190,6 +1190,7 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
   let ir =
     { M.contract_name = "DIRECT-NON-DISCLOSURE-MAP-INSERT";
       compact_name = "direct_non_disclosure_map_insert";
+      synthetic_values = [];
       declarations = [ balances; account_key; amount ];
       conditions = [];
       circuits =
@@ -3239,6 +3240,7 @@ let test_midnight_direct_plan_types_hash_string_literals _ =
   let ir =
     { M.contract_name = "DIRECT-HASH-LITERAL-PLAN";
       compact_name = "direct_hash_literal_plan";
+      synthetic_values = [];
       declarations = [ source_value; digest ];
       conditions = [];
       circuits =
@@ -3401,6 +3403,7 @@ let test_midnight_direct_plan_blocks_malformed_core_intrinsics _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-CORE-INTRINSICS-PLAN";
       compact_name = "direct_bad_core_intrinsics_plan";
+      synthetic_values = [];
       declarations = [ source_value; count; digest; bad_pad; bad_neg ];
       conditions = [];
       circuits =
@@ -3579,6 +3582,7 @@ let test_midnight_direct_plan_blocks_malformed_bytes_concat _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-BYTES-CONCAT-PLAN";
       compact_name = "direct_bad_bytes_concat_plan";
+      synthetic_values = [];
       declarations = [ source_decl; count_decl; joined_decl ];
       conditions = [];
       circuits =
@@ -3645,6 +3649,7 @@ let test_midnight_direct_plan_structures_empty_bytes_concat _ =
   let ir =
     { M.contract_name = "DIRECT-EMPTY-BYTES-PLAN";
       compact_name = "direct_empty_bytes_plan";
+      synthetic_values = [];
       declarations = [ empty_decl ];
       conditions = [];
       circuits =
@@ -3742,6 +3747,7 @@ let test_midnight_direct_plan_structures_slice _ =
   let ir =
     { M.contract_name = "DIRECT-SLICE-PLAN";
       compact_name = "direct_slice_plan";
+      synthetic_values = [];
       declarations = [ source_decl; target_decl ];
       conditions = [];
       circuits =
@@ -3841,6 +3847,7 @@ let test_midnight_direct_plan_blocks_malformed_slice _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-SLICE-PLAN";
       compact_name = "direct_bad_slice_plan";
+      synthetic_values = [];
       declarations = [ source_decl; count_decl; target_decl ];
       conditions = [];
       circuits =
@@ -3957,6 +3964,7 @@ let test_midnight_direct_plan_structures_conditional_expression _ =
   let ir =
     { M.contract_name = "DIRECT-CONDITIONAL-PLAN";
       compact_name = "direct_conditional_plan";
+      synthetic_values = [];
       declarations = [ flag_decl; yes_decl; no_decl; choice_decl ];
       conditions = [];
       circuits =
@@ -4081,6 +4089,7 @@ let test_midnight_direct_plan_structures_unary_not_expression _ =
   let ir =
     { M.contract_name = "DIRECT-UNARY-NOT-PLAN";
       compact_name = "direct_unary_not_plan";
+      synthetic_values = [];
       declarations = [ flag_decl; negated_decl ];
       conditions = [];
       circuits =
@@ -4199,6 +4208,7 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
   let ir =
     { M.contract_name = "DIRECT-DATA-CONSTR-PLAN";
       compact_name = "direct_data_constr_plan";
+      synthetic_values = [];
       declarations = [ raw_decl; tag_decl; bytes_decl ];
       conditions = [];
       circuits =
@@ -4308,6 +4318,7 @@ let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-DATA-CONSTR-PLAN";
       compact_name = "direct_bad_data_constr_plan";
+      synthetic_values = [];
       declarations =
         [ raw_decl; offset_decl; field_num_decl; field_tag_decl; field_bytes_decl ];
       conditions = [];
@@ -4426,6 +4437,7 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
   let ir =
     { M.contract_name = "DIRECT-MAP-LOOKUP-PLAN";
       compact_name = "direct_map_lookup_plan";
+      synthetic_values = [];
       declarations = [ balances_decl; key_decl; value_decl ];
       conditions = [];
       circuits =
@@ -4536,6 +4548,7 @@ let test_midnight_direct_plan_blocks_malformed_map_lookup_expression _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-MAP-LOOKUP-PLAN";
       compact_name = "direct_bad_map_lookup_plan";
+      synthetic_values = [];
       declarations = [ balances_decl; account_key_decl; count_decl; balance_decl ];
       conditions = [];
       circuits =
@@ -5968,6 +5981,7 @@ let test_midnight_direct_plan_structures_known_crypto_function_call _ =
   let ir =
     { M.contract_name = "DIRECT-FUNCTION-CALL-HANDOFF";
       compact_name = "direct_function_call_handoff";
+      synthetic_values = [];
       declarations = [ source_value; digest ];
       conditions = [];
       circuits =
@@ -6116,6 +6130,7 @@ let test_midnight_direct_plan_blocks_bad_known_function_call_arity _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-FUNCTION-ARITY-HANDOFF";
       compact_name = "direct_bad_function_arity_handoff";
+      synthetic_values = [];
       declarations = [ source_value; digest ];
       conditions = [];
       circuits =
@@ -6190,6 +6205,7 @@ let test_midnight_direct_plan_blocks_bad_known_function_call_argument_type _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-FUNCTION-TYPE-HANDOFF";
       compact_name = "direct_bad_function_type_handoff";
+      synthetic_values = [];
       declarations = [ count; digest ];
       conditions = [];
       circuits =
@@ -6266,6 +6282,7 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
   let ir =
     { M.contract_name = "DIRECT-UNKNOWN-FUNCTION-CALL-HANDOFF";
       compact_name = "direct_unknown_function_call_handoff";
+      synthetic_values = [];
       declarations = [ source_value; digest ];
       conditions = [];
       circuits =
@@ -6399,6 +6416,7 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
   let ir =
     { M.contract_name = "DIRECT-NON-HASH-RAW-ARTIFACT";
       compact_name = "direct_non_hash_raw_artifact";
+      synthetic_values = [];
       declarations =
         [
           source_value;
@@ -6776,6 +6794,7 @@ let test_midnight_direct_plan_blocks_malformed_collection_expressions _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-COLLECTION-PLAN";
       compact_name = "direct_bad_collection_plan";
+      synthetic_values = [];
       declarations =
         [
           raw_datum;
@@ -6900,6 +6919,7 @@ let test_midnight_direct_plan_blocks_malformed_operations _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-OPERATIONS-PLAN";
       compact_name = "direct_bad_operations_plan";
+      synthetic_values = [];
       declarations = [ count; bad_bytes; balances ];
       conditions = [];
       circuits =
@@ -7029,6 +7049,7 @@ let test_midnight_direct_plan_blocks_malformed_operator_expressions _ =
   let ir =
     { M.contract_name = "DIRECT-BAD-OPERATORS-PLAN";
       compact_name = "direct_bad_operators_plan";
+      synthetic_values = [];
       declarations =
         [
           count;
@@ -15395,6 +15416,58 @@ END CONTRACT SEARCH-DIRECT-HANDOFF.
   assert_contains "source SEARCH raw artifact keeps binary opcode"
     "encode.expr.binary-op" direct_raw_artifact
 
+let test_midnight_source_search_explicit_varying_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SEARCH-EXPLICIT-VARYING-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES VALUE 7.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 NEEDLE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING NEEDLE.
+    SEARCH NUMS VARYING POS
+        AT END
+            MOVE 99 TO RESULT-VALUE
+        WHEN NUMS(POS) = NEEDLE
+            MOVE NUMS(POS) TO RESULT-VALUE
+    END-SEARCH.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT SEARCH-EXPLICIT-VARYING-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"search_explicit_varying_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "explicit VARYING direct plan records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "explicit VARYING direct plan records POS synthetic value"
+    {|"sourceName": "POS"|} direct_plan;
+  assert_contains "explicit VARYING direct plan records synthetic index kind"
+    {|"syntheticKind": "occurs-index"|} direct_plan;
+  assert_not_contains "explicit VARYING direct plan has no target blocker"
+    "unsupported-assignment-target" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "explicit VARYING raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact
+
 let test_midnight_source_search_all_default_index_lowers_to_direct_handoff _ =
   let source =
     {|
@@ -22352,6 +22425,9 @@ let suite =
          >:: test_midnight_search_static_occurs_lowers;
          "source search lowers to direct handoff"
          >:: test_midnight_source_search_lowers_to_direct_handoff;
+         "source search explicit varying lowers to direct handoff"
+         >::
+         test_midnight_source_search_explicit_varying_lowers_to_direct_handoff;
          "source search all default index lowers to direct handoff"
          >::
          test_midnight_source_search_all_default_index_lowers_to_direct_handoff;

@@ -37,6 +37,11 @@
 > pure source-level statically bounded `PERFORM VARYING` and
 > `PERFORM UNTIL` loops now reach that same handoff after unrolling into
 > assignment, `binary-op`, and return rows;
+> source-level pure `SEARCH ... VARYING name` now records explicit
+> undeclared varying names as typed synthetic `occurs-index` working
+> values in the Midnight IR and direct plan, so explicit search indexes
+> reach the experimental direct raw-artifact handoff instead of blocking
+> as unknown assignment targets;
 > they also infer exact `Bytes<N>` widths for quoted Compact byte literals
 > such as `"domain"`, use that width when checking
 > `persistentHash<[Bytes<N>, ...]>` arguments, and preserve the literal
@@ -1149,9 +1154,10 @@ raw-artifact stage without falling back to opaque Compact text.
 Source-level pure `SEARCH` and `SEARCH ALL` over statically counted
 local `OCCURS` tables also reach the final handoff as unrolled direct
 `branch`, `assign`, `return`, and `binary-op` rows without emitting raw
-Compact array access. The direct plan models both declared `INDEXED BY`
-names and compiler-default `<table>-IDX` names as synthetic
-`occurs-index` working `Uint<64>` values.
+Compact array access. The Midnight IR now records source-level synthetic
+search indexes, and the direct plan models explicit `SEARCH ... VARYING
+name`, declared `INDEXED BY` names, and compiler-default `<table>-IDX`
+names as synthetic `occurs-index` working `Uint<64>` values.
 Source-level `LENGTH OF` over fixed public bytes also reaches the
 experimental direct raw-artifact stage as a typed `length-property`
 expression with the receiver's exact `Bytes<N>` type. Source-level

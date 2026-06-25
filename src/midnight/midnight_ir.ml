@@ -53,6 +53,17 @@ type condition_binding = {
   condition_value : literal;
 }
 
+type synthetic_value_kind = OccursIndex
+
+type synthetic_value = {
+  synthetic_source_name : identifier;
+  synthetic_compact_name : string;
+  synthetic_type : string;
+  synthetic_storage : storage_class;
+  synthetic_kind : synthetic_value_kind;
+  synthetic_loc : loc;
+}
+
 type expression = {
   source : string;
   compact : string;
@@ -115,6 +126,7 @@ type t = {
   contract_name : identifier;
   compact_name : string;
   declarations : declaration list;
+  synthetic_values : synthetic_value list;
   conditions : condition_binding list;
   circuits : circuit list;
   diagnostics : diagnostic list;
@@ -272,6 +284,20 @@ let condition_binding_to_yojson (c : condition_binding) =
       ("value", `String c.condition_value);
     ]
 
+let synthetic_value_kind_to_string = function
+  | OccursIndex -> "occurs-index"
+
+let synthetic_value_to_yojson (v : synthetic_value) =
+  `Assoc
+    [
+      ("source_name", `String v.synthetic_source_name);
+      ("compact_name", `String v.synthetic_compact_name);
+      ("type", `String v.synthetic_type);
+      ("storage", `String (storage_to_string v.synthetic_storage));
+      ("kind", `String (synthetic_value_kind_to_string v.synthetic_kind));
+      ("location", loc_to_yojson v.synthetic_loc);
+    ]
+
 let circuit_to_yojson (c : circuit) =
   `Assoc
     [
@@ -285,15 +311,24 @@ let circuit_to_yojson (c : circuit) =
 
 let to_yojson ir =
   `Assoc
-    [
-      ("target", `String "MIDNIGHT-ZKIR-V1");
-      ("contract_name", `String ir.contract_name);
-      ("compact_name", `String ir.compact_name);
-      ("declarations", `List (List.map declaration_to_yojson ir.declarations));
-      ("conditions", `List (List.map condition_binding_to_yojson ir.conditions));
-      ("circuits", `List (List.map circuit_to_yojson ir.circuits));
-      ("diagnostics", `List (List.map diagnostic_to_yojson ir.diagnostics));
-    ]
+    ([
+       ("target", `String "MIDNIGHT-ZKIR-V1");
+       ("contract_name", `String ir.contract_name);
+       ("compact_name", `String ir.compact_name);
+       ("declarations", `List (List.map declaration_to_yojson ir.declarations));
+     ]
+    @
+    (if ir.synthetic_values = [] then []
+     else
+       [
+         ( "synthetic_values",
+           `List (List.map synthetic_value_to_yojson ir.synthetic_values) );
+       ])
+    @ [
+        ("conditions", `List (List.map condition_binding_to_yojson ir.conditions));
+        ("circuits", `List (List.map circuit_to_yojson ir.circuits));
+        ("diagnostics", `List (List.map diagnostic_to_yojson ir.diagnostics));
+      ])
 
 let pp_json json = Yojson.Safe.pretty_to_string json ^ "\n"
 
@@ -558,6 +593,105 @@ let collect_occurs_bindings program =
   List.rev
     (collect data.working_storage @ collect data.ledger_storage
    @ collect data.witness_storage @ linkage)
+
+let find_occurs_binding_in bindings table_name =
+  let key = normalized_name table_name in
+  bindings
+  |> List.find_opt (fun binding ->
+       String.equal (normalized_name binding.occurs_name) key)
+
+let collect_synthetic_search_indexes program occurs_bindings =
+  let seen = Hashtbl.create 16 in
+  let add loc name =
+    let compact_name = compact_name_of_identifier name in
+    if Hashtbl.mem seen compact_name then []
+    else (
+      Hashtbl.add seen compact_name ();
+      [
+        {
+          synthetic_source_name = name;
+          synthetic_compact_name = compact_name;
+          synthetic_type = "Uint<64>";
+          synthetic_storage = Working;
+          synthetic_kind = OccursIndex;
+          synthetic_loc = loc;
+        };
+      ])
+  in
+  let index_name_for_search table_name explicit =
+    match explicit with
+    | Some name -> Some name
+    | None -> (
+        match find_occurs_binding_in occurs_bindings table_name with
+        | Some { occurs_indexed_by = Some name; _ } -> Some name
+        | Some _ -> Some (table_name ^ "-IDX")
+        | None -> None)
+  in
+  let rec collect_stmt stmt =
+    match stmt.node with
+    | IfStmt { then_stmts; else_stmts; _ } ->
+        collect_stmts then_stmts
+        @ Option.value
+            (Option.map collect_stmts else_stmts)
+            ~default:[]
+    | EvaluateStmt { when_clauses; when_other; _ } ->
+        List.concat_map (fun (_, stmts) -> collect_stmts stmts) when_clauses
+        @ Option.value
+            (Option.map collect_stmts when_other)
+            ~default:[]
+    | EvaluateMatchingStmt { arms; when_other; _ } ->
+        List.concat_map (fun arm -> collect_stmts arm.arm_stmts) arms
+        @ Option.value
+            (Option.map collect_stmts when_other)
+            ~default:[]
+    | PerformStmt perform -> collect_perform perform
+    | AddStmt { on_size_error; not_on_size_error; _ }
+    | SubtractStmt { on_size_error; not_on_size_error; _ } ->
+        Option.value
+          (Option.map collect_stmts on_size_error)
+          ~default:[]
+        @ Option.value
+            (Option.map collect_stmts not_on_size_error)
+            ~default:[]
+    | SearchStmt search -> collect_search stmt.loc search
+    | MoveStmt _ | MoveDisclosureStmt _ | MoveCorresponding _ | ComputeStmt _
+    | InspectStmt _ | InspectReplacingStmt _ | ValidateStmt _ | AssertStmt _
+    | RejectStmt _ | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt
+    | DisplayStmt _ | StringStmt _ | UnstringStmt _ | SetStmt _ | CallStmt _
+    | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+        []
+  and collect_stmts stmts = List.concat_map collect_stmt stmts
+  and collect_perform = function
+    | PerformParagraph _ | PerformThru _ -> []
+    | PerformVarying { body; _ }
+    | PerformUntil { body; _ }
+    | PerformVaryingMap { body; _ } ->
+        collect_stmts body
+  and collect_search loc = function
+    | SearchBasic { table_name; varying; at_end; when_clauses } ->
+        (match index_name_for_search table_name varying with
+        | Some index_name -> add loc index_name
+        | None -> [])
+        @ collect_stmts at_end
+        @ List.concat_map (fun (_, stmts) -> collect_stmts stmts) when_clauses
+    | SearchAll { table_name; at_end; when_clause = (_condition, stmts) } ->
+        (match index_name_for_search table_name None with
+        | Some index_name -> add loc index_name
+        | None -> [])
+        @ collect_stmts at_end @ collect_stmts stmts
+  in
+  let procedure = program.procedure.node in
+  let entry_indexes =
+    procedure.entry_points
+    |> List.concat_map (fun entry ->
+         entry.node.entry_sentences |> List.concat |> collect_stmts)
+  in
+  let paragraph_indexes =
+    procedure.paragraphs
+    |> List.concat_map (fun paragraph ->
+         paragraph.node.sentences |> List.concat |> collect_stmts)
+  in
+  entry_indexes @ paragraph_indexes
 
 let find_decl (declarations : declaration list) name : declaration option =
   let key = normalized_name name in
@@ -12555,6 +12689,7 @@ let validate_witness_signatures declarations circuits =
 let lower_program program =
   let declarations, conditions = collect_program_declarations program in
   let occurs_bindings = collect_occurs_bindings program in
+  let synthetic_values = collect_synthetic_search_indexes program occurs_bindings in
   let paragraphs = collect_paragraph_bodies program.procedure.node.paragraphs in
   let circuits, diagnostics =
     program.procedure.node.entry_points
@@ -12572,6 +12707,7 @@ let lower_program program =
     contract_name = program.identification.node.contract_id;
     compact_name = compact_name_of_identifier program.identification.node.contract_id;
     declarations;
+    synthetic_values;
     conditions;
     circuits;
     diagnostics;

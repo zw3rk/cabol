@@ -572,7 +572,9 @@ The first generated subset should be deliberately small:
   table-value predicates such as `TABLE(IDX) = 7`, materialized defaults
   for no-`VALUE` local `OCCURS` declarations (`0` for numeric and
   field-element tables, empty bytes for byte tables, or `false` for
-  boolean tables), plus per-element local static updates such as
+  boolean tables), explicit `SEARCH ... VARYING name` indexes as well as
+  declared `INDEXED BY` and compiler-default `<table>-IDX` indexes, plus
+  per-element local static updates such as
   `MOVE 13 TO TABLE(3)` and `ADD 2 TO TABLE(3)` where every searched
   occurrence has a materialized value before the `SEARCH`; generators
   may also use literal-index `MOVE` from stable public runtime operands
