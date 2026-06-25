@@ -98,6 +98,32 @@ let rec count_let_binding name = function
   | Cps_ast.THalt term -> count_let_binding name term
   | _ -> 0
 
+let rec count_var_ref name = function
+  | Cps_ast.TVar var -> if var = name then 1 else 0
+  | Cps_ast.TLet (_, e1, e2) ->
+      count_var_ref name e1 + count_var_ref name e2
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.fold_left
+        (fun acc arg -> acc + count_var_ref name arg)
+        0 args
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      count_var_ref name e1 + count_var_ref name e2
+  | Cps_ast.TIf (c, t, f) ->
+      count_var_ref name c + count_var_ref name t
+      + count_var_ref name f
+  | Cps_ast.TApp (fn, args) ->
+      count_var_ref name fn
+      + List.fold_left
+          (fun acc arg -> acc + count_var_ref name arg)
+          0 args
+  | Cps_ast.TContApp (_, args) ->
+      List.fold_left
+        (fun acc arg -> acc + count_var_ref name arg)
+        0 args
+  | Cps_ast.TSelect (term, _) -> count_var_ref name term
+  | Cps_ast.THalt term -> count_var_ref name term
+  | _ -> 0
+
 let has_prefix prefix value =
   let prefix_len = String.length prefix in
   String.length value >= prefix_len
@@ -1485,6 +1511,188 @@ END CONTRACT test-bounded-script-count-calls.
         ~msg:"three bounded outputs should skip only the final tail"
         2
         (count_letcont_param_prefix "cto_bound_tail" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_bounded_outputs_cache_txinfo_field_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-bounded-output-field-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-OUTPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-VALUE PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-OUTPUTS.
+        CALL "sum-output-value-at-script"
+             USING POOL-SCRIPT POLICY-ID ASSET-NAME
+             RETURNING WS-VALUE.
+        ACCEPT.
+
+END CONTRACT test-bounded-output-field-cache.
+|} in
+  match Parse.parse_string ~filename:"test_bounded_output_field_cache.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output helpers should bind txInfo.outputs once"
+        1
+        (count_letcont_param_prefix "v3_txinfo_field_2_data" cps.body);
+      assert_bool
+        "bounded output helpers should reuse cached txInfo.outputs"
+        (count_var_ref "v3_txinfo_field_2_data" cps.body >= 2);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"output-only cache should not bind txInfo.inputs"
+        0
+        (count_letcont_param_prefix "v3_txinfo_field_0_data" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_single_input_cache_txinfo_field_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-single-input-field-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-VALUE PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-INPUTS.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT POLICY-ID ASSET-NAME
+             RETURNING WS-VALUE.
+        ACCEPT.
+
+END CONTRACT test-single-input-field-cache.
+|} in
+  match Parse.parse_string ~filename:"test_single_input_field_cache.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-slot bounded input helpers should bind txInfo.inputs once"
+        1
+        (count_letcont_param_prefix "v3_txinfo_field_0_data" cps.body);
+      assert_bool
+        "one-slot bounded input helpers should reuse cached txInfo.inputs"
+        (count_var_ref "v3_txinfo_field_0_data" cps.body >= 2);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"input-only cache should not bind txInfo.outputs"
+        0
+        (count_letcont_param_prefix "v3_txinfo_field_2_data" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_multi_input_does_not_cache_txinfo_field_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-multi-input-no-field-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUTS PIC S9(18) USAGE COMP-5 VALUE 0.
+77 WS-VALUE PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-inputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-INPUTS.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT POLICY-ID ASSET-NAME
+             RETURNING WS-VALUE.
+        ACCEPT.
+
+END CONTRACT test-multi-input-no-field-cache.
+|} in
+  match Parse.parse_string ~filename:"test_multi_input_no_field_cache.cabol" code with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"multi-slot bounded input helpers should not bind txInfo.inputs"
+        0
+        (count_letcont_param_prefix "v3_txinfo_field_0_data" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"multi-input-only cache should not bind txInfo.outputs"
+        0
+        (count_letcont_param_prefix "v3_txinfo_field_2_data" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"multi-slot bounded input helpers should still avoid fix walkers"
+        0
+        (count_builtin "fix" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4399,6 +4607,12 @@ let suite =
       test_validate_signature_falls_back_to_list_contains_cps;
     "test_script_count_calls_use_bounded_txinfo_fields_cps" >::
       test_script_count_calls_use_bounded_txinfo_fields_cps;
+    "test_bounded_outputs_cache_txinfo_field_cps" >::
+      test_bounded_outputs_cache_txinfo_field_cps;
+    "test_single_input_cache_txinfo_field_cps" >::
+      test_single_input_cache_txinfo_field_cps;
+    "test_multi_input_does_not_cache_txinfo_field_cps" >::
+      test_multi_input_does_not_cache_txinfo_field_cps;
     "test_bounded_script_count_reject_guards_use_boolean_cps" >::
       test_bounded_script_count_reject_guards_use_boolean_cps;
     "test_bounded_script_count_reject_guards_allow_zero_below_bound" >::

@@ -3032,6 +3032,15 @@ let wrap_reference_input_lookups ctx ~txinfo_var bindings body =
     bind_reference_input_lookup ctx ~txinfo_var ~name ~hash_hex ~filters acc
   ) bindings body
 
+let wrap_txinfo_field_caches ctx ~txinfo_var body =
+  List.fold_right
+    (fun (cache : txinfo_field_cache) acc ->
+       Transform_v3_helpers.extract_txinfo_field txinfo_var
+         cache.txinfo_field_index
+         cache.txinfo_field_data_var
+         acc)
+    ctx.txinfo_field_caches body
+
 (** Generate V3 preamble that destructures the single ScriptContext Data
     parameter into LINKAGE bindings for the contract body.
 
@@ -3066,6 +3075,7 @@ let generate_v3_preamble ctx (purpose : script_purpose) linkage_param_names
   let body =
     wrap_reference_input_lookups ctx ~txinfo_var:ctx_var ref_input_bindings body
   in
+  let body = wrap_txinfo_field_caches ctx ~txinfo_var:ctx_var body in
 
   (* ScriptInfo destructuring (purpose-specific) *)
   let with_scriptinfo body =
@@ -3260,7 +3270,19 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       | _ -> None)
       prog.environment.node.reference_scripts
   in
-  let ctx = { ctx with paragraph_names; select_utxo_names; select_script_names } in
+  let txinfo_field_caches =
+    Transform_v3_helpers.txinfo_field_caches_for_linkage_records
+      ctx.linkage_records
+  in
+  let ctx =
+    {
+      ctx with
+      paragraph_names;
+      select_utxo_names;
+      select_script_names;
+      txinfo_field_caches;
+    }
+  in
 
   (* Transform procedure division. WORKING-STORAGE and SELECT constant
      bindings are wrapped outside the V3 preamble below so synthesized

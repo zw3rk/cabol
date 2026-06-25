@@ -7,6 +7,11 @@
 open Cabol_common.Ast
 open Cps_ast
 
+type txinfo_field_cache = {
+  txinfo_field_index : int;
+  txinfo_field_data_var : var;
+}
+
 (** Transformation context passed through all CPS transforms *)
 type context = {
   vars : (identifier * var) list;
@@ -55,6 +60,10 @@ type context = {
       Used by OpArrayAccess lowering to dispatch onto a Plutus
       Map walker rather than an OCCURS positional access, and by
       FOR EACH iteration to decide which leaf-unwrap to apply. *)
+  txinfo_field_caches : txinfo_field_cache list;
+  (** TxInfo fields declared bounded in LINKAGE metadata and bound once
+      by the V3 preamble. Helper lowerings can reuse these bindings
+      instead of repeatedly decoding the same ScriptContext field. *)
   current_loop_exit_flag : var option;
   (** When transforming the body of a PERFORM whose static body
       contains EXIT PERFORM, set to [Some flag_var] — the CPS var
@@ -84,6 +93,7 @@ let empty_context =
     local_overrides = [];
     paragraph_bodies = [];
     map_fields = [];
+    txinfo_field_caches = [];
     current_loop_exit_flag = None;
   }
 

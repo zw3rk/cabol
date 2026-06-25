@@ -28,7 +28,7 @@ let bind_primop = Transform_v3_helpers.bind_primop
 let access_field_at = Transform_v3_helpers.access_field_at
 let find_txinfo_var = Transform_v3_helpers.find_txinfo_var
 let unpack_constr_fields = Transform_v3_helpers.unpack_constr_fields
-let extract_txinfo_field = Transform_v3_helpers.extract_txinfo_field
+let extract_txinfo_field = Transform_v3_helpers.extract_txinfo_field_cached
 let find_field_index = Transform_v3_helpers.find_field_index
 let with_iter_list = Transform_v3_helpers.with_iter_list
 
@@ -138,7 +138,7 @@ let transform_validate ctx = function
           TError "Signature not found")
       in
       TLet (pkh_var, pkh_to_check,
-        extract_txinfo_field context_param sig_idx "sig_data" (
+        extract_txinfo_field ctx context_param sig_idx "sig_data" (
           bind_primop PUnListData [TVar "sig_data"] "sig_list" (
             match signatories_occurs_bound ctx.linkage_records with
             | Some limit ->
@@ -289,7 +289,7 @@ let transform_validate ctx = function
                      TPrimApp (PEq,
                        [TVar flag_ref; mk_value (VInt 1)], k_present))))
       in
-      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.signatories
+      extract_txinfo_field ctx txinfo Cabol_common.Plutus_v3.TxInfo.signatories
         sig_data
         (bind_primop PUnListData [TVar sig_data] sig_list
           (TLet (initial_count, mk_value (VInt 0),
@@ -551,7 +551,7 @@ let transform_assert ctx atype =
       let cmp_result = fresh_var "eq" in
       let k_eq = fresh_cont "aeq" in
       lift_identifier_to_data ctx id expected_val_var
-        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
+        (extract_txinfo_field ctx txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
           (bind_primop PUnListData [TVar outputs_data] outputs_list
             (access_field_at outputs_list n output_data
               (unpack_constr_fields output_data out_fields
@@ -578,7 +578,7 @@ let transform_assert ctx atype =
       let cmp_result = fresh_var "eq" in
       let k_eq = fresh_cont "aeq" in
       lift_identifier_to_data ctx id expected_datum_var
-        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
+        (extract_txinfo_field ctx txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
           (bind_primop PUnListData [TVar outputs_data] outputs_list
             (access_field_at outputs_list n output_data
               (unpack_constr_fields output_data out_fields
@@ -696,7 +696,7 @@ let transform_assert ctx atype =
       let cmp_result = fresh_var "eq" in
       let k_eq = fresh_cont "aeq" in
       lift_identifier_to_data ctx id expected_output_var
-        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
+        (extract_txinfo_field ctx txinfo Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
           (bind_primop PUnListData [TVar outputs_data] outputs_list
             (access_field_at outputs_list n output_data
               (TLetCont (k_eq, [cmp_result],
@@ -809,7 +809,7 @@ let transform_assert ctx atype =
           TLet (tag_var, mk_value (VInt tag),
             bind_primop PConstrData
               [TVar tag_var; TVar list_var] expected
-              (extract_txinfo_field txinfo
+              (extract_txinfo_field ctx txinfo
                 Cabol_common.Plutus_v3.TxInfo.outputs outputs_data
                 (bind_primop PUnListData [TVar outputs_data] outputs_list
                   (access_field_at outputs_list n output_data
@@ -841,7 +841,7 @@ let transform_assert ctx atype =
       let cmp_result = fresh_var "eq" in
       let k_eq = fresh_cont "aeq" in
       lift_identifier_to_data ctx id expected_mint_var
-        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.mint mint_data
+        (extract_txinfo_field ctx txinfo Cabol_common.Plutus_v3.TxInfo.mint mint_data
           (TLetCont (k_eq, [cmp_result],
             TIf (TVar cmp_result,
               mk_value VUnit,
@@ -906,7 +906,7 @@ let transform_assert ctx atype =
             (bind_primop PHeadList [TVar addr_fields] pc_data drill_pc))
       in
       lift_identifier_to_data ctx id expected_hash_var
-        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.outputs
+        (extract_txinfo_field ctx txinfo Cabol_common.Plutus_v3.TxInfo.outputs
           outputs_data
           (bind_primop PUnListData [TVar outputs_data] outputs_list
             (access_field_at outputs_list n output_data
@@ -1001,7 +1001,7 @@ let transform_assert ctx atype =
               walker_body])])])
       in
       lift_identifier_to_data ctx id target_hash_var
-        (extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.inputs
+        (extract_txinfo_field ctx txinfo Cabol_common.Plutus_v3.TxInfo.inputs
           inputs_data
           (bind_primop PUnListData [TVar inputs_data] inputs_list
             (TLet (walker_fn, fix_term,
@@ -1242,7 +1242,7 @@ let transform_inspect ctx target tallying for_what =
           TPrimApp (PNullList, [TVar entries_param], k_null))
       in
 
-      extract_txinfo_field txinfo Cabol_common.Plutus_v3.TxInfo.mint mint_data
+      extract_txinfo_field ctx txinfo Cabol_common.Plutus_v3.TxInfo.mint mint_data
         (bind_primop PUnMapData [TVar mint_data] mint_entries
           (TLet (count_fn,
             TApp (mk_value (VBuiltin "fix"), [

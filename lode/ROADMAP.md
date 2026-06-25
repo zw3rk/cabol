@@ -2859,20 +2859,24 @@ dependencies.
   follow-up routes literal `"" ""` indexed ADA reads through the direct
   lovelace lookup instead of the generic native-asset bounded map path,
   and the CTF-06 fixture uses that literal form for its input/output
-  lovelace reads. Regenerating `ctf-06-tipjar-v2` at
+  lovelace reads. A 2026-06-25 follow-up caches the one-slot
+  `txInfo.inputs` field and bounded `txInfo.outputs` field once in the
+  V3 preamble, so helper and assertion lowerings reuse the same field
+  decode. Regenerating `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 47,531 UPLC text bytes, 600 manifest lines, and 110
+  with 46,031 UPLC text bytes, 578 manifest lines, and 104
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  builds both targets for CTF-06. A focused
+  builds both targets for CTF-06. A prior focused
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` run with
-  `BLASTER_LAKE_TIMEOUT_SECONDS=300` still times out in
-  `CabolBlaster.Prepared` against the smaller nonrecursive profile, so
-  CTF-06's remaining blocker is still Blaster preparation scale, not
-  missing source syntax, missing value-map lowering, or a recursive
-  UPLC list walker.
+  `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out in
+  `CabolBlaster.Prepared` against the previous larger nonrecursive
+  profile. Strict `Valid` is not yet established for the current
+  smaller profile, so CTF-06's remaining blocker is still Blaster
+  preparation scale, not missing source syntax, missing value-map
+  lowering, or a recursive UPLC list walker.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and
@@ -2894,17 +2898,21 @@ dependencies.
   `sum-output-value-at-address` reject guards and compares the bounded
   sum directly when the `RETURNING` variable is discarded, preserving the
   old materialized result path when later code reuses it or bounds are
-  absent. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
+  absent. A 2026-06-25 follow-up caches bounded `txInfo.outputs` in
+  the V3 preamble but deliberately leaves the two-slot `txInfo.inputs`
+  scans local, because caching that input shape worsened the CTF-07
+  byte profile. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 50,056 UPLC text bytes, 632 manifest
-  lines, and 106 manifest-counted builtins. The focused Nix-backed
+  recursiveListWalker=False` with 49,991 UPLC text bytes, 628 manifest
+  lines, and 105 manifest-counted builtins. The focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-07. A focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
-  `BLASTER_LAKE_TIMEOUT_SECONDS=300` still timed out against the
-  50,056-byte / 632-line / 106-builtin nonrecursive profile. Treat the
-  open item as proof-preparation scale for this validator shape, not a
-  missing source predicate or recursive runtime lowering.
+  `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
+  50,056-byte / 632-line / 106-builtin nonrecursive profile. Strict
+  `Valid` is not yet established for the current smaller profile. Treat
+  the open item as proof-preparation scale for this validator shape,
+  not a missing source predicate or recursive runtime lowering.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
@@ -3027,20 +3035,24 @@ dependencies.
   `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` use the same
   finite mint-map scan when those bounds are declared. The CTF-09
   fixture now declares two outputs, one mint policy/token slot, and one
-  output policy/token slot. Regenerating `ctf-09-multisig-treasury-v3`
+  output policy/token slot. A 2026-06-25 follow-up caches bounded
+  `txInfo.outputs` in the V3 preamble for the script-output and
+  attacker-output checks. Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 47,039 UPLC text
-  bytes, 587 manifest lines, and 89 manifest-counted builtins after the
+  recursiveUplc=False, recursiveListWalker=False` with 46,700 UPLC text
+  bytes, 581 manifest lines, and 87 manifest-counted builtins after the
   exact-one two-output script-count guard path and immediate bounded
   minted-token / output asset-sum reject guard paths. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
   gate builds both targets for CTF-09. A focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
-  `BLASTER_LAKE_TIMEOUT_SECONDS=300` still timed out against the
-  47,039-byte / 587-line / 89-builtin nonrecursive profile. Treat the
-  open item as proof-preparation scale for this validator shape, not a
-  missing mint/output source predicate or recursive runtime lowering.
+  `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
+  47,039-byte / 587-line / 89-builtin nonrecursive profile. Strict
+  `Valid` is not yet established for the current smaller profile. Treat
+  the open item as proof-preparation scale for this validator shape,
+  not a missing mint/output source predicate or recursive runtime
+  lowering.
   A 2026-06-20 CTF-10 king-of-cardano pass closed the
   extra-continuation proof path by declaring the bounded witness shape
   directly in the context: two outputs plus one output native-asset

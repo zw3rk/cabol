@@ -49,6 +49,30 @@ let extract_txinfo_field txinfo_var idx result_var body =
   unpack_constr_fields txinfo_var fields_var
     (access_field_at fields_var idx result_var body)
 
+let txinfo_field_data_cache_var idx =
+  Printf.sprintf "v3_txinfo_field_%d_data" idx
+
+let cached_txinfo_field ctx idx =
+  List.find_opt
+    (fun cache -> cache.txinfo_field_index = idx)
+    ctx.txinfo_field_caches
+
+let extract_txinfo_field_cached ctx txinfo_var idx result_var body =
+  match cached_txinfo_field ctx idx with
+  | Some cache ->
+      TLet (result_var, TVar cache.txinfo_field_data_var, body)
+  | None ->
+      extract_txinfo_field txinfo_var idx result_var body
+
+let with_txinfo_list_field ctx txinfo_var idx field_data list_var body =
+  extract_txinfo_field_cached ctx txinfo_var idx field_data
+    (bind_primop PUnListData [TVar field_data] list_var body)
+
+let txinfo_field_is_cache_candidate idx count =
+  let open Cabol_common.Plutus_v3.TxInfo in
+  idx = outputs
+  || (idx = inputs && count = 1)
+
 (** count-signatures-in: count enabled signer/present pairs whose
     signer appears in txInfo.signatories. If a pair is enabled but the
     signer is absent, reject, matching the CALL helper semantics. *)
@@ -124,7 +148,7 @@ let count_signatures_in_lookup ctx pairs =
             TPrimApp (PEq, [TVar present_var; TVar one_v], k_eq)))
   in
 
-  extract_txinfo_field txinfo_var
+  extract_txinfo_field_cached ctx txinfo_var
     Cabol_common.Plutus_v3.TxInfo.signatories sig_data
     (bind_primop PUnListData [TVar sig_data] sig_list
       (TLet (one_v, mk_value (VInt 1),
@@ -255,6 +279,39 @@ let mint_value_map_bounds linkage_records =
       Some (policy_limit, token_limit)
   | _ -> None
 
+let txinfo_field_caches_for_linkage_records linkage_records =
+  let add_field idx acc =
+    if List.exists (fun cache -> cache.txinfo_field_index = idx) acc then
+      acc
+    else
+      {
+        txinfo_field_index = idx;
+        txinfo_field_data_var = txinfo_field_data_cache_var idx;
+      } :: acc
+  in
+  let rec scan_entries acc entries =
+    List.fold_left
+      (fun acc entry ->
+         match entry.node with
+         | DataDescription desc ->
+             let acc =
+               match desc.field_index, desc.occurs with
+               | Some idx, Some (count, _)
+                   when txinfo_field_is_cache_candidate idx count ->
+                   add_field idx acc
+               | _ -> acc
+             in
+             scan_entries acc desc.subordinates
+         | ConditionName _ -> acc)
+      acc entries
+  in
+  let fields =
+    List.fold_left
+      (fun acc (_, _, entries) -> scan_entries acc entries)
+      [] linkage_records
+  in
+  List.rev fields
+
 (** Bind a term that evaluates to the actual UPLC list iterated by
     an INSPECT / LENGTH-OF on [target]. When [target] is a
     FIELD-INDEX subordinate (e.g. SCR-INPUTS over txInfo.inputs),
@@ -267,8 +324,7 @@ let with_iter_list ctx target k =
       let txinfo = find_txinfo_var ctx.linkage_param_names in
       let field_data = fresh_var "fld" in
       let list_var = fresh_var "fld_list" in
-      extract_txinfo_field txinfo idx field_data
-        (bind_primop PUnListData [TVar field_data] list_var (k list_var))
+      with_txinfo_list_field ctx txinfo idx field_data list_var (k list_var)
   | None ->
       k (lookup_var ctx target)
 
@@ -546,7 +602,7 @@ let outputs_value_pair_list ctx n =
   let out_fields     = fresh_var "voa_out_fields" in
   let out_value_data = fresh_var "voa_out_value" in
   let unmap_result   = fresh_var "voa_outer_unmap" in
-  extract_txinfo_field txinfo
+  extract_txinfo_field_cached ctx txinfo
     Cabol_common.Plutus_v3.TxInfo.outputs outputs_data (
       bind_primop PUnListData [TVar outputs_data] outputs_list (
         access_field_at outputs_list n output_data (
@@ -595,7 +651,7 @@ let inputs_value_pair_list ctx n =
   let out_fields = fresh_var "via_out_fields" in
   let value_data = fresh_var "via_value" in
   let unmap_result = fresh_var "via_outer_unmap" in
-  extract_txinfo_field txinfo
+  extract_txinfo_field_cached ctx txinfo
     Cabol_common.Plutus_v3.TxInfo.inputs inputs_data (
       bind_primop PUnListData [TVar inputs_data] inputs_list (
         access_field_at inputs_list n input_data (
@@ -641,7 +697,7 @@ let mint_value_pair_list ctx =
   let txinfo = find_txinfo_var ctx.linkage_param_names in
   let mint_data    = fresh_var "vom_mint_d" in
   let unmap_result = fresh_var "vom_outer_unmap" in
-  extract_txinfo_field txinfo
+  extract_txinfo_field_cached ctx txinfo
     Cabol_common.Plutus_v3.TxInfo.mint mint_data (
       bind_primop PUnMapData [TVar mint_data] unmap_result
         (TVar unmap_result))
@@ -785,7 +841,7 @@ let value_paid_to_pubkey_lookup ctx
   TLet (pkh_var, pkh_data_term,
     TLet (policy_var, policy_data_term,
       TLet (name_var, name_data_term,
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outputs_d
           (bind_primop PUnListData [TVar outputs_d] outputs_l
             (TLet (walker_fn, fix_term,
@@ -882,7 +938,7 @@ let bounded_count_inputs_at_script_lookup ctx ~hash_data_term limit =
   in
   TLet (hash_var, hash_data_term,
     TLet (one_v, mk_value (VInt 1),
-      extract_txinfo_field txinfo_var
+      extract_txinfo_field_cached ctx txinfo_var
         Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
         (bind_primop PUnListData [TVar inputs_d] inputs_l
           (TLet (zero_v, mk_value (VInt 0),
@@ -960,7 +1016,7 @@ let bounded_inputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
   in
   TLet (hash_var, hash_data_term,
     TLet (one_int, mk_value (VInt 1),
-      extract_txinfo_field txinfo_var
+      extract_txinfo_field_cached ctx txinfo_var
         Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
         (bind_primop PUnListData [TVar inputs_d] inputs_l
           (scan inputs_l limit))))
@@ -1041,7 +1097,7 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
     in
     TLet (hash_var, hash_data_term,
       TLet (one_int, mk_value (VInt 1),
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
           (bind_primop PUnListData [TVar inputs_d] inputs_l
             (scan inputs_l limit))))
@@ -1120,7 +1176,7 @@ let bounded_inputs_at_script_count_equals_lookup ctx ~hash_data_term
     in
     TLet (hash_var, hash_data_term,
       TLet (one_int, mk_value (VInt 1),
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
           (bind_primop PUnListData [TVar inputs_d] inputs_l
             (TLetCont (k_first_empty, [first_empty],
@@ -1240,7 +1296,7 @@ let count_inputs_at_script_lookup ctx ~hash_data_term =
   in
   TLet (hash_var, hash_data_term,
     TLet (one_v, mk_value (VInt 1),
-      extract_txinfo_field txinfo_var
+      extract_txinfo_field_cached ctx txinfo_var
         Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
         (bind_primop PUnListData [TVar inputs_d] inputs_l
           (TLet (walker_fn, fix_term,
@@ -1366,7 +1422,7 @@ let sum_input_value_at_script_lookup ctx
   TLet (hash_var, hash_data_term,
     TLet (policy_var, policy_data_term,
       TLet (name_var, name_data_term,
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
           (bind_primop PUnListData [TVar inputs_d] inputs_l
             (TLet (walker_fn, fix_term,
@@ -1491,7 +1547,7 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
         ( empty_bs,
           mk_value (VByteString Bytes.empty),
           bind_primop PBData [ TVar empty_bs ] ada_data
-            (extract_txinfo_field txinfo_var
+            (extract_txinfo_field_cached ctx txinfo_var
                Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
                (bind_primop PUnListData [ TVar inputs_d ] inputs_l
                   (TLet
@@ -1630,7 +1686,7 @@ let bounded_sum_input_value_at_script_lookup ctx
           TLet
             ( name_var,
               name_data_term,
-              extract_txinfo_field txinfo_var
+              extract_txinfo_field_cached ctx txinfo_var
                 Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
                 (bind_primop PUnListData [ TVar inputs_d ] inputs_l
                    (TLet
@@ -1774,7 +1830,7 @@ let value_spent_of_asset_lookup ctx
   in
   TLet (policy_var, policy_data_term,
     TLet (name_var, name_data_term,
-      extract_txinfo_field txinfo_var
+      extract_txinfo_field_cached ctx txinfo_var
         Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
         (bind_primop PUnListData [TVar inputs_d] inputs_l
           (TLet (walker_fn, fix_term,
@@ -1923,7 +1979,7 @@ let bounded_read_input_datum_field_lookup ctx
   TLet (hash_var, hash_data_term,
     TLet (one_int, mk_value (VInt 1),
       TLet (two_int, mk_value (VInt 2),
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
           (bind_primop PUnListData [TVar inputs_d] inputs_l
             (scan inputs_l limit)))))
@@ -2047,7 +2103,7 @@ let read_input_datum_field_lookup ctx
           walker_body])])])
   in
   TLet (hash_var, hash_data_term,
-    extract_txinfo_field txinfo_var
+    extract_txinfo_field_cached ctx txinfo_var
       Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
       (bind_primop PUnListData [TVar inputs_d] inputs_l
         (TLet (walker_fn, fix_term,
@@ -2183,7 +2239,7 @@ let bounded_read_reference_input_datum_field_lookup ctx
   TLet (hash_var, hash_data_term,
     TLet (one_int, mk_value (VInt 1),
       TLet (two_int, mk_value (VInt 2),
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.reference_inputs inputs_d
           (bind_primop PUnListData [TVar inputs_d] inputs_l
             (scan inputs_l limit)))))
@@ -2306,7 +2362,7 @@ let read_reference_input_datum_field_lookup ctx
           walker_body])])])
   in
   TLet (hash_var, hash_data_term,
-    extract_txinfo_field txinfo_var
+    extract_txinfo_field_cached ctx txinfo_var
       Cabol_common.Plutus_v3.TxInfo.reference_inputs inputs_d
       (bind_primop PUnListData [TVar inputs_d] inputs_l
         (TLet (walker_fn, fix_term,
@@ -2412,7 +2468,7 @@ let bounded_count_outputs_at_script_lookup ctx ~hash_data_term limit =
   in
   TLet (hash_var, hash_data_term,
     TLet (one_v, mk_value (VInt 1),
-      extract_txinfo_field txinfo_var
+      extract_txinfo_field_cached ctx txinfo_var
         Cabol_common.Plutus_v3.TxInfo.outputs outs_d
         (bind_primop PUnListData [TVar outs_d] outs_l
           (TLet (zero_v, mk_value (VInt 0),
@@ -2505,7 +2561,7 @@ let count_outputs_at_script_lookup ctx ~hash_data_term =
   in
   TLet (hash_var, hash_data_term,
     TLet (one_v, mk_value (VInt 1),
-      extract_txinfo_field txinfo_var
+      extract_txinfo_field_cached ctx txinfo_var
         Cabol_common.Plutus_v3.TxInfo.outputs outs_d
         (bind_primop PUnListData [TVar outs_d] outs_l
           (TLet (walker_fn, fix_term,
@@ -2581,7 +2637,7 @@ let bounded_outputs_at_script_count_is_limit_lookup ctx ~hash_data_term limit =
   in
   TLet (hash_var, hash_data_term,
     TLet (one_int, mk_value (VInt 1),
-      extract_txinfo_field txinfo_var
+      extract_txinfo_field_cached ctx txinfo_var
         Cabol_common.Plutus_v3.TxInfo.outputs outs_d
         (bind_primop PUnListData [TVar outs_d] outs_l
           (scan outs_l limit))))
@@ -2659,7 +2715,7 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
     in
     TLet (hash_var, hash_data_term,
       TLet (one_int, mk_value (VInt 1),
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d
           (bind_primop PUnListData [TVar outs_d] outs_l
             (scan outs_l limit))))
@@ -2735,7 +2791,7 @@ let bounded_outputs_at_script_count_equals_lookup ctx ~hash_data_term
     in
     TLet (hash_var, hash_data_term,
       TLet (one_int, mk_value (VInt 1),
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d
           (bind_primop PUnListData [TVar outs_d] outs_l
             (TLetCont (k_first_empty, [first_empty],
@@ -2843,7 +2899,7 @@ let bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
       TLet (empty_bs, mk_value (VByteString Bytes.empty),
         bind_primop PBData [TVar empty_bs] ada_data
           (TLet (one_v, mk_value (VInt 1),
-            extract_txinfo_field txinfo_var
+            extract_txinfo_field_cached ctx txinfo_var
               Cabol_common.Plutus_v3.TxInfo.outputs outs_d
               (bind_primop PUnListData [TVar outs_d] outs_l
                 (TLet (zero_v, mk_value (VInt 0),
@@ -2940,7 +2996,7 @@ let count_outputs_at_address_lovelace_at_least_lookup ctx
       TLet (empty_bs, mk_value (VByteString Bytes.empty),
         bind_primop PBData [TVar empty_bs] ada_data
           (TLet (one_v, mk_value (VInt 1),
-            extract_txinfo_field txinfo_var
+            extract_txinfo_field_cached ctx txinfo_var
               Cabol_common.Plutus_v3.TxInfo.outputs outs_d
               (bind_primop PUnListData [TVar outs_d] outs_l
                 (TLet (walker_fn, fix_term,
@@ -3019,7 +3075,7 @@ let bounded_outputs_at_address_lovelace_at_least_exists_lookup ctx
     TLet (minimum_var, minimum_term,
       TLet (empty_bs, mk_value (VByteString Bytes.empty),
         bind_primop PBData [TVar empty_bs] ada_data
-          (extract_txinfo_field txinfo_var
+          (extract_txinfo_field_cached ctx txinfo_var
              Cabol_common.Plutus_v3.TxInfo.outputs outs_d
              (bind_primop PUnListData [TVar outs_d] outs_l
                (scan outs_l limit))))))
@@ -3119,7 +3175,7 @@ let count_inputs_at_address_lovelace_at_least_lookup ctx
       TLet (empty_bs, mk_value (VByteString Bytes.empty),
         bind_primop PBData [TVar empty_bs] ada_data
           (TLet (one_v, mk_value (VInt 1),
-            extract_txinfo_field txinfo_var
+            extract_txinfo_field_cached ctx txinfo_var
               Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
               (bind_primop PUnListData [TVar inputs_d] inputs_l
                 (TLet (walker_fn, fix_term,
@@ -3205,7 +3261,7 @@ let sum_output_value_at_address_lookup ctx
   TLet (address_var, address_data_term,
     TLet (policy_var, policy_data_term,
       TLet (name_var, name_data_term,
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d
           (bind_primop PUnListData [TVar outs_d] outs_l
             (TLet (walker_fn, fix_term,
@@ -3295,7 +3351,7 @@ let bounded_sum_output_value_at_address_lookup ctx
   TLet (address_var, address_data_term,
     TLet (policy_var, policy_data_term,
       TLet (name_var, name_data_term,
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d
           (bind_primop PUnListData [TVar outs_d] outs_l
             (TLet (zero_v, mk_value (VInt 0),
@@ -3374,7 +3430,7 @@ let sum_output_lovelace_at_address_lookup ctx ~address_data_term =
   TLet (address_var, address_data_term,
     TLet (empty_bs, mk_value (VByteString Bytes.empty),
       bind_primop PBData [TVar empty_bs] ada_data
-        (extract_txinfo_field txinfo_var
+        (extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d
           (bind_primop PUnListData [TVar outs_d] outs_l
             (TLet (walker_fn, fix_term,
@@ -3465,7 +3521,7 @@ let bounded_sum_output_lovelace_at_address_lookup ctx
         ( empty_bs,
           mk_value (VByteString Bytes.empty),
           bind_primop PBData [ TVar empty_bs ] ada_data
-            (extract_txinfo_field txinfo_var
+            (extract_txinfo_field_cached ctx txinfo_var
                Cabol_common.Plutus_v3.TxInfo.outputs outs_d
                (bind_primop PUnListData [ TVar outs_d ] outs_l
                   (TLet
@@ -3558,7 +3614,7 @@ let sum_input_value_at_address_lookup ctx
   TLet (address_var, address_data_term,
     TLet (policy_var, policy_data_term,
       TLet (name_var, name_data_term,
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
           (bind_primop PUnListData [TVar inputs_d] inputs_l
             (TLet (walker_fn, fix_term,
@@ -3667,7 +3723,7 @@ let sum_output_value_at_script_lookup ctx
   TLet (hash_var, hash_data_term,
     TLet (policy_var, policy_data_term,
       TLet (name_var, name_data_term,
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d
           (bind_primop PUnListData [TVar outs_d] outs_l
             (TLet (walker_fn, fix_term,
@@ -3786,7 +3842,7 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
         ( empty_bs,
           mk_value (VByteString Bytes.empty),
           bind_primop PBData [ TVar empty_bs ] ada_data
-            (extract_txinfo_field txinfo_var
+            (extract_txinfo_field_cached ctx txinfo_var
                Cabol_common.Plutus_v3.TxInfo.outputs outs_d
                (bind_primop PUnListData [ TVar outs_d ] outs_l
                   (TLet
@@ -3919,7 +3975,7 @@ let bounded_sum_output_value_at_script_lookup ctx
           TLet
             ( name_var,
               name_data_term,
-              extract_txinfo_field txinfo_var
+              extract_txinfo_field_cached ctx txinfo_var
                 Cabol_common.Plutus_v3.TxInfo.outputs outs_d
                 (bind_primop PUnListData [ TVar outs_d ] outs_l
                    (TLet
@@ -4039,7 +4095,7 @@ let bounded_read_output_datum_field_lookup ctx
   TLet (hash_var, hash_data_term,
     TLet (one_int, mk_value (VInt 1),
       TLet (two_int, mk_value (VInt 2),
-        extract_txinfo_field txinfo_var
+        extract_txinfo_field_cached ctx txinfo_var
           Cabol_common.Plutus_v3.TxInfo.outputs outs_d
           (bind_primop PUnListData [TVar outs_d] outs_l
             (scan outs_l limit)))))
@@ -4157,7 +4213,7 @@ let read_output_datum_field_lookup ctx
           walker_body])])])
   in
   TLet (hash_var, hash_data_term,
-    extract_txinfo_field txinfo_var
+    extract_txinfo_field_cached ctx txinfo_var
       Cabol_common.Plutus_v3.TxInfo.outputs outs_d
       (bind_primop PUnListData [TVar outs_d] outs_l
         (TLet (walker_fn, fix_term,
