@@ -1073,21 +1073,43 @@ let starts_with_at text idx prefix =
 
 let is_space = function ' ' | '\t' | '\r' | '\n' -> true | _ -> false
 
-let has_operator_boundaries text idx op =
-  idx > 0
-  && idx + String.length op < String.length text
-  && is_space text.[idx - 1]
-  && is_space text.[idx + String.length op]
+let previous_non_space_char text idx =
+  let rec loop i =
+    if i < 0 then None
+    else if is_space text.[i] then loop (i - 1)
+    else Some text.[i]
+  in
+  loop (idx - 1)
 
-let find_bounded_operator text idx operators =
-  operators
-  |> List.find_opt (fun op ->
-         starts_with_at text idx op && has_operator_boundaries text idx op)
+let invalid_binary_left_end = function
+  | '(' | '[' | '{' | ',' | '?' | ':' | '+' | '-' | '*' | '/' | '<' | '>'
+  | '=' | '!' | '&' | '|' ->
+      true
+  | _ -> false
+
+let expression_left_can_end_at text idx =
+  match previous_non_space_char text idx with
+  | Some ch -> not (invalid_binary_left_end ch)
+  | None -> false
+
+let looks_like_type_argument_open text idx =
+  match find_matching_angle text idx with
+  | Some close_idx ->
+      let rec next_non_space i =
+        if i >= String.length text then None
+        else if is_space text.[i] then next_non_space (i + 1)
+        else Some text.[i]
+      in
+      next_non_space (close_idx + 1) = Some '('
+  | None -> false
+
+let find_operator_at text idx operators =
+  operators |> List.find_opt (starts_with_at text idx)
 
 let binary_at text len idx operators =
-  match find_bounded_operator text idx operators with
+  match find_operator_at text idx operators with
   | None -> None
-  | Some op ->
+  | Some op when expression_left_can_end_at text idx ->
       let left = String.sub text 0 idx |> trim in
       let right =
         String.sub text (idx + String.length op)
@@ -1095,6 +1117,7 @@ let binary_at text len idx operators =
         |> trim
       in
       if left = "" || right = "" then None else Some (left, op, right)
+  | Some _ -> None
 
 let better_binary_candidate current candidate =
   match current with
@@ -1137,7 +1160,10 @@ let parse_top_level_binary compact =
             loop (i + 1) paren_depth (bracket_depth - 1) angle_depth false false
               candidate
         | '<' when paren_depth = 0 && bracket_depth = 0 -> (
-            match binary_at text len i [ "<="; "<" ] with
+            match
+              if angle_depth > 0 || looks_like_type_argument_open text i then None
+              else binary_at text len i [ "<="; "<" ]
+            with
             | Some (left, op, right) ->
                 let candidate =
                   better_binary_candidate candidate (i, left, op, right)
@@ -1148,7 +1174,9 @@ let parse_top_level_binary compact =
                 loop (i + 1) paren_depth bracket_depth (angle_depth + 1) false
                   false candidate)
         | '>' when paren_depth = 0 && bracket_depth = 0 -> (
-            match binary_at text len i [ ">="; ">" ] with
+            match
+              if angle_depth > 0 then None else binary_at text len i [ ">="; ">" ]
+            with
             | Some (left, op, right) ->
                 let candidate =
                   better_binary_candidate candidate (i, left, op, right)

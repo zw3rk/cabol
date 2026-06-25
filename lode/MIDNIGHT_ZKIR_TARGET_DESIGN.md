@@ -1598,6 +1598,11 @@ stay structured but block with `unsupported-unary-operand-type`,
 `unsupported-binary-numeric-operand-type`,
 `unsupported-binary-equality-operand-type`, or
 `unsupported-binary-operator`.
+Binary splitting is not allowed to depend on pretty-printer whitespace:
+`a+b`, `a == b`, and `a&&b` are the same expression family after
+normalization. The splitter must still treat generic type arguments such
+as `identity<Bytes<32>>(x)` as part of the call name, not as `<` or `>`
+comparison operators.
 Deterministic `data_constr_*` helper calls are direct-handoff ready only
 for the validated CABOL lowering shapes: `data_constr_tag(value)` has
 one argument, and `data_constr_field_{int,bytes,data}(value, index)` has

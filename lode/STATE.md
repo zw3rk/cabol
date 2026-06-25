@@ -37,6 +37,9 @@
 > precedence-aware splitting, so ordinary `EVALUATE` range conditions such
 > as `(mode >= low && mode <= high)` stay as supported boolean/comparison
 > `binary-op` trees through the experimental direct raw-artifact handoff,
+> equivalent no-whitespace Compact expressions such as `a+b`,
+> `a==b`, and `a&&b` are structured the same way without confusing
+> generic type arguments like `identity<Bytes<32>>(x)` for comparisons,
 > and direct unsigned literal readiness now blocks negative `Uint<64>`
 > rows with `unsupported-uint-literal-value` instead of treating them as
 > raw-emitter-ready;

@@ -3144,6 +3144,109 @@ END CONTRACT PURE-ARITHMETIC-DIRECT-PLAN.
   assert_contains "direct encoder input validates binary payloads"
     {|"payloadsComplete": true|} direct_encoder_input
 
+let test_midnight_direct_plan_structures_unspaced_binary_nodes _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let uint = value_type ~picture:"9(18)" "Uint<64>" in
+  let bool_type = value_type "Boolean" in
+  let bytes32 = value_type ~picture:"X(32)" "Bytes<32>" in
+  let left_value = decl M.Linkage "LEFT-VALUE" "left_value" uint in
+  let right_value = decl M.Linkage "RIGHT-VALUE" "right_value" uint in
+  let flag = decl M.Linkage "FLAG" "flag" bool_type in
+  let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" bytes32 in
+  let sum = decl M.Working "SUM" "sum" uint in
+  let ok = decl M.Working "OK" "ok" bool_type in
+  let digest = decl M.Working "DIGEST" "digest" bytes32 in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "DIRECT-UNSPACED-BINARY-HANDOFF";
+      compact_name = "direct_unspaced_binary_handoff";
+      synthetic_values = [];
+      declarations =
+        [ left_value; right_value; flag; source_value; sum; ok; digest ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "CALC";
+            compact_name = "calc";
+            public_args = [ left_value; right_value; flag ];
+            return_type = "Boolean";
+            body =
+              [
+                assign "sum" "left_value+right_value";
+                assign "ok" "(left_value==right_value)||(flag&&true)";
+                M.Return { value = expr "ok"; value_type = "Boolean"; loc };
+              ];
+            loc };
+          { M.source_name = "GENERIC";
+            compact_name = "generic";
+            public_args = [ source_value ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                assign "digest" "identity<Bytes<32>>(source_value)";
+                M.Return { value = expr "digest"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "unspaced binary plan records both eligible circuits"
+    {|"eligibleCircuits": [ "calc", "generic" ]|} direct_plan;
+  assert_contains "unspaced binary plan marks calc ready"
+    {|"emitterReadyCircuits": [ "calc" ]|} direct_plan;
+  assert_contains "unspaced binary plan marks generic blocked"
+    {|"emitterBlockedCircuits": [ "generic" ]|} direct_plan;
+  assert_contains "unspaced binary plan records binary nodes"
+    {|"kind": "binary-op"|} direct_plan;
+  assert_contains "unspaced binary plan records addition"
+    {|"operator": "+"|} direct_plan;
+  assert_contains "unspaced binary plan records equality"
+    {|"operator": "=="|} direct_plan;
+  assert_contains "unspaced binary plan records boolean or"
+    {|"operator": "||"|} direct_plan;
+  assert_contains "unspaced binary plan records boolean and"
+    {|"operator": "&&"|} direct_plan;
+  assert_contains "unspaced binary plan preserves generic function call"
+    {|"functionName": "identity<Bytes<32>>"|} direct_plan;
+  assert_contains "unspaced binary plan blocks only generic call"
+    {|"unsupported-function-call"|} direct_plan;
+  assert_not_contains "unspaced binary plan avoids opaque fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "generic type arguments are not less-than operators"
+    {|"operator": "<"|} direct_plan;
+  assert_not_contains "generic type arguments are not greater-than operators"
+    {|"operator": ">"|} direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "unspaced binary ready circuit reaches raw artifact"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "unspaced binary raw artifact emits only ready circuit"
+    {|"directRawArtifactCircuits": [ "calc" ]|} direct_raw_artifact;
+  assert_contains "unspaced binary raw artifact preserves addition"
+    {|"operator": "+"|} direct_raw_artifact;
+  assert_contains "unspaced binary raw artifact preserves boolean and"
+    {|"operator": "&&"|} direct_raw_artifact
+
 let test_midnight_direct_plan_structures_pad_byte_literals _ =
   let source =
     {|
@@ -22401,6 +22504,8 @@ let suite =
          >:: test_midnight_manifest_records_pure_direct_zkir_eligibility;
          "direct zkir plan structures binary nodes"
          >:: test_midnight_direct_plan_structures_binary_nodes;
+         "direct zkir plan structures unspaced binary nodes"
+         >:: test_midnight_direct_plan_structures_unspaced_binary_nodes;
          "direct zkir plan structures pad byte literals"
          >:: test_midnight_direct_plan_structures_pad_byte_literals;
          "direct zkir plan types hash string literals"
