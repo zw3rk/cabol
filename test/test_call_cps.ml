@@ -4320,7 +4320,87 @@ END CONTRACT test-indexed-output-value-assert-cache.
         ~printer:string_of_int
         ~msg:"single indexed value plus assertion should not add a value-map cache"
         0
-        (count_let_binding_prefix "voa_cached_outer" cps.body)
+        (count_let_binding_prefix "voa_cached_outer" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single output script assertion should not build a selected credential cache"
+        0
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single output script assertion should keep the local credential tag check"
+        1
+        (count_letcont_param_prefix "ash_pc_pair" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single output script assertion should not use cached credential equality"
+        0
+        (count_letcont_param_prefix "ash_cred_eq" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_repeated_output_script_assert_reuses_selected_credential_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-output-script-assert-selected-credential.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-COUNT.
+        ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+        ACCEPT.
+
+END CONTRACT test-output-script-assert-selected-credential.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_output_script_assert_selected_credential.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"repeated output script assertion should build one selected credential cache"
+        1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output script count should reuse the selected credential cache"
+        0
+        (count_letcont_param_prefix "cto_bound_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"cached output script assertion should skip local credential destructuring"
+        0
+        (count_letcont_param_prefix "ash_pc_pair" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"cached output script assertion should compare whole credentials"
+        1
+        (count_letcont_param_prefix "ash_cred_eq" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -6299,6 +6379,8 @@ let suite =
       test_single_indexed_asset_value_does_not_cache_pair_list_cps;
     "test_indexed_output_value_then_assert_caches_txout_fields_cps" >::
       test_indexed_output_value_then_assert_caches_txout_fields_cps;
+    "test_repeated_output_script_assert_reuses_selected_credential_cps" >::
+      test_repeated_output_script_assert_reuses_selected_credential_cps;
     "test_indexed_asset_value_caches_are_per_index_cps" >::
       test_indexed_asset_value_caches_are_per_index_cps;
     "test_indexed_input_output_lovelace_values_use_direct_lovelace_cps" >::

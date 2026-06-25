@@ -2894,12 +2894,16 @@ dependencies.
   Another 2026-06-25 follow-up constructs the expected
   `ScriptCredential` once per bounded script-hash scan and compares
   ledger-origin credentials directly with `equalsData` instead of
-  destructuring each credential.
+  destructuring each credential. Another follow-up reuses that selected
+  `ScriptCredential` cache for repeated indexed output script-hash
+  assertions, so `ASSERT OUTPUT ... AT SCRIPT-HASH ...` can compare the
+  whole payment credential directly instead of re-destructuring the
+  credential tag and hash.
   Regenerating
   `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 39,916 UPLC text bytes, 502 manifest lines, and 76
+  with 38,078 UPLC text bytes, 480 manifest lines, and 68
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -2917,7 +2921,9 @@ dependencies.
   profile still timed out in `CabolBlaster.Prepared` after 300 seconds.
   A 2026-06-25 focused Nix rerun against the then-current 41,853-byte /
   525-line / 77-builtin profile still timed out in
-  `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
+  `CabolBlaster.Prepared` after 300 seconds. A focused Nix rerun against
+  the current 38,078-byte / 480-line / 68-builtin profile still timed
+  out in `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
   established for CTF-06, so its remaining blocker is still Blaster
   preparation scale,
   not missing source syntax, missing value-map lowering, cold

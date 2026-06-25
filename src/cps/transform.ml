@@ -4344,6 +4344,62 @@ let selected_script_hash_uses_in_call selected_names call counts =
         counts
   | CallIdentifier _ -> counts
 
+let selected_script_hash_uses_in_continuing_clause selected_names clause
+    counts =
+  match clause with
+  | ContinuingCount operand ->
+      selected_script_hash_uses_in_operand selected_names operand counts
+  | ContinuingDatumConstr (_, operands) ->
+      List.fold_left
+        (fun acc operand ->
+          selected_script_hash_uses_in_operand selected_names operand acc)
+        counts operands
+  | ContinuingDatumFrom (_, replacements) ->
+      List.fold_left
+        (fun acc replacement ->
+          selected_script_hash_uses_in_operand selected_names
+            replacement.replace_value acc)
+        counts replacements
+  | ContinuingValue (policy, name, amount) ->
+      selected_script_hash_uses_in_operand selected_names amount
+        (selected_script_hash_uses_in_operand selected_names name
+          (selected_script_hash_uses_in_operand selected_names policy counts))
+
+let rec selected_script_hash_uses_in_assert selected_names atype counts =
+  match atype with
+  | AssertWithReason (inner, _) ->
+      selected_script_hash_uses_in_assert selected_names inner counts
+  | AssertOutputAtScriptHash (_, name) ->
+      bump_selected_script_hash_use selected_names (OpIdentifier name) counts
+  | AssertContinuingOutput (_, script_hash, clauses) ->
+      List.fold_left
+        (fun acc clause ->
+          let acc =
+            match clause with
+            | ContinuingCount _ ->
+                bump_selected_script_hash_use selected_names
+                  (OpIdentifier script_hash) acc
+            | _ -> acc
+          in
+          selected_script_hash_uses_in_continuing_clause selected_names clause acc)
+        (bump_selected_script_hash_use selected_names
+          (OpIdentifier script_hash) counts)
+        clauses
+  | AssertOutputDatumConstr (_, _, operands) ->
+      List.fold_left
+        (fun acc operand ->
+          selected_script_hash_uses_in_operand selected_names operand acc)
+        counts operands
+  | AssertOutputDatumFrom (_, _, replacements) ->
+      List.fold_left
+        (fun acc replacement ->
+          selected_script_hash_uses_in_operand selected_names
+            replacement.replace_value acc)
+        counts replacements
+  | AssertOutputHasValue _ | AssertOutputHasDatum _ | AssertOutputMatches _
+  | AssertMintedValue _ | AssertTxInputAtScriptHash _ ->
+      counts
+
 let output_count_value_fusion_hash_operand ctx count_stmt count_if_stmt sum_stmt
     sum_if_stmt rest_after =
   match count_stmt.node, sum_stmt.node with
@@ -4462,8 +4518,10 @@ let selected_script_credential_use_counts ctx selected_names procedure =
           delimiters
     | SetStmt (SetIndex (_, operand)) ->
         selected_script_hash_uses_in_operand selected_names operand counts
+    | AssertStmt atype ->
+        selected_script_hash_uses_in_assert selected_names atype counts
     | PerformStmt (PerformParagraph _ | PerformThru _)
-    | InspectStmt _ | ValidateStmt _ | AssertStmt _ | RejectStmt _
+    | InspectStmt _ | ValidateStmt _ | RejectStmt _
     | RejectTransactionStmt _ | GobackStmt _ | AcceptStmt | SetStmt _
     | ExitCircuitStmt | ExitPerformStmt | ContinueStmt
     | MoveCorresponding _ ->

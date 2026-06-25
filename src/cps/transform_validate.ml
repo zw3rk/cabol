@@ -843,6 +843,9 @@ let transform_assert ctx atype =
          For "is this output at our script address?" we check
          payment_credential is Constr 1 AND its hash equals the
          SELECT-SCRIPT-HASH-bound Data ByteString. *)
+      let hash_data_term =
+        Transform_expr.lift_operand_to_data ctx (OpIdentifier id)
+      in
       let expected_hash_var = fresh_var "aexp_sh" in
       let out_fields   = fresh_var "ash_out_fields" in
       let addr_data    = fresh_var "ash_addr" in
@@ -863,33 +866,49 @@ let transform_assert ctx atype =
           (Printf.sprintf
             "ASSERT OUTPUT %d AT SCRIPT-HASH %s failed" n id)
       in
-      let hash_match_branch =
-        bind_primop PSndPair [TVar pc_pair] pc_fields
-          (bind_primop PHeadList [TVar pc_fields] actual_hash
-            (TLetCont (k_hash, [hash_eq],
-              TIf (TVar hash_eq, mk_value VUnit, fail_term),
-              TPrimApp (PEqualsData,
-                [TVar actual_hash; TVar expected_hash_var], k_hash))))
-      in
-      let tag_check =
-        TLet (one_var, mk_value (VInt 1),
-          TLetCont (k_tag, [is_script],
-            TIf (TVar is_script, hash_match_branch, fail_term),
-            TPrimApp (PEq, [TVar pc_tag; TVar one_var], k_tag)))
-      in
-      let drill_pc =
-        bind_primop PUnConstrData [TVar pc_data] pc_pair
-          (bind_primop PFstPair [TVar pc_pair] pc_tag tag_check)
-      in
-      let drill_address =
-        bind_primop PUnConstrData [TVar addr_data] addr_pair
-          (bind_primop PSndPair [TVar addr_pair] addr_fields
-            (bind_primop PHeadList [TVar addr_fields] pc_data drill_pc))
-      in
-      lift_identifier_to_data ctx id expected_hash_var
-        (TLet (out_fields, Transform_v3_helpers.outputs_txout_fields ctx n,
+      let body drill_address =
+        TLet (out_fields, Transform_v3_helpers.outputs_txout_fields ctx n,
           access_field_at out_fields Cabol_common.Plutus_v3.TxOut.address
-            addr_data drill_address))
+            addr_data drill_address)
+      in
+      (match Transform_v3_helpers.cached_script_credential ctx hash_data_term with
+       | Some cache ->
+           let cred_eq = fresh_var "ash_cred_eq" in
+           let drill_address =
+             bind_primop PUnConstrData [TVar addr_data] addr_pair
+               (bind_primop PSndPair [TVar addr_pair] addr_fields
+                 (bind_primop PHeadList [TVar addr_fields] pc_data
+                   (Transform_v3_helpers.script_credential_equals
+                      pc_data cache.script_credential_var cred_eq
+                      (TIf (TVar cred_eq, mk_value VUnit, fail_term)))))
+           in
+           body drill_address
+       | None ->
+           let hash_match_branch =
+             bind_primop PSndPair [TVar pc_pair] pc_fields
+               (bind_primop PHeadList [TVar pc_fields] actual_hash
+                 (TLetCont (k_hash, [hash_eq],
+                   TIf (TVar hash_eq, mk_value VUnit, fail_term),
+                   TPrimApp (PEqualsData,
+                     [TVar actual_hash; TVar expected_hash_var], k_hash))))
+           in
+           let tag_check =
+             TLet (one_var, mk_value (VInt 1),
+               TLetCont (k_tag, [is_script],
+                 TIf (TVar is_script, hash_match_branch, fail_term),
+                 TPrimApp (PEq, [TVar pc_tag; TVar one_var], k_tag)))
+           in
+           let drill_pc =
+             bind_primop PUnConstrData [TVar pc_data] pc_pair
+               (bind_primop PFstPair [TVar pc_pair] pc_tag tag_check)
+           in
+           let drill_address =
+             bind_primop PUnConstrData [TVar addr_data] addr_pair
+               (bind_primop PSndPair [TVar addr_pair] addr_fields
+                 (bind_primop PHeadList [TVar addr_fields] pc_data drill_pc))
+           in
+           lift_identifier_to_data ctx id expected_hash_var
+             (body drill_address))
 
   | AssertTxInputAtScriptHash id ->
       (* Walks txInfo.inputs (each entry is a TxInInfo = Constr 0
