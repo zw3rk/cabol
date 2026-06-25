@@ -2438,6 +2438,23 @@ END CONTRACT test-bounded-value-sum-guards.
         ~msg:"bounded value-sum reject guards should not emit fix walkers"
         0
         (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused repeated redeemer fields should share one record field-list cache"
+        1
+        (count_let_binding_prefix
+           "link_fields_cached_spend_redeemer"
+           cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused repeated policy keys should bind one first-use cache"
+        1
+        (count_let_binding_prefix "link_cached_expected_policy_id" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"fused repeated asset names should bind one first-use cache"
+        1
+        (count_let_binding_prefix "link_cached_expected_asset_name" cps.body);
       List.iter
         (fun name ->
           assert_equal
@@ -2473,6 +2490,69 @@ END CONTRACT test-bounded-value-sum-guards.
         ~msg:"two bounded output-address asset slots should tail only between slots"
         1
         (count_letcont_param_prefix "soad_bound_tail" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_single_fused_value_sum_guard_does_not_cache_linkage_keys_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-single-fused-value-sum-guard-no-cache.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "sum-input-value-at-script"
+             USING POOL-SCRIPT EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        IF WS-INPUT-ASSET IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad input token total"
+        END-IF.
+        ACCEPT.
+
+END CONTRACT test-single-fused-value-sum-guard-no-cache.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_single_fused_value_sum_guard_no_cache.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single fused value-sum guard should not cache record fields"
+        0
+        (count_let_binding_prefix
+           "link_fields_cached_spend_redeemer"
+           cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single fused value-sum guard should not cache linkage keys"
+        0
+        (count_let_binding_prefix "link_cached_expected_policy_id" cps.body
+         + count_let_binding_prefix "link_cached_expected_asset_name" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -5159,6 +5239,8 @@ let suite =
       test_script_asset_sums_without_value_bounds_keep_value_walkers_cps;
     "test_bounded_value_sum_reject_guards_fuse_cps" >::
       test_bounded_value_sum_reject_guards_fuse_cps;
+    "test_single_fused_value_sum_guard_does_not_cache_linkage_keys_cps" >::
+      test_single_fused_value_sum_guard_does_not_cache_linkage_keys_cps;
     "test_bounded_output_address_lovelace_sum_reject_guard_fuses_cps" >::
       test_bounded_output_address_lovelace_sum_reject_guard_fuses_cps;
     "test_bounded_value_sum_reject_guard_keeps_result_when_reused" >::

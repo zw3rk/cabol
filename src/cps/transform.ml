@@ -836,10 +836,19 @@ let value_lookup_function_name = function
   | "VALUE-OF-MINT-ASSET" | "VALUE_OF_MINT_ASSET" -> true
   | _ -> false
 
+let bounded_value_sum_function_name = function
+  | "SUM-INPUT-VALUE-AT-SCRIPT" | "SUM_INPUT_VALUE_AT_SCRIPT"
+  | "SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT"
+  | "SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM_OUTPUT_VALUE_AT_ADDRESS"
+  | "SUM-INPUT-VALUE-AT-ADDRESS" | "SUM_INPUT_VALUE_AT_ADDRESS" ->
+      true
+  | _ -> false
+
 let linkage_leaf_cache_stmt_candidates ctx = function
   | CallStmt
       { call_target = CallLiteral name; using_params; returning = Some _ }
-      when value_lookup_function_name (String.uppercase_ascii name) ->
+      when value_lookup_function_name (String.uppercase_ascii name)
+           || bounded_value_sum_function_name (String.uppercase_ascii name) ->
       List.concat_map (operand_linkage_leaf_cache_candidates ctx) using_params
   | MoveStmt ({ node = OpFunctionCall (name, args); _ }, _dest)
       when value_lookup_function_name (String.uppercase_ascii name) ->
@@ -2705,155 +2714,156 @@ and transform_stmts ctx stmts =
     | [] -> mk_value VUnit
     | [ s ] -> transform_stmt ctx s
     | s :: ((next :: rest_after) as rest) -> (
-        match
-          try_reject_guard_fusion ctx s next rest_after
-            (fun () -> go ctx rest_after)
-        with
-        | Some term -> term
-        | None -> (
-            let linkage_record_candidates =
-              linkage_record_cache_stmt_candidates ctx s rest
-            in
-            match linkage_record_candidates with
-            | _ :: _ ->
-                let bindings =
-                  List.map
-                    (fun (result : Field_resolver.resolution_result) ->
-                       let param_name = result.param_name in
-                       let cache_var =
-                         fresh_var
-                           (linkage_record_fields_cache_prefix param_name)
-                       in
-                       (param_name, cache_var,
-                        linkage_record_fields_term param_name))
-                    linkage_record_candidates
-                in
-                let cached_ctx =
-                  {
+        let rec continue_with_statement ctx =
+          match
+            try_reject_guard_fusion ctx s next rest_after
+              (fun () -> go ctx rest_after)
+          with
+          | Some term -> term
+          | None -> (
+              match indexed_txout_field_stmt_cache_spec s.node with
+              | Some (txinfo_idx, n)
+                when stmts_contain_non_value_indexed_txout_fields
+                       txinfo_idx n rest
+                     && Transform_v3_helpers.cached_indexed_txout_fields
+                          ctx txinfo_idx n = None ->
+                  let cache_var =
+                    fresh_var (indexed_txout_fields_cache_prefix txinfo_idx)
+                  in
+                  let cache = {
+                    txout_fields_txinfo_field_index = txinfo_idx;
+                    txout_fields_position = n;
+                    txout_fields_var = cache_var;
+                  } in
+                  let cached_ctx = {
                     ctx with
-                    linkage_record_fields_caches =
-                      List.fold_left
-                        (fun acc (param_name, cache_var, _) ->
-                           {
-                             linkage_record_param_name = param_name;
-                             linkage_record_fields_var = cache_var;
-                           }
-                           :: acc)
-                        ctx.linkage_record_fields_caches
-                        bindings;
-                  }
-                in
-                List.fold_right
-                  (fun (_param_name, cache_var, term) acc ->
-                     TLet (cache_var, term, acc))
-                  bindings
-                  (go cached_ctx (s :: rest))
-            | [] -> (
-            let linkage_leaf_candidates =
-              linkage_leaf_cache_stmt_candidates ctx s.node
-              |> List.filter
-                   (fun (id, _result) -> stmts_bare_mention id rest)
-              |> dedup_linkage_leaf_candidates
-            in
-            match linkage_leaf_candidates with
-            | _ :: _ ->
-                let bindings =
-                  List.map
-                    (fun (id, result) ->
-                       let cache_var =
-                         fresh_var (linkage_leaf_cache_prefix id)
-                       in
-                       ( id,
-                         cache_var,
-                         Field_resolver.build_field_access_from_result
-                           result ))
-                    linkage_leaf_candidates
-                in
-                let cached_ctx =
-                  {
+                    indexed_txout_fields_caches =
+                      cache :: ctx.indexed_txout_fields_caches;
+                  } in
+                  let fields_term =
+                    Transform_v3_helpers.indexed_txout_fields_uncached
+                      ctx txinfo_idx n
+                  in
+                  TLet (cache_var, fields_term,
+                    continue_with_statement cached_ctx)
+              | _ -> (
+              match indexed_value_call_cache_spec s.node with
+              | Some (txinfo_idx, n)
+                when stmts_contain_indexed_value_call txinfo_idx n rest
+                     && Transform_v3_helpers.cached_indexed_value_pair_list
+                          ctx txinfo_idx n = None ->
+                  let cache_var =
+                    fresh_var (indexed_value_pair_cache_prefix txinfo_idx)
+                  in
+                  let cache = {
+                    value_pair_txinfo_field_index = txinfo_idx;
+                    value_pair_position = n;
+                    value_pair_list_var = cache_var;
+                  } in
+                  let cached_ctx = {
                     ctx with
-                    local_overrides =
-                      List.fold_left
-                        (fun acc (id, cache_var, _) ->
-                           (id, cache_var) :: acc)
-                        ctx.local_overrides
-                        bindings;
-                  }
-                in
-                List.fold_right
-                  (fun (_id, cache_var, term) acc ->
-                     TLet (cache_var, term, acc))
-                  bindings
-                  (go cached_ctx (s :: rest))
-            | [] -> (
-            match indexed_txout_field_stmt_cache_spec s.node with
-            | Some (txinfo_idx, n)
-              when stmts_contain_non_value_indexed_txout_fields
-                     txinfo_idx n rest
-                   && Transform_v3_helpers.cached_indexed_txout_fields
-                        ctx txinfo_idx n = None ->
-                let cache_var =
-                  fresh_var (indexed_txout_fields_cache_prefix txinfo_idx)
-                in
-                let cache = {
-                  txout_fields_txinfo_field_index = txinfo_idx;
-                  txout_fields_position = n;
-                  txout_fields_var = cache_var;
-                } in
-                let cached_ctx = {
-                  ctx with
-                  indexed_txout_fields_caches =
-                    cache :: ctx.indexed_txout_fields_caches;
-                } in
-                let fields_term =
-                  Transform_v3_helpers.indexed_txout_fields_uncached
-                    ctx txinfo_idx n
-                in
-                TLet (cache_var, fields_term, go cached_ctx (s :: rest))
-            | _ -> (
-            match indexed_value_call_cache_spec s.node with
-            | Some (txinfo_idx, n)
-              when stmts_contain_indexed_value_call txinfo_idx n rest
-                   && Transform_v3_helpers.cached_indexed_value_pair_list
-                        ctx txinfo_idx n = None ->
-                let cache_var =
-                  fresh_var (indexed_value_pair_cache_prefix txinfo_idx)
-                in
-                let cache = {
-                  value_pair_txinfo_field_index = txinfo_idx;
-                  value_pair_position = n;
-                  value_pair_list_var = cache_var;
-                } in
-                let cached_ctx = {
-                  ctx with
-                  indexed_value_pair_caches =
-                    cache :: ctx.indexed_value_pair_caches;
-                } in
-                let pair_term =
-                  Transform_v3_helpers.indexed_value_pair_list_uncached
-                    ctx txinfo_idx n
-                in
-                let s_term = transform_stmt cached_ctx s in
-                let rest_term = go cached_ctx rest in
-                let body =
+                    indexed_value_pair_caches =
+                      cache :: ctx.indexed_value_pair_caches;
+                  } in
+                  let pair_term =
+                    Transform_v3_helpers.indexed_value_pair_list_uncached
+                      ctx txinfo_idx n
+                  in
+                  let s_term = transform_stmt cached_ctx s in
+                  let rest_term = go cached_ctx rest in
+                  let body =
+                    if Utils.has_terminal_unit s_term then
+                      Utils.replace_terminal_unit s_term rest_term
+                    else
+                      TLet (Utils.fresh_var "ignore", s_term, rest_term)
+                  in
+                  TLet (cache_var, pair_term, body)
+              | _ -> (
+              match s.node with
+              | PerformStmt p ->
+                  Transform_perform.transform_perform_stmt_with_rest
+                    transform_stmts ctx ~rest_stmts:rest p
+              | _ ->
+                  let s_term = transform_stmt ctx s in
+                  let rest_term = go ctx rest in
                   if Utils.has_terminal_unit s_term then
                     Utils.replace_terminal_unit s_term rest_term
                   else
-                    TLet (Utils.fresh_var "ignore", s_term, rest_term)
-                in
-                TLet (cache_var, pair_term, body)
-            | _ -> (
-            match s.node with
-            | PerformStmt p ->
-                Transform_perform.transform_perform_stmt_with_rest
-                  transform_stmts ctx ~rest_stmts:rest p
-            | _ ->
-                let s_term = transform_stmt ctx s in
-                let rest_term = go ctx rest in
-                if Utils.has_terminal_unit s_term then
-                  Utils.replace_terminal_unit s_term rest_term
-                else
-                  TLet (Utils.fresh_var "ignore", s_term, rest_term)))))))
+                    TLet (Utils.fresh_var "ignore", s_term, rest_term))))
+        in
+        let with_leaf_cache ctx =
+          let linkage_leaf_candidates =
+            linkage_leaf_cache_stmt_candidates ctx s.node
+            |> List.filter
+                 (fun (id, _result) -> stmts_bare_mention id rest)
+            |> dedup_linkage_leaf_candidates
+          in
+          match linkage_leaf_candidates with
+          | _ :: _ ->
+              let bindings =
+                List.map
+                  (fun (id, result) ->
+                     let cache_var =
+                       fresh_var (linkage_leaf_cache_prefix id)
+                     in
+                     ( id,
+                       cache_var,
+                       Transform_expr.field_access_from_result ctx result ))
+                  linkage_leaf_candidates
+              in
+              let cached_ctx =
+                {
+                  ctx with
+                  local_overrides =
+                    List.fold_left
+                      (fun acc (id, cache_var, _) ->
+                         (id, cache_var) :: acc)
+                      ctx.local_overrides
+                      bindings;
+                }
+              in
+              List.fold_right
+                (fun (_id, cache_var, term) acc ->
+                   TLet (cache_var, term, acc))
+                bindings
+                (continue_with_statement cached_ctx)
+          | [] -> continue_with_statement ctx
+        in
+        match linkage_record_cache_stmt_candidates ctx s rest with
+        | _ :: _ as linkage_record_candidates ->
+            let bindings =
+              List.map
+                (fun (result : Field_resolver.resolution_result) ->
+                   let param_name = result.param_name in
+                   let cache_var =
+                     fresh_var
+                       (linkage_record_fields_cache_prefix param_name)
+                   in
+                   (param_name, cache_var,
+                    linkage_record_fields_term param_name))
+                linkage_record_candidates
+            in
+            let cached_ctx =
+              {
+                ctx with
+                linkage_record_fields_caches =
+                  List.fold_left
+                    (fun acc (param_name, cache_var, _) ->
+                       {
+                         linkage_record_param_name = param_name;
+                         linkage_record_fields_var = cache_var;
+                       }
+                       :: acc)
+                    ctx.linkage_record_fields_caches
+                    bindings;
+              }
+            in
+            List.fold_right
+              (fun (_param_name, cache_var, term) acc ->
+                 TLet (cache_var, term, acc))
+              bindings
+              (with_leaf_cache cached_ctx)
+        | [] -> with_leaf_cache ctx)
   in
   go ctx stmts
 
