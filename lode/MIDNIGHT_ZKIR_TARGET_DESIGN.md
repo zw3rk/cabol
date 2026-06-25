@@ -1874,7 +1874,12 @@ Binary splitting is not allowed to depend on pretty-printer whitespace:
 `a+b`, `a == b`, and `a&&b` are the same expression family after
 normalization. The splitter must still treat generic type arguments such
 as `identity<Bytes<32>>(x)` as part of the call name, not as `<` or `>`
-comparison operators.
+comparison operators. The specific no-op generic helper
+`identity<T>(x)` is direct-ready only when it has one argument and `x`
+has exactly type `T` for a supported direct scalar/byte domain
+(`Boolean`, `Uint<64>`, `Field`, or `Bytes<N>`). Other generic calls
+remain structured `function-call` rows but block with the ordinary
+function-call readiness reasons.
 Deterministic `data_constr_*` helper calls are direct-handoff ready only
 for the validated CABOL lowering shapes: `data_constr_tag(value)` has
 one argument, and `data_constr_field_{int,bytes,data}(value, index)` has

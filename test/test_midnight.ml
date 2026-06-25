@@ -3794,10 +3794,10 @@ let test_midnight_direct_plan_structures_unspaced_binary_nodes _ =
   let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
   assert_contains "unspaced binary plan records both eligible circuits"
     {|"eligibleCircuits": [ "calc", "generic" ]|} direct_plan;
-  assert_contains "unspaced binary plan marks calc ready"
-    {|"emitterReadyCircuits": [ "calc" ]|} direct_plan;
-  assert_contains "unspaced binary plan marks generic blocked"
-    {|"emitterBlockedCircuits": [ "generic" ]|} direct_plan;
+  assert_contains "unspaced binary plan marks both circuits ready"
+    {|"emitterReadyCircuits": [ "calc", "generic" ]|} direct_plan;
+  assert_contains "unspaced binary plan records no blocked circuits"
+    {|"emitterBlockedCircuits": []|} direct_plan;
   assert_contains "unspaced binary plan records binary nodes"
     {|"kind": "binary-op"|} direct_plan;
   assert_contains "unspaced binary plan records addition"
@@ -3810,7 +3810,11 @@ let test_midnight_direct_plan_structures_unspaced_binary_nodes _ =
     {|"operator": "&&"|} direct_plan;
   assert_contains "unspaced binary plan preserves generic function call"
     {|"functionName": "identity<Bytes<32>>"|} direct_plan;
-  assert_contains "unspaced binary plan blocks only generic call"
+  assert_contains "unspaced binary plan treats identity as direct no-op"
+    {|"resultType": "Bytes<32>"|} direct_plan;
+  assert_contains "unspaced binary plan marks identity call supported"
+    {|"allExpressionsSupported": true|} direct_plan;
+  assert_not_contains "unspaced binary plan does not block identity"
     {|"unsupported-function-call"|} direct_plan;
   assert_not_contains "unspaced binary plan avoids opaque fallback"
     "compact-expression-fallback" direct_plan;
@@ -3823,12 +3827,15 @@ let test_midnight_direct_plan_structures_unspaced_binary_nodes _ =
   in
   assert_contains "unspaced binary ready circuit reaches raw artifact"
     {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
-  assert_contains "unspaced binary raw artifact emits only ready circuit"
-    {|"directRawArtifactCircuits": [ "calc" ]|} direct_raw_artifact;
+  assert_contains "unspaced binary raw artifact emits both ready circuits"
+    {|"directRawArtifactCircuits": [ "calc", "generic" ]|}
+    direct_raw_artifact;
   assert_contains "unspaced binary raw artifact preserves addition"
     {|"operator": "+"|} direct_raw_artifact;
   assert_contains "unspaced binary raw artifact preserves boolean and"
-    {|"operator": "&&"|} direct_raw_artifact
+    {|"operator": "&&"|} direct_raw_artifact;
+  assert_contains "unspaced binary raw artifact preserves identity"
+    {|"functionName": "identity<Bytes<32>>"|} direct_raw_artifact
 
 let test_midnight_direct_plan_structures_pad_byte_literals _ =
   let source =

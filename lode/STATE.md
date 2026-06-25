@@ -39,7 +39,11 @@
 > `binary-op` trees through the experimental direct raw-artifact handoff,
 > equivalent no-whitespace Compact expressions such as `a+b`,
 > `a==b`, and `a&&b` are structured the same way without confusing
-> generic type arguments like `identity<Bytes<32>>(x)` for comparisons,
+> generic type arguments like `identity<Bytes<32>>(x)` for comparisons;
+> exact one-argument `identity<T>(x)` calls over supported direct scalar
+> and byte domains now pass through as typed no-op function-call rows
+> when `x` has exactly type `T`, while malformed identity calls still
+> block with the normal function-call arity/type diagnostics,
 > indexed reads over nested supported byte expressions now derive their
 > result type from the receiver expression, so
 > `slice<3>(source_value, 1)[input_idx]` remains a ready `Bytes<1>`
@@ -1347,13 +1351,19 @@ slices/finite conditionals/unary boolean negation/deterministic
 `data_constr_*` helper calls/map lookups/`persistent-hash`, plus
 generic Compact-style `function-call` rows that preserve function names,
 argument expression IDs, argument types, and known cryptographic result
-types such as `sha_256(source_value : Bytes<32>) : Bytes<32>`. Known
-typed cryptographic function calls now proceed through the supported
-direct handoff path only when their arity matches the known signature;
+types such as `sha_256(source_value : Bytes<32>) : Bytes<32>`.
+The intentionally narrow generic no-op helper `identity<T>(x)` is also
+direct-ready when it has exactly one argument and the argument type is
+exactly `T`, for supported direct scalar/byte domains such as
+`Boolean`, `Uint<64>`, `Field`, and `Bytes<N>`. Known typed
+cryptographic function calls proceed through the supported direct
+handoff path only when their arity matches the known signature;
 malformed known calls such as `sha_256(a, b)` stay structured but block
 with `unsupported-function-call-arity`; known calls with non-byte
-arguments block with `unsupported-function-call-argument-type`, while
-arbitrary function calls remain blocked with `unsupported-function-call`.
+arguments, or mismatched identity arguments such as
+`identity<Bytes<28>>(x : Bytes<32>)`, block with
+`unsupported-function-call-argument-type`, while arbitrary function
+calls remain blocked with `unsupported-function-call`.
 At source level, COBOL-85-style `FUNCTION SHA-256(...)`, `SHA2-256`,
 `SHA3-256`, `BLAKE2B-256`, `BLAKE2B-224`, `KECCAK-256`, and the
 ed25519/ECDSA/Schnorr verifier families now lower with exact result

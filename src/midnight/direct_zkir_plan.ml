@@ -746,6 +746,29 @@ let compact_type_is_bytes type_name =
   && String.sub type_name 0 prefix_len = prefix
   && type_name.[String.length type_name - 1] = '>'
 
+let direct_identity_type_supported compact_type =
+  String.equal compact_type "Boolean"
+  || String.equal compact_type "Uint<64>"
+  || String.equal compact_type "Field"
+  || compact_type_is_bytes compact_type
+
+let identity_type_argument name =
+  let prefix = "identity<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length name > prefix_len
+    && String.sub name 0 prefix_len = prefix
+    && name.[String.length name - 1] = '>'
+  then
+    match find_matching_angle name (prefix_len - 1) with
+    | Some close_idx when close_idx = String.length name - 1 ->
+        let typ =
+          String.sub name prefix_len (close_idx - prefix_len) |> String.trim
+        in
+        if typ = "" then None else Some typ
+    | _ -> None
+  else None
+
 let argument_type_matches policy actual =
   match policy with
   | Exact_type expected -> String.equal expected actual
@@ -829,16 +852,22 @@ let parse_function_call compact =
   | Some (name, args) when not (String.contains name '.') -> Some (name, args)
   | _ -> None
 
-let function_call_signature = function
-  | "sha256" | "sha_256" | "sha2_256" | "sha3_256" | "blake2b_256"
-  | "keccak_256" ->
-      Some ("Bytes<32>", [ Bytes_type ])
-  | "blake2b_224" -> Some ("Bytes<28>", [ Bytes_type ])
-  | "verify_ed25519" | "verify_ed25519_signature"
-  | "verify_ecdsa_secp256k1" | "verify_ecdsa_secp256k1_signature"
-  | "verify_schnorr_secp256k1" | "verify_schnorr_secp256k1_signature" ->
-      Some ("Boolean", [ Bytes_type; Bytes_type; Bytes_type ])
-  | _ -> None
+let function_call_signature name =
+  match identity_type_argument name with
+  | Some typ when direct_identity_type_supported typ ->
+      Some (typ, [ Exact_type typ ])
+  | Some _ -> None
+  | None -> (
+      match name with
+      | "sha256" | "sha_256" | "sha2_256" | "sha3_256" | "blake2b_256"
+      | "keccak_256" ->
+          Some ("Bytes<32>", [ Bytes_type ])
+      | "blake2b_224" -> Some ("Bytes<28>", [ Bytes_type ])
+      | "verify_ed25519" | "verify_ed25519_signature"
+      | "verify_ecdsa_secp256k1" | "verify_ecdsa_secp256k1_signature"
+      | "verify_schnorr_secp256k1" | "verify_schnorr_secp256k1_signature" ->
+          Some ("Boolean", [ Bytes_type; Bytes_type; Bytes_type ])
+      | _ -> None)
 
 let function_call_result_type name =
   function_call_signature name |> Option.map fst
