@@ -921,6 +921,25 @@ let condition_with_computed_expr result expr condition =
       Some { condition with node = CondCompare (left, op, expr) }
   | _ -> None
 
+let context_with_proven_output_script_hash ctx ~index ~script_hash =
+  if
+    List.exists
+      (fun fact ->
+         fact.proven_output_index = index
+         && same_ident fact.proven_output_script_hash script_hash)
+      ctx.proven_output_script_hashes
+  then ctx
+  else
+    {
+      ctx with
+      proven_output_script_hashes =
+        {
+          proven_output_index = index;
+          proven_output_script_hash = script_hash;
+        }
+        :: ctx.proven_output_script_hashes;
+    }
+
 let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
   match producer_stmt.node, if_stmt.node with
   | CallStmt call,
@@ -929,7 +948,11 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
        | Some result, RejectStmt reason
             when not (stmts_mention result rest_after) ->
            let mk_guard check_term =
-             let rest_term = rest_thunk () in
+             let rest_term = rest_thunk ctx in
+             Some (TIf (check_term, rest_term, TError (reject_message reason)))
+           in
+           let mk_guard_with_ctx check_term next_ctx =
+             let rest_term = rest_thunk next_ctx in
              Some (TIf (check_term, rest_term, TError (reject_message reason)))
            in
            let bounded_exact txinfo_idx expected build =
@@ -1019,7 +1042,18 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                               .bounded_outputs_at_script_count_equals_lookup
                               ctx ~hash_data_term ~expected limit)
                         in
-                        mk_guard check)
+                        let next_ctx =
+                          match hash_op with
+                          | OpIdentifier script_hash
+                              when expected = 1
+                                   && limit = 1
+                                   && List.exists (same_ident script_hash)
+                                        ctx.select_script_names ->
+                              context_with_proven_output_script_hash ctx
+                                ~index:0 ~script_hash
+                          | _ -> ctx
+                        in
+                        mk_guard_with_ctx check next_ctx)
                      |> Option.join
                  | None -> None)
             | Some "count-tx-outputs-at-address-with-lovelace-at-least",
@@ -1100,7 +1134,7 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                Utils.with_stmt_loc producer_stmt.loc (fun () ->
                  integer_equals_literal_term asset_term expected)
              in
-             let rest_term = rest_thunk () in
+             let rest_term = rest_thunk ctx in
              Some (TIf (check, rest_term, TError (reject_message reason)))
            in
            let guard_asset_value asset_term =
@@ -1138,7 +1172,7 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                   Utils.with_stmt_loc producer_stmt.loc (fun () ->
                     Transform_expr.transform_condition ctx fused_condition)
                 in
-                let rest_term = rest_thunk () in
+                let rest_term = rest_thunk ctx in
                 Some (TIf (check, rest_term, TError (reject_message reason)))
             | None -> None)
        | _ -> None)
@@ -3114,7 +3148,7 @@ and transform_stmts ctx stmts =
           | None -> (
           match
             try_reject_guard_fusion ctx s next rest_after
-              (fun () -> go ctx rest_after)
+              (fun next_ctx -> go next_ctx rest_after)
           with
           | Some term -> term
           | None -> (

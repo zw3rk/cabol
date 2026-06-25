@@ -446,6 +446,14 @@ let lift_identifier_to_data ctx id result_var body =
     let op = if bs then PBData else PIData in
     bind_primop op [raw] result_var body
 
+let output_script_hash_already_proven ctx n id =
+  List.exists
+    (fun fact ->
+       fact.proven_output_index = n
+       && String.uppercase_ascii fact.proven_output_script_hash =
+          String.uppercase_ascii id)
+    ctx.proven_output_script_hashes
+
 let transform_assert ctx atype =
   let failure reason default =
     TError (match reason with Some msg -> msg | None -> default)
@@ -843,6 +851,9 @@ let transform_assert ctx atype =
          For "is this output at our script address?" we check
          payment_credential is Constr 1 AND its hash equals the
          SELECT-SCRIPT-HASH-bound Data ByteString. *)
+      if output_script_hash_already_proven ctx n id then
+        mk_value VUnit
+      else
       let hash_data_term =
         Transform_expr.lift_operand_to_data ctx (OpIdentifier id)
       in

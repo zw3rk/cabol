@@ -220,8 +220,14 @@ compares ledger-origin credentials directly with `equalsData` instead
 of destructuring each credential. A follow-up reuses that same selected
 `ScriptCredential` cache for repeated indexed
 `ASSERT OUTPUT ... AT SCRIPT-HASH ...` checks, so the assertion compares
-the whole payment credential instead of re-destructuring it. The current
-profile is 38,078 UPLC bytes, 480 UPLC lines, and 68 manifest-counted
+the whole payment credential instead of re-destructuring it. A further
+follow-up threads the bounded exact-one output guard fact through the
+straight-line CPS context: with `OUTPUTS OCCURS 1`,
+`count-tx-outputs-at-script == 1` over an immutable selected script hash
+proves the later
+`ASSERT OUTPUT 0 AT SCRIPT-HASH ...` check, while continuing
+datum/value clauses still run normally. The current profile is 36,910
+UPLC bytes, 466 manifest-counted UPLC lines, and 66 manifest-counted
 builtins.
 Runtime
 script-hash native-asset sums can use declared input/output `Value` map
@@ -242,8 +248,10 @@ after the Nix-built Blaster dependency closure was realized locally, a
 `CabolBlaster.Prepared` after 300 seconds. A 2026-06-25 focused
 Nix rerun against the then-current 41,853-byte / 525-line /
 77-builtin profile still timed out in `CabolBlaster.Prepared` after
-300 seconds. A focused rerun against the current 38,078-byte /
+300 seconds. A focused rerun against the then-current 38,078-byte /
 480-line / 68-builtin profile still timed out in
+`CabolBlaster.Prepared` after 300 seconds. A focused rerun against the
+current 36,910-byte / 466-line / 66-builtin profile still timed out in
 `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
 established for CTF-06.
 Discarded single-destination `COMPUTE` temporaries now fuse into

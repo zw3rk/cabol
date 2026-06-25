@@ -4404,6 +4404,253 @@ END CONTRACT test-output-script-assert-selected-credential.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_exact_output_count_guard_proves_following_script_assert_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-output-count-proves-script-assert.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad continuation"
+        END-IF.
+        ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+        ACCEPT.
+
+END CONTRACT test-output-count-proves-script-assert.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_output_count_proves_script_assert.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"exact count guard should reuse one selected credential"
+        1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"exact count guard should not build a local output-count credential"
+        0
+        (count_letcont_param_prefix "cto_exact_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"proven output script assertion should skip local credential destructuring"
+        0
+        (count_letcont_param_prefix "ash_pc_pair" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"proven output script assertion should skip cached credential equality"
+        0
+        (count_letcont_param_prefix "ash_cred_eq" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_count_guard_does_not_prove_multislot_script_assert_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-output-count-multislot-keeps-script-assert.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad continuation"
+        END-IF.
+        ASSERT OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT.
+        ACCEPT.
+
+END CONTRACT test-output-count-multislot-keeps-script-assert.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_output_count_multislot_keeps_script_assert.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"multi-slot count guard should still build one selected credential"
+        1
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"multi-slot count guard should not prove output 0's script hash"
+        1
+        (count_letcont_param_prefix "ash_cred_eq" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_output_count_guard_does_not_prove_mutable_hash_assert_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-output-count-mutable-hash-keeps-script-assert.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-SCRIPT-HASH PIC X(56) USAGE SCRIPT-HASH.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING EXPECTED-SCRIPT-HASH
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad continuation"
+        END-IF.
+        ASSERT OUTPUT 0 AT SCRIPT-HASH EXPECTED-SCRIPT-HASH.
+        ACCEPT.
+
+END CONTRACT test-output-count-mutable-hash-keeps-script-assert.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_output_count_mutable_hash_keeps_script_assert.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"non-selected script hash should not build a selected credential"
+        0
+        (count_letcont_param_prefix "selected_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"non-selected count guard should keep its local credential"
+        1
+        (count_letcont_param_prefix "cto_exact_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"non-selected count guard should not prove the later assertion"
+        1
+        (count_letcont_param_prefix "ash_pc_pair" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_exact_output_count_guard_keeps_continuing_datum_assertion_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-output-count-proves-continuing-script-only.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abababababababababababababababababababababababababababab".
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-COUNT PIC S9(18) USAGE COMP-5 VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 OWNER-PKH PIC X(28) USAGE PKH.
+   05 AMOUNT PIC S9(18) USAGE COMP-5.
+01 SPEND-REDEEMER.
+   05 NEW-AMOUNT PIC S9(18) USAGE COMP-5.
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "count-tx-outputs-at-script"
+             USING POOL-SCRIPT
+             RETURNING WS-COUNT.
+        IF WS-COUNT IS NOT EQUAL TO 1
+           REJECT BECAUSE "bad continuation"
+        END-IF.
+        ASSERT CONTINUING OUTPUT 0 AT SCRIPT-HASH POOL-SCRIPT
+           HAS-DATUM FROM SPEND-DATUM
+              REPLACING AMOUNT BY NEW-AMOUNT
+           BECAUSE "bad continuation datum".
+        ACCEPT.
+
+END CONTRACT test-output-count-proves-continuing-script-only.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_output_count_proves_continuing_script_only.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"proven continuing output should skip script credential equality"
+        0
+        (count_letcont_param_prefix "ash_cred_eq" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"continuing output should still build and compare the expected datum"
+        1
+        (count_let_binding_prefix "adatum_tag" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_indexed_asset_value_caches_are_per_index_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -6381,6 +6628,14 @@ let suite =
       test_indexed_output_value_then_assert_caches_txout_fields_cps;
     "test_repeated_output_script_assert_reuses_selected_credential_cps" >::
       test_repeated_output_script_assert_reuses_selected_credential_cps;
+    "test_exact_output_count_guard_proves_following_script_assert_cps" >::
+      test_exact_output_count_guard_proves_following_script_assert_cps;
+    "test_output_count_guard_does_not_prove_multislot_script_assert_cps" >::
+      test_output_count_guard_does_not_prove_multislot_script_assert_cps;
+    "test_output_count_guard_does_not_prove_mutable_hash_assert_cps" >::
+      test_output_count_guard_does_not_prove_mutable_hash_assert_cps;
+    "test_exact_output_count_guard_keeps_continuing_datum_assertion_cps" >::
+      test_exact_output_count_guard_keeps_continuing_datum_assertion_cps;
     "test_indexed_asset_value_caches_are_per_index_cps" >::
       test_indexed_asset_value_caches_are_per_index_cps;
     "test_indexed_input_output_lovelace_values_use_direct_lovelace_cps" >::

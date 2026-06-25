@@ -39,6 +39,11 @@ type linkage_record_fields_cache = {
   linkage_record_fields_var : var;
 }
 
+type proven_output_script_hash = {
+  proven_output_index : int;
+  proven_output_script_hash : identifier;
+}
+
 (** Transformation context passed through all CPS transforms *)
 type context = {
   vars : (identifier * var) list;
@@ -118,6 +123,11 @@ type context = {
       the same reachable sequence. These are first-use caches: they share
       sibling field access without moving the partial [UnConstrData] decode
       before the first source statement that reads that record. *)
+  proven_output_script_hashes : proven_output_script_hash list;
+  (** Flow facts established by earlier bounded exact-count guards.
+      [count-tx-outputs-at-script X == 1] with [OUTPUTS OCCURS 1] proves
+      that output index 0 is at immutable selected script hash [X] for
+      subsequent statements in the same reachable sequence. *)
   current_loop_exit_flag : var option;
   (** When transforming the body of a PERFORM whose static body
       contains EXIT PERFORM, set to [Some flag_var] — the CPS var
@@ -154,6 +164,7 @@ let empty_context =
     script_credential_caches = [];
     ada_data_cache_var = None;
     linkage_record_fields_caches = [];
+    proven_output_script_hashes = [];
     current_loop_exit_flag = None;
   }
 
