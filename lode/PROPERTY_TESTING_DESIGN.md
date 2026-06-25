@@ -1286,6 +1286,10 @@ For generated properties:
 - `PIC X(N)` may accept shorter values only where the lowered ABI or an
   explicit source operation defines that behavior, but it never silently
   truncates longer values;
+- "max-width" is therefore an adapter acceptance policy, not a
+  classic-COBOL movement rule. A generated 100-byte value for
+  `PIC X(64)` remains a 100-byte adapter input and must not be reduced to
+  64 bytes before validation;
 - `Uint<N>` boundary values are generated as non-negative integers;
   negative integers are invalid-profile local input errors;
 - `Field` boundary values, including lowered `ZK-FIELD-ELEMENT` and

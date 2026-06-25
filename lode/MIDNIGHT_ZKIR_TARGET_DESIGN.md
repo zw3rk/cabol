@@ -47,7 +47,7 @@ domain:
 
 | Source spelling | Canonical PIC / USAGE | Domain |
 | --- | --- | --- |
-| `PIC X(N)` | `PIC X(N)` | ordinary fixed byte/text field |
+| `PIC X(N)` | `PIC X(N)` | ordinary fixed byte/text field with checked maximum width at external boundaries |
 | `PIC X(N) USAGE IS OCTET-VECTOR` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector |
 | `OCTET-VECTOR LENGTH N` | `PIC X(N) USAGE IS OCTET-VECTOR` | exact byte vector |
 | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | `PIC 9(78) USAGE IS COMPUTATIONAL-X` | scalar field element |
@@ -59,6 +59,12 @@ not part of v1. It hides a bytes-to-field conversion inside a declaration
 and erases whether the value should be checked as exact byte transport or
 as a scalar field element. The misspelling `OCTET-ECTOR` may receive a
 spelling suggestion, but it is not a compatibility spelling.
+
+The word "maximum" in the ordinary `PIC X(N)` row does not preserve
+classic COBOL truncation. It only means shorter externally supplied byte
+values may be accepted when the ABI marks the field as max-width. Values
+longer than `N` bytes still fail before proof construction; exact
+`OCTET-VECTOR` values must be exactly `N` bytes.
 
 Canonical bulletin-board procedure fragments therefore look like this:
 
