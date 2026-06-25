@@ -3707,6 +3707,18 @@ let wrap_reference_input_lookups ctx ~txinfo_var bindings body =
 let wrap_txinfo_field_caches ctx ~txinfo_var body =
   List.fold_right
     (fun (cache : txinfo_field_cache) acc ->
+       let acc =
+         match
+           List.find_opt
+             (fun list_cache ->
+                list_cache.txinfo_list_field_index = cache.txinfo_field_index)
+             ctx.txinfo_list_caches
+         with
+         | None -> acc
+         | Some list_cache ->
+             bind_primop PUnListData [TVar cache.txinfo_field_data_var]
+               list_cache.txinfo_list_var acc
+       in
        Transform_v3_helpers.extract_txinfo_field txinfo_var
          cache.txinfo_field_index
          cache.txinfo_field_data_var
@@ -3946,6 +3958,10 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
     Transform_v3_helpers.txinfo_field_caches_for_linkage_records
       ctx.linkage_records
   in
+  let txinfo_list_caches =
+    Transform_v3_helpers.txinfo_list_caches_for_field_caches
+      txinfo_field_caches
+  in
   let ctx =
     {
       ctx with
@@ -3953,6 +3969,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       select_utxo_names;
       select_script_names;
       txinfo_field_caches;
+      txinfo_list_caches;
     }
   in
 

@@ -2884,12 +2884,14 @@ dependencies.
   partial decode ahead of the first redeemer-field guard. Another
   2026-06-25 refinement lets those record/leaf caches wrap immediate
   fused bounded value-sum guards and builds leaf caches from an in-scope
-  record field-list cache when available.
+  record field-list cache when available. Another 2026-06-25 follow-up
+  decodes cached bounded `txInfo.outputs` once in the V3 preamble and
+  reuses that list across output scans and indexed `outputs[n]` access.
   Regenerating
   `ctf-06-tipjar-v2` at
   `-O 3` now records `proofPreparation:
   phase=nonrecursive, recursiveUplc=False, recursiveListWalker=False`
-  with 41,553 UPLC text bytes, 520 manifest lines, and 75
+  with 41,261 UPLC text bytes, 518 manifest lines, and 74
   manifest-counted builtins. Verified 2026-06-20:
   direct Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -2933,17 +2935,18 @@ dependencies.
   `sum-output-value-at-address` reject guards and compares the bounded
   sum directly when the `RETURNING` variable is discarded, preserving the
   old materialized result path when later code reuses it or bounds are
-  absent. A 2026-06-25 follow-up caches bounded `txInfo.outputs` in
-  the V3 preamble but deliberately leaves the two-slot `txInfo.inputs`
-  scans local, because caching that input shape worsened the CTF-07
-  byte profile. Another 2026-06-25 follow-up lets linkage record-field
+  absent. A 2026-06-25 follow-up decodes cached bounded
+  `txInfo.outputs` once in the V3 preamble for output scans but
+  deliberately leaves the two-slot `txInfo.inputs` scans local, because
+  caching that input shape worsened the CTF-07 byte profile. Another
+  2026-06-25 follow-up lets linkage record-field
   and leaf-key caches wrap immediate fused bounded value-sum guards, so
   the validation policy/name fields decode once at first use and the
   later attacker-output and signature checks reuse the cached redeemer
   field list. Regenerating `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 48,493 UPLC text bytes, 607 manifest
-  lines, and 84 manifest-counted builtins after the UPLC optimizer
+  recursiveListWalker=False` with 47,952 UPLC text bytes, 602 manifest
+  lines, and 83 manifest-counted builtins after the UPLC optimizer
   stopped duplicating multi-use partial decoder bindings. The focused
   Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
@@ -3076,12 +3079,12 @@ dependencies.
   `MINT CONTAINING ASSET ... ... TOTAL-QUANTITY ...` use the same
   finite mint-map scan when those bounds are declared. The CTF-09
   fixture now declares two outputs, one mint policy/token slot, and one
-  output policy/token slot. A 2026-06-25 follow-up caches bounded
-  `txInfo.outputs` in the V3 preamble for the script-output and
-  attacker-output checks. Regenerating `ctf-09-multisig-treasury-v3`
+  output policy/token slot. A 2026-06-25 follow-up decodes cached
+  bounded `txInfo.outputs` once in the V3 preamble for the script-output
+  and attacker-output checks. Regenerating `ctf-09-multisig-treasury-v3`
   at `-O 3` records `proofPreparation: phase=nonrecursive,
-  recursiveUplc=False, recursiveListWalker=False` with 44,765 UPLC text
-  bytes, 553 manifest lines, and 69 manifest-counted builtins after the
+  recursiveUplc=False, recursiveListWalker=False` with 44,022 UPLC text
+  bytes, 546 manifest lines, and 67 manifest-counted builtins after the
   exact-one two-output script-count guard path, immediate bounded
   minted-token / output asset-sum reject guard paths, fused-guard
   linkage cache reuse, and after the UPLC optimizer stopped duplicating

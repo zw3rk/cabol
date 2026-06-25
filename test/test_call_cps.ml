@@ -1594,7 +1594,12 @@ END CONTRACT test-bounded-output-field-cache.
         (count_letcont_param_prefix "v3_txinfo_field_2_data" cps.body);
       assert_bool
         "bounded output helpers should reuse cached txInfo.outputs"
-        (count_var_ref "v3_txinfo_field_2_data" cps.body >= 2);
+        (count_var_ref "v3_txinfo_field_2_list" cps.body >= 2);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output helpers should decode txInfo.outputs once"
+        1
+        (count_letcont_param_prefix "v3_txinfo_field_2_list" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"output-only cache should not bind txInfo.inputs"
@@ -2305,6 +2310,11 @@ END CONTRACT test-bounded-script-asset-sums.
       assert_bool
         "bounded script asset sums should add matching quantities"
         (contains_primop Cps_ast.PAdd cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded outputs should decode the cached txInfo output list once"
+        1
+        (count_letcont_param_prefix "v3_txinfo_field_2_list" cps.body);
       assert_equal
         ~printer:string_of_int
         ~msg:"one bounded input asset slot should not tail after its final add"

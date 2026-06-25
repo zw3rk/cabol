@@ -12,6 +12,11 @@ type txinfo_field_cache = {
   txinfo_field_data_var : var;
 }
 
+type txinfo_list_cache = {
+  txinfo_list_field_index : int;
+  txinfo_list_var : var;
+}
+
 type indexed_value_pair_cache = {
   value_pair_txinfo_field_index : int;
   value_pair_position : int;
@@ -81,6 +86,10 @@ type context = {
   (** TxInfo fields declared bounded in LINKAGE metadata and bound once
       by the V3 preamble. Helper lowerings can reuse these bindings
       instead of repeatedly decoding the same ScriptContext field. *)
+  txinfo_list_caches : txinfo_list_cache list;
+  (** List-valued TxInfo fields whose cached Data value is also decoded
+      once by the V3 preamble. Bounded scan helpers reuse these lists
+      instead of repeatedly applying [UnListData] to the cached field. *)
   indexed_value_pair_caches : indexed_value_pair_cache list;
   (** Indexed [TxOut.value] pair lists that have already been decoded
       at a previous statement in the same reachable sequence. These are
@@ -126,6 +135,7 @@ let empty_context =
     paragraph_bodies = [];
     map_fields = [];
     txinfo_field_caches = [];
+    txinfo_list_caches = [];
     indexed_value_pair_caches = [];
     indexed_txout_fields_caches = [];
     linkage_record_fields_caches = [];

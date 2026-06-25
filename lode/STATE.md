@@ -136,7 +136,7 @@ unbounded.
 
 2026-06-20 — CTF-06 tipjar-v2 token-bloat transcription now generates a
 nonrecursive Blaster project profile for the bounded exploit shape:
-41,553 UPLC bytes, 520 UPLC lines, and 75 manifest-counted builtins
+41,261 UPLC bytes, 518 UPLC lines, and 74 manifest-counted builtins
 after switching its single script-input/script-output value reads to
 indexed `value-of-input-asset` / `value-of-output-asset` calls,
 routing literal `"" ""` indexed ADA reads through the direct lovelace
@@ -164,7 +164,10 @@ for `REQUIRED-LOVELACE`, `JUNK-*`, and `UPDATED-MESSAGES` field reads
 without hoisting that partial decode ahead of the first redeemer-field
 guard. Another 2026-06-25 refinement lets those record/leaf caches wrap
 immediate fused bounded value-sum guards and builds leaf caches from an
-in-scope record field-list cache when available.
+in-scope record field-list cache when available. Another 2026-06-25
+follow-up decodes cached bounded `txInfo.outputs` once in the V3
+preamble and reuses that list across output scans and indexed
+`outputs[n]` access.
 Runtime
 script-hash native-asset sums can use declared input/output `Value` map
 bounds, Blaster script-hash native-asset total predicates lower to
@@ -209,11 +212,12 @@ attacker-output and signature checks reuse the cached redeemer field
 list.
 It records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 48,493 UPLC bytes, 607 UPLC lines, and
-84 manifest-counted builtins after the V3 preamble caches bounded
-`txInfo.outputs` while deliberately leaving two-slot `txInfo.inputs`
-scans local, and after the UPLC optimizer stopped duplicating multi-use
-partial decoder bindings. The focused Nix CTF obligations gate
+recursiveListWalker=False` with 47,952 UPLC bytes, 602 UPLC lines, and
+83 manifest-counted builtins after the V3 preamble decodes cached
+bounded `txInfo.outputs` once for output scans while deliberately
+leaving two-slot `txInfo.inputs` scans local, and after the UPLC
+optimizer stopped duplicating multi-use partial decoder bindings. The
+focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
 Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
 `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
@@ -233,12 +237,12 @@ minted-token and output asset-sum reject guards. Its exact
 two-output `COUNT 1` script-output guard uses the finite exact-one
 boolean path instead of materializing an integer count, and records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 44,765 UPLC bytes, 553 UPLC lines, and
-69 manifest-counted builtins after the V3 preamble caches bounded
-`txInfo.outputs` for the script-output and attacker-output checks, and
-after fused bounded value-sum guards can reuse cached linkage keys and
-record field lists plus the UPLC optimizer stopped duplicating multi-use
-partial decoder bindings. The
+recursiveListWalker=False` with 44,022 UPLC bytes, 546 UPLC lines, and
+67 manifest-counted builtins after the V3 preamble decodes cached
+bounded `txInfo.outputs` once for the script-output and attacker-output
+checks, and after fused bounded value-sum guards can reuse cached
+linkage keys and record field lists plus the UPLC optimizer stopped
+duplicating multi-use partial decoder bindings. The
 focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
 Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
