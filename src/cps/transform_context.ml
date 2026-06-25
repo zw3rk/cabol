@@ -109,6 +109,10 @@ type context = {
   (** [ScriptCredential] Data values constructed once for selected
       script-hash constants. Bounded script-hash scans reuse these instead
       of rebuilding [Constr 1 [hash]] at every helper call. *)
+  ada_data_cache_var : var option;
+  (** Shared [B ""] Data value for repeated lovelace lookups. This avoids
+      rebuilding the ADA policy/token empty bytestring key across multiple
+      direct lovelace scans. *)
   linkage_record_fields_caches : linkage_record_fields_cache list;
   (** LINKAGE record Constr field lists decoded at a previous statement in
       the same reachable sequence. These are first-use caches: they share
@@ -148,6 +152,7 @@ let empty_context =
     indexed_value_pair_caches = [];
     indexed_txout_fields_caches = [];
     script_credential_caches = [];
+    ada_data_cache_var = None;
     linkage_record_fields_caches = [];
     current_loop_exit_flag = None;
   }

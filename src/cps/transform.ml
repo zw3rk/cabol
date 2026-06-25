@@ -4492,6 +4492,271 @@ let selected_script_credential_use_counts ctx selected_names procedure =
       count_stmts (List.concat paragraph.node.sentences) counts)
     initial_counts procedure.node.paragraphs
 
+let function_lovelace_lookup_count ctx name args =
+  match String.uppercase_ascii name, args with
+  | ("VALUE-OF-INPUT-ASSET" | "VALUE_OF_INPUT_ASSET"),
+    [OpInteger _; policy_op; name_op]
+  | ("VALUE-OF-OUTPUT-ASSET" | "VALUE_OF_OUTPUT_ASSET"),
+    [OpInteger _; policy_op; name_op]
+  | ("SUM-OUTPUT-VALUE-AT-ADDRESS" | "SUM_OUTPUT_VALUE_AT_ADDRESS"),
+    [_; policy_op; name_op]
+    when is_empty_literal_operand policy_op
+         && is_empty_literal_operand name_op ->
+      1
+  | ("SUM-INPUT-VALUE-AT-SCRIPT" | "SUM_INPUT_VALUE_AT_SCRIPT"),
+    [_; policy_op; name_op]
+    when is_empty_literal_operand policy_op
+         && is_empty_literal_operand name_op
+         && Option.is_some
+              (Transform_v3_helpers.txinfo_occurs_bound
+                 ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.inputs) ->
+      1
+  | ("SUM-OUTPUT-VALUE-AT-SCRIPT" | "SUM_OUTPUT_VALUE_AT_SCRIPT"),
+    [_; policy_op; name_op]
+    when is_empty_literal_operand policy_op
+         && is_empty_literal_operand name_op
+         && Option.is_some
+              (Transform_v3_helpers.txinfo_occurs_bound
+                 ctx.linkage_records Cabol_common.Plutus_v3.TxInfo.outputs) ->
+      1
+  | ("COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+    | "COUNT_TX_OUTPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST"),
+    [_; _]
+  | ("COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST"
+    | "COUNT_TX_INPUTS_AT_ADDRESS_WITH_LOVELACE_AT_LEAST"),
+    [_; _] ->
+      1
+  | _ -> 0
+
+let rec lovelace_lookup_count_in_operand ctx = function
+  | OpFunctionCall (name, args) ->
+      function_lovelace_lookup_count ctx name args
+      + List.fold_left
+          (fun acc arg -> acc + lovelace_lookup_count_in_operand ctx arg)
+          0 args
+  | OpArrayAccess (_, indices) | OpQualifiedArray (_, _, indices) ->
+      List.fold_left
+        (fun acc index -> acc + lovelace_lookup_count_in_operand ctx index)
+        0 indices
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpLiteral _
+  | OpInteger _ | OpBool _ ->
+      0
+
+let rec lovelace_lookup_count_in_arithmetic ctx expr =
+  match expr.node with
+  | AEOperand operand -> lovelace_lookup_count_in_operand ctx operand
+  | AEBinary (left, _, right) ->
+      lovelace_lookup_count_in_arithmetic ctx left
+      + lovelace_lookup_count_in_arithmetic ctx right
+  | AELengthOf _ -> 0
+
+let rec lovelace_lookup_count_in_condition ctx cond =
+  match cond.node with
+  | CondCompare (left, _, right) ->
+      lovelace_lookup_count_in_arithmetic ctx left
+      + lovelace_lookup_count_in_arithmetic ctx right
+  | CondContainsOp (_, operand) | CondIn (operand, _) ->
+      lovelace_lookup_count_in_operand ctx operand
+  | CondNot inner -> lovelace_lookup_count_in_condition ctx inner
+  | CondAnd (left, right) | CondOr (left, right) ->
+      lovelace_lookup_count_in_condition ctx left
+      + lovelace_lookup_count_in_condition ctx right
+  | CondIdentifier _ | CondQualified _ | CondContains _
+  | CondTrue | CondFalse ->
+      0
+
+let lovelace_lookup_count_in_value_or_condition ctx voc =
+  match voc.node with
+  | ValueCond operand -> lovelace_lookup_count_in_operand ctx operand
+  | Condition cond -> lovelace_lookup_count_in_condition ctx cond
+  | RangeCond (low, high) ->
+      lovelace_lookup_count_in_operand ctx low
+      + lovelace_lookup_count_in_operand ctx high
+
+let lovelace_lookup_count_in_datum_replacement ctx replacement =
+  lovelace_lookup_count_in_operand ctx replacement.replace_value
+
+let lovelace_lookup_count_in_continuing_clause ctx = function
+  | ContinuingCount operand -> lovelace_lookup_count_in_operand ctx operand
+  | ContinuingDatumConstr (_, operands) ->
+      List.fold_left
+        (fun acc operand -> acc + lovelace_lookup_count_in_operand ctx operand)
+        0 operands
+  | ContinuingDatumFrom (_, replacements) ->
+      List.fold_left
+        (fun acc replacement ->
+           acc + lovelace_lookup_count_in_datum_replacement ctx replacement)
+        0 replacements
+  | ContinuingValue (policy_op, name_op, expected_op) ->
+      let direct =
+        if is_empty_literal_operand policy_op
+           && is_empty_literal_operand name_op then
+          1
+        else
+          0
+      in
+      direct
+      + lovelace_lookup_count_in_operand ctx policy_op
+      + lovelace_lookup_count_in_operand ctx name_op
+      + lovelace_lookup_count_in_operand ctx expected_op
+
+let rec lovelace_lookup_count_in_assert ctx = function
+  | AssertWithReason (inner, _) -> lovelace_lookup_count_in_assert ctx inner
+  | AssertOutputDatumConstr (_, _, operands) ->
+      List.fold_left
+        (fun acc operand -> acc + lovelace_lookup_count_in_operand ctx operand)
+        0 operands
+  | AssertOutputDatumFrom (_, _, replacements) ->
+      List.fold_left
+        (fun acc replacement ->
+           acc + lovelace_lookup_count_in_datum_replacement ctx replacement)
+        0 replacements
+  | AssertContinuingOutput (_, _, clauses) ->
+      List.fold_left
+        (fun acc clause ->
+           acc + lovelace_lookup_count_in_continuing_clause ctx clause)
+        0 clauses
+  | AssertOutputHasValue _ | AssertOutputAtScriptHash _
+  | AssertOutputHasDatum _ | AssertOutputMatches _
+  | AssertMintedValue _ | AssertTxInputAtScriptHash _ ->
+      0
+
+let lovelace_lookup_count_in_validate ctx = function
+  | ValidateSignatureThreshold threshold ->
+      lovelace_lookup_count_in_operand ctx threshold.threshold_at_least
+  | ValidateSignature _ | ValidateTimeAfter _
+  | ValidateTimeBefore _ | ValidateRangeEndAfter _ ->
+      0
+
+let rec lovelace_lookup_count_in_stmt ctx stmt =
+  match stmt.node with
+  | CallStmt call ->
+      let call_count =
+        match call.call_target with
+        | CallLiteral name ->
+            function_lovelace_lookup_count ctx name call.using_params
+        | CallIdentifier _ -> 0
+      in
+      call_count
+      + List.fold_left
+          (fun acc operand -> acc + lovelace_lookup_count_in_operand ctx operand)
+          0 call.using_params
+  | MoveStmt (source, dest) | MoveDisclosureStmt (source, dest) ->
+      lovelace_lookup_count_in_operand ctx source.node
+      + lovelace_lookup_count_in_operand ctx dest
+  | MoveCorresponding _ -> 0
+  | AddStmt { source; dest; on_size_error; not_on_size_error; _ }
+  | SubtractStmt { source; dest; on_size_error; not_on_size_error; _ } ->
+      lovelace_lookup_count_in_operand ctx source.node
+      + lovelace_lookup_count_in_operand ctx dest
+      + Option.fold ~none:0 ~some:(lovelace_lookup_count_in_stmts ctx)
+          on_size_error
+      + Option.fold
+          ~none:0 ~some:(lovelace_lookup_count_in_stmts ctx) not_on_size_error
+  | ComputeStmt { expr; on_size_error; not_on_size_error; _ } ->
+      lovelace_lookup_count_in_arithmetic ctx expr
+      + Option.fold ~none:0 ~some:(lovelace_lookup_count_in_stmts ctx)
+          on_size_error
+      + Option.fold
+          ~none:0 ~some:(lovelace_lookup_count_in_stmts ctx) not_on_size_error
+  | IfStmt { condition; then_stmts; else_stmts } ->
+      lovelace_lookup_count_in_condition ctx condition
+      + lovelace_lookup_count_in_stmts ctx then_stmts
+      + Option.fold ~none:0 ~some:(lovelace_lookup_count_in_stmts ctx)
+          else_stmts
+  | EvaluateStmt { when_clauses; when_other; _ } ->
+      List.fold_left
+        (fun acc (voc, stmts) ->
+           acc + lovelace_lookup_count_in_value_or_condition ctx voc
+           + lovelace_lookup_count_in_stmts ctx stmts)
+        0 when_clauses
+      + Option.fold ~none:0 ~some:(lovelace_lookup_count_in_stmts ctx)
+          when_other
+  | EvaluateMatchingStmt { arms; when_other; _ } ->
+      List.fold_left
+        (fun acc arm -> acc + lovelace_lookup_count_in_stmts ctx arm.arm_stmts)
+        0 arms
+      + Option.fold ~none:0 ~some:(lovelace_lookup_count_in_stmts ctx)
+          when_other
+  | PerformStmt perform -> lovelace_lookup_count_in_perform ctx perform
+  | ValidateStmt validate -> lovelace_lookup_count_in_validate ctx validate
+  | AssertStmt atype -> lovelace_lookup_count_in_assert ctx atype
+  | DisplayStmt operand -> lovelace_lookup_count_in_operand ctx operand
+  | StringStmt { sources; _ } ->
+      List.fold_left
+        (fun acc (operand, delimiter) ->
+           let delimiter_count =
+             match delimiter with
+             | Some (DelimitedBy delimiter_operand) ->
+                 lovelace_lookup_count_in_operand ctx delimiter_operand
+             | Some DelimitedSize | None -> 0
+           in
+           acc + lovelace_lookup_count_in_operand ctx operand + delimiter_count)
+        0 sources
+  | UnstringStmt { source; delimiters; _ } ->
+      lovelace_lookup_count_in_operand ctx source
+      + List.fold_left
+          (fun acc delimiter ->
+             acc + lovelace_lookup_count_in_operand ctx delimiter)
+          0 delimiters
+  | InspectReplacingStmt { search; replacement; _ } ->
+      lovelace_lookup_count_in_operand ctx search
+      + lovelace_lookup_count_in_operand ctx replacement
+  | SearchStmt search -> lovelace_lookup_count_in_search ctx search
+  | SetStmt (SetIndex (_, operand)) ->
+      lovelace_lookup_count_in_operand ctx operand
+  | GobackStmt operand ->
+      Option.fold ~none:0 ~some:(lovelace_lookup_count_in_operand ctx) operand
+  | InspectStmt _ | RejectStmt _ | RejectTransactionStmt _
+  | AcceptStmt | SetStmt (SetCondition _)
+  | ExitCircuitStmt | ExitPerformStmt | ContinueStmt ->
+      0
+
+and lovelace_lookup_count_in_perform ctx = function
+  | PerformVarying { from; by; until; body; _ } ->
+      lovelace_lookup_count_in_operand ctx from.node
+      + lovelace_lookup_count_in_operand ctx by.node
+      + lovelace_lookup_count_in_condition ctx until
+      + lovelace_lookup_count_in_stmts ctx body
+  | PerformUntil { until; body } ->
+      lovelace_lookup_count_in_condition ctx until
+      + lovelace_lookup_count_in_stmts ctx body
+  | PerformVaryingMap { body; _ } ->
+      lovelace_lookup_count_in_stmts ctx body
+  | PerformParagraph _ | PerformThru _ -> 0
+
+and lovelace_lookup_count_in_search ctx = function
+  | SearchBasic { at_end; when_clauses; _ } ->
+      lovelace_lookup_count_in_stmts ctx at_end
+      + List.fold_left
+          (fun acc (condition, stmts) ->
+             acc + lovelace_lookup_count_in_condition ctx condition
+             + lovelace_lookup_count_in_stmts ctx stmts)
+          0 when_clauses
+  | SearchAll { at_end; when_clause; _ } ->
+      let condition, stmts = when_clause in
+      lovelace_lookup_count_in_stmts ctx at_end
+      + lovelace_lookup_count_in_condition ctx condition
+      + lovelace_lookup_count_in_stmts ctx stmts
+
+and lovelace_lookup_count_in_stmts ctx stmts =
+  List.fold_left
+    (fun acc stmt -> acc + lovelace_lookup_count_in_stmt ctx stmt)
+    0 stmts
+
+let procedure_lovelace_lookup_count ctx procedure =
+  List.fold_left
+    (fun acc paragraph ->
+       acc + lovelace_lookup_count_in_stmts ctx
+         (List.concat paragraph.node.sentences))
+    0 procedure.node.paragraphs
+
+let wrap_ada_data_cache cache_var body =
+  match cache_var with
+  | Some var ->
+      bind_primop PBData [ mk_value (VByteString Bytes.empty) ] var body
+  | None -> body
+
 let wrap_select_stmts
     (script_credential_caches : script_credential_cache list)
     (select_stmts : Cabol_common.Ast.select_stmt list) body =
@@ -4594,6 +4859,12 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       | _ -> None)
       prog.environment.node.reference_scripts
   in
+  let ada_data_cache_var =
+    if procedure_lovelace_lookup_count ctx prog.procedure >= 2 then
+      Some (fresh_var "ada")
+    else
+      None
+  in
   let txinfo_field_caches =
     Transform_v3_helpers.txinfo_field_caches_for_linkage_records
       ctx.linkage_records
@@ -4611,6 +4882,7 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
       txinfo_field_caches;
       txinfo_list_caches;
       script_credential_caches;
+      ada_data_cache_var;
     }
   in
 
@@ -4702,7 +4974,8 @@ let transform_program (prog : Cabol_common.Ast.program) : Cps_ast.program =
        division is the most precise anchor available; the offending hex
        string is included in the message to disambiguate the clause. *)
     Utils.with_stmt_loc prog.environment.loc (fun () ->
-      wrap_select_stmts ctx.script_credential_caches selects v3_body)
+      wrap_select_stmts ctx.script_credential_caches selects v3_body
+      |> wrap_ada_data_cache ctx.ada_data_cache_var)
   in
   let v3_body =
     List.fold_left

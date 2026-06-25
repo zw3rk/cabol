@@ -2988,6 +2988,21 @@ END CONTRACT test-bounded-script-lovelace-sums.
         ~msg:"bounded output lovelace sum should reuse the cached ScriptCredential"
         0
         (count_letcont_param_prefix "sov_lov_bound_script_cred" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded script lovelace sums should share one ADA Data key"
+        1
+        (count_letcont_param_prefix "ada" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded input script lovelace sum should not rebuild ADA Data"
+        0
+        (count_letcont_param_prefix "siv_lov_bound_ada_data" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output script lovelace sum should not rebuild ADA Data"
+        0
+        (count_letcont_param_prefix "sov_lov_bound_ada_data" cps.body);
       assert_bool
         "bounded script lovelace sums should add matching lovelace"
         (contains_primop Cps_ast.PAdd cps.body);
@@ -3050,7 +3065,12 @@ END CONTRACT test-unbounded-script-lovelace-sums.
       let cps = Transform.transform_program prog in
       assert_bool
         "unbounded script lovelace sums should keep recursive walkers"
-        (count_builtin "fix" cps.body >= 2)
+        (count_builtin "fix" cps.body >= 2);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"unbounded script lovelace sums should not allocate unused ADA Data cache"
+        0
+        (count_letcont_param_prefix "ada" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -4432,7 +4452,71 @@ END CONTRACT test-indexed-lovelace-values.
         (count_letcont_prefix "lov" cps.body > 0);
       assert_bool
         "indexed lovelace lookups should still decode value maps"
-        (contains_primop Cps_ast.PUnMapData cps.body)
+        (contains_primop Cps_ast.PUnMapData cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"repeated indexed lovelace lookups should share one ADA Data key"
+        1
+        (count_letcont_param_prefix "ada" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"cached indexed input lovelace lookups should not rebuild ADA Data"
+        0
+        (count_letcont_param_prefix "via_lov_ada_data" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"cached indexed output lovelace lookups should not rebuild ADA Data"
+        0
+        (count_letcont_param_prefix "voa_lov_ada_data" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_single_indexed_lovelace_value_keeps_local_ada_data_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-single-indexed-lovelace-value.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-LOVELACE PIC S9(18) USAGE LOVELACE VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 FILLER PIC X(1).
+01 SPEND-CONTEXT.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-OUTPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        MOVE FUNCTION VALUE-OF-OUTPUT-ASSET(0, "", "")
+             TO WS-LOVELACE.
+        ACCEPT.
+
+END CONTRACT test-single-indexed-lovelace-value.
+|} in
+  match Parse.parse_string
+          ~filename:"test_single_indexed_lovelace_value.cabol" code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single indexed lovelace lookup should not allocate global ADA Data"
+        0
+        (count_letcont_param_prefix "ada" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"single indexed output lovelace lookup should keep local ADA Data"
+        1
+        (count_letcont_param_prefix "voa_lov_ada_data" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
@@ -5404,6 +5488,16 @@ END CONTRACT test-bounded-output-address-lovelace-sum-call.
         (contains_primop Cps_ast.PAdd cps.body);
       assert_equal
         ~printer:string_of_int
+        ~msg:"repeated output-address lovelace sums should share one ADA Data key"
+        1
+        (count_letcont_param_prefix "ada" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"bounded output-address lovelace sum should not rebuild ADA Data"
+        0
+        (count_letcont_param_prefix "soad_lov_bound_ada_data" cps.body);
+      assert_equal
+        ~printer:string_of_int
         ~msg:"one bounded output-address lovelace slot should not tail after its final add"
         0
         (count_letcont_param_prefix "soad_lov_bound_tail" cps.body)
@@ -6209,6 +6303,8 @@ let suite =
       test_indexed_asset_value_caches_are_per_index_cps;
     "test_indexed_input_output_lovelace_values_use_direct_lovelace_cps" >::
       test_indexed_input_output_lovelace_values_use_direct_lovelace_cps;
+    "test_single_indexed_lovelace_value_keeps_local_ada_data_cps" >::
+      test_single_indexed_lovelace_value_keeps_local_ada_data_cps;
     "test_asset_value_function_reject_guards_fuse_cps" >::
       test_asset_value_function_reject_guards_fuse_cps;
     "test_asset_value_function_reject_guard_keeps_non_exact_guard_cps" >::

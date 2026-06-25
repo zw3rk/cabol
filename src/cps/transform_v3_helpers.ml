@@ -162,6 +162,13 @@ let script_credential_equals cred_var script_cred_var result_var body =
   TLetCont (k, [result_var], body,
     TPrimApp (PEqualsData, [TVar cred_var; TVar script_cred_var], k))
 
+let with_ada_data ctx local_var body =
+  match ctx.ada_data_cache_var with
+  | Some cache_var -> replace_var_ref local_var cache_var body
+  | None ->
+      bind_primop PBData [ mk_value (VByteString Bytes.empty) ] local_var
+        body
+
 let txinfo_field_is_cache_candidate idx count =
   let open Cabol_common.Plutus_v3.TxInfo in
   idx = outputs
@@ -742,15 +749,11 @@ let outputs_value_pair_list ctx n =
   | None -> outputs_value_pair_list_uncached ctx n
 
 let output_lovelace_value_at_index_lookup ctx n =
-  let empty_bs = fresh_var "voa_lov_empty_bs" in
   let ada_data = fresh_var "voa_lov_ada_data" in
-  TLet
-    ( empty_bs,
-      mk_value (VByteString Bytes.empty),
-      bind_primop PBData [ TVar empty_bs ] ada_data
-        (lovelace_of_value_pairs_lookup
-           ~ada_data_term:(TVar ada_data)
-           (outputs_value_pair_list ctx n)) )
+  with_ada_data ctx ada_data
+    (lovelace_of_value_pairs_lookup
+      ~ada_data_term:(TVar ada_data)
+      (outputs_value_pair_list ctx n))
 
 let output_asset_value_at_index_lookup ctx n
     ~policy_data_term ~name_data_term =
@@ -830,15 +833,11 @@ let indexed_txout_fields_uncached ctx txinfo_field_index n =
     TError "unsupported indexed TxOut field cache source"
 
 let input_lovelace_value_at_index_lookup ctx n =
-  let empty_bs = fresh_var "via_lov_empty_bs" in
   let ada_data = fresh_var "via_lov_ada_data" in
-  TLet
-    ( empty_bs,
-      mk_value (VByteString Bytes.empty),
-      bind_primop PBData [ TVar empty_bs ] ada_data
-        (lovelace_of_value_pairs_lookup
-           ~ada_data_term:(TVar ada_data)
-           (inputs_value_pair_list ctx n)) )
+  with_ada_data ctx ada_data
+    (lovelace_of_value_pairs_lookup
+      ~ada_data_term:(TVar ada_data)
+      (inputs_value_pair_list ctx n))
 
 let input_asset_value_at_index_lookup ctx n
     ~policy_data_term ~name_data_term =
@@ -1765,7 +1764,6 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
   let inputs_d = fresh_var "siv_lov_bound_ins_d" in
   let inputs_l = fresh_var "siv_lov_bound_ins_l" in
   let hash_var = fresh_var "siv_lov_bound_hash_b" in
-  let empty_bs = fresh_var "siv_lov_bound_empty_bs" in
   let ada_data = fresh_var "siv_lov_bound_ada_data" in
   let zero_v = fresh_var "siv_lov_bound_zero" in
   let script_cred = fresh_var "siv_lov_bound_script_cred" in
@@ -1842,17 +1840,14 @@ let bounded_sum_input_lovelace_at_script_lookup ctx ~hash_data_term limit =
           TPrimApp (PNullList, [ TVar current_list ], k_empty) )
   in
   with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
-    (TLet
-      ( empty_bs,
-        mk_value (VByteString Bytes.empty),
-        bind_primop PBData [ TVar empty_bs ] ada_data
-          (extract_txinfo_field_cached ctx txinfo_var
-             Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-             (bind_primop PUnListData [ TVar inputs_d ] inputs_l
-                (TLet
-                   ( zero_v,
-                     mk_value (VInt 0),
-                     scan inputs_l limit (TVar zero_v) )))) ))
+    (with_ada_data ctx ada_data
+      (extract_txinfo_field_cached ctx txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+        (bind_primop PUnListData [ TVar inputs_d ] inputs_l
+           (TLet
+              ( zero_v,
+                mk_value (VInt 0),
+                scan inputs_l limit (TVar zero_v) )))))
 
 let bounded_sum_input_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term limit =
@@ -3004,7 +2999,6 @@ let bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
 
   let address_var = fresh_var "coal_bound_addr_expected" in
   let minimum_var = fresh_var "coal_bound_min" in
-  let empty_bs = fresh_var "coal_bound_empty_bs" in
   let ada_data = fresh_var "coal_bound_ada_data" in
 
   let rec scan current_list remaining acc_term =
@@ -3075,13 +3069,12 @@ let bounded_count_outputs_at_address_lovelace_at_least_lookup ctx
   in
   TLet (address_var, address_data_term,
     TLet (minimum_var, minimum_term,
-      TLet (empty_bs, mk_value (VByteString Bytes.empty),
-        bind_primop PBData [TVar empty_bs] ada_data
-          (TLet (one_v, mk_value (VInt 1),
-            with_txinfo_list_field ctx txinfo_var
-              Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-              (TLet (zero_v, mk_value (VInt 0),
-                scan outs_l limit (TVar zero_v))))))))
+      with_ada_data ctx ada_data
+        (TLet (one_v, mk_value (VInt 1),
+          with_txinfo_list_field ctx txinfo_var
+            Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+            (TLet (zero_v, mk_value (VInt 0),
+              scan outs_l limit (TVar zero_v)))))))
 
 let count_outputs_at_address_lovelace_at_least_lookup ctx
     ~address_data_term ~minimum_term =
@@ -3103,7 +3096,6 @@ let count_outputs_at_address_lovelace_at_least_lookup ctx
 
   let address_var = fresh_var "coal_addr_expected" in
   let minimum_var = fresh_var "coal_min" in
-  let empty_bs    = fresh_var "coal_empty_bs" in
   let ada_data    = fresh_var "coal_ada_data" in
 
   let head_out   = fresh_var "coal_head" in
@@ -3171,15 +3163,14 @@ let count_outputs_at_address_lovelace_at_least_lookup ctx
   in
   TLet (address_var, address_data_term,
     TLet (minimum_var, minimum_term,
-      TLet (empty_bs, mk_value (VByteString Bytes.empty),
-        bind_primop PBData [TVar empty_bs] ada_data
-          (TLet (one_v, mk_value (VInt 1),
-            with_txinfo_list_field ctx txinfo_var
-              Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-              (TLet (walker_fn, fix_term,
-                TLet (zero_v, mk_value (VInt 0),
-                  TApp (TVar walker_fn,
-                    [TVar outs_l; TVar zero_v])))))))))
+      with_ada_data ctx ada_data
+        (TLet (one_v, mk_value (VInt 1),
+          with_txinfo_list_field ctx txinfo_var
+            Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+            (TLet (walker_fn, fix_term,
+              TLet (zero_v, mk_value (VInt 0),
+                TApp (TVar walker_fn,
+                  [TVar outs_l; TVar zero_v]))))))))
 
 let bounded_outputs_at_address_lovelace_at_least_exists_lookup ctx
     ~address_data_term ~minimum_term limit =
@@ -3189,7 +3180,6 @@ let bounded_outputs_at_address_lovelace_at_least_exists_lookup ctx
 
   let address_var = fresh_var "coal_exists_addr_expected" in
   let minimum_var = fresh_var "coal_exists_min" in
-  let empty_bs = fresh_var "coal_exists_empty_bs" in
   let ada_data = fresh_var "coal_exists_ada_data" in
 
   let rec scan current_list remaining =
@@ -3250,11 +3240,10 @@ let bounded_outputs_at_address_lovelace_at_least_exists_lookup ctx
   in
   TLet (address_var, address_data_term,
     TLet (minimum_var, minimum_term,
-      TLet (empty_bs, mk_value (VByteString Bytes.empty),
-        bind_primop PBData [TVar empty_bs] ada_data
-          (with_txinfo_list_field ctx txinfo_var
-             Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-             (scan outs_l limit)))))
+      with_ada_data ctx ada_data
+        (with_txinfo_list_field ctx txinfo_var
+           Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+           (scan outs_l limit))))
 
 (** count-tx-inputs-at-address-with-lovelace-at-least: int count of
     resolved spending inputs whose full Address Data equals
@@ -3274,7 +3263,6 @@ let count_inputs_at_address_lovelace_at_least_lookup ctx
 
   let address_var = fresh_var "cial_addr_expected" in
   let minimum_var = fresh_var "cial_min" in
-  let empty_bs    = fresh_var "cial_empty_bs" in
   let ada_data    = fresh_var "cial_ada_data" in
 
   let head_in    = fresh_var "cial_head" in
@@ -3348,16 +3336,15 @@ let count_inputs_at_address_lovelace_at_least_lookup ctx
   in
   TLet (address_var, address_data_term,
     TLet (minimum_var, minimum_term,
-      TLet (empty_bs, mk_value (VByteString Bytes.empty),
-        bind_primop PBData [TVar empty_bs] ada_data
-          (TLet (one_v, mk_value (VInt 1),
-            extract_txinfo_field_cached ctx txinfo_var
-              Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
-              (bind_primop PUnListData [TVar inputs_d] inputs_l
-                (TLet (walker_fn, fix_term,
-                  TLet (zero_v, mk_value (VInt 0),
-                    TApp (TVar walker_fn,
-                      [TVar inputs_l; TVar zero_v]))))))))))
+      with_ada_data ctx ada_data
+        (TLet (one_v, mk_value (VInt 1),
+          extract_txinfo_field_cached ctx txinfo_var
+            Cabol_common.Plutus_v3.TxInfo.inputs inputs_d
+            (bind_primop PUnListData [TVar inputs_d] inputs_l
+              (TLet (walker_fn, fix_term,
+                TLet (zero_v, mk_value (VInt 0),
+                  TApp (TVar walker_fn,
+                    [TVar inputs_l; TVar zero_v])))))))))
 
 (** sum-output-value-at-address: aggregate [(policy, name)] amount across
     every output whose full Address Data equals [address_data_term]. *)
@@ -3572,7 +3559,6 @@ let sum_output_lovelace_at_address_lookup ctx ~address_data_term =
   let zero_v = fresh_var "soad_lov_zero" in
 
   let address_var = fresh_var "soad_lov_addr_expected" in
-  let empty_bs = fresh_var "soad_lov_empty_bs" in
   let ada_data = fresh_var "soad_lov_ada_data" in
 
   let head_out = fresh_var "soad_lov_head" in
@@ -3632,14 +3618,13 @@ let sum_output_lovelace_at_address_lookup ctx ~address_data_term =
             walker_body])])])])
   in
   TLet (address_var, address_data_term,
-    TLet (empty_bs, mk_value (VByteString Bytes.empty),
-      bind_primop PBData [TVar empty_bs] ada_data
-        (with_txinfo_list_field ctx txinfo_var
-          Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-          (TLet (walker_fn, fix_term,
-            TLet (zero_v, mk_value (VInt 0),
-              TApp (TVar walker_fn,
-                [TVar outs_l; TVar zero_v])))))))
+    with_ada_data ctx ada_data
+      (with_txinfo_list_field ctx txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+        (TLet (walker_fn, fix_term,
+          TLet (zero_v, mk_value (VInt 0),
+            TApp (TVar walker_fn,
+              [TVar outs_l; TVar zero_v]))))))
 
 let bounded_sum_output_lovelace_at_address_lookup ctx
     ~address_data_term limit =
@@ -3649,7 +3634,6 @@ let bounded_sum_output_lovelace_at_address_lookup ctx
   let zero_v = fresh_var "soad_lov_bound_zero" in
 
   let address_var = fresh_var "soad_lov_bound_addr_expected" in
-  let empty_bs = fresh_var "soad_lov_bound_empty_bs" in
   let ada_data = fresh_var "soad_lov_bound_ada_data" in
 
   let rec scan current_list remaining acc_term =
@@ -3720,16 +3704,13 @@ let bounded_sum_output_lovelace_at_address_lookup ctx
   TLet
     ( address_var,
       address_data_term,
-      TLet
-        ( empty_bs,
-          mk_value (VByteString Bytes.empty),
-          bind_primop PBData [ TVar empty_bs ] ada_data
-            (with_txinfo_list_field ctx txinfo_var
-               Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-               (TLet
-                   ( zero_v,
-                     mk_value (VInt 0),
-                     scan outs_l limit (TVar zero_v) ))) ))
+      with_ada_data ctx ada_data
+        (with_txinfo_list_field ctx txinfo_var
+           Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+           (TLet
+              ( zero_v,
+                mk_value (VInt 0),
+                scan outs_l limit (TVar zero_v) ))) )
 
 (** sum-input-value-at-address: aggregate [(policy, name)] amount across
     every resolved spending input whose full Address Data equals
@@ -3937,7 +3918,6 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
   let outs_d = fresh_var "sov_lov_bound_outs_d" in
   let outs_l = fresh_var "sov_lov_bound_outs_l" in
   let hash_var = fresh_var "sov_lov_bound_hash_b" in
-  let empty_bs = fresh_var "sov_lov_bound_empty_bs" in
   let ada_data = fresh_var "sov_lov_bound_ada_data" in
   let zero_v = fresh_var "sov_lov_bound_zero" in
   let script_cred = fresh_var "sov_lov_bound_script_cred" in
@@ -4008,16 +3988,13 @@ let bounded_sum_output_lovelace_at_script_lookup ctx ~hash_data_term limit =
           TPrimApp (PNullList, [ TVar current_list ], k_empty) )
   in
   with_script_credential ctx ~hash_data_term ~hash_var ~script_cred
-    (TLet
-      ( empty_bs,
-        mk_value (VByteString Bytes.empty),
-        bind_primop PBData [ TVar empty_bs ] ada_data
-          (with_txinfo_list_field ctx txinfo_var
-             Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
-             (TLet
-                ( zero_v,
-                  mk_value (VInt 0),
-                  scan outs_l limit (TVar zero_v) ))) ))
+    (with_ada_data ctx ada_data
+      (with_txinfo_list_field ctx txinfo_var
+        Cabol_common.Plutus_v3.TxInfo.outputs outs_d outs_l
+        (TLet
+           ( zero_v,
+             mk_value (VInt 0),
+             scan outs_l limit (TVar zero_v) ))))
 
 let bounded_sum_output_value_at_script_lookup ctx
     ~hash_data_term ~policy_data_term ~name_data_term limit =
