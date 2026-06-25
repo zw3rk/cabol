@@ -147,8 +147,10 @@ Nix CTF obligations gate builds `CabolBlaster.Spec` and
 run timed out after 300 seconds against the previous larger profile;
 after the Nix-built Blaster dependency closure was realized locally, a
 2026-06-25 rerun against the earlier 46,031-byte / 578-line /
-104-builtin profile also timed out after 300 seconds. Strict `Valid` is
-not yet established for the current reduced CTF-06 profile.
+104-builtin profile also timed out after 300 seconds. A follow-up
+2026-06-25 rerun against the current 44,273-byte / 557-line /
+97-builtin profile still timed out in `CabolBlaster.Prepared` after
+300 seconds. Strict `Valid` is not yet established for CTF-06.
 Discarded single-destination `COMPUTE` temporaries now fuse into
 immediate reject guards, including the CTF-06 minimum-tip guard. The
 current open item remains Blaster preparation/proof scale, so CTF-06 is

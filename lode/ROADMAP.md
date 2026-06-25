@@ -2881,8 +2881,11 @@ dependencies.
   profile. After the Nix-built Blaster dependency closure was realized
   locally, a 2026-06-25 rerun against the earlier 46,031-byte /
   578-line / 104-builtin profile also timed out after 300 seconds.
-  Strict `Valid` is not yet established for the current reduced CTF-06
-  profile, so its remaining blocker is still Blaster preparation scale,
+  A follow-up 2026-06-25 rerun against the current 44,273-byte /
+  557-line / 97-builtin profile still timed out in
+  `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
+  established for CTF-06, so its remaining blocker is still Blaster
+  preparation scale,
   not missing source syntax, missing value-map lowering, cold
   dependency-cache setup, or a recursive UPLC list walker.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
