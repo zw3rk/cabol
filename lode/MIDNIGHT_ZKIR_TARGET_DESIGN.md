@@ -1916,12 +1916,16 @@ blanket blocker: non-disclosure map inserts and disclosed ledger map
 inserts can pass through the experimental direct handoff to the
 raw-artifact stage, while non-disclosed ledger map writes remain blocked
 by `ledger-state` and non-ledger disclosure shapes remain blocked by
-`disclosure-boundary`. These rows are implementation work items for a
-future raw-ZKIR emitter, not permission to treat invalid disclosure
-circuits as eligible under the current direct-emitter gate. Read-only
-ledger references, simple disclosed ledger assignments, and disclosed
-ledger map inserts can remain eligible when represented as public
-ledger-read inputs or ledger-write outputs.
+`disclosure-boundary`. The host-call operation shape is also no longer
+an emitter blocker: witness callbacks keep typed `host-call` rows with
+empty operation-level unsupported reasons, but circuits that contain
+them still stay ineligible through the separate `witness-callback`
+boundary reason. These rows are implementation work items for a future
+raw-ZKIR emitter, not permission to treat invalid disclosure or private
+witness-boundary circuits as eligible under the current direct-emitter
+gate. Read-only ledger references, simple disclosed ledger assignments,
+and disclosed ledger map inserts can remain eligible when represented as
+public ledger-read inputs or ledger-write outputs.
 Operation rows are also type-gated before direct handoff. Local
 assignments require a known target declaration and exact source/target
 Compact type equality. `IF` operations require a `Boolean` condition.
@@ -2018,11 +2022,16 @@ raw-preview, raw-encoder, raw-text candidate, and raw-artifact handoff.
 Map inserts that write ledger state without disclosure or disclose to
 non-ledger maps still keep the enclosing circuit blocked through
 `emitterReadiness` reasons such as `ledger-state` or
-`disclosure-boundary`; host callbacks remain blocked through
-`witness-callback`. Disclosure assignments keep the assignment opcode and
-remain blocked through their `emitterReadiness` reasons. This
-lets the future raw emitter see the exact operation families without
-changing eligibility.
+`disclosure-boundary`. Host callbacks are emitted as structurally
+supported `draft.host-call` operation rows, preserving callback target,
+argument, and returning-wire metadata for the downstream wire/encoder
+chain. Circuits that contain host callbacks still remain
+direct-ineligible through the separate `witness-callback`
+privacy/boundary gate until direct proof-boundary support for private
+callback inputs is opened. Disclosure assignments keep the assignment
+opcode and remain blocked through their `emitterReadiness` reasons. This
+lets the future raw emitter see the exact operation families while
+keeping eligibility policy explicit.
 
 `contract.direct-zkir-wire-program.json` is the fourth
 direct-ZKIR-owned artifact. It is an internal wire-program view derived

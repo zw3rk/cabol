@@ -2705,8 +2705,7 @@ let rec operation_json ctx = function
               | None -> `Null
               | Some expr -> expression_ref_json ctx expr );
             ( "emitterSupport",
-              operation_emitter_support_json "host-call"
-                [ "witness-callback" ] );
+              operation_emitter_support_json "host-call" [] );
           ])
   | Display { message; _ } ->
       let message_id = expression_id ctx message in

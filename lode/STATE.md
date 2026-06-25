@@ -73,7 +73,10 @@
 > `witnessCallbackReturnWireIds`,
 > `witnessCallbackReturnWires`, and `witnessStorageWires` through that
 > same blocked handoff chain and copy boundary `witnessCallbacks` into
-> final raw-artifact rows without changing eligibility, while comparison
+> final raw-artifact rows without changing eligibility; host-call
+> operation rows are now structurally supported by the experimental
+> direct emitter, so the remaining `witness-callback` blocker is an
+> explicit privacy/boundary eligibility gate, while comparison
 > and manifest summaries now count raw-artifact public input,
 > ledger-read, ledger-write, witness-callback, witness wire, witness
 > storage wire, local proof input/output template, and return-boundary
@@ -1257,11 +1260,15 @@ structured `blockedPlan` instead of only a reason list: the blocked plan
 keeps the same values, expression table, operation table, value-flow
 edges, and `emitterReadiness` summary, but marks the circuit ineligible
 and records stable blocker reasons. Unsupported effect operations are
-represented explicitly as typed `host-call`, `map-insert`, or disclosure
-assignment rows with blocker reasons such as
-`witness-callback`, `ledger-state`, and `disclosure-boundary`, so
-future raw-ZKIR work can target concrete missing boundaries rather than
-opaque skipped names. Non-disclosure `map-insert` rows and disclosed
+represented explicitly as typed `map-insert` or disclosure assignment
+rows with blocker reasons such as `ledger-state` and
+`disclosure-boundary`, so future raw-ZKIR work can target concrete
+missing boundaries rather than opaque skipped names. Witness callbacks
+are also represented explicitly as typed `host-call` rows; the
+operation shape is now structurally supported by the experimental
+direct emitter, while circuits that contain witness callbacks still
+remain direct-ineligible through the separate `witness-callback`
+privacy/boundary gate. Non-disclosure `map-insert` rows and disclosed
 ledger map writes are now supported by the experimental direct handoff
 through the raw-artifact stage; non-disclosed ledger map writes and
 invalid disclosure shapes remain blocked by ledger/disclosure boundary
@@ -1547,9 +1554,10 @@ structured but block with `unsupported-assignment-target`,
 `unsupported-return-value-type`, `unsupported-return-circuit-type`,
 `unsupported-return-unit-circuit-type`,
 `unsupported-map-insert-receiver`, `unsupported-map-insert-key-type`, or
-`unsupported-map-insert-value-type`. Host calls remain blocked through
-`witness-callback`; typed blocked rows are for emitter handoff and
-comparison, not eligibility. This is an
+`unsupported-map-insert-value-type`. Host calls are structurally
+supported operation rows; `witness-callback` remains a circuit
+eligibility blocker until CABOL opens direct proof-boundary support for
+private callback inputs. This is an
 emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
 also writes `contract.direct-zkir-wire-program.json`, an internal
 wire-program artifact derived from draft-ready direct circuits and blocked

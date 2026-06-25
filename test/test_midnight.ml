@@ -660,6 +660,9 @@ let test_midnight_artifacts_are_written _ =
     {|"op": "host-call"|} direct_plan;
   assert_contains "direct plan records blocked witness target"
     {|"compactTarget": "get_local_witness"|} direct_plan;
+  assert_contains "direct plan marks host call as structurally supported"
+    {|"emitterKind": "host-call",
+              "unsupportedReasons": []|} direct_plan;
   assert_contains "direct plan records disclosure assignments"
     {|"disclosure": true|} direct_plan;
   assert_not_contains "direct plan does not block simple disclosure assignments"
@@ -1055,6 +1058,9 @@ let test_midnight_artifacts_are_written _ =
     {|"directRawArtifact": {|} direct_comparison;
   assert_contains "direct comparison records blocked readiness"
     {|"allOperationsSupported": false|} direct_comparison;
+  assert_contains "direct comparison marks host call as structurally supported"
+    {|"emitterKind": "host-call",
+              "unsupportedReasons": []|} direct_comparison;
   assert_contains "direct comparison carries blocked draft instructions"
     {|"opcode": "draft.host-call"|} direct_comparison;
   assert_contains "direct comparison carries blocked wire instructions"
@@ -1512,6 +1518,9 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
     {|"witness-callback"|} direct_plan;
   assert_contains "direct plan records witness host-call argument ids"
     {|"argumentExpressionIds": [ "expr-|} direct_plan;
+  assert_contains "direct plan supports witness host-call operation shape"
+    {|"emitterKind": "host-call",
+              "unsupportedReasons": []|} direct_plan;
   let direct_boundary =
     read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
   in
