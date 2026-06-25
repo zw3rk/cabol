@@ -9,8 +9,9 @@
 > SET-source plus map key/value-source reads from materialized local
 > OCCURS tables, fixed-byte INSPECT TALLYING/REPLACING assignments, and
 > materialized OCCURS INSPECT TALLYING; source-level direct handoff now
-> covers materialized dynamic OCCURS returns, branch conditions, and
-> arithmetic COMPUTE/ADD reads, fixed-byte indexed reads, and public
+> covers materialized dynamic OCCURS returns, branch conditions,
+> arithmetic COMPUTE/ADD reads, and dynamic-index local OCCURS writes,
+> fixed-byte indexed reads, and public
 > `LINKAGE OCCURS` vector length, membership, and indexed reads;
 > target/property/architecture docs now pin canonical hash, disclosure,
 > byte-vector/scalar, size-error spellings, and failure-phase reporting;
@@ -1232,6 +1233,15 @@ ADD-from-table forms: the public index range guard remains a branch plus
 `conditional`, the arithmetic stays a typed `binary-op`, and the
 assignment plus public return value are accepted by the experimental
 direct raw-artifact stage without Compact fallback.
+Source-level dynamic-index writes into materialized local
+`WORKING-STORAGE OCCURS` tables now also reach the experimental direct
+raw-artifact stage for pure circuits. The lowerer materializes one
+per-slot snapshot assignment, the direct plan recognizes those
+compiler-generated `<table>__occurs_<slot>_snapshot_<n>` names as typed
+synthetic `occurs-snapshot` working values, and later dynamic reads of
+the updated table remain structured `conditional` expressions over those
+snapshot bindings instead of falling back to Compact text or blocking as
+unknown assignment targets.
 `persistentHash<T>(value)` expressions are direct-ready only when the
 type-argument count matches the argument count, at least one argument is
 present, every type argument is fixed `Bytes<N>`, and every argument has

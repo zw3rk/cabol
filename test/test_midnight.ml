@@ -5862,6 +5862,102 @@ END CONTRACT SOURCE-DYNAMIC-OCCURS-ADD-HANDOFF.
   assert_contains "source dynamic OCCURS ADD raw artifact keeps return opcode"
     "encode.return" direct_raw_artifact
 
+let test_midnight_source_dynamic_occurs_write_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-DYNAMIC-OCCURS-WRITE-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 NUMS PIC 9 OCCURS 3 TIMES.
+01 RESULT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING INPUT-IDX.
+    MOVE 7 TO NUMS(INPUT-IDX).
+    MOVE NUMS(INPUT-IDX) TO RESULT-VALUE.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT SOURCE-DYNAMIC-OCCURS-WRITE-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_dynamic_occurs_write_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source dynamic OCCURS write circuit type"
+    "export pure circuit run(input_idx: Uint<64>): Uint<64>" compact;
+  assert_contains "source dynamic OCCURS write has range guard"
+    "if ((input_idx < 1 || input_idx > 3)) {" compact;
+  assert_contains "source dynamic OCCURS write snapshots first slot"
+    "const nums__occurs_1_snapshot_1 = (input_idx == 1 ? 7 : 0);"
+    compact;
+  assert_contains "source dynamic OCCURS write snapshots second slot"
+    "const nums__occurs_2_snapshot_2 = (input_idx == 2 ? 7 : 0);"
+    compact;
+  assert_contains "source dynamic OCCURS write snapshots third slot"
+    "const nums__occurs_3_snapshot_3 = (input_idx == 3 ? 7 : 0);"
+    compact;
+  assert_contains "source dynamic OCCURS write reads synthetic snapshots"
+    "const result_value__1: Uint<64> = (input_idx == 1 ? nums__occurs_1_snapshot_1 : (input_idx == 2 ? nums__occurs_2_snapshot_2 : nums__occurs_3_snapshot_3));"
+    compact;
+  assert_not_contains "source dynamic OCCURS write avoids raw array access"
+    "nums[" compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source dynamic OCCURS write records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source dynamic OCCURS write records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source dynamic OCCURS write records snapshot values"
+    {|"syntheticKind": "occurs-snapshot"|} direct_plan;
+  assert_contains "source dynamic OCCURS write records first snapshot target"
+    {|"target": "nums__occurs_1_snapshot_1"|} direct_plan;
+  assert_contains "source dynamic OCCURS write records third snapshot target"
+    {|"target": "nums__occurs_3_snapshot_3"|} direct_plan;
+  assert_contains "source dynamic OCCURS write records conditional expression"
+    {|"kind": "conditional"|} direct_plan;
+  assert_contains "source dynamic OCCURS write records snapshot reference"
+    {|"name": "nums__occurs_1_snapshot_1"|} direct_plan;
+  assert_contains "source dynamic OCCURS write records assignment"
+    {|"op": "assign"|} direct_plan;
+  assert_contains "source dynamic OCCURS write records return"
+    {|"op": "return"|} direct_plan;
+  assert_not_contains "source dynamic OCCURS write has no fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source dynamic OCCURS write has no target blocker"
+    "unsupported-assignment-target" direct_plan;
+  assert_not_contains "source dynamic OCCURS write has no assignment blocker"
+    "unsupported-assignment-type" direct_plan;
+  assert_not_contains "source dynamic OCCURS write has no return blocker"
+    "unsupported-return-value-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source dynamic OCCURS write raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source dynamic OCCURS write raw artifact keeps branch opcode"
+    "encode.branch" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS write raw artifact keeps reject opcode"
+    "encode.reject" direct_raw_artifact;
+  assert_contains
+    "source dynamic OCCURS write raw artifact keeps conditional opcode"
+    "encode.expr.conditional" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS write raw artifact keeps assign opcode"
+    "encode.assign" direct_raw_artifact;
+  assert_contains "source dynamic OCCURS write raw artifact keeps return opcode"
+    "encode.return" direct_raw_artifact
+
 let test_midnight_source_crypto_function_rejects_bad_arity _ =
   let source =
     {|
@@ -22048,6 +22144,8 @@ let suite =
          >:: test_midnight_source_dynamic_occurs_compute_lowers_to_direct_handoff;
          "source dynamic occurs add lowers to direct handoff"
          >:: test_midnight_source_dynamic_occurs_add_lowers_to_direct_handoff;
+         "source dynamic occurs write lowers to direct handoff"
+         >:: test_midnight_source_dynamic_occurs_write_lowers_to_direct_handoff;
          "source crypto function rejects bad arity"
          >:: test_midnight_source_crypto_function_rejects_bad_arity;
          "source crypto function rejects non-bytes argument"

@@ -25,6 +25,31 @@ let find_decl_by_compact (ir : t) name : declaration option =
     (fun (decl : declaration) -> String.equal decl.compact_name name)
     ir.declarations
 
+let string_starts_with text prefix =
+  let text_len = String.length text in
+  let prefix_len = String.length prefix in
+  text_len >= prefix_len && String.sub text 0 prefix_len = prefix
+
+let index_of_char_from text start needle =
+  let rec loop idx =
+    if idx >= String.length text then None
+    else if text.[idx] = needle then Some idx
+    else loop (idx + 1)
+  in
+  loop start
+
+let decimal_int text =
+  let len = String.length text in
+  if len = 0 then None
+  else
+    let rec all_digits idx =
+      if idx >= len then true
+      else
+        let ch = text.[idx] in
+        ch >= '0' && ch <= '9' && all_digits (idx + 1)
+    in
+    if all_digits 0 then int_of_string_opt text else None
+
 let synthetic_occurs_index_entries (ir : t) =
   let seen = Hashtbl.create 16 in
   let add source_name =
@@ -54,14 +79,112 @@ let synthetic_occurs_index_entries (ir : t) =
   in
   declaration_entries @ source_search_entries
 
-let is_synthetic_occurs_index ir name =
-  synthetic_occurs_index_entries ir
-  |> List.exists (fun (_source_name, compact_name) ->
-         String.equal compact_name name)
+type synthetic_value_entry = {
+  synthetic_entry_source_name : string;
+  synthetic_entry_compact_name : string;
+  synthetic_entry_type : string;
+  synthetic_entry_storage : string;
+  synthetic_entry_kind : string;
+}
+
+let synthetic_occurs_index_value_entry (source_name, compact_name) =
+  {
+    synthetic_entry_source_name = source_name;
+    synthetic_entry_compact_name = compact_name;
+    synthetic_entry_type = "Uint<64>";
+    synthetic_entry_storage = "working";
+    synthetic_entry_kind = "occurs-index";
+  }
+
+let occurs_snapshot_entry_for_name (ir : t) name =
+  ir.declarations
+  |> List.find_map (fun (decl : declaration) ->
+         match decl.occurs with
+         | Some (count, _indexed_by)
+           when decl.storage = Working && decl.map_of = None ->
+             let prefix = decl.compact_name ^ "__occurs_" in
+             if not (string_starts_with name prefix) then None
+             else
+               let rest =
+                 String.sub name (String.length prefix)
+                   (String.length name - String.length prefix)
+               in
+               (match index_of_char_from rest 0 '_' with
+               | None -> None
+               | Some slot_end -> (
+                   let slot_text = String.sub rest 0 slot_end in
+                   let marker = "_snapshot_" in
+                   let after_slot =
+                     String.sub rest slot_end
+                       (String.length rest - slot_end)
+                   in
+                   if not (string_starts_with after_slot marker) then None
+                   else
+                     let counter_text =
+                       String.sub after_slot (String.length marker)
+                         (String.length after_slot - String.length marker)
+                     in
+                     match (decimal_int slot_text, decimal_int counter_text) with
+                     | Some slot, Some _counter when slot >= 1 && slot <= count ->
+                         Some
+                           {
+                             synthetic_entry_source_name =
+                               Printf.sprintf "%s(%d)-SNAPSHOT" decl.source_name
+                                 slot;
+                             synthetic_entry_compact_name = name;
+                             synthetic_entry_type = decl.value_type.compact_type;
+                             synthetic_entry_storage = "working";
+                             synthetic_entry_kind = "occurs-snapshot";
+                           }
+                     | _ -> None))
+         | _ -> None)
+
+let expression_identifier_candidates expr =
+  expr.compact :: Compact_gen.identifiers_in_compact expr.compact
+
+let rec snapshot_name_candidates_of_statement = function
+  | Assign { target; source; _ } ->
+      expression_identifier_candidates target
+      @ expression_identifier_candidates source
+  | MapInsert { map_name; key; value; _ } ->
+      map_name
+      :: (expression_identifier_candidates key
+         @ expression_identifier_candidates value)
+  | If { condition; then_body; else_body; _ } ->
+      expression_identifier_candidates condition
+      @ List.concat_map snapshot_name_candidates_of_statement then_body
+      @ List.concat_map snapshot_name_candidates_of_statement else_body
+  | HostCall { args; returning; _ } ->
+      List.concat_map expression_identifier_candidates args
+      @ Option.value
+          (Option.map expression_identifier_candidates returning)
+          ~default:[]
+  | Display { message; _ } -> expression_identifier_candidates message
+  | Return { value; _ } -> expression_identifier_candidates value
+  | Reject _ | ExitCircuit _ -> []
+
+let synthetic_occurs_snapshot_entries_for_circuit ir (circuit : circuit) =
+  let seen = Hashtbl.create 16 in
+  circuit.body
+  |> List.concat_map snapshot_name_candidates_of_statement
+  |> List.filter_map (fun name ->
+         if Hashtbl.mem seen name then None
+         else (
+           Hashtbl.add seen name ();
+           occurs_snapshot_entry_for_name ir name))
+
+let synthetic_value_entry_by_compact ir name =
+  match
+    synthetic_occurs_index_entries ir
+    |> List.find_opt (fun (_source_name, compact_name) ->
+           String.equal compact_name name)
+  with
+  | Some entry -> Some (synthetic_occurs_index_value_entry entry)
+  | None -> occurs_snapshot_entry_for_name ir name
 
 let is_known_value_name ir name =
   Option.is_some (find_decl_by_compact ir name)
-  || is_synthetic_occurs_index ir name
+  || Option.is_some (synthetic_value_entry_by_compact ir name)
 
 let expression_references_names names expr =
   Compact_gen.identifiers_in_compact expr.compact
@@ -1101,115 +1224,125 @@ let rec expression_type ir expr =
   match find_decl_by_compact ir expr.compact with
   | Some decl -> decl.value_type.compact_type
   | None ->
-      let compact = expr.compact in
-      if compact = "true" || compact = "false" then "Boolean"
-      else if compact_type_starts_with compact "persistentHash<" then "Bytes<32>"
-      else
-        match parse_pad_bytes compact with
-        | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
-        | None -> (
-            match parse_map_lookup compact with
-            | Some (receiver, _key) -> map_lookup_result_type ir receiver
+      (match synthetic_value_entry_by_compact ir expr.compact with
+      | Some entry -> entry.synthetic_entry_type
+      | None ->
+          let compact = expr.compact in
+          if compact = "true" || compact = "false" then "Boolean"
+          else if compact_type_starts_with compact "persistentHash<" then
+            "Bytes<32>"
+          else
+            match parse_pad_bytes compact with
+            | Some (width, _payload) -> Printf.sprintf "Bytes<%d>" width
             | None -> (
-                match parse_length_property compact with
-                | Some _receiver -> "Uint<64>"
+                match parse_map_lookup compact with
+                | Some (receiver, _key) -> map_lookup_result_type ir receiver
                 | None -> (
-                    match parse_includes_call compact with
-                    | Some (_receiver, _needle) -> "Boolean"
+                    match parse_length_property compact with
+                    | Some _receiver -> "Uint<64>"
                     | None -> (
-                        match parse_data_constr_call compact with
-                        | Some (_name, result_type, _args) -> result_type
+                        match parse_includes_call compact with
+                        | Some (_receiver, _needle) -> "Boolean"
                         | None -> (
-                            match parse_unary_not compact with
-                            | Some _operand -> "Boolean"
+                            match parse_data_constr_call compact with
+                            | Some (_name, result_type, _args) -> result_type
                             | None -> (
-                                match parse_conditional compact with
-                                | Some (_condition, then_branch, else_branch) ->
-                                    let then_type =
-                                      expression_type ir
-                                        { source = then_branch;
-                                          compact = then_branch }
-                                    in
-                                    let else_type =
-                                      expression_type ir
-                                        { source = else_branch;
-                                          compact = else_branch }
-                                    in
-                                    if String.equal then_type else_type then
-                                      then_type
-                                    else "Field"
+                                match parse_unary_not compact with
+                                | Some _operand -> "Boolean"
                                 | None -> (
-                                    match parse_slice compact with
-                                    | Some (width, _source, _offset) ->
-                                        Printf.sprintf "Bytes<%d>" width
+                                    match parse_conditional compact with
+                                    | Some (_condition, then_branch, else_branch) ->
+                                        let then_type =
+                                          expression_type ir
+                                            { source = then_branch;
+                                              compact = then_branch }
+                                        in
+                                        let else_type =
+                                          expression_type ir
+                                            { source = else_branch;
+                                              compact = else_branch }
+                                        in
+                                        if String.equal then_type else_type then
+                                          then_type
+                                        else "Field"
                                     | None -> (
-                                        match parse_bytes_concat compact with
-                                        | Some components -> (
-                                            components
-                                            |> List.map (fun compact ->
-                                                   expression_type ir
-                                                     { source = compact; compact }
-                                                   |> bytes_width_of_type)
-                                            |> List.fold_left
-                                                 (fun acc width ->
-                                                   match (acc, width) with
-                                                   | Some total, Some width ->
-                                                       Some (total + width)
-                                                   | _ -> None)
-                                                 (Some 0)
-                                            |> function
-                                            | Some width ->
-                                                Printf.sprintf "Bytes<%d>" width
-                                            | None -> "Field")
+                                        match parse_slice compact with
+                                        | Some (width, _source, _offset) ->
+                                            Printf.sprintf "Bytes<%d>" width
                                         | None -> (
-                                            match parse_top_level_binary compact with
-                                            | Some (_left, op, _right)
-                                              when List.mem op
-                                                     [
-                                                       "||";
-                                                       "&&";
-                                                       "==";
-                                                       "!=";
-                                                       ">=";
-                                                       "<=";
-                                                       "<";
-                                                       ">";
-                                                     ] ->
-                                                "Boolean"
-                                            | Some _ -> "Uint<64>"
+                                            match parse_bytes_concat compact with
+                                            | Some components -> (
+                                                components
+                                                |> List.map (fun compact ->
+                                                       expression_type ir
+                                                         { source = compact;
+                                                           compact }
+                                                       |> bytes_width_of_type)
+                                                |> List.fold_left
+                                                     (fun acc width ->
+                                                       match (acc, width) with
+                                                       | Some total, Some width ->
+                                                           Some (total + width)
+                                                       | _ -> None)
+                                                     (Some 0)
+                                                |> function
+                                                | Some width ->
+                                                    Printf.sprintf "Bytes<%d>" width
+                                                | None -> "Field")
                                             | None -> (
-                                                match parse_index_access compact with
-                                                | Some (receiver, _index) ->
-                                                    index_access_result_type ir
-                                                      receiver
+                                                match
+                                                  parse_top_level_binary compact
+                                                with
+                                                | Some (_left, op, _right)
+                                                  when List.mem op
+                                                         [
+                                                           "||";
+                                                           "&&";
+                                                           "==";
+                                                           "!=";
+                                                           ">=";
+                                                           "<=";
+                                                           "<";
+                                                           ">";
+                                                         ] ->
+                                                    "Boolean"
+                                                | Some _ -> "Uint<64>"
                                                 | None -> (
                                                     match
-                                                      parse_function_call compact
+                                                      parse_index_access compact
                                                     with
-                                                    | Some (name, _args) ->
-                                                        Option.value
-                                                          (function_call_result_type
-                                                             name)
-                                                          ~default:"Field"
+                                                    | Some (receiver, _index) ->
+                                                        index_access_result_type ir
+                                                          receiver
                                                     | None -> (
                                                         match
-                                                          compact_string_literal_payload
+                                                          parse_function_call
                                                             compact
                                                         with
-                                                        | Some payload ->
-                                                            Printf.sprintf
-                                                              "Bytes<%d>"
-                                                              (String.length
-                                                                 payload)
+                                                        | Some (name, _args) ->
+                                                            Option.value
+                                                              (function_call_result_type
+                                                                 name)
+                                                              ~default:"Field"
                                                         | None -> (
                                                             match
-                                                              int_of_string_opt
+                                                              compact_string_literal_payload
                                                                 compact
                                                             with
-                                                            | Some _ ->
-                                                                "Uint<64>"
-                                                            | None -> "Field"))
-                                                    )))))))))))
+                                                            | Some payload ->
+                                                                Printf.sprintf
+                                                                  "Bytes<%d>"
+                                                                  (String.length
+                                                                     payload)
+                                                            | None -> (
+                                                                match
+                                                                  int_of_string_opt
+                                                                    compact
+                                                                with
+                                                                | Some _ ->
+                                                                    "Uint<64>"
+                                                                | None -> "Field"))
+                                                        ))))))))))))
 
 let known_value_names ir circuit =
   let names = Hashtbl.create 32 in
@@ -1219,6 +1352,9 @@ let known_value_names ir circuit =
   synthetic_occurs_index_entries ir
   |> List.iter (fun (_source_name, compact_name) ->
          Hashtbl.replace names compact_name ());
+  synthetic_occurs_snapshot_entries_for_circuit ir circuit
+  |> List.iter (fun entry ->
+         Hashtbl.replace names entry.synthetic_entry_compact_name ());
   circuit.public_args
   |> List.iter (fun (decl : declaration) ->
          Hashtbl.replace names decl.compact_name ());
@@ -1382,7 +1518,10 @@ let add_type_hint_if_target_typed_bytes hints expr typ =
 let target_compact_type ir target =
   match find_decl_by_compact ir target.compact with
   | Some decl -> Some decl.value_type.compact_type
-  | None -> None
+  | None ->
+      Option.map
+        (fun entry -> entry.synthetic_entry_type)
+        (synthetic_value_entry_by_compact ir target.compact)
 
 let map_key_value_types ir map_name =
   match find_decl_by_compact ir map_name with
@@ -1462,7 +1601,20 @@ let rec expression_node_json ctx expr =
                   ("storage", `String (storage_to_string decl.storage));
                 ]
           | None -> (
-              match parse_map_lookup compact with
+              match synthetic_value_entry_by_compact ctx.ir compact with
+              | Some entry ->
+                  `Assoc
+                    [
+                      ("kind", `String "reference");
+                      ("name", `String entry.synthetic_entry_compact_name);
+                      ("sourceName", `String entry.synthetic_entry_source_name);
+                      ("type", `String entry.synthetic_entry_type);
+                      ("storage", `String entry.synthetic_entry_storage);
+                      ("synthetic", `Bool true);
+                      ("syntheticKind", `String entry.synthetic_entry_kind);
+                    ]
+              | None -> (
+                  match parse_map_lookup compact with
               | Some (receiver, key) ->
                   let receiver_expr = compact_expr receiver in
                   let key_expr = compact_expr key in
@@ -1872,7 +2024,7 @@ let rec expression_node_json ctx expr =
                                                                   (expression_type
                                                                      ctx.ir expr)
                                                               );
-                                                            ])))))))))))))))
+                                                            ]))))))))))))))))
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
@@ -2057,8 +2209,9 @@ let target_type ir target =
   match find_decl_by_compact ir target.compact with
   | Some decl -> Some decl.value_type.compact_type
   | None ->
-      if is_synthetic_occurs_index ir target.compact then Some "Uint<64>"
-      else None
+      Option.map
+        (fun entry -> entry.synthetic_entry_type)
+        (synthetic_value_entry_by_compact ir target.compact)
 
 let target_type_json ir target =
   match target_type ir target with
@@ -2336,17 +2489,17 @@ let value_json ir public_names (decl : declaration) =
       );
     ]
 
-let synthetic_occurs_index_value_json (source_name, compact_name) =
+let synthetic_value_entry_json entry =
   `Assoc
     [
-      ("sourceName", `String source_name);
-      ("compactName", `String compact_name);
-      ("type", `String "Uint<64>");
-      ("storage", `String "working");
+      ("sourceName", `String entry.synthetic_entry_source_name);
+      ("compactName", `String entry.synthetic_entry_compact_name);
+      ("type", `String entry.synthetic_entry_type);
+      ("storage", `String entry.synthetic_entry_storage);
       ("role", `String "working");
       ("constantValue", `Null);
       ("synthetic", `Bool true);
-      ("syntheticKind", `String "occurs-index");
+      ("syntheticKind", `String entry.synthetic_entry_kind);
     ]
 
 let value_table_json ir (circuit : circuit) =
@@ -2361,11 +2514,23 @@ let value_table_json ir (circuit : circuit) =
            Hashtbl.replace names decl.compact_name ());
     names
   in
-  List.map (value_json ir public_names) declarations
-  @ (synthetic_occurs_index_entries ir
-    |> List.filter (fun (_source_name, compact_name) ->
-           not (Hashtbl.mem declared_names compact_name))
-    |> List.map synthetic_occurs_index_value_json)
+  let synthetic_entries =
+    (synthetic_occurs_index_entries ir
+    |> List.map synthetic_occurs_index_value_entry)
+    @ synthetic_occurs_snapshot_entries_for_circuit ir circuit
+  in
+  let synthetic_values =
+    let seen = Hashtbl.copy declared_names in
+    synthetic_entries
+    |> List.filter (fun entry ->
+           let compact_name = entry.synthetic_entry_compact_name in
+           if Hashtbl.mem seen compact_name then false
+           else (
+             Hashtbl.add seen compact_name ();
+             true))
+    |> List.map synthetic_value_entry_json
+  in
+  List.map (value_json ir public_names) declarations @ synthetic_values
 
 let build_value_lookup values =
   let lookup = Hashtbl.create 32 in
