@@ -363,6 +363,11 @@ The first generated subset should be deliberately small:
 - `OCTET-VECTOR LENGTH N` fields;
 - `ZK-FIELD-ELEMENT` scalar fields when the generated value is
   semantically a backend field element, not merely a 32-byte value;
+- fixed-byte indexed reads from `PIC X(N)` / `Bytes<N>` values, where
+  generated source indexes use CABOL's 1-based `NAME(index)` spelling,
+  expected Compact uses zero-based byte indexing, and invalid-profile
+  indexes preserve local range-guard rejection rather than table
+  `OCCURS` diagnostics;
 - `MOVE`, `COMPUTE`, `ADD`, `SUBTRACT`;
 - exact-width `STRING ... DELIMITED BY SIZE` where source byte widths
   add up to the target width;

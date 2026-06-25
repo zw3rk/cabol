@@ -24,6 +24,7 @@ type declaration = {
   storage : storage_class;
   value_type : value_type;
   map_of : map_decl option;
+  occurs : (integer * identifier option) option;
   value : operand option;
   loc : loc;
 }
@@ -404,6 +405,7 @@ let collect_declarations storage entries =
         storage;
         value_type = compact_type_of_description desc;
         map_of = desc.map_of;
+        occurs = desc.occurs;
         value = desc.value;
         loc;
       }
@@ -606,6 +608,8 @@ let bytes_width compact_type =
   else
     None
 
+let declaration_is_occurs (decl : declaration) = Option.is_some decl.occurs
+
 let find_condition conditions name =
   List.find_opt (fun c -> String.equal c.condition_name name) conditions
 
@@ -668,14 +672,34 @@ let crypto_function_signature name =
           crypto_arg_policies = [ CryptoBytes; CryptoBytes; CryptoBytes ] }
   | _ -> None
 
+let indexed_access_type_of_decl (decl : declaration) =
+  match decl.map_of with
+  | Some map_decl -> compact_type_of_map_type map_decl.value_type
+  | None ->
+      if (not (declaration_is_occurs decl))
+         && Option.is_some (bytes_width decl.value_type.compact_type)
+      then "Bytes<1>"
+      else decl.value_type.compact_type
+
+let compact_type_of_indexed_operand declarations = function
+  | OpArrayAccess (arr, _) -> (
+      match find_decl declarations arr with
+      | Some decl -> indexed_access_type_of_decl decl
+      | None -> "Field")
+  | OpQualifiedArray _ as op -> (
+      match decl_of_operand declarations op with
+      | Some decl -> indexed_access_type_of_decl decl
+      | None -> "Field")
+  | op -> (
+      match decl_of_operand declarations op with
+      | Some decl -> decl.value_type.compact_type
+      | None -> "Field")
+
 let function_type_arg_of_operand declarations = function
   | OpLiteral lit -> Printf.sprintf "Bytes<%d>" (String.length lit)
   | OpInteger _ -> "Uint<64>"
   | OpBool _ -> "Boolean"
-  | op -> (
-      match decl_of_operand declarations op with
-      | Some d -> d.value_type.compact_type
-      | None -> "Field")
+  | op -> compact_type_of_indexed_operand declarations op
 
 let compact_of_function_call declarations fname args compact_args =
   let type_args = List.map (function_type_arg_of_operand declarations) args in
@@ -717,6 +741,10 @@ let rec compact_of_operand declarations = function
                   (List.map (compact_of_operand declarations) indices)
           in
           Printf.sprintf "%s.lookup(%s)" compact_name key
+      | Some { compact_name; _ } ->
+          Printf.sprintf "%s[%s]" compact_name
+            (String.concat "]["
+               (List.map (compact_of_operand declarations) indices))
       | _ ->
           Printf.sprintf "%s[%s]" (compact_name_of_identifier arr)
             (String.concat "][" (List.map (compact_of_operand declarations) indices)))
@@ -733,14 +761,9 @@ let rec compact_of_operand declarations = function
       compact_of_function_call declarations fname args compact_args
 
 let compact_type_of_operand declarations = function
-  | OpArrayAccess (arr, _) -> (
-      match find_decl declarations arr with
-      | Some { map_of = Some map_decl; _ } ->
-          compact_type_of_map_type map_decl.value_type
-      | Some d -> d.value_type.compact_type
-      | None -> "Field")
-  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _
-  | OpQualifiedArray _ as op -> (
+  | OpArrayAccess _ | OpQualifiedArray _ as op ->
+      compact_type_of_indexed_operand declarations op
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ as op -> (
       match decl_of_operand declarations op with
       | Some d -> d.value_type.compact_type
       | None -> "Field")
@@ -947,12 +970,16 @@ let kind_of_operand declarations op =
   | OpArrayAccess (id, _) -> (
       match find_decl declarations id with
       | Some { map_of = Some map_decl; _ } -> kind_of_map_type map_decl.value_type
-      | Some decl -> kind_of_compact_type decl.value_type.compact_type
+      | Some decl -> kind_of_compact_type (indexed_access_type_of_decl decl)
       | None -> KindUnknown)
   | OpQualified _ | OpQualifiedMulti _
-  | OpQualifiedArray _ -> (
+  | OpQualifiedArray _ as op -> (
       match decl_of_operand declarations op with
-      | Some decl -> kind_of_compact_type decl.value_type.compact_type
+      | Some decl ->
+          kind_of_compact_type
+            (match op with
+            | OpQualifiedArray _ -> indexed_access_type_of_decl decl
+            | _ -> decl.value_type.compact_type)
       | None -> KindUnknown)
   | OpLiteral lit -> KindBytes (Some (String.length lit))
   | OpInteger _ -> KindUint
@@ -2809,6 +2836,70 @@ let dynamic_loop_occurs_range_guard loc active display_name index_expr occurs_co
       loc;
     }
 
+let fixed_byte_index_access declarations = function
+  | OpArrayAccess (id, [ index ]) -> (
+      match find_decl declarations id with
+      | Some ({ map_of = None; _ } as decl)
+        when (not (declaration_is_occurs decl))
+             && Option.is_some (bytes_width decl.value_type.compact_type) ->
+          Option.map
+            (fun width -> (decl, width, index))
+            (bytes_width decl.value_type.compact_type)
+      | _ -> None)
+  | OpQualifiedArray (_field, _record, [ index ]) as op -> (
+      match decl_of_operand declarations op with
+      | Some ({ map_of = None; _ } as decl)
+        when (not (declaration_is_occurs decl))
+             && Option.is_some (bytes_width decl.value_type.compact_type) ->
+          Option.map
+            (fun width -> (decl, width, index))
+            (bytes_width decl.value_type.compact_type)
+      | _ -> None)
+  | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
+  | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _
+    ->
+      None
+
+let zero_based_byte_index_compact index index_expr =
+  match index with
+  | OpInteger n -> string_of_int (n - 1)
+  | OpLiteral lit -> (
+      match int_of_string_opt lit with
+      | Some n -> string_of_int (n - 1)
+      | None -> Printf.sprintf "(%s - 1)" index_expr.compact)
+  | OpIdentifier _ | OpQualified _ | OpQualifiedMulti _ | OpArrayAccess _
+  | OpQualifiedArray _ | OpBool _ | OpFunctionCall _ ->
+      Printf.sprintf "(%s - 1)" index_expr.compact
+
+let fixed_byte_index_expression op (decl : declaration) index index_expr =
+  expression
+    (Cabol_common.Ast_pp.show_operand op)
+    (Printf.sprintf "%s[%s]" decl.compact_name
+       (zero_based_byte_index_compact index index_expr))
+
+let fixed_byte_index_range_guard ?active loc (decl : declaration) width index_expr =
+  let reason =
+    Printf.sprintf "byte index for %s must be between 1 and %d"
+      decl.source_name width
+  in
+  let range_check =
+    Printf.sprintf "(%s < 1 || %s > %d)" index_expr.compact
+      index_expr.compact width
+  in
+  let condition =
+    match active with
+    | None -> range_check
+    | Some active -> Printf.sprintf "(%s && %s)" active.compact range_check
+  in
+  If
+    {
+      condition = expression "byte index range check" condition;
+      then_body =
+        [ Reject { code = "BYTE-INDEX-RANGE"; reason = Some reason; loc } ];
+      else_body = [];
+      loc;
+    }
+
 type dynamic_loop_guarded_operand = {
   dynamic_operand_expr : expression;
   dynamic_operand_guards : statement list;
@@ -2942,20 +3033,67 @@ let rec dynamic_loop_guarded_operand_expression env declarations loc active op =
             dynamic_operand_diags = key_read.dynamic_operand_diags;
           }
       | Some decl -> (
+          match fixed_byte_index_access declarations op with
+          | Some (decl, width, index) ->
+              let index_read =
+                dynamic_loop_guarded_operand_expression env declarations loc
+                  active index
+              in
+              {
+                dynamic_operand_expr =
+                  fixed_byte_index_expression op decl index
+                    index_read.dynamic_operand_expr;
+                dynamic_operand_guards =
+                  index_read.dynamic_operand_guards
+                  @ [
+                      fixed_byte_index_range_guard ~active loc decl width
+                        index_read.dynamic_operand_expr;
+                    ];
+                dynamic_operand_private =
+                  operand_decl_is_private env decl
+                  || index_read.dynamic_operand_private;
+                dynamic_operand_diags = index_read.dynamic_operand_diags;
+              }
+          | None -> (
           match dynamic_loop_occurs_binding_for_decl env decl with
           | Some binding ->
               dynamic_loop_occurs_guarded_operand env declarations loc active id
                 decl binding key
-          | None -> dynamic_loop_plain_guarded_operand env declarations op)
+          | None -> dynamic_loop_plain_guarded_operand env declarations op))
       | None -> dynamic_loop_plain_guarded_operand env declarations op)
   | OpQualifiedArray (field, record, [ index ]) -> (
       match decl_of_operand declarations (OpQualifiedArray (field, record, [ index ])) with
       | Some decl -> (
+          match
+            fixed_byte_index_access declarations
+              (OpQualifiedArray (field, record, [ index ]))
+          with
+          | Some (decl, width, index) ->
+              let index_read =
+                dynamic_loop_guarded_operand_expression env declarations loc
+                  active index
+              in
+              {
+                dynamic_operand_expr =
+                  fixed_byte_index_expression op decl index
+                    index_read.dynamic_operand_expr;
+                dynamic_operand_guards =
+                  index_read.dynamic_operand_guards
+                  @ [
+                      fixed_byte_index_range_guard ~active loc decl width
+                        index_read.dynamic_operand_expr;
+                    ];
+                dynamic_operand_private =
+                  operand_decl_is_private env decl
+                  || index_read.dynamic_operand_private;
+                dynamic_operand_diags = index_read.dynamic_operand_diags;
+              }
+          | None -> (
           match dynamic_loop_occurs_binding_for_decl env decl with
           | Some binding ->
               dynamic_loop_occurs_guarded_operand env declarations loc active
                 field decl binding index
-          | None -> dynamic_loop_plain_guarded_operand env declarations op)
+          | None -> dynamic_loop_plain_guarded_operand env declarations op))
       | None -> dynamic_loop_plain_guarded_operand env declarations op)
   | OpArrayAccess _ | OpQualifiedArray _ | OpIdentifier _ | OpQualified _
   | OpQualifiedMulti _ | OpLiteral _ | OpInteger _ | OpBool _ ->
@@ -6995,9 +7133,13 @@ let rec static_occurs_access_diagnostics env declarations loc display_name decl
   index_diags @ access_diags
 
 and validate_operand_static_occurs_access env declarations loc = function
-  | OpArrayAccess (id, indices) -> (
+  | OpArrayAccess (id, indices) as op -> (
       match find_decl declarations id with
       | Some { map_of = Some _; _ } ->
+          List.concat_map
+            (validate_operand_static_occurs_access env declarations loc)
+            indices
+      | Some _ when fixed_byte_index_access declarations op <> None ->
           List.concat_map
             (validate_operand_static_occurs_access env declarations loc)
             indices
@@ -7008,8 +7150,12 @@ and validate_operand_static_occurs_access env declarations loc = function
             static_occurs_array_diagnostic loc id
               "the target is not a local OCCURS table";
           ])
-  | OpQualifiedArray (field, record, indices) -> (
+  | OpQualifiedArray (field, record, indices) as op -> (
       match decl_of_operand declarations (OpQualifiedArray (field, record, indices)) with
+      | Some _ when fixed_byte_index_access declarations op <> None ->
+          List.concat_map
+            (validate_operand_static_occurs_access env declarations loc)
+            indices
       | Some decl ->
           static_occurs_access_diagnostics env declarations loc field decl indices
       | None ->
@@ -7262,6 +7408,60 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
           let expr = map_lookup_expression compact_name key_read.expr in
           combine_guarded expr [ key_read ]
       | _ ->
+          (match fixed_byte_index_access declarations op with
+          | Some (decl, width, index) ->
+              let index_read =
+                guarded_operand_expression ~allow_dynamic env declarations loc
+                  index
+              in
+              {
+                expr = fixed_byte_index_expression op decl index index_read.expr;
+                guards =
+                  index_read.guards
+                  @ [
+                      fixed_byte_index_range_guard loc decl width
+                        index_read.expr;
+                    ];
+                diagnostics = index_read.diagnostics;
+              }
+          | None ->
+              let dynamic_read =
+                if allow_dynamic then dynamic_occurs_read_plan env declarations
+                    loc op
+                else Not_dynamic_occurs_read
+              in
+              (match dynamic_read with
+              | Dynamic_occurs_read
+                  { guards; source = Some source; diagnostics = []; _ } ->
+                  { expr = source; guards; diagnostics = [] }
+              | Dynamic_occurs_read { diagnostics; _ } ->
+                  {
+                    expr = expression_of_operand_static env declarations op;
+                    guards = [];
+                    diagnostics;
+                  }
+              | Not_dynamic_occurs_read ->
+                  {
+                    expr = expression_of_operand_static env declarations op;
+                    guards = [];
+                    diagnostics =
+                      validate_operand_static_occurs_access env declarations loc
+                        op;
+                  })))
+  | _ ->
+      (match fixed_byte_index_access declarations op with
+      | Some (decl, width, index) ->
+          let index_read =
+            guarded_operand_expression ~allow_dynamic env declarations loc index
+          in
+          {
+            expr = fixed_byte_index_expression op decl index index_read.expr;
+            guards =
+              index_read.guards
+              @ [ fixed_byte_index_range_guard loc decl width index_read.expr ];
+            diagnostics = index_read.diagnostics;
+          }
+      | None ->
           let dynamic_read =
             if allow_dynamic then dynamic_occurs_read_plan env declarations loc op
             else Not_dynamic_occurs_read
@@ -7283,27 +7483,6 @@ let rec guarded_operand_expression ?(allow_dynamic = true) env declarations loc
                 diagnostics =
                   validate_operand_static_occurs_access env declarations loc op;
               }))
-  | _ ->
-      let dynamic_read =
-        if allow_dynamic then dynamic_occurs_read_plan env declarations loc op
-        else Not_dynamic_occurs_read
-      in
-      (match dynamic_read with
-      | Dynamic_occurs_read { guards; source = Some source; diagnostics = []; _ } ->
-          { expr = source; guards; diagnostics = [] }
-      | Dynamic_occurs_read { diagnostics; _ } ->
-          {
-            expr = expression_of_operand_static env declarations op;
-            guards = [];
-            diagnostics;
-          }
-      | Not_dynamic_occurs_read ->
-          {
-            expr = expression_of_operand_static env declarations op;
-            guards = [];
-            diagnostics =
-              validate_operand_static_occurs_access env declarations loc op;
-          })
 
 and guarded_map_key_expression ?(allow_dynamic = true) env declarations loc
     map_decl key =
@@ -12128,6 +12307,7 @@ let lookup_entry_argument declarations loc entry_name name =
           storage = Linkage;
           value_type = { picture = None; usage = None; compact_type = "Field" };
           map_of = None;
+          occurs = None;
           value = None;
           loc;
         },

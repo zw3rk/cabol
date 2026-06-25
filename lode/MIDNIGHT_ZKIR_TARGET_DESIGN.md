@@ -2822,6 +2822,11 @@ Backend tests:
   experimental direct raw-artifact handoff for pure circuits, preserving
   a typed `length-property` expression row with the receiver's exact
   `Bytes<N>` type;
+- source-level fixed-byte `NAME(index)` reads over `PIC X(N)` /
+  `Bytes<N>` values reach the experimental direct raw-artifact handoff
+  for pure circuits, preserving CABOL's 1-based range guard plus
+  zero-based Compact `index-access` expression rows with result type
+  `Bytes<1>`;
 - source-level exact-width `STRING ... DELIMITED BY SIZE` reaches the
   experimental direct raw-artifact handoff for pure circuits, preserving
   direct `bytes-concat` rows and padded byte literal rows;

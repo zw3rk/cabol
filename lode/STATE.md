@@ -10,9 +10,9 @@
 > OCCURS tables, fixed-byte INSPECT TALLYING/REPLACING assignments, and
 > materialized OCCURS INSPECT TALLYING; source-level direct handoff now
 > covers materialized dynamic OCCURS returns, branch conditions, and
-> arithmetic COMPUTE/ADD reads; target/property docs now pin canonical
-> hash, disclosure, byte-vector/scalar, size-error spellings, and
-> failure-phase reporting;
+> arithmetic COMPUTE/ADD reads plus fixed-byte indexed reads;
+> target/property docs now pin canonical hash, disclosure,
+> byte-vector/scalar, size-error spellings, and failure-phase reporting;
 > Compact toolchain success now requires generated ZKIR/key files and
 > records generated artifact file lists in the manifest; target/property
 > docs now also pin explicit `RETURNING` witness fetches and local
@@ -1108,6 +1108,12 @@ raw-artifact stage without falling back to opaque Compact text.
 Source-level `LENGTH OF` over fixed public bytes also reaches the
 experimental direct raw-artifact stage as a typed `length-property`
 expression with the receiver's exact `Bytes<N>` type. Source-level
+fixed-byte indexed reads now reach the same path: `PIC X(N)` /
+`Bytes<N>` source operands read with CABOL's 1-based `NAME(index)`
+syntax lower through a public range guard plus zero-based Compact
+`Bytes<N>[Uint<64>]` access, and the direct handoff preserves the
+structured `index-access`, assignment, branch, rejection, and return
+rows without falling back to opaque Compact text. Source-level
 exact-width `STRING ... DELIMITED BY SIZE` now reaches the same handoff
 as direct `bytes-concat` plus padded byte literals, and source-level
 fixed-width runtime `UNSTRING ... DELIMITED BY ...` followed by byte

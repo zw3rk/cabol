@@ -1152,6 +1152,7 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
       storage;
       value_type;
       map_of;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3109,6 +3110,7 @@ let test_midnight_direct_plan_types_hash_string_literals _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3263,6 +3265,7 @@ let test_midnight_direct_plan_blocks_malformed_core_intrinsics _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3452,6 +3455,7 @@ let test_midnight_direct_plan_blocks_malformed_bytes_concat _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3520,6 +3524,7 @@ let test_midnight_direct_plan_structures_empty_bytes_concat _ =
       storage = M.Working;
       value_type = empty_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3604,6 +3609,7 @@ let test_midnight_direct_plan_structures_slice _ =
       storage = M.Linkage;
       value_type = bytes 5;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3614,6 +3620,7 @@ let test_midnight_direct_plan_structures_slice _ =
       storage = M.Working;
       value_type = bytes 2;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3710,6 +3717,7 @@ let test_midnight_direct_plan_blocks_malformed_slice _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3794,6 +3802,7 @@ let test_midnight_direct_plan_structures_conditional_expression _ =
       storage = M.Linkage;
       value_type = bool_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3804,6 +3813,7 @@ let test_midnight_direct_plan_structures_conditional_expression _ =
       storage = M.Linkage;
       value_type = bytes 2;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3814,6 +3824,7 @@ let test_midnight_direct_plan_structures_conditional_expression _ =
       storage = M.Linkage;
       value_type = bytes 2;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3824,6 +3835,7 @@ let test_midnight_direct_plan_structures_conditional_expression _ =
       storage = M.Working;
       value_type = bytes 2;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3937,6 +3949,7 @@ let test_midnight_direct_plan_structures_unary_not_expression _ =
       storage = M.Linkage;
       value_type = bool_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -3947,6 +3960,7 @@ let test_midnight_direct_plan_structures_unary_not_expression _ =
       storage = M.Working;
       value_type = bool_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -4039,6 +4053,7 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
       storage = M.Linkage;
       value_type = value_type "Field";
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -4049,6 +4064,7 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
       storage = M.Working;
       value_type = value_type "Uint<64>";
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -4059,6 +4075,7 @@ let test_midnight_direct_plan_structures_data_constr_call_expression _ =
       storage = M.Working;
       value_type = value_type "Bytes<32>";
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -4163,6 +4180,7 @@ let test_midnight_direct_plan_blocks_malformed_data_constr_calls _ =
       storage;
       value_type = value_type compact_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -4261,6 +4279,7 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
       storage = M.Linkage;
       value_type = value_type "Map<Bytes<32>, Uint<64>>";
       map_of = Some map_decl;
+      occurs = None;
       value = None;
       loc }
   in
@@ -4274,6 +4293,7 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
           usage = Some Cabol_common.Ast.OctetVector;
           compact_type = "Bytes<32>" };
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -4284,6 +4304,7 @@ let test_midnight_direct_plan_structures_map_lookup_expression _ =
       storage = M.Working;
       value_type = value_type "Uint<64>";
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -4385,6 +4406,7 @@ let test_midnight_direct_plan_blocks_malformed_map_lookup_expression _ =
       storage;
       value_type = value_type compact_type;
       map_of;
+      occurs = None;
       value = None;
       loc }
   in
@@ -4721,6 +4743,89 @@ END CONTRACT SOURCE-LENGTH-OF-HANDOFF.
     {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
   assert_contains "source LENGTH OF raw artifact keeps length opcode"
     "encode.expr.length-property" direct_raw_artifact
+
+let test_midnight_source_fixed_byte_index_lowers_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-FIXED-BYTE-INDEX-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SELECTED-BYTE PIC X(1).
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-BYTES PIC X(5).
+   05 INPUT-IDX PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-BYTES INPUT-IDX.
+    MOVE SOURCE-BYTES(INPUT-IDX) TO SELECTED-BYTE.
+    GOBACK RETURNING SELECTED-BYTE.
+
+END CONTRACT SOURCE-FIXED-BYTE-INDEX-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_fixed_byte_index_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source fixed byte index returns one byte"
+    "export pure circuit run(source_bytes: Bytes<5>, input_idx: Uint<64>): Bytes<1>"
+    compact;
+  assert_contains "source fixed byte index has range guard"
+    "if ((input_idx < 1 || input_idx > 5)) {" compact;
+  assert_contains "source fixed byte index has guard rejection"
+    {|assert(false, "BYTE-INDEX-RANGE: byte index for SOURCE-BYTES must be between 1 and 5");|}
+    compact;
+  assert_contains "source fixed byte index lowers to zero-based Compact read"
+    "const selected_byte: Bytes<1> = source_bytes[(input_idx - 1)];"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source fixed byte index records eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source fixed byte index records ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "source fixed byte index records branch guard"
+    {|"op": "if"|} direct_plan;
+  assert_contains "source fixed byte index records rejection"
+    {|"op": "reject"|} direct_plan;
+  assert_contains "source fixed byte index records index-access"
+    {|"kind": "index-access"|} direct_plan;
+  assert_contains "source fixed byte index records receiver type"
+    {|"receiverType": "Bytes<5>"|} direct_plan;
+  assert_contains "source fixed byte index records result type"
+    {|"resultType": "Bytes<1>"|} direct_plan;
+  assert_contains "source fixed byte index records return"
+    {|"op": "return"|} direct_plan;
+  assert_not_contains "source fixed byte index has no fallback"
+    "compact-expression-fallback" direct_plan;
+  assert_not_contains "source fixed byte index has no receiver blocker"
+    "unsupported-index-access-receiver-type" direct_plan;
+  assert_not_contains "source fixed byte index has no index blocker"
+    "unsupported-index-access-index-type" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source fixed byte index raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source fixed byte index raw artifact keeps branch opcode"
+    "encode.branch" direct_raw_artifact;
+  assert_contains "source fixed byte index raw artifact keeps reject opcode"
+    "encode.reject" direct_raw_artifact;
+  assert_contains "source fixed byte index raw artifact keeps index opcode"
+    "encode.expr.index-access" direct_raw_artifact;
+  assert_contains "source fixed byte index raw artifact keeps assign opcode"
+    "encode.assign" direct_raw_artifact;
+  assert_contains "source fixed byte index raw artifact keeps return opcode"
+    "encode.return" direct_raw_artifact
 
 let test_midnight_source_perform_varying_static_lowers_to_direct_handoff _ =
   let source =
@@ -5316,6 +5421,7 @@ let test_midnight_direct_plan_structures_known_crypto_function_call _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -5463,6 +5569,7 @@ let test_midnight_direct_plan_blocks_bad_known_function_call_arity _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -5538,6 +5645,7 @@ let test_midnight_direct_plan_blocks_bad_known_function_call_argument_type _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -5611,6 +5719,7 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -5695,6 +5804,7 @@ let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
       storage;
       value_type;
       map_of;
+      occurs = None;
       value;
       loc }
   in
@@ -6098,6 +6208,7 @@ let test_midnight_direct_plan_blocks_malformed_collection_expressions _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -6235,6 +6346,7 @@ let test_midnight_direct_plan_blocks_malformed_operations _ =
       storage;
       value_type;
       map_of;
+      occurs = None;
       value = None;
       loc }
   in
@@ -6361,6 +6473,7 @@ let test_midnight_direct_plan_blocks_malformed_operator_expressions _ =
       storage;
       value_type;
       map_of = None;
+      occurs = None;
       value = None;
       loc }
   in
@@ -20963,6 +21076,8 @@ let suite =
          >:: test_midnight_source_verify_function_condition_lowers_to_direct_handoff;
          "source length of lowers to direct handoff"
          >:: test_midnight_source_length_of_lowers_to_direct_handoff;
+         "source fixed byte index lowers to direct handoff"
+         >:: test_midnight_source_fixed_byte_index_lowers_to_direct_handoff;
          "source static perform varying lowers to direct handoff"
          >:: test_midnight_source_perform_varying_static_lowers_to_direct_handoff;
          "source static perform until lowers to direct handoff"
