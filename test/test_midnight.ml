@@ -4715,6 +4715,98 @@ END CONTRACT SOURCE-BLAKE2B-224-HANDOFF.
   assert_contains "source blake2b-224 raw artifact preserves result width"
     {|"expressionType": "Bytes<28>"|} direct_raw_artifact
 
+let test_midnight_source_hash_aliases_lower_to_direct_handoff _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SOURCE-HASH-ALIASES-HANDOFF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 SHA2-DIGEST   OCTET-VECTOR LENGTH 32.
+01 SHA3-DIGEST   OCTET-VECTOR LENGTH 32.
+01 KECCAK-DIGEST OCTET-VECTOR LENGTH 32.
+
+LINKAGE SECTION.
+01 HASH-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT HASH-SHA2 USING SOURCE-VALUE.
+    MOVE FUNCTION SHA2-256(SOURCE-VALUE) TO SHA2-DIGEST.
+    GOBACK RETURNING SHA2-DIGEST.
+
+ENTRY-POINT HASH-SHA3 USING SOURCE-VALUE.
+    MOVE FUNCTION SHA3-256(SOURCE-VALUE) TO SHA3-DIGEST.
+    GOBACK RETURNING SHA3-DIGEST.
+
+ENTRY-POINT HASH-KECCAK USING SOURCE-VALUE.
+    MOVE FUNCTION KECCAK-256(SOURCE-VALUE) TO KECCAK-DIGEST.
+    GOBACK RETURNING KECCAK-DIGEST.
+
+END CONTRACT SOURCE-HASH-ALIASES-HANDOFF.
+|}
+  in
+  let program =
+    parse_source ~filename:"source_hash_aliases_handoff.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let compact = Cabol_midnight.Compact_gen.render ir in
+  assert_contains "source sha2 alias renders Compact hash call"
+    "sha2_256(source_value)" compact;
+  assert_contains "source sha3 alias renders Compact hash call"
+    "sha3_256(source_value)" compact;
+  assert_contains "source keccak alias renders Compact hash call"
+    "keccak_256(source_value)" compact;
+  assert_contains "source sha2 alias circuit returns bytes"
+    "export pure circuit hash_sha2(source_value: Bytes<32>): Bytes<32>"
+    compact;
+  assert_contains "source sha3 alias circuit returns bytes"
+    "export pure circuit hash_sha3(source_value: Bytes<32>): Bytes<32>"
+    compact;
+  assert_contains "source keccak alias circuit returns bytes"
+    "export pure circuit hash_keccak(source_value: Bytes<32>): Bytes<32>"
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "source hash alias direct plan records sha2 circuit"
+    {|"hash_sha2"|} direct_plan;
+  assert_contains "source hash alias direct plan records sha3 circuit"
+    {|"hash_sha3"|} direct_plan;
+  assert_contains "source hash alias direct plan records keccak circuit"
+    {|"hash_keccak"|} direct_plan;
+  assert_contains "source hash alias direct plan preserves sha2 function"
+    {|"functionName": "sha2_256"|} direct_plan;
+  assert_contains "source hash alias direct plan preserves sha3 function"
+    {|"functionName": "sha3_256"|} direct_plan;
+  assert_contains "source hash alias direct plan preserves keccak function"
+    {|"functionName": "keccak_256"|} direct_plan;
+  assert_contains "source hash alias direct plan records result type"
+    {|"resultType": "Bytes<32>"|} direct_plan;
+  assert_contains "source hash alias direct plan records argument type"
+    {|"argumentTypes": [ "Bytes<32>" ]|} direct_plan;
+  assert_not_contains "source hash alias direct plan has no function blocker"
+    "unsupported-function-call" direct_plan;
+  assert_not_contains "source hash alias avoids opaque Compact fallback"
+    "compact-expression-fallback" direct_plan;
+  let direct_raw_artifact =
+    Cabol_midnight.Direct_zkir_raw_artifact.render ir
+  in
+  assert_contains "source hash alias raw artifact is ready"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "source hash alias raw artifact preserves encoder opcode"
+    "encode.expr.function-call" direct_raw_artifact;
+  assert_contains "source hash alias raw artifact preserves sha2 function"
+    {|"functionName": "sha2_256"|} direct_raw_artifact;
+  assert_contains "source hash alias raw artifact preserves sha3 function"
+    {|"functionName": "sha3_256"|} direct_raw_artifact;
+  assert_contains "source hash alias raw artifact preserves keccak function"
+    {|"functionName": "keccak_256"|} direct_raw_artifact
+
 let test_midnight_source_verify_function_condition_lowers_to_direct_handoff _ =
   let source =
     {|
@@ -21708,6 +21800,8 @@ let suite =
          >:: test_midnight_source_crypto_function_lowers_to_direct_handoff;
          "source blake2b-224 function lowers to direct handoff"
          >:: test_midnight_source_blake2b_224_function_lowers_to_direct_handoff;
+         "source hash aliases lower to direct handoff"
+         >:: test_midnight_source_hash_aliases_lower_to_direct_handoff;
          "source verifier function condition lowers to direct handoff"
          >:: test_midnight_source_verify_function_condition_lowers_to_direct_handoff;
          "source secp256k1 verifier aliases lower to direct handoff"

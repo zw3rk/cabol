@@ -1128,8 +1128,10 @@ ed25519/ECDSA/Schnorr verifier families now lower with exact result
 types and pre-handoff diagnostics: malformed signatures report
 `MIDNIGHT-INTRINSIC-002`, and wrong assignment result widths report
 `MIDNIGHT-TYPE-001`. Source-level direct-handoff coverage now includes
-`FUNCTION BLAKE2B-224(...)` assigned to `OCTET-VECTOR LENGTH 28` and
-bare Boolean verifier conditions, including
+the `FUNCTION SHA2-256(...)`, `FUNCTION SHA3-256(...)`, and
+`FUNCTION KECCAK-256(...)` aliases, `FUNCTION BLAKE2B-224(...)`
+assigned to `OCTET-VECTOR LENGTH 28`, and bare Boolean verifier
+conditions, including
 `IF NOT FUNCTION VERIFY-ED25519(PK, MSG, SIG) ...`,
 `VERIFY-ECDSA-SECP256K1-SIGNATURE(...)`, and
 `VERIFY-SCHNORR-SECP256K1(...)`, flowing through the direct plan and
