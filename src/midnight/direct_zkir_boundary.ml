@@ -199,13 +199,18 @@ let assignment_target_reasons ledger_names witness_names ~disclosure target =
   else if disclosure then []
   else [ "ledger-state" ]
 
+let map_insert_target_reasons ledger_names ~disclosure map_name =
+  if Hashtbl.mem ledger_names map_name then
+    if disclosure then [] else [ "ledger-state" ]
+  else if disclosure then [ "disclosure-boundary" ]
+  else []
+
 let rec direct_ineligibility_reasons ledger_names witness_names = function
   | Assign { target; source; disclosure; _ } ->
       assignment_target_reasons ledger_names witness_names ~disclosure target
       @ expr_read_reasons witness_names source
   | MapInsert { map_name; key; value; disclosure; _ } ->
-      (if disclosure then [ "disclosure-boundary" ] else [])
-      @ (if Hashtbl.mem ledger_names map_name then [ "ledger-state" ] else [])
+      map_insert_target_reasons ledger_names ~disclosure map_name
       @ expr_read_reasons witness_names key
       @ expr_read_reasons witness_names value
   | If { condition; then_body; else_body; _ } ->

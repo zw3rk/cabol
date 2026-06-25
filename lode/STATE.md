@@ -61,15 +61,16 @@
 > and direct unsigned literal readiness now blocks negative `Uint<64>`
 > rows with `unsupported-uint-literal-value` instead of treating them as
 > raw-emitter-ready;
-> read-only `LEDGER-STORAGE` references and simple disclosed ledger
-> assignments now remain direct-handoff eligible as public
-> proof-boundary inputs/outputs, carrying explicit `ledgerReadWires` and
+> read-only `LEDGER-STORAGE` references, simple disclosed ledger
+> assignments, and disclosed ledger `MAP-OF` inserts now remain
+> direct-handoff eligible as public proof-boundary inputs/outputs,
+> carrying explicit `ledgerReadWires` and
 > `ledgerWriteWires` through wire-program, encoder-input, raw-preview,
 > raw-encoder, raw-text, and final direct raw-artifact rows plus
 > `ledgerReadBoundaries` and `ledgerWriteBoundaries` in the final
-> artifact; ledger map writes, non-ledger/invalid disclosure moves,
-> witness storage, and witness callbacks still block the current direct
-> handoff;
+> artifact; non-disclosed ledger map writes, non-ledger/invalid
+> disclosure moves, witness storage, and witness callbacks still block
+> the current direct handoff;
 > pure source-level statically bounded `PERFORM VARYING` and
 > `PERFORM UNTIL` loops now reach that same handoff after unrolling into
 > assignment, `binary-op`, and return rows;
@@ -1190,9 +1191,10 @@ represented explicitly as typed `host-call`, `map-insert`, or disclosure
 assignment rows with blocker reasons such as
 `witness-callback`, `ledger-state`, and `disclosure-boundary`, so
 future raw-ZKIR work can target concrete missing boundaries rather than
-opaque skipped names. Non-disclosure `map-insert` rows are now supported
-by the experimental direct handoff through the raw-artifact stage;
-disclosed ledger map writes remain blocked by ledger/disclosure boundary
+opaque skipped names. Non-disclosure `map-insert` rows and disclosed
+ledger map writes are now supported by the experimental direct handoff
+through the raw-artifact stage; non-disclosed ledger map writes and
+invalid disclosure shapes remain blocked by ledger/disclosure boundary
 reasons rather than by the map operation shape alone. Pure
 `REJECT-TRANSACTION CODE` statements are
 represented as supported direct `reject` operations with code/reason
@@ -1459,8 +1461,9 @@ wire/instruction tables, direct `draft.reject` rows for supported pure
 rejection assertions, typed `draft.host-call` rows for witness/host
 callbacks, and typed `draft.map-insert` rows for map writes.
 Read-only ledger-state references now remain draft-ready because they
-are public proof-boundary inputs. Non-disclosure map inserts can now be
-draft-ready; map inserts that write ledger state or disclose values keep
+are public proof-boundary inputs. Non-disclosure map inserts and
+disclosed ledger map inserts can now be draft-ready; map inserts that
+write ledger state without disclosure or disclose to non-ledger maps keep
 the circuit blocked through `emitterReadiness` reasons such as
 `ledger-state` or `disclosure-boundary`. Operation rows are now
 type-gated as well:

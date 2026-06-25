@@ -1017,7 +1017,7 @@ let test_midnight_manifest_records_map_boundary_metadata _ =
   assert_contains "manifest records unsigned map value minimum"
     {|"minimumInteger": 0|} manifest
 
-let test_midnight_direct_wire_program_records_blocked_map_insert _ =
+let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
   let program = parse_map_abi_program () in
   let dir = make_temp_dir "cabol_midnight_map_direct_wire" in
   let result =
@@ -1029,15 +1029,45 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
   let direct_plan =
     read_file (Filename.concat dir "contract.direct-zkir-plan.json")
   in
-  assert_contains "direct plan records disclosure boundary reason"
-    {|"disclosure-boundary"|} direct_plan;
+  assert_contains "direct plan records disclosed map eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "direct plan records disclosed map emitter-ready circuit"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
   assert_not_contains "direct plan does not block map inserts by shape alone"
     {|"map-operation"|} direct_plan;
-  assert_contains "direct plan records blocked map insert"
+  assert_not_contains "direct plan does not block disclosed ledger map"
+    {|"ledger-state"|} direct_plan;
+  assert_not_contains "direct plan does not block disclosed map boundary"
+    {|"disclosure-boundary"|} direct_plan;
+  assert_contains "direct plan records disclosed map insert"
     {|"op": "map-insert"|} direct_plan;
+  assert_contains "direct plan records disclosed map write"
+    {|"valueWrites": [ "balances" ]|} direct_plan;
+  assert_contains "direct plan marks disclosed map operations supported"
+    {|"allOperationsSupported": true|} direct_plan;
+  let direct_boundary =
+    read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
+  in
+  assert_contains "direct boundary records disclosed map eligible circuit"
+    {|"directEligibleCircuits": [ "run" ]|} direct_boundary;
+  assert_contains "direct boundary records disclosed map proof circuit"
+    {|"proofCircuits": [ "run" ]|} direct_boundary;
+  assert_contains "direct boundary records disclosed map write"
+    {|"ledgerWrites": [ "balances" ]|} direct_boundary;
+  assert_contains "direct boundary classifies disclosed map write"
+    {|"role": "ledger-write"|} direct_boundary;
+  assert_contains "direct boundary preserves disclosed map boundary kind"
+    {|"boundaryKind": "map"|} direct_boundary;
+  assert_contains "direct boundary preserves disclosed map type"
+    {|"mapOf": { "key_type": "BYTESTRING", "value_type": "INTEGER" }|}
+    direct_boundary;
+  assert_contains "direct boundary records map disclosure move"
+    {|"kind": "map-insert"|} direct_boundary;
   let direct_draft =
     read_file (Filename.concat dir "contract.direct-zkir-draft.json")
   in
+  assert_contains "direct draft is ready for disclosed map insert"
+    {|"draftReady": true|} direct_draft;
   assert_contains "direct draft records typed map-insert opcode"
     {|"opcode": "draft.map-insert"|} direct_draft;
   assert_contains "direct draft records map insert name"
@@ -1051,27 +1081,25 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
   let direct_wire_program =
     read_file (Filename.concat dir "contract.direct-zkir-wire-program.json")
   in
-  assert_contains "direct wire program records blocked map wire availability"
-    {|"blockedWireProgramAvailable": true|} direct_wire_program;
-  assert_contains "direct wire program carries blocked map wire program"
-    {|"blockedWireProgram": {|} direct_wire_program;
+  assert_contains "direct wire program is ready for disclosed map insert"
+    {|"status": "wire-program-ready"|} direct_wire_program;
   assert_contains "direct wire program records typed map-insert wire opcode"
     {|"wireOpcode": "wire.map-insert"|} direct_wire_program;
+  assert_contains "direct wire program carries disclosed map write wires"
+    {|"ledgerWriteWires": [|} direct_wire_program;
   assert_not_contains "direct wire program does not mark map insert unsupported"
     {|"wireOpcode": "wire.unsupported:draft.map-insert"|} direct_wire_program;
   let direct_encoder_input =
     read_file (Filename.concat dir "contract.direct-zkir-encoder-input.json")
   in
-  assert_contains "direct encoder input records blocked map input availability"
-    {|"blockedEncoderInputAvailable": true|} direct_encoder_input;
-  assert_contains "direct encoder input carries blocked map encoder input"
-    {|"blockedEncoderInput": {|} direct_encoder_input;
-  assert_contains "direct encoder input marks blocked map raw handoff"
-    {|"blockedForRawEncoder": true|} direct_encoder_input;
+  assert_contains "direct encoder input is ready for disclosed map insert"
+    {|"status": "encoder-input-ready"|} direct_encoder_input;
   assert_contains "direct encoder input records typed map-insert opcode"
     {|"wireOpcode": "wire.map-insert"|} direct_encoder_input;
   assert_contains "direct encoder input records map-insert payload"
     {|"mapName": "balances"|} direct_encoder_input;
+  assert_contains "direct encoder input carries disclosed map write wire ids"
+    {|"ledgerWriteWireIds": [ "wire-|} direct_encoder_input;
   assert_contains "direct encoder input records map key input wire"
     {|"keyExpressionInputWireId": "wire-|} direct_encoder_input;
   assert_contains "direct encoder input records map value input wire"
@@ -1079,80 +1107,52 @@ let test_midnight_direct_wire_program_records_blocked_map_insert _ =
   let direct_raw_preview =
     read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
   in
-  assert_contains "direct raw preview records blocked map preview availability"
-    {|"blockedRawPreviewAvailable": true|} direct_raw_preview;
-  assert_contains "direct raw preview carries blocked map preview"
-    {|"blockedRawPreview": {|} direct_raw_preview;
-  assert_contains "direct raw preview marks blocked map preview"
-    {|"blockedForRawPreview": true|} direct_raw_preview;
+  assert_contains "direct raw preview is ready for disclosed map insert"
+    {|"status": "raw-preview-ready"|} direct_raw_preview;
   assert_contains "direct raw preview records typed map-insert preview"
     {|"wireOpcode": "wire.map-insert"|} direct_raw_preview;
-  assert_contains "direct raw preview keeps blocked map sidecar path null"
-    {|"rawPreviewPath": null|} direct_raw_preview;
+  assert_contains "direct raw preview lists disclosed map write wires"
+    "ledger-writes [wire-" direct_raw_preview;
   let direct_raw_encoder =
     read_file (Filename.concat dir "contract.direct-zkir-raw-encoder.json")
   in
-  assert_contains "direct raw encoder records blocked map encoder availability"
-    {|"blockedRawEncoderAvailable": true|} direct_raw_encoder;
-  assert_contains "direct raw encoder carries blocked map encoder"
-    {|"blockedRawEncoder": {|} direct_raw_encoder;
-  assert_contains "direct raw encoder marks blocked map encoder"
-    {|"blockedForRawEncoder": true|} direct_raw_encoder;
+  assert_contains "direct raw encoder is ready for disclosed map insert"
+    {|"status": "raw-encoder-ready"|} direct_raw_encoder;
   assert_contains "direct raw encoder records typed map-insert encoder opcode"
     {|"encoderOpcode": "encode.map-insert"|} direct_raw_encoder;
   assert_contains "direct raw encoder preserves map key input wire"
     {|"keyExpressionInputWireId": "wire-|} direct_raw_encoder;
   assert_contains "direct raw encoder preserves map value input wire"
     {|"valueExpressionInputWireId": "wire-|} direct_raw_encoder;
-  assert_contains "direct raw encoder keeps blocked map encoder path null"
-    {|"rawEncoderPath": null|} direct_raw_encoder;
   let direct_raw_text =
     read_file (Filename.concat dir "contract.direct-zkir-raw-text.json")
   in
-  assert_contains "direct raw text records blocked map candidate availability"
-    {|"blockedRawTextCandidateAvailable": true|} direct_raw_text;
-  assert_contains "direct raw text carries blocked map candidate"
-    {|"blockedRawTextCandidate": {|} direct_raw_text;
-  assert_contains "direct raw text marks blocked map candidate"
-    {|"blockedForRawTextCandidate": true|} direct_raw_text;
+  assert_contains "direct raw text is ready for disclosed map insert"
+    {|"status": "raw-text-candidate-ready"|} direct_raw_text;
   assert_contains "direct raw text records typed map-insert candidate opcode"
     {|"encoderOpcode": "encode.map-insert"|} direct_raw_text;
-  assert_contains "direct raw text keeps blocked map candidate path null"
-    {|"rawTextCandidatePath": null|} direct_raw_text;
   let direct_raw_artifact =
     read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
   in
-  assert_contains "direct raw artifact records blocked map artifact availability"
-    {|"blockedDirectRawArtifactAvailable": true|} direct_raw_artifact;
-  assert_contains "direct raw artifact carries blocked map artifact"
-    {|"blockedDirectRawArtifact": {|} direct_raw_artifact;
-  assert_contains "direct raw artifact marks blocked map artifact"
-    {|"blockedForDirectRawArtifact": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact is ready for disclosed map insert"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
   assert_contains "direct raw artifact records typed map-insert artifact opcode"
     {|"encoderOpcode": "encode.map-insert"|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries disclosed map write wire ids"
+    {|"ledgerWriteWireIds": [ "wire-|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries disclosed map write boundary"
+    {|"ledgerWriteBoundaries": [|} direct_raw_artifact;
   assert_contains "direct raw artifact preserves map key input wire"
     {|"keyExpressionInputWireId": "wire-|} direct_raw_artifact;
   assert_contains "direct raw artifact preserves map value input wire"
     {|"valueExpressionInputWireId": "wire-|} direct_raw_artifact;
-  assert_contains "direct raw artifact keeps blocked map artifact path null"
-    {|"directRawArtifactPath": null|} direct_raw_artifact;
-  assert_contains "direct raw artifact derives blocked map line map"
-    {|"sourceRawTextCandidateMapSource": "derived-blocked-row"|}
+  assert_contains "direct raw artifact keeps proof metadata"
+    {|"directRawArtifactBoundaryMetadataPresent": true|}
     direct_raw_artifact;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
-  assert_contains "direct comparison carries blocked map wire program"
-    {|"directWireProgram": {|} direct_comparison;
-  assert_contains "direct comparison carries blocked map encoder input"
-    {|"directEncoderInput": {|} direct_comparison;
-  assert_contains "direct comparison carries blocked map raw preview"
-    {|"directRawPreview": {|} direct_comparison;
-  assert_contains "direct comparison carries blocked map raw encoder"
-    {|"directRawEncoder": {|} direct_comparison;
-  assert_contains "direct comparison carries blocked map raw text candidate"
-    {|"directRawTextCandidate": {|} direct_comparison;
-  assert_contains "direct comparison carries blocked map raw artifact"
+  assert_contains "direct comparison carries ready map raw artifact"
     {|"directRawArtifact": {|} direct_comparison;
   assert_contains "direct comparison records typed map-insert wire opcode"
     {|"wireOpcode": "wire.map-insert"|} direct_comparison
@@ -23563,8 +23563,8 @@ let suite =
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "manifest records map boundary metadata"
          >:: test_midnight_manifest_records_map_boundary_metadata;
-         "direct wire program records blocked map insert"
-         >:: test_midnight_direct_wire_program_records_blocked_map_insert;
+         "direct handoff allows disclosed map insert"
+         >:: test_midnight_direct_handoff_allows_disclosed_map_insert;
          "direct raw artifact promotes non-disclosure map insert"
          >:: test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert;
          "manifest classifies witness-only runtime"

@@ -1407,9 +1407,9 @@ The manifest's `directZkirEligibility` object is also CABOL-owned and
 derived from Midnight IR. Version 1 is an analysis-only gate for the
 current deterministic direct-emitter subset: it covers pure public-input
 circuits, read-only ledger-state circuits whose ledger references can be
-modeled as explicit public proof-boundary inputs, and simple disclosed
-ledger assignments modeled as explicit public ledger-write boundary
-outputs. It records
+modeled as explicit public proof-boundary inputs, simple disclosed
+ledger assignments, and disclosed ledger `MAP-OF` inserts modeled as
+explicit public ledger-write boundary outputs. It records
 `directEmitterAvailable: false`,
 `directHandoffStage: experimental-raw-artifact`,
 `directHandoffArtifact`, `directHandoffStageAvailable`,
@@ -1766,21 +1766,22 @@ Ineligible circuits are not raw-emitted, but they are no longer opaque.
 Each `skippedCircuits` entry carries a `blockedPlan` with the same value,
 expression, operation, and value-flow tables as eligible plans, plus
 `eligible: false` and `blockingReasons`. The operation rows preserve the
-effect shape that currently blocks direct emission: witness callbacks
-are `host-call` operations, ledger map writes are `map-insert`
-operations, local diagnostics are `display` operations, explicit
-contract failures are `reject` operations, and disclosure assignments
-remain `assign` operations whose emitter support records
-`disclosure-boundary`. The map operation shape itself is no longer a
-blanket blocker: non-disclosure map inserts can pass through the
-experimental direct handoff to the raw-artifact stage, while ledger map
-writes remain blocked by `ledger-state` and disclosed map writes remain
-blocked by `disclosure-boundary`. These rows are implementation work
-items for a future raw-ZKIR emitter, not permission to treat ledger map
-writes or invalid disclosure circuits as eligible under the current
-direct-emitter gate. Read-only ledger references and simple disclosed
-ledger assignments are different: they can remain eligible when
-represented as public ledger-read inputs or ledger-write outputs.
+effect shape that may block or cross a boundary: witness callbacks are
+`host-call` operations, map writes are `map-insert` operations, local
+diagnostics are `display` operations, explicit contract failures are
+`reject` operations, and disclosure assignments remain `assign`
+operations whose emitter support records `disclosure-boundary` only for
+invalid/non-ledger disclosure shapes. The map operation shape itself is no longer a
+blanket blocker: non-disclosure map inserts and disclosed ledger map
+inserts can pass through the experimental direct handoff to the
+raw-artifact stage, while non-disclosed ledger map writes remain blocked
+by `ledger-state` and non-ledger disclosure shapes remain blocked by
+`disclosure-boundary`. These rows are implementation work items for a
+future raw-ZKIR emitter, not permission to treat invalid disclosure
+circuits as eligible under the current direct-emitter gate. Read-only
+ledger references, simple disclosed ledger assignments, and disclosed
+ledger map inserts can remain eligible when represented as public
+ledger-read inputs or ledger-write outputs.
 Operation rows are also type-gated before direct handoff. Local
 assignments require a known target declaration and exact source/target
 Compact type equality. `IF` operations require a `Boolean` condition.
@@ -1869,10 +1870,11 @@ shape as a ready draft. Supported pure rejection assertions use
 writes use typed draft opcodes, `draft.host-call` and
 `draft.map-insert`. Read-only ledger-state references can now remain
 draft-ready because they are public proof-boundary inputs.
-Non-disclosure map inserts can also be draft-ready and continue through
-wire-program, encoder-input, raw-preview, raw-encoder, raw-text
-candidate, and raw-artifact handoff. Map inserts that write ledger state
-or disclose values still keep the enclosing circuit blocked through
+Non-disclosure map inserts and disclosed ledger map inserts can also be
+draft-ready and continue through wire-program, encoder-input,
+raw-preview, raw-encoder, raw-text candidate, and raw-artifact handoff.
+Map inserts that write ledger state without disclosure or disclose to
+non-ledger maps still keep the enclosing circuit blocked through
 `emitterReadiness` reasons such as `ledger-state` or
 `disclosure-boundary`; host callbacks remain blocked through
 `witness-callback`. Disclosure assignments keep the assignment opcode and
@@ -2761,11 +2763,12 @@ deterministic wire IDs, a ready internal wire program, and the
    The first emitter spike should accept circuits marked eligible for
    the current deterministic direct-emitter scope: pure public-input
    circuits, read-only ledger circuits whose ledger reads are explicit
-   public proof-boundary inputs, and simple disclosed ledger assignments
-   whose writes are explicit public proof-boundary outputs. Compare the
-   raw-ZKIR behavior against the Compact-backed pure hash commitment
-   golden first, then against read-only and disclosed-write ledger
-   fixtures. Ledger map writes, non-ledger/invalid disclosure
+   public proof-boundary inputs, simple disclosed ledger assignments,
+   and disclosed ledger map inserts whose writes are explicit public
+   proof-boundary outputs. Compare the raw-ZKIR behavior against the
+   Compact-backed pure hash commitment golden first, then against
+   read-only, disclosed-write, and disclosed-map ledger fixtures.
+   Non-disclosed ledger map writes, non-ledger/invalid disclosure
    transitions, witness callbacks, and witness storage remain on the
    Compact-managed path until their ABI and proof-runner conventions are
    specified.

@@ -275,13 +275,18 @@ let assignment_target_reasons ledger_names witness_names ~disclosure target =
   else if disclosure then []
   else [ "ledger-state" ]
 
+let map_insert_target_reasons ledger_names ~disclosure map_name =
+  if Hashtbl.mem ledger_names map_name then
+    if disclosure then [] else [ "ledger-state" ]
+  else if disclosure then [ "disclosure-boundary" ]
+  else []
+
 let rec statement_reasons ledger_names witness_names = function
   | Assign { target; source; disclosure; _ } ->
       assignment_target_reasons ledger_names witness_names ~disclosure target
       @ expr_read_reasons witness_names source
   | MapInsert { map_name; key; value; disclosure; _ } ->
-      (if disclosure then [ "disclosure-boundary" ] else [])
-      @ (if Hashtbl.mem ledger_names map_name then [ "ledger-state" ] else [])
+      map_insert_target_reasons ledger_names ~disclosure map_name
       @ expr_read_reasons witness_names key
       @ expr_read_reasons witness_names value
   | If { condition; then_body; else_body; _ } ->
@@ -2547,10 +2552,13 @@ let if_unsupported_reasons condition_type =
 
 let map_insert_unsupported_reasons ir ~map_name ~key_type ~value_type
     ~disclosure =
-  (if disclosure then [ "disclosure-boundary" ] else [])
-  @
   match find_decl_by_compact ir map_name with
-  | Some { map_of = Some map_decl; _ } ->
+  | Some ({ map_of = Some map_decl; _ } as decl) ->
+      (if disclosure then
+         if decl.storage = Ledger then [] else [ "disclosure-boundary" ]
+       else if decl.storage = Ledger then [ "ledger-state" ]
+       else [])
+      @
       let expected_key_type = compact_type_of_map_type map_decl.key_type in
       let expected_value_type = compact_type_of_map_type map_decl.value_type in
       (if String.equal expected_key_type key_type then []
@@ -2558,7 +2566,9 @@ let map_insert_unsupported_reasons ir ~map_name ~key_type ~value_type
       @
       if String.equal expected_value_type value_type then []
       else [ "unsupported-map-insert-value-type" ]
-  | _ -> [ "unsupported-map-insert-receiver" ]
+  | _ ->
+      (if disclosure then [ "disclosure-boundary" ] else [])
+      @ [ "unsupported-map-insert-receiver" ]
 
 let rec operation_json ctx = function
   | Assign { target; source; disclosure; _ } ->
