@@ -17,6 +17,24 @@ source. Positive examples should be rewritten to the v1 forms in this
 document; the old spellings belong only in invalid-profile tests with
 explicit diagnostics.
 
+## Review Corrections
+
+The current design resolves the latest bulletin-board syntax review as
+source-language decisions, not as interchangeable style options:
+
+| Review issue | V1 decision | Reason |
+| --- | --- | --- |
+| `CALL "PERSISTENT-HASH" ... RETURNING ...` versus `FUNCTION PERSISTENT-HASH(...)` | Use the COBOL-85 intrinsic form `FUNCTION PERSISTENT-HASH(...)` anywhere an expression is valid. Reject the `CALL` spelling under `MIDNIGHT-ZKIR-V1`. | Persistent hash is pure deterministic circuit work, not an effectful host callback. The same expression grammar should serve procedure code, `IF` conditions, `MOVE` sources, and property `EXPECT` clauses. |
+| `SECRET-KEY PIC X(32)` versus field-element storage | A bulletin-board secret key is byte transport data: use `OCTET-VECTOR LENGTH 32` or `PIC X(32) USAGE IS OCTET-VECTOR`. Use `ZK-FIELD-ELEMENT` / `PIC 9(78) USAGE IS COMPUTATIONAL-X` only for values that are semantically scalar field elements. | A 32-byte preimage and a field scalar have different validity checks. Conflating them would hide a bytes-to-field conversion inside a declaration. |
+| `OCTET-VECTOR LENGTH 32 -> PIC 9(78)` shorthand | Invalid rule. `OCTET-VECTOR LENGTH N` expands to `PIC X(N) USAGE IS OCTET-VECTOR`; only `ZK-FIELD-ELEMENT` expands to `PIC 9(78) USAGE IS COMPUTATIONAL-X`. | CABOL remains PIC/USAGE-first, but sugar must preserve the value domain instead of choosing the backend's internal representation. |
+| `DISCLOSE target FROM source` versus COBOL-shaped movement | Prefer `MOVE source TO ledger-target WITH DISCLOSURE`. Accept `DISCLOSE source TO ledger-target` as an alias. Reject `DISCLOSE ledger-target FROM source`. | Privacy-boundary writes should use the same source-to-target direction as ordinary COBOL `MOVE`; the reversed draft form is too easy to misread at a public-state boundary. |
+| overwide `PIC X(64)` entry input | Raise a local circuit-input construction error, for example `MIDNIGHT-SIZE-001` in phase `input-adapter`. Do not truncate, do not run the contract, and do not report it as an on-chain rejection. | The proof must be about the value the caller supplied, not about a silently modified prefix. |
+
+These choices are deliberately breaking choices while CABOL has no
+external compatibility contract. They should be reflected in parser
+diagnostics, source maps, generated examples, property generators,
+shrinking, and replay artifacts.
+
 ## Normative Syntax Contract
 
 This section is the single source of truth for the review decisions that

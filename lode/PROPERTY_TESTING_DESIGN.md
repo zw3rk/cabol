@@ -57,8 +57,23 @@ typed generator, shrinker, replay harness, and oracle must preserve the
 same syntactic category, storage domain, and failure phase that the real
 compiler sees from hand-written CABOL.
 
-The four bulletin-board review decisions are mandatory generator
-invariants:
+The latest bulletin-board review turns into five generator-level
+obligations:
+
+| Generated semantic choice | Required positive rendering | Invalid-profile or shrinker rule |
+| --- | --- | --- |
+| pure persistent hash | `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)` | Do not render or shrink it to `CALL "PERSISTENT-HASH" ... RETURNING ...` unless the generated case is explicitly testing that target diagnostic. |
+| byte-vector secret, public key, digest, nonce, or message fragment | `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR` | Do not shrink or replay it as `PIC 9(78) USAGE IS COMPUTATIONAL-X`; that changes the semantic domain from bytes to field scalar. |
+| scalar field element | `ZK-FIELD-ELEMENT`, `PIC 9(78) USAGE IS COMPUTATIONAL-X`, or `PIC 9(78) USAGE IS ZK-FIELD-ELEMENT` | Do not combine it with `OCTET-VECTOR LENGTH N` until CABOL has an explicit bytes-to-field conversion intrinsic with visible failure semantics. |
+| ledger disclosure | `MOVE source TO ledger-target WITH DISCLOSURE`, with `DISCLOSE source TO ledger-target` only for alias coverage | Keep `DISCLOSE ledger-target FROM source` as an invalid-profile case; never repair it by swapping operands during shrinking. |
+| overwide target-boundary value | phase-qualified local input/proof-setup expectation, such as `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"` | Preserve the original overwide scenario value. Do not truncate to the accepted prefix and do not rewrite the failure as `EXPECT REJECTS`. |
+
+In other words, the property model stores the author's typed intent
+before it stores text. A generator may choose source sugar, but the
+minimized counterexample must still carry the same canonical `PIC`,
+`USAGE`, semantic domain, and failure phase that caused the bug.
+
+The bulletin-board review decisions are mandatory generator invariants:
 
 - deterministic circuit work is printed as COBOL-85-style intrinsic
   expressions such as `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SK)`;
