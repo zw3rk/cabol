@@ -253,9 +253,11 @@ failures as "ZK circuit generation errors", but artifacts, diagnostics,
 and property expectations must still preserve the exact phase.
 
 For a source or scenario string literal, the checked width is the lowered
-ABI byte width after the configured source encoding. A 100-byte ASCII
-message passed to `PASSING-MESSAGE PIC X(64)` is therefore an
-`input-adapter` failure before `PROCEDURE DIVISION` begins. No circuit
+ABI byte width after the configured source encoding. A 100-character
+ASCII message passed to `PASSING-MESSAGE PIC X(64)` is a 100-byte
+adapter value, so it is an `input-adapter` failure before `PROCEDURE
+DIVISION` begins. For non-ASCII text, the encoded byte width is the
+acceptance rule; character count is only diagnostic context. No circuit
 witness is assembled, no proof is produced, no transaction is submitted,
 and contract code cannot catch or reclassify the failure with
 `REJECT-TRANSACTION`.
@@ -952,7 +954,7 @@ The phase matters:
 | Witness callback returns an overwide value | `proof-setup` | witness server returns 33 bytes for `OCTET-VECTOR LENGTH 32` |
 | Public proof or public input fails verifier checks | on-chain rejection | malformed public transaction/proof artifact |
 
-Only the last case is an on-chain rejection. The first four are local
+Only the last case is an on-chain rejection. The earlier cases are local
 errors and must not produce a proof or submitted transaction.
 
 The input adapter must validate the original supplied value, not the

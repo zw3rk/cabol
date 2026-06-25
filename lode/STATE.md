@@ -1660,10 +1660,14 @@ artifact derived from the validated encoder input. It emits deterministic
 preview text only for circuits whose encoder-input validation reports
 `readyForRawEncoder: true` as top-level raw-preview circuits; read-only
 ledger circuits can now reach this stage and the preview text includes a
-`ledger-reads [...]` boundary line. Ledger-write, witness, and
-disclosure circuits such as the bulletin board still report
-`no-raw-preview-circuits`, but skipped rows may now carry a diagnostic
-`blockedRawPreview` when a `blockedEncoderInput` exists.
+`ledger-reads [...]` boundary line. Simple disclosed ledger-write
+circuits can now reach this stage too, with preview text that includes
+`ledger-writes [...]` boundary lines and final experimental raw-artifact
+metadata for the ledger-write proof output. Witness-callback circuits
+such as the full privacy bulletin board still report
+`no-raw-preview-circuits`, because their blocked host-call rows do not
+yet satisfy raw-encoder readiness, but skipped rows may now carry a
+diagnostic `blockedRawPreview` when a `blockedEncoderInput` exists.
 The artifact records `rawPreviewEmitted`, `rawPreviewCircuits`,
 top-level `rawPreviewValidation`, per-circuit wire/instruction counts,
 `rawPreviewPath`, `rawPreviewNonEmpty`, `rawPreviewByteLength`,

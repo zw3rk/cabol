@@ -1459,7 +1459,8 @@ the byte domain (`OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS
 OCTET-VECTOR`) instead of printing it as `PIC 9(78) USAGE IS
 COMPUTATIONAL-X`.
 
-Example diagnostic:
+Example diagnostic for a generated 100-character ASCII scenario
+argument:
 
 ```text
 privacy_bulletin_board.cabol:42:16:
@@ -1470,8 +1471,9 @@ privacy_bulletin_board.cabol:42:16:
 
 In property terms, a 100-byte value passed to a `PIC X(64)` entry-point
 argument is an `input-adapter` failure before proof construction. The
-harness should assert a local diagnostic such as `MIDNIGHT-SIZE-001`,
-not an on-chain rejection.
+harness should assert a phase-qualified local diagnostic such as
+`MIDNIGHT-SIZE-001`, not a contract rejection, not `EXPECT REJECTS`, and
+not an on-chain verifier rejection.
 
 The generator must keep that 100-byte value intact until the
 entry-point adapter sees it. Shrinking may reduce the payload to the
