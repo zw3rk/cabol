@@ -68,23 +68,28 @@
 > `ledgerWriteWires` through wire-program, encoder-input, raw-preview,
 > raw-encoder, raw-text, and final direct raw-artifact rows plus
 > `ledgerReadBoundaries` and `ledgerWriteBoundaries` in the final
-> artifact; blocked witness-callback circuits now also preserve
+> artifact; circuits that remain blocked by witness-storage reads now
+> also preserve
 > explicit `witnessCallbackArgumentWireIds`,
 > `witnessCallbackReturnWireIds`,
 > `witnessCallbackReturnWires`, and `witnessStorageWires` through that
 > same blocked handoff chain and copy boundary `witnessCallbacks` into
 > final raw-artifact rows without changing eligibility; host-call
 > operation rows are now structurally supported by the experimental
-> direct emitter, so the remaining `witness-callback` blocker is an
-> explicit privacy/boundary eligibility gate, while comparison
+> direct emitter, and callbacks that return into `WITNESS-STORAGE`
+> without any later witness read may proceed as witness-return proof
+> inputs through the experimental direct raw-artifact handoff, while
+> later witness-storage reads and unsupported host-callback shapes remain
+> explicit privacy/boundary eligibility gates; comparison
 > and manifest summaries now count raw-artifact public input,
 > ledger-read, ledger-write, witness-callback, witness wire, witness
 > storage wire, local proof input/output template, and return-boundary
 > metadata per circuit and in aggregate;
 > non-disclosed
 > ledger map writes, non-ledger/invalid
-> disclosure moves, witness storage, and witness callbacks still block
-> the current direct handoff;
+> disclosure moves, witness-storage reads, callbacks with witness-tainted
+> arguments, and callbacks without a typed witness-storage return sink
+> still block the current direct handoff;
 > pure source-level statically bounded `PERFORM VARYING` and
 > `PERFORM UNTIL` loops now reach that same handoff after unrolling into
 > assignment, `binary-op`, and return rows;
@@ -976,15 +981,18 @@ as `export pure circuit`, matching the Compact purity surface used by
 managed TypeScript artifacts. Ledger/witness/disclosure circuits such as
 the bulletin board remain ordinary `export circuit` declarations. The
 direct-ZKIR handoff is now broader than Compact purity: read-only ledger
-references may proceed as explicit public proof-boundary inputs, and
-simple `MOVE source TO ledger-target WITH DISCLOSURE` assignments may
-proceed as explicit public ledger-write boundary outputs. Ledger map
-writes, non-ledger disclosure shapes, witness storage, and witness
-callbacks remain blocked. The proof plan distinguishes ordinary
-witness-only runtime circuits from ledger-touching provable circuits:
-witness-only circuits
-are `impure-witness-runtime` and do not require `.zkir` / key outputs,
-whereas ledger-touching circuits are `provable-zkir`.
+references may proceed as explicit public proof-boundary inputs, simple
+`MOVE source TO ledger-target WITH DISCLOSURE` assignments may proceed
+as explicit public ledger-write boundary outputs, and a host callback
+that returns into `WITNESS-STORAGE` may proceed when the witness value
+is only a proof-setup input sink. Ledger map writes, non-ledger
+disclosure shapes, later witness-storage reads, witness-tainted callback
+arguments, and host callbacks without a typed witness-storage return
+sink remain blocked. The proof plan distinguishes ordinary witness-only
+runtime circuits from ledger-touching provable circuits:
+witness-only circuits are `impure-witness-runtime` and do not require
+`.zkir` / key outputs, whereas ledger-touching circuits are
+`provable-zkir`.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison
@@ -1220,11 +1228,13 @@ hash commitment circuit under `test/golden/midnight/pure_hash_commitment/`.
 The pure-circuit golden has no ledger storage, witness callback, or
 disclosure write, so it is the first stable comparison fixture for a
 later direct raw-ZKIR emitter. The manifest now marks its `commit`
-circuit as direct-ZKIR eligible while the privacy bulletin-board
-circuits remain ineligible with explicit witness-callback and
-witness-storage reasons. Read-only ledger circuits and simple disclosed
-ledger-write circuits may also be direct-ZKIR eligible when their ledger
-reads/writes are represented as public proof-boundary inputs/outputs.
+circuit as direct-ZKIR eligible, and witness-only callback sink circuits
+can also be direct-ZKIR eligible as `impure-witness-runtime` handoff
+rows. The privacy bulletin-board circuits remain ineligible with
+explicit `witness-storage` reasons because they later read the callback
+return. Read-only ledger circuits and simple disclosed ledger-write
+circuits may also be direct-ZKIR eligible when their ledger reads/writes
+are represented as public proof-boundary inputs/outputs.
 CABOL also emits `contract.direct-zkir-plan.json`, a
 plan-only JSON operation graph for eligible direct circuits that records
 top-level candidate and emitter-readiness aggregates:
@@ -1277,9 +1287,11 @@ rows with blocker reasons such as `ledger-state` and
 missing boundaries rather than opaque skipped names. Witness callbacks
 are also represented explicitly as typed `host-call` rows; the
 operation shape is now structurally supported by the experimental
-direct emitter, while circuits that contain witness callbacks still
-remain direct-ineligible through the separate `witness-callback`
-privacy/boundary gate. Non-disclosure `map-insert` rows and disclosed
+direct emitter. A callback whose return is a witness-storage sink can be
+direct-eligible when the witness value is not subsequently read, while
+later witness-storage reads still block with `witness-storage` and
+unsupported callback shapes still block with `witness-callback`.
+Non-disclosure `map-insert` rows and disclosed
 ledger map writes are now supported by the experimental direct handoff
 through the raw-artifact stage; non-disclosed ledger map writes and
 invalid disclosure shapes remain blocked by ledger/disclosure boundary
@@ -1566,9 +1578,11 @@ structured but block with `unsupported-assignment-target`,
 `unsupported-return-unit-circuit-type`,
 `unsupported-map-insert-receiver`, `unsupported-map-insert-key-type`, or
 `unsupported-map-insert-value-type`. Host calls are structurally
-supported operation rows; `witness-callback` remains a circuit
-eligibility blocker until CABOL opens direct proof-boundary support for
-private callback inputs. This is an
+supported operation rows. A callback returning into witness storage is
+eligible as a proof-setup input sink when no later operation reads that
+witness value; callbacks with witness-tainted arguments, callbacks
+without a typed return sink, and later witness-storage reads still keep
+the circuit out of the direct handoff. This is an
 emitter-shaped comparison artifact, not official Midnight ZKIR. CABOL
 also writes `contract.direct-zkir-wire-program.json`, an internal
 wire-program artifact derived from draft-ready direct circuits and blocked

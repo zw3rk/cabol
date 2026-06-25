@@ -193,11 +193,14 @@ let expr_read_reasons witness_names expr =
   let witness_refs = expression_references_names witness_names expr in
   if witness_refs = [] then [] else [ "witness-storage" ]
 
-let expr_write_reasons ledger_names witness_names expr =
-  let ledger_refs = expression_references_names ledger_names expr in
-  let witness_refs = expression_references_names witness_names expr in
-  (if ledger_refs = [] then [] else [ "ledger-state" ])
-  @ if witness_refs = [] then [] else [ "witness-storage" ]
+let host_call_return_reasons ledger_names witness_names = function
+  | None -> [ "witness-callback" ]
+  | Some returning ->
+      let ledger_refs = expression_references_names ledger_names returning in
+      let witness_refs = expression_references_names witness_names returning in
+      if ledger_refs <> [] then [ "ledger-state" ]
+      else if witness_refs <> [] then []
+      else [ "witness-callback" ]
 
 let assignment_target_reasons ledger_names witness_names ~disclosure target =
   let ledger_refs = expression_references_names ledger_names target in
@@ -232,11 +235,8 @@ let rec direct_ineligibility_reasons ledger_names witness_names = function
         |> List.concat_map
              (direct_ineligibility_reasons ledger_names witness_names))
   | HostCall { args; returning; _ } ->
-      [ "witness-callback" ]
-      @ (args |> List.concat_map (expr_read_reasons witness_names))
-      @ Option.value
-          (Option.map (expr_write_reasons ledger_names witness_names) returning)
-          ~default:[]
+      (args |> List.concat_map (expr_read_reasons witness_names))
+      @ host_call_return_reasons ledger_names witness_names returning
   | Display { message; _ } -> expr_read_reasons witness_names message
   | Return { value; _ } -> expr_read_reasons witness_names value
   | Reject _ -> []

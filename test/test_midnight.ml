@@ -455,10 +455,12 @@ let test_midnight_artifacts_are_written _ =
     {|"rawArtifactAvailable": false|} manifest;
   assert_contains "manifest records direct ineligible circuit"
     {|"eligible": false|} manifest;
-  assert_contains "manifest records witness-callback ineligibility"
-    {|"witness-callback"|} manifest;
+  assert_contains "manifest records witness-storage ineligibility reason"
+    {|"reasons": [ "witness-storage" ]|} manifest;
   assert_contains "manifest records witness-storage ineligibility"
     {|"witness-storage"|} manifest;
+  assert_not_contains "manifest no longer treats callback return sink as blocker"
+    {|"witness-callback"|} manifest;
   assert_not_contains "manifest does not treat simple disclosure as direct blocker"
     {|"disclosure-boundary"|} manifest;
   assert_contains "manifest records proof-required circuit"
@@ -650,7 +652,11 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} direct_plan;
   assert_contains "direct plan skips post circuit"
     {|"compactName": "post_message"|} direct_plan;
-  assert_contains "direct plan records skipped witness reason"
+  assert_contains "direct plan records skipped witness storage reason"
+    {|"reasons": [ "witness-storage" ]|} direct_plan;
+  assert_contains "direct plan records blocked witness storage reason"
+    {|"blockingReasons": [ "witness-storage" ]|} direct_plan;
+  assert_not_contains "direct plan does not block witness return sink callbacks"
     {|"witness-callback"|} direct_plan;
   assert_contains "direct plan records blocked circuit plan"
     {|"blockedPlan": {|} direct_plan;
@@ -1514,13 +1520,26 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   let direct_plan =
     read_file (Filename.concat dir "contract.direct-zkir-plan.json")
   in
-  assert_contains "direct plan records witness-only ineligibility"
+  assert_contains "direct plan marks witness-only callback sink eligible"
+    {|"eligibleCircuits": [ "run" ]|} direct_plan;
+  assert_contains "direct plan counts witness-only callback sink eligible"
+    {|"eligibleCircuitCount": 1|} direct_plan;
+  assert_contains "direct plan marks witness-only callback sink emitter-ready"
+    {|"emitterReadyCircuits": [ "run" ]|} direct_plan;
+  assert_contains "direct plan records no emitter-blocked witness-only circuits"
+    {|"emitterBlockedCircuits": []|} direct_plan;
+  assert_contains "direct plan records no skipped witness-only circuits"
+    {|"skippedCircuits": []|} direct_plan;
+  assert_contains "direct plan records no witness-only ineligibility reasons"
+    {|"unsupportedReasons": []|} direct_plan;
+  assert_not_contains "direct plan does not report witness-only callback blocker"
     {|"witness-callback"|} direct_plan;
   assert_contains "direct plan records witness host-call argument ids"
     {|"argumentExpressionIds": [ "expr-|} direct_plan;
+  assert_contains "direct plan records witness host-call operation shape"
+    {|"emitterKind": "host-call"|} direct_plan;
   assert_contains "direct plan supports witness host-call operation shape"
-    {|"emitterKind": "host-call",
-              "unsupportedReasons": []|} direct_plan;
+    {|"unsupportedReasons": []|} direct_plan;
   let direct_boundary =
     read_file (Filename.concat dir "contract.direct-zkir-boundary.json")
   in
@@ -1530,6 +1549,12 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
     {|"proofSurface": "impure-witness-runtime"|} direct_boundary;
   assert_contains "direct boundary records witness-only artifact policy"
     {|"proofArtifactPolicy": "runtime-only-witness-impure"|} direct_boundary;
+  assert_contains "direct boundary marks witness-only direct eligible"
+    {|"directEligibleCircuits": [ "run" ]|} direct_boundary;
+  assert_contains "direct boundary marks witness-only raw text candidate eligible"
+    {|"directEligibleForRawTextCandidate": true|} direct_boundary;
+  assert_contains "direct boundary records no witness-only ineligibility"
+    {|"directIneligibilityReasons": []|} direct_boundary;
   assert_contains "direct boundary records witness callback"
     {|"compactName": "get_local_witness"|} direct_boundary;
   let direct_draft =
@@ -1572,6 +1597,18 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   let direct_raw_artifact =
     read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
   in
+  assert_contains "direct raw artifact is ready for witness-only runtime"
+    {|"status": "direct-raw-artifact-ready"|} direct_raw_artifact;
+  assert_contains "direct raw artifact emits witness-only sidecar"
+    {|"directRawArtifactEmitted": true|} direct_raw_artifact;
+  assert_contains "direct raw artifact classifies witness-only proof surface"
+    {|"proofSurface": "impure-witness-runtime"|} direct_raw_artifact;
+  assert_contains "direct raw artifact records witness-only artifact policy"
+    {|"proofArtifactPolicy": "runtime-only-witness-impure"|} direct_raw_artifact;
+  assert_contains "direct raw artifact records witness return proof input"
+    {|"witnessReturns": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact records no return value"
+    {|"present": false|} direct_raw_artifact;
   assert_contains "direct raw artifact preserves witness host-call argument wires"
     {|"argumentExpressionInputWireIds": [ "wire-|} direct_raw_artifact;
   assert_contains "direct raw artifact preserves witness host-call returning wire"
@@ -1579,10 +1616,18 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
-  assert_contains "direct comparison keeps witness-only skipped"
-    {|"comparisonResult": "skipped-ineligible"|} direct_comparison;
+  assert_contains "direct comparison records witness-only eligible circuit"
+    {|"eligibleCircuits": [ "run" ]|} direct_comparison;
+  assert_contains "direct comparison waits for witness-only runtime reference"
+    {|"status": "waiting-for-managed-runtime-reference"|} direct_comparison;
+  assert_contains "direct comparison records unavailable runtime reference"
+    {|"comparisonResult": "runtime-reference-unavailable"|} direct_comparison;
   assert_contains "direct comparison records witness-only runtime reference"
     {|"managedReferenceKind": "impure-witness-runtime"|} direct_comparison;
+  assert_contains "direct comparison classifies witness-only raw artifact surface"
+    {|"rawArtifactProofSurface": "impure-witness-runtime"|} direct_comparison;
+  assert_contains "direct comparison records witness-only local proof witness"
+    {|"rawArtifactLocalProofWitnessReturnCount": 1|} direct_comparison;
   assert_contains "direct comparison does not require proof"
     {|"requiredForProof": false|} direct_comparison
 
