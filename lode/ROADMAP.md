@@ -2851,14 +2851,21 @@ dependencies.
   output `n` directly after the `AT SCRIPT-HASH` check instead of
   aggregating every output at the script again, matching the syntax and
   avoiding duplicated output scans. The CTF-06 fixture declares the
-  exploit shape as one script input, one script output, one input policy
-  with one token, and two output policies with one token each; redundant
-  value/count clauses were removed from the final continuation assertion
-  because the procedure already checks those values before the datum
-  assertion. A follow-up replaced the fixture's aggregate single-script
-  value reads with indexed `value-of-input-asset` /
-  `value-of-output-asset` calls, relying on the existing exact script
-  input/output count guards and declared value-map bounds. A later
+  exploit shape as one script input, one script output, two total input
+  value policies (ADA plus the selected native policy), and two total
+  output value policies with one token each; redundant value/count
+  clauses were removed from the final continuation assertion because
+  the procedure already checks those values before the datum assertion.
+  A 2026-06-25 correctness follow-up changed the input policy bound
+  from one to two after review showed that bounded indexed asset
+  lookups scan total serialized `Value` map policy entries, so a
+  one-policy input bound could miss the selected native policy when ADA
+  occupies the first slot. The corrected CTF-06 profile is 35,859 bytes
+  / 451 lines / 62 builtins. A follow-up replaced the fixture's
+  aggregate single-script value reads with indexed
+  `value-of-input-asset` / `value-of-output-asset` calls, relying on
+  the existing exact script input/output count guards and declared
+  value-map bounds. A later
   follow-up fuses discarded single-destination `COMPUTE` temporaries
   into immediate reject guards; it applies to the CTF-06 minimum-tip
   guard and changes the emitted artifact control shape. A subsequent
@@ -2956,10 +2963,13 @@ dependencies.
   `CabolBlaster.Prepared` after 300 seconds. A focused Nix rerun
   against the then-current 34,369-byte / 433-line / 62-builtin profile
   still timed out in `CabolBlaster.Prepared` after 300 seconds. A
-  focused Nix rerun against the current 31,930-byte / 404-line /
+  focused Nix rerun against the then-current 31,930-byte / 404-line /
   58-builtin profile still timed out in `CabolBlaster.Prepared` after
-  300 seconds. Strict `Valid` is not yet established for CTF-06, so its
-  remaining blocker is still Blaster
+  300 seconds. After the input `Value` policy bound was corrected from
+  one total policy slot to two, a focused Nix rerun against the
+  35,859-byte / 451-line / 62-builtin profile also timed out in
+  `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
+  established for CTF-06, so its remaining blocker is still Blaster
   preparation scale,
   not missing source syntax, missing value-map lowering, cold
   dependency-cache setup, or a recursive UPLC list walker.

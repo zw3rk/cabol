@@ -3774,6 +3774,112 @@ END CONTRACT test-bounded-value-map-multi-slots.
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 
+let test_indexed_input_asset_one_policy_bound_stops_after_first_slot_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-indexed-input-asset-one-policy-bound.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-indexed-input-asset-one-policy-bound.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_indexed_input_asset_one_policy_bound.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-policy indexed input asset lookup should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"one-policy indexed input asset lookup should stop after first policy"
+        0
+        (count_letcont_prefix "voab_pol_tail" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
+let test_indexed_input_asset_two_policy_bound_scans_second_slot_cps _ =
+  let code = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. test-indexed-input-asset-two-policy-bound.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+77 WS-INPUT-ASSET PIC S9(18) USAGE TOKEN-AMOUNT VALUE 0.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 FILLER PIC X(1).
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(64) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 1 TIMES.
+   05 SCR-INPUT-VALUE-POLICIES OCCURS 2 TIMES.
+   05 SCR-INPUT-VALUE-TOKENS OCCURS 1 TIMES.
+
+PROCEDURE DIVISION.
+    MAIN.
+        CALL "value-of-input-asset"
+             USING 0 EXPECTED-POLICY-ID EXPECTED-ASSET-NAME
+             RETURNING WS-INPUT-ASSET.
+        ACCEPT.
+
+END CONTRACT test-indexed-input-asset-two-policy-bound.
+|} in
+  match
+    Parse.parse_string
+      ~filename:"test_indexed_input_asset_two_policy_bound.cabol"
+      code
+  with
+  | Ok prog ->
+      let cps = Transform.transform_program prog in
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-policy indexed input asset lookup should not emit fix walkers"
+        0
+        (count_builtin "fix" cps.body);
+      assert_equal
+        ~printer:string_of_int
+        ~msg:"two-policy indexed input asset lookup should scan the second policy slot"
+        1
+        (count_letcont_prefix "voab_pol_tail" cps.body)
+  | Error err ->
+      assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
+
 let test_mint_asset_value_without_bounds_keeps_value_walkers_cps _ =
   let code = {|
 IDENTIFICATION DIVISION.
@@ -6957,6 +7063,10 @@ let suite =
       test_bounded_value_map_single_slots_skip_final_tails_cps;
     "test_bounded_value_map_multi_slots_keep_intermediate_tails_cps" >::
       test_bounded_value_map_multi_slots_keep_intermediate_tails_cps;
+    "test_indexed_input_asset_one_policy_bound_stops_after_first_slot_cps" >::
+      test_indexed_input_asset_one_policy_bound_stops_after_first_slot_cps;
+    "test_indexed_input_asset_two_policy_bound_scans_second_slot_cps" >::
+      test_indexed_input_asset_two_policy_bound_scans_second_slot_cps;
     "test_mint_asset_value_without_bounds_keeps_value_walkers_cps" >::
       test_mint_asset_value_without_bounds_keeps_value_walkers_cps;
     "test_indexed_input_output_asset_values_use_bounded_maps_cps" >::
