@@ -74,7 +74,10 @@ invariants:
   A 100-byte generated argument for a `PIC X(64)` entry field is kept as
   a 100-byte adapter input and expected to fail with a phase-qualified
   local diagnostic, not truncated into a successful 64-byte value and not
-  rewritten as `EXPECT REJECTS`.
+  rewritten as `EXPECT REJECTS`. When examples say "100 characters",
+  they mean an ASCII fixture where the encoded ABI width is also 100
+  bytes; non-ASCII fixtures must preserve and report the encoded byte
+  width that the Midnight adapter actually validates.
 
 Property generation must mirror the compiler's `PIC` / `USAGE`
 canonicalization instead of choosing whatever representation is most
@@ -1387,6 +1390,10 @@ are local ZK circuit generation failures before circuit execution:
 entry-point arguments fail in the `input-adapter` phase, while witness
 values fail in `proof-setup`. No proof is created, no transaction is
 submitted, and no contract-level `REJECT-TRANSACTION` branch runs.
+`PIC X(N)` boundary width is checked after source encoding against the
+lowered ABI byte width. Property fixtures may use ASCII strings to make
+character and byte counts line up, but the generator and shrinker must
+track the byte count because that is what the adapter rejects.
 The property model must not treat this as a `.cabol` runtime `MOVE` that
 classic-COBOL-truncates before evaluation. The original generated
 payload is the adapter input, and the adapter either accepts it exactly

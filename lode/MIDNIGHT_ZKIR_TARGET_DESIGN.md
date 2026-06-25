@@ -47,11 +47,12 @@ bytes into field limbs during lowering.
 Latest review resolution, stated as compiler decisions:
 
 - `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)` is ordinary
-  executable expression syntax. A procedure `MOVE ... TO ...`, a
-  comparison such as `EQUAL TO FUNCTION ...`, and a property `EXPECT`
-  clause all use the same expression node. `CALL "PERSISTENT-HASH"` is
-  not a second spelling for the same operation; it is a host-call shaped
-  draft form that must be rejected under `MIDNIGHT-ZKIR-V1`.
+  executable expression syntax in the COBOL-85 intrinsic-function sense.
+  A procedure `MOVE ... TO ...`, a comparison such as `EQUAL TO FUNCTION
+  ...`, and a property `EXPECT` clause all use the same expression node.
+  `CALL "PERSISTENT-HASH"` is not a second spelling for the same
+  operation; it is a host-call shaped draft form that must be rejected
+  under `MIDNIGHT-ZKIR-V1`.
 - The type model remains PIC/USAGE-first. `OCTET-VECTOR LENGTH N`
   canonicalizes to `PIC X(N) USAGE IS OCTET-VECTOR`; it never
   canonicalizes to `PIC 9(78)`. `ZK-FIELD-ELEMENT` canonicalizes to
@@ -909,8 +910,8 @@ Failure classes:
 
 2. **Local input-adapter/proof-setup errors**
 
-   Failed assertions, bad witness shape, or oversized inputs before a
-   transaction is submitted.
+   ABI shape failures, bad witness shape, duplicate supplied boundary
+   names, or oversized inputs before a transaction is submitted.
 
 3. **On-chain verifier rejections**
 
@@ -1008,6 +1009,12 @@ callback return diagnostics; compatibility entry points still return the
 plain diagnostic list for existing callers.
 For fixed byte values, ordinary `PIC X(N)` arguments reject overwide
 values and `OCTET-VECTOR LENGTH N` values require exactly `N` bytes.
+Under `MIDNIGHT-ZKIR-V1`, the boundary check is expressed in lowered ABI
+bytes after the configured source encoding. The bulletin-board example
+usually says "100 characters" only for an ASCII fixture where 100
+characters also encode to 100 bytes; a non-ASCII input should report the
+encoded byte width, and tooling may also include the source character
+count as secondary local context.
 Witness returns use the same target declaration rule, so an overwide
 `GET-LOCAL-WITNESS` result fails during local proof setup before the
 Compact or ZKIR proof path sees the value.
