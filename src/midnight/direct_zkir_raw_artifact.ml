@@ -139,6 +139,9 @@ let ledger_read_boundaries boundary =
 let ledger_write_boundaries boundary =
   boundary_list "ledgerWriteBoundaries" boundary
 
+let witness_callbacks boundary =
+  boundary_list "witnessCallbacks" boundary
+
 let boundary_has_public_inputs_field = function
   | Some row -> has_field "publicInputs" row
   | None -> false
@@ -149,6 +152,10 @@ let boundary_has_ledger_read_boundaries_field = function
 
 let boundary_has_ledger_write_boundaries_field = function
   | Some row -> has_field "ledgerWriteBoundaries" row
+  | None -> false
+
+let boundary_has_witness_callbacks_field = function
+  | Some row -> has_field "witnessCallbacks" row
   | None -> false
 
 let return_boundary_json = function
@@ -594,6 +601,7 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
   let public_input_boundaries = public_input_boundaries boundary in
   let ledger_read_boundaries = ledger_read_boundaries boundary in
   let ledger_write_boundaries = ledger_write_boundaries boundary in
+  let witness_callbacks = witness_callbacks boundary in
   let return_boundary = return_boundary_json boundary in
   let rejection_points = boundary_list "rejectionPoints" boundary in
   let display_diagnostics = boundary_list "displayDiagnostics" boundary in
@@ -631,9 +639,15 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
     && has_field "ledgerReadWires" row
     && has_field "ledgerWriteWireIds" row
     && has_field "ledgerWriteWires" row
+    && has_field "witnessCallbackArgumentWireIds" row
+    && has_field "witnessCallbackArgumentWires" row
+    && has_field "witnessCallbackReturnWireIds" row
+    && has_field "witnessCallbackReturnWires" row
+    && has_field "witnessStorageWires" row
     && boundary_has_public_inputs_field boundary
     && boundary_has_ledger_read_boundaries_field boundary
     && boundary_has_ledger_write_boundaries_field boundary
+    && boundary_has_witness_callbacks_field boundary
     && boundary_has_return_metadata boundary
   in
   let validation =
@@ -686,6 +700,25 @@ let raw_artifact_row_json ?(blocked_for_direct_raw_artifact = false)
       ("publicInputBoundaries", `List public_input_boundaries);
       ("ledgerReadBoundaries", `List ledger_read_boundaries);
       ("ledgerWriteBoundaries", `List ledger_write_boundaries);
+      ("witnessCallbacks", `List witness_callbacks);
+      ( "witnessCallbackArgumentWireIds",
+        Option.value
+          (assoc "witnessCallbackArgumentWireIds" row)
+          ~default:(`List []) );
+      ( "witnessCallbackArgumentWires",
+        Option.value
+          (assoc "witnessCallbackArgumentWires" row)
+          ~default:(`List []) );
+      ( "witnessCallbackReturnWireIds",
+        Option.value
+          (assoc "witnessCallbackReturnWireIds" row)
+          ~default:(`List []) );
+      ( "witnessCallbackReturnWires",
+        Option.value
+          (assoc "witnessCallbackReturnWires" row)
+          ~default:(`List []) );
+      ( "witnessStorageWires",
+        Option.value (assoc "witnessStorageWires" row) ~default:(`List []) );
       ("returnBoundary", return_boundary);
       ("rejectionPoints", `List rejection_points);
       ("rejectionPointCount", `Int (List.length rejection_points));
@@ -991,6 +1024,26 @@ let raw_artifact_map_json ~source_raw_text ~source_boundary contract row =
         Option.value (assoc "ledgerReadBoundaries" row) ~default:(`List []) );
       ( "ledgerWriteBoundaries",
         Option.value (assoc "ledgerWriteBoundaries" row) ~default:(`List []) );
+      ( "witnessCallbacks",
+        Option.value (assoc "witnessCallbacks" row) ~default:(`List []) );
+      ( "witnessCallbackArgumentWireIds",
+        Option.value
+          (assoc "witnessCallbackArgumentWireIds" row)
+          ~default:(`List []) );
+      ( "witnessCallbackArgumentWires",
+        Option.value
+          (assoc "witnessCallbackArgumentWires" row)
+          ~default:(`List []) );
+      ( "witnessCallbackReturnWireIds",
+        Option.value
+          (assoc "witnessCallbackReturnWireIds" row)
+          ~default:(`List []) );
+      ( "witnessCallbackReturnWires",
+        Option.value
+          (assoc "witnessCallbackReturnWires" row)
+          ~default:(`List []) );
+      ( "witnessStorageWires",
+        Option.value (assoc "witnessStorageWires" row) ~default:(`List []) );
       ( "returnBoundary",
         Option.value (assoc "returnBoundary" row) ~default:`Null );
       ( "rejectionPoints",

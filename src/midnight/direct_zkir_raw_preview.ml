@@ -651,6 +651,12 @@ let circuit_preview_json ?(blocked_for_raw_preview = false) contract circuit =
   let public_input_wire_ids = assoc_string_list "publicInputWireIds" circuit in
   let ledger_read_wire_ids = assoc_string_list "ledgerReadWireIds" circuit in
   let ledger_write_wire_ids = assoc_string_list "ledgerWriteWireIds" circuit in
+  let witness_callback_argument_wire_ids =
+    assoc_string_list "witnessCallbackArgumentWireIds" circuit
+  in
+  let witness_callback_return_wire_ids =
+    assoc_string_list "witnessCallbackReturnWireIds" circuit
+  in
   let return_wire_ids = assoc_string_list "returnWireIds" circuit in
   let preview_text = if ready then circuit_preview_text contract circuit else "" in
   let raw_preview_program =
@@ -698,6 +704,17 @@ let circuit_preview_json ?(blocked_for_raw_preview = false) contract circuit =
          string_list_json ledger_write_wire_ids );
        ( "ledgerWriteWires",
          `List (wire_rows_by_ids wires ledger_write_wire_ids) );
+       ( "witnessCallbackArgumentWireIds",
+         string_list_json witness_callback_argument_wire_ids );
+       ( "witnessCallbackArgumentWires",
+         `List (wire_rows_by_ids wires witness_callback_argument_wire_ids) );
+       ( "witnessCallbackReturnWireIds",
+         string_list_json witness_callback_return_wire_ids );
+       ( "witnessCallbackReturnWires",
+         `List (wire_rows_by_ids wires witness_callback_return_wire_ids) );
+       ( "witnessStorageWires",
+         Option.value (assoc "witnessStorageWires" circuit) ~default:(`List [])
+       );
        ("returnWireIds", string_list_json return_wire_ids);
        ("returnWires", `List (wire_rows_by_ids wires return_wire_ids));
        ("rawPreviewLineCount", `Int (line_count preview_text));

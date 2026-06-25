@@ -450,6 +450,13 @@ let encoder_circuit_json ?(blocked_for_raw_encoder = false)
   let public_input_wires = assoc_list "publicInputWires" circuit in
   let ledger_read_wires = assoc_list "ledgerReadWires" circuit in
   let ledger_write_wires = assoc_list "ledgerWriteWires" circuit in
+  let witness_callback_argument_wires =
+    assoc_list "witnessCallbackArgumentWires" circuit
+  in
+  let witness_callback_return_wires =
+    assoc_list "witnessCallbackReturnWires" circuit
+  in
+  let witness_storage_wires = assoc_list "witnessStorageWires" circuit in
   let constant_wires = assoc_list "constantWires" circuit in
   let working_wires = assoc_list "workingWires" circuit in
   let return_wire_ids = assoc_string_list "returnWireIds" circuit in
@@ -482,6 +489,20 @@ let encoder_circuit_json ?(blocked_for_raw_encoder = false)
        ("ledgerWriteWireIds", string_list_json (wire_ids ledger_write_wires));
        ( "ledgerWriteWires",
          `List (List.map normalized_wire_json ledger_write_wires) );
+       ( "witnessCallbackArgumentWireIds",
+         Option.value
+           (assoc "witnessCallbackArgumentWireIds" circuit)
+           ~default:(`List []) );
+       ( "witnessCallbackArgumentWires",
+         `List (List.map normalized_wire_json witness_callback_argument_wires) );
+       ( "witnessCallbackReturnWireIds",
+         Option.value
+           (assoc "witnessCallbackReturnWireIds" circuit)
+           ~default:(`List []) );
+       ( "witnessCallbackReturnWires",
+         `List (List.map normalized_wire_json witness_callback_return_wires) );
+       ( "witnessStorageWires",
+         `List (List.map normalized_wire_json witness_storage_wires) );
        ("constantWireIds", string_list_json (wire_ids constant_wires));
        ("workingWireIds", string_list_json (wire_ids working_wires));
        ("returnWireIds", string_list_json return_wire_ids);

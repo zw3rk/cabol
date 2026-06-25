@@ -79,6 +79,15 @@ let wire_table_refs_by_role role wire_table =
          | Some "value", Some actual -> String.equal actual role
          | _ -> false)
 
+let wire_table_refs_by_ids ids wire_table =
+  let wanted = Hashtbl.create 16 in
+  ids |> List.iter (fun id -> Hashtbl.replace wanted id ());
+  wire_table
+  |> List.filter (fun wire ->
+         match assoc_string "wireId" wire with
+         | Some wire_id -> Hashtbl.mem wanted wire_id
+         | None -> false)
+
 let value_names_from_ref_field field instructions =
   instructions
   |> List.concat_map (assoc_list field)
@@ -119,6 +128,24 @@ let assignment_output_wire_ids instructions =
          | Some "draft.assign-expression" -> true
          | _ -> false)
   |> List.concat_map (assoc_string_list "valueOutputWireIds")
+
+let host_call_argument_wire_ids instructions =
+  instructions
+  |> List.filter (fun instr ->
+         match assoc_string "opcode" instr with
+         | Some "draft.host-call" -> true
+         | _ -> false)
+  |> List.concat_map (assoc_string_list "argumentExpressionInputWireIds")
+  |> List.sort_uniq String.compare
+
+let host_call_return_wire_ids instructions =
+  instructions
+  |> List.filter (fun instr ->
+         match assoc_string "opcode" instr with
+         | Some "draft.host-call" -> true
+         | _ -> false)
+  |> List.concat_map (assoc_string_list "outputWireIds")
+  |> List.sort_uniq String.compare
 
 let source_instruction_ref ~source_wire_program ~draft_opcode instr =
   let source_digest, source_digest_algorithm =
@@ -262,6 +289,12 @@ let circuit_wire_program_json ~source_wire_program circuit =
   let operation_instruction_ids =
     operation_instructions |> List.filter_map (assoc_string "instructionId")
   in
+  let witness_callback_argument_wire_ids =
+    host_call_argument_wire_ids operation_instructions
+  in
+  let witness_callback_return_wire_ids =
+    host_call_return_wire_ids operation_instructions
+  in
   `Assoc
     [
       ("sourceName", Option.value (assoc "sourceName" circuit) ~default:`Null);
@@ -284,6 +317,18 @@ let circuit_wire_program_json ~source_wire_program circuit =
         `List
           (ledger_wire_refs_for_field "valueWrites" operation_instructions
              wire_table) );
+      ( "witnessCallbackArgumentWireIds",
+        string_list_json witness_callback_argument_wire_ids );
+      ( "witnessCallbackArgumentWires",
+        `List
+          (wire_table_refs_by_ids witness_callback_argument_wire_ids wire_table) );
+      ( "witnessCallbackReturnWireIds",
+        string_list_json witness_callback_return_wire_ids );
+      ( "witnessCallbackReturnWires",
+        `List (wire_table_refs_by_ids witness_callback_return_wire_ids wire_table)
+      );
+      ( "witnessStorageWires",
+        `List (wire_table_refs_by_role "witness" wire_table) );
       ("constantWires", `List (wire_table_refs_by_role "constant" wire_table));
       ("workingWires", `List (wire_table_refs_by_role "working" wire_table));
       ("returnWireIds", string_list_json (return_wire_ids operation_instructions));

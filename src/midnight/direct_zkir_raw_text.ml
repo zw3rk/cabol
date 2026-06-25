@@ -359,6 +359,24 @@ let circuit_raw_text_candidate_json ?(blocked_for_raw_text_candidate = false)
          Option.value (assoc "ledgerWriteWireIds" row) ~default:(`List []) );
        ( "ledgerWriteWires",
          Option.value (assoc "ledgerWriteWires" row) ~default:(`List []) );
+       ( "witnessCallbackArgumentWireIds",
+         Option.value
+           (assoc "witnessCallbackArgumentWireIds" row)
+           ~default:(`List []) );
+       ( "witnessCallbackArgumentWires",
+         Option.value
+           (assoc "witnessCallbackArgumentWires" row)
+           ~default:(`List []) );
+       ( "witnessCallbackReturnWireIds",
+         Option.value
+           (assoc "witnessCallbackReturnWireIds" row)
+           ~default:(`List []) );
+       ( "witnessCallbackReturnWires",
+         Option.value
+           (assoc "witnessCallbackReturnWires" row)
+           ~default:(`List []) );
+       ( "witnessStorageWires",
+         Option.value (assoc "witnessStorageWires" row) ~default:(`List []) );
        ( "returnWireIds",
          Option.value (assoc "returnWireIds" row) ~default:(`List []) );
        ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));
@@ -487,6 +505,24 @@ let circuit_raw_text_candidate_map_json ~source_plan ~source_draft
         Option.value (assoc "ledgerWriteWireIds" row) ~default:(`List []) );
       ( "ledgerWriteWires",
         Option.value (assoc "ledgerWriteWires" row) ~default:(`List []) );
+      ( "witnessCallbackArgumentWireIds",
+        Option.value
+          (assoc "witnessCallbackArgumentWireIds" row)
+          ~default:(`List []) );
+      ( "witnessCallbackArgumentWires",
+        Option.value
+          (assoc "witnessCallbackArgumentWires" row)
+          ~default:(`List []) );
+      ( "witnessCallbackReturnWireIds",
+        Option.value
+          (assoc "witnessCallbackReturnWireIds" row)
+          ~default:(`List []) );
+      ( "witnessCallbackReturnWires",
+        Option.value
+          (assoc "witnessCallbackReturnWires" row)
+          ~default:(`List []) );
+      ( "witnessStorageWires",
+        Option.value (assoc "witnessStorageWires" row) ~default:(`List []) );
       ( "returnWireIds",
         Option.value (assoc "returnWireIds" row) ~default:(`List []) );
       ("returnWires", Option.value (assoc "returnWires" row) ~default:(`List []));

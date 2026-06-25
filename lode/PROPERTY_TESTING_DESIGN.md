@@ -548,16 +548,20 @@ Every failing property should print enough information to reproduce it:
   wire IDs, aggregate input/output wire IDs, the
   `contract.direct-zkir-wire-program.json` internal emitter handoff for
   draft-ready pure circuits, plus skipped-circuit `blockedWireProgram`
-  rows when a blocked draft is available, with public-input / constant /
-  working wire groups, return wire IDs, normalized `wireOpcode` rows
-  including typed `wire.host-call` and `wire.map-insert` rows for
-  blocked proof circuits, and `wireValidation` fields proving supported
-  wire opcodes and resolved wire references, plus `officialZkir: false` and
+  rows when a blocked draft is available, with public-input,
+  ledger-read, ledger-write, witness-callback argument,
+  witness-callback return, witness-storage, constant, and working wire
+  groups, return wire IDs, normalized `wireOpcode` rows including typed
+  `wire.host-call` and `wire.map-insert` rows for blocked proof
+  circuits, and `wireValidation` fields proving supported wire opcodes
+  and resolved wire references, plus `officialZkir: false` and
   `rawZkirEmitted: false`, the
   `contract.direct-zkir-encoder-input.json` normalized encoder-facing
-  handoff with ordered wires, public-input / constant / working wire
-  IDs, return wire IDs, normalized wire opcodes, input/output wire IDs,
-  expression/operation identity metadata for encoder-ready circuits,
+  handoff with ordered wires, public-input, ledger-read, ledger-write,
+  witness-callback argument, witness-callback return, witness-storage,
+  constant, and working wire IDs/rows, return wire IDs, normalized wire
+  opcodes, input/output wire IDs, expression/operation identity metadata
+  for encoder-ready circuits,
   skipped-circuit `blockedEncoderInput` rows marked
   `blockedForRawEncoder: true` when a blocked wire program is available,
   typed encoder payloads for blocked `wire.host-call` and

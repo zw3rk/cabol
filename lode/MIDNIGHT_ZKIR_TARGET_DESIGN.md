@@ -1911,8 +1911,10 @@ It records `format: cabol-direct-zkir-wire-program`,
 `wireProgramCircuits`, skipped circuits, skipped-circuit
 `blockedWireProgram` rows when a blocked draft is available, each ready
 circuit's typed `wireTable`, public-input / ledger-read / constant /
-working wire groups, return wire IDs, expression and operation
-instruction orders, and normalized `wireOpcode` rows such as
+working wire groups, witness-callback argument wire IDs,
+witness-callback return wire IDs, witness-storage wire rows, return wire
+IDs, expression and operation instruction orders, and normalized
+`wireOpcode` rows such as
 `wire.expr.persistent-hash`, `wire.assign`, `wire.return`,
 `wire.host-call`, and `wire.map-insert` while retaining the source draft
 instruction beside each row. It also records `readyForEncoder` and a
@@ -1939,8 +1941,10 @@ opcodes, and an md5 digest of the original full `sourceInstruction`
 object, giving a stable fingerprint without copying debug-heavy source
 instruction bodies into every downstream handoff. The artifact also
 records ordered wires, public-input / ledger-read / constant / working
-wire IDs, return wire IDs, normalized wire opcodes, input/output wire
-IDs, and expression/operation identity metadata. Its
+wire IDs, witness-callback argument wire IDs, witness-callback return
+wire IDs, witness-storage wire rows, return wire IDs, normalized wire
+opcodes, input/output wire IDs, and expression/operation identity
+metadata. Its
 skipped-circuit rows also carry `blockedEncoderInput` when a
 `blockedWireProgram` is available. Those blocked encoder inputs are
 marked `blockedForRawEncoder: true`, normalize the same instruction
@@ -2143,18 +2147,23 @@ per-circuit source-candidate paths, byte/line counts, digest metadata,
 the source raw-text-candidate map digest, source line mappings, public
 input wire IDs, public input wire rows, ledger-read wire IDs,
 ledger-read wire rows, ledger-write wire IDs, ledger-write wire rows,
-return wire IDs, return wire rows, source boundary artifact path, public
+host/witness callback argument wire IDs and rows, host/witness callback
+return wire IDs and rows, witness-storage wire rows, return wire IDs,
+return wire rows, source boundary artifact path, public
 input boundary declaration rows, ledger-read boundary declaration rows,
-ledger-write boundary declaration rows, return boundary metadata, and
-copied artifact text. The
+ledger-write boundary declaration rows, boundary witness callback rows,
+return boundary metadata, and copied artifact text. The
 raw-preview, raw-encoder, and
 raw-text-candidate stages propagate `publicInputWireIds`,
 `publicInputWires`, `ledgerReadWireIds`, `ledgerReadWires`,
-`ledgerWriteWireIds`, `ledgerWriteWires`, `returnWireIds`, and
-`returnWires` from the normalized wire table; the final raw-artifact row
-plus map sidecar preserve them. The final rows also copy
+`ledgerWriteWireIds`, `ledgerWriteWires`,
+`witnessCallbackArgumentWireIds`, `witnessCallbackArgumentWires`,
+`witnessCallbackReturnWireIds`, `witnessCallbackReturnWires`,
+`witnessStorageWires`, `returnWireIds`, and `returnWires` from the
+normalized wire table; the final raw-artifact row plus map sidecar
+preserve them. The final rows also copy
 `publicInputBoundaries`, `ledgerReadBoundaries`, and
-`ledgerWriteBoundaries` from
+`ledgerWriteBoundaries` plus `witnessCallbacks` from
 `contract.direct-zkir-boundary.json` and synthesize `returnBoundary`
 from the same circuit boundary row, so consumers can recover both the
 wire-level handoff and the ABI declaration shape from the final
@@ -2166,7 +2175,9 @@ source/Compact names, storage role, type, and expression metadata when
 available. Per-row
 validation reports `directRawArtifactBoundaryMetadataPresent` and
 requires wire IDs, wire rows, public input, ledger-read, and ledger-write
-boundary declarations, and return boundary metadata before setting
+boundary declarations, witness callback boundary rows, witness callback
+wire-group fields, witness storage wire rows, and return boundary
+metadata before setting
 `readyForDirectRawArtifact`, so
 a future direct proof runner can consume the final handoff without
 reopening earlier intermediate artifacts only to discover boundary
@@ -2791,7 +2802,10 @@ deterministic wire IDs, a ready internal wire program, and the
    Non-disclosed ledger map writes, non-ledger/invalid disclosure
    transitions, witness callbacks, and witness storage remain on the
    Compact-managed path until their ABI and proof-runner conventions are
-   specified.
+   specified. Blocked witness circuits should still preserve callback
+   argument wires, callback return wires, witness-storage wires, and
+   boundary `witnessCallbacks` so the eventual proof runner has explicit
+   private-input shape metadata.
 
 ## Test Plan
 

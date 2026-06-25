@@ -631,6 +631,10 @@ let test_midnight_artifacts_are_written _ =
     {|"directEligibleForRawTextCandidate": false|} direct_boundary;
   assert_contains "direct boundary records witness callback"
     {|"compactName": "get_local_witness"|} direct_boundary;
+  assert_contains "direct boundary records witness callback returning field"
+    {|"returning": {|} direct_boundary;
+  assert_contains "direct boundary records witness callback return storage"
+    {|"compact": "secret_key"|} direct_boundary;
   assert_contains "direct boundary records disclosure moves"
     {|"disclosureMoves": [|} direct_boundary;
   assert_contains "direct boundary records assignment disclosure"
@@ -685,6 +689,16 @@ let test_midnight_artifacts_are_written _ =
     {|"blockedWireProgram": {|} direct_wire_program;
   assert_contains "direct wire program carries typed blocked host calls"
     {|"wireOpcode": "wire.host-call"|} direct_wire_program;
+  assert_contains "direct wire program carries witness argument wire ids"
+    {|"witnessCallbackArgumentWireIds": []|} direct_wire_program;
+  assert_contains "direct wire program carries witness return wire ids"
+    {|"witnessCallbackReturnWireIds": [|} direct_wire_program;
+  assert_contains "direct wire program carries witness return wires"
+    {|"witnessCallbackReturnWires": [|} direct_wire_program;
+  assert_contains "direct wire program carries witness storage wires"
+    {|"witnessStorageWires": [|} direct_wire_program;
+  assert_contains "direct wire program identifies witness secret value"
+    {|"valueName": "secret_key"|} direct_wire_program;
   assert_contains "direct wire program carries typed blocked disclosure assigns"
     {|"wireOpcode": "wire.assign"|} direct_wire_program;
   let direct_encoder_input =
@@ -710,6 +724,10 @@ let test_midnight_artifacts_are_written _ =
     {|"wireOpcode": "wire.host-call"|} direct_encoder_input;
   assert_contains "direct encoder input carries host call payload"
     {|"encoderPayload": {|} direct_encoder_input;
+  assert_contains "direct encoder input carries witness callback return wires"
+    {|"witnessCallbackReturnWires": [|} direct_encoder_input;
+  assert_contains "direct encoder input carries witness storage wires"
+    {|"witnessStorageWires": [|} direct_encoder_input;
   let direct_raw_preview =
     read_file (Filename.concat dir "contract.direct-zkir-raw-preview.json")
   in
@@ -741,6 +759,10 @@ let test_midnight_artifacts_are_written _ =
     {|"rawPreviewPath": null|} direct_raw_preview;
   assert_contains "direct raw preview carries typed blocked host calls"
     {|"wireOpcode": "wire.host-call"|} direct_raw_preview;
+  assert_contains "direct raw preview carries witness callback return wires"
+    {|"witnessCallbackReturnWires": [|} direct_raw_preview;
+  assert_contains "direct raw preview carries witness storage wires"
+    {|"witnessStorageWires": [|} direct_raw_preview;
   let direct_raw_encoder =
     read_file (Filename.concat dir "contract.direct-zkir-raw-encoder.json")
   in
@@ -770,6 +792,10 @@ let test_midnight_artifacts_are_written _ =
     {|"rawEncoderPath": null|} direct_raw_encoder;
   assert_contains "direct raw encoder carries typed blocked host call"
     {|"encoderOpcode": "encode.host-call"|} direct_raw_encoder;
+  assert_contains "direct raw encoder carries witness callback return wires"
+    {|"witnessCallbackReturnWires": [|} direct_raw_encoder;
+  assert_contains "direct raw encoder carries witness storage wires"
+    {|"witnessStorageWires": [|} direct_raw_encoder;
   let direct_raw_text =
     read_file (Filename.concat dir "contract.direct-zkir-raw-text.json")
   in
@@ -801,6 +827,10 @@ let test_midnight_artifacts_are_written _ =
     {|"rawTextCandidatePath": null|} direct_raw_text;
   assert_contains "direct raw text candidate carries typed blocked host call"
     {|"encoderOpcode": "encode.host-call"|} direct_raw_text;
+  assert_contains "direct raw text candidate carries witness callback return wires"
+    {|"witnessCallbackReturnWires": [|} direct_raw_text;
+  assert_contains "direct raw text candidate carries witness storage wires"
+    {|"witnessStorageWires": [|} direct_raw_text;
   let direct_raw_artifact =
     read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
   in
@@ -833,6 +863,12 @@ let test_midnight_artifacts_are_written _ =
     direct_raw_artifact;
   assert_contains "direct raw artifact carries typed blocked host call"
     {|"encoderOpcode": "encode.host-call"|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries witness callback boundary"
+    {|"witnessCallbacks": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries witness callback return wires"
+    {|"witnessCallbackReturnWires": [|} direct_raw_artifact;
+  assert_contains "direct raw artifact carries witness storage wires"
+    {|"witnessStorageWires": [|} direct_raw_artifact;
   assert_bool "ineligible bulletin circuits do not write preview sidecars"
     (not
        (Sys.file_exists
@@ -948,6 +984,10 @@ let test_midnight_artifacts_are_written _ =
     {|"wireOpcode": "wire.host-call"|} direct_comparison;
   assert_contains "direct comparison carries blocked encoder payload"
     {|"encoderPayload": {|} direct_comparison;
+  assert_contains "direct comparison carries witness callback return wires"
+    {|"witnessCallbackReturnWires": [|} direct_comparison;
+  assert_contains "direct comparison carries witness storage wires"
+    {|"witnessStorageWires": [|} direct_comparison;
   assert_contains "direct comparison carries managed reference policy"
     {|"referenceArtifactPolicy":|} direct_comparison;
   assert_contains_content_digest "manifest records direct plan digest"
