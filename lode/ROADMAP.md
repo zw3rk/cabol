@@ -2994,19 +2994,32 @@ dependencies.
   preparation scale,
   not missing source syntax, missing value-map lowering, cold
   dependency-cache setup, or a recursive UPLC list walker.
-  A 2026-06-27 disposable warm-workspace RCA probe rebuilt the CTF-06
-  `CabolBlaster.Spec` target, then timed out after 300 seconds in
-  `CabolBlaster.Prepared` before `Prepared.olean` / generated C
-  existed. A concurrent stack sample of the live Lean worker showed
-  `#prep_uplc` had been entered and was spending time in
-  `PlutusCore.UPLC.PreProcess.preprocessImp` at `Optimize.main`, with
-  hot frames in `Blaster.Optimize.optimizeExprAux`,
-  `OptimizeMatch.reduceMatch?`, `matchReduction?`,
-  `FunPropagation.funPropagation?`, and Lean WHNF/reduction. The
-  missing phase markers are likely Lake/Lean JSON-message buffering,
-  not evidence that `#import_uplc` is the blocker. The next RCA pass
-  should add direct stderr-style markers and counters inside
-  `preprocessImp` / `Optimize.main` and the Blaster optimizer reducers.
+  The 2026-06-27 Blaster stuck RCA added opt-in runner probes:
+  `BLASTER_LAKE_PREP_TRACE=1` for `#prep_uplc` phase markers,
+  `BLASTER_LAKE_OPT_TRACE=1` for optimizer counters around
+  `Optimize.main`, `optimizeExprAux`, match reduction, constant-match
+  propagation, and function propagation, plus
+  `cabol-opt-profile.log` in fresh traced workspaces so future probes
+  are not dependent on Lake relaying Lean stdout/stderr. A warm CTF-06
+  probe had `lake update` at 22.161s, built `CabolBlaster.Spec` in
+  7.3s, and timed out in `CabolBlaster.Prepared` after 300.167s; a
+  later optimizer-instrumented run rebuilt the patched dependencies,
+  built `Spec` in 4.5s, and timed out in `Prepared` after 600.192s.
+  Neither run produced `Prepared.olean`, `Prepared.ilean`, or generated
+  C. Live stack samples supply the current investigative counters:
+  sample 1 had 3,250 samples in `Blaster.Optimize.Optimize_main`, 773
+  in `optimizeExprAux`, 681 in `OptimizeMatch.reduceMatch?`, 419 in
+  `reduceMatch?.tryReduction?`, and 406 in Lean WHNF; sample 2 had
+  3,807 / 1,285 / 1,132 / 750 / 713 for the same stack; the
+  lower-overhead v3 counter build still had 3,445 / 932 / 846 / 566 /
+  539, with counter overhead no longer hot and `FunPropagation` only a
+  secondary frame. The blocker is therefore Blaster optimizer
+  match-reduction / WHNF blowup over large generated match/data-shape
+  terms, not `#import_uplc`, missing CABOL syntax/lowering, cold Lake
+  dependency cache, SMT solving, recursive UPLC walkers, or textual
+  builtin count. Next mitigation: reduce the generated match/data
+  expression handed to `#prep_uplc`, or add tighter fuel/cache guards
+  around Blaster's `reduceMatch?` / `tryReduction?` WHNF path.
   `scripts/compare_ctf06_aiken.sh` now gives an apples-to-apples
   serialized UPLC baseline: using the
   upstream committed Aiken blueprint (`AIKEN_SKIP_BUILD=1`, because

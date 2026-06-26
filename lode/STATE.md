@@ -314,26 +314,38 @@ branch is taken when the source reject condition is true; the focused
 and is included in O3 correctness coverage. The current open item
 remains Blaster preparation/proof scale, so CTF-06 is not yet marked
 strict `Valid`.
-The manifest runner now has opt-in preparation triage controls:
+The manifest runner now has opt-in Blaster preparation triage controls:
 `BLASTER_LAKE_PROFILE=1` / `BLASTER_LAKE_PROFILE_FILE=...` record
-target-level Lake timings, and `BLASTER_LAKE_PREP_TRACE=1` patches a
+target-level Lake timings, `BLASTER_LAKE_PREP_TRACE=1` patches a
 non-shared generated Lake project (`BLASTER_LAKE_REUSE=0`) so
-PlutusCore's `#prep_uplc` emits coarse phase markers around validator
-resolution, CEK application construction, `Optimize.main`, type
-inference, and declaration compilation. A 2026-06-27 disposable warm
-workspace probe rebuilt the CTF-06 `CabolBlaster.Spec` target, then
-timed out after 300 seconds in `CabolBlaster.Prepared` before producing
-`Prepared.olean`, `Prepared.ilean`, or generated C. A concurrent stack
-sample of the live Lean worker showed the build had entered
-`#prep_uplc` and was spending time in
-`PlutusCore.UPLC.PreProcess.preprocessImp` at `Optimize.main`, with hot
-frames in `Blaster.Optimize.optimizeExprAux`,
-`OptimizeMatch.reduceMatch?`, `matchReduction?`,
-`FunPropagation.funPropagation?`, and Lean WHNF/reduction. The missing
-phase markers are therefore likely Lake/Lean JSON-message buffering,
-not evidence that `#import_uplc` is the blocker. The next RCA probe
-should add direct stderr-style markers and counters inside
-`preprocessImp` / `Optimize.main` and the Blaster optimizer reducers.
+PlutusCore's `#prep_uplc` emits coarse phase markers, and
+`BLASTER_LAKE_OPT_TRACE=1` patches Blaster optimizer counters around
+`Optimize.main`, `optimizeExprAux`, match reduction, constant-match
+propagation, and function propagation. The optimizer trace now also
+writes `cabol-opt-profile.log` inside the generated Lake project so
+future probes do not depend on Lake relaying Lean stdout/stderr.
+A 2026-06-27 warm disposable CTF-06 probe had `lake update` at 22.161s,
+built `CabolBlaster.Spec` in 7.3s, then timed out in
+`CabolBlaster.Prepared` after 300.167s. A later optimizer-instrumented
+probe rebuilt the patched dependencies, built `CabolBlaster.Spec` in
+4.5s, then timed out in `CabolBlaster.Prepared` after 600.192s. Neither
+run produced `Prepared.olean`, `Prepared.ilean`, or generated C.
+The decisive counters are the live Lean stack samples. Sample 1 showed
+3,250 samples in `Blaster.Optimize.Optimize_main`, 773 in
+`optimizeExprAux`, 681 in `OptimizeMatch.reduceMatch?`, 419 in
+`reduceMatch?.tryReduction?`, and 406 in Lean WHNF. Sample 2 showed
+3,807 / 1,285 / 1,132 / 750 / 713 for the same stack. A lower-overhead
+v3 counter build still showed 3,445 in `Optimize.main`, 932 in
+`optimizeExprAux`, 846 in `reduceMatch?`, 566 in `tryReduction?`, and
+539 in Lean WHNF, while the counter increment helpers were no longer
+hot. `FunPropagation` frames were present but small relative to
+`reduceMatch?` / WHNF. The root cause is therefore Blaster optimizer
+match-reduction / WHNF blowup over large generated match/data-shape
+terms, not `#import_uplc`, missing CABOL syntax/lowering, cold Lake
+dependency cache, the SMT solver, recursive UPLC walkers, or textual
+builtin count. The next mitigation should either reduce the generated
+match/data-shape term handed to `#prep_uplc`, or add tighter fuel/cache
+guards around Blaster's `reduceMatch?` / `tryReduction?` WHNF path.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing

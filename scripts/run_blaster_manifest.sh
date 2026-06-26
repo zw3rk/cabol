@@ -40,6 +40,10 @@ Environment:
   BLASTER_LAKE_PREP_TRACE=1      Patch PlutusCore's #prep_uplc command in
                                   this generated project to emit phase logs.
                                   Requires BLASTER_LAKE_REUSE=0.
+  BLASTER_LAKE_OPT_TRACE=1       Patch Blaster's optimizer in this generated
+                                  project to emit progress counters while
+                                  #prep_uplc is running. Requires
+                                  BLASTER_LAKE_REUSE=0.
   BLASTER_LAKE_QUIET_NIX_FALLBACK=1
                                   Do not print the nix fallback notice.
   BLASTER_ALLOW_EXTRA_TARGETS=1  Allow target overrides not declared
@@ -390,6 +394,446 @@ PY
   echo -e "${YELLOW}enabled #prep_uplc phase trace:${NC} $prep" >&2
 }
 
+patch_optimizer_trace() {
+  local workspace=$1
+  local opt_dir="$workspace/.lake/packages/Blaster/Blaster/Optimize"
+  local env="$opt_dir/Env.lean"
+  local basic="$opt_dir/Basic.lean"
+  local match="$opt_dir/Rewriting/OptimizeMatch.lean"
+  local fun="$opt_dir/Rewriting/FunPropagation.lean"
+
+  if ! truthy "${BLASTER_LAKE_OPT_TRACE:-0}"; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+
+  for path in "$env" "$basic" "$match" "$fun"; do
+    if [ ! -f "$path" ]; then
+      echo -e "${RED}cannot enable BLASTER_LAKE_OPT_TRACE; Blaster optimizer source not found:${NC} $path" >&2
+      return 1
+    fi
+  done
+
+  if grep -qF "cabolOptProfileVersion : Nat := 4" "$env"; then
+    echo -e "${YELLOW}BLASTER_LAKE_OPT_TRACE already present:${NC} $opt_dir" >&2
+    return 0
+  fi
+  if grep -qF "[cabol-opt-profile]" "$env"; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_OPT_TRACE; incompatible prior CABOL optimizer trace patch is already present:${NC} $env" >&2
+    echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
+    return 1
+  fi
+
+  "$PYTHON3" - "$env" "$basic" "$match" "$fun" <<'PY'
+from pathlib import Path
+import sys
+
+env_path, basic_path, match_path, fun_path = map(Path, sys.argv[1:])
+
+def replace_once(path: Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if old not in text:
+        raise SystemExit(f"unable to patch {path}: expected snippet not found")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+replace_once(
+    env_path,
+    "abbrev TranslateEnvT := StateRefT TranslateEnv MetaM\n\n",
+    "abbrev TranslateEnvT := StateRefT TranslateEnv MetaM\n\n"
+    "def cabolOptProfileVersion : Nat := 4\n\n"
+    "initialize cabolOptTotal : IO.Ref Nat ←\n"
+    "  IO.mkRef 0\n\n"
+    "initialize cabolProfileCounters : IO.Ref (Std.HashMap String Nat) ←\n"
+    "  IO.mkRef Std.HashMap.emptyWithCapacity\n\n"
+    "initialize cabolProfileLog : IO.Ref String ←\n"
+    "  IO.mkRef \"\"\n\n"
+    "/-- [cabol-opt-profile] Increment an opt-in optimizer RCA counter. -/\n"
+    "@[inline] def bumpProfileCounter (key : String) : TranslateEnvT Nat := do\n"
+    "  let counters ← cabolProfileCounters.get\n"
+    "  let next := counters.getD key 0 + 1\n"
+    "  cabolProfileCounters.set (counters.insert key next)\n"
+    "  return next\n\n"
+    "@[inline] def profileCounter (counters : Std.HashMap String Nat) (key : String) : Nat :=\n"
+    "  counters.getD key 0\n\n"
+    "def emitOptimizeProfile (label : String) : TranslateEnvT Unit := do\n"
+    "  let env ← get\n"
+    "  let total ← cabolOptTotal.get\n"
+    "  let counters ← cabolProfileCounters.get\n"
+    "  let line := s!\"[cabol-opt-profile] {label} total={total} init={profileCounter counters \"stack.InitOptimizeExpr\"} appImplicit={profileCounter counters \"stack.AppOptimizeImplicitArgs\"} appExplicit={profileCounter counters \"stack.AppOptimizeExplicitArgs\"} matchChoice={profileCounter counters \"stack.MatchChoiceOptimizeDiscrs\"} matchReduce.calls={profileCounter counters \"matchReduction.calls\"} matchReduce.hit={profileCounter counters \"matchReduction.hit\"} matchReduce.miss={profileCounter counters \"matchReduction.miss\"} reduceMatch.calls={profileCounter counters \"reduceMatch.calls\"} reduceMatch.hit={profileCounter counters \"reduceMatch.hit\"} reduceMatch.miss={profileCounter counters \"reduceMatch.miss\"} reduceMatch.cacheHit={profileCounter counters \"reduceMatch.cacheHit\"} constMatch.calls={profileCounter counters \"constMatch.calls\"} constMatch.hit={profileCounter counters \"constMatch.hit\"} constMatch.miss={profileCounter counters \"constMatch.miss\"} funProp.calls={profileCounter counters \"funPropagation.calls\"} funProp.hit={profileCounter counters \"funPropagation.hit\"} funProp.miss={profileCounter counters \"funPropagation.miss\"} funProp.matchHit={profileCounter counters \"funPropagation.matchHit\"} funProp.diteHit={profileCounter counters \"funPropagation.diteHit\"} beta={profileCounter counters \"rule.betaLambda\"} unfold={profileCounter counters \"rule.unfoldDef.hit\"} reduceApp={profileCounter counters \"rule.reduceApp.hit\"} normChoice={profileCounter counters \"rule.normChoiceApplication.hit\"} opaqueFallback={profileCounter counters \"rule.opaqueFallback\"} whnfCache={env.optEnv.whnfCache.size} localCache={env.optEnv.localRewriteCache.size} globalCache={env.optEnv.globalRewriteCache.size} funInfoCache={env.optEnv.memCache.getFunEnvInfoCache.size} matcherCache={env.optEnv.memCache.isMatcherCache.size}\"\n"
+    "  IO.eprintln line\n"
+    "  (← IO.getStderr).flush\n"
+    "  let prior ← cabolProfileLog.get\n"
+    "  let updated := prior ++ line ++ \"\\n\"\n"
+    "  cabolProfileLog.set updated\n"
+    "  IO.FS.writeFile \"cabol-opt-profile.log\" updated\n"
+    "  pure ()\n\n"
+    "def bumpOptimizeTotalAndMaybeReport : TranslateEnvT Nat := do\n"
+    "  let total ← cabolOptTotal.get\n"
+    "  let next := total + 1\n"
+    "  cabolOptTotal.set next\n"
+    "  if next % 1000 == 0 then\n"
+    "    emitOptimizeProfile s!\"progress@{next}\"\n"
+    "  return next\n\n",
+)
+
+replace_once(
+    basic_path,
+    "partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr := do\n"
+    "  match stack with\n",
+    "partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr := do\n"
+    "  discard bumpOptimizeTotalAndMaybeReport\n"
+    "  match stack with\n",
+)
+
+replace_once(
+    basic_path,
+    "  | .InitOptimizeExpr e :: xs =>\n"
+    "      match (← isInOptimizeEnvCache e xs) with\n",
+    "  | .InitOptimizeExpr e :: xs =>\n"
+    "      discard <| bumpProfileCounter \"stack.InitOptimizeExpr\"\n"
+    "      match (← isInOptimizeEnvCache e xs) with\n",
+)
+
+replace_once(
+    basic_path,
+    "          | Expr.app .. =>\n"
+    "             let (f, ras) := getAppFnWithArgs e\n",
+    "          | Expr.app .. =>\n"
+    "             discard <| bumpProfileCounter \"expr.app\"\n"
+    "             let (f, ras) := getAppFnWithArgs e\n",
+)
+
+replace_once(
+    basic_path,
+    "             if f.isLambda then\n"
+    "               -- perform beta reduction and apply optimization\n"
+    "               optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)\n",
+    "             if f.isLambda then\n"
+    "               discard <| bumpProfileCounter \"rule.betaLambda\"\n"
+    "               -- perform beta reduction and apply optimization\n"
+    "               optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)\n",
+)
+
+replace_once(
+    basic_path,
+    "  | .AppOptimizeImplicitArgs f args idx startIdx stopIdx pInfo :: xs =>\n"
+    "       if idx ≥ stopIdx then\n",
+    "  | .AppOptimizeImplicitArgs f args idx startIdx stopIdx pInfo :: xs =>\n"
+    "       discard <| bumpProfileCounter \"stack.AppOptimizeImplicitArgs\"\n"
+    "       if idx ≥ stopIdx then\n",
+)
+
+replace_once(
+    basic_path,
+    "         else if let some mInfo ← isMatcher? f then\n"
+    "            -- try match reduction rule first to avoid unnecessary optimization on discriminators\n"
+    "            if let some r ← matchReduction? f args mInfo then\n"
+    "              optimizeExprAux (.InitOptimizeExpr r :: xs)\n"
+    "            else\n",
+    "         else if let some mInfo ← isMatcher? f then\n"
+    "            discard <| bumpProfileCounter \"rule.matcher.detected\"\n"
+    "            -- try match reduction rule first to avoid unnecessary optimization on discriminators\n"
+    "            if let some r ← matchReduction? f args mInfo then\n"
+    "              discard <| bumpProfileCounter \"rule.matchReduction.hit.pre\"\n"
+    "              optimizeExprAux (.InitOptimizeExpr r :: xs)\n"
+    "            else\n"
+    "              discard <| bumpProfileCounter \"rule.matchReduction.miss.pre\"\n",
+)
+
+replace_once(
+    basic_path,
+    "         else if let some r ← funPropagation? f args (reorderArgs := true) then\n"
+    "           optimizeExprAux (.InitOptimizeExpr r :: xs)\n",
+    "         else if let some r ← funPropagation? f args (reorderArgs := true) then\n"
+    "           discard <| bumpProfileCounter \"rule.funPropagation.hit.pre\"\n"
+    "           optimizeExprAux (.InitOptimizeExpr r :: xs)\n",
+)
+
+replace_once(
+    basic_path,
+    "  | .AppOptimizeExplicitArgs f args idx stopIdx pInfo mInfo :: xs =>\n"
+    "       if idx ≥ stopIdx then\n",
+    "  | .AppOptimizeExplicitArgs f args idx stopIdx pInfo mInfo :: xs =>\n"
+    "       discard <| bumpProfileCounter \"stack.AppOptimizeExplicitArgs\"\n"
+    "       if idx ≥ stopIdx then\n",
+)
+
+replace_once(
+    basic_path,
+    "         if let some re ← normChoiceApplication? f args then\n"
+    "           -- trace[Optimize.normChoiceApp] \"normalizing choice application {reprStr f} {reprStr args} => {reprStr re}\"\n"
+    "           optimizeExprAux (.InitOptimizeExpr re :: xs)\n",
+    "         if let some re ← normChoiceApplication? f args then\n"
+    "           discard <| bumpProfileCounter \"rule.normChoiceApplication.hit\"\n"
+    "           -- trace[Optimize.normChoiceApp] \"normalizing choice application {reprStr f} {reprStr args} => {reprStr re}\"\n"
+    "           optimizeExprAux (.InitOptimizeExpr re :: xs)\n",
+)
+
+replace_once(
+    basic_path,
+    "           match (← optimizeMatch f args argInfo xs) with\n"
+    "           | Sum.inr e' => return e'\n"
+    "           | Sum.inl stack' => optimizeExprAux stack'\n",
+    "           match (← optimizeMatch f args argInfo xs) with\n"
+    "           | Sum.inr e' =>\n"
+    "               discard <| bumpProfileCounter \"rule.optimizeMatch.done\"\n"
+    "               return e'\n"
+    "           | Sum.inl stack' =>\n"
+    "               discard <| bumpProfileCounter \"rule.optimizeMatch.cont\"\n"
+    "               optimizeExprAux stack'\n",
+)
+
+replace_once(
+    basic_path,
+    "           match (← optimizeIfThenElse? f args xs) with\n"
+    "           | Sum.inr e' => return e'\n"
+    "           | Sum.inl stack' => optimizeExprAux stack'\n",
+    "           match (← optimizeIfThenElse? f args xs) with\n"
+    "           | Sum.inr e' =>\n"
+    "               discard <| bumpProfileCounter \"rule.optimizeIfThenElse.done\"\n"
+    "               return e'\n"
+    "           | Sum.inl stack' =>\n"
+    "               discard <| bumpProfileCounter \"rule.optimizeIfThenElse.cont\"\n"
+    "               optimizeExprAux stack'\n",
+)
+
+replace_once(
+    basic_path,
+    "         else if let some re ← reduceApp? f args then\n"
+    "           -- trace[Optimize.reduceApp] \"application reduction {reprStr f} {reprStr args} => {reprStr re}\"\n"
+    "           optimizeExprAux (.InitOptimizeExpr re :: xs)\n",
+    "         else if let some re ← reduceApp? f args then\n"
+    "           discard <| bumpProfileCounter \"rule.reduceApp.hit\"\n"
+    "           -- trace[Optimize.reduceApp] \"application reduction {reprStr f} {reprStr args} => {reprStr re}\"\n"
+    "           optimizeExprAux (.InitOptimizeExpr re :: xs)\n",
+)
+
+replace_once(
+    basic_path,
+    "         else if let some fdef ← getUnfoldFunDef? f args then\n"
+    "           -- trace[Optimize.unfoldDef] \"unfolding function definition {reprStr f} {reprStr args} => {reprStr fdef}\"\n"
+    "           optimizeExprAux (.InitOptimizeExpr fdef :: xs)\n",
+    "         else if let some fdef ← getUnfoldFunDef? f args then\n"
+    "           discard <| bumpProfileCounter \"rule.unfoldDef.hit\"\n"
+    "           -- trace[Optimize.unfoldDef] \"unfolding function definition {reprStr f} {reprStr args} => {reprStr fdef}\"\n"
+    "           optimizeExprAux (.InitOptimizeExpr fdef :: xs)\n",
+)
+
+replace_once(
+    basic_path,
+    "         else if let some pe ← normPartialFun? f args then\n"
+    "           -- trace[Optimize.normPartial] \"normalizing partial function {reprStr f} {reprStr args} => {reprStr pe}\"\n"
+    "           optimizeExprAux (.InitOptimizeExpr pe :: xs)\n"
+    "         -- applying optimization on opaque rec function and app and proceed with fun propagation rules\n"
+    "         else optimizeExprAux (.InitOpaqueRecExpr f args :: xs)\n",
+    "         else if let some pe ← normPartialFun? f args then\n"
+    "           discard <| bumpProfileCounter \"rule.normPartial.hit\"\n"
+    "           -- trace[Optimize.normPartial] \"normalizing partial function {reprStr f} {reprStr args} => {reprStr pe}\"\n"
+    "           optimizeExprAux (.InitOptimizeExpr pe :: xs)\n"
+    "         -- applying optimization on opaque rec function and app and proceed with fun propagation rules\n"
+    "         else\n"
+    "           discard <| bumpProfileCounter \"rule.opaqueFallback\"\n"
+    "           optimizeExprAux (.InitOpaqueRecExpr f args :: xs)\n",
+)
+
+replace_once(
+    basic_path,
+    "  | .MatchChoiceOptimizeDiscrs f args pInfo startArgIdx idx mInfo :: xs =>\n"
+    "        if idx ≥ mInfo.getFirstAltPos then\n",
+    "  | .MatchChoiceOptimizeDiscrs f args pInfo startArgIdx idx mInfo :: xs =>\n"
+    "        discard <| bumpProfileCounter \"stack.MatchChoiceOptimizeDiscrs\"\n"
+    "        if idx ≥ mInfo.getFirstAltPos then\n",
+)
+
+replace_once(
+    basic_path,
+    "  | .MatchRhsLambdaNext next :: xs =>\n"
+    "      match next with\n",
+    "  | .MatchRhsLambdaNext next :: xs =>\n"
+    "      discard <| bumpProfileCounter \"stack.MatchRhsLambdaNext\"\n"
+    "      match next with\n",
+)
+
+replace_once(
+    basic_path,
+    "def Optimize.main (e : Expr) : TranslateEnvT Expr := do\n"
+    "  -- set start local context\n"
+    "  updateLocalContext (← mkLocalContext)\n"
+    "  -- populate recFunInstCache with recursive function definition.\n"
+    "  cacheOpaqueRecFun\n"
+    "  optimizeExpr e\n",
+    "def Optimize.main (e : Expr) : TranslateEnvT Expr := do\n"
+    "  emitOptimizeProfile \"start\"\n"
+    "  -- set start local context\n"
+    "  updateLocalContext (← mkLocalContext)\n"
+    "  -- populate recFunInstCache with recursive function definition.\n"
+    "  cacheOpaqueRecFun\n"
+    "  emitOptimizeProfile \"after-cacheOpaqueRecFun\"\n"
+    "  let result ← optimizeExpr e\n"
+    "  emitOptimizeProfile \"finish\"\n"
+    "  return result\n",
+)
+
+replace_once(
+    match_path,
+    "def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do\n"
+    " if !(← allMatchDiscrsAreCtor args mInfo.getFirstDiscrPos mInfo.getFirstAltPos) then return none\n"
+    " let m := mkAppN f args\n"
+    " match (← get).optEnv.whnfCache.get? m with\n"
+    " | some b => return b\n"
+    " | none =>\n"
+    "     let res ← tryReduction? args\n"
+    "     modify (fun env => { env with optEnv.whnfCache := env.optEnv.whnfCache.insert m res})\n"
+    "     return res\n",
+    "def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do\n"
+    " discard <| bumpProfileCounter \"reduceMatch.calls\"\n"
+    " if !(← allMatchDiscrsAreCtor args mInfo.getFirstDiscrPos mInfo.getFirstAltPos) then\n"
+    "   discard <| bumpProfileCounter \"reduceMatch.noCtor\"\n"
+    "   return none\n"
+    " let m := mkAppN f args\n"
+    " match (← get).optEnv.whnfCache.get? m with\n"
+    " | some b =>\n"
+    "     discard <| bumpProfileCounter \"reduceMatch.cacheHit\"\n"
+    "     match b with\n"
+    "     | some _ => discard <| bumpProfileCounter \"reduceMatch.cacheHit.some\"\n"
+    "     | none => discard <| bumpProfileCounter \"reduceMatch.cacheHit.none\"\n"
+    "     return b\n"
+    " | none =>\n"
+    "     discard <| bumpProfileCounter \"reduceMatch.try\"\n"
+    "     let res ← tryReduction? args\n"
+    "     match res with\n"
+    "     | some _ => discard <| bumpProfileCounter \"reduceMatch.hit\"\n"
+    "     | none => discard <| bumpProfileCounter \"reduceMatch.miss\"\n"
+    "     modify (fun env => { env with optEnv.whnfCache := env.optEnv.whnfCache.insert m res})\n"
+    "     return res\n",
+)
+
+replace_once(
+    match_path,
+    "def constMatchPropagation?\n"
+    "  (cm : Expr) (cargs : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do\n"
+    "  if !(← allDiscrsAreCstMatch mInfo.getFirstDiscrPos mInfo.getFirstAltPos)\n"
+    "  then return none\n"
+    "  else loop mInfo.getFirstDiscrPos mInfo.getFirstAltPos\n",
+    "def constMatchPropagation?\n"
+    "  (cm : Expr) (cargs : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do\n"
+    "  discard <| bumpProfileCounter \"constMatch.calls\"\n"
+    "  if !(← allDiscrsAreCstMatch mInfo.getFirstDiscrPos mInfo.getFirstAltPos)\n"
+    "  then\n"
+    "    discard <| bumpProfileCounter \"constMatch.noCstDiscr\"\n"
+    "    return none\n"
+    "  else\n"
+    "    let res ← loop mInfo.getFirstDiscrPos mInfo.getFirstAltPos\n"
+    "    match res with\n"
+    "    | some _ => discard <| bumpProfileCounter \"constMatch.hit\"\n"
+    "    | none => discard <| bumpProfileCounter \"constMatch.miss\"\n"
+    "    return res\n",
+)
+
+replace_once(
+    match_path,
+    "@[always_inline, inline]\n"
+    "def matchReduction? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) :=\n"
+    "  withLocalContext $ do\n"
+    "    -- try match reduction first\n"
+    "    if let some r ← reduceMatch? f args mInfo then return r\n"
+    "    -- try to apply match constant propagation rules\n"
+    "    constMatchPropagation? f args mInfo\n",
+    "@[always_inline, inline]\n"
+    "def matchReduction? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) :=\n"
+    "  withLocalContext $ do\n"
+    "    discard <| bumpProfileCounter \"matchReduction.calls\"\n"
+    "    -- try match reduction first\n"
+    "    if let some r ← reduceMatch? f args mInfo then\n"
+    "      discard <| bumpProfileCounter \"matchReduction.hit\"\n"
+    "      return r\n"
+    "    -- try to apply match constant propagation rules\n"
+    "    let res ← constMatchPropagation? f args mInfo\n"
+    "    match res with\n"
+    "    | some _ => discard <| bumpProfileCounter \"matchReduction.hit\"\n"
+    "    | none => discard <| bumpProfileCounter \"matchReduction.miss\"\n"
+    "    return res\n",
+)
+
+replace_once(
+    match_path,
+    "def optimizeMatchAlt\n"
+    "  (args : Array Expr) (mInfo : MatchInfo) (altIdx : Nat) (rhs : Expr)\n"
+    "  (stack : List OptimizeStack) : TranslateEnvT (List OptimizeStack) := withLocalContext $ do\n"
+    " let currIdx := altIdx - mInfo.getFirstAltPos\n",
+    "def optimizeMatchAlt\n"
+    "  (args : Array Expr) (mInfo : MatchInfo) (altIdx : Nat) (rhs : Expr)\n"
+    "  (stack : List OptimizeStack) : TranslateEnvT (List OptimizeStack) := withLocalContext $ do\n"
+    " discard <| bumpProfileCounter \"optimizeMatchAlt.calls\"\n"
+    " let currIdx := altIdx - mInfo.getFirstAltPos\n",
+)
+
+replace_once(
+    fun_path,
+    "def funPropagation? (cf : Expr) (cargs : Array Expr) (skipPropCheck := false) (reorderArgs := false) : TranslateEnvT (Option Expr) :=\n"
+    " withLocalContext $ do\n"
+    "  match cf with\n"
+    "  | Expr.const n _ =>\n"
+    "      if skipPropCheck then loop 0 cargs\n"
+    "      else\n"
+    "        if n == ``Blaster.dite' || (← isNotFun cf) then return none\n"
+    "        if !(← propagate cf n cargs) then return none\n"
+    "        if reorderArgs\n"
+    "        then loop 0 (← reorderOperands cf cargs)\n"
+    "        else loop 0 cargs\n"
+    "  | _ => return none\n",
+    "def funPropagation? (cf : Expr) (cargs : Array Expr) (skipPropCheck := false) (reorderArgs := false) : TranslateEnvT (Option Expr) :=\n"
+    " withLocalContext $ do\n"
+    "  discard <| bumpProfileCounter \"funPropagation.calls\"\n"
+    "  match cf with\n"
+    "  | Expr.const n _ =>\n"
+    "      let res ←\n"
+    "        if skipPropCheck then\n"
+    "          discard <| bumpProfileCounter \"funPropagation.skipPropCheck\"\n"
+    "          loop 0 cargs\n"
+    "        else\n"
+    "          if n == ``Blaster.dite' || (← isNotFun cf) then\n"
+    "            discard <| bumpProfileCounter \"funPropagation.blockedNotFun\"\n"
+    "            return none\n"
+    "          if !(← propagate cf n cargs) then\n"
+    "            discard <| bumpProfileCounter \"funPropagation.propagateFalse\"\n"
+    "            return none\n"
+    "          if reorderArgs\n"
+    "          then\n"
+    "            discard <| bumpProfileCounter \"funPropagation.reorderArgs\"\n"
+    "            loop 0 (← reorderOperands cf cargs)\n"
+    "          else loop 0 cargs\n"
+    "      match res with\n"
+    "      | some _ => discard <| bumpProfileCounter \"funPropagation.hit\"\n"
+    "      | none => discard <| bumpProfileCounter \"funPropagation.miss\"\n"
+    "      return res\n"
+    "  | _ =>\n"
+    "      discard <| bumpProfileCounter \"funPropagation.nonConst\"\n"
+    "      return none\n",
+)
+
+replace_once(
+    fun_path,
+    "      if idx ≥ args.size then return none\n"
+    "      else if let some re ← diteCstProp? cf args idx then return re\n"
+    "      else if let some re ← matchCstProp? cf args idx then return re\n"
+    "      else loop (idx + 1) args\n",
+    "      if idx ≥ args.size then return none\n"
+    "      else if let some re ← diteCstProp? cf args idx then\n"
+    "        discard <| bumpProfileCounter \"funPropagation.diteHit\"\n"
+    "        return re\n"
+    "      else if let some re ← matchCstProp? cf args idx then\n"
+    "        discard <| bumpProfileCounter \"funPropagation.matchHit\"\n"
+    "        return re\n"
+    "      else loop (idx + 1) args\n",
+)
+PY
+
+  echo -e "${YELLOW}enabled Blaster optimizer RCA counters:${NC} $opt_dir" >&2
+}
+
 # --- Dependency-build reuse via a persistent, rev-keyed Lake workspace -------
 #
 # Every generated Blaster project pins the SAME three Lean dependencies
@@ -437,6 +881,7 @@ build_in_project() {
   ( cd "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
     patch_prep_trace "$project_dir"
+    patch_optimizer_trace "$project_dir"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
     done
@@ -503,6 +948,7 @@ NIXLAKE
       run_lake "update" "${LAKE_CMD[@]}" update && : > .deps-resolved
     fi
     patch_prep_trace "$ws"
+    patch_optimizer_trace "$ws"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
     done
@@ -513,9 +959,9 @@ NIXLAKE
 
 reuse=${BLASTER_LAKE_REUSE:-1}
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   truthy "${BLASTER_LAKE_PREP_TRACE:-0}" && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}"; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
-  echo -e "${RED}BLASTER_LAKE_PREP_TRACE requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
+  echo -e "${RED}Blaster trace patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2
 fi
 

@@ -73,6 +73,11 @@ dry_trace_output=$(BLASTER_LAKE_PREP_TRACE=1 \
 assert_contains "$dry_trace_output" "DRY-RUN update: lake update"
 assert_contains "$dry_trace_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
 
+dry_opt_trace_output=$(BLASTER_LAKE_OPT_TRACE=1 \
+  "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$dry_opt_trace_output" "DRY-RUN update: lake update"
+assert_contains "$dry_opt_trace_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
+
 fakebin="$tmpdir/fakebin"
 mkdir -p "$fakebin"
 cat > "$fakebin/nix" <<'SH'
@@ -131,7 +136,7 @@ if BLASTER_LAKE_PREP_TRACE=1 \
   fail "runner allowed #prep_uplc trace patching against the shared workspace"
 fi
 prep_trace_reuse_output=$(cat "$tmpdir/prep-trace-reuse.out")
-assert_contains "$prep_trace_reuse_output" "BLASTER_LAKE_PREP_TRACE requires BLASTER_LAKE_REUSE=0"
+assert_contains "$prep_trace_reuse_output" "Blaster trace patching requires BLASTER_LAKE_REUSE=0"
 
 trace_project="$tmpdir/trace-project"
 mkdir -p "$trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC"
@@ -175,6 +180,151 @@ assert_contains "$trace_output" "Blaster manifest Lake targets complete:"
 trace_patch=$(cat "$trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
 assert_contains "$trace_patch" "[cabol-prep-profile] begin Optimize.main"
 assert_contains "$trace_patch" "[cabol-prep-profile] compiling executable declaration"
+
+opt_trace_project="$tmpdir/opt-trace-project"
+mkdir -p \
+  "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting"
+cp "$project/manifest.json" "$opt_trace_project/manifest.json"
+cat > "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Env.lean" <<'LEAN'
+structure TranslateEnv where
+  /-- Environment used when translating to Smt-ling. -/
+  smtEnv : SmtEnv
+  /-- Environment used when optimization a lean expression. -/
+  optEnv : OptimizeEnv
+
+instance : Inhabited TranslateEnv where
+  default :=
+    { smtEnv := default,
+      optEnv := default
+    }
+
+abbrev TranslateEnvT := StateRefT TranslateEnv MetaM
+
+LEAN
+cat > "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean" <<'LEAN'
+partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr := do
+  match stack with
+  | .InitOptimizeExpr e :: xs =>
+      match (← isInOptimizeEnvCache e xs) with
+          | Expr.app .. =>
+             let (f, ras) := getAppFnWithArgs e
+             if f.isLambda then
+               -- perform beta reduction and apply optimization
+               optimizeExprAux (.InitOptimizeExpr (betaLambda f ras) :: i_stack)
+  | .AppOptimizeImplicitArgs f args idx startIdx stopIdx pInfo :: xs =>
+       if idx ≥ stopIdx then
+         else if let some mInfo ← isMatcher? f then
+            -- try match reduction rule first to avoid unnecessary optimization on discriminators
+            if let some r ← matchReduction? f args mInfo then
+              optimizeExprAux (.InitOptimizeExpr r :: xs)
+            else
+         else if let some r ← funPropagation? f args (reorderArgs := true) then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
+  | .AppOptimizeExplicitArgs f args idx stopIdx pInfo mInfo :: xs =>
+       if idx ≥ stopIdx then
+         if let some re ← normChoiceApplication? f args then
+           -- trace[Optimize.normChoiceApp] "normalizing choice application {reprStr f} {reprStr args} => {reprStr re}"
+           optimizeExprAux (.InitOptimizeExpr re :: xs)
+           match (← optimizeMatch f args argInfo xs) with
+           | Sum.inr e' => return e'
+           | Sum.inl stack' => optimizeExprAux stack'
+           match (← optimizeIfThenElse? f args xs) with
+           | Sum.inr e' => return e'
+           | Sum.inl stack' => optimizeExprAux stack'
+         else if let some re ← reduceApp? f args then
+           -- trace[Optimize.reduceApp] "application reduction {reprStr f} {reprStr args} => {reprStr re}"
+           optimizeExprAux (.InitOptimizeExpr re :: xs)
+         else if let some fdef ← getUnfoldFunDef? f args then
+           -- trace[Optimize.unfoldDef] "unfolding function definition {reprStr f} {reprStr args} => {reprStr fdef}"
+           optimizeExprAux (.InitOptimizeExpr fdef :: xs)
+         else if let some pe ← normPartialFun? f args then
+           -- trace[Optimize.normPartial] "normalizing partial function {reprStr f} {reprStr args} => {reprStr pe}"
+           optimizeExprAux (.InitOptimizeExpr pe :: xs)
+         -- applying optimization on opaque rec function and app and proceed with fun propagation rules
+         else optimizeExprAux (.InitOpaqueRecExpr f args :: xs)
+  | .MatchChoiceOptimizeDiscrs f args pInfo startArgIdx idx mInfo :: xs =>
+        if idx ≥ mInfo.getFirstAltPos then
+  | .MatchRhsLambdaNext next :: xs =>
+      match next with
+
+def Optimize.main (e : Expr) : TranslateEnvT Expr := do
+  -- set start local context
+  updateLocalContext (← mkLocalContext)
+  -- populate recFunInstCache with recursive function definition.
+  cacheOpaqueRecFun
+  optimizeExpr e
+LEAN
+cat > "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean" <<'LEAN'
+def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
+ if !(← allMatchDiscrsAreCtor args mInfo.getFirstDiscrPos mInfo.getFirstAltPos) then return none
+ let m := mkAppN f args
+ match (← get).optEnv.whnfCache.get? m with
+ | some b => return b
+ | none =>
+     let res ← tryReduction? args
+     modify (fun env => { env with optEnv.whnfCache := env.optEnv.whnfCache.insert m res})
+     return res
+
+def constMatchPropagation?
+  (cm : Expr) (cargs : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
+  if !(← allDiscrsAreCstMatch mInfo.getFirstDiscrPos mInfo.getFirstAltPos)
+  then return none
+  else loop mInfo.getFirstDiscrPos mInfo.getFirstAltPos
+
+@[always_inline, inline]
+def matchReduction? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) :=
+  withLocalContext $ do
+    -- try match reduction first
+    if let some r ← reduceMatch? f args mInfo then return r
+    -- try to apply match constant propagation rules
+    constMatchPropagation? f args mInfo
+
+def optimizeMatchAlt
+  (args : Array Expr) (mInfo : MatchInfo) (altIdx : Nat) (rhs : Expr)
+  (stack : List OptimizeStack) : TranslateEnvT (List OptimizeStack) := withLocalContext $ do
+ let currIdx := altIdx - mInfo.getFirstAltPos
+LEAN
+cat > "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/FunPropagation.lean" <<'LEAN'
+def funPropagation? (cf : Expr) (cargs : Array Expr) (skipPropCheck := false) (reorderArgs := false) : TranslateEnvT (Option Expr) :=
+ withLocalContext $ do
+  match cf with
+  | Expr.const n _ =>
+      if skipPropCheck then loop 0 cargs
+      else
+        if n == ``Blaster.dite' || (← isNotFun cf) then return none
+        if !(← propagate cf n cargs) then return none
+        if reorderArgs
+        then loop 0 (← reorderOperands cf cargs)
+        else loop 0 cargs
+  | _ => return none
+
+    loop (idx : Nat) (args : Array Expr) : TranslateEnvT (Option Expr) := do
+      if idx ≥ args.size then return none
+      else if let some re ← diteCstProp? cf args idx then return re
+      else if let some re ← matchCstProp? cf args idx then return re
+      else loop (idx + 1) args
+LEAN
+
+opt_trace_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_OPT_TRACE=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/opt-trace-lake.log" \
+  "$RUNNER" "$opt_trace_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$opt_trace_output" "enabled Blaster optimizer RCA counters:"
+assert_contains "$opt_trace_output" "Blaster manifest Lake targets complete:"
+opt_trace_env=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Env.lean")
+opt_trace_basic=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean")
+opt_trace_match=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean")
+opt_trace_fun=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/FunPropagation.lean")
+assert_contains "$opt_trace_env" "[cabol-opt-profile]"
+assert_contains "$opt_trace_env" "cabolProfileCounters"
+assert_contains "$opt_trace_env" "cabolProfileLog"
+assert_contains "$opt_trace_env" "cabol-opt-profile.log"
+assert_contains "$opt_trace_env" "IO.FS.writeFile"
+assert_contains "$opt_trace_env" "cabolOptProfileVersion : Nat := 4"
+assert_contains "$opt_trace_basic" "bumpOptimizeTotalAndMaybeReport"
+assert_contains "$opt_trace_match" "reduceMatch.cacheHit"
+assert_contains "$opt_trace_fun" "funPropagation.matchHit"
 
 if "$RUNNER" --dry-run "$project" CabolBlaster.Unknown >"$tmpdir/unknown.out" 2>&1; then
   fail "runner accepted an undeclared target override"

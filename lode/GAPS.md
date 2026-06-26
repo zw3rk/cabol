@@ -2,7 +2,10 @@
 
 > Last updated: 2026-06-27 (CTF-06 fixture follow-up. The fused
 > `COMPUTE ...` / `IF computed < ... REJECT` polarity bug is
-> **RESOLVED** with focused CPS and `pluc` regression coverage.)
+> **RESOLVED** with focused CPS and `pluc` regression coverage; the
+> remaining CTF-06 blocker is documented in `STATE.md` / `ROADMAP.md`
+> as Blaster optimizer match-reduction / WHNF preparation scale, not a
+> CABOL compiler correctness gap.)
 >
 > Previous baseline: 2026-06-17 (deep code audit + remediation. All audit
 > correctness findings AUDIT-C1/C2/C3/C5 are now **RESOLVED** — see
