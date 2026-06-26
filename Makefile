@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -295,6 +295,12 @@ audit-cardano-ctf: ## Audit local CTF CABOL defect transcriptions; set CARDANO_C
 
 audit-cardano-ctf-upstream: ## Fetch Invariant-0/cardano-ctf and audit local CABOL CTF transcriptions against it
 	@./scripts/audit_cardano_ctf_upstream.sh
+
+compare-ctf06-aiken: ## Compare CABOL CTF-06 UPLC metrics against upstream Aiken
+	@./scripts/compare_ctf06_aiken.sh
+
+test-compare-ctf06-aiken: ## Validate the CTF-06 CABOL/Aiken comparison helper
+	@./scripts/test_compare_ctf06_aiken.sh
 
 test-lsp: ## Run LSP regression tests (via dune @runtest)
 	@echo "Running LSP regression tests..."

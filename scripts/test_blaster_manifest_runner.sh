@@ -62,6 +62,17 @@ root_output=$("$RUNNER" --dry-run "$project" CabolBlaster)
 assert_contains "$root_output" "DRY-RUN update: lake update"
 assert_contains "$root_output" "DRY-RUN build CabolBlaster: lake build CabolBlaster"
 
+dry_profile_output=$(BLASTER_LAKE_PROFILE=1 \
+  "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$dry_profile_output" "DRY-RUN update: lake update"
+assert_contains "$dry_profile_output" "PROFILE update: status=dry-run elapsed_ms=0 command: lake update"
+assert_contains "$dry_profile_output" "PROFILE build CabolBlaster.Diagnostics: status=dry-run elapsed_ms=0 command: lake build CabolBlaster.Diagnostics"
+
+dry_trace_output=$(BLASTER_LAKE_PREP_TRACE=1 \
+  "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$dry_trace_output" "DRY-RUN update: lake update"
+assert_contains "$dry_trace_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
+
 fakebin="$tmpdir/fakebin"
 mkdir -p "$fakebin"
 cat > "$fakebin/nix" <<'SH'
@@ -89,6 +100,81 @@ assert_contains "$nix_log" "develop $REPO_ROOT --command lake build CabolBlaster
 if [[ "$nix_output" == *"ambient lake should not be used"* ]]; then
   fail "runner used ambient lake despite USE_NIX_LAKE=1"
 fi
+
+profile_lake="$tmpdir/profile-lake"
+cat > "$profile_lake" <<'SH'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >> "$PROFILE_LAKE_LOG"
+SH
+chmod +x "$profile_lake"
+
+profile_file="$tmpdir/blaster-profile.tsv"
+profile_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PROFILE_FILE="$profile_file" \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/profile-lake.log" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$profile_output" "PROFILE update: status=0 elapsed_ms="
+assert_contains "$profile_output" "PROFILE build CabolBlaster.Diagnostics: status=0 elapsed_ms="
+assert_contains "$profile_output" "Blaster manifest Lake targets complete:"
+profile_lake_log=$(cat "$tmpdir/profile-lake.log")
+assert_contains "$profile_lake_log" "update"
+assert_contains "$profile_lake_log" "build CabolBlaster.Diagnostics"
+[ -s "$profile_file" ] || fail "expected non-empty profile file"
+profile_rows=$(cat "$profile_file")
+assert_contains "$profile_rows" $'update\t0\t'
+assert_contains "$profile_rows" $'build CabolBlaster.Diagnostics\t0\t'
+
+if BLASTER_LAKE_PREP_TRACE=1 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/prep-trace-reuse.out" 2>&1; then
+  fail "runner allowed #prep_uplc trace patching against the shared workspace"
+fi
+prep_trace_reuse_output=$(cat "$tmpdir/prep-trace-reuse.out")
+assert_contains "$prep_trace_reuse_output" "BLASTER_LAKE_PREP_TRACE requires BLASTER_LAKE_REUSE=0"
+
+trace_project="$tmpdir/trace-project"
+mkdir -p "$trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC"
+cp "$project/manifest.json" "$trace_project/manifest.json"
+cat > "$trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean" <<'LEAN'
+import Lean
+
+def preprocessImp : CommandElab := fun stx => do
+  let (propDecl, execDecl, structDef, structDescr, structInst) ←
+      withoutModifyingEnv $ runTermElabM fun _ => do
+        let plutusScript ← validUplcProg stx[2]
+        let app ← mkUplcApply stx plutusScript
+        let (e, _) ← Optimize.main app|>.run default
+        let t ← inferType e
+        let baseName ← validNewDef stx[1]
+        let propName := Name.append baseName `prop
+        let execName := Name.append baseName `exec
+        let propDef := createDefinition propName t e
+        let execDef := createDefinition execName t app
+        let structName := Name.append `PrepUPLC baseName
+        let structCtor := Name.append structName `mk
+        let (structDef, structDescr) := createStructure structName structCtor t
+        let structInst := fake
+        return (propDef, execDef, structDef, structDescr, structInst)
+  modifyEnv (addNoncomputable · propDecl.definitionVal!.name)
+  liftCoreM <| addDecl propDecl
+  liftCoreM <| addAndCompile execDecl
+  liftCoreM <| addAndCompile structDef
+  liftCoreM <| modifyEnv (λ env => registerStructure env structDescr)
+  modifyEnv (addNoncomputable · structInst.definitionVal!.name)
+  liftCoreM <| addDecl structInst
+LEAN
+
+trace_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PREP_TRACE=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/trace-lake.log" \
+  "$RUNNER" "$trace_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$trace_output" "enabled #prep_uplc phase trace:"
+assert_contains "$trace_output" "Blaster manifest Lake targets complete:"
+trace_patch=$(cat "$trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
+assert_contains "$trace_patch" "[cabol-prep-profile] begin Optimize.main"
+assert_contains "$trace_patch" "[cabol-prep-profile] compiling executable declaration"
 
 if "$RUNNER" --dry-run "$project" CabolBlaster.Unknown >"$tmpdir/unknown.out" 2>&1; then
   fail "runner accepted an undeclared target override"

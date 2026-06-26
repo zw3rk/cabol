@@ -31,6 +31,15 @@ lean.buildTargets or match lean.rootTarget.
 Environment:
   BLASTER_RUN_DRY_RUN=1          Print commands without running Lake.
   BLASTER_LAKE_TIMEOUT_SECONDS   Wall-clock timeout per Lake command.
+  BLASTER_LAKE_PROFILE=1         Print per-command wall-clock timings for
+                                  lake update/build commands.
+  BLASTER_LAKE_PROFILE_FILE=PATH Append tab-separated timing rows:
+                                  label, status, elapsed_ms, command.
+                                  This is target-level profiling only; it
+                                  does not log internal #prep_uplc phases.
+  BLASTER_LAKE_PREP_TRACE=1      Patch PlutusCore's #prep_uplc command in
+                                  this generated project to emit phase logs.
+                                  Requires BLASTER_LAKE_REUSE=0.
   BLASTER_LAKE_QUIET_NIX_FALLBACK=1
                                   Do not print the nix fallback notice.
   BLASTER_ALLOW_EXTRA_TARGETS=1  Allow target overrides not declared
@@ -39,6 +48,53 @@ Environment:
                                   even when ambient lake is on PATH.
   LAKE                           Lake executable override.
 EOF
+}
+
+truthy() {
+  case "${1:-}" in
+    1|true|TRUE|yes|YES|on|ON) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+profile_enabled() {
+  truthy "${BLASTER_LAKE_PROFILE:-0}" || [ -n "${BLASTER_LAKE_PROFILE_FILE:-}" ]
+}
+
+monotonic_ms() {
+  "$PYTHON3" -c 'import time; print(time.monotonic_ns() // 1000000)'
+}
+
+print_shell_words() {
+  local sep="" arg
+  for arg in "$@"; do
+    printf '%s%q' "$sep" "$arg"
+    sep=" "
+  done
+}
+
+profile_record() {
+  local label=$1
+  local status=$2
+  local elapsed_ms=$3
+  shift 3
+
+  profile_enabled || return 0
+
+  {
+    printf 'PROFILE %s: status=%s elapsed_ms=%s command: ' \
+      "$label" "$status" "$elapsed_ms"
+    print_shell_words "$@"
+    printf '\n'
+  } >&2
+
+  if [ -n "${BLASTER_LAKE_PROFILE_FILE:-}" ]; then
+    {
+      printf '%s\t%s\t%s\t' "$label" "$status" "$elapsed_ms"
+      print_shell_words "$@"
+      printf '\n'
+    } >> "$BLASTER_LAKE_PROFILE_FILE"
+  fi
 }
 
 dry_run=${BLASTER_RUN_DRY_RUN:-0}
@@ -205,20 +261,133 @@ run_lake() {
     printf 'DRY-RUN %s:' "$label"
     printf ' %q' "$@"
     printf '\n'
+    profile_record "$label" "dry-run" 0 "$@"
     return 0
   fi
 
+  local start_ms=0
+  local end_ms=0
+  local elapsed_ms=0
+  local status=0
+  if profile_enabled; then
+    start_ms=$(monotonic_ms)
+  fi
+
   if command -v timeout >/dev/null 2>&1; then
-    timeout "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@"
-    local status=$?
+    if timeout "${BLASTER_LAKE_TIMEOUT_SECONDS}s" "$@"; then
+      status=0
+    else
+      status=$?
+    fi
     if [ "$status" -eq 124 ]; then
       echo -e "${RED}Blaster Lake ${label} timed out after ${BLASTER_LAKE_TIMEOUT_SECONDS}s:${NC} $*" >&2
+    fi
+    if profile_enabled; then
+      end_ms=$(monotonic_ms)
+      elapsed_ms=$((end_ms - start_ms))
+      profile_record "$label" "$status" "$elapsed_ms" "$@"
     fi
     return "$status"
   fi
 
   echo -e "${YELLOW}timeout not found; running Blaster Lake ${label} without wall-clock limit${NC}" >&2
-  "$@"
+  if "$@"; then
+    status=0
+  else
+    status=$?
+  fi
+  if profile_enabled; then
+    end_ms=$(monotonic_ms)
+    elapsed_ms=$((end_ms - start_ms))
+    profile_record "$label" "$status" "$elapsed_ms" "$@"
+  fi
+  return "$status"
+}
+
+patch_prep_trace() {
+  local workspace=$1
+  local prep="$workspace/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
+
+  if ! truthy "${BLASTER_LAKE_PREP_TRACE:-0}"; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+
+  if [ ! -f "$prep" ]; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_TRACE; PreProcess.lean not found:${NC} $prep" >&2
+    return 1
+  fi
+
+  if grep -qF "[cabol-prep-profile]" "$prep"; then
+    echo -e "${YELLOW}BLASTER_LAKE_PREP_TRACE already present:${NC} $prep" >&2
+    return 0
+  fi
+
+  "$PYTHON3" - "$prep" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+replacements = [
+    (
+        "def preprocessImp : CommandElab := fun stx => do\n"
+        "  let (propDecl, execDecl, structDef, structDescr, structInst) ←\n",
+        "def preprocessImp : CommandElab := fun stx => do\n"
+        "  logInfo s!\"[cabol-prep-profile] start #prep_uplc\"\n"
+        "  let (propDecl, execDecl, structDef, structDescr, structInst) ←\n",
+    ),
+    (
+        "        let plutusScript ← validUplcProg stx[2]\n"
+        "        let app ← mkUplcApply stx plutusScript\n"
+        "        let (e, _) ← Optimize.main app|>.run default\n"
+        "        let t ← inferType e\n",
+        "        logInfo s!\"[cabol-prep-profile] resolving PlutusScript definition\"\n"
+        "        let plutusScript ← validUplcProg stx[2]\n"
+        "        logInfo s!\"[cabol-prep-profile] building CEK application\"\n"
+        "        let app ← mkUplcApply stx plutusScript\n"
+        "        logInfo s!\"[cabol-prep-profile] begin Optimize.main\"\n"
+        "        let (e, _) ← Optimize.main app|>.run default\n"
+        "        logInfo s!\"[cabol-prep-profile] finished Optimize.main\"\n"
+        "        logInfo s!\"[cabol-prep-profile] inferring optimized expression type\"\n"
+        "        let t ← inferType e\n",
+    ),
+    (
+        "        return (propDef, execDef, structDef, structDescr, structInst)\n"
+        "  modifyEnv (addNoncomputable · propDecl.definitionVal!.name)\n"
+        "  liftCoreM <| addDecl propDecl\n"
+        "  liftCoreM <| addAndCompile execDecl\n"
+        "  liftCoreM <| addAndCompile structDef\n"
+        "  liftCoreM <| modifyEnv (λ env => registerStructure env structDescr)\n"
+        "  modifyEnv (addNoncomputable · structInst.definitionVal!.name)\n"
+        "  liftCoreM <| addDecl structInst\n",
+        "        logInfo s!\"[cabol-prep-profile] prepared generated declarations\"\n"
+        "        return (propDef, execDef, structDef, structDescr, structInst)\n"
+        "  logInfo s!\"[cabol-prep-profile] adding noncomputable prop declaration\"\n"
+        "  modifyEnv (addNoncomputable · propDecl.definitionVal!.name)\n"
+        "  liftCoreM <| addDecl propDecl\n"
+        "  logInfo s!\"[cabol-prep-profile] compiling executable declaration\"\n"
+        "  liftCoreM <| addAndCompile execDecl\n"
+        "  logInfo s!\"[cabol-prep-profile] compiling PrepUPLC structure\"\n"
+        "  liftCoreM <| addAndCompile structDef\n"
+        "  liftCoreM <| modifyEnv (λ env => registerStructure env structDescr)\n"
+        "  modifyEnv (addNoncomputable · structInst.definitionVal!.name)\n"
+        "  liftCoreM <| addDecl structInst\n"
+        "  logInfo s!\"[cabol-prep-profile] finished #prep_uplc\"\n",
+    ),
+]
+
+for old, new in replacements:
+    if old not in text:
+        raise SystemExit(f"unable to patch {path}: expected snippet not found")
+    text = text.replace(old, new, 1)
+
+path.write_text(text, encoding="utf-8")
+PY
+
+  echo -e "${YELLOW}enabled #prep_uplc phase trace:${NC} $prep" >&2
 }
 
 # --- Dependency-build reuse via a persistent, rev-keyed Lake workspace -------
@@ -267,6 +436,7 @@ ws_unlock() {
 build_in_project() {
   ( cd "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
+    patch_prep_trace "$project_dir"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
     done
@@ -332,6 +502,7 @@ NIXLAKE
     if [ ! -f .deps-resolved ]; then
       run_lake "update" "${LAKE_CMD[@]}" update && : > .deps-resolved
     fi
+    patch_prep_trace "$ws"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
     done
@@ -341,6 +512,13 @@ NIXLAKE
 }
 
 reuse=${BLASTER_LAKE_REUSE:-1}
+if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
+   truthy "${BLASTER_LAKE_PREP_TRACE:-0}" && \
+   { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
+  echo -e "${RED}BLASTER_LAKE_PREP_TRACE requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
+  exit 2
+fi
+
 if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
   build_in_project          # dry-run only prints commands; keep it simple
 elif [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; then

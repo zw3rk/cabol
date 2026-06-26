@@ -309,6 +309,23 @@ Discarded single-destination `COMPUTE` temporaries now fuse into
 immediate reject guards, including the CTF-06 minimum-tip guard. The
 current open item remains Blaster preparation/proof scale, so CTF-06 is
 not yet marked strict `Valid`.
+The manifest runner now has opt-in preparation triage controls:
+`BLASTER_LAKE_PROFILE=1` / `BLASTER_LAKE_PROFILE_FILE=...` record
+target-level Lake timings, and `BLASTER_LAKE_PREP_TRACE=1` patches a
+non-shared generated Lake project (`BLASTER_LAKE_REUSE=0`) so
+PlutusCore's `#prep_uplc` emits coarse phase markers around validator
+resolution, CEK application construction, `Optimize.main`, type
+inference, and declaration compilation. This still needs a focused
+CTF-06 run to identify the exact stuck phase.
+`scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
+upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
+nonzero while rebuilding the old upstream project after printing
+`Compiling ctf/tipjar_v2`, so the helper also supports
+`AIKEN_SKIP_BUILD=1` to decode the upstream committed `plutus.json`.
+Using that committed blueprint, CABOL CTF-06 is 619 flat bytes versus
+1,945 flat bytes for upstream Aiken. Textual UPLC bytes are not directly
+comparable across these emitters because the Aiken decoder produces
+deeply indented pretty text.
 
 2026-06-20 — CTF-07 multisig-treasury-v2 validation-token escape now
 declares the bounded exploit shape in its context metadata: two inputs,

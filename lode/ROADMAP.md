@@ -2984,6 +2984,17 @@ dependencies.
   preparation scale,
   not missing source syntax, missing value-map lowering, cold
   dependency-cache setup, or a recursive UPLC list walker.
+  The next RCA pass should run the generated CTF-06 project with
+  `BLASTER_LAKE_REUSE=0 BLASTER_LAKE_PROFILE=1
+  BLASTER_LAKE_PREP_TRACE=1` so `#prep_uplc` reports whether the 300s
+  wall-clock is spent before or inside `Optimize.main`, type inference,
+  or declaration compilation. `scripts/compare_ctf06_aiken.sh` now
+  gives an apples-to-apples serialized UPLC baseline: using the
+  upstream committed Aiken blueprint (`AIKEN_SKIP_BUILD=1`, because
+  current `nixpkgs#aiken` exits nonzero rebuilding the old project),
+  CABOL CTF-06 is 619 flat bytes versus upstream Aiken at 1,945 flat
+  bytes. Treat textual UPLC byte counts as secondary because CABOL and
+  Aiken use very different pretty-printer layouts.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and
