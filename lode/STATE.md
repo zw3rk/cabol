@@ -315,8 +315,15 @@ target-level Lake timings, and `BLASTER_LAKE_PREP_TRACE=1` patches a
 non-shared generated Lake project (`BLASTER_LAKE_REUSE=0`) so
 PlutusCore's `#prep_uplc` emits coarse phase markers around validator
 resolution, CEK application construction, `Optimize.main`, type
-inference, and declaration compilation. This still needs a focused
-CTF-06 run to identify the exact stuck phase.
+inference, and declaration compilation. A 2026-06-27 disposable warm
+workspace probe rebuilt the CTF-06 `CabolBlaster.Spec` target, then
+timed out after 300 seconds in `CabolBlaster.Prepared` before producing
+`Prepared.olean`, `Prepared.ilean`, or generated C and before any
+`#prep_uplc` marker was emitted. That narrows the remaining RCA to the
+front of `Prepared.lean`, most likely `#import_uplc` decoding /
+elaboration or message buffering before the first `#prep_uplc` log; the
+next probe should instrument `#import_uplc` with direct stderr-style
+markers.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing
