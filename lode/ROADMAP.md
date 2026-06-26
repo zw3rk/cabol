@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-25
+> Last updated: 2026-06-27
 
 ## Status
 
@@ -21,6 +21,11 @@ shipped.
 
 The planned target-aware language work is tracked in
 `MIDNIGHT_ZKIR_TARGET_DESIGN.md` and `PROPERTY_TESTING_DESIGN.md`.
+The authoritative step-by-step remaining-work checklists live in
+`MIDNIGHT_ZKIR_TARGET_DESIGN.md` under "Remaining Work To Full
+Midnight/ZKIR" and in `PROPERTY_TESTING_DESIGN.md` under "Remaining
+Implementation Checklist"; this roadmap intentionally points to those
+checklists instead of duplicating them.
 Those documents record the breaking decision to require
 `COMPILER-TARGET`, use `CARDANO-UPLC-V3` for the current Cardano backend
 and `MIDNIGHT-ZKIR-V1` for the planned Midnight path, treat

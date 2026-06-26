@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-06-25
+> Last updated: 2026-06-27
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -307,6 +307,394 @@ The framework has four layers.
    `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION`. The compiler
    ignores this section for normal artifact generation. Property
    commands consume it to generate tests.
+
+## Remaining Implementation Checklist
+
+This section is the authoritative execution checklist for turning the
+design above into the real CABOL property-based testing framework. The
+current in-tree property suite is a useful smoke layer, not the complete
+framework. The complete framework must generate typed source models,
+shrink them without changing the source intent, persist replayable
+counterexamples, and compare compiled behavior against independent
+oracles or backend artifacts where available.
+
+The checklist is ordered. Work may be prototyped out of order, but a
+phase should not be marked done until its exit criteria are met.
+
+### Phase 0: Preserve Existing Corpus Properties
+
+Goal: keep today's QCheck smoke suite useful while the generated-source
+framework is introduced.
+
+Required work:
+
+- keep `test/property/test_compiler_properties.ml` as the always-on
+  corpus layer;
+- keep compile determinism, optimizer idempotence, and corpus totality
+  checks stable;
+- make any new generator failures report separately from existing corpus
+  failures;
+- ensure property work does not change normal `cabol compile` output,
+  UPLC output, Compact output, Midnight handoff artifacts, source maps,
+  or Blaster metadata;
+- record the active property suite status in `STATE.md` when generated
+  property testing first lands.
+
+Exit criteria:
+
+- the current property executable still passes in the default test
+  environment;
+- a user can distinguish a corpus regression from a generated-model
+  regression in test output;
+- docs and manifests do not imply source-level property declarations are
+  consumed by normal compilation.
+
+### Phase 1: Define the Typed Generator Model
+
+Goal: generate well-formed CABOL intent before rendering source text.
+
+Required work:
+
+- define a typed model for programs, divisions, storage declarations,
+  entry points, statements, expressions, property declarations, and
+  scenario data;
+- store both source spelling and canonical compiler intent for each
+  generated declaration:
+  `PIC` shape, `USAGE`, semantic domain, storage section, privacy role,
+  target, and boundary phase;
+- distinguish byte-vector data, ordinary fixed-width byte/text data,
+  scalar field elements, integers, booleans, raw Data, vectors, maps,
+  and generated ledger/witness values;
+- model target directives as first-class generator choices:
+  `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`, with invalid-profile target
+  names represented as negative cases rather than aliases;
+- model positive and invalid-profile generation separately so old
+  bulletin-board sketches can be tested only as diagnostics;
+- assign stable IDs to generated declarations, statements, expressions,
+  scenario inputs, and expected outcomes for shrinking and replay.
+
+Deliverables:
+
+- generator model module or modules with no direct string-concatenation
+  program generation;
+- small hand-authored unit tests for model invariants;
+- model printers for debugging that show both source spelling and
+  canonical intent.
+
+Exit criteria:
+
+- every generated source fragment can be traced back to a typed model
+  node;
+- no generator path depends on parsing partially generated strings to
+  recover type or privacy information;
+- invalid-profile cases carry the diagnostic they are expected to
+  trigger.
+
+### Phase 2: Implement Source Rendering and Parser Roundtrip Checks
+
+Goal: render generated models into real CABOL source and immediately
+prove the parser sees the same intent.
+
+Required work:
+
+- implement renderers for positive `CARDANO-UPLC-V3` programs;
+- implement renderers for positive `MIDNIGHT-ZKIR-V1` programs using
+  the v1 syntax from `MIDNIGHT_ZKIR_TARGET_DESIGN.md`;
+- implement invalid-profile renderers for missing/unknown
+  `COMPILER-TARGET`, old hash `CALL`, implicit-output witness `USING`,
+  reversed disclosure, byte/scalar mixed declarations, overwide
+  scenarios, duplicate boundaries, and malformed direct-emitter
+  artifacts;
+- parse every rendered source through the real parser;
+- compare parsed declarations, storage domains, targets, intrinsic
+  calls, disclosure statements, and property declarations back to the
+  typed model;
+- reject or shrink away generator bugs separately from compiler bugs.
+
+Exit criteria:
+
+- positive generated programs parse without using a generator-only
+  dialect;
+- invalid-profile generated programs fail with the expected parser,
+  target, type, privacy, adapter, or proof-setup diagnostic;
+- roundtrip checks catch renderer mistakes before downstream compiler
+  tests run.
+
+### Phase 3: Build Scenario and ABI Generators
+
+Goal: generate the inputs around a program, not just the source text.
+
+Required work:
+
+- generate entry-point arguments that match the lowered ABI for positive
+  cases;
+- generate ledger snapshots for `LEDGER-STORAGE`, including maps and
+  groups where the target supports them;
+- generate witness returns for `WITNESS-STORAGE` and host callbacks;
+- generate overwide public entry arguments and ledger snapshots as
+  `input-adapter` negative cases;
+- generate overwide witness returns as `proof-setup` negative cases;
+- generate duplicate names, missing ledger fields, extra ledger fields,
+  bad map keys, bad map values, and wrong scalar ranges as targeted
+  negative cases;
+- redact private witness payloads in persisted replay metadata while
+  preserving enough length/range information to reproduce diagnostics;
+- align the Midnight scenario model with the ABI contract and remaining
+  ZKIR phases in `MIDNIGHT_ZKIR_TARGET_DESIGN.md`.
+
+Deliverables:
+
+- scenario generator module with explicit public-input, ledger-input,
+  witness-input, expected-output, and expected-failure records;
+- golden generated scenarios for pure, ledger-read, ledger-write, map,
+  witness, and bulletin-board shapes;
+- negative scenario fixtures for every phase-qualified local failure.
+
+Exit criteria:
+
+- a generated scenario can be replayed without rerunning the random
+  generator;
+- adapter/proof-setup failures are represented before procedure
+  execution, not as `REJECT-TRANSACTION`;
+- private witness data does not appear in human failure output unless it
+  was explicitly disclosed by the contract.
+
+### Phase 4: Implement Shrinking Without Changing Intent
+
+Goal: minimize failures while preserving the bug being tested.
+
+Required work:
+
+- shrink the typed model before rerendering source;
+- shrink identifiers, declarations, statements, expressions, loops,
+  scenario values, ledger snapshots, witness returns, and expected
+  outcomes independently;
+- preserve target choice, source spelling class, canonical `PIC` /
+  `USAGE`, semantic domain, privacy role, boundary phase, and expected
+  diagnostic;
+- keep `FUNCTION PERSISTENT-HASH(...)` as an intrinsic expression during
+  positive shrink;
+- keep invalid-profile `CALL "PERSISTENT-HASH"` cases invalid rather
+  than rewriting them into valid source;
+- keep `OCTET-VECTOR LENGTH N` in the byte-vector domain and
+  `ZK-FIELD-ELEMENT` in the scalar-field domain;
+- keep disclosure source and target ordering intact;
+- shrink overwide boundary payloads only to the shortest still-overwide
+  value;
+- keep direct-ZKIR unsupported nodes structured instead of collapsing
+  them into generic fallback strings.
+
+Exit criteria:
+
+- every minimized case still exercises the same compiler behavior as the
+  original failing case;
+- shrink logs can explain which model fields changed and which
+  invariants were held fixed;
+- shrinkers that would "fix" invalid-profile cases are tested and
+  rejected.
+
+### Phase 5: Persist Replay Artifacts
+
+Goal: make failures reproducible from disk without relying on a random
+seed alone.
+
+Required work:
+
+- define a replay file schema with version, property name, seed,
+  compiler target, backend mode, optimization level, generated source,
+  scenario data, expected result, normalized type/domain metadata,
+  failure phase, diagnostic code, source spans, and artifact digests;
+- include Midnight manifest paths and direct handoff paths when
+  available;
+- include Cardano UPLC and source-map paths when available;
+- include external tool versions for `pluc`, Compact, and future
+  Midnight proof tools when those tools participate in a property;
+- redact or digest private witness values while preserving diagnostic
+  reproducibility;
+- add a replay runner that executes exactly the persisted case;
+- make replay stable across repeated runs in the same toolchain
+  versions.
+
+Exit criteria:
+
+- every failing generated property writes a replay file by default in
+  local failure-preservation mode;
+- the replay runner can reproduce parser, validation, lowering,
+  adapter, proof-setup, execution, comparison, and artifact failures;
+- a replay file remains understandable without reading the generator
+  code that produced it.
+
+### Phase 6: Implement Pure Semantic Oracles
+
+Goal: compare simple generated programs against an independent model
+instead of only checking that compilation succeeds.
+
+Required work:
+
+- implement a small interpreter for the pure deterministic subset:
+  integers, booleans, fixed bytes, byte-vector operations, field values,
+  conditionals, bounded loops, selected string/unstring/inspect forms,
+  simple maps, vectors, and deterministic intrinsics;
+- implement oracle support for `FUNCTION PERSISTENT-HASH(...)` and
+  other pure intrinsics whose semantics are specified for generated
+  cases;
+- model checked boundary width/range validation separately from
+  executable procedure semantics;
+- model explicit rejection codes and local failure phases;
+- produce expected ledger outputs, return values, and rejection/failure
+  classifications.
+
+Exit criteria:
+
+- pure generated programs can be checked against oracle output before
+  invoking backend execution tools;
+- oracle disagreement reports generated model IDs and source spans;
+- the oracle never relies on COBOL truncation where the CABOL/Midnight
+  contract requires local boundary errors.
+
+### Phase 7: Add Cardano/UPLC Execution Properties
+
+Goal: test generated `CARDANO-UPLC-V3` programs against compiled UPLC
+execution where tooling exists.
+
+Required work:
+
+- define the generated subset that can be executed with `pluc`;
+- map generated scenarios into `pluc` inputs;
+- compare accept/reject behavior, returned values where applicable,
+  source-map spans, and execution-unit metadata when available;
+- separate missing-tool skips from actual execution failures;
+- keep performance metrics in Cardano execution units, not wall-clock
+  compiler time;
+- add negative tests for target-gated commands and unsupported
+  property shapes.
+
+Exit criteria:
+
+- `make test-property-pluc` or equivalent runs only when `pluc` is
+  available or explicitly required;
+- execution mismatches preserve source, replay, UPLC, source map, and
+  `pluc` diagnostic context;
+- Cardano property runs do not depend on Midnight tooling.
+
+### Phase 8: Add Midnight Privacy and Artifact Properties
+
+Goal: test generated `MIDNIGHT-ZKIR-V1` programs at the privacy,
+adapter, artifact, and backend-parity boundaries.
+
+Required work:
+
+- test privacy-flow acceptance and rejection for ledger reads,
+  disclosed writes, witness reads, public returns, `DISPLAY`, rejection
+  branches, and map updates;
+- test local failure phases for entry arguments, ledger snapshots,
+  witness returns, and verifier/reference mismatches;
+- test direct plan, boundary, draft, wire-program, encoder-input,
+  raw-preview, raw-encoder, raw-text, raw-artifact, and comparison
+  artifact determinism while those artifacts remain experimental;
+- test that experimental direct artifacts keep `officialZkir: false`
+  and `rawZkirEmitted: false`;
+- test Compact-managed artifact references when the Compact toolchain is
+  present;
+- add official-direct-ZKIR comparison properties as the phases in
+  `MIDNIGHT_ZKIR_TARGET_DESIGN.md` are completed;
+- ensure unsupported direct-emitter nodes fail closed instead of
+  emitting partial official ZKIR.
+
+Exit criteria:
+
+- `make test-property-midnight` can run the tool-optional Midnight
+  property layer and preserve artifacts on failure;
+- every privacy and boundary failure is phase-qualified;
+- property output distinguishes Compact-managed, experimental direct
+  handoff, and future official direct ZKIR modes.
+
+### Phase 9: Implement Source-Level Property Declarations
+
+Goal: let contracts carry reusable property scenarios without changing
+normal compilation.
+
+Required work:
+
+- parse `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION`;
+- parse `PROPERTY`, `GENERATE`, `INITIAL LEDGER`, `WITNESS`,
+  `RUN ENTRY-POINT`, `EXPECT ACCEPTS`, `EXPECT REJECTS`,
+  `EXPECT INPUT-ERROR`, `EXPECT LEDGER`, and expression-bearing
+  property clauses;
+- typecheck property declarations against the contract's ABI, storage,
+  witness callbacks, and target;
+- ignore property declarations during normal `compile`;
+- consume property declarations in property-test commands;
+- support deterministic property expressions such as
+  `FUNCTION PERSISTENT-HASH(...)` in `EXPECT` and scenario setup
+  clauses;
+- reject property-only syntax that would make invalid procedure source
+  valid.
+
+Exit criteria:
+
+- normal compilation of a contract with property declarations produces
+  the same production artifacts as the same contract without property
+  declarations;
+- property commands can execute hand-authored property declarations and
+  generated properties through the same runner;
+- diagnostics for property declarations use source spans and stable
+  codes.
+
+### Phase 10: Wire Commands, CI Profiles, and Reporting
+
+Goal: make the framework usable by developers and CI without requiring
+manual artifact inspection.
+
+Required work:
+
+- add `make test-property` for fast parser/validation/corpus/generated
+  checks;
+- add `make test-property-pluc` for Cardano execution properties;
+- add `make test-property-midnight` for Midnight artifact and managed or
+  direct comparison properties;
+- add `make test-property-long` for high-count or nightly runs;
+- add flags for seed, count, target, backend mode, artifact retention,
+  replay path, and shrink limit;
+- make default runs skip optional tools gracefully and tool-required
+  runs fail strictly;
+- print concise failure summaries with property name, seed, source span,
+  diagnostic code, phase, target, backend mode, and replay path;
+- keep long generated source and artifacts on disk rather than dumping
+  them unbounded into CI logs.
+
+Exit criteria:
+
+- CI has a fast, deterministic property profile;
+- local developers can rerun a single minimized failure from the command
+  line;
+- optional external-tool failures are not confused with compiler
+  regressions.
+
+### Phase 11: Release-Quality Acceptance Gate
+
+Goal: define when the property-testing framework is complete enough for
+the v1 language surface.
+
+The framework is complete only when all of the following are true:
+
+- corpus, generated-model, shrink/replay, oracle, Cardano, and Midnight
+  property layers exist with documented command surfaces;
+- positive generated sources use only the accepted v1 source language;
+- invalid-profile generators produce precise diagnostics without being
+  silently repaired;
+- replay files are versioned, stable, and privacy-aware;
+- minimized cases preserve target, spelling intent, type/domain intent,
+  disclosure direction, and failure phase;
+- the pure oracle covers the first generated subset for both supported
+  targets;
+- Cardano execution properties compare against `pluc` where available;
+- Midnight properties compare Compact-managed, experimental direct, and
+  future official direct artifacts according to the target design gates;
+- source-level property declarations can be ignored by normal compile
+  and consumed by property commands;
+- `STATE.md` records the implemented status, command names, and any
+  known gaps.
 
 ## Generated Program Model
 

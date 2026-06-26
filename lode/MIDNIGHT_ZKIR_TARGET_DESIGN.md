@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-06-25
+> Last updated: 2026-06-27
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -1104,6 +1104,620 @@ Direct ZKIR should be revisited after:
 - privacy-flow analysis has negative tests;
 - Compact-generated `.bzkir` artifacts exist as reference outputs;
 - pure-circuit CABOL fragments can be compared against Compact output.
+
+## Remaining Work To Full Midnight/ZKIR
+
+This section is the authoritative execution checklist for finishing
+full Midnight/ZKIR support. The current implementation already has a
+Compact-managed Midnight backend and a rich experimental direct-ZKIR
+handoff. That is not the same as full support. Full support means CABOL
+can compile `MIDNIGHT-ZKIR-V1` source into official Midnight proof
+artifacts with a specified ABI, reproducible manifests, local proof input
+validation, comparison evidence, and property replay coverage.
+
+Completion must be proven by artifacts and tests, not by the presence of
+experimental handoff files. In particular, an official direct path must
+not keep `officialZkir: false`, must not keep `rawZkirEmitted: false`,
+and must not depend on undocumented Compact runtime behavior for ABI,
+ledger, witness, proof, or key conventions.
+
+The checklist is ordered. Later phases may be prototyped early, but a
+phase should not be called done until its exit criteria are met.
+
+### Phase 0: Preserve the Current Baseline
+
+Goal: keep the existing Cardano backend, Compact-managed Midnight path,
+and experimental direct handoff stable while the official direct path is
+introduced.
+
+Required work:
+
+- keep `CARDANO-UPLC-V3` as the current Cardano target and
+  `MIDNIGHT-ZKIR-V1` as the Midnight target;
+- keep `compact-managed-zkir` as the default Midnight backend mode until
+  the official direct mode satisfies the gates below;
+- keep the existing direct artifacts clearly marked experimental:
+  `officialZkir: false`, `rawZkirEmitted: false`, and
+  `directEmitterAvailable: false` where appropriate;
+- keep the current direct plan, boundary, draft, wire-program,
+  encoder-input, raw-preview, raw-encoder, raw-text, raw-artifact, and
+  comparison files stable enough for downstream tests to consume;
+- keep the existing privacy, disclosure, witness-taint, and fixed-width
+  adapter diagnostics unchanged unless a phase below explicitly changes
+  the contract;
+- keep Compact-managed `.zkir`, `.bzkir`, prover-key, and verifier-key
+  references as the executable reference while direct output is being
+  brought up.
+
+Exit criteria:
+
+- `dune build @all` passes;
+- `dune exec test/test_midnight.exe` passes;
+- existing Cardano corpus and Blaster tests are not regressed by
+  Midnight work;
+- `contract.midnight-artifacts.json` still distinguishes
+  Compact-managed output from experimental direct handoff output;
+- no artifact or manifest claims official direct ZKIR unless it is
+  produced by a later completed phase.
+
+### Phase 1: Freeze the CABOL/Midnight ABI Contract
+
+Goal: specify the ABI CABOL owns before emitting official direct ZKIR.
+This is the largest correctness boundary. Without this phase, raw ZKIR
+output would be a text artifact without a stable meaning.
+
+Required work:
+
+- define the exported contract unit:
+  contract name, circuit names, circuit visibility, circuit return
+  convention, and source-to-artifact naming;
+- define public entry-argument encoding for every supported CABOL type:
+  `Uint<64>`, `Boolean`, `Field`, `Bytes<N>`, `Vector<T>`, `Map<K,V>`
+  where supported, and raw Data-compatible payloads;
+- define ledger snapshot input encoding:
+  required fields per circuit, absent-field diagnostics, duplicate-name
+  diagnostics, normalized COBOL/Compact name matching, and `MAP-OF`
+  key/value validation;
+- define ledger output encoding:
+  disclosed scalar/byte writes, group `MOVE CORRESPONDING` disclosure
+  expansion, map inserts, integer map read-modify-write updates, and
+  ordering of multiple writes in one circuit;
+- define witness callback ABI:
+  callback names, argument wires, return wires, witness-storage sink
+  mapping, exact width/range validation, and failure phase
+  `proof-setup`;
+- define local proof input/output metadata:
+  entry arguments, ledger reads, witness returns, ledger writes, return
+  values, rejection points, and source-map spans;
+- define public/private data classification:
+  what enters the proof transcript, what remains local, what may be
+  shown in diagnostics, and what must be redacted;
+- define stable ABI versioning:
+  manifest version, per-artifact schema version, breaking-change policy,
+  and compatibility behavior for older generated artifacts;
+- document every rule in this file and reflect the machine-readable form
+  in the manifest schema.
+
+Deliverables:
+
+- a normative `CABOL Midnight ABI v1` subsection in this design document
+  or a clearly linked subsection within this document;
+- manifest fields for `abiVersion`, `backendMode`, `proofSurface`,
+  public input layout, ledger input layout, ledger output layout,
+  witness layout, return layout, and rejection layout;
+- golden ABI JSON fixtures for at least:
+  pure public input/output circuit, read-only ledger circuit, disclosed
+  ledger write circuit, disclosed map insert circuit, witness callback
+  circuit, and bulletin-board `post_message` / `clear_message`;
+- negative tests for duplicate boundary names, missing ledger snapshot
+  fields, overwide entry inputs, overwide witness values, wrong map
+  key/value types, and private data in public diagnostic text.
+
+Exit criteria:
+
+- every direct-ZKIR artifact can point to a specific ABI version;
+- the input adapter validates against that ABI without scraping Compact
+  source;
+- property replay can reconstruct the same ABI boundary from persisted
+  artifacts;
+- there is no undocumented reliance on Compact-generated runtime layout
+  for CABOL-owned direct artifacts.
+
+### Phase 2: Split Backend Modes Explicitly
+
+Goal: make official direct ZKIR a distinct backend mode rather than a
+silent reinterpretation of today's experimental handoff.
+
+Required work:
+
+- keep `compact-managed-zkir` for the current production-like path:
+  CABOL emits Compact and invokes or records the Compact toolchain;
+- keep `experimental-direct-handoff` or equivalent for today's plan,
+  draft, wire, encoder, preview, text-candidate, raw-artifact, and
+  comparison research files;
+- introduce an explicit `official-direct-zkir` mode only when phases 1
+  through 4 can produce real official direct artifacts for the first
+  supported scope;
+- add a CLI selection policy, for example a dedicated backend flag or
+  profile setting. The source `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`
+  remains authoritative for the platform target; the backend mode
+  selects Compact-managed versus official direct artifact generation;
+- reject impossible mode/source combinations before lowering;
+- make LSP preview expose the selected mode without claiming official
+  direct output during preview-only operation;
+- ensure `rawZkirEmitted`, `officialZkir`, `directEmitterAvailable`,
+  `backendMode`, and `directHandoffStage` cannot contradict each other.
+
+Deliverables:
+
+- manifest mode enum with at least:
+  `compact-managed-zkir`, `experimental-direct-handoff`, and
+  `official-direct-zkir`;
+- CLI/LSP tests for mode selection, default behavior, invalid mode
+  diagnostics, and output directory behavior;
+- manifest tests proving that experimental artifacts never claim
+  official status;
+- migration note in `STATE.md` when the first official direct mode lands.
+
+Exit criteria:
+
+- a build tool can decide from the manifest alone whether it received
+  Compact-managed artifacts, experimental handoff artifacts, or official
+  direct ZKIR artifacts;
+- no official direct artifact is emitted from a path that skipped ABI
+  validation or skipped readiness checks.
+
+### Phase 3: Build the Official Direct Emitter Core
+
+Goal: replace the current raw-text/raw-artifact candidate with an
+emitter that targets the official ZKIR format for a deliberately small
+scope.
+
+Required work:
+
+- define a typed internal direct-emitter AST separate from JSON handoff
+  rows and separate from pretty-printed Compact text;
+- map existing ready expression rows into emitter nodes:
+  references, booleans, unsigned integers, fixed bytes, padded bytes,
+  byte concat, bounded byte slice, conditionals, unary boolean not,
+  binary arithmetic/comparison/boolean ops, `persistentHash`, known
+  crypto helpers, verifier helpers, `identity<T>(x)`, data-constr helper
+  calls, length, includes, indexed reads, and map lookup where permitted
+  by phase scope;
+- map supported operation rows into emitter nodes:
+  assignment, branch, rejection/assertion, return, unit return, display
+  metadata, host-call metadata where still boundary-only, and map insert
+  where permitted by phase scope;
+- preserve source instruction IDs, expression IDs, value-flow IDs,
+  wire IDs, and source-map spans through the official emitter;
+- define exact unsupported reason semantics for every node that cannot
+  emit official ZKIR yet;
+- make emitter traversal deterministic and independent of hash-table
+  iteration order;
+- add structural validation after emission:
+  all input wires bound, all output wires produced once, no unknown
+  values, no private value emitted at a public boundary without
+  disclosure, no unsupported opcode in official mode;
+- keep the existing experimental artifacts as introspection and
+  debugging aids.
+
+Deliverables:
+
+- `src/midnight/direct_zkir_emit*` or equivalent modules for the typed
+  official emitter path;
+- official emitter validation JSON in the manifest;
+- source-map sidecar for official direct `.zkir`;
+- tests that intentionally feed blocked plan rows and prove official
+  mode refuses to emit instead of producing partial ZKIR.
+
+Exit criteria:
+
+- the official emitter can emit a complete ZKIR unit for at least one
+  trivial pure circuit without Compact;
+- emitted output is deterministic across repeated runs;
+- official mode fails closed when any unsupported operation or expression
+  remains.
+
+### Phase 4: Pure Public Circuit Milestone
+
+Goal: make the first official direct milestone small, closed, and
+checkable.
+
+Supported scope:
+
+- no ledger storage;
+- no witness callbacks;
+- no disclosure boundary;
+- no map writes;
+- no private-tainted control flow;
+- public entry arguments only;
+- deterministic expressions only;
+- public return values;
+- rejection/assertion support may be staged after total-return circuits
+  if the official ZKIR assertion encoding is not settled.
+
+Required work:
+
+- emit official `.zkir` for pure public input/output circuits;
+- cover fixed bytes, integers, booleans, field values, pure hashes,
+  known cryptographic functions, byte slicing/concat, length, vector
+  indexing, vector membership, conditionals, and static/bounded loop
+  unrolling already represented in the direct plan;
+- compare emitted direct artifacts against Compact-managed references
+  where semantic comparison is possible;
+- decide whether byte-for-byte equality is expected. If not, define a
+  semantic comparison contract with normalized operations and public
+  I/O behavior;
+- keep `.bzkir` and keys Compact-managed or tool-delegated until phase
+  5 defines their lifecycle.
+
+Required fixtures:
+
+- pure hash commitment;
+- arithmetic return;
+- byte concat/slice return;
+- `LENGTH OF` return;
+- vector length/includes/index return;
+- `EVALUATE` / branch return;
+- data-constr helper extraction with target-typed bytes;
+- `identity<T>(x)` no-op return.
+
+Exit criteria:
+
+- `officialZkir: true` and `rawZkirEmitted: true` are valid for the pure
+  milestone only;
+- no ledger/witness/disclosure circuit can enter official direct mode
+  by accident;
+- pure milestone fixtures compile without Compact when key/binary
+  generation is not requested;
+- comparison artifacts prove either byte match or documented semantic
+  equivalence against Compact references.
+
+### Phase 5: Binary ZKIR and Key Lifecycle
+
+Goal: own or explicitly delegate `.bzkir`, prover-key, and verifier-key
+generation with reproducible manifest semantics.
+
+Required work:
+
+- decide whether CABOL directly writes `.bzkir` and keys or invokes an
+  official Midnight library/tool for binary/key generation;
+- define the command or library contract if delegated:
+  inputs, outputs, version probes, deterministic behavior expectations,
+  error classification, and minimum supported versions;
+- define artifact status for official direct mode:
+  text ZKIR, binary ZKIR, prover key, verifier key, source map,
+  digest algorithm, byte length, non-empty status, and match status where
+  references exist;
+- ensure empty or missing key files are failures in official proof mode,
+  not warnings;
+- ensure key generation failures are classified separately from CABOL
+  source/lowering failures and Compact-managed failures;
+- update the proof artifact index so direct-mode proof artifacts do not
+  masquerade as Compact-managed proof artifacts.
+
+Deliverables:
+
+- official direct proof artifact index rows;
+- CLI tests with fake direct key tool/library outputs;
+- tests for missing `.bzkir`, empty prover key, empty verifier key,
+  stale artifact digest, and version-probe failure;
+- manifest summary that build systems can consume without opening every
+  proof file.
+
+Exit criteria:
+
+- official direct mode can produce or delegate a complete proof artifact
+  family for the pure public milestone;
+- every required proof file is present, non-empty, and digest-recorded;
+- failure to produce any proof file prevents a success manifest.
+
+### Phase 6: Read-Only Ledger Circuits
+
+Goal: promote ledger reads where ledger state is modeled as explicit
+public proof-boundary input.
+
+Required work:
+
+- finalize ledger snapshot ABI from phase 1;
+- map `LEDGER-STORAGE` reads to official direct public input wires;
+- validate entry-specific ledger snapshot requirements before proof
+  construction;
+- support scalar, fixed bytes, field/data, group leaves, and
+  conservative `MAP-OF` lookup inputs where the key/value types are
+  already specified;
+- preserve source spans for ledger snapshot diagnostics;
+- keep non-required extra ledger fields as input-adapter errors;
+- keep duplicate ledger names and duplicate map keys as
+  `MIDNIGHT-INPUT-004` or its direct-mode successor.
+
+Required fixtures:
+
+- read-only scalar ledger return;
+- read-only bytes ledger return;
+- read-only map lookup return;
+- missing required ledger field;
+- extra supplied ledger field;
+- duplicate normalized ledger field;
+- bad map key and bad map value.
+
+Exit criteria:
+
+- direct ZKIR for read-only ledger circuits uses only public boundary
+  wires for ledger reads;
+- proof setup fails before circuit execution for bad ledger snapshots;
+- Compact comparison confirms matching public behavior on equivalent
+  fixtures.
+
+### Phase 7: Disclosed Ledger Writes and Map Inserts
+
+Goal: promote explicit public-state outputs.
+
+Required work:
+
+- finalize ledger output ABI from phase 1;
+- map `MOVE source TO ledger-target WITH DISCLOSURE` and
+  `DISCLOSE source TO ledger-target` to official public output wires;
+- map `MOVE CORRESPONDING ... WITH DISCLOSURE` to deterministic leaf
+  writes;
+- map `MOVE value TO MAP-NAME(KEY) WITH DISCLOSURE` to map output
+  updates with disclosed key and value;
+- map integer map `ADD` / `SUBTRACT ... WITH DISCLOSURE` as a
+  read-modify-write output using the public snapshot input plus public
+  update output;
+- define output ordering when multiple writes target the same field or
+  map key;
+- reject non-disclosed ledger writes and non-ledger disclosure targets
+  before official emission;
+- preserve disclosure source spans in source maps and diagnostics.
+
+Required fixtures:
+
+- scalar disclosed write;
+- fixed bytes disclosed write;
+- group `MOVE CORRESPONDING` disclosed write;
+- map insert;
+- map integer add/subtract;
+- missing disclosure diagnostic;
+- duplicate write ordering fixture;
+- non-ledger disclosure diagnostic.
+
+Exit criteria:
+
+- official direct circuits produce public output metadata matching the
+  manifest proof outputs;
+- local proof runners can distinguish returned values from ledger
+  writes;
+- comparison against Compact-managed references succeeds for simple
+  ledger-write fixtures.
+
+### Phase 8: Witness and Private Input Circuits
+
+Goal: promote private witness data without leaking it into public
+artifacts or diagnostics.
+
+Required work:
+
+- finalize witness callback ABI from phase 1;
+- map `CALL "GET-LOCAL-WITNESS" RETURNING target` and future declared
+  witness callbacks into private proof input wires;
+- validate witness callback return shape in `proof-setup`;
+- allow privacy-validated witness-storage reads as local proof inputs
+  only where the privacy analysis proves the flow is either local or
+  explicitly disclosed;
+- preserve witness callback argument wires and return wires;
+- support witness-derived deterministic computations such as
+  `FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, SECRET-KEY)`;
+- ensure witness-tainted `DISPLAY`, public return, or public control
+  flow remains rejected unless the existing privacy rules explicitly
+  permit the pattern;
+- redact raw witness values from diagnostics and property replay output.
+
+Required fixtures:
+
+- witness-only private hash commitment disclosed to ledger;
+- bulletin-board `post_message`;
+- bulletin-board `clear_message`;
+- bad witness width;
+- witness return into `LEDGER-STORAGE` diagnostic;
+- witness-tainted display diagnostic;
+- witness-tainted public return diagnostic;
+- witness-tainted condition guarding public write diagnostic;
+- permitted witness-tainted reject/assertion pattern.
+
+Exit criteria:
+
+- official direct mode can build a proof circuit with private inputs;
+- witness shape failures are `proof-setup`, not contract rejects;
+- no private value appears in public manifest fields, source maps, or
+  diagnostics unless intentionally disclosed;
+- bulletin-board proof circuits have direct-mode comparison evidence.
+
+### Phase 9: Rejection, Assertions, and Local Diagnostics
+
+Goal: complete the control-flow and failure semantics in official direct
+mode.
+
+Required work:
+
+- encode `REJECT-TRANSACTION CODE ...` as the official ZK assertion or
+  circuit failure representation;
+- preserve stable rejection codes and local `BECAUSE` text without
+  leaking private data;
+- encode local proof/input failures separately from contract rejection;
+- encode `DISPLAY` as local-only diagnostic metadata, not public proof
+  transcript data;
+- ensure `EXPECT REJECTS`, `EXPECT INPUT-ERROR`, and future verifier
+  expectations distinguish `contract-reject`, `input-adapter`,
+  `proof-setup`, and `verifier-reject`;
+- make source maps point to the rejection/assertion source span.
+
+Required fixtures:
+
+- public condition reject;
+- witness authorization reject;
+- rejection with private-tainted reason rejected;
+- input-adapter size error;
+- proof-setup witness width error;
+- verifier/reference mismatch fixture where available.
+
+Exit criteria:
+
+- property replay and local proof tooling can classify every failure
+  without string matching human messages;
+- contract rejection never hides adapter/proof-setup failures;
+- adapter/proof-setup failures never produce proof or transaction
+  artifacts.
+
+### Phase 10: Finish Remaining Midnight Lowerer Gaps
+
+Goal: make source coverage broad enough that full support is not limited
+to toy circuits.
+
+Required work:
+
+- decide and implement or explicitly reject local/default map values for
+  `WORKING-STORAGE MAP-OF`;
+- decide and implement or explicitly reject private map values for
+  `WITNESS-STORAGE MAP-OF`;
+- define deterministic bounded map-entry materialization before enabling
+  `PERFORM VARYING K, V IN MAP` under Midnight;
+- complete or keep precise diagnostics for private/non-integer dynamic
+  `PERFORM VARYING FROM` / `BY`;
+- complete or keep precise diagnostics for private runtime `UNTIL`;
+- expand supported bounded dynamic loop body effects only when they can
+  preserve active guards, source spans, and direct-emitter structure;
+- finish unknown-width `STRING` delimiter scans only with explicit
+  bounded semantics;
+- finish unknown-width `UNSTRING` sources/delimiters only with explicit
+  bounded semantics;
+- finish dynamic table-value array modeling for `SEARCH` and dynamic
+  `OCCURS` reads only when materialization is deterministic;
+- finish nested `EXIT PERFORM` with private or unsupported runtime exit
+  control only when privacy-flow and active-state merging are specified.
+
+Exit criteria:
+
+- every unsupported lowerer case has either implemented semantics and
+  tests or a stable diagnostic with a named code;
+- there are no generic "unsupported dynamic body" fallbacks for source
+  shapes that can be classified more precisely;
+- official direct mode refuses unsupported lowerer shapes before
+  emission.
+
+### Phase 11: Property-Based Testing Framework
+
+Goal: make the property-test design executable.
+
+Required work:
+
+- implement a typed generator model rather than raw string generation;
+- generate positive `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` profiles;
+- generate invalid-profile fixtures for old hash `CALL`, reversed
+  disclosure, byte/scalar mixed declarations, bad target names,
+  overwide inputs, duplicate boundaries, and malformed direct-emitter
+  nodes;
+- implement shrinkers that preserve source intent:
+  `FUNCTION PERSISTENT-HASH(...)` remains a function expression,
+  `OCTET-VECTOR` remains byte-domain, `ZK-FIELD-ELEMENT` remains
+  scalar-domain, disclosure order is not swapped, and overwide adapter
+  inputs remain overwide;
+- implement replay files containing source, seed, target, backend mode,
+  ABI metadata, normalized PIC/USAGE/domain, failure phase, and artifact
+  digests;
+- implement semantic oracles for the pure deterministic subset;
+- compare Cardano/UPLC with `pluc` where available;
+- compare Midnight Compact-managed and official direct artifacts where
+  references exist;
+- add command surface, for example `make test-property`,
+  `make test-property-midnight`, and a CI-friendly fast profile.
+
+Required properties:
+
+- compile determinism;
+- optimizer idempotence where applicable;
+- source generator totality;
+- direct plan/draft/wire/encoder/raw artifact determinism;
+- source-map/source-ref integrity;
+- no silent truncation at Midnight boundaries;
+- byte/scalar domain preservation;
+- disclosure direction preservation;
+- local failure phase preservation;
+- Compact/direct equivalence for supported Midnight fixtures.
+
+Exit criteria:
+
+- a minimized failing property can be replayed from disk;
+- shrinkers do not "fix" invalid-profile cases;
+- property failures identify source span, phase, artifact, and seed;
+- the property suite is part of the normal verification story for
+  full Midnight/ZKIR support.
+
+### Phase 12: CLI, LSP, and Developer Workflow
+
+Goal: make full support usable without hand-inspecting internal JSON.
+
+Required work:
+
+- add official direct backend mode to `cabol compile` when phases above
+  allow it;
+- keep `cabol.compileToMidnight` preview stable and honest about
+  experimental versus official output;
+- add diagnostics that point users to `FUNCTION PERSISTENT-HASH`,
+  `MOVE ... WITH DISCLOSURE`, exact byte-vector declarations, and
+  phase-qualified input/proof failures;
+- add artifact summary output that names the generated `.zkir`,
+  `.bzkir`, prover key, verifier key, source map, and manifest;
+- add stale-artifact detection for official direct outputs;
+- document minimum external tool versions if any external Midnight tool
+  remains in the official path;
+- ensure `--stdout` remains rejected for multi-artifact Midnight output;
+- keep `CARDANO-UPLC-V3` commands such as `run`, `blueprint`,
+  `cip171`, and `--blaster` target-gated.
+
+Exit criteria:
+
+- a user can compile a supported `MIDNIGHT-ZKIR-V1` contract and locate
+  every required proof artifact from the manifest alone;
+- LSP clients can preview the same boundary and diagnostic data without
+  writing official proof artifacts;
+- error messages distinguish source errors, ABI input errors,
+  proof-setup errors, emitter unsupported errors, external tool errors,
+  and comparison failures.
+
+### Phase 13: Final Acceptance Gate
+
+Goal: define when "full Midnight/ZKIR support" can honestly be called
+complete.
+
+The goal is complete only when all of the following are true:
+
+- `MIDNIGHT-ZKIR-V1` source with supported language constructs compiles
+  through an official path to `.zkir`, `.bzkir`, prover key, verifier
+  key, source map, proof artifact index, and manifest;
+- the manifest records `officialZkir: true`, `rawZkirEmitted: true`,
+  the backend mode, ABI version, proof surface, artifact digests, and
+  comparison status without contradiction;
+- local input adapters validate public entry arguments, ledger
+  snapshots, public maps, and witness returns against the ABI before
+  proof construction;
+- unsupported language shapes fail with stable diagnostics before
+  official emission;
+- private witness values are never leaked through diagnostics,
+  manifests, source maps, or property replay;
+- Compact-managed references remain available as a comparison oracle
+  until the project explicitly retires that requirement;
+- pure, read-only ledger, disclosed ledger write, map insert, witness,
+  bulletin-board, and negative privacy fixtures all pass;
+- property replay covers positive and invalid-profile Midnight cases;
+- `dune build @all`, focused Midnight tests, property tests, and
+  artifact comparison tests pass in the required environment;
+- `STATE.md` records the implemented status and this checklist is either
+  fully checked off or replaced by an equally precise release checklist.
+
+Until those gates are met, CABOL has a Compact-managed Midnight backend
+plus experimental direct-ZKIR handoff artifacts, not full official
+`.cabol -> ZKIR` support.
 
 ## Midnight IR
 
