@@ -106,6 +106,31 @@ let rec count_if_with_literal_bool_condition expected = function
   | Cps_ast.THalt term -> count_if_with_literal_bool_condition expected term
   | _ -> 0
 
+let rec contains_if_then_error message = function
+  | Cps_ast.TIf (cond, then_term, else_term) ->
+      (match then_term with
+       | Cps_ast.TError msg when msg = message -> true
+       | _ -> false)
+      || contains_if_then_error message cond
+      || contains_if_then_error message then_term
+      || contains_if_then_error message else_term
+  | Cps_ast.TPrimApp (_, args, _) ->
+      List.exists (contains_if_then_error message) args
+  | Cps_ast.TLet (_, e1, e2) ->
+      contains_if_then_error message e1
+      || contains_if_then_error message e2
+  | Cps_ast.TLetCont (_, _, e1, e2) ->
+      contains_if_then_error message e1
+      || contains_if_then_error message e2
+  | Cps_ast.TApp (fn, args) ->
+      contains_if_then_error message fn
+      || List.exists (contains_if_then_error message) args
+  | Cps_ast.TContApp (_, args) ->
+      List.exists (contains_if_then_error message) args
+  | Cps_ast.TSelect (term, _) -> contains_if_then_error message term
+  | Cps_ast.THalt term -> contains_if_then_error message term
+  | _ -> false
+
 let rec count_let_binding name = function
   | Cps_ast.TLet (bound, e1, e2) ->
       (if bound = name then 1 else 0)
@@ -5802,7 +5827,10 @@ END CONTRACT test-compute-reject-guard-fuses.
         (contains_primop Cps_ast.PAdd cps.body);
       assert_bool
         "fused compute reject guard should preserve the comparison"
-        (contains_primop Cps_ast.PLt cps.body)
+        (contains_primop Cps_ast.PLt cps.body);
+      assert_bool
+        "fused compute reject guard should reject when comparison is true"
+        (contains_if_then_error "tip too small" cps.body)
   | Error err ->
       assert_failure (Printf.sprintf "Parse error: %s" (Parse.format_error err))
 

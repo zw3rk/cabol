@@ -1,6 +1,10 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-17 (deep code audit + remediation. All audit
+> Last updated: 2026-06-27 (CTF-06 fixture follow-up. The fused
+> `COMPUTE ...` / `IF computed < ... REJECT` polarity bug is
+> **RESOLVED** with focused CPS and `pluc` regression coverage.)
+>
+> Previous baseline: 2026-06-17 (deep code audit + remediation. All audit
 > correctness findings AUDIT-C1/C2/C3/C5 are now **RESOLVED** — see
 > "## Code Audit (2026-06-17)". The two pre-audit LOW items are also
 > closed: GAP-L10B verified already-resolved, DEBT-D2 implemented as an
@@ -54,6 +58,14 @@ No CRITICAL/HIGH/MEDIUM items remain open.
 
 Recently shipped (was MEDIUM):
 
+  - **CPS fused COMPUTE reject guard polarity.** Shipped 2026-06-27
+    after the CTF-06 native fixture showed valid minimum-tip updates
+    rejecting and invalid equal-value updates accepting. The
+    `try_reject_guard_fusion` lowering now places `TError` on the
+    true/reject branch for `COMPUTE ...` followed by
+    `IF computed < ... REJECT`. `compute_reject_guard_test.cabol`
+    covers the regression in CPS, positive/negative `pluc`, and O3
+    correctness.
   - **EXT2 threshold-sig helper CALL.** Shipped as
     `CALL "count-signatures-in" USING present signer ... RETURNING n`.
     `multisig_rotation` uses it, and

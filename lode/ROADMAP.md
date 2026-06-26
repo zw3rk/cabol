@@ -2880,6 +2880,11 @@ dependencies.
   follow-up fuses discarded single-destination `COMPUTE` temporaries
   into immediate reject guards; it applies to the CTF-06 minimum-tip
   guard and changes the emitted artifact control shape. A subsequent
+  2026-06-27 correctness follow-up fixed that fused
+  `COMPUTE ...` / `IF computed < ... REJECT` polarity so the emitted
+  validator rejects when the source reject condition is true; the
+  focused `compute_reject_guard_test` covers both accept and reject
+  under `pluc` and is included in O3 correctness coverage. A subsequent
   follow-up routes literal `"" ""` indexed ADA reads through the direct
   lovelace lookup instead of the generic native-asset bounded map path,
   and the CTF-06 fixture uses that literal form for its input/output
@@ -2991,17 +2996,31 @@ dependencies.
   dependency-cache setup, or a recursive UPLC list walker.
   A 2026-06-27 disposable warm-workspace RCA probe rebuilt the CTF-06
   `CabolBlaster.Spec` target, then timed out after 300 seconds in
-  `CabolBlaster.Prepared` before `Prepared.olean` / generated C existed
-  and before the patched `#prep_uplc` markers emitted. The next RCA pass
-  should move the instrumentation earlier into `#import_uplc` and use
-  direct stderr-style markers rather than Lean info logs.
+  `CabolBlaster.Prepared` before `Prepared.olean` / generated C
+  existed. A concurrent stack sample of the live Lean worker showed
+  `#prep_uplc` had been entered and was spending time in
+  `PlutusCore.UPLC.PreProcess.preprocessImp` at `Optimize.main`, with
+  hot frames in `Blaster.Optimize.optimizeExprAux`,
+  `OptimizeMatch.reduceMatch?`, `matchReduction?`,
+  `FunPropagation.funPropagation?`, and Lean WHNF/reduction. The
+  missing phase markers are likely Lake/Lean JSON-message buffering,
+  not evidence that `#import_uplc` is the blocker. The next RCA pass
+  should add direct stderr-style markers and counters inside
+  `preprocessImp` / `Optimize.main` and the Blaster optimizer reducers.
   `scripts/compare_ctf06_aiken.sh` now gives an apples-to-apples
   serialized UPLC baseline: using the
   upstream committed Aiken blueprint (`AIKEN_SKIP_BUILD=1`, because
   current `nixpkgs#aiken` exits nonzero rebuilding the old project),
   CABOL CTF-06 is 619 flat bytes versus upstream Aiken at 1,945 flat
   bytes. Treat textual UPLC byte counts as secondary because CABOL and
-  Aiken use very different pretty-printer layouts.
+  Aiken use very different pretty-printer layouts. A representative
+  native-shape `pluc` fixture now accepts for both artifacts: CABOL V3
+  single-context CTF-06 costs 37,520,479 CPU / 72,476 mem, while
+  upstream Aiken V2 datum-redeemer-context costs 93,728,176 CPU /
+  312,918 mem for the same semantic tipjar update. This is not an exact
+  ABI/context comparison, but it is the current best on-chain-cost
+  signal; CABOL's higher textual builtin count comes from inlined
+  data/map/list destructuring and is not a dynamic-call count.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and

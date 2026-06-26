@@ -1540,7 +1540,7 @@ let try_reject_guard_fusion ctx producer_stmt if_stmt rest_after rest_thunk =
                     Transform_expr.transform_condition ctx fused_condition)
                 in
                 let rest_term = rest_thunk ctx in
-                Some (TIf (check, rest_term, TError (reject_message reason)))
+                Some (TIf (check, TError (reject_message reason), rest_term))
             | None -> None)
        | _ -> None)
   | _ -> None

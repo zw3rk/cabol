@@ -38,6 +38,7 @@ CONTRACTS=(
   assert_minted_value_test
   builtin_extras_test
   wide_integer_test
+  compute_reject_guard_test
   amm_demo
   value_of_asset_test
   assert_at_script_test
