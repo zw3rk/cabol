@@ -3017,26 +3017,33 @@ dependencies.
   539, with counter overhead no longer hot and `FunPropagation` only a
   secondary frame.
 
-  The v6 candidate logger made the active site concrete. A warm 180s
+  The v6/v8 candidate logger made the active site concrete. A warm 180s
   `CabolBlaster.Prepared` probe timed out with
   `cabol-reduce-match-current.log` at
   `PlutusCore.UPLC.CekMachine.runSteps.match_1`, phase `before-whnf`,
   fuel literal `8984`, and `State.Eval` depth 82. Periodic
   `runSteps` samples ranged from fuel 8795 to 9918, so the 10,000-fuel
   preparation was still around the first 10-12% of bounded CEK
-  execution when it timed out. Calibration targets in the same
-  disposable workspace showed a 1,000-fuel variant timing out after
-  120s with final fuel 90, while a 100-fuel variant completed in
-  11.971s after 1,334,443 optimizer iterations, 19,704
-  `reduceMatch?` calls, and 15,982 successful reduce-match WHNF cache
-  entries. The blocker is therefore Blaster `#prep_uplc`
+  execution when it timed out. A later v8 trace resolved CEK
+  environment bindings and timed out at fuel 9057 with `runSteps` before
+  WHNF on an `Eval` state whose active term was `Var(dbi_22)` under an
+  `EqualsData` argument frame; `dbi_22` resolved to `VCon(Const.Data)`.
+  Nearby periodic samples show `SndPair (UnConstrData data)`,
+  `HeadList`, `IfThenElse`, and `LessThanInteger` frames, which ties the
+  hot path to decoded datum/value evaluation in the continuing-output
+  assertion/value checks. Calibration targets in the same disposable
+  workspace showed a 1,000-fuel variant timing out after 120s with final
+  fuel 90, while a 100-fuel variant completed in 11.971s after
+  1,334,443 optimizer iterations, 19,704 `reduceMatch?` calls, and
+  15,982 successful reduce-match WHNF cache entries. The blocker is
+  therefore Blaster `#prep_uplc`
   CEK-preparation scale over the whole imported CTF-06 UPLC program,
   with `runSteps` / `step` match reduction and WHNF as the hot
   mechanism. It is not `#import_uplc`, missing CABOL syntax/lowering,
   cold Lake dependency cache, SMT solving, recursive UPLC walkers,
   textual builtin count, or one isolated CABOL/UPLC source span. Next
-  mitigation: reduce or checkpoint the CEK preparation work, prepare
-  only the execution prefix needed by the theorem, or add Blaster-side
+  mitigation should be Blaster-side first: reduce or checkpoint CEK
+  preparation work, memoize CEK state normalization, or add stronger
   fuel/cache guards around `runSteps` match reduction. Source-map
   correlation remains useful for user-facing attribution (`lov_*`,
   `voab_*`, `link_*`, and theorem lines 60-86), but the optimizer's

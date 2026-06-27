@@ -342,19 +342,28 @@ v3 counter build still showed 3,445 in `Optimize.main`, 932 in
 `optimizeExprAux`, 846 in `reduceMatch?`, 566 in `tryReduction?`, and
 539 in Lean WHNF, while the counter increment helpers were no longer
 hot. `FunPropagation` frames were present but small relative to
-`reduceMatch?` / WHNF. The v6 candidate logger then made the stuck
+`reduceMatch?` / WHNF. The v6/v8 candidate logger then made the stuck
 site concrete: a warm 180s `CabolBlaster.Prepared` probe timed out with
 `cabol-reduce-match-current.log` at
 `PlutusCore.UPLC.CekMachine.runSteps.match_1`, phase `before-whnf`,
 fuel literal `8984`, and `State.Eval` depth 82. The sampled
 `runSteps` fuel literals in `cabol-reduce-match.log` ranged from 8795
 to 9918, so the 10,000-fuel preparation was still around the first
-10-12% of CEK execution when it timed out. Calibration targets in the
-same disposable workspace sharpened this: a 1,000-fuel variant timed
-out after 120s with final `runSteps` fuel 90, while a 100-fuel variant
-completed in 11.971s (`CabolBlaster.PreparedFuel100`, Blaster target
-10s) after 1,334,443 optimizer iterations, 19,704 `reduceMatch?`
-calls, and 15,982 successful reduce-match WHNF cache entries.
+10-12% of CEK execution when it timed out. A later v8 trace that also
+resolves CEK environment bindings timed out at fuel 9057 with
+`runSteps.match_1` before WHNF on `State.Eval`; the active term was
+`Var(dbi_22)` under a `RightApplicationOfValue` frame for
+`BuiltinFun.EqualsData`, and `dbi_22` resolved to
+`VCon(Const.Data)`. Nearby periodic samples showed the same CEK state
+moving through `SndPair (UnConstrData data)`, `HeadList`, `IfThenElse`,
+and `LessThanInteger` frames. This ties the hot state to evaluation of
+decoded datum/value data, not to an arbitrary opaque Lean expression.
+Calibration targets in the same disposable workspace sharpened the
+scale picture: a 1,000-fuel variant timed out after 120s with final
+`runSteps` fuel 90, while a 100-fuel variant completed in 11.971s
+(`CabolBlaster.PreparedFuel100`, Blaster target 10s) after 1,334,443
+optimizer iterations, 19,704 `reduceMatch?` calls, and 15,982
+successful reduce-match WHNF cache entries.
 
 The root cause is therefore not a single CABOL source fragment or UPLC
 lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the
@@ -367,14 +376,15 @@ recursive UPLC walkers, textual builtin count, and one isolated source
 span. Source-map correlation still points to the CTF-06 procedure's
 asset/datum lookup lowering (`lov_*`, `voab_*`, `link_*` names in the
 UPLC source map) and theorem lines 60-86 as the user-facing contract
-surface, but the active Blaster term is the whole-program CEK
-preparation. The next mitigation should prioritize reducing or
-short-circuiting `#prep_uplc` CEK preparation work (for example,
-fuel-aware checkpointing, preparing only the execution prefix needed by
-the theorem, or Blaster-side cache/guard improvements around CEK
-`runSteps` match reduction). Further generated-UPLC size reductions are
-still useful, but the current blocker is CEK-prep scale, not raw UPLC
-bytes alone.
+surface, with the current timeout most closely matching the generated
+datum equality path around `unConstrData`, `sndPair`, `headList`, and
+`equalsData` in the continuing output assertion. The next mitigation
+should be Blaster-side first: reduce or short-circuit `#prep_uplc` CEK
+preparation work with fuel-aware checkpointing, memoized CEK state
+normalization, or guarded/cached `runSteps` match reduction. Further
+generated-UPLC size reductions are still useful as secondary pressure
+relief, but the current blocker is CEK-prep scale, not raw UPLC bytes
+alone.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing
