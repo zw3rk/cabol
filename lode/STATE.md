@@ -318,7 +318,10 @@ The manifest runner now has opt-in Blaster preparation triage controls:
 `BLASTER_LAKE_PROFILE=1` / `BLASTER_LAKE_PROFILE_FILE=...` record
 target-level Lake timings, `BLASTER_LAKE_PREP_TRACE=1` patches a
 non-shared generated Lake project (`BLASTER_LAKE_REUSE=0`) so
-PlutusCore's `#prep_uplc` emits coarse phase markers, and
+PlutusCore's `#prep_uplc` emits coarse phase markers,
+`BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=N` patches that same non-shared
+generated dependency checkout so `#prep_uplc` optimizes bounded CEK
+preparation in fuel chunks of at most `N`, and
 `BLASTER_LAKE_OPT_TRACE=1` patches Blaster optimizer counters around
 `Optimize.main`, `optimizeExprAux`, match reduction, constant-match
 propagation, and function propagation. The optimizer trace now also
@@ -326,7 +329,11 @@ writes `cabol-opt-profile.log`, `cabol-reduce-match.log`, and a
 single-line `cabol-reduce-match-current.log` inside the generated Lake
 project so future probes do not depend on Lake relaying Lean
 stdout/stderr and can identify the currently active `reduceMatch?`
-candidate at timeout.
+candidate at timeout. Decision recorded 2026-06-27: pursue this
+opt-in checkpointing path as the least-invasive Blaster-side first
+mitigation; it is an experimental runner patch, not a CABOL UPLC
+generation change, and it intentionally refuses the shared Lake
+workspace cache.
 A 2026-06-27 warm disposable CTF-06 probe had `lake update` at 22.161s,
 built `CabolBlaster.Spec` in 7.3s, then timed out in
 `CabolBlaster.Prepared` after 300.167s. A later optimizer-instrumented
@@ -363,7 +370,13 @@ scale picture: a 1,000-fuel variant timed out after 120s with final
 `runSteps` fuel 90, while a 100-fuel variant completed in 11.971s
 (`CabolBlaster.PreparedFuel100`, Blaster target 10s) after 1,334,443
 optimizer iterations, 19,704 `reduceMatch?` calls, and 15,982
-successful reduce-match WHNF cache entries.
+successful reduce-match WHNF cache entries. The first opt-in
+checkpointing validation then rebuilt a disposable CTF-06 workspace
+with `BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=50` and built
+`CabolBlaster.PreparedFuel100` successfully; the patched
+`#prep_uplc` emitted `[cabol-prep-checkpoint] chunk=50 total=100`
+and a second 50-fuel chunk before Lake completed the target. Full
+10,000-fuel CTF-06 strict `Valid` is still open.
 
 The root cause is therefore not a single CABOL source fragment or UPLC
 lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the
@@ -378,13 +391,15 @@ asset/datum lookup lowering (`lov_*`, `voab_*`, `link_*` names in the
 UPLC source map) and theorem lines 60-86 as the user-facing contract
 surface, with the current timeout most closely matching the generated
 datum equality path around `unConstrData`, `sndPair`, `headList`, and
-`equalsData` in the continuing output assertion. The next mitigation
-should be Blaster-side first: reduce or short-circuit `#prep_uplc` CEK
-preparation work with fuel-aware checkpointing, memoized CEK state
-normalization, or guarded/cached `runSteps` match reduction. Further
-generated-UPLC size reductions are still useful as secondary pressure
-relief, but the current blocker is CEK-prep scale, not raw UPLC bytes
-alone.
+`equalsData` in the continuing output assertion. The immediate
+mitigation is now the opt-in Blaster-side fuel checkpointing prototype;
+the remaining hardening work is to push it from small prepared-fuel
+validation toward the full CTF-06 fuel target, then decide whether it
+should become an upstream Blaster feature, be combined with memoized CEK
+state normalization, or grow stronger guards/caches around `runSteps`
+match reduction. Further generated-UPLC size reductions are still
+useful as secondary pressure relief, but the current blocker is
+CEK-prep scale, not raw UPLC bytes alone.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing

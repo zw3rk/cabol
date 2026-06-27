@@ -78,6 +78,11 @@ dry_opt_trace_output=$(BLASTER_LAKE_OPT_TRACE=1 \
 assert_contains "$dry_opt_trace_output" "DRY-RUN update: lake update"
 assert_contains "$dry_opt_trace_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
 
+dry_checkpoint_output=$(BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=100 \
+  "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$dry_checkpoint_output" "DRY-RUN update: lake update"
+assert_contains "$dry_checkpoint_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
+
 fakebin="$tmpdir/fakebin"
 mkdir -p "$fakebin"
 cat > "$fakebin/nix" <<'SH'
@@ -136,7 +141,35 @@ if BLASTER_LAKE_PREP_TRACE=1 \
   fail "runner allowed #prep_uplc trace patching against the shared workspace"
 fi
 prep_trace_reuse_output=$(cat "$tmpdir/prep-trace-reuse.out")
-assert_contains "$prep_trace_reuse_output" "Blaster trace patching requires BLASTER_LAKE_REUSE=0"
+assert_contains "$prep_trace_reuse_output" "Blaster trace/checkpoint patching requires BLASTER_LAKE_REUSE=0"
+
+if BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=100 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/prep-checkpoint-reuse.out" 2>&1; then
+  fail "runner allowed #prep_uplc checkpointing against the shared workspace"
+fi
+prep_checkpoint_reuse_output=$(cat "$tmpdir/prep-checkpoint-reuse.out")
+assert_contains "$prep_checkpoint_reuse_output" "Blaster trace/checkpoint patching requires BLASTER_LAKE_REUSE=0"
+
+if BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=abc \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/prep-checkpoint-bad-lake.log" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/prep-checkpoint-bad.out" 2>&1; then
+  fail "runner accepted a nonnumeric #prep_uplc checkpoint chunk"
+fi
+prep_checkpoint_bad_output=$(cat "$tmpdir/prep-checkpoint-bad.out")
+assert_contains "$prep_checkpoint_bad_output" "BLASTER_LAKE_PREP_CHECKPOINT_CHUNK must be a positive integer:"
+
+if BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=0 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/prep-checkpoint-zero-lake.log" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/prep-checkpoint-zero.out" 2>&1; then
+  fail "runner accepted a zero #prep_uplc checkpoint chunk"
+fi
+prep_checkpoint_zero_output=$(cat "$tmpdir/prep-checkpoint-zero.out")
+assert_contains "$prep_checkpoint_zero_output" "BLASTER_LAKE_PREP_CHECKPOINT_CHUNK must be positive:"
 
 trace_project="$tmpdir/trace-project"
 mkdir -p "$trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC"
@@ -180,6 +213,66 @@ assert_contains "$trace_output" "Blaster manifest Lake targets complete:"
 trace_patch=$(cat "$trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
 assert_contains "$trace_patch" "[cabol-prep-profile] begin Optimize.main"
 assert_contains "$trace_patch" "[cabol-prep-profile] compiling executable declaration"
+
+checkpoint_project="$tmpdir/checkpoint-project"
+mkdir -p "$checkpoint_project/.lake/packages/PlutusCore/PlutusCore/UPLC"
+cp "$project/manifest.json" "$checkpoint_project/manifest.json"
+cat > "$checkpoint_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean" <<'LEAN'
+import Lean
+
+def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+  | `(uplcMaxSteps | $n:num) => return n.getNat
+  | _ => throwUnsupportedSyntax
+
+def preprocessImp : CommandElab := fun stx => do
+  let (propDecl, execDecl, structDef, structDescr, structInst) ←
+      withoutModifyingEnv $ runTermElabM fun _ => do
+        let plutusScript ← validUplcProg stx[2]
+        let app ← mkUplcApply stx plutusScript
+        let (e, _) ← Optimize.main app|>.run default
+        let t ← inferType e
+        let baseName ← validNewDef stx[1]
+        let propName := Name.append baseName `prop
+        let execName := Name.append baseName `exec
+        let propDef := createDefinition propName t e
+        let execDef := createDefinition execName t app
+        let structName := Name.append `PrepUPLC baseName
+        let structCtor := Name.append structName `mk
+        let (structDef, structDescr) := createStructure structName structCtor t
+        let structInst := fake
+        return (propDef, execDef, structDef, structDescr, structInst)
+  modifyEnv (addNoncomputable · propDecl.definitionVal!.name)
+  liftCoreM <| addDecl propDecl
+
+  where
+    mkUplcApply (stx : Syntax) (plutusScript : Expr) : TermElabM Expr := do
+      let unit ← parseMaxSteps ⟨stx[4]⟩
+      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
+      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
+      let cekExec := Lean.mkConst ``cekExecuteProgram
+      let termType := Lean.mkConst ``UPLC.Term.Term
+      let uplcProg := mkProj ``PlutusScript 1 plutusScript
+      match (← validConversionFun stx[3]) with
+      | none => return mkApp3 cekExec uplcProg (mkApp (Lean.mkConst ``List.nil) termType) (mkNatLit unit)
+      | some f =>
+           Meta.lambdaTelescope (← Meta.etaExpand f) fun xs _ =>
+             mkLambdaFVars xs (mkApp3 cekExec uplcProg (mkAppN f xs) (mkNatLit unit))
+LEAN
+
+checkpoint_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=100 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/checkpoint-lake.log" \
+  "$RUNNER" "$checkpoint_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$checkpoint_output" "enabled #prep_uplc checkpointing:"
+assert_contains "$checkpoint_output" "Blaster manifest Lake targets complete:"
+checkpoint_patch=$(cat "$checkpoint_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
+assert_contains "$checkpoint_patch" "def cabolPrepCheckpointChunk : Nat := 100"
+assert_contains "$checkpoint_patch" "def cabolRunStepsDefault"
+assert_contains "$checkpoint_patch" "def cabolMkUplcApplyWithFuel"
+assert_contains "$checkpoint_patch" "cabolMkUplcApplyWithFuel stx plutusScript unit"
+assert_contains "$checkpoint_patch" "cabolOptimizePrepWithCheckpoints"
+assert_contains "$checkpoint_patch" "[cabol-prep-checkpoint] chunk="
 
 opt_trace_project="$tmpdir/opt-trace-project"
 mkdir -p \

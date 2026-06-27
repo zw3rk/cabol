@@ -2996,12 +2996,18 @@ dependencies.
   dependency-cache setup, or a recursive UPLC list walker.
   The 2026-06-27 Blaster stuck RCA added opt-in runner probes:
   `BLASTER_LAKE_PREP_TRACE=1` for `#prep_uplc` phase markers,
+  `BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=N` for experimental fuel-chunked
+  `#prep_uplc` CEK preparation in non-shared generated workspaces, and
   `BLASTER_LAKE_OPT_TRACE=1` for optimizer counters around
   `Optimize.main`, `optimizeExprAux`, match reduction, constant-match
   propagation, and function propagation, plus
   `cabol-opt-profile.log`, `cabol-reduce-match.log`, and the
   single-line `cabol-reduce-match-current.log` in traced workspaces so
   future probes are not dependent on Lake relaying Lean stdout/stderr.
+  Decision recorded 2026-06-27: use opt-in checkpointing as the
+  least-invasive Blaster-side first mitigation; it must stay disabled
+  unless explicitly requested and must not patch the shared Lake
+  workspace cache.
   A warm CTF-06 probe had `lake update` at 22.161s, built
   `CabolBlaster.Spec` in 7.3s, and timed out in
   `CabolBlaster.Prepared` after 300.167s; a later
@@ -3041,13 +3047,19 @@ dependencies.
   with `runSteps` / `step` match reduction and WHNF as the hot
   mechanism. It is not `#import_uplc`, missing CABOL syntax/lowering,
   cold Lake dependency cache, SMT solving, recursive UPLC walkers,
-  textual builtin count, or one isolated CABOL/UPLC source span. Next
-  mitigation should be Blaster-side first: reduce or checkpoint CEK
-  preparation work, memoize CEK state normalization, or add stronger
-  fuel/cache guards around `runSteps` match reduction. Source-map
-  correlation remains useful for user-facing attribution (`lov_*`,
-  `voab_*`, `link_*`, and theorem lines 60-86), but the optimizer's
-  active expression is the whole-program CEK state.
+  textual builtin count, or one isolated CABOL/UPLC source span. The
+  first checkpointing prototype validation rebuilt a disposable CTF-06
+  workspace with `BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=50` and built
+  `CabolBlaster.PreparedFuel100`; the patched `#prep_uplc` emitted
+  `[cabol-prep-checkpoint] chunk=50 total=100` and completed the second
+  50-fuel chunk. Next mitigation work is to harden that Blaster-side
+  checkpointing path toward the full 10,000-fuel target, then decide
+  whether it belongs upstream in Blaster, should be combined with
+  memoized CEK state normalization, or should grow stronger fuel/cache
+  guards around `runSteps` match reduction. Source-map correlation
+  remains useful for user-facing attribution (`lov_*`, `voab_*`,
+  `link_*`, and theorem lines 60-86), but the optimizer's active
+  expression is the whole-program CEK state.
   `scripts/compare_ctf06_aiken.sh` now gives an apples-to-apples
   serialized UPLC baseline: using the
   upstream committed Aiken blueprint (`AIKEN_SKIP_BUILD=1`, because

@@ -40,6 +40,11 @@ Environment:
   BLASTER_LAKE_PREP_TRACE=1      Patch PlutusCore's #prep_uplc command in
                                   this generated project to emit phase logs.
                                   Requires BLASTER_LAKE_REUSE=0.
+  BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=N
+                                  Patch PlutusCore's #prep_uplc command to
+                                  optimize CEK preparation in chunks of at
+                                  most N fuel steps. Experimental; requires
+                                  BLASTER_LAKE_REUSE=0.
   BLASTER_LAKE_OPT_TRACE=1       Patch Blaster's optimizer in this generated
                                   project to emit progress counters while
                                   #prep_uplc is running. Requires
@@ -392,6 +397,151 @@ path.write_text(text, encoding="utf-8")
 PY
 
   echo -e "${YELLOW}enabled #prep_uplc phase trace:${NC} $prep" >&2
+}
+
+patch_prep_checkpoint() {
+  local workspace=$1
+  local chunk=${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}
+  local prep="$workspace/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
+
+  if [ -z "$chunk" ]; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+  case "$chunk" in
+    ''|*[!0-9]*)
+      echo -e "${RED}BLASTER_LAKE_PREP_CHECKPOINT_CHUNK must be a positive integer:${NC} $chunk" >&2
+      return 1
+      ;;
+  esac
+  if [ "$chunk" -le 0 ]; then
+    echo -e "${RED}BLASTER_LAKE_PREP_CHECKPOINT_CHUNK must be positive:${NC} $chunk" >&2
+    return 1
+  fi
+
+  if [ ! -f "$prep" ]; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CHECKPOINT_CHUNK; PreProcess.lean not found:${NC} $prep" >&2
+    return 1
+  fi
+
+  if grep -qF "def cabolPrepCheckpointChunk : Nat := $chunk" "$prep"; then
+    echo -e "${YELLOW}BLASTER_LAKE_PREP_CHECKPOINT_CHUNK already present:${NC} $prep" >&2
+    return 0
+  fi
+  if grep -qF "cabolPrepCheckpointChunk" "$prep"; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CHECKPOINT_CHUNK; incompatible prior checkpoint patch is already present:${NC} $prep" >&2
+    echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
+    return 1
+  fi
+
+  "$PYTHON3" - "$prep" "$chunk" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+chunk = int(sys.argv[2])
+text = path.read_text(encoding="utf-8")
+
+def replace_once(old: str, new: str) -> None:
+    global text
+    if old not in text:
+        raise SystemExit(f"unable to patch {path}: expected snippet not found")
+    text = text.replace(old, new, 1)
+
+replace_once(
+    "def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat\n"
+    "  | `(uplcMaxSteps | $n:num) => return n.getNat\n"
+    "  | _ => throwUnsupportedSyntax\n\n",
+    "def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat\n"
+    "  | `(uplcMaxSteps | $n:num) => return n.getNat\n"
+    "  | _ => throwUnsupportedSyntax\n\n"
+    f"def cabolPrepCheckpointChunk : Nat := {chunk}\n\n"
+    "def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=\n"
+    "  runSteps default sigma n\n\n"
+    "def cabolValidFunType (t : Expr) : TermElabM Bool := do\n"
+    "  Meta.forallTelescope t fun _ ret =>\n"
+    "    match ret with\n"
+    "    | Expr.app (Expr.const ``List _) (Expr.const ``UPLC.Term.Term _) => return true\n"
+    "    | _ => return false\n\n"
+    "def cabolValidConversionFun (f : Syntax) : TermElabM (Option Expr) := do\n"
+    "  match f.getOptional? with\n"
+    "  | none => return none\n"
+    "  | some f' =>\n"
+    "     let some conv ← resolveId? f' |\n"
+    "       throwErrorAt f' m!\"unknown constant '{.ofConstName f'.getId}'\"\n"
+    "     let ConstantInfo.defnInfo info ← getConstInfo conv.constName! |\n"
+    "       throwErrorAt f' m!\"unknown definition '{.ofConstName f'.getId}'\"\n"
+    "     if !(← cabolValidFunType info.type) then\n"
+    "       throwErrorAt f' m!\"invalid input conversion fun type '{info.type}'\"\n"
+    "     return conv\n\n"
+    "def cabolMkUplcApplyWithFuel (stx : Syntax) (plutusScript : Expr) (unit : Nat) : TermElabM Expr := do\n"
+    "  let cekExec := Lean.mkConst ``cekExecuteProgram\n"
+    "  let termType := Lean.mkConst ``UPLC.Term.Term\n"
+    "  let uplcProg := mkProj ``PlutusScript 1 plutusScript\n"
+    "  match (← cabolValidConversionFun stx[3]) with\n"
+    "  | none => return mkApp3 cekExec uplcProg (mkApp (Lean.mkConst ``List.nil) termType) (mkNatLit unit)\n"
+    "  | some f =>\n"
+    "       Meta.lambdaTelescope (← Meta.etaExpand f) fun xs _ =>\n"
+    "         mkLambdaFVars xs (mkApp3 cekExec uplcProg (mkAppN f xs) (mkNatLit unit))\n\n"
+    "def cabolWrapRunStepsOverResult (e : Expr) (unit : Nat) : TermElabM Expr := do\n"
+    "  let t ← inferType e\n"
+    "  match t with\n"
+    "  | Expr.forallE .. =>\n"
+    "      Meta.lambdaTelescope (← Meta.etaExpand e) fun xs body => do\n"
+    "        mkLambdaFVars xs (mkApp2 (Lean.mkConst ``cabolRunStepsDefault) body (mkNatLit unit))\n"
+    "  | _ =>\n"
+    "      return mkApp2 (Lean.mkConst ``cabolRunStepsDefault) e (mkNatLit unit)\n\n"
+    "partial def cabolOptimizePrepLoop (remaining : Nat) (current : Expr) : TermElabM Expr := do\n"
+    "  if remaining == 0 then\n"
+    "    return current\n"
+    "  else\n"
+    "    let step := Nat.min cabolPrepCheckpointChunk remaining\n"
+    "    logInfo s!\"[cabol-prep-checkpoint] optimize chunk step={step} remaining={remaining}\"\n"
+    "    let next ← cabolWrapRunStepsOverResult current step\n"
+    "    let (optimized, _) ← Optimize.main next|>.run default\n"
+    "    cabolOptimizePrepLoop (remaining - step) optimized\n\n"
+    "def cabolOptimizePrepWithCheckpoints (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do\n"
+    "  if totalFuel <= cabolPrepCheckpointChunk then\n"
+    "    let app ← cabolMkUplcApplyWithFuel stx plutusScript totalFuel\n"
+    "    let (e, _) ← Optimize.main app|>.run default\n"
+    "    return e\n"
+    "  else\n"
+    "    logInfo s!\"[cabol-prep-checkpoint] chunk={cabolPrepCheckpointChunk} total={totalFuel}\"\n"
+    "    let firstApp ← cabolMkUplcApplyWithFuel stx plutusScript cabolPrepCheckpointChunk\n"
+    "    let (first, _) ← Optimize.main firstApp|>.run default\n"
+    "    cabolOptimizePrepLoop (totalFuel - cabolPrepCheckpointChunk) first\n\n",
+)
+
+replace_once(
+    "        let (e, _) ← Optimize.main app|>.run default\n",
+    "        let totalFuel ← parseMaxSteps ⟨stx[4]⟩\n"
+    "        let e ← cabolOptimizePrepWithCheckpoints stx plutusScript totalFuel\n",
+)
+
+replace_once(
+    "    mkUplcApply (stx : Syntax) (plutusScript : Expr) : TermElabM Expr := do\n"
+    "      let unit ← parseMaxSteps ⟨stx[4]⟩\n"
+    "      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧\n"
+    "      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ\n"
+    "      let cekExec := Lean.mkConst ``cekExecuteProgram\n"
+    "      let termType := Lean.mkConst ``UPLC.Term.Term\n"
+    "      let uplcProg := mkProj ``PlutusScript 1 plutusScript\n"
+    "      match (← validConversionFun stx[3]) with\n"
+    "      | none => return mkApp3 cekExec uplcProg (mkApp (Lean.mkConst ``List.nil) termType) (mkNatLit unit)\n"
+    "      | some f =>\n"
+    "           Meta.lambdaTelescope (← Meta.etaExpand f) fun xs _ =>\n"
+    "             mkLambdaFVars xs (mkApp3 cekExec uplcProg (mkAppN f xs) (mkNatLit unit))\n",
+    "    mkUplcApply (stx : Syntax) (plutusScript : Expr) : TermElabM Expr := do\n"
+    "      let unit ← parseMaxSteps ⟨stx[4]⟩\n"
+    "      cabolMkUplcApplyWithFuel stx plutusScript unit\n",
+)
+
+path.write_text(text, encoding="utf-8")
+PY
+
+  echo -e "${YELLOW}enabled #prep_uplc checkpointing:${NC} $prep (chunk=$chunk)" >&2
 }
 
 patch_optimizer_trace() {
@@ -1136,6 +1286,7 @@ build_in_project() {
   ( cd "$project_dir"
     run_lake "update" "${LAKE_CMD[@]}" update
     patch_prep_trace "$project_dir"
+    patch_prep_checkpoint "$project_dir"
     patch_optimizer_trace "$project_dir"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
@@ -1203,6 +1354,7 @@ NIXLAKE
       run_lake "update" "${LAKE_CMD[@]}" update && : > .deps-resolved
     fi
     patch_prep_trace "$ws"
+    patch_prep_checkpoint "$ws"
     patch_optimizer_trace "$ws"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
@@ -1214,9 +1366,9 @@ NIXLAKE
 
 reuse=${BLASTER_LAKE_REUSE:-1}
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}"; } && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
-  echo -e "${RED}Blaster trace patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
+  echo -e "${RED}Blaster trace/checkpoint patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2
 fi
 
