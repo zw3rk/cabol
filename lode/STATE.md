@@ -322,8 +322,11 @@ PlutusCore's `#prep_uplc` emits coarse phase markers, and
 `BLASTER_LAKE_OPT_TRACE=1` patches Blaster optimizer counters around
 `Optimize.main`, `optimizeExprAux`, match reduction, constant-match
 propagation, and function propagation. The optimizer trace now also
-writes `cabol-opt-profile.log` inside the generated Lake project so
-future probes do not depend on Lake relaying Lean stdout/stderr.
+writes `cabol-opt-profile.log`, `cabol-reduce-match.log`, and a
+single-line `cabol-reduce-match-current.log` inside the generated Lake
+project so future probes do not depend on Lake relaying Lean
+stdout/stderr and can identify the currently active `reduceMatch?`
+candidate at timeout.
 A 2026-06-27 warm disposable CTF-06 probe had `lake update` at 22.161s,
 built `CabolBlaster.Spec` in 7.3s, then timed out in
 `CabolBlaster.Prepared` after 300.167s. A later optimizer-instrumented
@@ -339,13 +342,39 @@ v3 counter build still showed 3,445 in `Optimize.main`, 932 in
 `optimizeExprAux`, 846 in `reduceMatch?`, 566 in `tryReduction?`, and
 539 in Lean WHNF, while the counter increment helpers were no longer
 hot. `FunPropagation` frames were present but small relative to
-`reduceMatch?` / WHNF. The root cause is therefore Blaster optimizer
-match-reduction / WHNF blowup over large generated match/data-shape
-terms, not `#import_uplc`, missing CABOL syntax/lowering, cold Lake
-dependency cache, the SMT solver, recursive UPLC walkers, or textual
-builtin count. The next mitigation should either reduce the generated
-match/data-shape term handed to `#prep_uplc`, or add tighter fuel/cache
-guards around Blaster's `reduceMatch?` / `tryReduction?` WHNF path.
+`reduceMatch?` / WHNF. The v6 candidate logger then made the stuck
+site concrete: a warm 180s `CabolBlaster.Prepared` probe timed out with
+`cabol-reduce-match-current.log` at
+`PlutusCore.UPLC.CekMachine.runSteps.match_1`, phase `before-whnf`,
+fuel literal `8984`, and `State.Eval` depth 82. The sampled
+`runSteps` fuel literals in `cabol-reduce-match.log` ranged from 8795
+to 9918, so the 10,000-fuel preparation was still around the first
+10-12% of CEK execution when it timed out. Calibration targets in the
+same disposable workspace sharpened this: a 1,000-fuel variant timed
+out after 120s with final `runSteps` fuel 90, while a 100-fuel variant
+completed in 11.971s (`CabolBlaster.PreparedFuel100`, Blaster target
+10s) after 1,334,443 optimizer iterations, 19,704 `reduceMatch?`
+calls, and 15,982 successful reduce-match WHNF cache entries.
+
+The root cause is therefore not a single CABOL source fragment or UPLC
+lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the
+specialized CEK interpreter (`runSteps` / `step` / builtin evaluation)
+over the whole imported CTF-06 UPLC program. Match reduction / WHNF is
+the hot mechanism, but the expression being reduced is the CEK state
+space produced by bounded execution. This rules out `#import_uplc`,
+missing CABOL syntax/lowering, cold Lake dependency cache, SMT solving,
+recursive UPLC walkers, textual builtin count, and one isolated source
+span. Source-map correlation still points to the CTF-06 procedure's
+asset/datum lookup lowering (`lov_*`, `voab_*`, `link_*` names in the
+UPLC source map) and theorem lines 60-86 as the user-facing contract
+surface, but the active Blaster term is the whole-program CEK
+preparation. The next mitigation should prioritize reducing or
+short-circuiting `#prep_uplc` CEK preparation work (for example,
+fuel-aware checkpointing, preparing only the execution prefix needed by
+the theorem, or Blaster-side cache/guard improvements around CEK
+`runSteps` match reduction). Further generated-UPLC size reductions are
+still useful, but the current blocker is CEK-prep scale, not raw UPLC
+bytes alone.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing

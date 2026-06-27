@@ -2999,27 +2999,48 @@ dependencies.
   `BLASTER_LAKE_OPT_TRACE=1` for optimizer counters around
   `Optimize.main`, `optimizeExprAux`, match reduction, constant-match
   propagation, and function propagation, plus
-  `cabol-opt-profile.log` in fresh traced workspaces so future probes
-  are not dependent on Lake relaying Lean stdout/stderr. A warm CTF-06
-  probe had `lake update` at 22.161s, built `CabolBlaster.Spec` in
-  7.3s, and timed out in `CabolBlaster.Prepared` after 300.167s; a
-  later optimizer-instrumented run rebuilt the patched dependencies,
-  built `Spec` in 4.5s, and timed out in `Prepared` after 600.192s.
-  Neither run produced `Prepared.olean`, `Prepared.ilean`, or generated
-  C. Live stack samples supply the current investigative counters:
-  sample 1 had 3,250 samples in `Blaster.Optimize.Optimize_main`, 773
-  in `optimizeExprAux`, 681 in `OptimizeMatch.reduceMatch?`, 419 in
+  `cabol-opt-profile.log`, `cabol-reduce-match.log`, and the
+  single-line `cabol-reduce-match-current.log` in traced workspaces so
+  future probes are not dependent on Lake relaying Lean stdout/stderr.
+  A warm CTF-06 probe had `lake update` at 22.161s, built
+  `CabolBlaster.Spec` in 7.3s, and timed out in
+  `CabolBlaster.Prepared` after 300.167s; a later
+  optimizer-instrumented run rebuilt the patched dependencies, built
+  `Spec` in 4.5s, and timed out in `Prepared` after 600.192s. Neither
+  run produced `Prepared.olean`, `Prepared.ilean`, or generated C.
+  Live stack samples supply the current investigative counters: sample
+  1 had 3,250 samples in `Blaster.Optimize.Optimize_main`, 773 in
+  `optimizeExprAux`, 681 in `OptimizeMatch.reduceMatch?`, 419 in
   `reduceMatch?.tryReduction?`, and 406 in Lean WHNF; sample 2 had
   3,807 / 1,285 / 1,132 / 750 / 713 for the same stack; the
   lower-overhead v3 counter build still had 3,445 / 932 / 846 / 566 /
   539, with counter overhead no longer hot and `FunPropagation` only a
-  secondary frame. The blocker is therefore Blaster optimizer
-  match-reduction / WHNF blowup over large generated match/data-shape
-  terms, not `#import_uplc`, missing CABOL syntax/lowering, cold Lake
-  dependency cache, SMT solving, recursive UPLC walkers, or textual
-  builtin count. Next mitigation: reduce the generated match/data
-  expression handed to `#prep_uplc`, or add tighter fuel/cache guards
-  around Blaster's `reduceMatch?` / `tryReduction?` WHNF path.
+  secondary frame.
+
+  The v6 candidate logger made the active site concrete. A warm 180s
+  `CabolBlaster.Prepared` probe timed out with
+  `cabol-reduce-match-current.log` at
+  `PlutusCore.UPLC.CekMachine.runSteps.match_1`, phase `before-whnf`,
+  fuel literal `8984`, and `State.Eval` depth 82. Periodic
+  `runSteps` samples ranged from fuel 8795 to 9918, so the 10,000-fuel
+  preparation was still around the first 10-12% of bounded CEK
+  execution when it timed out. Calibration targets in the same
+  disposable workspace showed a 1,000-fuel variant timing out after
+  120s with final fuel 90, while a 100-fuel variant completed in
+  11.971s after 1,334,443 optimizer iterations, 19,704
+  `reduceMatch?` calls, and 15,982 successful reduce-match WHNF cache
+  entries. The blocker is therefore Blaster `#prep_uplc`
+  CEK-preparation scale over the whole imported CTF-06 UPLC program,
+  with `runSteps` / `step` match reduction and WHNF as the hot
+  mechanism. It is not `#import_uplc`, missing CABOL syntax/lowering,
+  cold Lake dependency cache, SMT solving, recursive UPLC walkers,
+  textual builtin count, or one isolated CABOL/UPLC source span. Next
+  mitigation: reduce or checkpoint the CEK preparation work, prepare
+  only the execution prefix needed by the theorem, or add Blaster-side
+  fuel/cache guards around `runSteps` match reduction. Source-map
+  correlation remains useful for user-facing attribution (`lov_*`,
+  `voab_*`, `link_*`, and theorem lines 60-86), but the optimizer's
+  active expression is the whole-program CEK state.
   `scripts/compare_ctf06_aiken.sh` now gives an apples-to-apples
   serialized UPLC baseline: using the
   upstream committed Aiken blueprint (`AIKEN_SKIP_BUILD=1`, because

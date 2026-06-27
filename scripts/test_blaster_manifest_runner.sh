@@ -265,6 +265,14 @@ def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateE
      modify (fun env => { env with optEnv.whnfCache := env.optEnv.whnfCache.insert m res})
      return res
 
+   where
+
+    commonMatchReduction?
+      (auxApp : Expr) (args : Array Expr) (hs : Array Expr) : TranslateEnvT (Option Expr) := do
+        let auxApp ← whnf (mkAppN auxApp hs)
+        let auxAppFn := auxApp.getAppFn
+        return none
+
 def constMatchPropagation?
   (cm : Expr) (cargs : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
   if !(← allDiscrsAreCstMatch mInfo.getFirstDiscrPos mInfo.getFirstAltPos)
@@ -320,10 +328,17 @@ assert_contains "$opt_trace_env" "[cabol-opt-profile]"
 assert_contains "$opt_trace_env" "cabolProfileCounters"
 assert_contains "$opt_trace_env" "cabolProfileLog"
 assert_contains "$opt_trace_env" "cabol-opt-profile.log"
+assert_contains "$opt_trace_env" "cabolReduceMatchEvents"
+assert_contains "$opt_trace_env" "cabol-reduce-match.log"
+assert_contains "$opt_trace_env" "cabol-reduce-match-current.log"
+assert_contains "$opt_trace_env" "exprNodeCountBounded"
+assert_contains "$opt_trace_env" "emitReduceMatchCandidate"
+assert_contains "$opt_trace_env" "Literal.natVal"
 assert_contains "$opt_trace_env" "IO.FS.writeFile"
-assert_contains "$opt_trace_env" "cabolOptProfileVersion : Nat := 4"
+assert_contains "$opt_trace_env" "cabolOptProfileVersion : Nat := 6"
 assert_contains "$opt_trace_basic" "bumpOptimizeTotalAndMaybeReport"
 assert_contains "$opt_trace_match" "reduceMatch.cacheHit"
+assert_contains "$opt_trace_match" "emitReduceMatchCandidate \"before-whnf\""
 assert_contains "$opt_trace_fun" "funPropagation.matchHit"
 
 if "$RUNNER" --dry-run "$project" CabolBlaster.Unknown >"$tmpdir/unknown.out" 2>&1; then
