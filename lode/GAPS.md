@@ -1,6 +1,12 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-27 (CTF-06 fixture follow-up. The fused
+> Last updated: 2026-06-28 (CTF-06 Blaster checkpoint RCA follow-up.
+> The first checkpointing prototype produced false proof progress because
+> unfinished intermediate chunks collapsed to `State.Error`; the runner
+> now uses resumable intermediate CEK checkpoints. Full CTF-06 proof is
+> still blocked by Blaster `#prep_uplc` CEK-preparation scale over real
+> preserved states, not by CABOL compiler correctness. Previous
+> 2026-06-27 fixture follow-up: the fused
 > `COMPUTE ...` / `IF computed < ... REJECT` polarity bug is
 > **RESOLVED** with focused CPS and `pluc` regression coverage; the
 > remaining CTF-06 blocker is documented in `STATE.md` / `ROADMAP.md`

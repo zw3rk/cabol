@@ -3041,25 +3041,40 @@ dependencies.
   workspace showed a 1,000-fuel variant timing out after 120s with final
   fuel 90, while a 100-fuel variant completed in 11.971s after
   1,334,443 optimizer iterations, 19,704 `reduceMatch?` calls, and
-  15,982 successful reduce-match WHNF cache entries. The blocker is
-  therefore Blaster `#prep_uplc`
+  15,982 successful reduce-match WHNF cache entries. The first
+  checkpointing prototype validation rebuilt a disposable CTF-06
+  workspace with `BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=50` and built
+  `CabolBlaster.PreparedFuel100`, but that build was not proof progress:
+  the prototype used `cekExecuteProgram` at chunk boundaries, and
+  PlutusCore's `runSteps` returns `State.Error` when fuel reaches zero,
+  so an unfinished intermediate chunk collapsed the prepared proposition
+  to `fun _ => State.Error`. The corrected checkpoint path starts from
+  the initial CEK state, uses a resumable intermediate runner whose
+  zero-fuel case returns the current state, and reserves normal
+  `runSteps` exhaustion for the final chunk.
+
+  Focused 2026-06-28 probes with the corrected path show the remaining
+  scale problem rather than a theorem mismatch: 51 fuel with chunk 50
+  built `Prepared` in 5.5s and printed constant `State.Error`, 501 fuel
+  with chunk 50 built in 171s after 15,598,844 optimizer stack steps and
+  also printed constant `State.Error`, full 10,000 fuel with chunk 50
+  was still CPU-bound in Lean when killed after 627.719s, and full
+  10,000 fuel with chunk 500 was still CPU-bound when killed after
+  768.586s. The blocker is therefore Blaster `#prep_uplc`
   CEK-preparation scale over the whole imported CTF-06 UPLC program,
   with `runSteps` / `step` match reduction and WHNF as the hot
   mechanism. It is not `#import_uplc`, missing CABOL syntax/lowering,
   cold Lake dependency cache, SMT solving, recursive UPLC walkers,
   textual builtin count, or one isolated CABOL/UPLC source span. The
-  first checkpointing prototype validation rebuilt a disposable CTF-06
-  workspace with `BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=50` and built
-  `CabolBlaster.PreparedFuel100`; the patched `#prep_uplc` emitted
-  `[cabol-prep-checkpoint] chunk=50 total=100` and completed the second
-  50-fuel chunk. Next mitigation work is to harden that Blaster-side
-  checkpointing path toward the full 10,000-fuel target, then decide
-  whether it belongs upstream in Blaster, should be combined with
-  memoized CEK state normalization, or should grow stronger fuel/cache
-  guards around `runSteps` match reduction. Source-map correlation
-  remains useful for user-facing attribution (`lov_*`, `voab_*`,
-  `link_*`, and theorem lines 60-86), but the optimizer's active
-  expression is the whole-program CEK state.
+  CTF-06 theorem has been tightened to include the runtime one-input
+  guard and whole-datum replacement predicate, but proof is still
+  blocked before theorem solving. Next mitigation work is to make
+  Blaster checkpointing cheap on real preserved CEK states, likely by
+  combining checkpointing with memoized CEK state normalization or
+  stronger `runSteps` / `step` match-reduction caches upstream.
+  Source-map correlation remains useful for user-facing attribution
+  (`lov_*`, `voab_*`, `link_*`, and theorem lines 60-86), but the
+  optimizer's active expression is the whole-program CEK state.
   `scripts/compare_ctf06_aiken.sh` now gives an apples-to-apples
   serialized UPLC baseline: using the
   upstream committed Aiken blueprint (`AIKEN_SKIP_BUILD=1`, because

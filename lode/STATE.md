@@ -371,12 +371,24 @@ scale picture: a 1,000-fuel variant timed out after 120s with final
 (`CabolBlaster.PreparedFuel100`, Blaster target 10s) after 1,334,443
 optimizer iterations, 19,704 `reduceMatch?` calls, and 15,982
 successful reduce-match WHNF cache entries. The first opt-in
-checkpointing validation then rebuilt a disposable CTF-06 workspace
+checkpointing prototype then rebuilt a disposable CTF-06 workspace
 with `BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=50` and built
-`CabolBlaster.PreparedFuel100` successfully; the patched
-`#prep_uplc` emitted `[cabol-prep-checkpoint] chunk=50 total=100`
-and a second 50-fuel chunk before Lake completed the target. Full
-10,000-fuel CTF-06 strict `Valid` is still open.
+`CabolBlaster.PreparedFuel100`, but that was a false-positive for proof
+progress: it started chunks with `cekExecuteProgram`, and
+PlutusCore's `runSteps` returns `State.Error` at fuel zero, so an
+unfinished intermediate chunk collapsed the prepared proposition to
+`fun _ => State.Error`. The corrected checkpoint path now starts from
+the initial CEK state, uses a resumable intermediate runner whose
+zero-fuel case returns the current state, and reserves normal
+`runSteps` exhaustion for the final chunk. Focused 2026-06-28 probes
+confirmed the semantics and the remaining scale problem: 51 fuel with
+chunk 50 built `Prepared` in 5.5s and printed a constant `State.Error`
+as expected for insufficient final fuel; 501 fuel with chunk 50 built
+in 171s after 15,598,844 optimizer stack steps and also printed
+constant `State.Error`; full 10,000 fuel with chunk 50 was still
+CPU-bound in Lean when killed after 627.719s, and chunk 500 was still
+CPU-bound when killed after 768.586s. Full 10,000-fuel CTF-06 strict
+`Valid` is still open.
 
 The root cause is therefore not a single CABOL source fragment or UPLC
 lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the
@@ -391,15 +403,16 @@ asset/datum lookup lowering (`lov_*`, `voab_*`, `link_*` names in the
 UPLC source map) and theorem lines 60-86 as the user-facing contract
 surface, with the current timeout most closely matching the generated
 datum equality path around `unConstrData`, `sndPair`, `headList`, and
-`equalsData` in the continuing output assertion. The immediate
-mitigation is now the opt-in Blaster-side fuel checkpointing prototype;
-the remaining hardening work is to push it from small prepared-fuel
-validation toward the full CTF-06 fuel target, then decide whether it
-should become an upstream Blaster feature, be combined with memoized CEK
-state normalization, or grow stronger guards/caches around `runSteps`
-match reduction. Further generated-UPLC size reductions are still
-useful as secondary pressure relief, but the current blocker is
-CEK-prep scale, not raw UPLC bytes alone.
+`equalsData` in the continuing output assertion. The CTF-06 theorem has
+also been tightened to include the validator's exact one script-input
+guard and whole-datum replacement predicate, but proof is still blocked
+before theorem solving. The immediate mitigation remains Blaster-side:
+make checkpointing reduce real preserved CEK states cheaply enough for
+the full CTF-06 fuel target, likely by memoizing CEK state
+normalization or adding stronger `runSteps` / `step` match-reduction
+caches upstream. Further generated-UPLC size reductions are still useful
+as secondary pressure relief, but the current blocker is CEK-prep scale,
+not raw UPLC bytes alone.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing
