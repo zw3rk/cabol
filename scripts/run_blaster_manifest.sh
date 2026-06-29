@@ -1445,6 +1445,8 @@ patch_smt_compat() {
 
   if grep -qF "translateUninterpretedDefApp?" "$app" && \
      grep -qF "translateDefConstant?" "$app" && \
+     grep -qF "recoverRecFunBody" "$app" && \
+     grep -qF '| ``Decidable.decide =>' "$app" && \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" && \
      grep -qF "let t ← removeTypeAbbrev (headBeta' t)" "$quant" && \
      grep -qF "let t := headBeta' t" "$quant" && \
@@ -1454,6 +1456,8 @@ patch_smt_compat() {
   fi
   if grep -qF "translateUninterpretedDefApp?" "$app" || \
      grep -qF "translateDefConstant?" "$app" || \
+     grep -qF "recoverRecFunBody" "$app" || \
+     grep -qF '| ``Decidable.decide =>' "$app" || \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" || \
      grep -qF "let t ← removeTypeAbbrev (headBeta' t)" "$quant" || \
      grep -qF "| Expr.bvar _ => return false" "$env"; then
@@ -1582,6 +1586,28 @@ replace_once(
 )
 
 replace_once(
+    "    translateDecide? (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n"
+    "      match n with\n"
+    "       | ``Blaster.decide' =>\n"
+    "            if args.size != 1 then\n"
+    "               throwEnvError \"translateDecide?: unexpected partially applied {n} got {reprStr args}\"\n"
+    "            termTranslator args[0]!\n"
+    "       | _ => return none\n",
+    "    translateDecide? (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n"
+    "      match n with\n"
+    "       | ``Blaster.decide' =>\n"
+    "            if args.size != 1 then\n"
+    "               throwEnvError \"translateDecide?: unexpected partially applied {n} got {reprStr args}\"\n"
+    "            termTranslator args[0]!\n"
+    "       | ``Decidable.decide =>\n"
+    "            if args.size != 2 then\n"
+    "               throwEnvError \"translateDecide?: unexpected partially applied {n} got {reprStr args}\"\n"
+    "            termTranslator args[0]!\n"
+    "       | _ => return none\n",
+    "Decidable.decide translator",
+)
+
+replace_once(
     "         if let some r ← translateTheorem n args then return r\n"
     "         if let some r ← translateInductivePredicate? f n args then return r\n",
     "         if let some r ← translateTheorem n args then return r\n"
@@ -1614,6 +1640,46 @@ replace_once(
     "          createAppN f (Sum.inl smtId) args termTranslator\n\n"
     "    translateFullyApplied? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n",
     "uninterpreted definition application translator",
+)
+
+replace_once(
+    "    generateRecFunDefinitions\n"
+    "      (funs : List Name) (us : List Level) (params : ImplicitParameters) : TranslateEnvT Unit := do\n",
+    "    recoverRecFunBody (auxApp : Expr) (params : ImplicitParameters) : TranslateEnvT Expr := do\n"
+    "      let Expr.const n us := auxApp\n"
+    "        | throwEnvError \"recoverRecFunBody: name expression expected but got {reprStr auxApp}\"\n"
+    "      let unsafeName := Name.str n \"_unsafe_rec\"\n"
+    "      match (← getEnv).find? unsafeName with\n"
+    "      | some cInfo@(ConstantInfo.defnInfo _) =>\n"
+    "          let rawBody ← instantiateValueLevelParams cInfo us\n"
+    "          generalizeRecCall (mkConst unsafeName us) params rawBody\n"
+    "      | _ =>\n"
+    "          let some rawBody ← getFunBody auxApp\n"
+    "            | throwEnvError \"translateRecFun: function body expected for {reprStr auxApp}\"\n"
+    "          generalizeRecCall auxApp params rawBody\n\n"
+    "    generateRecFunDefinitions\n"
+    "      (funs : List Name) (us : List Level) (params : ImplicitParameters) : TranslateEnvT Unit := do\n",
+    "recursive function body recovery helper",
+)
+
+replace_once(
+    "        let instApp ← getInstApp auxApp params\n"
+    "        let some fbody := env.optEnv.recFunInstCache.get? instApp\n"
+    "          | throwEnvError \"translateRecFun: function body expected for {reprStr instApp}\"\n",
+    "        let instApp ← getInstApp auxApp params\n"
+    "        let fbody ←\n"
+    "          match env.optEnv.recFunInstCache.get? instApp with\n"
+    "          | some fbody => pure fbody\n"
+    "          | none =>\n"
+    "              let generalized ← recoverRecFunBody auxApp params\n"
+    "              cacheFunName instApp\n"
+    "              let optimized ← optimizeExpr generalized\n"
+    "              uncacheFunName instApp\n"
+    "              discard $ storeRecFunDef instApp params optimized\n"
+    "              let some fbody := (← get).optEnv.recFunInstCache.get? instApp\n"
+    "                | throwEnvError \"translateRecFun: recovered function body cache miss for {reprStr instApp}\"\n"
+    "              pure fbody\n",
+    "recursive function body cache miss recovery",
 )
 
 app_text = text

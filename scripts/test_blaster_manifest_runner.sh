@@ -745,6 +745,48 @@ def generateUndeclaredFun
     else
       assertTerm (← createPredQualifierAppAux (smtSimpleVarId s) retType)
 
+partial def translateRecFun
+  (f : Expr) (args : Array Expr)
+  (termTranslator : Expr -> TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do
+  let params ← getImplicitParameters f args
+  let instApp ← getInstApp f params
+  match (← get).smtEnv.funInstCache.get? instApp with
+  | none =>
+      let Expr.const n l := f
+        | throwEnvError "translateRecFun: name expression expected but got {reprStr f}"
+      let ConstantInfo.defnInfo dInfo ← getConstEnvInfo n
+        | throwEnvError "translateRecFun: no defnInfo for {n}"
+      generateRecFunDefinitions dInfo.all l params
+      let some smtId := (← get).smtEnv.funInstCache.get? instApp
+        | throwEnvError "translateRecFun: instance function name expected for {reprStr instApp}"
+      createAppN f (Sum.inl smtId) args termTranslator
+  | some smtId =>
+      createAppN f (Sum.inl smtId) args termTranslator
+
+  where
+    replaceGenericRecFun (f : Expr) (params : ImplicitParameters) (e : Expr) : Option Expr :=
+      none
+
+    generateRecFunDefinitions
+      (funs : List Name) (us : List Level) (params : ImplicitParameters) : TranslateEnvT Unit := do
+      let env ← get
+      let mut funDefs := { (default : FunctionDefinitions) with isRec := true }
+      let mut finfos := #[]
+      for f in funs do
+        let auxApp := mkConst f us
+        let smtId ← generateFunInst auxApp params
+        finfos := finfos.push (auxApp, smtId)
+      for i in [:finfos.size] do
+        let auxApp := finfos[i]!.1
+        let smtId := finfos[i]!.2
+        let instApp ← getInstApp auxApp params
+        let some fbody := env.optEnv.recFunInstCache.get? instApp
+          | throwEnvError "translateRecFun: function body expected for {reprStr instApp}"
+        let fbody' := fbody.replace (replaceGenericRecFun auxApp params)
+        let genFVars ← retrieveGenericFVars params
+        funDefs ← updateFunDefinitions smtId (Expr.beta fbody' genFVars) funDefs
+      defineFunctions funDefs
+
 def translateConst
   (e : Expr) (termTranslator : Expr -> TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do
   let Expr.const n _ := e | throwEnvError "translateConst: name expression expected but got {reprStr e}"
@@ -806,6 +848,14 @@ def translateApp
        | ``Int.ofNat =>
             if args.size != 1 then
                throwEnvError "translateOfNat?: exaclty one argument expected"
+            termTranslator args[0]!
+       | _ => return none
+
+    translateDecide? (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      match n with
+       | ``Blaster.decide' =>
+            if args.size != 1 then
+               throwEnvError "translateDecide?: unexpected partially applied {n} got {reprStr args}"
             termTranslator args[0]!
        | _ => return none
 
@@ -881,12 +931,21 @@ assert_contains "$smt_compat_patch" '``OfNat.ofNat'
 assert_contains "$smt_compat_patch" "let mut lit? : Option Nat := none"
 assert_contains "$smt_compat_patch" 'Expr.const ``Int _ => return intLitSmt (Int.ofNat lit)'
 assert_contains "$smt_compat_patch" 'Expr.const ``Nat _ => return natLitSmt lit'
+assert_contains "$smt_compat_patch" '| ``Decidable.decide =>'
+assert_contains "$smt_compat_patch" "if args.size != 2 then"
+assert_contains "$smt_compat_patch" "termTranslator args[0]!"
 assert_contains "$smt_compat_patch" "translateUninterpretedDefApp?"
 assert_contains "$smt_compat_patch" "if isForbiddenConst n then return none"
 assert_contains "$smt_compat_patch" "if (← isOpaqueFun n args) then return none"
 assert_contains "$smt_compat_patch" "if ← isRecursiveFun n then return none"
 assert_contains "$smt_compat_patch" "return ← termTranslator (← Optimize.etaExpand e)"
 assert_contains "$smt_compat_patch" "generateUndeclaredFun f s params termTranslator"
+assert_contains "$smt_compat_patch" "recoverRecFunBody"
+assert_contains "$smt_compat_patch" "let unsafeName := Name.str n \"_unsafe_rec\""
+assert_contains "$smt_compat_patch" "generalizeRecCall (mkConst unsafeName us) params rawBody"
+assert_contains "$smt_compat_patch" "cacheFunName instApp"
+assert_contains "$smt_compat_patch" "let optimized ← optimizeExpr generalized"
+assert_contains "$smt_compat_patch" "storeRecFunDef instApp params optimized"
 smt_compat_quantifier_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Quantifier.lean")
 smt_compat_env_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Optimize/Env.lean")
 assert_contains "$smt_compat_quantifier_patch" "let t := headBeta' t"
