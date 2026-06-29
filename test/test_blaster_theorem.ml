@@ -17741,7 +17741,7 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains lean
     "hasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved";
   assert_contains lean
-    "if hasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved then True else False";
+    "(true = hasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved)";
   assert_contains lean
     "hasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
   assert_contains lean
@@ -17749,7 +17749,7 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains lean
     "hasScriptAddress cabolScriptHash_pool_script outputData3";
   assert_contains lean
-    "if hasScriptAddress cabolScriptHash_pool_script outputData3 then True else False";
+    "(true = hasScriptAddress cabolScriptHash_pool_script outputData3)";
   assert_contains lean
     "hasScriptAddress cabolScriptHash_pool_script outputData1";
   assert_not_contains lean
@@ -17818,13 +17818,13 @@ let test_generated_bounded_inputs_at_script_hash_datum_field _ =
   assert_contains spec
     "def cabolDataTxInResolvedInlineDatumFieldEquals";
   assert_contains lean
-    "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
+    "(match ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains lean
-    "cabolDataTxInResolvedScriptHashMatches cabolScriptHash_multisig_script inputData2 && cabolDataTxInResolvedInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2";
+    "hasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved";
   assert_contains lean
-    "cabolDataTxInResolvedScriptHashMatches cabolScriptHash_multisig_script inputData1 && cabolDataTxInResolvedInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData1";
+    "hasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData1.txInInfoResolved";
   assert_contains lean
-    "if cabolDataTxInResolvedScriptHashMatches cabolScriptHash_multisig_script inputData2 && cabolDataTxInResolvedInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2 then True else False";
+    "(true = hasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved)";
   assert_not_contains lean
     "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount";
   assert_not_contains lean
@@ -17847,9 +17847,9 @@ let test_generated_bounded_inputs_at_script_hash_datum_field_dynamic_count
   assert_contains rendered
     "SCR-INPUTS FIELD-INDEX 0 OCCURS 2 TIMES";
   assert_contains lean
-    "cabolIntegerEquals ((match CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
+    "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains lean
-    "if cabolDataTxInResolvedScriptHashMatches cabolScriptHash_multisig_script inputData2 && cabolDataTxInResolvedInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2 then 1 else 0";
+    "if hasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved then 1 else 0";
   assert_contains lean
     ") (cabolInteger_expected_count_of_treasury_redeemer ctx)";
   assert_not_contains lean
@@ -18779,17 +18779,17 @@ let test_generated_bounded_outputs_at_address_lovelace _ =
   assert_contains spec
     "def cabolDataTxOutLovelace";
   assert_contains lean
-    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "cabolIntegerEquals ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2";
+    "cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2";
   assert_contains lean
-    "cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx)";
+    "lovelaceOf outputData2.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx)";
   assert_contains lean
-    "cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1";
+    "cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1";
   assert_contains lean
-    "cabolDataTxOutLovelace outputData1 >= (cabolInteger_price_lovelace_of_sale_datum ctx)";
+    "lovelaceOf outputData1.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx)";
   assert_not_contains lean
     "cabolIntegerEquals (cabolOutputDataAtAddressLovelaceAtLeastCountBounded 2";
   assert_not_contains lean
@@ -18811,11 +18811,11 @@ let test_generated_bounded_outputs_at_address_lovelace_count_at_least _ =
   assert_contains rendered
     "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM COUNT AT LEAST 1";
   assert_contains lean
-    "(match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then True else";
+    "(true = cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx))";
   assert_contains lean
-    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && cabolDataTxOutLovelace outputData1 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then True else False";
+    "(true = cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx))";
   assert_not_contains lean
     "cabolIntegerAtLeast ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
   assert_not_contains lean
@@ -18837,11 +18837,11 @@ let test_generated_bounded_outputs_at_address_lovelace_dynamic_count_at_least _ 
   assert_contains rendered
     "OUTPUTS AT ADDRESS SELLER-ADDRESS OF SALE-DATUM WITH LOVELACE AT LEAST PRICE-LOVELACE OF SALE-DATUM COUNT AT LEAST EXPECTED-COUNT OF SALE-REDEEMER";
   assert_contains lean
-    "cabolIntegerAtLeast ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "cabolIntegerAtLeast ((match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
     ") (cabolInteger_expected_count_of_sale_redeemer ctx)";
   assert_contains lean
-    "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then 1 else 0";
+    "if cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx) then 1 else 0";
   assert_not_contains lean
     "if cabolDataTxOutAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_price_lovelace_of_sale_datum ctx) then True else"
 
@@ -19034,9 +19034,9 @@ let test_generated_bounded_outputs_at_address_asset_redeemer_fields _ =
   assert_contains spec
     "theorem cabolIntegerEquals_eq";
   assert_contains lean
-    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "cabolDataTxOutAddressMatches (cabolData_owner_address_of_offer_datum ctx) outputData1";
+    "cabolOutputAddressMatches (cabolData_owner_address_of_offer_datum ctx) outputData1";
   assert_contains lean
     "(Data.B policyKey1, Data.Map tokenMap1)";
   assert_contains lean
@@ -19044,7 +19044,7 @@ let test_generated_bounded_outputs_at_address_asset_redeemer_fields _ =
   assert_contains lean
     "if (cabolTokenName_sold_asset_name_of_offer_redeemer ctx) == tokenKey1 then tokenAmount1 else 0";
   assert_contains lean
-    "cabolIntegerEquals ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_not_contains lean
     "cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx)";
   assert_not_contains spec "opaque cabolData_owner_address_of_offer_datum";
@@ -19087,7 +19087,7 @@ let test_generated_integer_source_hypothesis_promotes_equality _ =
   assert_contains lean
     "have hSource1Eq :=\n    cabolIntegerEquals_eq _ _ hSource1\n  clear hSource1";
   assert_contains lean
-    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+    "ctx.scriptContextTxInfo.txInfoOutputs"
 
 let test_generator_rejects_outputs_at_address_asset_integer_name_field _ =
   let program = parse outputs_at_address_asset_bad_name_contract in
@@ -19570,13 +19570,13 @@ let test_generated_bounded_outputs_at_script_hash_datum_field _ =
   assert_contains spec
     "def cabolDataTxOutInlineDatumFieldEquals";
   assert_contains lean
-    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData2 && cabolDataTxOutInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2";
+    "hasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2";
   assert_contains lean
-    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData1 && cabolDataTxOutInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData1";
+    "hasScriptAddress cabolScriptHash_pool_script outputData1 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData1";
   assert_contains lean
-    "if cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData2 && cabolDataTxOutInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2 then True else False";
+    "(true = hasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2)";
   assert_not_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount";
   assert_not_contains lean
@@ -19643,15 +19643,15 @@ let test_generated_bounded_outputs_at_script_hash_datum_from_replacing _ =
   assert_contains spec
     "def cabolDataTxOutInlineDatumEquals";
   assert_contains lean
-    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData2 && cabolDataTxOutInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
+    "hasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
   assert_contains lean
     "outputData2";
   assert_contains lean
-    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData1 && cabolDataTxOutInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
+    "hasScriptAddress cabolScriptHash_pool_script outputData1 && cabolOutputInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
   assert_contains lean
-    "if cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData2 && cabolDataTxOutInlineDatumEquals";
+    "(true = hasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumEquals";
   assert_not_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashDatumEqualsCount";
   assert_not_contains spec
@@ -20046,13 +20046,13 @@ let test_generated_bounded_script_hash_native_asset_total _ =
   assert_contains spec
     "def cabolDataTxOutScriptHashMatches";
   assert_contains lean
-    "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
+    "(match ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains lean
-    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script inputResolvedOutput";
+    "hasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
   assert_contains lean
-    "cabolDataTxOutScriptHashMatches cabolScriptHash_pool_script outputData1";
+    "hasScriptAddress cabolScriptHash_pool_script outputData1";
   assert_contains lean
     "(Data.B policyKey2, Data.Map tokenMap2)";
   assert_contains lean
@@ -20060,9 +20060,9 @@ let test_generated_bounded_script_hash_native_asset_total _ =
   assert_contains lean
     "if (cabolTokenName_expected_asset_name_of_pool_redeemer ctx) == tokenKey2 then tokenAmount2 else";
   assert_contains lean
-    "cabolIntegerEquals ((match CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
+    "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains lean
-    "cabolIntegerEquals ((match CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs";
+    "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_not_contains lean
     "cabolInputsAtScriptHashAssetTotalQuantity cabolScriptHash_pool_script";
   assert_not_contains lean

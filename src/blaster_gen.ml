@@ -9788,6 +9788,21 @@ let lean_bounded_data_txout_address_asset_quantity_expr
        ~token_expr
        ~value_expr:value_name)
 
+let lean_bounded_txout_address_asset_quantity_expr
+    ~policy_limit ~token_limit ~address_expr ~policy_expr ~token_expr
+    output_expr =
+  let value_expr = Printf.sprintf "%s.txOutValue" output_expr in
+  Printf.sprintf
+    "(if cabolOutputAddressMatches (%s) %s then %s else 0)"
+    address_expr
+    output_expr
+    (lean_bounded_data_value_asset_quantity_expr
+       ~policy_limit
+       ~token_limit
+       ~policy_expr
+       ~token_expr
+       ~value_expr)
+
 let lean_bounded_data_txout_script_hash_asset_quantity_expr
     ~policy_limit ~token_limit ~script_hash_expr ~policy_expr ~token_expr
     output_expr =
@@ -9805,6 +9820,21 @@ let lean_bounded_data_txout_script_hash_asset_quantity_expr
        ~token_expr
        ~value_expr:value_name)
 
+let lean_bounded_txout_script_hash_asset_quantity_expr
+    ~policy_limit ~token_limit ~script_hash_expr ~policy_expr ~token_expr
+    output_expr =
+  let value_expr = Printf.sprintf "%s.txOutValue" output_expr in
+  Printf.sprintf
+    "(if hasScriptAddress %s %s then %s else 0)"
+    script_hash_expr
+    output_expr
+    (lean_bounded_data_value_asset_quantity_expr
+       ~policy_limit
+       ~token_limit
+       ~policy_expr
+       ~token_expr
+       ~value_expr)
+
 let lean_bounded_data_txin_script_hash_asset_quantity_expr
     ~policy_limit ~token_limit ~script_hash_expr ~policy_expr ~token_expr
     input_expr =
@@ -9821,11 +9851,28 @@ let lean_bounded_data_txin_script_hash_asset_quantity_expr
        ~token_expr
        resolved_name)
 
+let lean_bounded_txin_script_hash_asset_quantity_expr
+    ~policy_limit ~token_limit ~script_hash_expr ~policy_expr ~token_expr
+    input_expr =
+  let value_expr =
+    Printf.sprintf "%s.txInInfoResolved.txOutValue" input_expr
+  in
+  Printf.sprintf
+    "(if hasScriptAddress %s %s.txInInfoResolved then %s else 0)"
+    script_hash_expr
+    input_expr
+    (lean_bounded_data_value_asset_quantity_expr
+       ~policy_limit
+       ~token_limit
+       ~policy_expr
+       ~token_expr
+       ~value_expr)
+
 let lean_bool_prop bool_expr =
-  Printf.sprintf "(if %s then True else False)" bool_expr
+  Printf.sprintf "(true = %s)" bool_expr
 
 let lean_not_bool_prop bool_expr =
-  Printf.sprintf "(if %s then False else True)" bool_expr
+  Printf.sprintf "(false = %s)" bool_expr
 
 let lean_prop_and left right =
   match left, right with
@@ -9895,15 +9942,28 @@ let lean_bounded_data_at_least_count_prop ~head_prefix ~tail_prefix
         if remaining = 1 then "_"
         else Printf.sprintf "%s%d" tail_prefix remaining
       in
+      let bool_expr = predicate head in
       let tail_expr = if remaining = 1 then "[]" else tail in
+      let body =
+        if minimum = remaining then
+          lean_prop_and
+            (lean_bool_prop bool_expr)
+            (at_least (remaining - 1) (minimum - 1) tail_expr)
+        else
+          lean_prop_or
+            (lean_prop_and
+               (lean_bool_prop bool_expr)
+               (at_least (remaining - 1) (minimum - 1) tail_expr))
+            (lean_prop_and
+               (lean_not_bool_prop bool_expr)
+               (at_least (remaining - 1) minimum tail_expr))
+      in
       Printf.sprintf
-        "(match %s with | [] => False | %s :: %s => if %s then %s else %s)"
+        "(match %s with | [] => False | %s :: %s => %s)"
         list_expr
         head
         tail
-        (predicate head)
-        (at_least (remaining - 1) (minimum - 1) tail_expr)
-        (at_least (remaining - 1) minimum tail_expr)
+        body
   in
   at_least limit minimum list_expr
 
@@ -10068,13 +10128,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"inputData"
              ~tail_prefix:"inputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoInputs"
              ~limit
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxInResolvedScriptHashMatches %s %s && cabolDataTxInResolvedInlineDatumFieldEquals %d (%s) %s"
+                 "hasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumFieldEquals %d (%s) %s.txInInfoResolved"
                  script_hash_expr head idx expected_expr head)
        | None ->
            lean_count_expectation
@@ -10091,13 +10150,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"referenceInputData"
              ~tail_prefix:"referenceInputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoReferenceInputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoReferenceInputs"
              ~limit
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxInResolvedScriptHashMatches %s %s && cabolDataTxInResolvedInlineDatumFieldEquals %d (%s) %s"
+                 "hasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumFieldEquals %d (%s) %s.txInInfoResolved"
                  script_hash_expr head idx expected_expr head)
        | None ->
            lean_count_expectation
@@ -10227,17 +10285,16 @@ let predicate_expr ~program = function
                (lean_bounded_data_sum_expr
                   ~head_prefix:"inputData"
                   ~tail_prefix:"inputDataRest"
-                  ~list_expr:
-                    "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs"
-                  input_limit
-                  ~amount:
-                    (lean_bounded_data_txin_script_hash_asset_quantity_expr
+                 ~list_expr:"ctx.scriptContextTxInfo.txInfoInputs"
+                 input_limit
+                 ~amount:
+                   (lean_bounded_txin_script_hash_asset_quantity_expr
                        ~policy_limit
                        ~token_limit
                        ~script_hash_expr
                        ~policy_expr
                        ~token_expr))
-               (lean_integer_operand expected)
+             (lean_integer_operand expected)
          | _ ->
              lean_integer_equals
                (Printf.sprintf
@@ -10319,17 +10376,16 @@ let predicate_expr ~program = function
                (lean_bounded_data_sum_expr
                   ~head_prefix:"outputData"
                   ~tail_prefix:"outputDataRest"
-                  ~list_expr:
-                    "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
-                  output_limit
-                  ~amount:
-                    (lean_bounded_data_txout_script_hash_asset_quantity_expr
+                 ~list_expr:"ctx.scriptContextTxInfo.txInfoOutputs"
+                 output_limit
+                 ~amount:
+                   (lean_bounded_txout_script_hash_asset_quantity_expr
                        ~policy_limit
                        ~token_limit
                        ~script_hash_expr
                        ~policy_expr
                        ~token_expr))
-               (lean_integer_operand expected)
+             (lean_integer_operand expected)
          | _ ->
              lean_integer_equals
                (Printf.sprintf
@@ -10392,13 +10448,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"outputData"
              ~tail_prefix:"outputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoOutputs"
              ~limit
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxOutScriptHashMatches %s %s && cabolDataTxOutInlineDatumFieldEquals %d (%s) %s"
+                 "hasScriptAddress %s %s && cabolOutputInlineDatumFieldEquals %d (%s) %s"
                  script_hash_expr head idx expected_expr head)
        | None ->
            lean_count_expectation
@@ -10434,13 +10489,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"inputData"
              ~tail_prefix:"inputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoInputs"
              ~limit
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxInResolvedScriptHashMatches %s %s && cabolDataTxInResolvedInlineDatumEquals (%s) %s"
+                 "hasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumEquals (%s) %s.txInInfoResolved"
                  script_hash_expr head expected_expr head)
        | None ->
            lean_count_expectation
@@ -10457,13 +10511,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"referenceInputData"
              ~tail_prefix:"referenceInputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoReferenceInputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoReferenceInputs"
              ~limit
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxInResolvedScriptHashMatches %s %s && cabolDataTxInResolvedInlineDatumEquals (%s) %s"
+                 "hasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumEquals (%s) %s.txInInfoResolved"
                  script_hash_expr head expected_expr head)
        | None ->
            lean_count_expectation
@@ -10480,13 +10533,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"outputData"
              ~tail_prefix:"outputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoOutputs"
              ~limit
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxOutScriptHashMatches %s %s && cabolDataTxOutInlineDatumEquals (%s) %s"
+                 "hasScriptAddress %s %s && cabolOutputInlineDatumEquals (%s) %s"
                  script_hash_expr head expected_expr head)
        | None ->
            lean_count_expectation
@@ -10527,13 +10579,12 @@ let predicate_expr ~program = function
            lean_bounded_data_count_expectation
              ~head_prefix:"outputData"
              ~tail_prefix:"outputDataRest"
-             ~list_expr:
-               "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+             ~list_expr:"ctx.scriptContextTxInfo.txInfoOutputs"
              ~limit
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "cabolDataTxOutAddressMatches (%s) %s && cabolDataTxOutLovelace %s >= (%s)"
+                 "cabolOutputAddressMatches (%s) %s && lovelaceOf %s.txOutValue >= (%s)"
                  address_expr head head minimum_expr)
        | None ->
            lean_count_expectation
@@ -10634,11 +10685,10 @@ let predicate_expr ~program = function
              (lean_bounded_data_sum_expr
                 ~head_prefix:"outputData"
                 ~tail_prefix:"outputDataRest"
-                ~list_expr:
-                  "CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs"
+                ~list_expr:"ctx.scriptContextTxInfo.txInfoOutputs"
                 output_limit
                 ~amount:
-                  (lean_bounded_data_txout_address_asset_quantity_expr
+                  (lean_bounded_txout_address_asset_quantity_expr
                      ~policy_limit
                      ~token_limit
                      ~address_expr

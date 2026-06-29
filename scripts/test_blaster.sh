@@ -1169,7 +1169,7 @@ done
 for expected in \
   'theorem one_pool_output_implies_accepts' \
   'OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1 THEN SCRIPT ACCEPTS' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashCountBounded 1 cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = hasScriptAddress cabolScriptHash_pool_script outputData1)) ->' \
   'cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation (isSuccessful (applied_blaster_output_count_accepts_theorem_test.prop ctx)) ctx := by' \
   'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_obligation' \
   'unfold cabolBlasterDiagnostic_one_pool_output_implies_accepts_hypotheses' \
@@ -7661,7 +7661,7 @@ done
 
 for expected in \
   'theorem one_payment_can_witness_sale' \
-  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCountBounded 1 (cabolData_seller_address_of_sale_datum ctx) (cabolInteger_price_lovelace_of_sale_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = cabolOutputAddressMatches (cabolData_seller_address_of_sale_datum ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_price_lovelace_of_sale_datum ctx))) ->' \
   'isSuccessful (applied_ctf_01_sell_nft_shared_payment_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_sell_nft_theorems"; then
@@ -7822,10 +7822,10 @@ done
 
 for expected in \
   'theorem forged_multisig_input_can_unlock_treasury' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 0 (cabolData_release_value_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 1 (cabolData_beneficiary_address_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_owners_of_treasury_datum ctx) ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_beneficiary_address_of_treasury_redeemer ctx) (cabolInteger_release_value_of_treasury_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = hasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_release_value_of_treasury_redeemer ctx) inputData1.txInInfoResolved))' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = hasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 1 (cabolData_beneficiary_address_of_treasury_redeemer ctx) inputData1.txInInfoResolved))' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = hasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_owners_of_treasury_datum ctx) inputData1.txInInfoResolved))' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = cabolOutputAddressMatches (cabolData_beneficiary_address_of_treasury_redeemer ctx) outputData1 && lovelaceOf outputData1.txOutValue >= (cabolInteger_release_value_of_treasury_redeemer ctx)))' \
   'isSuccessful (applied_ctf_03_multisig_treasury_forged_multisig_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_treasury_theorems"; then
@@ -7893,10 +7893,11 @@ done
 
 for expected in \
   'theorem unbounded_message_can_continue_tipjar' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_tipjar_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 0 (cabolData_owner_pkh_of_tip_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 1 (cabolData_updated_messages_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_required_lovelace_of_tip_redeemer ctx) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = hasScriptAddress cabolScriptHash_tipjar_script outputData1))' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = hasScriptAddress cabolScriptHash_tipjar_script inputData1.txInInfoResolved))' \
+  'cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoInputs with | [] => 0 | inputData1 :: _ => (if hasScriptAddress cabolScriptHash_tipjar_script inputData1.txInInfoResolved then lovelaceOf inputData1.txInInfoResolved.txOutValue else 0) + 0)) (cabolInteger_function_subtract_integer_required_lovelace_of_tip_redeemer__5000000_ ctx)' \
+  'cabolOutputInlineDatumEquals (Data.Constr 0 [' \
+  'cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs with | [] => 0 | outputData1 :: _ => (if hasScriptAddress cabolScriptHash_tipjar_script outputData1 then lovelaceOf outputData1.txOutValue else 0) + 0)) (cabolInteger_required_lovelace_of_tip_redeemer ctx)' \
   'isSuccessful (applied_ctf_04_tipjar_unbounded_message_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_tipjar_theorems"; then
@@ -7908,8 +7909,8 @@ done
 
 for expected in \
   'def cabolScriptHash_tipjar_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
-  'def cabolData_owner_pkh_of_tip_datum' \
-  'def cabolData_updated_messages_of_tip_redeemer' \
+  'def cabolDatumBytesPathField' \
+  'def cabolData_updated_messages' \
   'def cabolInteger_required_lovelace_of_tip_redeemer' \
   'def cabolOutputsAtScriptHashCount' \
   'def cabolOutputsAtScriptHashDatumFieldEqualsCount' \
@@ -7964,7 +7965,9 @@ done
 
 for expected in \
   'theorem one_sale_output_can_witness_offer' \
-  'cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_owner_address_of_offer_datum ctx) (cabolBytes_sold_policy_id_of_sold_asset_of_offer_redeemer ctx) (cabolTokenName_sold_asset_name_of_sold_asset_of_offer_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs with | [] => 0 | outputData1 :: _ => ((if cabolOutputAddressMatches (cabolData_owner_address_of_offer_datum ctx) outputData1 then' \
+  '(cabolBytes_sold_policy_id_of_sold_asset_of_offer_redeemer ctx) == policyKey1' \
+  '(cabolTokenName_sold_asset_name_of_sold_asset_of_offer_redeemer ctx) == tokenKey1' \
   'isSuccessful (applied_ctf_05_purchase_offer_shared_sale_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_purchase_offer_theorems"; then
@@ -8030,11 +8033,14 @@ done
 
 for expected in \
   'theorem token_bloat_can_continue_tipjar' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_tipjar_script ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 0 (cabolData_owner_pkh_of_tip_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_tipjar_script 1 (cabolData_updated_messages_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script ("") ("") ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_required_lovelace_of_tip_redeemer ctx) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_tipjar_script (cabolBytes_junk_policy_id_of_tip_redeemer ctx) (cabolTokenName_junk_asset_name_of_tip_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (cabolInteger_junk_quantity_of_tip_redeemer ctx) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = hasScriptAddress cabolScriptHash_tipjar_script inputData1.txInInfoResolved))' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData1 :: _ => (true = hasScriptAddress cabolScriptHash_tipjar_script outputData1))' \
+  'cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoInputs with | [] => 0 | inputData1 :: _ => (if hasScriptAddress cabolScriptHash_tipjar_script inputData1.txInInfoResolved then lovelaceOf inputData1.txInInfoResolved.txOutValue else 0) + 0)) (cabolInteger_function_subtract_integer_required_lovelace_of_tip_redeemer__5000000_ ctx)' \
+  'cabolOutputInlineDatumEquals (Data.Constr 0 [' \
+  'cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs with | [] => 0 | outputData1 :: _ => (if hasScriptAddress cabolScriptHash_tipjar_script outputData1 then lovelaceOf outputData1.txOutValue else 0) + 0)) (cabolInteger_required_lovelace_of_tip_redeemer ctx)' \
+  '(cabolBytes_junk_policy_id_of_tip_redeemer ctx) == policyKey2' \
+  '(cabolTokenName_junk_asset_name_of_tip_redeemer ctx) == tokenKey1' \
+  '(cabolInteger_junk_quantity_of_tip_redeemer ctx)' \
   'isSuccessful (applied_ctf_06_tipjar_v2_token_bloat_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_tipjar_v2_theorems"; then
@@ -8050,8 +8056,8 @@ for expected in \
   'def cabolTokenName_junk_asset_name_of_tip_redeemer' \
   'def cabolInteger_junk_quantity_of_tip_redeemer' \
   'def cabolInteger_required_lovelace_of_tip_redeemer' \
-  'def cabolData_owner_pkh_of_tip_datum' \
-  'def cabolData_updated_messages_of_tip_redeemer' \
+  'def cabolDatumBytesPathField' \
+  'def cabolData_updated_messages' \
   'def cabolOutputsAtScriptHashAssetTotalQuantity'
 do
   if ! grep -qF -- "$expected" "$ctf_tipjar_v2_spec"; then
@@ -8103,10 +8109,12 @@ done
 
 for expected in \
   'theorem validation_token_can_escape_multisig' \
-  'cabolTxSignedBy (cabolPubKeyHash_attacker_pkh_of_multisig_redeemer ctx) ctx ->' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashCount cabolScriptHash_treasury_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_multisig_script ctx.scriptContextTxInfo.txInfoOutputs) (0) ->' \
-  'cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_multisig_redeemer ctx) (cabolBytes_validation_policy_id_of_multisig_redeemer ctx) (cabolTokenName_validation_token_name_of_multisig_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolTxSignedByBounded 1 (cabolPubKeyHash_attacker_pkh_of_multisig_redeemer ctx) ctx' \
+  'true = hasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved' \
+  'true = hasScriptAddress cabolScriptHash_treasury_script inputData2.txInInfoResolved' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | outputData1 :: _ => (false = hasScriptAddress cabolScriptHash_multisig_script outputData1))' \
+  '(cabolBytes_validation_policy_id_of_multisig_redeemer ctx) == policyKey1' \
+  '(cabolTokenName_validation_token_name_of_multisig_redeemer ctx) == tokenKey1' \
   'isSuccessful (applied_ctf_07_multisig_treasury_v2_token_escape_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_multisig_v2_theorems"; then
@@ -8178,12 +8186,12 @@ done
 
 for expected in \
   'theorem non_first_lend_input_can_skip_borrower_payment' \
-  'CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs' \
-  'if cabolDataTxInResolvedScriptHashMatches cabolScriptHash_lending_script inputData2 then True else False' \
-  'CardanoLedgerApi.V2.Contexts.txInfoOutputsToListData ctx.scriptContextTxInfo.txInfoOutputs' \
-  'if cabolDataTxOutScriptHashMatches cabolScriptHash_lending_script outputData2 then True else False' \
-  'cabolDataTxOutAddressMatches (cabolData_first_borrower_address_of_lending_redeemer ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx)' \
-  'if cabolDataTxOutAddressMatches (cabolData_skipped_borrower_address_of_lending_redeemer ctx) outputData2 && cabolDataTxOutLovelace outputData2 >= (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx) then False else True' \
+  'ctx.scriptContextTxInfo.txInfoInputs' \
+  '(true = hasScriptAddress cabolScriptHash_lending_script inputData2.txInInfoResolved)' \
+  'ctx.scriptContextTxInfo.txInfoOutputs' \
+  '(true = hasScriptAddress cabolScriptHash_lending_script outputData2)' \
+  'cabolOutputAddressMatches (cabolData_first_borrower_address_of_lending_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_first_borrowed_amount_of_lending_redeemer ctx)' \
+  '(false = cabolOutputAddressMatches (cabolData_skipped_borrower_address_of_lending_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_skipped_borrowed_amount_of_lending_redeemer ctx))' \
   'isSuccessful (applied_ctf_08_lending_missing_borrower_payment_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_lending_theorems"; then
@@ -8280,11 +8288,11 @@ done
 
 for expected in \
   'theorem validation_token_mint_can_be_stolen' \
-  'cabolCurrentPolicyIdIs (cabolBytes_validation_policy_id_of_token_redeemer ctx) ctx ->' \
-  'cabolIntegerEquals (cabolMintCurrentPolicyAssetTotalQuantity (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_multisig_script 3 (cabolData_updated_signed_users_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_multisig_script (cabolBytes_validation_policy_id_of_token_redeemer ctx) (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtAddressAssetTotalQuantity (cabolData_attacker_address_of_token_redeemer ctx) (cabolBytes_validation_policy_id_of_token_redeemer ctx) (cabolTokenName_validation_token_name_of_token_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  'cabolIntegerEquals ((match ownCurrencySymbol ctx with | some cs =>' \
+  '(cabolTokenName_validation_token_name_of_token_redeemer ctx) == tokenKey1' \
+  '(true = hasScriptAddress cabolScriptHash_multisig_script outputData2 && cabolOutputInlineDatumFieldEquals 3 (cabolData_updated_signed_users_of_token_redeemer ctx) outputData2)' \
+  'if hasScriptAddress cabolScriptHash_multisig_script outputData2 then' \
+  'if cabolOutputAddressMatches (cabolData_attacker_address_of_token_redeemer ctx) outputData2 then' \
   'isSuccessful (applied_ctf_09_multisig_treasury_v3_double_satisfaction_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_multisig_v3_theorems"; then
@@ -8295,7 +8303,7 @@ do
 done
 
 for expected in \
-  'def cabolBytes_validation_policy_id_of_token_redeemer' \
+  'match ownCurrencySymbol ctx with' \
   'def cabolTokenName_validation_token_name_of_token_redeemer' \
   'def cabolScriptHash_multisig_script : ScriptHash := { data := String.mk [Char.ofUInt8' \
   'def cabolData_attacker_address_of_token_redeemer' \
@@ -8355,10 +8363,11 @@ done
 
 for expected in \
   'theorem overthrow_can_create_extra_king_continuation' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_king_script ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount cabolScriptHash_king_script 0 (cabolData_attacker_address_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (2) ->' \
-  'cabolIntegerEquals (cabolOutputsAtScriptHashAssetTotalQuantity cabolScriptHash_king_script (cabolBytes_unique_policy_id_of_king_redeemer ctx) (cabolTokenName_unique_token_name_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
-  'cabolIntegerEquals (cabolOutputsAtAddressLovelaceAtLeastCount (cabolData_previous_king_address_of_king_redeemer ctx) (cabolInteger_previous_bid_of_king_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => False | outputData2 :: outputDataRest2 => (true = hasScriptAddress cabolScriptHash_king_script outputData2)' \
+  '(true = hasScriptAddress cabolScriptHash_king_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_attacker_address_of_king_redeemer ctx) outputData2)' \
+  '(cabolBytes_unique_policy_id_of_king_redeemer ctx) == policyKey1' \
+  '(cabolTokenName_unique_token_name_of_king_redeemer ctx) == tokenKey1' \
+  '(true = cabolOutputAddressMatches (cabolData_previous_king_address_of_king_redeemer ctx) outputData2 && lovelaceOf outputData2.txOutValue >= (cabolInteger_previous_bid_of_king_redeemer ctx))' \
   'isSuccessful (applied_ctf_10_king_of_cardano_extra_continuation_defect.prop ctx) := by'
 do
   if ! grep -qF -- "$expected" "$ctf_king_theorems"; then
@@ -8905,7 +8914,7 @@ done
 for expected in \
   'theorem bank_input_can_mint_extra_account_token' \
   'cabolIntegerEquals (cabolReferenceInputUtxoCount cabolUtxoRef_config_utxo ctx) (1) ->' \
-  'cabolIntegerEquals (cabolInputsAtScriptHashCountBounded 1 cabolScriptHash_bank_script ctx.scriptContextTxInfo.txInfoInputs) (1) ->' \
+  '(match ctx.scriptContextTxInfo.txInfoInputs with | [] => False | inputData1 :: _ => (true = hasScriptAddress cabolScriptHash_bank_script inputData1.txInInfoResolved)) ->' \
   'cabolIntegerEquals (cabolMintCurrentPolicyAssetTotalQuantity ("A") ctx) (2) ->' \
   'isSuccessful (applied_bank_06_free_mint_extra_account_token_defect.prop ctx) := by'
 do
@@ -10196,6 +10205,7 @@ for expected in \
   'def cabolTokenName_expected_asset (ctx : ScriptContext) : TokenName :=' \
   '"POOL"' \
   'def cabolMintAssetTotalQuantity (cs : CurrencySymbol) (name : TokenName) (ctx : ScriptContext) : Integer :=' \
+  'def cabolMintPolicyAssetCount' \
   'cabolAssetQuantityInValue cs name ctx.scriptContextTxInfo.txInfoMint'
 do
   if ! grep -qF -- "$expected" "$mint_selected_policy_asset_predicate_spec"; then
@@ -10209,6 +10219,9 @@ for expected in \
   'theorem selected_mint_asset_total_predicate_implies_accepts' \
   'MINT CONTAINING ASSET EXPECTED-POLICY EXPECTED-ASSET TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS' \
   'cabolIntegerEquals (cabolMintAssetTotalQuantity (cabolBytes_expected_policy ctx) (cabolTokenName_expected_asset ctx) ctx) (1) ->' \
+  'theorem selected_mint_asset_count_predicate_implies_accepts' \
+  'MINT CONTAINS EXPECTED-POLICY ASSET-COUNT AT LEAST 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerAtLeast (cabolMintPolicyAssetCount (cabolBytes_expected_policy ctx) ctx) (1) ->' \
   'isSuccessful (applied_blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$mint_selected_policy_asset_predicate_theorems"; then
@@ -10221,7 +10234,7 @@ done
 for expected in \
   '"contract": "BLASTER-MINT-SELECTED-POLICY-ASSET-TOTAL-PREDICATE-ACCEPTS-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_mint_selected_policy_asset_total_predicate_accepts_theorem_test.single-cbor.hex"' \
-  '"theorems": ["SELECTED-MINT-ASSET-TOTAL-PREDICATE-IMPLIES-ACCEPTS"]'
+  '"theorems": ["SELECTED-MINT-ASSET-TOTAL-PREDICATE-IMPLIES-ACCEPTS", "SELECTED-MINT-ASSET-COUNT-PREDICATE-IMPLIES-ACCEPTS"]'
 do
   if ! grep -qF -- "$expected" "$mint_selected_policy_asset_predicate_manifest"; then
     echo -e "${RED}missing mint selected-policy-asset predicate manifest field:${NC} $expected" >&2
@@ -10278,6 +10291,9 @@ for expected in \
   'theorem current_policy_asset_count_predicate_implies_accepts' \
   'MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT 1 THEN SCRIPT ACCEPTS' \
   'cabolIntegerEquals (cabolMintCurrentPolicyAssetCount ctx) (1) ->' \
+  'theorem current_policy_asset_count_lower_bound_predicate_implies_accepts' \
+  'MINT CONTAINS CURRENT-POLICY-ID ASSET-COUNT AT LEAST 1 THEN SCRIPT ACCEPTS' \
+  'cabolIntegerAtLeast (cabolMintCurrentPolicyAssetCount ctx) (1) ->' \
   'theorem current_policy_total_quantity_predicate_implies_accepts' \
   'MINT CONTAINS CURRENT-POLICY-ID TOTAL-QUANTITY 1 THEN SCRIPT ACCEPTS' \
   'cabolIntegerEquals (cabolMintCurrentPolicyTotalQuantity ctx) (1) ->' \
@@ -10296,7 +10312,7 @@ done
 for expected in \
   '"contract": "BLASTER-MINT-CURRENT-POLICY-PREDICATE-ACCEPTS-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_mint_current_policy_predicate_accepts_theorem_test.single-cbor.hex"' \
-  '"theorems": ["CURRENT-POLICY-ASSET-COUNT-PREDICATE-IMPLIES-ACCEPTS", "CURRENT-POLICY-TOTAL-QUANTITY-PREDICATE-IMPLIES-ACCEPTS", "CURRENT-POLICY-ASSET-TOTAL-PREDICATE-IMPLIES-ACCEPTS"]'
+  '"theorems": ["CURRENT-POLICY-ASSET-COUNT-PREDICATE-IMPLIES-ACCEPTS", "CURRENT-POLICY-ASSET-COUNT-LOWER-BOUND-PREDICATE-IMPLIES-ACCEPTS", "CURRENT-POLICY-TOTAL-QUANTITY-PREDICATE-IMPLIES-ACCEPTS", "CURRENT-POLICY-ASSET-TOTAL-PREDICATE-IMPLIES-ACCEPTS"]'
 do
   if ! grep -qF -- "$expected" "$mint_current_policy_predicate_manifest"; then
     echo -e "${RED}missing mint current-policy predicate manifest field:${NC} $expected" >&2
@@ -11287,6 +11303,7 @@ done
 
 for expected in \
   'def cabolUtxoRef_expected_utxo : TxOutRef := { txOutRefId := { data := String.mk [' \
+  'def cabolUtxoRef_function_constr_data_0__function_list_data_function_b_data_expected_tx_id___function_i_data_1___' \
   'def cabolCurrentSpendingUtxoIs' \
   '| .SpendingScript ref _ => ref = expected'
 do
@@ -11300,6 +11317,9 @@ done
 for expected in \
   'theorem spending_utxo_implies_accepts' \
   'cabolCurrentSpendingUtxoIs cabolUtxoRef_expected_utxo ctx' \
+  'theorem spending_function_utxo_implies_accepts' \
+  'CURRENT-SPENDING-UTXO IS FUNCTION CONSTR-DATA(0, FUNCTION LIST-DATA(FUNCTION B-DATA(EXPECTED-TX-ID), FUNCTION I-DATA(1))) THEN SCRIPT ACCEPTS' \
+  'cabolCurrentSpendingUtxoIs (cabolUtxoRef_function_constr_data_0__function_list_data_function_b_data_expected_tx_id___function_i_data_1___ ctx) ctx' \
   'isSuccessful (applied_blaster_spending_utxo_accepts_theorem_test.prop ctx)'
 do
   if ! grep -qF -- "$expected" "$spending_utxo_accepts_theorems"; then
@@ -11312,7 +11332,7 @@ done
 for expected in \
   '"contract": "BLASTER-SPENDING-UTXO-ACCEPTS-THEOREM-TEST"' \
   '"singleCborHex": "artifacts/blaster_spending_utxo_accepts_theorem_test.single-cbor.hex"' \
-  '"theorems": ["SPENDING-UTXO-IMPLIES-ACCEPTS"]'
+  '"theorems": ["SPENDING-UTXO-IMPLIES-ACCEPTS", "SPENDING-FUNCTION-UTXO-IMPLIES-ACCEPTS"]'
 do
   if ! grep -qF -- "$expected" "$spending_utxo_accepts_manifest"; then
     echo -e "${RED}missing spending-utxo accepts manifest text:${NC} $expected" >&2
