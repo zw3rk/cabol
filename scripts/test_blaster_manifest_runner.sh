@@ -93,6 +93,11 @@ dry_match_fastpath_output=$(BLASTER_LAKE_MATCH_FASTPATH=1 \
 assert_contains "$dry_match_fastpath_output" "DRY-RUN update: lake update"
 assert_contains "$dry_match_fastpath_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
 
+dry_proof_fastpath_output=$(BLASTER_LAKE_PROOF_FASTPATH=1 \
+  "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$dry_proof_fastpath_output" "DRY-RUN update: lake update"
+assert_contains "$dry_proof_fastpath_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
+
 fakebin="$tmpdir/fakebin"
 mkdir -p "$fakebin"
 cat > "$fakebin/nix" <<'SH'
@@ -176,6 +181,14 @@ if BLASTER_LAKE_MATCH_FASTPATH=1 \
 fi
 match_fastpath_reuse_output=$(cat "$tmpdir/match-fastpath-reuse.out")
 assert_contains "$match_fastpath_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
+
+if BLASTER_LAKE_PROOF_FASTPATH=1 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/proof-fastpath-reuse.out" 2>&1; then
+  fail "runner allowed Blaster theorem fast-path patching against the shared workspace"
+fi
+proof_fastpath_reuse_output=$(cat "$tmpdir/proof-fastpath-reuse.out")
+assert_contains "$proof_fastpath_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
 
 if BLASTER_LAKE_REUSE=0 \
   BLASTER_LAKE_PREP_CEK=1 \
@@ -563,6 +576,96 @@ match_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
   "$RUNNER" "$match_fastpath_project" CabolBlaster.Diagnostics 2>&1)
 assert_contains "$match_fastpath_again_output" "BLASTER_LAKE_MATCH_FASTPATH already present:"
 assert_contains "$match_fastpath_again_output" "Blaster manifest Lake targets complete:"
+
+proof_fastpath_project="$tmpdir/proof-fastpath-project"
+mkdir -p \
+  "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting" \
+  "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize"
+cp "$project/manifest.json" "$proof_fastpath_project/manifest.json"
+cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean" <<'LEAN'
+import Lean
+open Lean Meta
+namespace Blaster.Optimize
+
+def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
+  let args ← reorderOperands f args
+  if let some e ← optimizePropNot? f args then return e
+  if let some e ← optimizePropBinary? f args then return e
+  let appExpr := mkAppN f args
+  if (← isResolvableType appExpr) then return (← resolveTypeAbbrev appExpr)
+  return appExpr
+
+end Blaster.Optimize
+LEAN
+cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean" <<'LEAN'
+partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr := do
+  match stack with
+  | .AppOptimizeImplicitArgs f args idx startIdx stopIdx pInfo :: xs =>
+       if idx ≥ stopIdx then
+         if isBlasterDiteConst f && args.size ≥ 2 then
+           -- applying choice reduction to avoid optimizing unreachable arguments in Blaster.dite'
+           let condOpt := .InitOptimizeExpr args[1]!
+           optimizeExprAux (condOpt :: .DiteChoiceWaitForCond f args pInfo startIdx :: xs)
+         else if let some mInfo ← isMatcher? f then
+            -- try match reduction rule first to avoid unnecessary optimization on discriminators
+            if let some r ← matchReduction? f args mInfo then
+              optimizeExprAux (.InitOptimizeExpr r :: xs)
+            else
+              optimizeExprAux (.MatchChoiceOptimizeDiscrs f args pInfo startIdx mInfo.getFirstDiscrPos mInfo :: xs)
+         else optimizeExprAux (.AppOptimizeExplicitArgs f args startIdx args.size pInfo none :: xs)
+       else optimizeExprAux (.AppOptimizeImplicitArgs f args (idx + 1) startIdx stopIdx pInfo :: xs)
+
+  | .AppOptimizeExplicitArgs f args idx stopIdx pInfo mInfo :: xs =>
+       if idx ≥ stopIdx then
+         if let some re ← normChoiceApplication? f args then
+           optimizeExprAux (.InitOptimizeExpr re :: xs)
+         else if let some argInfo := mInfo then
+           match (← optimizeMatch f args argInfo xs) with
+           | Sum.inr e' => return e'
+           | Sum.inl stack' => optimizeExprAux stack'
+         else optimizeExprAux (.InitOpaqueRecExpr f args :: xs)
+       else optimizeExprAux (.AppOptimizeExplicitArgs f args (idx + 1) stopIdx pInfo mInfo :: xs)
+
+  | .MatchChoiceOptimizeDiscrs f args pInfo startArgIdx idx mInfo :: xs =>
+        if idx ≥ mInfo.getFirstAltPos then
+          if let some r ← matchReduction? f args mInfo then
+            optimizeExprAux (.InitOptimizeExpr r :: xs)
+          else
+            optimizeExprAux (.AppOptimizeExplicitArgs f args startArgIdx args.size pInfo mInfo :: xs)
+        else optimizeExprAux (.InitOptimizeExpr args[idx]! :: stack)
+
+  | _ => throwEnvError "optimizeExprAux: unexpected optimize stack continuity {reprStr stack} !!!"
+LEAN
+
+proof_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PROOF_FASTPATH=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/proof-fastpath-lake.log" \
+  "$RUNNER" "$proof_fastpath_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$proof_fastpath_output" "enabled Blaster theorem optimizer fast path:"
+assert_contains "$proof_fastpath_output" "Blaster manifest Lake targets complete:"
+proof_fastpath_opt_app=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean")
+proof_fastpath_basic=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean")
+assert_contains "$proof_fastpath_opt_app" "def cabolReduceKnownCaseApp?"
+assert_contains "$proof_fastpath_opt_app" "def cabolOptimizeSuccessState?"
+assert_contains "$proof_fastpath_opt_app" "cabolDataCaseState"
+assert_contains "$proof_fastpath_opt_app" "cabolDataListCaseState"
+assert_contains "$proof_fastpath_opt_app" "cabolPairDataListCaseState"
+assert_contains "$proof_fastpath_opt_app" "cabolConstListCaseState"
+assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceKnownCaseApp? f args then return e"
+assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolOptimizeSuccessState? f args then return e"
+assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuccessState? f args then"
+assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceKnownCaseApp? f args then"
+assert_contains "$proof_fastpath_basic" "match cabolReduceKnownCaseApp? f args with"
+assert_contains "$proof_fastpath_basic" "else if let some r ← matchReduction? f args mInfo then"
+
+proof_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PROOF_FASTPATH=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/proof-fastpath-again-lake.log" \
+  "$RUNNER" "$proof_fastpath_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$proof_fastpath_again_output" "BLASTER_LAKE_PROOF_FASTPATH already present:"
+assert_contains "$proof_fastpath_again_output" "Blaster manifest Lake targets complete:"
 
 if "$RUNNER" --dry-run "$project" CabolBlaster.Unknown >"$tmpdir/unknown.out" 2>&1; then
   fail "runner accepted an undeclared target override"

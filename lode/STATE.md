@@ -433,6 +433,28 @@ remaining blocker is theorem-side proof search / optimization over
 unfolded match-shaped source hypotheses and the prepared match tree, not
 `#prep_uplc` preparation.
 
+2026-06-29 follow-up: the manifest runner now also has
+`BLASTER_LAKE_PROOF_FASTPATH=1` (generated workspaces only, implied by
+`BLASTER_LAKE_PREP_CEK=1`). This local Blaster optimizer patch reduces
+known `Data.casesOn`, `List.casesOn`, CEK `fromHaltState.match_1`, and
+the CABOL CEK-prep case wrappers before generic optimization, and pushes
+`isSuccessful`/`isHaltState` through known CEK `State.Error` /
+`State.Halt` and known Data/List case wrappers. It is intentionally
+conservative: unknown scrutinees and named/unknown patterns fall back to
+the existing Blaster optimizer. Focused runner coverage verifies dry-run
+behavior, shared-workspace refusal, patch insertion, and idempotence.
+This was implemented locally only; nothing has been pushed upstream. A
+focused Nix-backed CTF-06 rerun with `BLASTER_LAKE_PREP_CEK=1`,
+`BLASTER_LAKE_REUSE=0`, and `CabolBlaster.Prepared` first exhausted the
+300s Lake-command guard while rebuilding patched dependencies from a
+fresh disposable workspace at 297/302 modules; the immediate warmed
+rerun replayed the patched dependencies and built `CabolBlaster.Prepared`
+successfully in 11s. A warmed `CabolBlaster.Theorems` run replayed
+`Prepared`, built `CabolBlaster.Obligations` in 1.3s, and then timed out
+after 300s in `CabolBlaster.Theorems`, confirming the remaining blocker
+is still theorem-side proof optimization/search rather than CEK
+preparation or patch typechecking.
+
 The root cause is therefore not a single CABOL source fragment or UPLC
 lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the
 specialized CEK interpreter (`runSteps` / `step` / builtin evaluation)

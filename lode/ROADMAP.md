@@ -3141,15 +3141,23 @@ dependencies.
   `CabolBlaster.Prepared` to complete. It also enables the new
   `BLASTER_LAKE_MATCH_FASTPATH=1` Blaster patch, which selects
   known-constructor match alternatives directly and falls back to the
-  existing reducer when patterns are unknown. A traced CTF-06 scratch
-  run confirmed the generic matcher-WHNF path was removed
-  (`reduceMatch.try` stayed at zero). The disposable CTF-06 workspace
-  built `CabolBlaster.Prepared` with full 10,000 fuel; generated module
-  time ranged from 1.7s to 15s after dependency replay, depending on
-  which selective continuation-specialization variant was under test.
+  existing reducer when patterns are unknown. A follow-up local runner
+  patch, `BLASTER_LAKE_PROOF_FASTPATH=1`, is also implied by
+  `BLASTER_LAKE_PREP_CEK=1`; it reduces known Data/List/CEK case
+  wrappers and `isSuccessful`/`isHaltState` over known CEK states before
+  generic branch optimization. A traced CTF-06 scratch run confirmed the
+  generic matcher-WHNF path was removed (`reduceMatch.try` stayed at
+  zero). The disposable CTF-06 workspace built `CabolBlaster.Prepared`
+  with full 10,000 fuel; generated module time ranged from 1.7s to 15s
+  after dependency replay, depending on which selective
+  continuation-specialization variant was under test.
   `CabolBlaster.Theorems` and the diagnostic `CabolBlaster.Optimize`
   target still time out with the original generated proof shape, now in
-  broad theorem-formula traversal rather than the #138 prep hot path.
+  broad theorem-formula traversal rather than the #138 prep hot path. A
+  focused Nix-backed rerun after the proof fast path replayed
+  `Prepared`, built `Obligations`, and timed out after 300s in
+  `Theorems`, so the next work remains theorem-context reduction /
+  case-split support rather than more CEK-prep patching.
   Next work: add proof-context reduction / case-split support for
   match-shaped hypotheses, or generate smaller theorem obligations for
   CTF-06's datum/value equality path.

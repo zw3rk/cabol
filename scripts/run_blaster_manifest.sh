@@ -56,6 +56,12 @@ Environment:
                                   known constructor alternatives directly,
                                   avoiding generic matcher WHNF. Requires
                                   BLASTER_LAKE_REUSE=0.
+  BLASTER_LAKE_PROOF_FASTPATH=1   Patch Blaster's theorem optimizer to reduce
+                                  known Data/List/CEK case wrappers and
+                                  isSuccessful over known states before
+                                  generic branch optimization. Requires
+                                  BLASTER_LAKE_REUSE=0. Also enabled by
+                                  BLASTER_LAKE_PREP_CEK.
   BLASTER_LAKE_OPT_TRACE=1       Patch Blaster's optimizer in this generated
                                   project to emit progress counters while
                                   #prep_uplc is running. Requires
@@ -817,6 +823,458 @@ PY
   echo -e "${YELLOW}enabled Blaster match-reduction constructor fast path:${NC} $match" >&2
 }
 
+patch_proof_fastpath() {
+  local workspace=$1
+  local opt_app="$workspace/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean"
+  local basic="$workspace/.lake/packages/Blaster/Blaster/Optimize/Basic.lean"
+
+  if ! truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" && ! truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+
+  for path in "$opt_app" "$basic"; do
+    if [ ! -f "$path" ]; then
+      echo -e "${RED}cannot enable BLASTER_LAKE_PROOF_FASTPATH; Blaster optimizer source not found:${NC} $path" >&2
+      return 1
+    fi
+  done
+
+  if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
+     grep -qF "cabolOptimizeSuccessState? f args" "$basic"; then
+    echo -e "${YELLOW}BLASTER_LAKE_PROOF_FASTPATH already present:${NC} $opt_app" >&2
+    return 0
+  fi
+  if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" || \
+     grep -qF "cabolOptimizeSuccessState? f args" "$basic"; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PROOF_FASTPATH; partial prior patch is already present:${NC} $workspace/.lake/packages/Blaster/Blaster/Optimize" >&2
+    echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
+    return 1
+  fi
+
+  "$PYTHON3" - "$opt_app" "$basic" <<'PY'
+from pathlib import Path
+import sys
+
+opt_app_path, basic_path = map(Path, sys.argv[1:])
+
+def replace_once(text: str, old: str, new: str, path: Path, label: str) -> str:
+    if old not in text:
+        raise SystemExit(f"unable to patch {path}: expected {label} snippet not found")
+    return text.replace(old, new, 1)
+
+opt_app = opt_app_path.read_text(encoding="utf-8")
+basic = basic_path.read_text(encoding="utf-8")
+
+helper = r"""private def cabolName (parts : List String) : Name :=
+  parts.foldl Name.mkStr Name.anonymous
+
+private def cabolExprHead? (e : Expr) : Option Name :=
+  match e.getAppFn with
+  | Expr.const n _ => some n
+  | _ => none
+
+private def cabolHasHead (e : Expr) (n : Name) : Bool :=
+  cabolExprHead? e == some n
+
+private def cabolIsSuccessfulName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Utils", "isSuccessful"]
+
+private def cabolIsHaltStateName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Utils", "isHaltState"]
+
+private def cabolStateErrorName : Name :=
+  cabolName ["PlutusCore", "UPLC", "CekMachine", "State", "Error"]
+
+private def cabolStateEvalName : Name :=
+  cabolName ["PlutusCore", "UPLC", "CekMachine", "State", "Eval"]
+
+private def cabolStateReturnName : Name :=
+  cabolName ["PlutusCore", "UPLC", "CekMachine", "State", "Return"]
+
+private def cabolStateHaltName : Name :=
+  cabolName ["PlutusCore", "UPLC", "CekMachine", "State", "Halt"]
+
+private def cabolFromHaltStateMatchName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Utils", "fromHaltState", "match_1"]
+
+private def cabolDataCaseStateName : Name :=
+  cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolDataCaseState"]
+
+private def cabolDataCaseStateMatchName : Name :=
+  Name.append cabolDataCaseStateName `match_1
+
+private def cabolDataListCaseStateName : Name :=
+  cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolDataListCaseState"]
+
+private def cabolDataListCaseStateMatchName : Name :=
+  Name.append cabolDataListCaseStateName `match_1
+
+private def cabolPairDataListCaseStateName : Name :=
+  cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolPairDataListCaseState"]
+
+private def cabolPairDataListCaseStateMatchName : Name :=
+  Name.append cabolPairDataListCaseStateName `match_1
+
+private def cabolConstListCaseStateName : Name :=
+  cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolConstListCaseState"]
+
+private def cabolConstListCaseStateMatchName : Name :=
+  Name.append cabolConstListCaseStateName `match_1
+
+private def cabolDataTypeName : Name :=
+  cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data"]
+
+private def cabolDataCasesOnName : Name :=
+  Name.append cabolDataTypeName `casesOn
+
+private def cabolDataConstrName : Name :=
+  cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data", "Constr"]
+
+private def cabolDataMapName : Name :=
+  cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data", "Map"]
+
+private def cabolDataListName : Name :=
+  cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data", "List"]
+
+private def cabolDataIName : Name :=
+  cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data", "I"]
+
+private def cabolDataBName : Name :=
+  cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data", "B"]
+
+private def cabolIntegerTypeName : Name :=
+  cabolName ["PlutusCore", "Integer", "Integer"]
+
+private def cabolByteStringTypeName : Name :=
+  cabolName ["PlutusCore", "ByteString", "PlutusCore", "ByteStringInternal", "ByteString"]
+
+private def cabolConstTypeName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "Const"]
+
+private def cabolDataType : Expr :=
+  mkConst cabolDataTypeName
+
+private def cabolIntegerType : Expr :=
+  mkConst cabolIntegerTypeName
+
+private def cabolByteStringType : Expr :=
+  mkConst cabolByteStringTypeName
+
+private def cabolConstType : Expr :=
+  mkConst cabolConstTypeName
+
+private def cabolListType (elem : Expr) : Expr :=
+  mkApp (mkConst ``List [levelZero]) elem
+
+private def cabolPairType (left right : Expr) : Expr :=
+  mkApp2 (mkConst ``Prod [levelZero, levelZero]) left right
+
+private def cabolPropMotive (domain : Expr) : Expr :=
+  mkLambda `x BinderInfo.default domain (mkSort levelZero)
+
+private def cabolMkIsSuccessful (state : Expr) : Expr :=
+  mkApp (mkConst cabolIsSuccessfulName) state
+
+private def cabolApply1 (f a : Expr) : Expr :=
+  headBeta' (mkApp f a)
+
+private def cabolApply2 (f a b : Expr) : Expr :=
+  headBeta' (mkApp2 f a b)
+
+private def cabolUnitUnit : Expr :=
+  mkConst ``Unit.unit
+
+private def cabolReduceListCase?
+    (xs onNil onCons : Expr) : Option Expr :=
+  if cabolHasHead xs ``List.nil then
+    some onNil
+  else if cabolHasHead xs ``List.cons then
+    match xs.getAppArgs[1]?, xs.getAppArgs[2]? with
+    | some head, some tail => some (cabolApply2 onCons head tail)
+    | _, _ => none
+  else
+    none
+
+private def cabolReduceListMatcher?
+    (xs onCons onNilThunk : Expr) : Option Expr :=
+  if cabolHasHead xs ``List.nil then
+    some (cabolApply1 onNilThunk cabolUnitUnit)
+  else if cabolHasHead xs ``List.cons then
+    match xs.getAppArgs[1]?, xs.getAppArgs[2]? with
+    | some head, some tail => some (cabolApply2 onCons head tail)
+    | _, _ => none
+  else
+    none
+
+private def cabolReduceDataCase?
+    (d onConstr onMap onList onI onB : Expr) : Option Expr :=
+  let dArgs := d.getAppArgs
+  if cabolHasHead d cabolDataConstrName then
+    match dArgs[0]?, dArgs[1]? with
+    | some tag, some fields => some (cabolApply2 onConstr tag fields)
+    | _, _ => none
+  else if cabolHasHead d cabolDataMapName then
+    dArgs[0]? |>.map fun xs => cabolApply1 onMap xs
+  else if cabolHasHead d cabolDataListName then
+    dArgs[0]? |>.map fun xs => cabolApply1 onList xs
+  else if cabolHasHead d cabolDataIName then
+    dArgs[0]? |>.map fun i => cabolApply1 onI i
+  else if cabolHasHead d cabolDataBName then
+    dArgs[0]? |>.map fun b => cabolApply1 onB b
+  else
+    none
+
+private def cabolReduceFromHaltState?
+    (state onHalt onOther : Expr) : Option Expr :=
+  if cabolHasHead state cabolStateHaltName then
+    state.getAppArgs[0]? |>.map fun value => cabolApply1 onHalt value
+  else if cabolHasHead state cabolStateErrorName ||
+          cabolHasHead state cabolStateEvalName ||
+          cabolHasHead state cabolStateReturnName then
+    some (cabolApply1 onOther state)
+  else
+    none
+
+def cabolReduceKnownCaseApp? (f : Expr) (args : Array Expr) : Option Expr :=
+  if cabolHasHead f ``List.casesOn && args.size == 5 then
+    cabolReduceListCase? args[2]! args[3]! args[4]!
+  else if cabolHasHead f cabolDataCasesOnName && args.size == 7 then
+    cabolReduceDataCase? args[1]! args[2]! args[3]! args[4]! args[5]! args[6]!
+  else if cabolHasHead f cabolDataCaseStateMatchName && args.size == 7 then
+    cabolReduceDataCase? args[1]! args[2]! args[3]! args[4]! args[5]! args[6]!
+  else if (cabolHasHead f cabolDataListCaseStateMatchName ||
+           cabolHasHead f cabolPairDataListCaseStateMatchName ||
+           cabolHasHead f cabolConstListCaseStateMatchName) && args.size == 4 then
+    cabolReduceListMatcher? args[1]! args[2]! args[3]!
+  else if cabolHasHead f cabolFromHaltStateMatchName && args.size == 4 then
+    cabolReduceFromHaltState? args[1]! args[2]! args[3]!
+  else if cabolHasHead f cabolDataCaseStateName && args.size == 6 then
+    cabolReduceDataCase? args[0]! args[1]! args[2]! args[3]! args[4]! args[5]!
+  else if (cabolHasHead f cabolDataListCaseStateName ||
+           cabolHasHead f cabolPairDataListCaseStateName ||
+           cabolHasHead f cabolConstListCaseStateName) && args.size == 3 then
+    cabolReduceListCase? args[0]! args[2]! args[1]!
+  else
+    none
+
+private def cabolMkListCasesSuccess
+    (elem xs onCons onNil : Expr) : Expr :=
+  let listType := cabolListType elem
+  let motive := cabolPropMotive listType
+  let nilCase := cabolMkIsSuccessful onNil
+  let consBody :=
+    cabolMkIsSuccessful (cabolApply2 onCons (mkBVar 1) (mkBVar 0))
+  let consCase :=
+    mkLambda `head BinderInfo.default elem
+      (mkLambda `tail BinderInfo.default listType consBody)
+  mkAppN (mkConst ``List.casesOn [levelZero, levelZero])
+    #[elem, motive, xs, nilCase, consCase]
+
+private def cabolMkDataCasesSuccess
+    (d onConstr onMap onList onI onB : Expr) : Expr :=
+  let dataListType := cabolListType cabolDataType
+  let dataPairListType := cabolListType (cabolPairType cabolDataType cabolDataType)
+  let motive := cabolPropMotive cabolDataType
+  let constrBody :=
+    cabolMkIsSuccessful (cabolApply2 onConstr (mkBVar 1) (mkBVar 0))
+  let constrCase :=
+    mkLambda `tag BinderInfo.default cabolIntegerType
+      (mkLambda `fields BinderInfo.default dataListType constrBody)
+  let mapCase :=
+    mkLambda `xs BinderInfo.default dataPairListType
+      (cabolMkIsSuccessful (cabolApply1 onMap (mkBVar 0)))
+  let listCase :=
+    mkLambda `xs BinderInfo.default dataListType
+      (cabolMkIsSuccessful (cabolApply1 onList (mkBVar 0)))
+  let intCase :=
+    mkLambda `i BinderInfo.default cabolIntegerType
+      (cabolMkIsSuccessful (cabolApply1 onI (mkBVar 0)))
+  let bytesCase :=
+    mkLambda `b BinderInfo.default cabolByteStringType
+      (cabolMkIsSuccessful (cabolApply1 onB (mkBVar 0)))
+  mkAppN (mkConst cabolDataCasesOnName [levelZero])
+    #[motive, d, constrCase, mapCase, listCase, intCase, bytesCase]
+
+private def cabolListCaseSuccess?
+    (elem xs onCons onNil : Expr) : Option Expr :=
+  if cabolHasHead xs ``List.nil then
+    some (cabolMkIsSuccessful onNil)
+  else if cabolHasHead xs ``List.cons then
+    match xs.getAppArgs[1]?, xs.getAppArgs[2]? with
+    | some head, some tail =>
+        some (cabolMkIsSuccessful (cabolApply2 onCons head tail))
+    | _, _ => none
+  else
+    some (cabolMkListCasesSuccess elem xs onCons onNil)
+
+private def cabolDataCaseSuccess?
+    (d onConstr onMap onList onI onB : Expr) : Option Expr :=
+  let dArgs := d.getAppArgs
+  if cabolHasHead d cabolDataConstrName then
+    match dArgs[0]?, dArgs[1]? with
+    | some tag, some fields =>
+        some (cabolMkIsSuccessful (cabolApply2 onConstr tag fields))
+    | _, _ => none
+  else if cabolHasHead d cabolDataMapName then
+    dArgs[0]? |>.map fun xs => cabolMkIsSuccessful (cabolApply1 onMap xs)
+  else if cabolHasHead d cabolDataListName then
+    dArgs[0]? |>.map fun xs => cabolMkIsSuccessful (cabolApply1 onList xs)
+  else if cabolHasHead d cabolDataIName then
+    dArgs[0]? |>.map fun i => cabolMkIsSuccessful (cabolApply1 onI i)
+  else if cabolHasHead d cabolDataBName then
+    dArgs[0]? |>.map fun b => cabolMkIsSuccessful (cabolApply1 onB b)
+  else
+    some (cabolMkDataCasesSuccess d onConstr onMap onList onI onB)
+
+private def cabolSuccessState? (state : Expr) : Option Expr :=
+  if cabolHasHead state cabolStateErrorName then
+    some (mkConst ``False)
+  else if cabolHasHead state cabolStateHaltName then
+    some (mkConst ``True)
+  else
+    let args := state.getAppArgs
+    if cabolHasHead state cabolDataCaseStateName then
+      match args[0]?, args[1]?, args[2]?, args[3]?, args[4]?, args[5]? with
+      | some d, some onConstr, some onMap, some onList, some onI, some onB =>
+          cabolDataCaseSuccess? d onConstr onMap onList onI onB
+      | _, _, _, _, _, _ => none
+    else if cabolHasHead state cabolDataListCaseStateName ||
+            cabolHasHead state cabolPairDataListCaseStateName ||
+            cabolHasHead state cabolConstListCaseStateName then
+      match args[0]?, args[1]?, args[2]? with
+      | some xs, some onCons, some onNil =>
+          if cabolHasHead state cabolPairDataListCaseStateName then
+            cabolListCaseSuccess?
+              (cabolPairType cabolDataType cabolDataType) xs onCons onNil
+          else if cabolHasHead state cabolConstListCaseStateName then
+            cabolListCaseSuccess? cabolConstType xs onCons onNil
+          else
+            cabolListCaseSuccess? cabolDataType xs onCons onNil
+      | _, _, _ => none
+    else
+      none
+
+def cabolOptimizeSuccessState?
+    (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
+  if (cabolHasHead f cabolIsSuccessfulName ||
+      cabolHasHead f cabolIsHaltStateName) && args.size == 1 then
+    let state := args[0]!
+    if let some e := cabolSuccessState? state then
+      return some e
+    else
+      let (stateFn, stateArgs) := getAppFnWithArgs state
+      if let some state' ← getUnfoldFunDef? stateFn stateArgs then
+        return some (cabolMkIsSuccessful state')
+      else
+        return none
+  else
+    return none
+
+"""
+
+opt_app = replace_once(
+    opt_app,
+    "namespace Blaster.Optimize\n\n",
+    "namespace Blaster.Optimize\n\n" + helper,
+    opt_app_path,
+    "OptimizeApp namespace",
+)
+
+opt_app = replace_once(
+    opt_app,
+    """def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
+  let args ← reorderOperands f args
+  if let some e ← optimizePropNot? f args then return e
+""",
+    """def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
+  let args ← reorderOperands f args
+  if let some e := cabolReduceKnownCaseApp? f args then return e
+  if let some e ← cabolOptimizeSuccessState? f args then return e
+  if let some e ← optimizePropNot? f args then return e
+""",
+    opt_app_path,
+    "OptimizeApp optimizeAppAux",
+)
+
+basic = replace_once(
+    basic,
+    """         else if let some mInfo ← isMatcher? f then
+""",
+    """         else if let some r ← cabolOptimizeSuccessState? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r := cabolReduceKnownCaseApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some mInfo ← isMatcher? f then
+""",
+    basic_path,
+    "Basic implicit-args matcher entry",
+)
+
+explicit_original = """         else if let some argInfo := mInfo then
+           match (← optimizeMatch f args argInfo xs) with
+           | Sum.inr e' => return e'
+           | Sum.inl stack' => optimizeExprAux stack'
+"""
+explicit_original_new = """         else if let some argInfo := mInfo then
+           match cabolReduceKnownCaseApp? f args with
+           | some r => optimizeExprAux (.InitOptimizeExpr r :: xs)
+           | none =>
+               match (← optimizeMatch f args argInfo xs) with
+               | Sum.inr e' => return e'
+               | Sum.inl stack' => optimizeExprAux stack'
+"""
+explicit_traced = """         else if let some argInfo := mInfo then
+           match (← optimizeMatch f args argInfo xs) with
+           | Sum.inr e' =>
+               discard <| bumpProfileCounter "rule.optimizeMatch.done"
+               return e'
+           | Sum.inl stack' =>
+               discard <| bumpProfileCounter "rule.optimizeMatch.cont"
+               optimizeExprAux stack'
+"""
+explicit_traced_new = """         else if let some argInfo := mInfo then
+           match cabolReduceKnownCaseApp? f args with
+           | some r => optimizeExprAux (.InitOptimizeExpr r :: xs)
+           | none =>
+               match (← optimizeMatch f args argInfo xs) with
+               | Sum.inr e' =>
+                   discard <| bumpProfileCounter "rule.optimizeMatch.done"
+                   return e'
+               | Sum.inl stack' =>
+                   discard <| bumpProfileCounter "rule.optimizeMatch.cont"
+                   optimizeExprAux stack'
+"""
+if explicit_original in basic:
+    basic = basic.replace(explicit_original, explicit_original_new, 1)
+elif explicit_traced in basic:
+    basic = basic.replace(explicit_traced, explicit_traced_new, 1)
+else:
+    raise SystemExit(f"unable to patch {basic_path}: Basic explicit-args match branch not found")
+
+basic = replace_once(
+    basic,
+    """        if idx ≥ mInfo.getFirstAltPos then
+          if let some r ← matchReduction? f args mInfo then
+""",
+    """        if idx ≥ mInfo.getFirstAltPos then
+          if let some r := cabolReduceKnownCaseApp? f args then
+            optimizeExprAux (.InitOptimizeExpr r :: xs)
+          else if let some r ← matchReduction? f args mInfo then
+""",
+    basic_path,
+    "Basic match-choice branch",
+)
+
+opt_app_path.write_text(opt_app, encoding="utf-8")
+basic_path.write_text(basic, encoding="utf-8")
+PY
+
+  echo -e "${YELLOW}enabled Blaster theorem optimizer fast path:${NC} $opt_app" >&2
+}
+
 patch_optimizer_trace() {
   local workspace=$1
   local opt_dir="$workspace/.lake/packages/Blaster/Blaster/Optimize"
@@ -1563,6 +2021,7 @@ build_in_project() {
     patch_prep_cek "$project_dir"
     patch_optimizer_trace "$project_dir"
     patch_match_fastpath "$project_dir"
+    patch_proof_fastpath "$project_dir"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
     done
@@ -1633,6 +2092,7 @@ NIXLAKE
     patch_prep_cek "$ws"
     patch_optimizer_trace "$ws"
     patch_match_fastpath "$ws"
+    patch_proof_fastpath "$ws"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
     done
@@ -1650,7 +2110,7 @@ if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
 fi
 
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
   echo -e "${RED}Blaster source patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2
