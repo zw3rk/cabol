@@ -389,6 +389,21 @@ constant `State.Error`; full 10,000 fuel with chunk 50 was still
 CPU-bound in Lean when killed after 627.719s, and chunk 500 was still
 CPU-bound when killed after 768.586s. Full 10,000-fuel CTF-06 strict
 `Valid` is still open.
+A 2026-06-29 follow-up opened upstream Lean-blaster issue #138 and
+tested cache-preserving checkpoint preparation. Reusing the optimizer
+environment across 501-fuel / chunk-50 checkpoints grew the preserved
+WHNF cache to 154,236 entries and reduced optimizer stack steps from
+15,598,844 to 12,995,851, but the real `Prepared` build still took
+354.723s and remained dominated by CEK-state match reduction. The local
+manifest-runner checkpoint patch now threads a sanitized `TranslateEnv`
+between chunks: reusable global / WHNF / matcher / function caches are
+kept, while local rewrite cache, hypothesis context, match context,
+visited-recursion state, options flags, restart flag, local context, and
+SMT state are reset before the next chunk. A real low-fuel CTF-06 smoke
+with chunk 50 rebuilt patched `PlutusCore.UPLC.PreProcess`, completed
+`CabolBlaster.Prepared` for fuel 51, and printed
+`fun ctx => State.Error`, confirming the final chunk still uses normal
+fuel-exhaustion semantics.
 
 The root cause is therefore not a single CABOL source fragment or UPLC
 lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the
@@ -412,7 +427,14 @@ the full CTF-06 fuel target, likely by memoizing CEK state
 normalization or adding stronger `runSteps` / `step` match-reduction
 caches upstream. Further generated-UPLC size reductions are still useful
 as secondary pressure relief, but the current blocker is CEK-prep scale,
-not raw UPLC bytes alone.
+not raw UPLC bytes alone. The proper upstream fix for #138 should be a
+CEK-specialized `#prep_uplc` preparation path: build the initial
+symbolic CEK state, run a fuel-bounded meta-level CEK loop over the
+`State` / `Term` / `Frame` expression constructors, residualize only the
+small symbolic ledger-data computations that cannot be decided, and
+emit the prepared state expression directly instead of asking the
+generic Blaster theorem optimizer to rediscover `runSteps` and `step`
+through large match expressions.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing

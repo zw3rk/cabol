@@ -278,6 +278,12 @@ assert_contains "$checkpoint_patch" "cabolMkUplcApplyWithFuel stx plutusScript u
 assert_contains "$checkpoint_patch" "def cabolWrapCheckpointRunStepsOverResult"
 assert_contains "$checkpoint_patch" "cabolWrapCheckpointRunStepsOverResult initial cabolPrepCheckpointChunk"
 assert_contains "$checkpoint_patch" "if remaining <= cabolPrepCheckpointChunk then"
+assert_contains "$checkpoint_patch" "def cabolResetPrepChunkEnv"
+assert_contains "$checkpoint_patch" "localRewriteCache := Std.HashMap.emptyWithCapacity"
+assert_contains "$checkpoint_patch" "hypothesisContext := default"
+assert_contains "$checkpoint_patch" "matchInContext := Std.HashMap.emptyWithCapacity"
+assert_contains "$checkpoint_patch" "Optimize.main next|>.run (cabolResetPrepChunkEnv env)"
+assert_contains "$checkpoint_patch" "cabolOptimizePrepLoop (remaining - step) optimized env"
 assert_contains "$checkpoint_patch" "cabolOptimizePrepWithCheckpoints"
 assert_contains "$checkpoint_patch" "[cabol-prep-checkpoint] chunk="
 

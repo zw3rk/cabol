@@ -3075,6 +3075,26 @@ dependencies.
   Source-map correlation remains useful for user-facing attribution
   (`lov_*`, `voab_*`, `link_*`, and theorem lines 60-86), but the
   optimizer's active expression is the whole-program CEK state.
+  A 2026-06-29 RCA follow-up opened upstream Lean-blaster issue #138
+  and validated the next local mitigation: checkpoint chunks now thread
+  a sanitized optimizer `TranslateEnv` so reusable global / WHNF /
+  matcher / function caches survive, while local rewrite cache,
+  hypothesis context, match context, visited-recursion state, options,
+  restart flag, local context, and SMT state are reset at chunk
+  boundaries. On the 501-fuel / chunk-50 CTF-06 profile this reduced
+  optimizer stack steps from 15,598,844 to 12,995,851 and preserved a
+  154,236-entry WHNF cache, but the build still took 354.723s and
+  remained dominated by CEK-state match reduction. The proper upstream
+  fix for #138 is therefore not cache reuse alone; it is a
+  CEK-specialized `#prep_uplc` preparer that evaluates `State` / `Term`
+  / `Frame` constructors in a fuel-bounded meta-level loop, residualizes
+  only genuinely symbolic ledger-data computations, and emits the
+  prepared state directly instead of presenting `runSteps` / `step` as a
+  giant expression to the generic optimizer. A real fuel-51 / chunk-50
+  smoke rebuilt patched `PlutusCore.UPLC.PreProcess`, completed
+  `CabolBlaster.Prepared`, and printed `fun ctx => State.Error`,
+  confirming the final chunk still keeps normal fuel-exhaustion
+  semantics.
   `scripts/compare_ctf06_aiken.sh` now gives an apples-to-apples
   serialized UPLC baseline: using the
   upstream committed Aiken blueprint (`AIKEN_SKIP_BUILD=1`, because
