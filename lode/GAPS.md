@@ -8,7 +8,12 @@
 > preparer rather than generic optimization of `runSteps` / `step` over
 > large CEK states. Full CTF-06 proof is still blocked by Blaster
 > `#prep_uplc` CEK-preparation scale over real preserved states, not by
-> CABOL compiler correctness. Previous
+> CABOL compiler correctness. A local CEK-specialized prototype
+> confirmed the required builtin semantics (`UnConstrData` pair shape,
+> symbolic `FstPair` / `SndPair`, and generic `ConstList` list ops) but
+> still times out after preserving real residual symbolic branches; the
+> next fix needs residual sharing / memoized continuation normalization,
+> not more generic optimizer cache reuse. Previous
 > 2026-06-27 fixture follow-up: the fused
 > `COMPUTE ...` / `IF computed < ... REJECT` polarity bug is
 > **RESOLVED** with focused CPS and `pluc` regression coverage; the

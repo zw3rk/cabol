@@ -3109,6 +3109,29 @@ dependencies.
   ABI/context comparison, but it is the current best on-chain-cost
   signal; CABOL's higher textual builtin count comes from inlined
   data/map/list destructuring and is not a dynamic-call count.
+  A follow-up local CEK-specialized `#prep_uplc` prototype made the
+  proper Blaster-side fix more concrete but is not ready to ship as the
+  default runner path. The prototype avoids the generic `runSteps` /
+  `step` optimizer loop and gets through the early CTF-06 CEK states
+  quickly, but the first complete semantic attempt exposed three
+  required correctness details for any final implementation:
+  `UnConstrData` must return `Const.Pair (Const.Integer tag,
+  Const.ConstDataList fields)`, not a pair of raw `Integer` and
+  `List Data`; `FstPair` / `SndPair` must project symbolic pairs with
+  `Prod.fst` / `Prod.snd` instead of assuming a concrete `Prod.mk`; and
+  `HeadList` / `TailList` / `NullList` must handle generic
+  `Const.ConstList` as well as the CABOL-heavy `ConstDataList` and
+  `ConstPairDataList` cases. With those semantic fixes in place, the
+  constant `fun _ => State.Error` collapse disappeared as the active
+  failure mode, but CTF-06 still became CPU-bound in `Prepared.lean`:
+  10,000 fuel hit Lean's default 200,000-heartbeat `whnf` cap, and an
+  unlimited-heartbeat run stayed CPU-bound past 100 seconds before being
+  killed. Residualizing symbolic `ifThenElse` through an irreducible
+  continuation helper reduced one eager-branch source but did not finish
+  CTF-06 under a 120s guard. The next proper fix is therefore
+  residual-sharing/memoization for symbolic CEK continuations and
+  symbolic data/list case residuals, not more checkpoint cache tuning
+  and not CABOL UPLC reshaping.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and

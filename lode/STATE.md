@@ -405,6 +405,24 @@ with chunk 50 rebuilt patched `PlutusCore.UPLC.PreProcess`, completed
 `fun ctx => State.Error`, confirming the final chunk still uses normal
 fuel-exhaustion semantics.
 
+A subsequent local CEK-specialized `#prep_uplc` prototype confirmed the
+shape of the proper fix but is not yet a finished runner path. The
+prototype evaluates CEK `State` / `Term` / `Frame` constructors in
+Lean meta code instead of sending the whole `runSteps` expression to
+Blaster's generic optimizer. It found concrete semantic requirements
+for the final implementation: `UnConstrData` must return a
+`Const.Pair` whose fields are `Const.Integer` and `Const.ConstDataList`;
+symbolic `FstPair` / `SndPair` must use `Prod.fst` / `Prod.snd`; and
+list builtins must support generic `Const.ConstList` in addition to
+`ConstDataList` / `ConstPairDataList`. After those fixes, CTF-06 no
+longer collapsed immediately to a constant error, but the prepared
+formula still grew too large: 10,000 fuel hit Lean's default WHNF
+heartbeat limit, unlimited heartbeats stayed CPU-bound past 100s, and a
+symbolic-`ifThenElse` continuation helper alone did not complete under a
+120s guard. The open implementation item is now residual sharing or
+memoized CEK continuation normalization for symbolic branches and
+data/list cases.
+
 The root cause is therefore not a single CABOL source fragment or UPLC
 lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the
 specialized CEK interpreter (`runSteps` / `step` / builtin evaluation)
