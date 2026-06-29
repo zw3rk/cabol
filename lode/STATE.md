@@ -455,6 +455,22 @@ after 300s in `CabolBlaster.Theorems`, confirming the remaining blocker
 is still theorem-side proof optimization/search rather than CEK
 preparation or patch typechecking.
 
+2026-06-29 proper-fix follow-up: the local match fast path now fixes
+the actual Lean matcher alternative bug instead of working around it.
+Both the direct constructor reducer and Blaster's generic matcher
+reducer route selected alternatives through `betaReduceRhs`, which
+forces Lean's hidden `Unit` thunk for nullary alternatives. The proof
+fast path was also extended to recursively push success predicates
+through known CEK/Data/List case wrappers, handle Plutus bool
+`ifThenElse`, and keep Prop-valued matcher apps compact instead of
+optimizing every branch. Verified locally with
+`scripts/test_blaster_manifest_runner.sh` and a cold generated CTF-06
+`BLASTER_CTF_TARGETS=CabolBlaster.Optimize` run under
+`BLASTER_LAKE_PREP_CEK=1`: `CabolBlaster.Optimize` built successfully
+and reported `Undetermined` in 1.7s. Full `CabolBlaster.Theorems` /
+SMT proof remains open; scratch translator experiments were not shipped
+after reaching a Lean stack overflow.
+
 The root cause is therefore not a single CABOL source fragment or UPLC
 lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the
 specialized CEK interpreter (`runSteps` / `step` / builtin evaluation)

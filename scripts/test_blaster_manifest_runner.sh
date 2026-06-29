@@ -430,6 +430,12 @@ def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateE
       (auxApp : Expr) (args : Array Expr) (hs : Array Expr) : TranslateEnvT (Option Expr) := do
         let auxApp ← whnf (mkAppN auxApp hs)
         let auxAppFn := auxApp.getAppFn
+        let mut idx := mInfo.getFirstAltPos
+        for h in hs do
+          if auxAppFn == h then
+            let result := mkAppN args[idx]! auxApp.getAppArgs
+            return headBeta' result
+          idx := idx + 1
         return none
 
 def constMatchPropagation?
@@ -549,6 +555,12 @@ def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateE
       (auxApp : Expr) (args : Array Expr) (hs : Array Expr) : TranslateEnvT (Option Expr) := do
         let auxApp ← whnf (mkAppN auxApp hs)
         let auxAppFn := auxApp.getAppFn
+        let mut idx := mInfo.getFirstAltPos
+        for h in hs do
+          if auxAppFn == h then
+            let result := mkAppN args[idx]! auxApp.getAppArgs
+            return headBeta' result
+          idx := idx + 1
         return none
 
 end Blaster.Optimize
@@ -567,6 +579,8 @@ assert_contains "$match_fastpath_patch" "private inductive CtorAltMatch"
 assert_contains "$match_fastpath_patch" "private def ctorAppInfo?"
 assert_contains "$match_fastpath_patch" "private def directCtorMatchReduction?"
 assert_contains "$match_fastpath_patch" "if let some r ← directCtorMatchReduction? args mInfo then"
+assert_contains "$match_fastpath_patch" "betaReduceRhs args[altIdx]! altArgs"
+assert_contains "$match_fastpath_patch" "betaReduceRhs args[idx]! auxApp.getAppArgs"
 assert_contains "$match_fastpath_patch" "return some r"
 
 match_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
@@ -648,6 +662,10 @@ proof_fastpath_opt_app=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Bla
 proof_fastpath_basic=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean")
 assert_contains "$proof_fastpath_opt_app" "def cabolReduceKnownCaseApp?"
 assert_contains "$proof_fastpath_opt_app" "def cabolOptimizeSuccessState?"
+assert_contains "$proof_fastpath_opt_app" "private partial def cabolApplyUnitThunk?"
+assert_contains "$proof_fastpath_opt_app" "cabolBoolIfThenElseName"
+assert_contains "$proof_fastpath_opt_app" "def cabolKeepCaseAppCompact?"
+assert_contains "$proof_fastpath_opt_app" "args.any cabolPropMotive?"
 assert_contains "$proof_fastpath_opt_app" "cabolDataCaseState"
 assert_contains "$proof_fastpath_opt_app" "cabolDataListCaseState"
 assert_contains "$proof_fastpath_opt_app" "cabolPairDataListCaseState"
@@ -657,6 +675,8 @@ assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolOptimizeSucces
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuccessState? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceKnownCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "match cabolReduceKnownCaseApp? f args with"
+assert_contains "$proof_fastpath_basic" "if cabolKeepCaseAppCompact? f args then"
+assert_contains "$proof_fastpath_basic" "stackContinuity xs (mkAppN f args)"
 assert_contains "$proof_fastpath_basic" "else if let some r ← matchReduction? f args mInfo then"
 
 proof_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \

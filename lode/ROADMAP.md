@@ -3151,13 +3151,21 @@ dependencies.
   with full 10,000 fuel; generated module time ranged from 1.7s to 15s
   after dependency replay, depending on which selective
   continuation-specialization variant was under test.
-  `CabolBlaster.Theorems` and the diagnostic `CabolBlaster.Optimize`
-  target still time out with the original generated proof shape, now in
-  broad theorem-formula traversal rather than the #138 prep hot path. A
-  focused Nix-backed rerun after the proof fast path replayed
-  `Prepared`, built `Obligations`, and timed out after 300s in
-  `Theorems`, so the next work remains theorem-context reduction /
-  case-split support rather than more CEK-prep patching.
+  A 2026-06-29 proper-fix follow-up changed both the direct and generic
+  matcher reducers to apply selected alternatives through
+  `betaReduceRhs`, fixing the nullary-alternative `Unit` thunk mismatch
+  found in #138 RCA. The proof fast path also now recursively pushes
+  success predicates through known CEK/Data/List cases, handles Plutus
+  bool `ifThenElse`, and preserves compact Prop-valued matcher apps
+  instead of optimizing all branches. Verified with
+  `scripts/test_blaster_manifest_runner.sh` and a cold generated CTF-06
+  run: `CabolBlaster.Optimize` builds successfully under
+  `BLASTER_LAKE_PREP_CEK=1` and reports the expected `Undetermined`
+  diagnostic in 1.7s. `CabolBlaster.Theorems` / full SMT proof remains
+  open; scratch SMT translator experiments progressed past several
+  missing constructs but ended in a Lean stack overflow and were not
+  shipped. The next work remains theorem-context reduction / case-split
+  support rather than more CEK-prep patching.
   Next work: add proof-context reduction / case-split support for
   match-shaped hypotheses, or generate smaller theorem obligations for
   CTF-06's datum/value equality path.

@@ -1,29 +1,24 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-29 (CTF-06 Blaster issue #138 RCA follow-up.
-> The runner now has four opt-in local prep/proof mitigations for generated
-> workspaces: resumable intermediate CEK checkpoints with safe optimizer
-> cache preservation, `BLASTER_LAKE_MATCH_FASTPATH=1`, a conservative
-> Blaster match reducer that selects known-constructor alternatives
-> directly instead of WHNF-reducing generic matcher bodies, and
-> `BLASTER_LAKE_PREP_CEK=1`, a CEK-specialized `#prep_uplc` patch that
-> also enables the match fast path and the new
-> `BLASTER_LAKE_PROOF_FASTPATH=1` theorem-optimizer patch, then avoids
-> generic optimization of `runSteps` / `step` over large CEK states. The
-> proof fast path reduces known Data/List/CEK case wrappers and
-> `isSuccessful`/`isHaltState` over known CEK states before generic branch
-> optimization. The specialized path
-> preserves the required builtin semantics (`UnConstrData` pair shape,
-> symbolic `FstPair` / `SndPair`, and generic `ConstList` list ops) and
-> gets CTF-06 full-fuel `CabolBlaster.Prepared` through locally. A
-> traced scratch CTF-06 run with the match fast path removed the
-> previous generic matcher-WHNF hot path (`reduceMatch.try` stayed at
-> zero). A focused Nix-backed rerun after the proof fast path replayed
-> `Prepared`, built `Obligations`, and still timed out after 300s in
-> `CabolBlaster.Theorems`, so full theorem proof remains open in
-> theorem-side proof search / optimization over match-shaped source
-> hypotheses and the prepared match tree. This is not a CABOL compiler
-> correctness gap.
+> Last updated: 2026-06-29 (CTF-06 Blaster issue #138 proper-fix
+> follow-up. The local Blaster patch now fixes the root Lean matcher
+> issue: direct and generic known-constructor match reductions select
+> alternatives through `betaReduceRhs`, so nullary alternatives force
+> Lean's hidden `Unit` thunk instead of returning a `Unit -> ...`
+> function. The proof fast path also recursively lowers
+> `isSuccessful`/`isHaltState` over known CEK/Data/List case wrappers,
+> handles Plutus bool `ifThenElse`, and keeps Prop-valued matcher apps
+> compact instead of optimizing every branch. Verified with
+> `scripts/test_blaster_manifest_runner.sh` and a cold generated CTF-06
+> run:
+> `BLASTER_CTF_CASES=ctf-06-tipjar-v2 BLASTER_CTF_TARGETS=CabolBlaster.Optimize BLASTER_CTF_WORKDIR=/tmp/cabol-ctf06-final BLASTER_CTF_KEEP_WORKDIR=1 BLASTER_LAKE_REUSE=0 BLASTER_LAKE_PREP_CEK=1 BLASTER_LAKE_TIMEOUT_SECONDS=300 make test-blaster-ctf-strict`
+> using Bash 5 on PATH. Result: `CabolBlaster.Optimize` built
+> successfully in the generated workspace and reported `⚠️ Undetermined`
+> in 1.7s, with no optimizer blowup or nullary matcher type mismatch.
+> Full theorem SMT proof remains open; scratch translator experiments
+> progressed past several missing constructs but ended in a Lean stack
+> overflow and were not shipped. This remains theorem-side Blaster work,
+> not a CABOL compiler correctness gap.
 > Previous
 > 2026-06-27 fixture follow-up: the fused
 > `COMPUTE ...` / `IF computed < ... REJECT` polarity bug is
