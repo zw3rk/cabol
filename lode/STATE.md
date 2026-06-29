@@ -471,35 +471,40 @@ and reported `Undetermined` in 1.7s. Full `CabolBlaster.Theorems` /
 SMT proof remains open; scratch translator experiments were not shipped
 after reaching a Lean stack overflow.
 
-The root cause is therefore not a single CABOL source fragment or UPLC
-lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the
-specialized CEK interpreter (`runSteps` / `step` / builtin evaluation)
-over the whole imported CTF-06 UPLC program. Match reduction / WHNF is
-the hot mechanism, but the expression being reduced is the CEK state
-space produced by bounded execution. This rules out `#import_uplc`,
-missing CABOL syntax/lowering, cold Lake dependency cache, SMT solving,
-recursive UPLC walkers, textual builtin count, and one isolated source
-span. Source-map correlation still points to the CTF-06 procedure's
+2026-06-30 theorem-side follow-up: the local SMT compatibility patch now
+gets CTF-06 past the concrete translator failures seen after `Prepared`
+started completing. The patch teaches Blaster's SMT translation to use
+the final explicit operands for opaque `BEq`/`LE`/`LT` applications,
+declare opaque Cardano context/projection terms, tolerate type-family
+and universe predicate qualifiers, and emit annotated SMT terms as
+`(! true ...)` rather than invalid `(!true ...)`. A fresh CTF-06 run
+with `BLASTER_LAKE_PREP_CEK=1` built `Prepared` in 14-20s and reached
+`CabolBlaster.Theorems`, but still timed out in theorem translation with
+Lean CPU-bound and Z3 idle. Sampling now points at
+`Blaster.Smt.Translate.translateMatch?` /
+`matchExprRewriter_commonMatchRewriter`, so the remaining blocker is
+match-heavy theorem-context translation, not CEK preparation, SMT syntax,
+or solver search. A scratch input/output source-list split did not close
+the theorem under a 300s cap and was not shipped.
+
+The preparation-phase root cause was therefore not a single CABOL source
+fragment or UPLC lambda getting stuck. It was Blaster's `#prep_uplc`
+optimizing the specialized CEK interpreter (`runSteps` / `step` /
+builtin evaluation) over the whole imported CTF-06 UPLC program. The
+local CEK-prep and matcher fast paths now move CTF-06 past that phase.
+The current remaining timeout is later, inside theorem-side translation
+of match-heavy source/goal facts. This still rules out `#import_uplc`,
+missing CABOL syntax/lowering, cold Lake dependency cache, recursive
+UPLC walkers, textual builtin count, and one isolated source span.
+Source-map correlation continues to point to the CTF-06 procedure's
 asset/datum lookup lowering (`lov_*`, `voab_*`, `link_*` names in the
 UPLC source map) and theorem lines 60-86 as the user-facing contract
-surface, with the current timeout most closely matching the generated
-datum equality path around `unConstrData`, `sndPair`, `headList`, and
-`equalsData` in the continuing output assertion. The CTF-06 theorem has
-also been tightened to include the validator's exact one script-input
-guard and whole-datum replacement predicate, but proof is still blocked
-before theorem solving. The immediate mitigation remains Blaster-side:
-keep CEK preparation out of generic theorem optimization and teach
-Blaster's match reducer to skip generic matcher WHNF when constructor
-discriminators already determine the branch. Further generated-UPLC size
-reductions are still useful as secondary pressure relief, but the #138
-prep blocker is no longer raw UPLC bytes alone. The proper upstream fix
-for #138 should combine a CEK-specialized `#prep_uplc` preparation path
-with the constructor-match fast path: build the initial symbolic CEK
-state, run a fuel-bounded meta-level CEK loop over the `State` / `Term`
-/ `Frame` expression constructors, residualize only the small symbolic
-ledger-data computations that cannot be decided, and avoid asking the
-generic Blaster theorem optimizer to rediscover known constructor
-matches through large match expressions.
+surface, with the current theorem timeout most closely matching the
+generated datum/value equality paths around bounded Data/List/Value
+matches. Further generated-UPLC size reductions are still useful as
+secondary pressure relief, but the remaining #138 work is now Blaster
+theorem-context reduction: avoid asking generic theorem translation to
+rediscover known constructor matches through large match expressions.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing

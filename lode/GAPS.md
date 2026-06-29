@@ -1,7 +1,21 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-29 (CTF-06 Blaster issue #138 proper-fix
-> follow-up. The local Blaster patch now fixes the root Lean matcher
+> Last updated: 2026-06-30 (CTF-06 Blaster issue #138 follow-up:
+> the local SMT compatibility patch now also covers explicit operands
+> for opaque relational operators, opaque Cardano external context
+> sorts/projections, fvar/sort predicate qualifiers, and SMT annotated
+> term spacing. This gets CTF-06 past the previously observed
+> `validRedeemerMap`, `Option.some PubKeyHash`, and `(!true ... :pattern)`
+> translator failures. A fresh CTF-06 theorem run still times out in
+> Lean-side match translation with Z3 idle, sampled under
+> `Blaster.Smt.Translate.translateMatch?` /
+> `matchExprRewriter_commonMatchRewriter`; a scratch source-list split
+> did not close the proof under a 300s cap and was not shipped. The
+> remaining work is proof-context reduction / case-split support for
+> match-heavy hypotheses or smaller generated theorem obligations.)
+>
+> Previous 2026-06-29 CTF-06 Blaster issue #138 proper-fix follow-up:
+> the local Blaster patch now fixes the root Lean matcher
 > issue: direct and generic known-constructor match reductions select
 > alternatives through `betaReduceRhs`, so nullary alternatives force
 > Lean's hidden `Unit` thunk instead of returning a `Unit -> ...`
