@@ -910,6 +910,9 @@ private def cabolStateReturnName : Name :=
 private def cabolStateHaltName : Name :=
   cabolName ["PlutusCore", "UPLC", "CekMachine", "State", "Halt"]
 
+private def cabolStateTypeName : Name :=
+  cabolName ["PlutusCore", "UPLC", "CekMachine", "State"]
+
 private def cabolFromHaltStateMatchName : Name :=
   cabolName ["PlutusCore", "UPLC", "Utils", "fromHaltState", "match_1"]
 
@@ -982,6 +985,9 @@ private def cabolByteStringType : Expr :=
 private def cabolConstType : Expr :=
   mkConst cabolConstTypeName
 
+private def cabolStateType : Expr :=
+  mkConst cabolStateTypeName
+
 private def cabolBoolType : Expr :=
   mkConst ``Bool
 
@@ -1008,6 +1014,9 @@ private def cabolApply1 (f a : Expr) : Expr :=
 
 private def cabolApply2 (f a b : Expr) : Expr :=
   headBeta' (mkApp2 f a b)
+
+private def cabolUnderBinders (body : Expr) (n : Nat) : Expr :=
+  body.liftLooseBVars 0 n
 
 private def cabolUnitUnit : Expr :=
   mkConst ``Unit.unit
@@ -1096,6 +1105,11 @@ private def cabolPropMotive? (motive : Expr) : Bool :=
   | Expr.lam _ _ body _ => body.isProp
   | _ => false
 
+private def cabolMotiveReturns? (motive expected : Expr) : Bool :=
+  match motive with
+  | Expr.lam _ _ body _ => exprEq body expected
+  | _ => false
+
 def cabolKeepCaseAppCompact? (_f : Expr) (args : Array Expr) : Bool :=
   args.any cabolPropMotive?
 
@@ -1116,10 +1130,11 @@ private partial def cabolMkBoolSuccessDite
     let condProp :=
       mkApp3 (mkConst ``Eq [levelOne]) cabolBoolType cabolTrueExpr cond
     let thenCase :=
-      mkLambda `h BinderInfo.default condProp (cabolSuccessExpr thenState)
+      mkLambda `h BinderInfo.default condProp
+        (cabolUnderBinders (cabolSuccessExpr thenState) 1)
     let elseCase :=
       mkLambda `h BinderInfo.default (mkApp (mkConst ``Not) condProp)
-        (cabolSuccessExpr elseState)
+        (cabolUnderBinders (cabolSuccessExpr elseState) 1)
     mkApp4 (mkConst ``Blaster.dite' [levelOne]) propType condProp thenCase elseCase
 
 private partial def cabolMkListCasesSuccess
@@ -1128,11 +1143,12 @@ private partial def cabolMkListCasesSuccess
   let motive := cabolPropMotive listType
   let nilCase := cabolSuccessExpr onNil
   let consBody :=
-    cabolSuccessExpr (cabolApply2 onCons (mkBVar 1) (mkBVar 0))
+    cabolSuccessExpr
+      (cabolApply2 (cabolUnderBinders onCons 2) (mkBVar 1) (mkBVar 0))
   let consCase :=
     mkLambda `head BinderInfo.default elem
       (mkLambda `tail BinderInfo.default listType consBody)
-  mkAppN (mkConst ``List.casesOn [levelZero, levelZero])
+  mkAppN (mkConst ``List.casesOn [levelOne, levelZero])
     #[elem, motive, xs, nilCase, consCase]
 
 private partial def cabolMkDataCasesSuccess
@@ -1141,23 +1157,24 @@ private partial def cabolMkDataCasesSuccess
   let dataPairListType := cabolListType (cabolPairType cabolDataType cabolDataType)
   let motive := cabolPropMotive cabolDataType
   let constrBody :=
-    cabolSuccessExpr (cabolApply2 onConstr (mkBVar 1) (mkBVar 0))
+    cabolSuccessExpr
+      (cabolApply2 (cabolUnderBinders onConstr 2) (mkBVar 1) (mkBVar 0))
   let constrCase :=
     mkLambda `tag BinderInfo.default cabolIntegerType
       (mkLambda `fields BinderInfo.default dataListType constrBody)
   let mapCase :=
     mkLambda `xs BinderInfo.default dataPairListType
-      (cabolSuccessExpr (cabolApply1 onMap (mkBVar 0)))
+      (cabolSuccessExpr (cabolApply1 (cabolUnderBinders onMap 1) (mkBVar 0)))
   let listCase :=
     mkLambda `xs BinderInfo.default dataListType
-      (cabolSuccessExpr (cabolApply1 onList (mkBVar 0)))
+      (cabolSuccessExpr (cabolApply1 (cabolUnderBinders onList 1) (mkBVar 0)))
   let intCase :=
     mkLambda `i BinderInfo.default cabolIntegerType
-      (cabolSuccessExpr (cabolApply1 onI (mkBVar 0)))
+      (cabolSuccessExpr (cabolApply1 (cabolUnderBinders onI 1) (mkBVar 0)))
   let bytesCase :=
     mkLambda `b BinderInfo.default cabolByteStringType
-      (cabolSuccessExpr (cabolApply1 onB (mkBVar 0)))
-  mkAppN (mkConst cabolDataCasesOnName [levelZero])
+      (cabolSuccessExpr (cabolApply1 (cabolUnderBinders onB 1) (mkBVar 0)))
+  mkAppN (mkConst cabolDataCasesOnName [levelOne])
     #[motive, d, constrCase, mapCase, listCase, intCase, bytesCase]
 
 private partial def cabolListCaseSuccess?
@@ -1214,12 +1231,19 @@ private partial def cabolSuccessState? (state : Expr) : Option Expr :=
       | some d, some onConstr, some onMap, some onList, some onI, some onB =>
           cabolDataCaseSuccess? d onConstr onMap onList onI onB
       | _, _, _, _, _, _ => none
-    else if cabolHasHead state cabolDataCaseStateMatchName ||
-            cabolHasHead state cabolDataCasesOnName then
+    else if cabolHasHead state cabolDataCaseStateMatchName then
       match args[1]?, args[2]?, args[3]?, args[4]?, args[5]?, args[6]? with
       | some d, some onConstr, some onMap, some onList, some onI, some onB =>
           cabolDataCaseSuccess? d onConstr onMap onList onI onB
       | _, _, _, _, _, _ => none
+    else if cabolHasHead state cabolDataCasesOnName then
+      match args[0]?, args[1]?, args[2]?, args[3]?, args[4]?, args[5]?, args[6]? with
+      | some motive, some d, some onConstr, some onMap, some onList, some onI, some onB =>
+          if cabolMotiveReturns? motive cabolStateType then
+            cabolDataCaseSuccess? d onConstr onMap onList onI onB
+          else
+            none
+      | _, _, _, _, _, _, _ => none
     else if cabolHasHead state cabolDataListCaseStateName ||
             cabolHasHead state cabolPairDataListCaseStateName ||
             cabolHasHead state cabolConstListCaseStateName then
@@ -1247,10 +1271,13 @@ private partial def cabolSuccessState? (state : Expr) : Option Expr :=
             cabolListMatcherSuccess? cabolDataType xs onCons onNilThunk
       | _, _, _ => none
     else if cabolHasHead state ``List.casesOn then
-      match args[0]?, args[2]?, args[4]?, args[3]? with
-      | some elem, some xs, some onCons, some onNil =>
-          cabolListCaseSuccess? elem xs onCons onNil
-      | _, _, _, _ => none
+      match args[0]?, args[1]?, args[2]?, args[4]?, args[3]? with
+      | some elem, some motive, some xs, some onCons, some onNil =>
+          if cabolMotiveReturns? motive cabolStateType then
+            cabolListCaseSuccess? elem xs onCons onNil
+          else
+            none
+      | _, _, _, _, _ => none
     else
       none
 end
