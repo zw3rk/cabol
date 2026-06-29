@@ -51,6 +51,11 @@ Environment:
                                   BLASTER_LAKE_REUSE=0 and is incompatible
                                   with BLASTER_LAKE_PREP_TRACE and
                                   BLASTER_LAKE_PREP_CHECKPOINT_CHUNK.
+                                  Also enables the Blaster match fast path.
+  BLASTER_LAKE_MATCH_FASTPATH=1   Patch Blaster's match reducer to select
+                                  known constructor alternatives directly,
+                                  avoiding generic matcher WHNF. Requires
+                                  BLASTER_LAKE_REUSE=0.
   BLASTER_LAKE_OPT_TRACE=1       Patch Blaster's optimizer in this generated
                                   project to emit progress counters while
                                   #prep_uplc is running. Requires
@@ -629,6 +634,187 @@ patch_prep_cek() {
   ( cd "$pkg" && git apply --unidiff-zero "$patch" )
 
   echo -e "${YELLOW}enabled #prep_uplc specialized CEK preparation:${NC} $prep" >&2
+}
+
+patch_match_fastpath() {
+  local workspace=$1
+  local match="$workspace/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean"
+
+  if ! truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" && ! truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+
+  if [ ! -f "$match" ]; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_MATCH_FASTPATH; OptimizeMatch.lean not found:${NC} $match" >&2
+    return 1
+  fi
+  if grep -qF "directCtorMatchReduction?" "$match"; then
+    echo -e "${YELLOW}BLASTER_LAKE_MATCH_FASTPATH already present:${NC} $match" >&2
+    return 0
+  fi
+
+  "$PYTHON3" - "$match" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+
+helper = """private inductive CtorPatternMatch where
+| yes (args : Array Expr)
+| no
+| unknown
+
+private inductive CtorAltMatch where
+| yes (result : Expr)
+| no
+| unknown
+
+private def ctorAppInfo? (e : Expr) : TranslateEnvT (Option (Name × Array Expr)) := do
+  let (f, args) := getAppFnWithArgs e
+  match f with
+  | Expr.const n _ =>
+      match (← getConstEnvInfo n) with
+      | ConstantInfo.ctorInfo info =>
+          return some (n, args.extract info.numParams args.size)
+      | _ => return none
+  | _ => return none
+
+private partial def matchCtorPattern? (value pattern : Expr) : TranslateEnvT CtorPatternMatch := do
+  match pattern with
+  | Expr.fvar .. => return .yes #[value]
+  | Expr.lit .. =>
+      if exprEq value pattern then
+        return .yes #[]
+      else if value.isLit then
+        return .no
+      else
+        return .unknown
+  | Expr.const n _ =>
+      match (← getConstEnvInfo n) with
+      | ConstantInfo.ctorInfo _ =>
+          match (← ctorAppInfo? value) with
+          | some (valueCtor, valueArgs) =>
+              if valueCtor == n && valueArgs.isEmpty then
+                return .yes #[]
+              else
+                return .no
+          | none => return .unknown
+      | _ => return .unknown
+  | Expr.app .. =>
+      let (patternFn, patternArgs) := getAppFnWithArgs pattern
+      match patternFn with
+      | Expr.const n _ =>
+          if n == ``namedPattern then
+            return .unknown
+          else
+            match (← getConstEnvInfo n) with
+            | ConstantInfo.ctorInfo info =>
+                match (← ctorAppInfo? value) with
+                | some (valueCtor, valueArgs) =>
+                    if valueCtor != n then return .no
+                    let patternArgs := patternArgs.extract info.numParams patternArgs.size
+                    if patternArgs.size != valueArgs.size then return .unknown
+                    let mut acc := #[]
+                    for i in [:patternArgs.size] do
+                      match (← matchCtorPattern? valueArgs[i]! patternArgs[i]!) with
+                      | .yes args => acc := acc ++ args
+                      | .no => return .no
+                      | .unknown => return .unknown
+                    return .yes acc
+                | none => return .unknown
+            | _ => return .unknown
+      | _ => return .unknown
+  | _ => return .unknown
+
+private def reduceCtorAlt?
+    (args : Array Expr) (mInfo : MatchInfo) (altIdx : Nat) (alt : Expr) :
+    TranslateEnvT CtorAltMatch := do
+  forallTelescope alt fun _ b => do
+    let lhs := b.getAppArgs
+    if lhs.size != mInfo.numDiscrs then return .unknown
+    let mut altArgs := #[]
+    for j in mInfo.getDiscrRange do
+      let idxLhs := j - mInfo.getFirstDiscrPos
+      match (← matchCtorPattern? args[j]! lhs[idxLhs]!) with
+      | .yes patternArgs => altArgs := altArgs ++ patternArgs
+      | .no => return .no
+      | .unknown => return .unknown
+    let result := betaLambda args[altIdx]! altArgs
+    let result := mkAppN result (args.extract (mInfo.getFirstAltPos + mInfo.numAlts) args.size)
+    return .yes (headBeta' result)
+
+private def directCtorMatchReduction?
+    (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
+  let alts := getMatchAlts args mInfo
+  for i in [:alts.size] do
+    match (← reduceCtorAlt? args mInfo (mInfo.getFirstAltPos + i) alts[i]!) with
+    | .yes result => return some result
+    | .no => pure ()
+    | .unknown => return none
+  return none
+
+"""
+
+needle = "namespace Blaster.Optimize\n\n"
+if needle not in text:
+    raise SystemExit(f"unable to patch {path}: namespace marker not found")
+text = text.replace(needle, needle + helper, 1)
+
+original_old = """def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
+ if !(← allMatchDiscrsAreCtor args mInfo.getFirstDiscrPos mInfo.getFirstAltPos) then return none
+ let m := mkAppN f args
+ match (← get).optEnv.whnfCache.get? m with
+ | some b => return b
+ | none =>
+     let res ← tryReduction? args
+     modify (fun env => { env with optEnv.whnfCache := env.optEnv.whnfCache.insert m res})
+     return res
+"""
+
+original_new = """def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
+ if !(← allMatchDiscrsAreCtor args mInfo.getFirstDiscrPos mInfo.getFirstAltPos) then return none
+ let m := mkAppN f args
+ match (← get).optEnv.whnfCache.get? m with
+ | some b => return b
+ | none =>
+     if let some r ← directCtorMatchReduction? args mInfo then
+       modify (fun env => { env with optEnv.whnfCache := env.optEnv.whnfCache.insert m (some r)})
+       return some r
+     let res ← tryReduction? args
+     modify (fun env => { env with optEnv.whnfCache := env.optEnv.whnfCache.insert m res})
+     return res
+"""
+
+trace_old = """ | none =>
+     discard <| bumpProfileCounter "reduceMatch.try"
+     emitReduceMatchCandidate "before-try" f args mInfo m
+     let res ← tryReduction? args
+"""
+
+trace_new = """ | none =>
+     if let some r ← directCtorMatchReduction? args mInfo then
+       modify (fun env => { env with optEnv.whnfCache := env.optEnv.whnfCache.insert m (some r)})
+       return some r
+     discard <| bumpProfileCounter "reduceMatch.try"
+     emitReduceMatchCandidate "before-try" f args mInfo m
+     let res ← tryReduction? args
+"""
+
+if original_old in text:
+    text = text.replace(original_old, original_new, 1)
+elif trace_old in text:
+    text = text.replace(trace_old, trace_new, 1)
+else:
+    raise SystemExit(f"unable to patch {path}: reduceMatch? shape not recognized")
+
+path.write_text(text, encoding="utf-8")
+PY
+
+  echo -e "${YELLOW}enabled Blaster match-reduction constructor fast path:${NC} $match" >&2
 }
 
 patch_optimizer_trace() {
@@ -1376,6 +1562,7 @@ build_in_project() {
     patch_prep_checkpoint "$project_dir"
     patch_prep_cek "$project_dir"
     patch_optimizer_trace "$project_dir"
+    patch_match_fastpath "$project_dir"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
     done
@@ -1445,6 +1632,7 @@ NIXLAKE
     patch_prep_checkpoint "$ws"
     patch_prep_cek "$ws"
     patch_optimizer_trace "$ws"
+    patch_match_fastpath "$ws"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
     done
@@ -1462,7 +1650,7 @@ if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
 fi
 
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
   echo -e "${RED}Blaster source patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2

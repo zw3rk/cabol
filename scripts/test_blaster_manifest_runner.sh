@@ -88,6 +88,11 @@ dry_cek_output=$(BLASTER_LAKE_PREP_CEK=1 \
 assert_contains "$dry_cek_output" "DRY-RUN update: lake update"
 assert_contains "$dry_cek_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
 
+dry_match_fastpath_output=$(BLASTER_LAKE_MATCH_FASTPATH=1 \
+  "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$dry_match_fastpath_output" "DRY-RUN update: lake update"
+assert_contains "$dry_match_fastpath_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
+
 fakebin="$tmpdir/fakebin"
 mkdir -p "$fakebin"
 cat > "$fakebin/nix" <<'SH'
@@ -163,6 +168,14 @@ if BLASTER_LAKE_PREP_CEK=1 \
 fi
 prep_cek_reuse_output=$(cat "$tmpdir/prep-cek-reuse.out")
 assert_contains "$prep_cek_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
+
+if BLASTER_LAKE_MATCH_FASTPATH=1 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/match-fastpath-reuse.out" 2>&1; then
+  fail "runner allowed Blaster match fast-path patching against the shared workspace"
+fi
+match_fastpath_reuse_output=$(cat "$tmpdir/match-fastpath-reuse.out")
+assert_contains "$match_fastpath_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
 
 if BLASTER_LAKE_REUSE=0 \
   BLASTER_LAKE_PREP_CEK=1 \
@@ -385,6 +398,9 @@ def Optimize.main (e : Expr) : TranslateEnvT Expr := do
   optimizeExpr e
 LEAN
 cat > "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean" <<'LEAN'
+open Lean Meta Elab
+namespace Blaster.Optimize
+
 def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
  if !(← allMatchDiscrsAreCtor args mInfo.getFirstDiscrPos mInfo.getFirstAltPos) then return none
  let m := mkAppN f args
@@ -421,6 +437,8 @@ def optimizeMatchAlt
   (args : Array Expr) (mInfo : MatchInfo) (altIdx : Nat) (rhs : Expr)
   (stack : List OptimizeStack) : TranslateEnvT (List OptimizeStack) := withLocalContext $ do
  let currIdx := altIdx - mInfo.getFirstAltPos
+
+end Blaster.Optimize
 LEAN
 cat > "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/FunPropagation.lean" <<'LEAN'
 def funPropagation? (cf : Expr) (cargs : Array Expr) (skipPropCheck := false) (reorderArgs := false) : TranslateEnvT (Option Expr) :=
@@ -475,6 +493,76 @@ assert_contains "$opt_trace_basic" "bumpOptimizeTotalAndMaybeReport"
 assert_contains "$opt_trace_match" "reduceMatch.cacheHit"
 assert_contains "$opt_trace_match" "emitReduceMatchCandidate \"before-whnf\""
 assert_contains "$opt_trace_fun" "funPropagation.matchHit"
+
+opt_trace_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_MATCH_FASTPATH=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/opt-trace-fastpath-lake.log" \
+  "$RUNNER" "$opt_trace_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$opt_trace_fastpath_output" "enabled Blaster match-reduction constructor fast path:"
+assert_contains "$opt_trace_fastpath_output" "Blaster manifest Lake targets complete:"
+opt_trace_fastpath_match=$(cat "$opt_trace_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean")
+assert_contains "$opt_trace_fastpath_match" "directCtorMatchReduction?"
+assert_contains "$opt_trace_fastpath_match" "CtorPatternMatch"
+assert_contains "$opt_trace_fastpath_match" "if let some r ← directCtorMatchReduction? args mInfo then"
+assert_contains "$opt_trace_fastpath_match" "discard <| bumpProfileCounter \"reduceMatch.try\""
+
+match_fastpath_project="$tmpdir/match-fastpath-project"
+mkdir -p \
+  "$match_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting"
+cp "$project/manifest.json" "$match_fastpath_project/manifest.json"
+cat > "$match_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean" <<'LEAN'
+open Lean Meta Elab
+namespace Blaster.Optimize
+
+def reduceMatch? (f : Expr) (args : Array Expr) (mInfo : MatchInfo) : TranslateEnvT (Option Expr) := do
+ if !(← allMatchDiscrsAreCtor args mInfo.getFirstDiscrPos mInfo.getFirstAltPos) then return none
+ let m := mkAppN f args
+ match (← get).optEnv.whnfCache.get? m with
+ | some b => return b
+ | none =>
+     let res ← tryReduction? args
+     modify (fun env => { env with optEnv.whnfCache := env.optEnv.whnfCache.insert m res})
+     return res
+
+   where
+
+    allMatchDiscrsAreCtor (args : Array Expr) (idx : Nat) (stop : Nat) : TranslateEnvT Bool := do
+     if idx ≥ stop then return true
+     else if !(← isConstructor args[idx]!) then return false
+     else allMatchDiscrsAreCtor args (idx + 1) stop
+
+    commonMatchReduction?
+      (auxApp : Expr) (args : Array Expr) (hs : Array Expr) : TranslateEnvT (Option Expr) := do
+        let auxApp ← whnf (mkAppN auxApp hs)
+        let auxAppFn := auxApp.getAppFn
+        return none
+
+end Blaster.Optimize
+LEAN
+
+match_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_MATCH_FASTPATH=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/match-fastpath-lake.log" \
+  "$RUNNER" "$match_fastpath_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$match_fastpath_output" "enabled Blaster match-reduction constructor fast path:"
+assert_contains "$match_fastpath_output" "Blaster manifest Lake targets complete:"
+match_fastpath_patch=$(cat "$match_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeMatch.lean")
+assert_contains "$match_fastpath_patch" "private inductive CtorPatternMatch"
+assert_contains "$match_fastpath_patch" "private inductive CtorAltMatch"
+assert_contains "$match_fastpath_patch" "private def ctorAppInfo?"
+assert_contains "$match_fastpath_patch" "private def directCtorMatchReduction?"
+assert_contains "$match_fastpath_patch" "if let some r ← directCtorMatchReduction? args mInfo then"
+assert_contains "$match_fastpath_patch" "return some r"
+
+match_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_MATCH_FASTPATH=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/match-fastpath-again-lake.log" \
+  "$RUNNER" "$match_fastpath_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$match_fastpath_again_output" "BLASTER_LAKE_MATCH_FASTPATH already present:"
+assert_contains "$match_fastpath_again_output" "Blaster manifest Lake targets complete:"
 
 if "$RUNNER" --dry-run "$project" CabolBlaster.Unknown >"$tmpdir/unknown.out" 2>&1; then
   fail "runner accepted an undeclared target override"

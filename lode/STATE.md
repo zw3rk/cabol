@@ -407,21 +407,30 @@ fuel-exhaustion semantics.
 
 A subsequent local CEK-specialized `#prep_uplc` path now exists as an
 opt-in runner patch (`BLASTER_LAKE_PREP_CEK=1`, generated workspaces
-only). It evaluates CEK `State` / `Term` / `Frame` constructors in Lean
-meta code instead of sending the whole `runSteps` expression to
-Blaster's generic optimizer. It preserves the semantic fixes found by
-the prototype: `UnConstrData` returns a `Const.Pair` whose fields are
-`Const.Integer` and `Const.ConstDataList`; symbolic `FstPair` /
-`SndPair` use `Prod.fst` / `Prod.snd`; and list builtins support
-generic `Const.ConstList` in addition to `ConstDataList` /
-`ConstPairDataList`. With selective continuation specialization for
-symbolic data/list/pair-list paths, the disposable CTF-06 workspace
-builds full-fuel `CabolBlaster.Prepared`; generated module time was
-1.7-15s after dependency replay in local probes. Full
-`CabolBlaster.Theorems` still times out after 300s with the original
-generated `blaster (timeout: 10)` proof. Temporary proof experiments
-show the remaining blocker is theorem-side proof search over unfolded
-match-shaped source hypotheses and the prepared match tree, not
+only). It applies a conservative Blaster match-reduction fast path
+(`BLASTER_LAKE_MATCH_FASTPATH=1`, also available independently) that
+selects known-constructor match alternatives directly and falls back to
+the existing reducer for named/unknown patterns, avoiding generic
+matcher-body WHNF in the #138 hot path. It also evaluates CEK `State` /
+`Term` / `Frame` constructors in Lean meta code instead of sending the
+whole `runSteps` expression to Blaster's generic optimizer. It
+preserves the semantic fixes found by the prototype: `UnConstrData`
+returns a `Const.Pair` whose fields are `Const.Integer` and
+`Const.ConstDataList`; symbolic `FstPair` / `SndPair` use `Prod.fst` /
+`Prod.snd`; and list builtins support generic `Const.ConstList` in
+addition to `ConstDataList` / `ConstPairDataList`. With selective
+continuation specialization for symbolic data/list/pair-list paths, the
+disposable CTF-06 workspace builds full-fuel `CabolBlaster.Prepared`;
+generated module time was 1.7-15s after dependency replay in local
+probes. A traced CTF-06 theorem-side scratch run with the match fast path
+showed the prior generic matcher-WHNF path gone (`reduceMatch.try`
+stayed at zero), then exposed broad traversal of the expanded theorem
+formula (`Eq`, `BEq.beq`, `Not`, `LT.lt`, `List.cons`, and
+`Data.Constr`) as the next bottleneck. Full `CabolBlaster.Theorems`
+still times out after 300s with the original generated
+`blaster (timeout: 10)` proof. Temporary proof experiments show the
+remaining blocker is theorem-side proof search / optimization over
+unfolded match-shaped source hypotheses and the prepared match tree, not
 `#prep_uplc` preparation.
 
 The root cause is therefore not a single CABOL source fragment or UPLC
@@ -441,19 +450,18 @@ datum equality path around `unConstrData`, `sndPair`, `headList`, and
 also been tightened to include the validator's exact one script-input
 guard and whole-datum replacement predicate, but proof is still blocked
 before theorem solving. The immediate mitigation remains Blaster-side:
-make checkpointing reduce real preserved CEK states cheaply enough for
-the full CTF-06 fuel target, likely by memoizing CEK state
-normalization or adding stronger `runSteps` / `step` match-reduction
-caches upstream. Further generated-UPLC size reductions are still useful
-as secondary pressure relief, but the current blocker is CEK-prep scale,
-not raw UPLC bytes alone. The proper upstream fix for #138 should be a
-CEK-specialized `#prep_uplc` preparation path: build the initial
-symbolic CEK state, run a fuel-bounded meta-level CEK loop over the
-`State` / `Term` / `Frame` expression constructors, residualize only the
-small symbolic ledger-data computations that cannot be decided, and
-emit the prepared state expression directly instead of asking the
-generic Blaster theorem optimizer to rediscover `runSteps` and `step`
-through large match expressions.
+keep CEK preparation out of generic theorem optimization and teach
+Blaster's match reducer to skip generic matcher WHNF when constructor
+discriminators already determine the branch. Further generated-UPLC size
+reductions are still useful as secondary pressure relief, but the #138
+prep blocker is no longer raw UPLC bytes alone. The proper upstream fix
+for #138 should combine a CEK-specialized `#prep_uplc` preparation path
+with the constructor-match fast path: build the initial symbolic CEK
+state, run a fuel-bounded meta-level CEK loop over the `State` / `Term`
+/ `Frame` expression constructors, residualize only the small symbolic
+ledger-data computations that cannot be decided, and avoid asking the
+generic Blaster theorem optimizer to rediscover known constructor
+matches through large match expressions.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing

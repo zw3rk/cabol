@@ -1,17 +1,23 @@
 # CABOL Implementation Gaps
 
 > Last updated: 2026-06-29 (CTF-06 Blaster issue #138 RCA follow-up.
-> The runner now has two opt-in local prep mitigations for generated
+> The runner now has three opt-in local prep mitigations for generated
 > workspaces: resumable intermediate CEK checkpoints with safe optimizer
-> cache preservation, and `BLASTER_LAKE_PREP_CEK=1`, a CEK-specialized
-> `#prep_uplc` patch that avoids generic optimization of `runSteps` /
-> `step` over large CEK states. The specialized path preserves the
-> required builtin semantics (`UnConstrData` pair shape, symbolic
-> `FstPair` / `SndPair`, and generic `ConstList` list ops) and gets
-> CTF-06 full-fuel `CabolBlaster.Prepared` through locally. Full
-> `CabolBlaster.Theorems` is still open: it times out after 300s in
-> theorem-side proof search over match-shaped source hypotheses and the
-> prepared match tree. This is not a CABOL compiler correctness gap.
+> cache preservation, `BLASTER_LAKE_MATCH_FASTPATH=1`, a conservative
+> Blaster match reducer that selects known-constructor alternatives
+> directly instead of WHNF-reducing generic matcher bodies, and
+> `BLASTER_LAKE_PREP_CEK=1`, a CEK-specialized `#prep_uplc` patch that
+> also enables the match fast path and avoids generic optimization of
+> `runSteps` / `step` over large CEK states. The specialized path
+> preserves the required builtin semantics (`UnConstrData` pair shape,
+> symbolic `FstPair` / `SndPair`, and generic `ConstList` list ops) and
+> gets CTF-06 full-fuel `CabolBlaster.Prepared` through locally. A
+> traced scratch CTF-06 run with the match fast path removed the
+> previous generic matcher-WHNF hot path (`reduceMatch.try` stayed at
+> zero). Full `CabolBlaster.Theorems` is still open: it times out after
+> 300s in theorem-side proof search / optimization over match-shaped
+> source hypotheses and the prepared match tree. This is not a CABOL
+> compiler correctness gap.
 > Previous
 > 2026-06-27 fixture follow-up: the fused
 > `COMPUTE ...` / `IF computed < ... REJECT` polarity bug is
