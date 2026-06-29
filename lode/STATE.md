@@ -405,23 +405,24 @@ with chunk 50 rebuilt patched `PlutusCore.UPLC.PreProcess`, completed
 `fun ctx => State.Error`, confirming the final chunk still uses normal
 fuel-exhaustion semantics.
 
-A subsequent local CEK-specialized `#prep_uplc` prototype confirmed the
-shape of the proper fix but is not yet a finished runner path. The
-prototype evaluates CEK `State` / `Term` / `Frame` constructors in
-Lean meta code instead of sending the whole `runSteps` expression to
-Blaster's generic optimizer. It found concrete semantic requirements
-for the final implementation: `UnConstrData` must return a
-`Const.Pair` whose fields are `Const.Integer` and `Const.ConstDataList`;
-symbolic `FstPair` / `SndPair` must use `Prod.fst` / `Prod.snd`; and
-list builtins must support generic `Const.ConstList` in addition to
-`ConstDataList` / `ConstPairDataList`. After those fixes, CTF-06 no
-longer collapsed immediately to a constant error, but the prepared
-formula still grew too large: 10,000 fuel hit Lean's default WHNF
-heartbeat limit, unlimited heartbeats stayed CPU-bound past 100s, and a
-symbolic-`ifThenElse` continuation helper alone did not complete under a
-120s guard. The open implementation item is now residual sharing or
-memoized CEK continuation normalization for symbolic branches and
-data/list cases.
+A subsequent local CEK-specialized `#prep_uplc` path now exists as an
+opt-in runner patch (`BLASTER_LAKE_PREP_CEK=1`, generated workspaces
+only). It evaluates CEK `State` / `Term` / `Frame` constructors in Lean
+meta code instead of sending the whole `runSteps` expression to
+Blaster's generic optimizer. It preserves the semantic fixes found by
+the prototype: `UnConstrData` returns a `Const.Pair` whose fields are
+`Const.Integer` and `Const.ConstDataList`; symbolic `FstPair` /
+`SndPair` use `Prod.fst` / `Prod.snd`; and list builtins support
+generic `Const.ConstList` in addition to `ConstDataList` /
+`ConstPairDataList`. With selective continuation specialization for
+symbolic data/list/pair-list paths, the disposable CTF-06 workspace
+builds full-fuel `CabolBlaster.Prepared`; generated module time was
+1.7-15s after dependency replay in local probes. Full
+`CabolBlaster.Theorems` still times out after 300s with the original
+generated `blaster (timeout: 10)` proof. Temporary proof experiments
+show the remaining blocker is theorem-side proof search over unfolded
+match-shaped source hypotheses and the prepared match tree, not
+`#prep_uplc` preparation.
 
 The root cause is therefore not a single CABOL source fragment or UPLC
 lambda getting stuck. It is Blaster's `#prep_uplc` optimizing the

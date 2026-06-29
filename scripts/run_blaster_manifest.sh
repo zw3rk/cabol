@@ -45,6 +45,12 @@ Environment:
                                   optimize CEK preparation in chunks of at
                                   most N fuel steps. Experimental; requires
                                   BLASTER_LAKE_REUSE=0.
+  BLASTER_LAKE_PREP_CEK=1        Patch PlutusCore's #prep_uplc command to use
+                                  CABOL's experimental specialized CEK
+                                  preparation path. Requires
+                                  BLASTER_LAKE_REUSE=0 and is incompatible
+                                  with BLASTER_LAKE_PREP_TRACE and
+                                  BLASTER_LAKE_PREP_CHECKPOINT_CHUNK.
   BLASTER_LAKE_OPT_TRACE=1       Patch Blaster's optimizer in this generated
                                   project to emit progress counters while
                                   #prep_uplc is running. Requires
@@ -585,6 +591,44 @@ path.write_text(text, encoding="utf-8")
 PY
 
   echo -e "${YELLOW}enabled #prep_uplc checkpointing:${NC} $prep (chunk=$chunk)" >&2
+}
+
+patch_prep_cek() {
+  local workspace=$1
+  local pkg="$workspace/.lake/packages/PlutusCore"
+  local prep="$pkg/PlutusCore/UPLC/PreProcess.lean"
+  local patch="$REPO_ROOT/scripts/blaster_prep_cek.patch"
+
+  if ! truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+  if truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; then
+    echo -e "${RED}BLASTER_LAKE_PREP_CEK is incompatible with BLASTER_LAKE_PREP_TRACE and BLASTER_LAKE_PREP_CHECKPOINT_CHUNK${NC}" >&2
+    return 1
+  fi
+  if [ ! -f "$prep" ]; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK; PreProcess.lean not found:${NC} $prep" >&2
+    return 1
+  fi
+  if [ ! -f "$patch" ]; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK; patch file not found:${NC} $patch" >&2
+    return 1
+  fi
+  if grep -qF "cabolOptimizePrepSpecialized" "$prep"; then
+    echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK already present:${NC} $prep" >&2
+    return 0
+  fi
+  if ! ( cd "$pkg" && git apply --unidiff-zero --check "$patch" ); then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK; patch did not apply cleanly:${NC} $prep" >&2
+    echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
+    return 1
+  fi
+  ( cd "$pkg" && git apply --unidiff-zero "$patch" )
+
+  echo -e "${YELLOW}enabled #prep_uplc specialized CEK preparation:${NC} $prep" >&2
 }
 
 patch_optimizer_trace() {
@@ -1330,6 +1374,7 @@ build_in_project() {
     run_lake "update" "${LAKE_CMD[@]}" update
     patch_prep_trace "$project_dir"
     patch_prep_checkpoint "$project_dir"
+    patch_prep_cek "$project_dir"
     patch_optimizer_trace "$project_dir"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
@@ -1398,6 +1443,7 @@ NIXLAKE
     fi
     patch_prep_trace "$ws"
     patch_prep_checkpoint "$ws"
+    patch_prep_cek "$ws"
     patch_optimizer_trace "$ws"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
@@ -1409,9 +1455,16 @@ NIXLAKE
 
 reuse=${BLASTER_LAKE_REUSE:-1}
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
+   truthy "${BLASTER_LAKE_PREP_CEK:-0}" && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; }; then
+  echo -e "${RED}BLASTER_LAKE_PREP_CEK is incompatible with BLASTER_LAKE_PREP_TRACE and BLASTER_LAKE_PREP_CHECKPOINT_CHUNK${NC}" >&2
+  exit 2
+fi
+
+if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
-  echo -e "${RED}Blaster trace/checkpoint patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
+  echo -e "${RED}Blaster source patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2
 fi
 

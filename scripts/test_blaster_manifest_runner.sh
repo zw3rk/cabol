@@ -83,6 +83,11 @@ dry_checkpoint_output=$(BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=100 \
 assert_contains "$dry_checkpoint_output" "DRY-RUN update: lake update"
 assert_contains "$dry_checkpoint_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
 
+dry_cek_output=$(BLASTER_LAKE_PREP_CEK=1 \
+  "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$dry_cek_output" "DRY-RUN update: lake update"
+assert_contains "$dry_cek_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
+
 fakebin="$tmpdir/fakebin"
 mkdir -p "$fakebin"
 cat > "$fakebin/nix" <<'SH'
@@ -141,7 +146,7 @@ if BLASTER_LAKE_PREP_TRACE=1 \
   fail "runner allowed #prep_uplc trace patching against the shared workspace"
 fi
 prep_trace_reuse_output=$(cat "$tmpdir/prep-trace-reuse.out")
-assert_contains "$prep_trace_reuse_output" "Blaster trace/checkpoint patching requires BLASTER_LAKE_REUSE=0"
+assert_contains "$prep_trace_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
 
 if BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=100 \
   LAKE="$profile_lake" \
@@ -149,7 +154,26 @@ if BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=100 \
   fail "runner allowed #prep_uplc checkpointing against the shared workspace"
 fi
 prep_checkpoint_reuse_output=$(cat "$tmpdir/prep-checkpoint-reuse.out")
-assert_contains "$prep_checkpoint_reuse_output" "Blaster trace/checkpoint patching requires BLASTER_LAKE_REUSE=0"
+assert_contains "$prep_checkpoint_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
+
+if BLASTER_LAKE_PREP_CEK=1 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/prep-cek-reuse.out" 2>&1; then
+  fail "runner allowed #prep_uplc CEK patching against the shared workspace"
+fi
+prep_cek_reuse_output=$(cat "$tmpdir/prep-cek-reuse.out")
+assert_contains "$prep_cek_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
+
+if BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PREP_CEK=1 \
+  BLASTER_LAKE_PREP_TRACE=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/prep-cek-conflict-lake.log" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/prep-cek-conflict.out" 2>&1; then
+  fail "runner allowed conflicting #prep_uplc CEK and trace patches"
+fi
+prep_cek_conflict_output=$(cat "$tmpdir/prep-cek-conflict.out")
+assert_contains "$prep_cek_conflict_output" "BLASTER_LAKE_PREP_CEK is incompatible"
 
 if BLASTER_LAKE_REUSE=0 \
   BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=abc \

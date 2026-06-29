@@ -3132,6 +3132,23 @@ dependencies.
   residual-sharing/memoization for symbolic CEK continuations and
   symbolic data/list case residuals, not more checkpoint cache tuning
   and not CABOL UPLC reshaping.
+  A follow-up local runner patch (`BLASTER_LAKE_PREP_CEK=1`) now ships
+  that CEK-specialized preparer as an opt-in, generated-workspace-only
+  mitigation. It applies a local PlutusCore `PreProcess.lean` patch,
+  avoids the generic `runSteps` optimizer path for preparation, keeps
+  the corrected builtin semantics above, and specializes symbolic
+  data/list/pair-list continuations enough for CTF-06
+  `CabolBlaster.Prepared` to complete. The disposable CTF-06 workspace
+  built `CabolBlaster.Prepared` with full 10,000 fuel; generated module
+  time ranged from 1.7s to 15s after dependency replay, depending on
+  which selective continuation-specialization variant was under test.
+  `CabolBlaster.Theorems` still timed out after 300s with the original
+  generated `blaster (timeout: 10)` proof. Temporary proof experiments
+  show the remaining blocker is theorem-side proof search over the
+  unfolded lowered source hypotheses and prepared match tree, not
+  `#prep_uplc` preparation. Next work: add proof-context reduction /
+  case-split support for match-shaped hypotheses, or generate smaller
+  theorem obligations for CTF-06's datum/value equality path.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and
