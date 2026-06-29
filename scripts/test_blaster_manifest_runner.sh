@@ -711,9 +711,55 @@ assert_contains "$proof_fastpath_again_output" "Blaster manifest Lake targets co
 
 smt_compat_project="$tmpdir/smt-compat-project"
 mkdir -p \
+  "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt" \
   "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate" \
   "$smt_compat_project/.lake/packages/Blaster/Blaster/Optimize"
 cp "$project/manifest.json" "$smt_compat_project/manifest.json"
+cat > "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Syntax.lean" <<'LEAN'
+namespace Blaster.Smt
+
+mutual
+inductive SmtAttribute where
+  | Pattern
+  | Qid
+
+inductive SmtTerm where
+ | AnnotatedTerm (t : SmtTerm) (annot : Array SmtAttribute)
+end
+
+mutual
+@[inline] private partial def SmtAttribute.toString (a : SmtAttribute) : String :=
+  match a with
+  | .Pattern => ":pattern ()"
+  | .Qid => ":qid q"
+
+@[inline] private partial def SmtTerm.toString (e : SmtTerm) : String :=
+   match e with
+   | .AnnotatedTerm t annot =>
+       let sannot := Array.foldl (fun acc a => s!"{acc} {a.toString}") "" annot
+       s!"(!{t.toString} {sannot})\n"
+end
+
+end Blaster.Smt
+LEAN
+cat > "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/EmitCommand.lean" <<'LEAN'
+namespace Blaster.Smt
+
+def SmtTerm.emit (e : SmtTerm) : TranslateEnvT Unit := do
+  match e with
+   | .AnnotatedTerm t annot =>
+       h.putStr "(!"
+       t.emit
+       h.putStr " "
+       Array.forM
+         (λ a => do
+           h.putStr " "
+           a.emit
+         ) annot
+       h.putStr ")\n"
+
+end Blaster.Smt
+LEAN
 cat > "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean" <<'LEAN'
 import Lean
 open Lean Meta Blaster.Optimize
@@ -859,6 +905,19 @@ def translateApp
             termTranslator args[0]!
        | _ => return none
 
+    translateRelational? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      match n with
+       | ``BEq.beq
+       | ``LE.le
+       | ``LT.lt =>
+            if (← isOpaqueRelational n args) then
+              if args.size == 3 then
+                throwEnvError "translateRelational?: unexpected partially applied {n} got {reprStr args}"
+              if args.size == 2 then return (← termTranslator (← Optimize.etaExpand e))
+              createAppN f (← Sum.inl <$> translateOpaqueFun f n args) args termTranslator
+            else return none -- undefined fun class case
+       | _ => return none
+
     getUndeclFunAppInst (f : Expr) (params : ImplicitParameters) : TranslateEnvT Expr := do
       let instAux ← getInstApp f params
       let genericArgs ← retrieveGenericFVars params
@@ -870,12 +929,35 @@ def translateApp
     translateFullyApplied? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
       return none
 
+def translateProj
+  (n : Name) (idx : Nat) (p : Expr)
+  (termTranslator : Expr → TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do
+ let selectorSym := mkCtorSelectorSymbol (← getProjectionCtor n) idx
+ return (mkSimpleSmtAppN selectorSym #[← termTranslator p])
+
 end Blaster.Smt
 LEAN
 cat > "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Quantifier.lean" <<'LEAN'
 import Lean
 open Lean Meta Blaster.Optimize
 namespace Blaster.Smt
+
+/-- Translate opaque sorts to their Smt counterpart.
+    An error is triggered when `e` does not correspond to a name expression.
+    TODO: update function when opacifying other Lean inductive types (e.g., BitVector, Char, etc).
+-/
+def translateOpaqueType (e : Expr) : TranslateEnvT (Option SortExpr) := do
+ match e with
+ | Expr.const n _ =>
+    match n with
+    | ``Bool => translateSmtEquivType e boolSymbol boolSort
+    | ``Empty => translateEmptyType e
+    | ``Int => translateSmtEquivType e intSymbol intSort
+    | ``Nat => translateNatType e
+    | ``PEmpty => translatePEmptyType e
+    | ``String => translateSmtEquivType e stringSymbol stringSort
+    | _ => return none
+ | _ => throwEnvError "translateOpaqueType: name expression expected but got {reprStr e}"
 
 partial def translateTypeAux
   (termTranslator : Expr → TranslateEnvT SmtTerm)
@@ -886,7 +968,25 @@ partial def translateTypeAux
    | Expr.const .. => translateNonOpaqueType e t.getAppArgs
         (λ a b => translateTypeAux termTranslator a b)
         termTranslator topts
+   | Expr.fvar v =>
+      let t ← inferTypeEnv e
+      if !(isTypeUniverse t) then throwEnvError "translateType: sort type expected but got {reprStr t}"
+      return .SymbolSort (← typeParamNameToSmtSymbol v false)
+   | Expr.sort .zero =>
+        let decl ← generateSortInstDecl e
+        return decl.instSort
+   | Expr.sort .. => throwEnvError "translateType: unexpected sort type {reprStr e}"
    | _ => throwEnvError "translateType: type expression expected but got {reprStr e}"
+
+def createPredQualifierAppAux'
+  (st : SmtTerm) (t : Expr) (decl : IndTypeDeclaration)
+  (inPredQualifier := false) : TranslateEnvT SmtTerm := do
+  if decl.instInstanceSort.isNone then
+    return mkSimpleSmtAppN decl.instName #[st]
+  else
+    let Expr.fvar v := t
+         | throwEnvError "createPredQualifierAppAux: FVarExpr expected for polymorphic type but got {reprStr t}"
+    return (mkSimpleSmtAppN decl.instName #[st, smtSimpleVarId (← typeParamNameToSmtSymbol v (unique := !inPredQualifier))])
 
 def createPredQualifierAppAux (st : SmtTerm) (t : Expr) (inPredQualifier := false) : TranslateEnvT SmtTerm := do
   let some decl ← getPredicateDeclaration t
@@ -918,6 +1018,8 @@ smt_compat_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$smt_compat_output" "enabled Blaster SMT translation compatibility patch:"
 assert_contains "$smt_compat_output" "Blaster manifest Lake targets complete:"
 smt_compat_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean")
+smt_compat_syntax_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Syntax.lean")
+smt_compat_emit_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/EmitCommand.lean")
 assert_contains "$smt_compat_patch" '| ``ite => getOpaqueSmtEquivFun f iteSymbol'
 assert_contains "$smt_compat_patch" "let retType' ← removeTypeAbbrev retType"
 assert_contains "$smt_compat_patch" "createPredQualifierAppAux f_applyTerm retType'"
@@ -934,6 +1036,11 @@ assert_contains "$smt_compat_patch" 'Expr.const ``Nat _ => return natLitSmt lit'
 assert_contains "$smt_compat_patch" '| ``Decidable.decide =>'
 assert_contains "$smt_compat_patch" "if args.size != 2 then"
 assert_contains "$smt_compat_patch" "termTranslator args[0]!"
+assert_contains "$smt_compat_patch" "let some lhs := args[args.size - 2]?"
+assert_contains "$smt_compat_patch" "return mkSmtAppN smtId #[← termTranslator lhs, ← termTranslator rhs]"
+assert_contains "$smt_compat_patch" "isOpaqueExternalTypeExpr receiverType"
+assert_contains "$smt_compat_patch" "declareFun selectorSym #[domain] range"
+assert_contains "$smt_compat_patch" "updateFunInstCacheBase selectorKey (.SimpleIdent selectorSym)"
 assert_contains "$smt_compat_patch" "translateUninterpretedDefApp?"
 assert_contains "$smt_compat_patch" "if isForbiddenConst n then return none"
 assert_contains "$smt_compat_patch" "if (← isOpaqueFun n args) then return none"
@@ -946,11 +1053,23 @@ assert_contains "$smt_compat_patch" "generalizeRecCall (mkConst unsafeName us) p
 assert_contains "$smt_compat_patch" "cacheFunName instApp"
 assert_contains "$smt_compat_patch" "let optimized ← optimizeExpr generalized"
 assert_contains "$smt_compat_patch" "storeRecFunDef instApp params optimized"
+assert_contains "$smt_compat_syntax_patch" 's!"(! {t.toString} {sannot})\n"'
+assert_contains "$smt_compat_emit_patch" 'h.putStr "(! "'
 smt_compat_quantifier_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Quantifier.lean")
 smt_compat_env_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Optimize/Env.lean")
+assert_contains "$smt_compat_quantifier_patch" "def opaqueExternalTypeNames : NameHashSet :="
+assert_contains "$smt_compat_quantifier_patch" '"CardanoLedgerApi.V3.Contexts.ScriptContext".toName'
+assert_contains "$smt_compat_quantifier_patch" "def translateOpaqueExternalType"
+assert_contains "$smt_compat_quantifier_patch" "definePredQualifier decl.instName #[sort] (some true)"
+assert_contains "$smt_compat_quantifier_patch" "if isOpaqueExternalTypeName n then"
 assert_contains "$smt_compat_quantifier_patch" "let t := headBeta' t"
 assert_contains "$smt_compat_quantifier_patch" "let t ← removeTypeAbbrev (headBeta' t)"
-assert_contains "$smt_compat_quantifier_patch" "let some decl ← getPredicateDeclaration t"
+assert_contains "$smt_compat_quantifier_patch" "if t.isForall then"
+assert_contains "$smt_compat_quantifier_patch" "return (← translateArrowType t topts)"
+assert_contains "$smt_compat_quantifier_patch" "let decl ← generateSortInstDecl e"
+assert_contains "$smt_compat_quantifier_patch" "return trueSmt"
+assert_contains "$smt_compat_quantifier_patch" "match ← getPredicateDeclaration t with"
+assert_contains "$smt_compat_quantifier_patch" "| Expr.fvar _ => return trueSmt"
 assert_contains "$smt_compat_env_patch" "| Expr.bvar _ => return false"
 
 smt_compat_again_output=$(BLASTER_LAKE_REUSE=0 \

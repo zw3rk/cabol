@@ -1427,6 +1427,8 @@ patch_smt_compat() {
   local workspace=$1
   local app="$workspace/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean"
   local quant="$workspace/.lake/packages/Blaster/Blaster/Smt/Translate/Quantifier.lean"
+  local syntax="$workspace/.lake/packages/Blaster/Blaster/Smt/Syntax.lean"
+  local emit="$workspace/.lake/packages/Blaster/Blaster/Smt/EmitCommand.lean"
   local env="$workspace/.lake/packages/Blaster/Blaster/Optimize/Env.lean"
 
   if ! truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" && ! truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
@@ -1436,7 +1438,7 @@ patch_smt_compat() {
     return 0
   fi
 
-  for path in "$app" "$quant" "$env"; do
+  for path in "$app" "$quant" "$syntax" "$emit" "$env"; do
     if [ ! -f "$path" ]; then
       echo -e "${RED}cannot enable BLASTER_LAKE_SMT_COMPAT; Blaster source not found:${NC} $path" >&2
       return 1
@@ -1446,10 +1448,17 @@ patch_smt_compat() {
   if grep -qF "translateUninterpretedDefApp?" "$app" && \
      grep -qF "translateDefConstant?" "$app" && \
      grep -qF "recoverRecFunBody" "$app" && \
+     grep -qF "let some lhs := args[args.size - 2]?" "$app" && \
+     grep -qF "isOpaqueExternalTypeExpr receiverType" "$app" && \
      grep -qF '| ``Decidable.decide =>' "$app" && \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" && \
+     grep -qF "opaqueExternalTypeNames" "$quant" && \
      grep -qF "let t ← removeTypeAbbrev (headBeta' t)" "$quant" && \
      grep -qF "let t := headBeta' t" "$quant" && \
+     grep -qF "| Expr.fvar _ => return trueSmt" "$quant" && \
+     grep -qF "| Expr.sort .. =>" "$quant" && \
+     grep -qF 's!"(! {t.toString} {sannot})\n"' "$syntax" && \
+     grep -qF 'h.putStr "(! "' "$emit" && \
      grep -qF "| Expr.bvar _ => return false" "$env"; then
     echo -e "${YELLOW}BLASTER_LAKE_SMT_COMPAT already present:${NC} $app" >&2
     return 0
@@ -1457,20 +1466,26 @@ patch_smt_compat() {
   if grep -qF "translateUninterpretedDefApp?" "$app" || \
      grep -qF "translateDefConstant?" "$app" || \
      grep -qF "recoverRecFunBody" "$app" || \
+     grep -qF "let some lhs := args[args.size - 2]?" "$app" || \
+     grep -qF "isOpaqueExternalTypeExpr receiverType" "$app" || \
      grep -qF '| ``Decidable.decide =>' "$app" || \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" || \
+     grep -qF "opaqueExternalTypeNames" "$quant" || \
      grep -qF "let t ← removeTypeAbbrev (headBeta' t)" "$quant" || \
+     grep -qF "| Expr.fvar _ => return trueSmt" "$quant" || \
+     grep -qF 's!"(! {t.toString} {sannot})\n"' "$syntax" || \
+     grep -qF 'h.putStr "(! "' "$emit" || \
      grep -qF "| Expr.bvar _ => return false" "$env"; then
     echo -e "${RED}cannot enable BLASTER_LAKE_SMT_COMPAT; partial prior patch is already present:${NC} $app" >&2
     echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
     return 1
   fi
 
-  "$PYTHON3" - "$app" "$quant" "$env" <<'PY'
+  "$PYTHON3" - "$app" "$quant" "$syntax" "$emit" "$env" <<'PY'
 from pathlib import Path
 import sys
 
-app_path, quant_path, env_path = map(Path, sys.argv[1:])
+app_path, quant_path, syntax_path, emit_path, env_path = map(Path, sys.argv[1:])
 path = app_path
 text = app_path.read_text(encoding="utf-8")
 
@@ -1608,6 +1623,37 @@ replace_once(
 )
 
 replace_once(
+    "    translateRelational? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n"
+    "      match n with\n"
+    "       | ``BEq.beq\n"
+    "       | ``LE.le\n"
+    "       | ``LT.lt =>\n"
+    "            if (← isOpaqueRelational n args) then\n"
+    "              if args.size == 3 then\n"
+    "                throwEnvError \"translateRelational?: unexpected partially applied {n} got {reprStr args}\"\n"
+    "              if args.size == 2 then return (← termTranslator (← Optimize.etaExpand e))\n"
+    "              createAppN f (← Sum.inl <$> translateOpaqueFun f n args) args termTranslator\n"
+    "            else return none -- undefined fun class case\n"
+    "       | _ => return none\n",
+    "    translateRelational? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n"
+    "      match n with\n"
+    "       | ``BEq.beq\n"
+    "       | ``LE.le\n"
+    "       | ``LT.lt =>\n"
+    "            if (← isOpaqueRelational n args) then\n"
+    "              if args.size == 3 then\n"
+    "                throwEnvError \"translateRelational?: unexpected partially applied {n} got {reprStr args}\"\n"
+    "              if args.size == 2 then return (← termTranslator (← Optimize.etaExpand e))\n"
+    "              let some lhs := args[args.size - 2]? | return none\n"
+    "              let some rhs := args[args.size - 1]? | return none\n"
+    "              let smtId ← translateOpaqueFun f n args\n"
+    "              return mkSmtAppN smtId #[← termTranslator lhs, ← termTranslator rhs]\n"
+    "            else return none -- undefined fun class case\n"
+    "       | _ => return none\n",
+    "relational explicit operand translator",
+)
+
+replace_once(
     "         if let some r ← translateTheorem n args then return r\n"
     "         if let some r ← translateInductivePredicate? f n args then return r\n",
     "         if let some r ← translateTheorem n args then return r\n"
@@ -1682,6 +1728,30 @@ replace_once(
     "recursive function body cache miss recovery",
 )
 
+replace_once(
+    "def translateProj\n"
+    "  (n : Name) (idx : Nat) (p : Expr)\n"
+    "  (termTranslator : Expr → TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do\n"
+    " let selectorSym := mkCtorSelectorSymbol (← getProjectionCtor n) idx\n"
+    " return (mkSimpleSmtAppN selectorSym #[← termTranslator p])\n",
+    "def translateProj\n"
+    "  (n : Name) (idx : Nat) (p : Expr)\n"
+    "  (termTranslator : Expr → TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do\n"
+    " let selectorSym := mkCtorSelectorSymbol (← getProjectionCtor n) idx\n"
+    " let receiverType ← removeTypeAbbrev (← inferTypeEnv p)\n"
+    " if isOpaqueExternalTypeExpr receiverType then\n"
+    "   let domain ← translateType termTranslator receiverType\n"
+    "   let range ← translateType termTranslator (← inferTypeEnv (Expr.proj n idx p))\n"
+    "   let selectorKey := mkConst (Name.str n s!\"opaque_proj_{idx}\")\n"
+    "   match (← get).smtEnv.funInstCache.get? selectorKey with\n"
+    "   | none =>\n"
+    "       declareFun selectorSym #[domain] range\n"
+    "       updateFunInstCacheBase selectorKey (.SimpleIdent selectorSym)\n"
+    "   | some _ => pure ()\n"
+    " return (mkSimpleSmtAppN selectorSym #[← termTranslator p])\n",
+    "opaque external projection translator",
+)
+
 app_text = text
 
 quant_text = quant_path.read_text(encoding="utf-8")
@@ -1693,6 +1763,88 @@ def replace_once_in(source: str, old: str, new: str, path: Path, label: str) -> 
 
 quant_text = replace_once_in(
     quant_text,
+    "/-- Translate opaque sorts to their Smt counterpart.\n"
+    "    An error is triggered when `e` does not correspond to a name expression.\n"
+    "    TODO: update function when opacifying other Lean inductive types (e.g., BitVector, Char, etc).\n"
+    "-/\n",
+    "def opaqueExternalTypeNames : NameHashSet :=\n"
+    "  List.foldr (fun c s => s.insert c) Std.HashSet.emptyWithCapacity\n"
+    "  [\n"
+    "    \"CardanoLedgerApi.V1.Contexts.ScriptContext\".toName,\n"
+    "    \"CardanoLedgerApi.V1.Contexts.TxInfo\".toName,\n"
+    "    \"CardanoLedgerApi.V1.Contexts.TxInInfo\".toName,\n"
+    "    \"CardanoLedgerApi.V1.Tx.TxOut\".toName,\n"
+    "    \"CardanoLedgerApi.V2.Contexts.ScriptContext\".toName,\n"
+    "    \"CardanoLedgerApi.V2.Contexts.TxInfo\".toName,\n"
+    "    \"CardanoLedgerApi.V2.Contexts.TxInInfo\".toName,\n"
+    "    \"CardanoLedgerApi.V2.Tx.TxOut\".toName,\n"
+    "    \"CardanoLedgerApi.V3.Contexts.ScriptContext\".toName,\n"
+    "    \"CardanoLedgerApi.V3.Contexts.TxInfo\".toName,\n"
+    "    \"CardanoLedgerApi.V3.Contexts.TxInInfo\".toName,\n"
+    "    \"CardanoLedgerApi.V3.Tx.TxOut\".toName,\n"
+    "    \"CardanoLedgerApi.V3.TxCert.TxCert\".toName,\n"
+    "    \"CardanoLedgerApi.V3.TxCert.Delegatee\".toName,\n"
+    "    \"CardanoLedgerApi.V3.TxCert.DRep\".toName,\n"
+    "    \"CardanoLedgerApi.V3.Governance.Voter\".toName,\n"
+    "    \"CardanoLedgerApi.V3.Governance.ProposalProcedure\".toName,\n"
+    "    \"CardanoLedgerApi.V3.Governance.GovernanceActionId\".toName\n"
+    "  ]\n\n"
+    "def isOpaqueExternalTypeName (n : Name) : Bool :=\n"
+    "  opaqueExternalTypeNames.contains n\n\n"
+    "def isOpaqueExternalTypeExpr (e : Expr) : Bool :=\n"
+    "  match e.getAppFn with\n"
+    "  | Expr.const n _ => isOpaqueExternalTypeName n\n"
+    "  | _ => false\n\n"
+    "def translateOpaqueExternalType (e : Expr) (n : Name) : TranslateEnvT SortExpr := do\n"
+    "  match (← get).smtEnv.indTypeInstCache.get? e with\n"
+    "  | some decl => return decl.instSort\n"
+    "  | none =>\n"
+    "      let sortSym := indNameToSmtSymbol n\n"
+    "      let sort := .SymbolSort sortSym\n"
+    "      declareSort sortSym 0\n"
+    "      let decl ← updateIndInstCache e (nameToSmtSymbol n) sort\n"
+    "      definePredQualifier decl.instName #[sort] (some true)\n"
+    "      return sort\n\n"
+    "/-- Translate opaque sorts to their Smt counterpart.\n"
+    "    An error is triggered when `e` does not correspond to a name expression.\n"
+    "    TODO: update function when opacifying other Lean inductive types (e.g., BitVector, Char, etc).\n"
+    "-/\n",
+    quant_path,
+    "opaque external type helpers",
+)
+
+quant_text = replace_once_in(
+    quant_text,
+    " | Expr.const n _ =>\n"
+    "    match n with\n",
+    " | Expr.const n _ =>\n"
+    "    if isOpaqueExternalTypeName n then\n"
+    "      return some (← translateOpaqueExternalType e n)\n"
+    "    match n with\n",
+    quant_path,
+    "opaque external type dispatch",
+)
+
+quant_text = replace_once_in(
+    quant_text,
+    "  else\n"
+    "    let Expr.fvar v := t\n"
+    "         | throwEnvError \"createPredQualifierAppAux: FVarExpr expected for polymorphic type but got {reprStr t}\"\n"
+    "    return (mkSimpleSmtAppN decl.instName #[st, smtSimpleVarId (← typeParamNameToSmtSymbol v (unique := !inPredQualifier))])\n",
+    "  else\n"
+    "    match t with\n"
+    "    | Expr.fvar v =>\n"
+    "        return (mkSimpleSmtAppN decl.instName #[st, smtSimpleVarId (← typeParamNameToSmtSymbol v (unique := !inPredQualifier))])\n"
+    "    | Expr.sort .. =>\n"
+    "        return trueSmt\n"
+    "    | _ =>\n"
+    "        throwEnvError \"createPredQualifierAppAux: FVarExpr expected for polymorphic type but got {reprStr t}\"\n",
+    quant_path,
+    "predicate qualifier sort handling",
+)
+
+quant_text = replace_once_in(
+    quant_text,
     "partial def translateTypeAux\n"
     "  (termTranslator : Expr → TranslateEnvT SmtTerm)\n"
     "  (t : Expr) (topts := (default : TypeOptions)) :\n"
@@ -1702,20 +1854,54 @@ quant_text = replace_once_in(
     "  (termTranslator : Expr → TranslateEnvT SmtTerm)\n"
     "  (t : Expr) (topts := (default : TypeOptions)) :\n"
     "  TranslateEnvT SortExpr := do\n"
-    "   let t := headBeta' t\n"
+    "   let t ← removeTypeAbbrev (headBeta' t)\n"
     "   let e := t.getAppFn\n",
     quant_path,
-    "type translator head beta reduction",
+    "type translator normalization",
+)
+
+quant_text = replace_once_in(
+    quant_text,
+    "   | Expr.fvar v =>\n"
+    "      let t ← inferTypeEnv e\n"
+    "      if !(isTypeUniverse t) then throwEnvError \"translateType: sort type expected but got {reprStr t}\"\n",
+    "   | Expr.fvar v =>\n"
+    "      let t ← inferTypeEnv e\n"
+    "      if !(isTypeUniverse t) then\n"
+    "        if t.isForall then\n"
+    "          return (← translateArrowType t topts)\n"
+    "        else\n"
+    "          throwEnvError \"translateType: sort type expected but got {reprStr t}\"\n",
+    quant_path,
+    "type-level function variable handling",
+)
+
+quant_text = replace_once_in(
+    quant_text,
+    "   | Expr.sort .. => throwEnvError \"translateType: unexpected sort type {reprStr e}\"\n",
+    "   | Expr.sort .. =>\n"
+    "        let decl ← generateSortInstDecl e\n"
+    "        return decl.instSort\n",
+    quant_path,
+    "universe sort type handling",
 )
 
 quant_text = replace_once_in(
     quant_text,
     "def createPredQualifierAppAux (st : SmtTerm) (t : Expr) (inPredQualifier := false) : TranslateEnvT SmtTerm := do\n"
-    "  let some decl ← getPredicateDeclaration t\n",
+    "  let some decl ← getPredicateDeclaration t\n"
+    "    | throwEnvError \"createPredQualifierAppAux: predicate declaration expected for {reprStr t}\"\n"
+    "  createPredQualifierAppAux' st t decl inPredQualifier\n",
     "def createPredQualifierAppAux (st : SmtTerm) (t : Expr) (inPredQualifier := false) : TranslateEnvT SmtTerm := do\n"
     "  let t ← removeTypeAbbrev (headBeta' t)\n"
     "  let t := headBeta' t\n"
-    "  let some decl ← getPredicateDeclaration t\n",
+    "  match ← getPredicateDeclaration t with\n"
+    "  | some decl => createPredQualifierAppAux' st t decl inPredQualifier\n"
+    "  | none =>\n"
+    "      match t.getAppFn with\n"
+    "      | Expr.fvar _ => return trueSmt\n"
+    "      | Expr.sort .. => return trueSmt\n"
+    "      | _ => throwEnvError \"createPredQualifierAppAux: predicate declaration expected for {reprStr t}\"\n",
     quant_path,
     "predicate qualifier type normalization",
 )
@@ -1729,8 +1915,30 @@ env_text = replace_once_in(
     "generic parameter bound variable handling",
 )
 
+syntax_text = syntax_path.read_text(encoding="utf-8")
+syntax_text = replace_once_in(
+    syntax_text,
+    '       s!"(!{t.toString} {sannot})\\n"\n',
+    '       s!"(! {t.toString} {sannot})\\n"\n',
+    syntax_path,
+    "SMT annotated term string spacing",
+)
+
+emit_text = emit_path.read_text(encoding="utf-8")
+emit_text = replace_once_in(
+    emit_text,
+    '       h.putStr "(!"\n'
+    "       t.emit\n",
+    '       h.putStr "(! "\n'
+    "       t.emit\n",
+    emit_path,
+    "SMT annotated term emit spacing",
+)
+
 app_path.write_text(app_text, encoding="utf-8")
 quant_path.write_text(quant_text, encoding="utf-8")
+syntax_path.write_text(syntax_text, encoding="utf-8")
+emit_path.write_text(emit_text, encoding="utf-8")
 env_path.write_text(env_text, encoding="utf-8")
 PY
 
