@@ -11465,6 +11465,14 @@ let theorem_can_clear_projection_facts ~program theorem =
       entry_paragraph_is_unconditional_accept program
   | BlasterAcceptsImplies _ -> false
 
+let theorem_can_clear_valid_context_facts theorem =
+  match theorem.conclusion with
+  | BlasterPredicatesImplyAccepts _ -> true
+  | BlasterAcceptsImplies _ -> false
+
+let theorem_should_preserve_valid_context_fact guard =
+  string_contains ~needle:"ctx.scriptContextScriptInfo" guard
+
 let theorem_projection_fact_lines ~program ~applied_name theorem =
   let valid_context = valid_context_guards ~program theorem in
   let script_accepts =
@@ -11529,24 +11537,33 @@ let theorem_projection_fact_lines ~program ~applied_name theorem =
            base)
   in
   let clear_projection_facts =
-    if theorem_can_clear_projection_facts ~program theorem then
-      let valid_names =
-        List.init (List.length valid_context)
-          (fun index -> Printf.sprintf "hValidContext%d" (index + 1))
-      in
-      let source_names =
+    let valid_names =
+      if theorem_can_clear_valid_context_facts theorem then
+        valid_context
+        |> List.mapi (fun index guard ->
+             if theorem_should_preserve_valid_context_fact guard then
+               None
+             else
+               Some
+                 (Printf.sprintf "hValidContext%d" (index + 1)))
+        |> List.filter_map (fun name -> name)
+      else
+        []
+    in
+    let source_names =
+      if theorem_can_clear_projection_facts ~program theorem then
         source_hypotheses
         |> List.mapi (fun index hypothesis ->
              theorem_source_fact_name index hypothesis)
-      in
-      match valid_names @ source_names with
-      | [] -> ""
-      | names ->
-          Printf.sprintf
-            "  clear %s\n"
-            (String.concat " " names)
-    else
-      ""
+      else
+        []
+    in
+    match valid_names @ source_names with
+    | [] -> ""
+    | names ->
+        Printf.sprintf
+          "  clear %s\n"
+          (String.concat " " names)
   in
   base_facts @ valid_facts @ source_facts
   |> String.concat ""

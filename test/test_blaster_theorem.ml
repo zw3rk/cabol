@@ -15229,9 +15229,15 @@ let test_generator_clears_unconditional_accept_predicate_facts _ =
   assert_contains lean
     "have hSource1 :\n      cabolIntegerEquals (cabolOutputsAtScriptHashDatumHashCount cabolScriptHash_pool_script (cabolDatumHash_function_blake2b_256_function_serialise_data_beneficiary_pkh__ ctx) ctx.scriptContextTxInfo.txInfoOutputs) (1) :=";
   assert_contains lean
-    "clear hHypotheses hValidContext hSourceHypotheses\n  clear hValidContext1";
+    "clear hHypotheses hValidContext hSourceHypotheses";
+  assert_not_contains lean "cases hScriptInfo : ctx.scriptContextScriptInfo";
+  assert_not_contains lean "all_goals try contradiction";
   assert_contains lean
-    "hValidContext21 hSource1"
+    "clear hValidContext1";
+  assert_contains lean
+    "hValidContext21";
+  assert_contains lean
+    "clear hSource1"
 
 let test_generator_lowers_integer_function_theorem_operand _ =
   let program = parse integer_function_theorem_operand_contract in
