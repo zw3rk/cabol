@@ -62,6 +62,11 @@ Environment:
                                   generic branch optimization. Requires
                                   BLASTER_LAKE_REUSE=0. Also enabled by
                                   BLASTER_LAKE_PREP_CEK.
+  BLASTER_LAKE_SMT_COMPAT=1       Patch Blaster's SMT application translator
+                                  for compact theorem shapes that contain
+                                  first-order nonrecursive definitions.
+                                  Requires BLASTER_LAKE_REUSE=0. Also enabled
+                                  by BLASTER_LAKE_PREP_CEK.
   BLASTER_LAKE_OPT_TRACE=1       Patch Blaster's optimizer in this generated
                                   project to emit progress counters while
                                   #prep_uplc is running. Requires
@@ -1418,6 +1423,254 @@ PY
   echo -e "${YELLOW}enabled Blaster theorem optimizer fast path:${NC} $opt_app" >&2
 }
 
+patch_smt_compat() {
+  local workspace=$1
+  local app="$workspace/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean"
+  local quant="$workspace/.lake/packages/Blaster/Blaster/Smt/Translate/Quantifier.lean"
+  local env="$workspace/.lake/packages/Blaster/Blaster/Optimize/Env.lean"
+
+  if ! truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" && ! truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+
+  for path in "$app" "$quant" "$env"; do
+    if [ ! -f "$path" ]; then
+      echo -e "${RED}cannot enable BLASTER_LAKE_SMT_COMPAT; Blaster source not found:${NC} $path" >&2
+      return 1
+    fi
+  done
+
+  if grep -qF "translateUninterpretedDefApp?" "$app" && \
+     grep -qF "translateDefConstant?" "$app" && \
+     grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" && \
+     grep -qF "let t ← removeTypeAbbrev (headBeta' t)" "$quant" && \
+     grep -qF "let t := headBeta' t" "$quant" && \
+     grep -qF "| Expr.bvar _ => return false" "$env"; then
+    echo -e "${YELLOW}BLASTER_LAKE_SMT_COMPAT already present:${NC} $app" >&2
+    return 0
+  fi
+  if grep -qF "translateUninterpretedDefApp?" "$app" || \
+     grep -qF "translateDefConstant?" "$app" || \
+     grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" || \
+     grep -qF "let t ← removeTypeAbbrev (headBeta' t)" "$quant" || \
+     grep -qF "| Expr.bvar _ => return false" "$env"; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_SMT_COMPAT; partial prior patch is already present:${NC} $app" >&2
+    echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
+    return 1
+  fi
+
+  "$PYTHON3" - "$app" "$quant" "$env" <<'PY'
+from pathlib import Path
+import sys
+
+app_path, quant_path, env_path = map(Path, sys.argv[1:])
+path = app_path
+text = app_path.read_text(encoding="utf-8")
+
+def replace_once(old: str, new: str, label: str) -> None:
+    global text
+    if old not in text:
+        raise SystemExit(f"unable to patch {path}: expected {label} snippet not found")
+    text = text.replace(old, new, 1)
+
+replace_once(
+    "  | ``Blaster.dite' => getOpaqueSmtEquivFun f iteSymbol\n",
+    "  | ``Blaster.dite'\n"
+    "  | ``ite => getOpaqueSmtEquivFun f iteSymbol\n",
+    "opaque ite mapping",
+)
+
+replace_once(
+    "    let ret ← translateFunLambdaParamType retType termTranslator\n"
+    "    declareFun s pargs ret\n",
+    "    let retType' ← removeTypeAbbrev retType\n"
+    "    let ret ← translateFunLambdaParamType retType' termTranslator\n"
+    "    declareFun s pargs ret\n",
+    "undeclared function return type",
+)
+
+replace_once(
+    "      let forallBody ← createPredQualifierAppAux f_applyTerm retType\n",
+    "      let forallBody ← createPredQualifierAppAux f_applyTerm retType'\n",
+    "undeclared function quantified codomain",
+)
+
+replace_once(
+    "      assertTerm (← createPredQualifierAppAux (smtSimpleVarId s) retType)\n",
+    "      assertTerm (← createPredQualifierAppAux (smtSimpleVarId s) retType')\n",
+    "undeclared function constant codomain",
+)
+
+replace_once(
+    "    if let some r ← translateAxiomOrOpaque? n then return r\n"
+    "    if let some r ← translateIndTypeExpr? e termTranslator then return r\n",
+    "    if let some r ← translateAxiomOrOpaque? n then return r\n"
+    "    if let some r ← translateDefConstant? n then return r\n"
+    "    if let some r ← translateIndTypeExpr? e termTranslator then return r\n",
+    "definition constant dispatch",
+)
+
+replace_once(
+    "    translateTheorem? (n : Name) : TranslateEnvT (Option SmtTerm) := do\n",
+    "    translateDefConstant? (n : Name) : TranslateEnvT (Option SmtTerm) := do\n"
+    "      let ConstantInfo.defnInfo info ← getConstEnvInfo n | return none\n"
+    "      if ← isFunType info.type then\n"
+    "        return none\n"
+    "      match (← get).smtEnv.options.axiomMap.get? n with\n"
+    "      | some s => return (smtSimpleVarId s)\n"
+    "      | none =>\n"
+    "          let smtSym ← updateAxiomMap n\n"
+    "          let t' ← removeTypeAbbrev info.type\n"
+    "          let smtType ← translateTypeAux termTranslator t'\n"
+    "          declareConst smtSym smtType\n"
+    "          let pTerm ← createPredQualifierApp smtSym t'\n"
+    "          assertTerm pTerm\n"
+    "          return (smtSimpleVarId smtSym)\n\n"
+    "    translateTheorem? (n : Name) : TranslateEnvT (Option SmtTerm) := do\n",
+    "definition constant translator",
+)
+
+replace_once(
+    "         if let some r ← translateRelational? f n args then return r\n"
+    "         if let some r ← translateDITE? f n args then return r\n",
+    "         if let some r ← translateRelational? f n args then return r\n"
+    "         if let some r ← translateITE? f n args then return r\n"
+    "         if let some r ← translateDITE? f n args then return r\n",
+    "ite dispatch",
+)
+
+replace_once(
+    "    translateDITE? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n",
+    "    translateITE? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n"
+    "      match n with\n"
+    "       | ``ite =>\n"
+    "            let pInfo ← getFunEnvInfo f\n"
+    "            if pInfo.paramsInfo.size != args.size then\n"
+    "               throwEnvError \"translateITE?: unexpected partially applied ite got {reprStr args}\"\n"
+    "            createAppN f (← Sum.inl <$> translateOpaqueFun f n args) args termTranslator\n"
+    "       | _ => return none\n\n"
+    "    translateDITE? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n",
+    "ite translator",
+)
+
+replace_once(
+    "       | ``Int.ofNat =>\n"
+    "            if args.size != 1 then\n"
+    "               throwEnvError \"translateOfNat?: exaclty one argument expected\"\n"
+    "            termTranslator args[0]!\n"
+    "       | _ => return none\n",
+    "       | ``Int.ofNat =>\n"
+    "            if args.size != 1 then\n"
+    "               throwEnvError \"translateOfNat?: exaclty one argument expected\"\n"
+    "            termTranslator args[0]!\n"
+    "       | ``OfNat.ofNat =>\n"
+    "            let mut lit? : Option Nat := none\n"
+    "            for arg in args do\n"
+    "              if let some lit := isNatValue? arg then\n"
+    "                lit? := some lit\n"
+    "            let some lit := lit? | return none\n"
+    "            let ty ← removeTypeAbbrev (← inferTypeEnv e)\n"
+    "            match ty with\n"
+    "            | Expr.const ``Int _ => return intLitSmt (Int.ofNat lit)\n"
+    "            | Expr.const ``Nat _ => return natLitSmt lit\n"
+    "            | _ => return none\n"
+    "       | _ => return none\n",
+    "OfNat literal translator",
+)
+
+replace_once(
+    "         if let some r ← translateTheorem n args then return r\n"
+    "         if let some r ← translateInductivePredicate? f n args then return r\n",
+    "         if let some r ← translateTheorem n args then return r\n"
+    "         if let some r ← translateUninterpretedDefApp? f n args then return r\n"
+    "         if let some r ← translateInductivePredicate? f n args then return r\n",
+    "definition application dispatch",
+)
+
+replace_once(
+    "    translateFullyApplied? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n",
+    "    translateUninterpretedDefApp? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n"
+    "      if isForbiddenConst n then return none\n"
+    "      if (← isOpaqueFun n args) then return none\n"
+    "      let ConstantInfo.defnInfo _ ← getConstEnvInfo n | return none\n"
+    "      if ← isRecursiveFun n then return none\n"
+    "      if ← isFunType (← inferTypeEnv e) then return none\n"
+    "      let pInfo ← getFunEnvInfo f\n"
+    "      if pInfo.paramsInfo.size > args.size then\n"
+    "        return ← termTranslator (← Optimize.etaExpand e)\n"
+    "      let params ← getImplicitParameters f args\n"
+    "      let instApp ← getUndeclFunAppInst f params\n"
+    "      match (← get).smtEnv.funInstCache.get? instApp with\n"
+    "      | none =>\n"
+    "          let smtId ← generateFunInst f params\n"
+    "          let .SimpleIdent s := smtId\n"
+    "            | throwEnvError \"translateUninterpretedDefApp?: SimpleIdent expected but got {smtId}\"\n"
+    "          generateUndeclaredFun f s params termTranslator\n"
+    "          createAppN f (Sum.inl smtId) args termTranslator\n"
+    "      | some smtId =>\n"
+    "          createAppN f (Sum.inl smtId) args termTranslator\n\n"
+    "    translateFullyApplied? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n",
+    "uninterpreted definition application translator",
+)
+
+app_text = text
+
+quant_text = quant_path.read_text(encoding="utf-8")
+
+def replace_once_in(source: str, old: str, new: str, path: Path, label: str) -> str:
+    if old not in source:
+        raise SystemExit(f"unable to patch {path}: expected {label} snippet not found")
+    return source.replace(old, new, 1)
+
+quant_text = replace_once_in(
+    quant_text,
+    "partial def translateTypeAux\n"
+    "  (termTranslator : Expr → TranslateEnvT SmtTerm)\n"
+    "  (t : Expr) (topts := (default : TypeOptions)) :\n"
+    "  TranslateEnvT SortExpr := do\n"
+    "   let e := t.getAppFn\n",
+    "partial def translateTypeAux\n"
+    "  (termTranslator : Expr → TranslateEnvT SmtTerm)\n"
+    "  (t : Expr) (topts := (default : TypeOptions)) :\n"
+    "  TranslateEnvT SortExpr := do\n"
+    "   let t := headBeta' t\n"
+    "   let e := t.getAppFn\n",
+    quant_path,
+    "type translator head beta reduction",
+)
+
+quant_text = replace_once_in(
+    quant_text,
+    "def createPredQualifierAppAux (st : SmtTerm) (t : Expr) (inPredQualifier := false) : TranslateEnvT SmtTerm := do\n"
+    "  let some decl ← getPredicateDeclaration t\n",
+    "def createPredQualifierAppAux (st : SmtTerm) (t : Expr) (inPredQualifier := false) : TranslateEnvT SmtTerm := do\n"
+    "  let t ← removeTypeAbbrev (headBeta' t)\n"
+    "  let t := headBeta' t\n"
+    "  let some decl ← getPredicateDeclaration t\n",
+    quant_path,
+    "predicate qualifier type normalization",
+)
+
+env_text = env_path.read_text(encoding="utf-8")
+env_text = replace_once_in(
+    env_text,
+    " | Expr.bvar _ => throwEnvError \"isGenericParam: unexpected bound variable {reprStr e}\"\n",
+    " | Expr.bvar _ => return false\n",
+    env_path,
+    "generic parameter bound variable handling",
+)
+
+app_path.write_text(app_text, encoding="utf-8")
+quant_path.write_text(quant_text, encoding="utf-8")
+env_path.write_text(env_text, encoding="utf-8")
+PY
+
+  echo -e "${YELLOW}enabled Blaster SMT translation compatibility patch:${NC} $app" >&2
+}
+
 patch_optimizer_trace() {
   local workspace=$1
   local opt_dir="$workspace/.lake/packages/Blaster/Blaster/Optimize"
@@ -2165,6 +2418,7 @@ build_in_project() {
     patch_optimizer_trace "$project_dir"
     patch_match_fastpath "$project_dir"
     patch_proof_fastpath "$project_dir"
+    patch_smt_compat "$project_dir"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target"
     done
@@ -2236,6 +2490,7 @@ NIXLAKE
     patch_optimizer_trace "$ws"
     patch_match_fastpath "$ws"
     patch_proof_fastpath "$ws"
+    patch_smt_compat "$ws"
     for target in "${targets[@]}"; do
       run_lake "build $target" "${LAKE_CMD[@]}" build "$target" || exit $?
     done
@@ -2253,7 +2508,7 @@ if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
 fi
 
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
   echo -e "${RED}Blaster source patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2

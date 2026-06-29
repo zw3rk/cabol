@@ -98,6 +98,11 @@ dry_proof_fastpath_output=$(BLASTER_LAKE_PROOF_FASTPATH=1 \
 assert_contains "$dry_proof_fastpath_output" "DRY-RUN update: lake update"
 assert_contains "$dry_proof_fastpath_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
 
+dry_smt_compat_output=$(BLASTER_LAKE_SMT_COMPAT=1 \
+  "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$dry_smt_compat_output" "DRY-RUN update: lake update"
+assert_contains "$dry_smt_compat_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
+
 fakebin="$tmpdir/fakebin"
 mkdir -p "$fakebin"
 cat > "$fakebin/nix" <<'SH'
@@ -189,6 +194,14 @@ if BLASTER_LAKE_PROOF_FASTPATH=1 \
 fi
 proof_fastpath_reuse_output=$(cat "$tmpdir/proof-fastpath-reuse.out")
 assert_contains "$proof_fastpath_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
+
+if BLASTER_LAKE_SMT_COMPAT=1 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/smt-compat-reuse.out" 2>&1; then
+  fail "runner allowed Blaster SMT compatibility patching against the shared workspace"
+fi
+smt_compat_reuse_output=$(cat "$tmpdir/smt-compat-reuse.out")
+assert_contains "$smt_compat_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
 
 if BLASTER_LAKE_REUSE=0 \
   BLASTER_LAKE_PREP_CEK=1 \
@@ -695,6 +708,199 @@ proof_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
   "$RUNNER" "$proof_fastpath_project" CabolBlaster.Diagnostics 2>&1)
 assert_contains "$proof_fastpath_again_output" "BLASTER_LAKE_PROOF_FASTPATH already present:"
 assert_contains "$proof_fastpath_again_output" "Blaster manifest Lake targets complete:"
+
+smt_compat_project="$tmpdir/smt-compat-project"
+mkdir -p \
+  "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate" \
+  "$smt_compat_project/.lake/packages/Blaster/Blaster/Optimize"
+cp "$project/manifest.json" "$smt_compat_project/manifest.json"
+cat > "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean" <<'LEAN'
+import Lean
+open Lean Meta Blaster.Optimize
+namespace Blaster.Smt
+
+def translateOpaqueFun (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT SmtQualifiedIdent := do
+  match n with
+  | ``Blaster.dite' => getOpaqueSmtEquivFun f iteSymbol
+  | _ => throwEnvError "translateOpaqueFun: unexpected opaque operator {n}"
+
+def generateUndeclaredFun
+  (f : Expr) (s : SmtSymbol) (params : ImplicitParameters)
+  (termTranslator : Expr -> TranslateEnvT SmtTerm) : TranslateEnvT Unit := do
+  let pInfo ← getFunEnvInfo f
+  let funType := inferUndeclFunType pInfo.type params
+  Optimize.forallTelescope funType fun fvars retType => do
+    let xsyms := Array.ofFn (λ f : Fin fvars.size => mkReservedSymbol s!"@x{f.val}")
+    let mut pargs := (#[] : Array SortExpr)
+    let mut co_quantifiers := (#[] : SortedVars)
+    let ret ← translateFunLambdaParamType retType termTranslator
+    declareFun s pargs ret
+    if fvars.size > 0 then
+      let xIds := Array.map (λ v => smtSimpleVarId v) xsyms
+      let f_applyTerm := mkSimpleSmtAppN s xIds
+      let forallBody ← createPredQualifierAppAux f_applyTerm retType
+      let qidName := mkQid $ appendSymbol s "cstr"
+      let pattern := some #[mkPattern #[f_applyTerm], qidName]
+      assertTerm (mkForallTerm none co_quantifiers forallBody pattern)
+    else
+      assertTerm (← createPredQualifierAppAux (smtSimpleVarId s) retType)
+
+def translateConst
+  (e : Expr) (termTranslator : Expr -> TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do
+  let Expr.const n _ := e | throwEnvError "translateConst: name expression expected but got {reprStr e}"
+  match n with
+  | ``false
+  | ``False => return falseSmt
+  | ``true
+  | ``True => return trueSmt
+  | ``Int.ofNat => return (← termTranslator (← Optimize.etaExpand e))
+  | _ =>
+    if let some r ← translateAxiomOrOpaque? n then return r
+    if let some r ← translateIndTypeExpr? e termTranslator then return r
+    throwEnvError "translateConst: only inductive type/opaque/recursive functions and theorems expected but got {reprStr e}"
+
+  where
+    translateAxiomOrOpaque? (n : Name) : TranslateEnvT (Option SmtTerm) := do
+       return none
+
+    translateTheorem? (n : Name) : TranslateEnvT (Option SmtTerm) := do
+      return none
+
+def translateApp
+  (e : Expr) (termTranslator : Expr -> TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do
+  if isForbiddenConstExpr e then throwEnvError "unexpected name expression {reprStr e}"
+  Expr.withApp e fun f args => do
+    match f with
+    | Expr.const n _ =>
+         if let some r ← translateFullyApplied? f n args then return r
+         if let some r ← translateEq? f n args then return r
+         if let some r ← translateRelational? f n args then return r
+         if let some r ← translateDITE? f n args then return r
+         if let some r ← translateOfNat? n args then return r
+         if let some r ← translateDecide? n args then return r
+         if let some r ← translateMatch? f args termTranslator then return r
+         if let some r ← translateExists? n args then return r
+         if let some r ← translateRecFun? f n args then return r
+         if let some r ← translateAppliedCtor? f n args then return r
+         if let some r ← translateAxiomOrUndeclFun? f n args then return r
+         if let some r ← translateTheorem n args then return r
+         if let some r ← translateInductivePredicate? f n args then return r
+         if let some r ← translateIndTypeExpr? e termTranslator then return r
+         throwEnvError "translateApp: unexpected application {reprStr e}"
+    | _ => throwEnvError "translateApp: unexpected application {reprStr e}"
+
+  where
+    translateEq? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      return none
+
+    translateDITE? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      match n with
+       | ``Blaster.dite' =>
+            if args.size != 4 then
+               throwEnvError "translateDITE?: unexpected partially applied dite' got {reprStr args}"
+            createAppN f (← Sum.inl <$> translateOpaqueFun f n args) args termTranslator
+       | _ => return none
+
+    translateOfNat? (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      match n with
+       | ``Int.ofNat =>
+            if args.size != 1 then
+               throwEnvError "translateOfNat?: exaclty one argument expected"
+            termTranslator args[0]!
+       | _ => return none
+
+    getUndeclFunAppInst (f : Expr) (params : ImplicitParameters) : TranslateEnvT Expr := do
+      let instAux ← getInstApp f params
+      let genericArgs ← retrieveGenericFVars params
+      mkLambdaFVars genericArgs instAux (usedOnly := true)
+
+    translateAxiomOrUndeclFun? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      return none
+
+    translateFullyApplied? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      return none
+
+end Blaster.Smt
+LEAN
+cat > "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Quantifier.lean" <<'LEAN'
+import Lean
+open Lean Meta Blaster.Optimize
+namespace Blaster.Smt
+
+partial def translateTypeAux
+  (termTranslator : Expr → TranslateEnvT SmtTerm)
+  (t : Expr) (topts := (default : TypeOptions)) :
+  TranslateEnvT SortExpr := do
+   let e := t.getAppFn
+   match e with
+   | Expr.const .. => translateNonOpaqueType e t.getAppArgs
+        (λ a b => translateTypeAux termTranslator a b)
+        termTranslator topts
+   | _ => throwEnvError "translateType: type expression expected but got {reprStr e}"
+
+def createPredQualifierAppAux (st : SmtTerm) (t : Expr) (inPredQualifier := false) : TranslateEnvT SmtTerm := do
+  let some decl ← getPredicateDeclaration t
+    | throwEnvError "createPredQualifierAppAux: predicate declaration expected for {reprStr t}"
+  createPredQualifierAppAux' st t decl inPredQualifier
+
+end Blaster.Smt
+LEAN
+cat > "$smt_compat_project/.lake/packages/Blaster/Blaster/Optimize/Env.lean" <<'LEAN'
+import Lean
+open Lean Meta
+namespace Blaster.Optimize
+
+partial def isGenericParam (e : Expr) : TranslateEnvT Bool := do
+ match e with
+ | Expr.sort .zero => return false
+ | Expr.bvar _ => throwEnvError "isGenericParam: unexpected bound variable {reprStr e}"
+ | Expr.mvar .. => throwEnvError "isGenericParam: unexpected meta variable {reprStr e}"
+ | _ => return false
+
+end Blaster.Optimize
+LEAN
+
+smt_compat_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_SMT_COMPAT=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/smt-compat-lake.log" \
+  "$RUNNER" "$smt_compat_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$smt_compat_output" "enabled Blaster SMT translation compatibility patch:"
+assert_contains "$smt_compat_output" "Blaster manifest Lake targets complete:"
+smt_compat_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean")
+assert_contains "$smt_compat_patch" '| ``ite => getOpaqueSmtEquivFun f iteSymbol'
+assert_contains "$smt_compat_patch" "let retType' ← removeTypeAbbrev retType"
+assert_contains "$smt_compat_patch" "createPredQualifierAppAux f_applyTerm retType'"
+assert_contains "$smt_compat_patch" "createPredQualifierAppAux (smtSimpleVarId s) retType'"
+assert_contains "$smt_compat_patch" "translateDefConstant?"
+assert_contains "$smt_compat_patch" "let ConstantInfo.defnInfo info ← getConstEnvInfo n | return none"
+assert_contains "$smt_compat_patch" "declareConst smtSym smtType"
+assert_contains "$smt_compat_patch" "translateITE?"
+assert_contains "$smt_compat_patch" "translateITE?: unexpected partially applied ite"
+assert_contains "$smt_compat_patch" '``OfNat.ofNat'
+assert_contains "$smt_compat_patch" "let mut lit? : Option Nat := none"
+assert_contains "$smt_compat_patch" 'Expr.const ``Int _ => return intLitSmt (Int.ofNat lit)'
+assert_contains "$smt_compat_patch" 'Expr.const ``Nat _ => return natLitSmt lit'
+assert_contains "$smt_compat_patch" "translateUninterpretedDefApp?"
+assert_contains "$smt_compat_patch" "if isForbiddenConst n then return none"
+assert_contains "$smt_compat_patch" "if (← isOpaqueFun n args) then return none"
+assert_contains "$smt_compat_patch" "if ← isRecursiveFun n then return none"
+assert_contains "$smt_compat_patch" "return ← termTranslator (← Optimize.etaExpand e)"
+assert_contains "$smt_compat_patch" "generateUndeclaredFun f s params termTranslator"
+smt_compat_quantifier_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Quantifier.lean")
+smt_compat_env_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Optimize/Env.lean")
+assert_contains "$smt_compat_quantifier_patch" "let t := headBeta' t"
+assert_contains "$smt_compat_quantifier_patch" "let t ← removeTypeAbbrev (headBeta' t)"
+assert_contains "$smt_compat_quantifier_patch" "let some decl ← getPredicateDeclaration t"
+assert_contains "$smt_compat_env_patch" "| Expr.bvar _ => return false"
+
+smt_compat_again_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_SMT_COMPAT=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/smt-compat-again-lake.log" \
+  "$RUNNER" "$smt_compat_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$smt_compat_again_output" "BLASTER_LAKE_SMT_COMPAT already present:"
+assert_contains "$smt_compat_again_output" "Blaster manifest Lake targets complete:"
 
 if "$RUNNER" --dry-run "$project" CabolBlaster.Unknown >"$tmpdir/unknown.out" 2>&1; then
   fail "runner accepted an undeclared target override"
