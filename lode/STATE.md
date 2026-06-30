@@ -304,16 +304,17 @@ rerun against the then-current 35,685-byte / 449-line / 62-builtin
 profile also timed out in `CabolBlaster.Prepared` after 300 seconds. A
 focused rerun against the current 28,553-byte / 363-line / 54-builtin
 profile also timed out in `CabolBlaster.Prepared` after 300 seconds.
-Strict `Valid` is not yet established for CTF-06.
+The current CTF-06 profile now reaches strict Blaster `Valid` with the
+local `BLASTER_LAKE_PREP_CEK=1` proof-fastpath patches after the
+dependency closure is warm.
 Discarded single-destination `COMPUTE` temporaries now fuse into
 immediate reject guards, including the CTF-06 minimum-tip guard. A
 2026-06-27 correctness follow-up fixed the fused
 `COMPUTE ...` / `IF computed < ... REJECT` polarity so the reject
 branch is taken when the source reject condition is true; the focused
 `compute_reject_guard_test` covers both accept and reject under `pluc`
-and is included in O3 correctness coverage. The current open item
-remains Blaster preparation/proof scale, so CTF-06 is not yet marked
-strict `Valid`.
+and is included in O3 correctness coverage. CTF-06 is now marked strict
+`Valid` when run with the local Blaster proof-fastpath patches.
 The manifest runner now has opt-in Blaster preparation triage controls:
 `BLASTER_LAKE_PROFILE=1` / `BLASTER_LAKE_PROFILE_FILE=...` record
 target-level Lake timings, `BLASTER_LAKE_PREP_TRACE=1` patches a
@@ -491,15 +492,22 @@ input/output/datum structure.
 A fresh CTF-06 run from the repo patch with `BLASTER_LAKE_PREP_CEK=1`,
 `BLASTER_LAKE_REUSE=0`, and a disposable workspace rebuilt the patched
 dependency closure and built `CabolBlaster.Prepared` plus
-`CabolBlaster.Obligations` successfully. A warmed
-`CabolBlaster.Theorems` run replayed `Prepared`, proved 47 theorem split
-branches, and failed with one unsolved goal. The remaining branch is the
-symbolic `Value` map/list arithmetic path: `inputValue` and `outputValue`
-are still symbolic lists constrained by `validTxOutValue` and source
-quantity equalities, with datum/redeemer path-field hypotheses still
-match-shaped. The previous spurious concrete `Falsified` model is gone;
-the concrete model evaluated through `cabolBlasterDiagnosticExecState`
-halts successfully.
+`CabolBlaster.Obligations` successfully. The all-in-one strict command hit
+the 300s Lake timeout because cold dependency compilation shared the same
+target budget; a warmed direct `CabolBlaster.Theorems` rerun in the same
+workspace passed under the same 300s cap and reported `✅ Valid` for the
+generated theorem branches.
+
+The theorem-side #138 root cause was that branch-local arithmetic facts
+were present in hypotheses but not usable by the relational optimizer, and
+Plutus integer internal builtins stayed opaque instead of reducing to Lean
+`Int` operations. The local proof-fastpath patch now populates Blaster's
+`equalityMap` from Nat/Int equalities using structurally larger-to-smaller
+orientation, rewrites relational operands from that map, normalizes
+`addInteger` / `subtractInteger` / integer equality and ordering builtins,
+and re-enters optimizer processing after success-state simplification. The
+previous spurious concrete `Falsified` model is gone; the concrete model
+evaluated through `cabolBlasterDiagnosticExecState` halts successfully.
 
 The current CTF-06 root cause is therefore split cleanly. The original
 preparation-phase problem was Blaster's `#prep_uplc` optimizing the
@@ -508,11 +516,12 @@ over the whole imported UPLC program; the local CEK-prep and matcher
 fast paths move CTF-06 past that phase. The later #138 theorem-side
 runaway was residual known cases hidden behind selector applications and
 generated matcher helpers; the final known-case sweep plus known
-serializer reducers fix that path. The remaining CTF-06 work is
-Blaster-side symbolic value-map/data-path reduction, not `#import_uplc`,
-missing CABOL syntax/lowering, cold Lake dependency cache, recursive UPLC
-walkers, textual builtin count, one isolated source span, or the old
-optimizer blowup.
+serializer reducers fix that path. The final symbolic `Value` map/list
+arithmetic branch is closed by equality-map relational rewrites plus
+Plutus-integer builtin reduction. CTF-06 is no longer blocked on
+`#import_uplc`, missing CABOL syntax/lowering, cold Lake dependency cache,
+recursive UPLC walkers, textual builtin count, one isolated source span,
+or the old optimizer blowup.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing

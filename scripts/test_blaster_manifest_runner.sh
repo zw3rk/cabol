@@ -625,6 +625,60 @@ def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
 
 end Blaster.Optimize
 LEAN
+cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Hypotheses.lean" <<'LEAN'
+import Lean
+
+open Lean Meta
+
+namespace Blaster.Optimize
+
+abbrev UpdatedHypContext := Bool × HypothesisContext
+-- flag Bool is set to true only when the context has been updated.
+
+@[inline] partial def addHypotheses
+    (e : Expr) (h : Expr) : TranslateEnvT UpdatedHypContext := do
+  let hyps := (← get).optEnv.hypothesisContext
+  let rec
+    updateHypMap
+      (h : Bool × HypothesisMap) (e : Expr) (fv : Expr) : Bool × HypothesisMap :=
+        match h.2.get? e with
+        | none => (true, h.2.insert e fv)
+        | _ => h
+
+    @[always_inline, inline]
+    updateHypContext (h : UpdatedHypContext) (e : Expr) (fv : Expr) : UpdatedHypContext :=
+      let (b, hyps) := updateHypMap (h.1, h.2.1) e fv
+      (b, {h.2 with hypothesisMap := hyps})
+
+    visit (es : List (Expr × Expr)) (h : UpdatedHypContext) : TranslateEnvT UpdatedHypContext := do
+      pure h
+
+  visit [(e, h)] (updateHypContext (false, hyps) e h)
+
+end Blaster.Optimize
+LEAN
+cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeRelational.lean" <<'LEAN'
+import Lean
+import Blaster.Optimize.Hypotheses
+
+open Lean Meta
+namespace Blaster.Optimize
+
+def isOneNat (e : Expr) : Bool :=
+  match isNatValue? e with
+  | some 1 => true
+  | _ => false
+
+def optimizeLT (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
+ if !(← isOpaqueRelational f.constName args) then return (mkAppN f args)
+ if args.size != 4 then return (mkAppN f args)
+ let op1 := args[2]!
+ let op2 := args[3]!
+ if (exprEq op1 op2) then return (← mkPropFalse)
+ return mkAppN f args
+
+end Blaster.Optimize
+LEAN
 cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Smt/Translate.lean" <<'LEAN'
 namespace Blaster.Smt
 
@@ -684,6 +738,8 @@ proof_fastpath_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$proof_fastpath_output" "enabled Blaster theorem optimizer fast path:"
 assert_contains "$proof_fastpath_output" "Blaster manifest Lake targets complete:"
 proof_fastpath_opt_app=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean")
+proof_fastpath_hypotheses=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Hypotheses.lean")
+proof_fastpath_relational=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeRelational.lean")
 proof_fastpath_basic=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean")
 proof_fastpath_translate=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Smt/Translate.lean")
 assert_contains "$proof_fastpath_opt_app" "def cabolReduceKnownCaseApp?"
@@ -727,7 +783,16 @@ assert_contains "$proof_fastpath_opt_app" "private partial def cabolApplyUnitThu
 assert_contains "$proof_fastpath_opt_app" "cabolBoolIfThenElseName"
 assert_contains "$proof_fastpath_opt_app" "def cabolKeepCaseAppCompact?"
 assert_contains "$proof_fastpath_opt_app" "args.any cabolPropMotive?"
+assert_contains "$proof_fastpath_opt_app" "hasEqualityHypotheses"
+assert_contains "$proof_fastpath_opt_app" "hypothesisContext.equalityMap.size != 0"
 assert_contains "$proof_fastpath_opt_app" "private def cabolStateTypeName"
+assert_contains "$proof_fastpath_opt_app" "private def cabolAddIntegerName"
+assert_contains "$proof_fastpath_opt_app" "private def cabolSubtractIntegerName"
+assert_contains "$proof_fastpath_opt_app" "private def cabolEqualsIntegerName"
+assert_contains "$proof_fastpath_opt_app" "private def cabolLessThanIntegerName"
+assert_contains "$proof_fastpath_opt_app" "private def cabolLessThanEqualsIntegerName"
+assert_contains "$proof_fastpath_opt_app" "def cabolReducePlutusIntegerBuiltin?"
+assert_contains "$proof_fastpath_opt_app" "if cabolHasHead f cabolAddIntegerName then"
 assert_contains "$proof_fastpath_opt_app" "private def cabolUnderBinders"
 assert_contains "$proof_fastpath_opt_app" "body.liftLooseBVars 0 n"
 assert_contains "$proof_fastpath_opt_app" "cabolUnderBinders (cabolSuccessExpr thenState) 1"
@@ -740,18 +805,25 @@ assert_contains "$proof_fastpath_opt_app" "cabolDataCaseState"
 assert_contains "$proof_fastpath_opt_app" "cabolDataListCaseState"
 assert_contains "$proof_fastpath_opt_app" "cabolPairDataListCaseState"
 assert_contains "$proof_fastpath_opt_app" "cabolConstListCaseState"
+assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReducePlutusIntegerBuiltin? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolKnownAtomicToData? (mkAppN f args) then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceKnownTxInfoDataListApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceKnownCaseApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolReduceKnownEncodedCaseApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolOptimizeSuccessStateSimplified? f args then return e"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuccessStateSimplified? f args then"
-assert_contains "$proof_fastpath_basic" "stackContinuity xs r"
+assert_contains "$proof_fastpath_basic" "optimizeExprAux (.InitOptimizeExpr r :: xs)"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceKnownCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolReduceKnownEncodedCaseApp? f args then"
-assert_contains "$proof_fastpath_basic" "if cabolKeepCaseAppCompact? f args then"
+assert_contains "$proof_fastpath_basic" "if ← cabolKeepCaseAppCompact? f args then"
 assert_contains "$proof_fastpath_basic" "stackContinuity xs (mkAppN f args)"
 assert_contains "$proof_fastpath_basic" "else if let some r ← matchReduction? f args mInfo then"
+assert_contains "$proof_fastpath_hypotheses" "def rewriteUsingEqualityMap?"
+assert_contains "$proof_fastpath_hypotheses" "private def orientedHypothesisEquality?"
+assert_contains "$proof_fastpath_hypotheses" "let (eqUpdated, eqs) := updateEqualityMap h.2.equalityMap e"
+assert_contains "$proof_fastpath_relational" "def rewriteRelationalOperands?"
+assert_contains "$proof_fastpath_relational" "rewriteUsingEqualityMap? op1"
+assert_contains "$proof_fastpath_relational" "if let some (op1', op2') ← rewriteRelationalOperands? op1 op2 then"
 assert_contains "$proof_fastpath_translate" "CABOL known-case sweep"
 assert_contains "$proof_fastpath_translate" "solverOptions.onlyOptimize"
 assert_contains "$proof_fastpath_translate" "pure optExpr"

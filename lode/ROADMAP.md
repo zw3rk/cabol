@@ -2987,13 +2987,16 @@ dependencies.
   `CabolBlaster.Prepared` after 300 seconds. A focused Nix rerun against
   the then-current 35,685-byte / 449-line / 62-builtin profile also
   timed out in `CabolBlaster.Prepared` after 300 seconds. A focused Nix
-  rerun against the current 28,553-byte / 363-line / 54-builtin profile
-  also timed out in `CabolBlaster.Prepared` after 300 seconds. Strict
-  `Valid` is not yet
-  established for CTF-06, so its remaining blocker is still Blaster
-  preparation scale,
-  not missing source syntax, missing value-map lowering, cold
-  dependency-cache setup, or a recursive UPLC list walker.
+  rerun against the then-current 28,553-byte / 363-line / 54-builtin
+  profile also timed out in `CabolBlaster.Prepared` after 300 seconds.
+  The current CTF-06 profile now gets through `Prepared` and
+  `Obligations` with `BLASTER_LAKE_PREP_CEK=1`. A fresh all-in-one
+  strict run can still exhaust a 300s Lake timeout when cold dependency
+  compilation shares the target budget, but a warmed
+  `CabolBlaster.Theorems` rerun reports `✅ Valid` under the same 300s
+  cap. CTF-06 is therefore no longer blocked on Blaster preparation scale,
+  source syntax, value-map lowering, cold dependency-cache setup, or a
+  recursive UPLC list walker.
   The 2026-06-27 Blaster stuck RCA added opt-in runner probes:
   `BLASTER_LAKE_PREP_TRACE=1` for `#prep_uplc` phase markers,
   `BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=N` for experimental fuel-chunked
@@ -3180,11 +3183,10 @@ dependencies.
   `txInfoOutputsToListData` serializers over concrete list spines. A
   repo-patch CTF-06 run now builds `CabolBlaster.Prepared` and
   `CabolBlaster.Obligations`; a warmed `CabolBlaster.Theorems` run
-  replays `Prepared`, proves 47 split branches, and fails with one
-  unsolved symbolic `Value` map/list arithmetic branch. Next work: teach
-  Blaster to reduce or split symbolic value-map/data-path hypotheses
-  without exploding, so CTF-06 can close without weakening the in-source
-  theorem.
+  replays `Prepared` and reports `✅ Valid` under the same 300s cap. The
+  final symbolic `Value` map/list arithmetic branch is closed by the
+  local proof-fastpath equality-map relational rewrites plus Plutus
+  integer builtin reduction, without weakening the in-source theorem.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and

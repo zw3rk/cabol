@@ -844,6 +844,8 @@ PY
 patch_proof_fastpath() {
   local workspace=$1
   local opt_app="$workspace/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean"
+  local hypotheses="$workspace/.lake/packages/Blaster/Blaster/Optimize/Hypotheses.lean"
+  local relational="$workspace/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeRelational.lean"
   local basic="$workspace/.lake/packages/Blaster/Blaster/Optimize/Basic.lean"
   local translate="$workspace/.lake/packages/Blaster/Blaster/Smt/Translate.lean"
 
@@ -854,7 +856,7 @@ patch_proof_fastpath() {
     return 0
   fi
 
-  for path in "$opt_app" "$basic" "$translate"; do
+  for path in "$opt_app" "$hypotheses" "$relational" "$basic" "$translate"; do
     if [ ! -f "$path" ]; then
       echo -e "${RED}cannot enable BLASTER_LAKE_PROOF_FASTPATH; Blaster optimizer source not found:${NC} $path" >&2
       return 1
@@ -862,12 +864,18 @@ patch_proof_fastpath() {
   done
 
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
+     grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" && \
+     grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" && \
+     grep -qF "def rewriteRelationalOperands?" "$relational" && \
      grep -qF "cabolOptimizeSuccessStateSimplified? f args" "$basic" && \
      grep -qF "CABOL known-case sweep" "$translate"; then
     echo -e "${YELLOW}BLASTER_LAKE_PROOF_FASTPATH already present:${NC} $opt_app" >&2
     return 0
   fi
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" || \
+     grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" || \
+     grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" || \
+     grep -qF "def rewriteRelationalOperands?" "$relational" || \
      grep -qF "cabolOptimizeSuccessStateSimplified? f args" "$basic" || \
      grep -qF "CABOL known-case sweep" "$translate"; then
     echo -e "${RED}cannot enable BLASTER_LAKE_PROOF_FASTPATH; partial prior patch is already present:${NC} $workspace/.lake/packages/Blaster/Blaster/Optimize" >&2
@@ -875,11 +883,11 @@ patch_proof_fastpath() {
     return 1
   fi
 
-  "$PYTHON3" - "$opt_app" "$basic" "$translate" <<'PY'
+  "$PYTHON3" - "$opt_app" "$hypotheses" "$relational" "$basic" "$translate" <<'PY'
 from pathlib import Path
 import sys
 
-opt_app_path, basic_path, translate_path = map(Path, sys.argv[1:])
+opt_app_path, hypotheses_path, relational_path, basic_path, translate_path = map(Path, sys.argv[1:])
 
 def replace_once(text: str, old: str, new: str, path: Path, label: str) -> str:
     if old not in text:
@@ -887,8 +895,131 @@ def replace_once(text: str, old: str, new: str, path: Path, label: str) -> str:
     return text.replace(old, new, 1)
 
 opt_app = opt_app_path.read_text(encoding="utf-8")
+hypotheses = hypotheses_path.read_text(encoding="utf-8")
+relational = relational_path.read_text(encoding="utf-8")
 basic = basic_path.read_text(encoding="utf-8")
 translate = translate_path.read_text(encoding="utf-8")
+
+hypotheses = replace_once(
+    hypotheses,
+    """abbrev UpdatedHypContext := Bool × HypothesisContext
+-- flag Bool is set to true only when the context has been updated.
+""",
+    """abbrev UpdatedHypContext := Bool × HypothesisContext
+-- flag Bool is set to true only when the context has been updated.
+
+private partial def hypothesisEqualityWeight : Expr → Nat
+  | Expr.bvar ..
+  | Expr.fvar ..
+  | Expr.mvar ..
+  | Expr.sort ..
+  | Expr.const ..
+  | Expr.lit .. => 1
+  | Expr.app f a => 1 + hypothesisEqualityWeight f + hypothesisEqualityWeight a
+  | Expr.lam _ t b _ => 1 + hypothesisEqualityWeight t + hypothesisEqualityWeight b
+  | Expr.forallE _ t b _ => 1 + hypothesisEqualityWeight t + hypothesisEqualityWeight b
+  | Expr.letE _ t v b _ => 1 + hypothesisEqualityWeight t + hypothesisEqualityWeight v + hypothesisEqualityWeight b
+  | Expr.mdata _ b => 1 + hypothesisEqualityWeight b
+  | Expr.proj _ _ s => 1 + hypothesisEqualityWeight s
+
+private def hypothesisEqualitySortSupported : Expr → Bool
+  | Expr.const ``Nat _ => true
+  | Expr.const ``Int _ => true
+  | _ => false
+
+private def orientedHypothesisEquality? (e : Expr) : Option (Expr × Expr) :=
+  match eq? e with
+  | some (sort, lhs, rhs) =>
+      if !hypothesisEqualitySortSupported sort then
+        none
+      else if exprEq lhs rhs || lhs.hasLooseBVars || rhs.hasLooseBVars then
+        none
+      else
+        let lhsWeight := hypothesisEqualityWeight lhs
+        let rhsWeight := hypothesisEqualityWeight rhs
+        if lhsWeight > rhsWeight then
+          some (lhs, rhs)
+        else if rhsWeight > lhsWeight then
+          some (rhs, lhs)
+        else
+          none
+  | none => none
+
+private def updateEqualityMap (m : EqualityMap) (e : Expr) : Bool × EqualityMap :=
+  match orientedHypothesisEquality? e with
+  | some (key, value) =>
+      match m.get? key with
+      | none => (true, m.insert key value)
+      | some _ => (false, m)
+  | none => (false, m)
+
+/-- Rewrite an expression by oriented Nat/Int equalities currently in scope.
+    Rewrites only from structurally larger terms to smaller terms, as recorded by
+    `addHypotheses`, so a single pass cannot create an equality rewrite cycle. -/
+def rewriteUsingEqualityMap? (e : Expr) : TranslateEnvT (Option Expr) := do
+  if e.hasLooseBVars then return none
+  let eqs := (← get).optEnv.hypothesisContext.equalityMap
+  let e' := e.replace fun a => eqs.get? a
+  if exprEq e e' then return none else return e'
+""",
+    hypotheses_path,
+    "Hypotheses equality-map helpers",
+)
+
+hypotheses = replace_once(
+    hypotheses,
+    """    updateHypContext (h : UpdatedHypContext) (e : Expr) (fv : Expr) : UpdatedHypContext :=
+      let (b, hyps) := updateHypMap (h.1, h.2.1) e fv
+      (b, {h.2 with hypothesisMap := hyps})
+""",
+    """    updateHypContext (h : UpdatedHypContext) (e : Expr) (fv : Expr) : UpdatedHypContext :=
+      let (b, hyps) := updateHypMap (h.1, h.2.1) e fv
+      let (eqUpdated, eqs) := updateEqualityMap h.2.equalityMap e
+      (b || eqUpdated, {h.2 with hypothesisMap := hyps, equalityMap := eqs})
+""",
+    hypotheses_path,
+    "Hypotheses equality-map update",
+)
+
+relational = replace_once(
+    relational,
+    """def isOneNat (e : Expr) : Bool :=
+  match isNatValue? e with
+  | some 1 => true
+  | _ => false
+""",
+    """def isOneNat (e : Expr) : Bool :=
+  match isNatValue? e with
+  | some 1 => true
+  | _ => false
+
+def rewriteRelationalOperands? (op1 : Expr) (op2 : Expr) : TranslateEnvT (Option (Expr × Expr)) := do
+  let op1' := (← rewriteUsingEqualityMap? op1).getD op1
+  let op2' := (← rewriteUsingEqualityMap? op2).getD op2
+  if exprEq op1 op1' && exprEq op2 op2' then
+    return none
+  setRestart
+  return some (op1', op2')
+""",
+    relational_path,
+    "OptimizeRelational equality operand rewrite helper",
+)
+
+relational = replace_once(
+    relational,
+    """ let op1 := args[2]!
+ let op2 := args[3]!
+ if (exprEq op1 op2) then return (← mkPropFalse)
+""",
+    """ let op1 := args[2]!
+ let op2 := args[3]!
+ if let some (op1', op2') ← rewriteRelationalOperands? op1 op2 then
+   return mkApp4 f args[0]! args[1]! op1' op2'
+ if (exprEq op1 op2) then return (← mkPropFalse)
+""",
+    relational_path,
+    "OptimizeRelational optimizeLT equality operand rewrite",
+)
 
 if (
     "import Blaster.Optimize.Rewriting.OptimizeMatch\n" not in opt_app
@@ -1028,6 +1159,21 @@ private def cabolV3TxInfoInputsToListDataName : Name :=
 private def cabolIntegerTypeName : Name :=
   cabolName ["PlutusCore", "Integer", "Integer"]
 
+private def cabolAddIntegerName : Name :=
+  cabolName ["PlutusCore", "Integer", "PlutusCore", "IntegerInternal", "addInteger"]
+
+private def cabolSubtractIntegerName : Name :=
+  cabolName ["PlutusCore", "Integer", "PlutusCore", "IntegerInternal", "subtractInteger"]
+
+private def cabolEqualsIntegerName : Name :=
+  cabolName ["PlutusCore", "Integer", "PlutusCore", "IntegerInternal", "equalsInteger"]
+
+private def cabolLessThanIntegerName : Name :=
+  cabolName ["PlutusCore", "Integer", "PlutusCore", "IntegerInternal", "lessThanInteger"]
+
+private def cabolLessThanEqualsIntegerName : Name :=
+  cabolName ["PlutusCore", "Integer", "PlutusCore", "IntegerInternal", "lessThanEqualsInteger"]
+
 private def cabolByteStringTypeName : Name :=
   cabolName ["PlutusCore", "ByteString", "PlutusCore", "ByteStringInternal", "ByteString"]
 
@@ -1106,6 +1252,38 @@ private def cabolMkDataList (items : Expr) : Expr :=
 
 private def cabolMkDataI (value : Expr) : Expr :=
   mkApp (mkConst cabolDataIName) value
+
+private def cabolMkIntLeExpr (a b : Expr) : TranslateEnvT Expr := do
+  let leInst ←
+    match ← trySynthConstraintInstance? (mkApp (← mkLEConst) cabolIntegerType) with
+    | some inst => pure inst
+    | none => throwEnvError "cabolMkIntLeExpr: synthesize instance for LE Integer failed"
+  return mkApp4 (← mkLeOp) cabolIntegerType leInst a b
+
+private def cabolMkDecideProp (p : Expr) : TranslateEnvT Expr := do
+  return mkApp (← mkBlasterDecideConst) p
+
+def cabolReducePlutusIntegerBuiltin? (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
+  if args.size != 2 then return none
+  let a := args[0]!
+  let b := args[1]!
+  if cabolHasHead f cabolAddIntegerName then
+    setRestart
+    return some (mkApp2 (← mkIntAddOp) a b)
+  else if cabolHasHead f cabolSubtractIntegerName then
+    setRestart
+    return some (mkApp2 (← mkIntAddOp) a (mkApp (← mkIntNegOp) b))
+  else if cabolHasHead f cabolEqualsIntegerName then
+    setRestart
+    return some (← cabolMkDecideProp (← mkIntEqExpr a b))
+  else if cabolHasHead f cabolLessThanIntegerName then
+    setRestart
+    return some (← cabolMkDecideProp (← mkIntLtExpr a b))
+  else if cabolHasHead f cabolLessThanEqualsIntegerName then
+    setRestart
+    return some (← cabolMkDecideProp (← cabolMkIntLeExpr a b))
+  else
+    return none
 
 private def cabolToDataApp? (e : Expr) : Option (Expr × Expr) :=
   let (f, args) := getAppFnWithArgs e
@@ -1418,8 +1596,9 @@ private def cabolMotiveReturns? (motive expected : Expr) : Bool :=
   | Expr.lam _ _ body _ => exprEq body expected
   | _ => false
 
-def cabolKeepCaseAppCompact? (_f : Expr) (args : Array Expr) : Bool :=
-  args.any cabolPropMotive?
+def cabolKeepCaseAppCompact? (_f : Expr) (args : Array Expr) : TranslateEnvT Bool := do
+  let hasEqualityHypotheses := (← get).optEnv.hypothesisContext.equalityMap.size != 0
+  return args.any cabolPropMotive? && !hasEqualityHypotheses
 
 mutual
 private partial def cabolSuccessExpr (state : Expr) : Expr :=
@@ -1769,8 +1948,9 @@ opt_app = replace_once(
   let args ← reorderOperands f args
   if let some e ← optimizePropNot? f args then return e
 """,
-    """def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
+"""def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
   let args ← reorderOperands f args
+  if let some e ← cabolReducePlutusIntegerBuiltin? f args then return e
   if let some e ← cabolKnownAtomicToData? (mkAppN f args) then return e
   if let some e ← cabolReduceKnownTxInfoDataListApp? f args then return e
   if let some e := cabolReduceKnownCaseApp? f args then return e
@@ -1787,9 +1967,7 @@ basic = replace_once(
     """         else if let some mInfo ← isMatcher? f then
 """,
     """         else if let some r ← cabolOptimizeSuccessStateSimplified? f args then
-           match (← stackContinuity xs r) with
-           | Sum.inr e' => return e'
-           | Sum.inl stack' => optimizeExprAux stack'
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r := cabolReduceKnownCaseApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
@@ -1810,7 +1988,7 @@ explicit_original_new = """         else if let some argInfo := mInfo then
              optimizeExprAux (.InitOptimizeExpr r :: xs)
            else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
              optimizeExprAux (.InitOptimizeExpr r :: xs)
-           else if cabolKeepCaseAppCompact? f args then
+           else if ← cabolKeepCaseAppCompact? f args then
              match (← stackContinuity xs (mkAppN f args)) with
              | Sum.inr e' => return e'
              | Sum.inl stack' => optimizeExprAux stack'
@@ -1833,7 +2011,7 @@ explicit_traced_new = """         else if let some argInfo := mInfo then
              optimizeExprAux (.InitOptimizeExpr r :: xs)
            else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
              optimizeExprAux (.InitOptimizeExpr r :: xs)
-           else if cabolKeepCaseAppCompact? f args then
+           else if ← cabolKeepCaseAppCompact? f args then
              match (← stackContinuity xs (mkAppN f args)) with
              | Sum.inr e' => return e'
              | Sum.inl stack' => optimizeExprAux stack'
@@ -1867,7 +2045,7 @@ basic = replace_once(
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r ← matchReduction? f args mInfo then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
-          else if cabolKeepCaseAppCompact? f args then
+          else if ← cabolKeepCaseAppCompact? f args then
             match (← stackContinuity xs (mkAppN f args)) with
             | Sum.inr e' => return e'
             | Sum.inl stack' => optimizeExprAux stack'
@@ -1895,6 +2073,8 @@ translate = replace_once(
 )
 
 opt_app_path.write_text(opt_app, encoding="utf-8")
+hypotheses_path.write_text(hypotheses, encoding="utf-8")
+relational_path.write_text(relational, encoding="utf-8")
 basic_path.write_text(basic, encoding="utf-8")
 translate_path.write_text(translate, encoding="utf-8")
 PY

@@ -1,22 +1,16 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-30 (CTF-06 Blaster issue #138 proper-fix
-> follow-up: the local theorem runner patch now keeps the known-case /
-> projection simplifier binder-safe, routes ByteString relational SMT
-> operators correctly, keeps the final known-case sweep out of
-> `onlyOptimize` mode, and reduces ledger `mkDataConstr` plus known
-> `txInfoInputsToListData` / `txInfoOutputsToListData` serializer
-> applications. The CABOL Blaster generator now aligns generated source
-> predicates with imported UPLC equality (`equalsData` for Data and script
-> credentials), preserves `cabolCurrentRedeemerPresent` through the theorem
-> proof script, and splits singleton spending input/output/datum
-> structure. A fresh CTF-06 `CabolBlaster.Prepared,CabolBlaster.Obligations`
-> run passes under `BLASTER_LAKE_PREP_CEK=1`; a warmed
-> `CabolBlaster.Theorems` run replays `Prepared`, proves 47 split branches,
-> and fails with one unsolved symbolic `Value` map/list arithmetic branch.
-> The previous spurious `Falsified` model is gone; remaining work is
-> Blaster-side symbolic value-map/data-path reduction, not the old #138
-> optimizer blowup.)
+> Last updated: 2026-06-30 (CTF-06 Blaster issue #138 proper fix:
+> the local theorem runner patch now activates Blaster's equality map for
+> Nat/Int hypotheses, rewrites relational operands from that map, reduces
+> Plutus integer builtins to Lean `Int` operations, and re-enters optimizer
+> processing after success-state simplification. The previous symbolic
+> `Value` map/list arithmetic branch is closed for CTF-06: a fresh
+> disposable workspace rebuilt the patched dependencies and built
+> `CabolBlaster.Prepared` plus `CabolBlaster.Obligations`; the all-in-one
+> strict run hit the 300s Lake timeout because cold dependencies shared the
+> theorem budget, and a warmed `CabolBlaster.Theorems` rerun passed under
+> the same 300s cap with `✅ Valid`.)
 >
 > Previous 2026-06-29 CTF-06 Blaster issue #138 proper-fix follow-up:
 > the local Blaster patch now fixes the root Lean matcher
