@@ -11576,10 +11576,15 @@ let theorem_can_clear_valid_context_facts theorem =
   | BlasterPredicatesImplyAccepts _ -> true
   | BlasterAcceptsImplies _ -> false
 
-let theorem_should_preserve_valid_context_fact guard =
+let theorem_should_preserve_valid_context_fact ~program theorem guard =
   let guard = String.trim guard in
+  let preserve_current_redeemer =
+    theorem_purpose program theorem = Spending
+  in
   string_contains ~needle:"ctx.scriptContextScriptInfo" guard
-  || string_contains ~needle:"cabolCurrentRedeemerPresent ctx" guard
+  ||
+  (preserve_current_redeemer
+   && string_contains ~needle:"cabolCurrentRedeemerPresent ctx" guard)
   || string_contains ~needle:"cabolSpendingInputDatumValid ctx" guard
   || string_contains ~needle:"cabolSpendingOwnInputPresent ctx" guard
   || string_has_prefix ~prefix:"(match ctx.scriptContextTxInfo" guard
@@ -11658,7 +11663,12 @@ let theorem_projection_fact_lines ~program ~applied_name theorem =
       if theorem_can_clear_valid_context_facts theorem then
         valid_context
         |> List.mapi (fun index guard ->
-             if theorem_should_preserve_valid_context_fact guard then
+             if
+               theorem_should_preserve_valid_context_fact
+                 ~program
+                 theorem
+                 guard
+             then
                None
              else
                Some
@@ -11688,10 +11698,52 @@ let theorem_projection_fact_lines ~program ~applied_name theorem =
   facts ^ "  clear hHypotheses hValidContext hSourceHypotheses\n"
   ^ clear_projection_facts
 
+let theorem_minting_script_info_split_lines ~program ~applied_name theorem =
+  let valid_context = valid_context_guards ~program theorem in
+  let script_accepts =
+    Printf.sprintf "(isSuccessful (%s.prop ctx))" applied_name
+  in
+  let source_hypotheses =
+    source_hypotheses_exprs_for ~program theorem ~script_accepts
+  in
+  let valid_fact_names pred =
+    valid_context
+    |> List.mapi (fun index guard ->
+         if pred guard then
+           Some (Printf.sprintf "hValidContext%d" (index + 1))
+         else
+           None)
+    |> List.filter_map (fun name -> name)
+  in
+  let source_fact_names pred =
+    source_hypotheses
+    |> List.mapi (fun index hypothesis ->
+         if pred hypothesis then
+           Some (theorem_source_fact_name index hypothesis)
+         else
+           None)
+    |> List.filter_map (fun name -> name)
+  in
+  let script_info_facts =
+    valid_fact_names (fun guard ->
+        string_contains ~needle:"ctx.scriptContextScriptInfo" guard)
+    @ source_fact_names (fun hypothesis ->
+          string_contains ~needle:"ownCurrencySymbol ctx" hypothesis
+          || string_contains ~needle:"ctx.scriptContextScriptInfo"
+               hypothesis)
+  in
+  match script_info_facts with
+  | [] -> ""
+  | facts ->
+      Printf.sprintf
+        "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases scriptInfo <;>\n    simp at %s ⊢\n  rename_i currentPolicy\n"
+        (String.concat " " facts)
+
 let theorem_structural_split_lines ~program ~applied_name theorem =
-  if theorem_purpose program theorem <> Spending then
-    ""
-  else
+  match theorem_purpose program theorem with
+  | Minting ->
+      theorem_minting_script_info_split_lines ~program ~applied_name theorem
+  | Spending ->
     let valid_context = valid_context_guards ~program theorem in
     let script_accepts =
       Printf.sprintf "(isSuccessful (%s.prop ctx))" applied_name
@@ -11762,8 +11814,12 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         @ source_fact_names (fun hypothesis ->
               string_contains ~needle:"ctx.scriptContextTxInfo" hypothesis)
       in
+      let simp_line_with_indent indent names =
+        Printf.sprintf "%ssimp at %s ⊢\n" indent
+          (String.concat " " names)
+      in
       let simp_line names =
-        Printf.sprintf "    simp at %s ⊢\n" (String.concat " " names)
+        simp_line_with_indent "    " names
       in
       let script_info_split =
         match script_info_facts with
@@ -11787,9 +11843,9 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | [] -> ""
         | facts ->
             Printf.sprintf
-              "  cases txInfoOutputs <;>\n%s  rename_i outputData1 outputRest\n  cases outputRest <;>\n%s"
-              (simp_line facts)
-              (simp_line facts)
+              "  all_goals\n    cases txInfoOutputs <;>\n%s    rename_i outputData1 outputRest\n    cases outputRest <;>\n%s"
+              (simp_line_with_indent "      " facts)
+              (simp_line_with_indent "      " facts)
       in
       let record_facts =
         script_info_facts @ input_facts @ output_facts
@@ -11800,7 +11856,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | [] -> ""
         | facts ->
             Printf.sprintf
-              "  rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n  rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n  rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩\n  simp at %s ⊢\n"
+              "  all_goals\n    rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n    rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n    rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩\n    simp at %s ⊢\n"
               (String.concat " " facts)
       in
       let address_split =
@@ -11877,6 +11933,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       ^ output_datum_split
       ^ datum_split
       ^ input_datum_split
+  | Certifying | Rewarding | Voting | Proposing -> ""
 
 let diagnostic_theorem_defs ~program theorem =
   let valid_context = valid_context_guards ~program theorem in

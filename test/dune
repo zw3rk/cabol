@@ -59,7 +59,10 @@
  (name test_blaster_theorem)
  (libraries cabol_parser cabol_common cabol_cps cabol_uplc cabol.blaster ounit2 yojson)
  (modules test_blaster_theorem)
- (deps contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol))
+ (deps
+  contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol
+  contracts/ctf_07_multisig_treasury_v2_token_escape_defect.cabol
+  contracts/ctf_09_multisig_treasury_v3_double_satisfaction_defect.cabol))
 
 (test
  (name test_midnight)
