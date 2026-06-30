@@ -4,8 +4,10 @@
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
-> remaining proof-classification work is the extended bank corpus, not a
-> known CABOL UPLC correctness gap.
+> extended bank corpus is fully in-source Blasterized and now
+> nonrecursive at manifest level; bank-03 and bank-06 are strict
+> `Valid`, while bank-00..02, bank-04..05, and bank-07..13 still need
+> strict proof closure. That is not a known CABOL UPLC correctness gap.
 >
 > Previous
 > 2026-06-27 fixture follow-up: the fused

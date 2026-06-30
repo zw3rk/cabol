@@ -2762,6 +2762,20 @@ dependencies.
   `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
   build reports `Valid`. Bank 06 is therefore no longer on the
   recursive-list preparation blocker track.
+  A 2026-07-01 bank proof pass added explicit bounded witness metadata
+  to the remaining bank fixtures. All bank-00 through bank-13 manifests
+  now report `proofPreparation: phase=nonrecursive,
+  recursiveUplc=False, recursiveListWalker=False`. Bank 03 was then
+  tightened with direct account input/output count and output-balance
+  comparison premises and proved strict `Valid` under
+  `BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_REUSE=0`, and the normal
+  1200s Lake timeout. Bank 00 is nonrecursive but still fails in
+  `CabolBlaster.Prepared` at Lean's default 200,000-heartbeat `whnf`
+  cap with a 62,091-byte / 766-line / 99-builtin profile; an
+  unlimited-heartbeat scratch probe was still running after several
+  minutes and was stopped. Treat bank-00..02, bank-04..05, and
+  bank-07..13 as strict proof-closure work over nonrecursive generated
+  profiles, not missing in-source Blaster sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
   preparation timeout by adding bounded
   `FIELD-INDEX OUTPUTS OCCURS 1 TIMES` context metadata and a

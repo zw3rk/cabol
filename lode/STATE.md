@@ -7,7 +7,10 @@
 > all CTF-01 through CTF-10 cases have strict focused/Nix Blaster
 > evidence for `Valid`; CTF-06, CTF-07, and CTF-09 use the local
 > `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
-> remaining proof-classification work is the extended bank corpus.
+> extended bank corpus is fully in-source Blasterized and now
+> nonrecursive at manifest level; bank-03 and bank-06 have strict
+> focused/Nix Blaster evidence for `Valid`, while bank-00..02,
+> bank-04..05, and bank-07..13 still need strict proof closure.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
