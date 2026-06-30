@@ -986,6 +986,45 @@ private def cabolDataIName : Name :=
 private def cabolDataBName : Name :=
   cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data", "B"]
 
+private def cabolIsDataClassName : Name :=
+  cabolName ["CardanoLedgerApi", "IsData", "Class", "IsData"]
+
+private def cabolIsDataToDataName : Name :=
+  Name.append cabolIsDataClassName `toData
+
+private def cabolLedgerMkDataConstrName : Name :=
+  cabolName ["CardanoLedgerApi", "IsData", "Class", "mkDataConstr"]
+
+private def cabolAddressTypeName : Name :=
+  cabolName ["CardanoLedgerApi", "V1", "Address", "Address"]
+
+private def cabolCredentialTypeName : Name :=
+  cabolName ["CardanoLedgerApi", "V1", "Credential", "Credential"]
+
+private def cabolPubKeyCredentialName : Name :=
+  Name.append cabolCredentialTypeName `PubKeyCredential
+
+private def cabolScriptCredentialName : Name :=
+  Name.append cabolCredentialTypeName `ScriptCredential
+
+private def cabolTxOutTypeName : Name :=
+  cabolName ["CardanoLedgerApi", "V2", "Tx", "TxOut"]
+
+private def cabolV3TxInInfoTypeName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "TxInInfo"]
+
+private def cabolV3TxInfoTypeName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "TxInfo"]
+
+private def cabolV3ScriptContextTypeName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "ScriptContext"]
+
+private def cabolV2TxInfoOutputsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V2", "Contexts", "txInfoOutputsToListData"]
+
+private def cabolV3TxInfoInputsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoInputsToListData"]
+
 private def cabolIntegerTypeName : Name :=
   cabolName ["PlutusCore", "Integer", "Integer"]
 
@@ -1037,6 +1076,246 @@ private def cabolApply1 (f a : Expr) : Expr :=
 private def cabolApply2 (f a b : Expr) : Expr :=
   headBeta' (mkApp2 f a b)
 
+private def cabolIsNamedType (ty : Expr) (n : Name) : Bool :=
+  cabolExprHead? ty == some n
+
+private def cabolAppArgsForHead? (e : Expr) (n : Name) : Option (Array Expr) :=
+  let (f, args) := getAppFnWithArgs e
+  if cabolHasHead f n then some args else none
+
+private def cabolListElemType? (ty : Expr) : Option Expr :=
+  match cabolAppArgsForHead? ty ``List with
+  | some args => args[0]?
+  | none => none
+
+private def cabolMkListExpr (elem : Expr) (items : List Expr) : Expr :=
+  items.foldr
+    (fun item acc => mkApp3 (mkConst ``List.cons [levelZero]) elem item acc)
+    (mkApp (mkConst ``List.nil [levelZero]) elem)
+
+private def cabolMkDataConstr (tag : Int) (fields : List Expr) : TranslateEnvT Expr := do
+  mkExpr <| mkApp2 (mkConst cabolDataConstrName)
+    (← mkIntLitExpr tag)
+    (cabolMkListExpr cabolDataType fields)
+
+private def cabolMkDataMap (pairs : Expr) : Expr :=
+  mkApp (mkConst cabolDataMapName) pairs
+
+private def cabolMkDataList (items : Expr) : Expr :=
+  mkApp (mkConst cabolDataListName) items
+
+private def cabolMkDataI (value : Expr) : Expr :=
+  mkApp (mkConst cabolDataIName) value
+
+private def cabolToDataApp? (e : Expr) : Option (Expr × Expr) :=
+  let (f, args) := getAppFnWithArgs e
+  if cabolHasHead f cabolIsDataToDataName && args.size == 3 then
+    match args[0]?, args[2]? with
+    | some ty, some value => some (ty, value)
+    | _, _ => none
+  else
+    none
+
+private def cabolMkToData? (value : Expr) : TranslateEnvT (Option Expr) := do
+  let ty ← whnf (← inferTypeEnv value)
+  if cabolIsNamedType ty cabolDataTypeName then
+    return some value
+  else
+    let constraint := mkApp (mkConst cabolIsDataClassName [levelZero]) ty
+    match ← trySynthConstraintInstance? constraint with
+    | some inst =>
+        return some (mkAppN (mkConst cabolIsDataToDataName [levelZero]) #[ty, inst, value])
+    | none =>
+        return none
+
+private partial def cabolNameHasPrefix (n pref : Name) : Bool :=
+  if n == pref then
+    true
+  else
+    match n with
+    | Name.str parent _ => cabolNameHasPrefix parent pref
+    | Name.num parent _ => cabolNameHasPrefix parent pref
+    | _ => false
+
+private def cabolIsKnownTxInfoDataListMapper (f : Expr) : Bool :=
+  match cabolExprHead? f with
+  | some n =>
+      cabolNameHasPrefix n cabolV2TxInfoOutputsToListDataName ||
+      cabolNameHasPrefix n cabolV3TxInfoInputsToListDataName
+  | none => false
+
+private partial def cabolKnownTxInfoDataList?
+    (f xs : Expr) : TranslateEnvT (Option Expr) := do
+  if cabolHasHead xs ``List.nil then
+    return some (cabolMkListExpr cabolDataType [])
+  else if cabolHasHead xs ``List.cons then
+    match xs.getAppArgs[1]?, xs.getAppArgs[2]? with
+    | some head, some tail =>
+        let some headData ← cabolMkToData? head | return none
+        let tailData ←
+          match ← cabolKnownTxInfoDataList? f tail with
+          | some reducedTail => pure reducedTail
+          | none => pure (mkApp f tail)
+        return some (mkApp3 (mkConst ``List.cons [levelZero]) cabolDataType headData tailData)
+    | _, _ =>
+        return none
+  else
+    return none
+
+private def cabolReduceKnownTxInfoDataListApp?
+    (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
+  unless cabolIsKnownTxInfoDataListMapper f && args.size == 1 do
+    return none
+  cabolKnownTxInfoDataList? f args[0]!
+
+private partial def cabolKnownToDataListElems? (xs : Expr) : TranslateEnvT (Option Expr) := do
+  if cabolHasHead xs ``List.nil then
+    return some (cabolMkListExpr cabolDataType [])
+  else if cabolHasHead xs ``List.cons then
+    match xs.getAppArgs[1]?, xs.getAppArgs[2]? with
+    | some head, some tail =>
+        let some headData ← cabolMkToData? head | return none
+        let some tailData ← cabolKnownToDataListElems? tail | return none
+        return some (mkApp3 (mkConst ``List.cons [levelZero]) cabolDataType headData tailData)
+    | _, _ =>
+        return none
+  else
+    return none
+
+private def cabolKnownListToData? (elemTy xs : Expr) : TranslateEnvT (Option Expr) := do
+  let elemTy ← whnf elemTy
+  unless cabolIsNamedType elemTy cabolV3TxInInfoTypeName ||
+         cabolIsNamedType elemTy cabolTxOutTypeName ||
+         cabolIsNamedType elemTy cabolDataTypeName do
+    return none
+  match ← cabolKnownToDataListElems? xs with
+  | some items => return some (cabolMkDataList items)
+  | none => return none
+
+private def cabolKnownAddressToData? (addr : Expr) : TranslateEnvT (Option Expr) := do
+  let cred := mkProj cabolAddressTypeName 0 addr
+  let stake := mkProj cabolAddressTypeName 1 addr
+  let some credData ← cabolMkToData? cred | return none
+  let some stakeData ← cabolMkToData? stake | return none
+  return some (← cabolMkDataConstr 0 [credData, stakeData])
+
+private def cabolKnownCredentialToData? (cred : Expr) : TranslateEnvT (Option Expr) := do
+  let args := cred.getAppArgs
+  if cabolHasHead cred cabolPubKeyCredentialName then
+    match args[0]? with
+    | some pk => return some (← cabolMkDataConstr 0 [mkApp (mkConst cabolDataBName) pk])
+    | none => return none
+  else if cabolHasHead cred cabolScriptCredentialName then
+    match args[0]? with
+    | some sh => return some (← cabolMkDataConstr 1 [mkApp (mkConst cabolDataBName) sh])
+    | none => return none
+  else
+    return none
+
+private def cabolKnownTxOutToData? (out : Expr) : TranslateEnvT (Option Expr) := do
+  let address := mkProj cabolTxOutTypeName 0 out
+  let value := mkProj cabolTxOutTypeName 1 out
+  let datum := mkProj cabolTxOutTypeName 2 out
+  let refScript := mkProj cabolTxOutTypeName 3 out
+  let some addressData ← cabolMkToData? address | return none
+  let some datumData ← cabolMkToData? datum | return none
+  let some refScriptData ← cabolMkToData? refScript | return none
+  return some (← cabolMkDataConstr 0 [addressData, cabolMkDataMap value, datumData, refScriptData])
+
+private def cabolKnownTxInInfoToData? (input : Expr) : TranslateEnvT (Option Expr) := do
+  let outRef := mkProj cabolV3TxInInfoTypeName 0 input
+  let resolved := mkProj cabolV3TxInInfoTypeName 1 input
+  let some outRefData ← cabolMkToData? outRef | return none
+  let some resolvedData ← cabolMkToData? resolved | return none
+  return some (← cabolMkDataConstr 0 [outRefData, resolvedData])
+
+private def cabolKnownTxInfoToData? (info : Expr) : TranslateEnvT (Option Expr) := do
+  let inputs := mkProj cabolV3TxInfoTypeName 0 info
+  let referenceInputs := mkProj cabolV3TxInfoTypeName 1 info
+  let outputs := mkProj cabolV3TxInfoTypeName 2 info
+  let fee := mkProj cabolV3TxInfoTypeName 3 info
+  let mint := mkProj cabolV3TxInfoTypeName 4 info
+  let txCerts := mkProj cabolV3TxInfoTypeName 5 info
+  let withdrawals := mkProj cabolV3TxInfoTypeName 6 info
+  let validRange := mkProj cabolV3TxInfoTypeName 7 info
+  let signatories := mkProj cabolV3TxInfoTypeName 8 info
+  let redeemers := mkProj cabolV3TxInfoTypeName 9 info
+  let dataMap := mkProj cabolV3TxInfoTypeName 10 info
+  let txId := mkProj cabolV3TxInfoTypeName 11 info
+  let votes := mkProj cabolV3TxInfoTypeName 12 info
+  let proposalProcedures := mkProj cabolV3TxInfoTypeName 13 info
+  let currentTreasuryAmount := mkProj cabolV3TxInfoTypeName 14 info
+  let treasuryDonation := mkProj cabolV3TxInfoTypeName 15 info
+  let some inputsData ← cabolMkToData? inputs | return none
+  let some referenceInputsData ← cabolMkToData? referenceInputs | return none
+  let some outputsData ← cabolMkToData? outputs | return none
+  let some txCertsData ← cabolMkToData? txCerts | return none
+  let some withdrawalsData ← cabolMkToData? withdrawals | return none
+  let some signatoriesData ← cabolMkToData? signatories | return none
+  let some redeemersData ← cabolMkToData? redeemers | return none
+  let some dataMapData ← cabolMkToData? dataMap | return none
+  let some txIdData ← cabolMkToData? txId | return none
+  let some votesData ← cabolMkToData? votes | return none
+  let some proposalProceduresData ← cabolMkToData? proposalProcedures | return none
+  return some (← cabolMkDataConstr 0
+    [ inputsData
+    , referenceInputsData
+    , outputsData
+    , cabolMkDataI fee
+    , cabolMkDataMap mint
+    , txCertsData
+    , withdrawalsData
+    , validRange
+    , signatoriesData
+    , redeemersData
+    , dataMapData
+    , txIdData
+    , votesData
+    , proposalProceduresData
+    , currentTreasuryAmount
+    , treasuryDonation
+    ])
+
+private def cabolKnownScriptContextToData? (ctx : Expr) : TranslateEnvT (Option Expr) := do
+  let info := mkProj cabolV3ScriptContextTypeName 0 ctx
+  let redeemer := mkProj cabolV3ScriptContextTypeName 1 ctx
+  let scriptInfo := mkProj cabolV3ScriptContextTypeName 2 ctx
+  let some infoData ← cabolMkToData? info | return none
+  let some scriptInfoData ← cabolMkToData? scriptInfo | return none
+  return some (← cabolMkDataConstr 0 [infoData, redeemer, scriptInfoData])
+
+def cabolKnownToData? (e : Expr) : TranslateEnvT (Option Expr) := do
+  let some (ty, value) := cabolToDataApp? e | return none
+  let ty ← whnf ty
+  if cabolIsNamedType ty cabolDataTypeName then
+    return some value
+  else if cabolIsNamedType ty cabolAddressTypeName then
+    cabolKnownAddressToData? value
+  else if cabolIsNamedType ty cabolCredentialTypeName then
+    cabolKnownCredentialToData? value
+  else if cabolIsNamedType ty cabolTxOutTypeName then
+    cabolKnownTxOutToData? value
+  else if cabolIsNamedType ty cabolV3TxInInfoTypeName then
+    cabolKnownTxInInfoToData? value
+  else if cabolIsNamedType ty cabolV3TxInfoTypeName then
+    cabolKnownTxInfoToData? value
+  else if cabolIsNamedType ty cabolV3ScriptContextTypeName then
+    cabolKnownScriptContextToData? value
+  else
+    match cabolListElemType? ty with
+    | some elemTy => cabolKnownListToData? elemTy value
+    | none => return none
+
+def cabolKnownAtomicToData? (e : Expr) : TranslateEnvT (Option Expr) := do
+  let some (ty, value) := cabolToDataApp? e | return none
+  let ty ← whnf ty
+  if cabolIsNamedType ty cabolDataTypeName then
+    return some value
+  else if cabolIsNamedType ty cabolCredentialTypeName then
+    cabolKnownCredentialToData? value
+  else
+    return none
+
 private def cabolUnderBinders (body : Expr) (n : Nat) : Expr :=
   body.liftLooseBVars 0 n
 
@@ -1077,6 +1356,11 @@ private def cabolReduceDataCase?
   if cabolHasHead d cabolDataConstrName then
     match dArgs[0]?, dArgs[1]? with
     | some tag, some fields => some (cabolApply2 onConstr tag fields)
+    | _, _ => none
+  else if cabolHasHead d cabolLedgerMkDataConstrName then
+    match dArgs[0]?, dArgs[1]? with
+    | some tag, some fields => some (cabolApply2 onConstr tag fields)
+    | some tag, none => some (cabolApply2 onConstr tag (cabolMkListExpr cabolDataType []))
     | _, _ => none
   else if cabolHasHead d cabolDataMapName then
     dArgs[0]? |>.map fun xs => cabolApply1 onMap xs
@@ -1347,6 +1631,22 @@ post_reduce_helper = r"""private def cabolCaseDiscriminatorIndex? (f : Expr) (ar
   else
     none
 
+def cabolReduceKnownEncodedCaseApp? (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
+  if cabolHasHead f cabolDataCasesOnName && args.size == 7 then
+    match ← cabolKnownToData? args[1]! with
+    | some d => return cabolReduceDataCase? d args[2]! args[3]! args[4]! args[5]! args[6]!
+    | none => return none
+  else if cabolHasHead f cabolDataCaseStateMatchName && args.size == 7 then
+    match ← cabolKnownToData? args[1]! with
+    | some d => return cabolReduceDataCase? d args[2]! args[3]! args[4]! args[5]! args[6]!
+    | none => return none
+  else if cabolHasHead f cabolDataCaseStateName && args.size == 6 then
+    match ← cabolKnownToData? args[0]! with
+    | some d => return cabolReduceDataCase? d args[1]! args[2]! args[3]! args[4]! args[5]!
+    | none => return none
+  else
+    return none
+
 partial def cabolNormalizeProjectionSpine (e : Expr) : TranslateEnvT Expr := do
   match e with
   | Expr.app .. =>
@@ -1356,6 +1656,10 @@ partial def cabolNormalizeProjectionSpine (e : Expr) : TranslateEnvT Expr := do
       let app := mkAppN f args
       if app.hasLooseBVars then
         return app
+      else if let some reduced ← cabolKnownAtomicToData? app then
+        cabolNormalizeProjectionSpine reduced
+      else if let some reduced ← cabolReduceKnownTxInfoDataListApp? f args then
+        cabolNormalizeProjectionSpine reduced
       else if let some reduced ← getUnfoldFunDef? f args then
         cabolNormalizeProjectionSpine reduced
       else
@@ -1380,8 +1684,13 @@ def cabolReduceCaseDiscriminator?
   let some discr := args[discrIdx]? | return none
   let (discrFn, discrArgs) := getAppFnWithArgs discr
   let discrArgs ← discrArgs.mapM cabolNormalizeProjectionSpine
-  if (mkAppN discrFn discrArgs).hasLooseBVars then
+  let discr := mkAppN discrFn discrArgs
+  if discr.hasLooseBVars then
     return none
+  if let some reduced ← cabolReduceKnownTxInfoDataListApp? discrFn discrArgs then
+    return some (mkAppN f (args.set! discrIdx reduced))
+  if let some reduced ← cabolKnownToData? discr then
+    return some (mkAppN f (args.set! discrIdx reduced))
   let reduced? ←
     if let some reduced ← reduceApp? discrFn discrArgs then
       pure (some reduced)
@@ -1399,7 +1708,14 @@ partial def cabolSimplifyKnownCases (e : Expr) : TranslateEnvT Expr := do
       let (f, args) := getAppFnWithArgs e
       let f ← cabolSimplifyKnownCases f
       let args ← args.mapM cabolSimplifyKnownCases
-      if let some r := cabolReduceKnownCaseApp? f args then
+      let app := mkAppN f args
+      if let some r ← cabolKnownAtomicToData? app then
+        cabolSimplifyKnownCases r
+      else if let some r ← cabolReduceKnownTxInfoDataListApp? f args then
+        cabolSimplifyKnownCases r
+      else if let some r := cabolReduceKnownCaseApp? f args then
+        cabolSimplifyKnownCases r
+      else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
         cabolSimplifyKnownCases r
       else if let some r ← cabolReduceCaseDiscriminator? f args then
         cabolSimplifyKnownCases r
@@ -1455,7 +1771,10 @@ opt_app = replace_once(
 """,
     """def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
   let args ← reorderOperands f args
+  if let some e ← cabolKnownAtomicToData? (mkAppN f args) then return e
+  if let some e ← cabolReduceKnownTxInfoDataListApp? f args then return e
   if let some e := cabolReduceKnownCaseApp? f args then return e
+  if let some e ← cabolReduceKnownEncodedCaseApp? f args then return e
   if let some e ← cabolOptimizeSuccessStateSimplified? f args then return e
   if let some e ← optimizePropNot? f args then return e
 """,
@@ -1473,6 +1792,8 @@ basic = replace_once(
            | Sum.inl stack' => optimizeExprAux stack'
          else if let some r := cabolReduceKnownCaseApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
+         else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
+           optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some mInfo ← isMatcher? f then
 """,
     basic_path,
@@ -1485,17 +1806,18 @@ explicit_original = """         else if let some argInfo := mInfo then
            | Sum.inl stack' => optimizeExprAux stack'
 """
 explicit_original_new = """         else if let some argInfo := mInfo then
-           match cabolReduceKnownCaseApp? f args with
-           | some r => optimizeExprAux (.InitOptimizeExpr r :: xs)
-           | none =>
-               if cabolKeepCaseAppCompact? f args then
-                 match (← stackContinuity xs (mkAppN f args)) with
-                 | Sum.inr e' => return e'
-                 | Sum.inl stack' => optimizeExprAux stack'
-               else
-                 match (← optimizeMatch f args argInfo xs) with
-                 | Sum.inr e' => return e'
-                 | Sum.inl stack' => optimizeExprAux stack'
+           if let some r := cabolReduceKnownCaseApp? f args then
+             optimizeExprAux (.InitOptimizeExpr r :: xs)
+           else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
+             optimizeExprAux (.InitOptimizeExpr r :: xs)
+           else if cabolKeepCaseAppCompact? f args then
+             match (← stackContinuity xs (mkAppN f args)) with
+             | Sum.inr e' => return e'
+             | Sum.inl stack' => optimizeExprAux stack'
+           else
+             match (← optimizeMatch f args argInfo xs) with
+             | Sum.inr e' => return e'
+             | Sum.inl stack' => optimizeExprAux stack'
 """
 explicit_traced = """         else if let some argInfo := mInfo then
            match (← optimizeMatch f args argInfo xs) with
@@ -1507,21 +1829,22 @@ explicit_traced = """         else if let some argInfo := mInfo then
                optimizeExprAux stack'
 """
 explicit_traced_new = """         else if let some argInfo := mInfo then
-           match cabolReduceKnownCaseApp? f args with
-           | some r => optimizeExprAux (.InitOptimizeExpr r :: xs)
-           | none =>
-               if cabolKeepCaseAppCompact? f args then
-                 match (← stackContinuity xs (mkAppN f args)) with
-                 | Sum.inr e' => return e'
-                 | Sum.inl stack' => optimizeExprAux stack'
-               else
-                 match (← optimizeMatch f args argInfo xs) with
-                 | Sum.inr e' =>
-                     discard <| bumpProfileCounter "rule.optimizeMatch.done"
-                     return e'
-                 | Sum.inl stack' =>
-                     discard <| bumpProfileCounter "rule.optimizeMatch.cont"
-                     optimizeExprAux stack'
+           if let some r := cabolReduceKnownCaseApp? f args then
+             optimizeExprAux (.InitOptimizeExpr r :: xs)
+           else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
+             optimizeExprAux (.InitOptimizeExpr r :: xs)
+           else if cabolKeepCaseAppCompact? f args then
+             match (← stackContinuity xs (mkAppN f args)) with
+             | Sum.inr e' => return e'
+             | Sum.inl stack' => optimizeExprAux stack'
+           else
+             match (← optimizeMatch f args argInfo xs) with
+             | Sum.inr e' =>
+                 discard <| bumpProfileCounter "rule.optimizeMatch.done"
+                 return e'
+             | Sum.inl stack' =>
+                 discard <| bumpProfileCounter "rule.optimizeMatch.cont"
+                 optimizeExprAux stack'
 """
 if explicit_original in basic:
     basic = basic.replace(explicit_original, explicit_original_new, 1)
@@ -1539,6 +1862,8 @@ basic = replace_once(
 """,
     """        if idx ≥ mInfo.getFirstAltPos then
           if let some r := cabolReduceKnownCaseApp? f args then
+            optimizeExprAux (.InitOptimizeExpr r :: xs)
+          else if let some r ← cabolReduceKnownEncodedCaseApp? f args then
             optimizeExprAux (.InitOptimizeExpr r :: xs)
           else if let some r ← matchReduction? f args mInfo then
             optimizeExprAux (.InitOptimizeExpr r :: xs)

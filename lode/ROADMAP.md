@@ -3175,12 +3175,16 @@ dependencies.
   with imported UPLC equality (`equalsData` for Data/script credentials),
   preserves `cabolCurrentRedeemerPresent`, and emits structural
   context/list/datum splits for singleton spending theorems. A fresh
-  CTF-06 `CabolBlaster.Theorems` run replays `Prepared`, proves 45 split
-  branches, and fails after 534.012s with one unsolved symbolic
-  serialization branch involving input staking/reference-script and
-  output staking/reference-script cases. Next work: teach Blaster to
-  reduce or split these ledger `toData` serialization branches without
-  exploding, so CTF-06 can close without weakening the in-source theorem.
+  follow-up teaches the local theorem runner to reduce ledger
+  `mkDataConstr` and known `txInfoInputsToListData` /
+  `txInfoOutputsToListData` serializers over concrete list spines. A
+  repo-patch CTF-06 run now builds `CabolBlaster.Prepared` and
+  `CabolBlaster.Obligations`; a warmed `CabolBlaster.Theorems` run
+  replays `Prepared`, proves 47 split branches, and fails with one
+  unsolved symbolic `Value` map/list arithmetic branch. Next work: teach
+  Blaster to reduce or split symbolic value-map/data-path hypotheses
+  without exploding, so CTF-06 can close without weakening the in-source
+  theorem.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and

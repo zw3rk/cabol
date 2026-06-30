@@ -476,25 +476,30 @@ patch now gets CTF-06 past the concrete translator failures seen after
 `Prepared` started completing and avoids the later recursive-body
 optimizer runaway. The known-case/projection simplifier is binder-safe,
 ByteString relational operators are routed to string SMT operators, and
-the final known-case sweep is skipped in `onlyOptimize` mode. The CABOL
-Blaster generator now aligns source-side theorem predicates with the
+the final known-case sweep is skipped in `onlyOptimize` mode. A follow-up
+also reduces ledger `mkDataConstr` as `Data.Constr` and reduces known
+`txInfoInputsToListData` / `txInfoOutputsToListData` serializer
+applications over concrete list spines, so singleton input/output
+serialization no longer leaves the old false counterexample branch. The
+CABOL Blaster generator now aligns source-side theorem predicates with the
 imported UPLC equality surface: Data comparisons use `equalsData`, script
 address predicates use `cabolHasScriptAddress` over
 `equalsData (Data.B ...)`, and the theorem script preserves
 `cabolCurrentRedeemerPresent` while splitting singleton spending
 input/output/datum structure.
 
-A fresh CTF-06 `CabolBlaster.Theorems` run with
-`BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_REUSE=0`, and a 600s runner
-timeout rebuilt the patched dependency closure, built `CabolBlaster.Spec`
-in 2.6s, `Obligations` in 2.1s, replayed `Prepared` in 14s, then proved
-45 theorem split branches before failing after 534.012s with one
-unsolved goal. The remaining branch is the symbolic script-input
-serialization path with script input/output credentials and inline datum,
-but still-open `inputStakeCredential`, `inputRefScript`,
-`outputStakeCredential`, and `outputRefScript` cases. The previous
-spurious concrete `Falsified` model is gone; the concrete model evaluated
-through `cabolBlasterDiagnosticExecState` halts successfully.
+A fresh CTF-06 run from the repo patch with `BLASTER_LAKE_PREP_CEK=1`,
+`BLASTER_LAKE_REUSE=0`, and a disposable workspace rebuilt the patched
+dependency closure and built `CabolBlaster.Prepared` plus
+`CabolBlaster.Obligations` successfully. A warmed
+`CabolBlaster.Theorems` run replayed `Prepared`, proved 47 theorem split
+branches, and failed with one unsolved goal. The remaining branch is the
+symbolic `Value` map/list arithmetic path: `inputValue` and `outputValue`
+are still symbolic lists constrained by `validTxOutValue` and source
+quantity equalities, with datum/redeemer path-field hypotheses still
+match-shaped. The previous spurious concrete `Falsified` model is gone;
+the concrete model evaluated through `cabolBlasterDiagnosticExecState`
+halts successfully.
 
 The current CTF-06 root cause is therefore split cleanly. The original
 preparation-phase problem was Blaster's `#prep_uplc` optimizing the
@@ -502,12 +507,12 @@ specialized CEK interpreter (`runSteps` / `step` / builtin evaluation)
 over the whole imported UPLC program; the local CEK-prep and matcher
 fast paths move CTF-06 past that phase. The later #138 theorem-side
 runaway was residual known cases hidden behind selector applications and
-generated matcher helpers; the final known-case sweep fixes that path.
-The remaining CTF-06 work is Blaster-side symbolic serialization/case
-reduction for ledger `toData` branches, not `#import_uplc`, missing CABOL
-syntax/lowering, cold Lake dependency cache, recursive UPLC walkers,
-textual builtin count, one isolated source span, or the old optimizer
-blowup.
+generated matcher helpers; the final known-case sweep plus known
+serializer reducers fix that path. The remaining CTF-06 work is
+Blaster-side symbolic value-map/data-path reduction, not `#import_uplc`,
+missing CABOL syntax/lowering, cold Lake dependency cache, recursive UPLC
+walkers, textual builtin count, one isolated source span, or the old
+optimizer blowup.
 `scripts/compare_ctf06_aiken.sh` now compares CABOL CTF-06 against the
 upstream Invariant-0 Aiken validator. Current `nixpkgs#aiken` exits
 nonzero while rebuilding the old upstream project after printing
