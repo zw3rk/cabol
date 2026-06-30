@@ -11732,12 +11732,33 @@ let theorem_minting_script_info_split_lines ~program ~applied_name theorem =
           || string_contains ~needle:"ctx.scriptContextScriptInfo"
                hypothesis)
   in
-  match script_info_facts with
-  | [] -> ""
-  | facts ->
-      Printf.sprintf
-        "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases scriptInfo <;>\n    simp at %s ⊢\n  rename_i currentPolicy\n"
-        (String.concat " " facts)
+  let output_facts =
+    valid_fact_names (fun guard ->
+        string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
+          guard)
+    @ source_fact_names (fun hypothesis ->
+          string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
+            hypothesis)
+  in
+  let script_info_split =
+    match script_info_facts with
+    | [] -> ""
+    | facts ->
+        Printf.sprintf
+          "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases scriptInfo <;>\n    simp at %s ⊢\n  rename_i currentPolicy\n"
+          (String.concat " " facts)
+  in
+  let output_split =
+    match output_facts with
+    | [] -> ""
+    | facts ->
+        let fact_names = String.concat " " facts in
+        Printf.sprintf
+          "  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n  cases txInfoOutputs <;>\n    simp at %s ⊢\n  rename_i outputData2 outputRest2\n  rcases outputData2 with ⟨outputAddress2, outputValue2, outputDatum2, outputRefScript2⟩\n  simp at %s ⊢\n"
+          fact_names
+          fact_names
+  in
+  script_info_split ^ output_split
 
 let theorem_structural_split_lines ~program ~applied_name theorem =
   match theorem_purpose program theorem with

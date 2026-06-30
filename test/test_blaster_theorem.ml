@@ -15346,11 +15346,16 @@ let test_generated_ctf09_theorem_clears_current_redeemer_present _ =
     "clear hValidContext7 hValidContext8 hValidContext9 hValidContext10";
   assert_contains lean
     "cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases scriptInfo <;>\n    simp at hValidContext5 hSource1Eq hSource3Eq hSource4Eq ⊢\n  rename_i currentPolicy";
+  assert_contains lean
+    "cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n  cases txInfoOutputs <;>\n    simp at hValidContext6 hSource2 hSource3Eq hSource4Eq ⊢\n  rename_i outputData2 outputRest2\n  rcases outputData2 with ⟨outputAddress2, outputValue2, outputDatum2, outputRefScript2⟩\n  simp at hValidContext6 hSource2 hSource3Eq hSource4Eq ⊢";
   assert_occurs_before lean
     "clear hValidContext7 hValidContext8 hValidContext9 hValidContext10"
     "cases ctx\n  rename_i txInfo redeemer scriptInfo";
   assert_occurs_before lean
     "cases ctx\n  rename_i txInfo redeemer scriptInfo"
+    "cases txInfo\n  rename_i txInfoInputs";
+  assert_occurs_before lean
+    "cases txInfo\n  rename_i txInfoInputs"
     "blaster (timeout: 10)"
 
 let test_generator_lowers_integer_function_theorem_operand _ =

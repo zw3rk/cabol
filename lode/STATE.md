@@ -4,11 +4,10 @@
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
-> CTF-01, CTF-02, CTF-03, CTF-04, CTF-05, CTF-06, CTF-07, CTF-08, and
-> CTF-10 have strict focused/Nix Blaster evidence for `Valid`; CTF-09
-> now reaches `Prepared` and `Obligations` with `BLASTER_LAKE_PREP_CEK=1`
-> but remains open in `CabolBlaster.Theorems` with an unsolved minting
-> proof goal.
+> all CTF-01 through CTF-10 cases have strict focused/Nix Blaster
+> evidence for `Valid`; CTF-06, CTF-07, and CTF-09 use the local
+> `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
+> remaining proof-classification work is the extended bank corpus.
 
 **Snapshot:** 85 example contracts total, including 52 under
 `examples/complex/`; 355 unit/regression `.cabol` contracts under
@@ -520,14 +519,13 @@ current 38,501-byte profile. Older focused `CabolBlaster.Prepared` runs
 against larger 2026-06-25 profiles timed out under 300-second caps. A
 fresh 2026-07-01 focused Nix-backed run with `BLASTER_LAKE_REUSE=0`,
 `BLASTER_LAKE_PREP_CEK=1`, and `BLASTER_LAKE_TIMEOUT_SECONDS=1200`
-built `Prepared` and `Obligations`. After clearing non-spending
-`cabolCurrentRedeemerPresent` facts and splitting minting script-info
-before SMT, the earlier `Voter.CommitteeVoter` translator failure is no
-longer the blocker; `CabolBlaster.Theorems` now type-checks the
-generated theorem and fails with an unsolved `MintingScript` proof goal.
-Strict `Valid` is not yet established for CTF-09; the open item is now a
-theorem-strength / structural-splitting blocker, not proof-preparation
-scale.
+built `Prepared`, `Obligations`, `Theorems`, and `Diagnostics`; the
+theorem build reported `Valid`. The successful generator shape clears
+non-spending `cabolCurrentRedeemerPresent` facts, splits minting
+script-info, and destructures the bounded `txInfo.outputs` evidence
+before SMT so the previous unsupported `Voter.CommitteeVoter`
+translation and unsolved `MintingScript` goal are both closed. CTF-09 is
+now strict `Valid` under the prep-CEK profile.
 
 2026-06-20 — CTF-10 king-of-cardano extra-continuation defect now
 reaches strict Blaster `Valid` under the Nix-backed CTF driver. The

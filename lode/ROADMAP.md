@@ -3421,16 +3421,15 @@ dependencies.
   2026-06-25 prepared-only runs against larger profiles timed out under
   300-second caps. A fresh 2026-07-01 focused Nix-backed run with
   `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and
-  `BLASTER_LAKE_TIMEOUT_SECONDS=1200` now builds `CabolBlaster.Prepared`
-  and `CabolBlaster.Obligations`. The generator also clears
-  non-spending `cabolCurrentRedeemerPresent` facts and splits minting
-  `ScriptInfo` before the final tactic, avoiding the previous unsupported
-  SMT `Voter.CommitteeVoter` translation. Strict `Valid` is still not
-  established: `CabolBlaster.Theorems` now fails with an unsolved
-  `MintingScript` proof goal. Treat the open item as theorem-strength /
-  structural-splitting work for this validator shape, not a missing
-  mint/output source predicate, cold dependency-cache issue, preparation
-  timeout, or recursive runtime lowering.
+  `BLASTER_LAKE_TIMEOUT_SECONDS=1200` now builds
+  `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+  build reports `Valid`. The generator clears non-spending
+  `cabolCurrentRedeemerPresent` facts, splits minting `ScriptInfo`, and
+  destructures bounded `txInfo.outputs` evidence before the final tactic,
+  closing both the previous unsupported SMT `Voter.CommitteeVoter`
+  translation and the later unsolved `MintingScript` proof goal.
+  `make test-blaster-ctf-09-nix` wraps the successful prep-CEK profile.
   A 2026-06-20 CTF-10 king-of-cardano pass closed the
   extra-continuation proof path by declaring the bounded witness shape
   directly in the context: two outputs plus one output native-asset

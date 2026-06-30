@@ -1,15 +1,11 @@
 # CABOL Implementation Gaps
 
 > Last updated: 2026-07-01. No open CRITICAL/HIGH/MEDIUM compiler
-> correctness gaps are known. CTF-06 and CTF-07 now have focused
-> Nix-backed Blaster proof gates reporting `Valid` under the local
-> `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. CTF-09 is
-> still not strict `Valid`, but the fresh run builds `Prepared` and
-> `Obligations`; after the minting script-info split it now fails in
-> `CabolBlaster.Theorems` with an unsolved minting proof goal rather than
-> a preparation timeout or unsupported SMT `Voter.CommitteeVoter`
-> translation. That remains theorem-side Blaster work, not a CABOL UPLC
-> correctness gap.
+> correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
+> focused Nix-backed Blaster proof gates reporting `Valid` under the
+> local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
+> remaining proof-classification work is the extended bank corpus, not a
+> known CABOL UPLC correctness gap.
 >
 > Previous
 > 2026-06-27 fixture follow-up: the fused
