@@ -694,6 +694,12 @@ assert_contains "$proof_fastpath_opt_app" "def cabolReduceCaseDiscriminator?"
 assert_contains "$proof_fastpath_opt_app" "partial def cabolNormalizeProjectionSpine"
 assert_contains "$proof_fastpath_opt_app" "partial def cabolSimplifyKnownCases"
 assert_contains "$proof_fastpath_opt_app" "matchReduction? discrFn discrArgs mInfo"
+assert_contains "$proof_fastpath_opt_app" "if app.hasLooseBVars then"
+assert_contains "$proof_fastpath_opt_app" "if (mkAppN discrFn discrArgs).hasLooseBVars then"
+assert_contains "$proof_fastpath_opt_app" "return Expr.lam n (← cabolSimplifyKnownCases t) (← cabolSimplifyKnownCases b) bi"
+assert_contains "$proof_fastpath_opt_app" "return Expr.forallE n (← cabolSimplifyKnownCases t) (← cabolSimplifyKnownCases b) bi"
+assert_contains "$proof_fastpath_opt_app" "if b.hasLooseBVars then"
+assert_contains "$proof_fastpath_opt_app" "if s.hasLooseBVars then"
 assert_contains "$proof_fastpath_opt_app" "getUnfoldFunDef? f args"
 assert_contains "$proof_fastpath_opt_app" "optimizeProjection? n idx s'"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolApplyUnitThunk?"
@@ -723,6 +729,8 @@ assert_contains "$proof_fastpath_basic" "if cabolKeepCaseAppCompact? f args then
 assert_contains "$proof_fastpath_basic" "stackContinuity xs (mkAppN f args)"
 assert_contains "$proof_fastpath_basic" "else if let some r ← matchReduction? f args mInfo then"
 assert_contains "$proof_fastpath_translate" "CABOL known-case sweep"
+assert_contains "$proof_fastpath_translate" "solverOptions.onlyOptimize"
+assert_contains "$proof_fastpath_translate" "pure optExpr"
 assert_contains "$proof_fastpath_translate" "cabolSimplifyKnownCases optExpr"
 
 proof_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
@@ -792,6 +800,13 @@ namespace Blaster.Smt
 def translateOpaqueFun (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT SmtQualifiedIdent := do
   match n with
   | ``Blaster.dite' => getOpaqueSmtEquivFun f iteSymbol
+  | ``LE.le
+  | ``Nat.ble => getOpaqueSmtEquivFun f leqSymbol
+  | ``LT.lt =>
+        if Nat.blt args.size 2 then throwEnvError "translateOpaqueFun: at least two arguments expected for Lt.lt"
+        if isStringType args[0]!
+        then return .SimpleIdent strLtSymbol
+        else getOpaqueSmtEquivFun f ltSymbol
   | _ => throwEnvError "translateOpaqueFun: unexpected opaque operator {n}"
 
 def generateUndeclaredFun
@@ -1149,6 +1164,11 @@ assert_contains "$smt_compat_patch" "createPredQualifierAppAux (smtSimpleVarId s
 assert_contains "$smt_compat_patch" "translateDefConstant?"
 assert_contains "$smt_compat_patch" "let ConstantInfo.defnInfo info ← getConstEnvInfo n | return none"
 assert_contains "$smt_compat_patch" "declareConst smtSym smtType"
+assert_contains "$smt_compat_patch" "def cabolIsStringLikeRelationalType"
+assert_contains "$smt_compat_patch" "n == cabolByteStringTypeName"
+assert_contains "$smt_compat_patch" "then return .SimpleIdent strLeqSymbol"
+assert_contains "$smt_compat_patch" "then return .SimpleIdent strLtSymbol"
+assert_contains "$smt_compat_patch" "cabolIsStringLikeRelationalType args[0]!"
 assert_contains "$smt_compat_patch" "translateITE?"
 assert_contains "$smt_compat_patch" "translateITE?: unexpected partially applied ite"
 assert_contains "$smt_compat_patch" '``OfNat.ofNat'

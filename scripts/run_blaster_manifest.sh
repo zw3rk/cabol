@@ -1353,15 +1353,21 @@ partial def cabolNormalizeProjectionSpine (e : Expr) : TranslateEnvT Expr := do
       let (f, args) := getAppFnWithArgs e
       let f ← cabolNormalizeProjectionSpine f
       let args ← args.mapM cabolNormalizeProjectionSpine
-      if let some reduced ← getUnfoldFunDef? f args then
+      let app := mkAppN f args
+      if app.hasLooseBVars then
+        return app
+      else if let some reduced ← getUnfoldFunDef? f args then
         cabolNormalizeProjectionSpine reduced
       else
-        return mkAppN f args
+        return app
   | Expr.proj n idx s =>
       let s' ← cabolNormalizeProjectionSpine s
-      match ← optimizeProjection? n idx s' with
-      | some reduced => cabolNormalizeProjectionSpine reduced
-      | none => return mkProj n idx s'
+      if s'.hasLooseBVars then
+        return mkProj n idx s'
+      else
+        match ← optimizeProjection? n idx s' with
+        | some reduced => cabolNormalizeProjectionSpine reduced
+        | none => return mkProj n idx s'
   | Expr.mdata d body =>
       return Expr.mdata d (← cabolNormalizeProjectionSpine body)
   | _ => return e
@@ -1374,6 +1380,8 @@ def cabolReduceCaseDiscriminator?
   let some discr := args[discrIdx]? | return none
   let (discrFn, discrArgs) := getAppFnWithArgs discr
   let discrArgs ← discrArgs.mapM cabolNormalizeProjectionSpine
+  if (mkAppN discrFn discrArgs).hasLooseBVars then
+    return none
   let reduced? ←
     if let some reduced ← reduceApp? discrFn discrArgs then
       pure (some reduced)
@@ -1402,15 +1410,22 @@ partial def cabolSimplifyKnownCases (e : Expr) : TranslateEnvT Expr := do
   | Expr.forallE n t b bi =>
       return Expr.forallE n (← cabolSimplifyKnownCases t) (← cabolSimplifyKnownCases b) bi
   | Expr.letE n t v b nondep =>
-      return Expr.letE n (← cabolSimplifyKnownCases t) (← cabolSimplifyKnownCases v)
-        (← cabolSimplifyKnownCases b) nondep
+      let t ← cabolSimplifyKnownCases t
+      let v ← cabolSimplifyKnownCases v
+      if b.hasLooseBVars then
+        return Expr.letE n t v b nondep
+      else
+        return Expr.letE n t v (← cabolSimplifyKnownCases b) nondep
   | Expr.mdata d b =>
       return Expr.mdata d (← cabolSimplifyKnownCases b)
   | Expr.proj n idx s =>
       let s ← cabolSimplifyKnownCases s
-      match ← optimizeProjection? n idx s with
-      | some r => cabolSimplifyKnownCases r
-      | none => return mkProj n idx s
+      if s.hasLooseBVars then
+        return mkProj n idx s
+      else
+        match ← optimizeProjection? n idx s with
+        | some r => cabolSimplifyKnownCases r
+        | none => return mkProj n idx s
   | _ => return e
 
 def cabolOptimizeSuccessStateSimplified?
@@ -1543,7 +1558,11 @@ translate = replace_once(
     trace[Translate.optExpr] "optimized expression: {← ppExpr optExpr}"
 """,
     """    let optExpr ← profileTask "Optimization" $ Optimize.main e'
-    let optExpr ← profileTask "CABOL known-case sweep" $ cabolSimplifyKnownCases optExpr
+    let optExpr ←
+      if (← get).optEnv.options.solverOptions.onlyOptimize then
+        pure optExpr
+      else
+        profileTask "CABOL known-case sweep" $ cabolSimplifyKnownCases optExpr
     trace[Translate.optExpr] "optimized expression: {← ppExpr optExpr}"
 """,
     translate_path,
@@ -1590,6 +1609,7 @@ patch_smt_compat() {
      grep -qF "opaque_ctor" "$app" && \
      grep -qF '| ``Decidable.decide =>' "$app" && \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" && \
+     grep -qF "def cabolIsStringLikeRelationalType" "$app" && \
      grep -qF "cabolByteStringMkName" "$app" && \
      grep -qF "cabolFinMkName" "$app" && \
      grep -qF "let optimized := generalized" "$app" && \
@@ -1624,6 +1644,7 @@ patch_smt_compat() {
      grep -qF "opaque_ctor" "$app" || \
      grep -qF '| ``Decidable.decide =>' "$app" || \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" || \
+     grep -qF "def cabolIsStringLikeRelationalType" "$app" || \
      grep -qF "cabolByteStringMkName" "$app" || \
      grep -qF "cabolFinMkName" "$app" || \
      grep -qF "let optimized := generalized" "$app" || \
@@ -1714,6 +1735,41 @@ replace_once(
     "          return (smtSimpleVarId smtSym)\n\n"
     "    translateTheorem? (n : Name) : TranslateEnvT (Option SmtTerm) := do\n",
     "definition constant translator",
+)
+
+replace_once(
+    "def translateOpaqueFun (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT SmtQualifiedIdent := do\n"
+    "  match n with\n",
+    "def cabolIsStringLikeRelationalType (e : Expr) : Bool :=\n"
+    "  isStringType e ||\n"
+    "    match e with\n"
+    "    | Expr.const n _ => n == cabolByteStringTypeName\n"
+    "    | _ => false\n\n"
+    "def translateOpaqueFun (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT SmtQualifiedIdent := do\n"
+    "  match n with\n",
+    "String-like relational type helper",
+)
+
+replace_once(
+    "  | ``LE.le\n"
+    "  | ``Nat.ble => getOpaqueSmtEquivFun f leqSymbol\n"
+    "  | ``LT.lt =>\n"
+    "        if Nat.blt args.size 2 then throwEnvError \"translateOpaqueFun: at least two arguments expected for Lt.lt\"\n"
+    "        if isStringType args[0]!\n"
+    "        then return .SimpleIdent strLtSymbol\n"
+    "        else getOpaqueSmtEquivFun f ltSymbol\n",
+    "  | ``LE.le =>\n"
+    "        if Nat.blt args.size 2 then throwEnvError \"translateOpaqueFun: at least two arguments expected for LE.le\"\n"
+    "        if cabolIsStringLikeRelationalType args[0]!\n"
+    "        then return .SimpleIdent strLeqSymbol\n"
+    "        else getOpaqueSmtEquivFun f leqSymbol\n"
+    "  | ``Nat.ble => getOpaqueSmtEquivFun f leqSymbol\n"
+    "  | ``LT.lt =>\n"
+    "        if Nat.blt args.size 2 then throwEnvError \"translateOpaqueFun: at least two arguments expected for LT.lt\"\n"
+    "        if cabolIsStringLikeRelationalType args[0]!\n"
+    "        then return .SimpleIdent strLtSymbol\n"
+    "        else getOpaqueSmtEquivFun f ltSymbol\n",
+    "String-like relational SMT operators",
 )
 
 replace_once(
