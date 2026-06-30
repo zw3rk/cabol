@@ -2622,6 +2622,10 @@ dependencies.
   and source theorem name / location / conclusion from
   `manifest.json`; this keeps preparation timeouts and theorem-goal
   failures triageable from the failing CI log.
+  `make test-blaster-ctf-06-nix` is the focused CTF-06 proof gate; it
+  wraps `test-blaster-ctf-nix` with `BLASTER_CTF_CASES=ctf-06-tipjar-v2`,
+  `BLASTER_LAKE_REUSE=0`, and `BLASTER_LAKE_PREP_CEK=1` so the local
+  Blaster CEK/proof fast paths are applied in the generated workspace.
   `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
@@ -2992,11 +2996,15 @@ dependencies.
   The current CTF-06 profile now gets through `Prepared` and
   `Obligations` with `BLASTER_LAKE_PREP_CEK=1`. A fresh all-in-one
   strict run can still exhaust a 300s Lake timeout when cold dependency
-  compilation shares the target budget, but a warmed
-  `CabolBlaster.Theorems` rerun reports `✅ Valid` under the same 300s
-  cap. CTF-06 is therefore no longer blocked on Blaster preparation scale,
-  source syntax, value-map lowering, cold dependency-cache setup, or a
-  recursive UPLC list walker.
+  compilation shares the target budget, but the focused full CTF-06 proof
+  gate passes with the normal 1200s timeout:
+  `BLASTER_CTF_CASES=ctf-06-tipjar-v2 BLASTER_LAKE_REUSE=0 BLASTER_LAKE_PREP_CEK=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200 make test-blaster-ctf-nix`.
+  It builds `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+  target reports `✅ Valid` in 285s. `make test-blaster-ctf-06-nix`
+  wraps that invocation. CTF-06 is therefore no longer blocked on Blaster
+  preparation scale, source syntax, value-map lowering,
+  cold dependency-cache setup, or a recursive UPLC list walker.
   The 2026-06-27 Blaster stuck RCA added opt-in runner probes:
   `BLASTER_LAKE_PREP_TRACE=1` for `#prep_uplc` phase markers,
   `BLASTER_LAKE_PREP_CHECKPOINT_CHUNK=N` for experimental fuel-chunked
@@ -3164,11 +3172,10 @@ dependencies.
   `scripts/test_blaster_manifest_runner.sh` and a cold generated CTF-06
   run: `CabolBlaster.Optimize` builds successfully under
   `BLASTER_LAKE_PREP_CEK=1` and reports the expected `Undetermined`
-  diagnostic in 1.7s. `CabolBlaster.Theorems` / full SMT proof remains
-  open; scratch SMT translator experiments progressed past several
-  missing constructs but ended in a Lean stack overflow and were not
-  shipped. The next work remains theorem-context reduction / case-split
-  support rather than more CEK-prep patching.
+  diagnostic in 1.7s. A later 2026-06-30 proof-fastpath follow-up closed
+  the remaining theorem-side context reduction gap: the focused full
+  CTF-06 gate now builds `Prepared`, `Obligations`, `Theorems`, and
+  `Diagnostics`, and `CabolBlaster.Theorems` reports `✅ Valid`.
   A 2026-06-30 proper-fix follow-up removed the remaining theorem-side
   optimizer runaway by making the known-case/projection simplifier
   binder-safe, adding a narrow final known-case sweep, normalizing

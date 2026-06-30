@@ -1,10 +1,10 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-06-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
 	@echo "CABOL Compiler - Available targets:"
 	@echo ""
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 	@echo ""
 	@echo "Usage: make <target>"
 
@@ -255,6 +255,12 @@ test-blaster-ctf-nix: ## Prove CTF defect theorems reusing nix-built Lean deps a
 	 TOOLS=$$(nix build .#blaster-proof-tools --no-link --print-out-paths) ; \
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
 	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
+
+test-blaster-ctf-06-nix: ## Prove CTF-06 with local Blaster CEK/proof fast paths
+	@BLASTER_CTF_CASES=ctf-06-tipjar-v2 \
+	 BLASTER_LAKE_REUSE=0 \
+	 BLASTER_LAKE_PREP_CEK=1 \
+	 $(MAKE) test-blaster-ctf-nix
 
 test-blaster-ctf-obligations: ## Build CTF Blaster Spec/Obligations; set BLASTER_CTF_CASES/WORKDIR for focused runs
 	@dune build src/cabol.exe

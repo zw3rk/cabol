@@ -8,9 +8,11 @@
 > `Value` map/list arithmetic branch is closed for CTF-06: a fresh
 > disposable workspace rebuilt the patched dependencies and built
 > `CabolBlaster.Prepared` plus `CabolBlaster.Obligations`; the all-in-one
-> strict run hit the 300s Lake timeout because cold dependencies shared the
-> theorem budget, and a warmed `CabolBlaster.Theorems` rerun passed under
-> the same 300s cap with `✅ Valid`.)
+> 300s strict run hit the Lake timeout because cold dependencies shared the
+> theorem budget, then the full focused Nix-backed CTF-06 gate passed with
+> `BLASTER_LAKE_PREP_CEK=1` and the normal 1200s Lake timeout:
+> `Prepared`, `Obligations`, `Theorems`, and `Diagnostics` all built, with
+> `CabolBlaster.Theorems` reporting `✅ Valid` in 285s.)
 >
 > Previous 2026-06-29 CTF-06 Blaster issue #138 proper-fix follow-up:
 > the local Blaster patch now fixes the root Lean matcher

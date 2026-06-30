@@ -498,6 +498,14 @@ target budget; a warmed direct `CabolBlaster.Theorems` rerun in the same
 workspace passed under the same 300s cap and reported `✅ Valid` for the
 generated theorem branches.
 
+A full focused Nix-backed CTF-06 gate then passed with the normal 1200s
+Lake timeout:
+`BLASTER_CTF_CASES=ctf-06-tipjar-v2 BLASTER_LAKE_REUSE=0 BLASTER_LAKE_PREP_CEK=1 BLASTER_LAKE_TIMEOUT_SECONDS=1200 make test-blaster-ctf-nix`.
+That run built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+`CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+target reported `✅ Valid` in 285s. `make test-blaster-ctf-06-nix` is the
+focused wrapper for this CTF-06 proof gate.
+
 The theorem-side #138 root cause was that branch-local arithmetic facts
 were present in hypotheses but not usable by the relational optimizer, and
 Plutus integer internal builtins stayed opaque instead of reducing to Lean
