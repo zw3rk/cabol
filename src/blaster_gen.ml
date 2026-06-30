@@ -11623,6 +11623,113 @@ let theorem_projection_fact_lines ~program ~applied_name theorem =
   facts ^ "  clear hHypotheses hValidContext hSourceHypotheses\n"
   ^ clear_projection_facts
 
+let theorem_structural_split_lines ~program ~applied_name theorem =
+  if theorem_purpose program theorem <> Spending then
+    ""
+  else
+    let valid_context = valid_context_guards ~program theorem in
+    let script_accepts =
+      Printf.sprintf "(isSuccessful (%s.prop ctx))" applied_name
+    in
+    let source_hypotheses =
+      source_hypotheses_exprs_for ~program theorem ~script_accepts
+    in
+    let has_singleton_input_guard =
+      List.exists
+        (fun guard ->
+          string_contains ~needle:"ctx.scriptContextTxInfo.txInfoInputs"
+            guard
+          && string_contains ~needle:"inputBoundRest1" guard)
+        valid_context
+    in
+    let has_singleton_output_guard =
+      List.exists
+        (fun guard ->
+          string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
+            guard
+          && string_contains ~needle:"outputBoundRest1" guard)
+        valid_context
+    in
+    if not (has_singleton_input_guard && has_singleton_output_guard) then
+      ""
+    else
+      let valid_fact_names pred =
+        valid_context
+        |> List.mapi (fun index guard ->
+             if pred guard then
+               Some (Printf.sprintf "hValidContext%d" (index + 1))
+             else
+               None)
+        |> List.filter_map (fun name -> name)
+      in
+      let source_fact_names pred =
+        source_hypotheses
+        |> List.mapi (fun index hypothesis ->
+             if pred hypothesis then
+               Some (theorem_source_fact_name index hypothesis)
+             else
+               None)
+        |> List.filter_map (fun name -> name)
+      in
+      let input_facts =
+        valid_fact_names (fun guard ->
+            string_contains ~needle:"ctx.scriptContextTxInfo.txInfoInputs"
+              guard)
+        @ source_fact_names (fun hypothesis ->
+              string_contains ~needle:"ctx.scriptContextTxInfo.txInfoInputs"
+                hypothesis)
+      in
+      let output_facts =
+        valid_fact_names (fun guard ->
+            string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
+              guard)
+        @ source_fact_names (fun hypothesis ->
+              string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
+                hypothesis)
+      in
+      let script_info_facts =
+        valid_fact_names (fun guard ->
+            string_contains ~needle:"ctx.scriptContextScriptInfo" guard
+            || string_contains ~needle:"cabolSpendingDatum" guard
+            || string_contains ~needle:"cabolSpendingInputDatumValid" guard
+            || string_contains ~needle:"cabolSpendingOwnInputPresent" guard)
+        @ source_fact_names (fun hypothesis ->
+              string_contains ~needle:"ctx.scriptContextTxInfo" hypothesis)
+      in
+      let simp_line names =
+        Printf.sprintf "    simp at %s ⊢\n" (String.concat " " names)
+      in
+      let script_info_split =
+        match script_info_facts with
+        | [] -> ""
+        | facts ->
+            Printf.sprintf "  cases scriptInfo <;>\n%s"
+              (simp_line facts)
+      in
+      let input_split =
+        match input_facts with
+        | [] -> ""
+        | facts ->
+            Printf.sprintf
+              "  cases txInfoInputs <;>\n%s  rename_i inputData1 inputRest\n  cases inputRest <;>\n%s"
+              (simp_line facts)
+              (simp_line facts)
+      in
+      let output_split =
+        match output_facts with
+        | [] -> ""
+        | facts ->
+            Printf.sprintf
+              "  cases txInfoOutputs <;>\n%s  rename_i outputData1 outputRest\n  cases outputRest <;>\n%s"
+              (simp_line facts)
+              (simp_line facts)
+      in
+      Printf.sprintf
+        "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n%s%s%s"
+        script_info_split
+        input_split
+        output_split
+
 let diagnostic_theorem_defs ~program theorem =
   let valid_context = valid_context_guards ~program theorem in
   let source_hypotheses, goal =
@@ -11732,6 +11839,9 @@ let theorem_source ?(solver_timeout = 10) ~program applied_name theorem =
   let projection_facts =
     theorem_projection_fact_lines ~program ~applied_name theorem
   in
+  let structural_splits =
+    theorem_structural_split_lines ~program ~applied_name theorem
+  in
   match theorem.conclusion with
   | BlasterAcceptsImplies _ ->
       Printf.sprintf
@@ -11752,7 +11862,7 @@ theorem %s :
   intro ctx
   unfold %s
   intro hHypotheses
-%s  -- Projection lemmas replace the older fully-expanded proof shape:
+%s%s  -- Projection lemmas replace the older fully-expanded proof shape:
   -- unfold %s
   -- unfold %s
   -- unfold %s
@@ -11769,6 +11879,7 @@ theorem %s :
     applied_name
     obligation_name
     projection_facts
+    structural_splits
     hypotheses_name
     valid_context_name
     source_hypotheses_name
@@ -11792,7 +11903,7 @@ theorem %s :
   intro ctx
   unfold %s
   intro hHypotheses
-%s  -- Projection lemmas replace the older fully-expanded proof shape:
+%s%s  -- Projection lemmas replace the older fully-expanded proof shape:
   -- unfold %s
   -- unfold %s
   -- unfold %s
@@ -11809,6 +11920,7 @@ theorem %s :
         applied_name
         obligation_name
         projection_facts
+        structural_splits
         hypotheses_name
         valid_context_name
         source_hypotheses_name

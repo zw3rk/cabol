@@ -845,6 +845,7 @@ patch_proof_fastpath() {
   local workspace=$1
   local opt_app="$workspace/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean"
   local basic="$workspace/.lake/packages/Blaster/Blaster/Optimize/Basic.lean"
+  local translate="$workspace/.lake/packages/Blaster/Blaster/Smt/Translate.lean"
 
   if ! truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" && ! truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
     return 0
@@ -853,7 +854,7 @@ patch_proof_fastpath() {
     return 0
   fi
 
-  for path in "$opt_app" "$basic"; do
+  for path in "$opt_app" "$basic" "$translate"; do
     if [ ! -f "$path" ]; then
       echo -e "${RED}cannot enable BLASTER_LAKE_PROOF_FASTPATH; Blaster optimizer source not found:${NC} $path" >&2
       return 1
@@ -861,22 +862,24 @@ patch_proof_fastpath() {
   done
 
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
-     grep -qF "cabolOptimizeSuccessState? f args" "$basic"; then
+     grep -qF "cabolOptimizeSuccessStateSimplified? f args" "$basic" && \
+     grep -qF "CABOL known-case sweep" "$translate"; then
     echo -e "${YELLOW}BLASTER_LAKE_PROOF_FASTPATH already present:${NC} $opt_app" >&2
     return 0
   fi
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" || \
-     grep -qF "cabolOptimizeSuccessState? f args" "$basic"; then
+     grep -qF "cabolOptimizeSuccessStateSimplified? f args" "$basic" || \
+     grep -qF "CABOL known-case sweep" "$translate"; then
     echo -e "${RED}cannot enable BLASTER_LAKE_PROOF_FASTPATH; partial prior patch is already present:${NC} $workspace/.lake/packages/Blaster/Blaster/Optimize" >&2
     echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
     return 1
   fi
 
-  "$PYTHON3" - "$opt_app" "$basic" <<'PY'
+  "$PYTHON3" - "$opt_app" "$basic" "$translate" <<'PY'
 from pathlib import Path
 import sys
 
-opt_app_path, basic_path = map(Path, sys.argv[1:])
+opt_app_path, basic_path, translate_path = map(Path, sys.argv[1:])
 
 def replace_once(text: str, old: str, new: str, path: Path, label: str) -> str:
     if old not in text:
@@ -885,6 +888,20 @@ def replace_once(text: str, old: str, new: str, path: Path, label: str) -> str:
 
 opt_app = opt_app_path.read_text(encoding="utf-8")
 basic = basic_path.read_text(encoding="utf-8")
+translate = translate_path.read_text(encoding="utf-8")
+
+if (
+    "import Blaster.Optimize.Rewriting.OptimizeMatch\n" not in opt_app
+    and "import Blaster.Optimize.Rewriting.OptimizeITE\n" in opt_app
+):
+    opt_app = replace_once(
+        opt_app,
+        "import Blaster.Optimize.Rewriting.OptimizeITE\n",
+        "import Blaster.Optimize.Rewriting.OptimizeITE\n"
+        "import Blaster.Optimize.Rewriting.OptimizeMatch\n",
+        opt_app_path,
+        "OptimizeApp OptimizeMatch import",
+    )
 
 helper = r"""private def cabolName (parts : List String) : Name :=
   parts.foldl Name.mkStr Name.anonymous
@@ -1086,6 +1103,8 @@ private def cabolReduceFromHaltState?
 def cabolReduceKnownCaseApp? (f : Expr) (args : Array Expr) : Option Expr :=
   if cabolHasHead f ``List.casesOn && args.size == 5 then
     cabolReduceListCase? args[2]! args[3]! args[4]!
+  else if cabolHasHead f ``List.casesOn && args.size == 3 then
+    cabolReduceListCase? args[0]! args[1]! args[2]!
   else if cabolHasHead f cabolDataCasesOnName && args.size == 7 then
     cabolReduceDataCase? args[1]! args[2]! args[3]! args[4]! args[5]! args[6]!
   else if cabolHasHead f cabolDataCaseStateMatchName && args.size == 7 then
@@ -1293,10 +1312,13 @@ def cabolOptimizeSuccessState?
       cabolHasHead f cabolIsHaltStateName) && args.size == 1 then
     let state := args[0]!
     if let some e := cabolSuccessState? state then
+      unless cabolHasHead e ``True || cabolHasHead e ``False do
+        setRestart
       return some e
     else
       let (stateFn, stateArgs) := getAppFnWithArgs state
       if let some state' ← getUnfoldFunDef? stateFn stateArgs then
+        setRestart
         return some (cabolMkIsSuccessful state')
       else
         return none
@@ -1313,6 +1335,103 @@ opt_app = replace_once(
     "OptimizeApp namespace",
 )
 
+post_reduce_helper = r"""private def cabolCaseDiscriminatorIndex? (f : Expr) (args : Array Expr) : Option Nat :=
+  if cabolHasHead f ``List.casesOn && args.size == 5 then
+    some 2
+  else if cabolHasHead f ``List.casesOn && args.size == 3 then
+    some 0
+  else if (cabolHasHead f cabolDataListCaseStateMatchName ||
+           cabolHasHead f cabolPairDataListCaseStateMatchName ||
+           cabolHasHead f cabolConstListCaseStateMatchName) && args.size == 4 then
+    some 1
+  else
+    none
+
+partial def cabolNormalizeProjectionSpine (e : Expr) : TranslateEnvT Expr := do
+  match e with
+  | Expr.app .. =>
+      let (f, args) := getAppFnWithArgs e
+      let f ← cabolNormalizeProjectionSpine f
+      let args ← args.mapM cabolNormalizeProjectionSpine
+      if let some reduced ← getUnfoldFunDef? f args then
+        cabolNormalizeProjectionSpine reduced
+      else
+        return mkAppN f args
+  | Expr.proj n idx s =>
+      let s' ← cabolNormalizeProjectionSpine s
+      match ← optimizeProjection? n idx s' with
+      | some reduced => cabolNormalizeProjectionSpine reduced
+      | none => return mkProj n idx s'
+  | Expr.mdata d body =>
+      return Expr.mdata d (← cabolNormalizeProjectionSpine body)
+  | _ => return e
+
+def cabolReduceCaseDiscriminator?
+    (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
+  unless args.any cabolPropMotive? || (cabolHasHead f ``List.casesOn && args.size == 3) do
+    return none
+  let some discrIdx := cabolCaseDiscriminatorIndex? f args | return none
+  let some discr := args[discrIdx]? | return none
+  let (discrFn, discrArgs) := getAppFnWithArgs discr
+  let discrArgs ← discrArgs.mapM cabolNormalizeProjectionSpine
+  let reduced? ←
+    if let some reduced ← reduceApp? discrFn discrArgs then
+      pure (some reduced)
+    else if let some mInfo ← isMatcher? discrFn then
+      matchReduction? discrFn discrArgs mInfo
+    else
+      getUnfoldFunDef? discrFn discrArgs
+  match reduced? with
+  | none => return none
+  | some reduced => return some (mkAppN f (args.set! discrIdx reduced))
+
+partial def cabolSimplifyKnownCases (e : Expr) : TranslateEnvT Expr := do
+  match e with
+  | Expr.app .. =>
+      let (f, args) := getAppFnWithArgs e
+      let f ← cabolSimplifyKnownCases f
+      let args ← args.mapM cabolSimplifyKnownCases
+      if let some r := cabolReduceKnownCaseApp? f args then
+        cabolSimplifyKnownCases r
+      else if let some r ← cabolReduceCaseDiscriminator? f args then
+        cabolSimplifyKnownCases r
+      else
+        return mkAppN f args
+  | Expr.lam n t b bi =>
+      return Expr.lam n (← cabolSimplifyKnownCases t) (← cabolSimplifyKnownCases b) bi
+  | Expr.forallE n t b bi =>
+      return Expr.forallE n (← cabolSimplifyKnownCases t) (← cabolSimplifyKnownCases b) bi
+  | Expr.letE n t v b nondep =>
+      return Expr.letE n (← cabolSimplifyKnownCases t) (← cabolSimplifyKnownCases v)
+        (← cabolSimplifyKnownCases b) nondep
+  | Expr.mdata d b =>
+      return Expr.mdata d (← cabolSimplifyKnownCases b)
+  | Expr.proj n idx s =>
+      let s ← cabolSimplifyKnownCases s
+      match ← optimizeProjection? n idx s with
+      | some r => cabolSimplifyKnownCases r
+      | none => return mkProj n idx s
+  | _ => return e
+
+def cabolOptimizeSuccessStateSimplified?
+    (f : Expr) (args : Array Expr) : TranslateEnvT (Option Expr) := do
+  match ← cabolOptimizeSuccessState? f args with
+  | some e => return some (← cabolSimplifyKnownCases e)
+  | none => return none
+
+"""
+
+opt_app = replace_once(
+    opt_app,
+    """def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
+""",
+    post_reduce_helper
+    + """def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
+""",
+    opt_app_path,
+    "OptimizeApp post-reduce helper",
+)
+
 opt_app = replace_once(
     opt_app,
     """def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
@@ -1322,7 +1441,7 @@ opt_app = replace_once(
     """def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
   let args ← reorderOperands f args
   if let some e := cabolReduceKnownCaseApp? f args then return e
-  if let some e ← cabolOptimizeSuccessState? f args then return e
+  if let some e ← cabolOptimizeSuccessStateSimplified? f args then return e
   if let some e ← optimizePropNot? f args then return e
 """,
     opt_app_path,
@@ -1333,7 +1452,7 @@ basic = replace_once(
     basic,
     """         else if let some mInfo ← isMatcher? f then
 """,
-    """         else if let some r ← cabolOptimizeSuccessState? f args then
+    """         else if let some r ← cabolOptimizeSuccessStateSimplified? f args then
            match (← stackContinuity xs r) with
            | Sum.inr e' => return e'
            | Sum.inl stack' => optimizeExprAux stack'
@@ -1418,8 +1537,22 @@ basic = replace_once(
     "Basic match-choice branch",
 )
 
+translate = replace_once(
+    translate,
+    """    let optExpr ← profileTask "Optimization" $ Optimize.main e'
+    trace[Translate.optExpr] "optimized expression: {← ppExpr optExpr}"
+""",
+    """    let optExpr ← profileTask "Optimization" $ Optimize.main e'
+    let optExpr ← profileTask "CABOL known-case sweep" $ cabolSimplifyKnownCases optExpr
+    trace[Translate.optExpr] "optimized expression: {← ppExpr optExpr}"
+""",
+    translate_path,
+    "Translate final known-case sweep",
+)
+
 opt_app_path.write_text(opt_app, encoding="utf-8")
 basic_path.write_text(basic, encoding="utf-8")
+translate_path.write_text(translate, encoding="utf-8")
 PY
 
   echo -e "${YELLOW}enabled Blaster theorem optimizer fast path:${NC} $opt_app" >&2
@@ -1454,6 +1587,7 @@ patch_smt_compat() {
      grep -qF "recoverRecFunBody" "$app" && \
      grep -qF "let some lhs := args[args.size - 2]?" "$app" && \
      grep -qF "isOpaqueExternalTypeExpr receiverType" "$app" && \
+     grep -qF "opaque_ctor" "$app" && \
      grep -qF '| ``Decidable.decide =>' "$app" && \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" && \
      grep -qF "cabolByteStringMkName" "$app" && \
@@ -1487,6 +1621,7 @@ patch_smt_compat() {
      grep -qF "recoverRecFunBody" "$app" || \
      grep -qF "let some lhs := args[args.size - 2]?" "$app" || \
      grep -qF "isOpaqueExternalTypeExpr receiverType" "$app" || \
+     grep -qF "opaque_ctor" "$app" || \
      grep -qF '| ``Decidable.decide =>' "$app" || \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" || \
      grep -qF "cabolByteStringMkName" "$app" || \
@@ -1704,6 +1839,29 @@ replace_once(
     "        else\n"
     "          return some (← termTranslator args[info.numParams]!)\n",
     "ByteString constructor translator",
+)
+
+replace_once(
+    "        else\n"
+    "          createAppN f (Sum.inl $ .QualifiedIdent (nameToSmtSymbol n) st) args termTranslator\n",
+    "        else\n"
+    "          if isOpaqueExternalTypeExpr (← removeTypeAbbrev (← inferTypeEnv e)) then\n"
+    "            let ctorKey := mkConst (Name.str n \"opaque_ctor\")\n"
+    "            match (← get).smtEnv.funInstCache.get? ctorKey with\n"
+    "            | none =>\n"
+    "                let pInfo ← getFunEnvInfo f\n"
+    "                let nbSize := if args.size < pInfo.paramsInfo.size then args.size else pInfo.paramsInfo.size\n"
+    "                let mut fieldTypes := #[]\n"
+    "                for i in [:nbSize] do\n"
+    "                  if pInfo.paramsInfo[i]!.isExplicit then\n"
+    "                    fieldTypes := fieldTypes.push (← translateType termTranslator (← inferTypeEnv args[i]!))\n"
+    "                declareFun (nameToSmtSymbol n) fieldTypes st\n"
+    "                updateFunInstCacheBase ctorKey (.SimpleIdent (nameToSmtSymbol n))\n"
+    "            | some _ => pure ()\n"
+    "            createAppN f (Sum.inl $ .SimpleIdent (nameToSmtSymbol n)) args termTranslator\n"
+    "          else\n"
+    "            createAppN f (Sum.inl $ .QualifiedIdent (nameToSmtSymbol n) st) args termTranslator\n",
+    "opaque external constructor translator",
 )
 
 replace_once(

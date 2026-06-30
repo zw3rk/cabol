@@ -1,20 +1,17 @@
 # CABOL Implementation Gaps
 
 > Last updated: 2026-06-30 (CTF-06 Blaster issue #138 proper-fix
-> follow-up: the local SMT compatibility patch now recovers recursive
-> helper bodies without re-entering `optimizeExpr` from theorem
-> translation after `Optimize.main` has already run. A strict generated
-> CTF-06 run with full-fuel CEK preparation built `CabolBlaster.Prepared`,
-> finished `Optimize.main` at 9,201 steps, and no longer showed the
-> post-finish optimizer runaway. `CabolBlaster.Theorems` now fails as a
-> normal Blaster `Undetermined` / unsolved-goal result instead of getting
-> stuck. Diagnostics found only two recovered recursive helper bodies:
-> `txInfoInputsToListData.go` and `txInfoOutputsToListData.go`, both
-> small ledger list-to-Data encoders. A scratch selective unfolding of
-> their `IsData.toData` / `mkDataConstr` calls compiled but did not close
-> CTF-06. The remaining work is proof-strength support around ledger
-> list-to-Data encoders and the prepared UPLC/source-predicate bridge,
-> not the old optimizer blowup.)
+> follow-up: the local theorem runner patch now performs a narrow final
+> known-case sweep, normalizes selector/projection spines under case
+> discriminators, reduces generated matcher helpers, and declares opaque
+> external constructors in SMT. The theorem generator now emits structural
+> context/list splits for spending theorems with singleton input/output
+> bounds. A warm CTF-06 `CabolBlaster.Theorems` rebuild replays
+> `Prepared` and reaches a concrete Blaster `Falsified` counterexample in
+> ~10s instead of timing out or returning an optimizer-side stuck result.
+> The remaining CTF-06 work is semantic: tighten or restate the in-source
+> theorem/predicates for the intended token-bloat witness. It is no longer
+> the old #138 optimizer blowup.)
 >
 > Previous 2026-06-29 CTF-06 Blaster issue #138 proper-fix follow-up:
 > the local Blaster patch now fixes the root Lean matcher

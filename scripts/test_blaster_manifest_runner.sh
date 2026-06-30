@@ -607,7 +607,8 @@ assert_contains "$match_fastpath_again_output" "Blaster manifest Lake targets co
 proof_fastpath_project="$tmpdir/proof-fastpath-project"
 mkdir -p \
   "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting" \
-  "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize"
+  "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize" \
+  "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Smt"
 cp "$project/manifest.json" "$proof_fastpath_project/manifest.json"
 cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean" <<'LEAN'
 import Lean
@@ -623,6 +624,17 @@ def optimizeAppAux (f : Expr) (args: Array Expr) : TranslateEnvT Expr := do
   return appExpr
 
 end Blaster.Optimize
+LEAN
+cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Smt/Translate.lean" <<'LEAN'
+namespace Blaster.Smt
+
+def Translate.main (e : Expr) (logUndetermined := true) : TranslateEnvT (Result × Expr) := do
+    let e' ← addAxioms (← toPropExpr e) (← findLocalAxioms)
+    let optExpr ← profileTask "Optimization" $ Optimize.main e'
+    trace[Translate.optExpr] "optimized expression: {← ppExpr optExpr}"
+    pure (.True, optExpr)
+
+end Blaster.Smt
 LEAN
 cat > "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean" <<'LEAN'
 partial def optimizeExprAux (stack : List OptimizeStack) : TranslateEnvT Expr := do
@@ -673,8 +685,17 @@ assert_contains "$proof_fastpath_output" "enabled Blaster theorem optimizer fast
 assert_contains "$proof_fastpath_output" "Blaster manifest Lake targets complete:"
 proof_fastpath_opt_app=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Rewriting/OptimizeApp.lean")
 proof_fastpath_basic=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Optimize/Basic.lean")
+proof_fastpath_translate=$(cat "$proof_fastpath_project/.lake/packages/Blaster/Blaster/Smt/Translate.lean")
 assert_contains "$proof_fastpath_opt_app" "def cabolReduceKnownCaseApp?"
+assert_contains "$proof_fastpath_opt_app" "else if cabolHasHead f \`\`List.casesOn && args.size == 3"
 assert_contains "$proof_fastpath_opt_app" "def cabolOptimizeSuccessState?"
+assert_contains "$proof_fastpath_opt_app" "def cabolOptimizeSuccessStateSimplified?"
+assert_contains "$proof_fastpath_opt_app" "def cabolReduceCaseDiscriminator?"
+assert_contains "$proof_fastpath_opt_app" "partial def cabolNormalizeProjectionSpine"
+assert_contains "$proof_fastpath_opt_app" "partial def cabolSimplifyKnownCases"
+assert_contains "$proof_fastpath_opt_app" "matchReduction? discrFn discrArgs mInfo"
+assert_contains "$proof_fastpath_opt_app" "getUnfoldFunDef? f args"
+assert_contains "$proof_fastpath_opt_app" "optimizeProjection? n idx s'"
 assert_contains "$proof_fastpath_opt_app" "private partial def cabolApplyUnitThunk?"
 assert_contains "$proof_fastpath_opt_app" "cabolBoolIfThenElseName"
 assert_contains "$proof_fastpath_opt_app" "def cabolKeepCaseAppCompact?"
@@ -693,14 +714,16 @@ assert_contains "$proof_fastpath_opt_app" "cabolDataListCaseState"
 assert_contains "$proof_fastpath_opt_app" "cabolPairDataListCaseState"
 assert_contains "$proof_fastpath_opt_app" "cabolConstListCaseState"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceKnownCaseApp? f args then return e"
-assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolOptimizeSuccessState? f args then return e"
-assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuccessState? f args then"
+assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolOptimizeSuccessStateSimplified? f args then return e"
+assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuccessStateSimplified? f args then"
 assert_contains "$proof_fastpath_basic" "stackContinuity xs r"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceKnownCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "match cabolReduceKnownCaseApp? f args with"
 assert_contains "$proof_fastpath_basic" "if cabolKeepCaseAppCompact? f args then"
 assert_contains "$proof_fastpath_basic" "stackContinuity xs (mkAppN f args)"
 assert_contains "$proof_fastpath_basic" "else if let some r ← matchReduction? f args mInfo then"
+assert_contains "$proof_fastpath_translate" "CABOL known-case sweep"
+assert_contains "$proof_fastpath_translate" "cabolSimplifyKnownCases optExpr"
 
 proof_fastpath_again_output=$(BLASTER_LAKE_REUSE=0 \
   BLASTER_LAKE_PROOF_FASTPATH=1 \
@@ -931,7 +954,12 @@ def translateApp
       let ConstantInfo.ctorInfo info ← getConstEnvInfo n | return none
       if args.size < info.numParams + info.numFields
       then termTranslator (← Optimize.etaExpand e)
-      else return none
+      else
+        let st ← translateType termTranslator (← inferTypeEnv e)
+        if info.numFields == 0 then
+          return (smtQualifiedVarId (nameToSmtSymbol n) st)
+        else
+          createAppN f (Sum.inl $ .QualifiedIdent (nameToSmtSymbol n) st) args termTranslator
 
     translateFullyApplied? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
       return none
@@ -1140,6 +1168,9 @@ assert_contains "$smt_compat_patch" "if n == cabolByteStringTypeName && idx == 0
 assert_contains "$smt_compat_patch" "if n == cabolFinTypeName && idx == 0 then"
 assert_contains "$smt_compat_patch" "return (← termTranslator p)"
 assert_contains "$smt_compat_patch" "isOpaqueExternalTypeExpr receiverType"
+assert_contains "$smt_compat_patch" "Name.str n \"opaque_ctor\""
+assert_contains "$smt_compat_patch" "declareFun (nameToSmtSymbol n) fieldTypes st"
+assert_contains "$smt_compat_patch" "createAppN f (Sum.inl $ .SimpleIdent (nameToSmtSymbol n)) args termTranslator"
 assert_contains "$smt_compat_patch" "declareFun selectorSym #[domain] range"
 assert_contains "$smt_compat_patch" "updateFunInstCacheBase selectorKey (.SimpleIdent selectorSym)"
 assert_contains "$smt_compat_patch" "translateUninterpretedDefApp?"

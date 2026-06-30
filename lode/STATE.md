@@ -471,38 +471,33 @@ and reported `Undetermined` in 1.7s. Full `CabolBlaster.Theorems` /
 SMT proof remains open; scratch translator experiments were not shipped
 after reaching a Lean stack overflow.
 
-2026-06-30 theorem-side proper-fix follow-up: the local SMT
-compatibility patch now gets CTF-06 past the concrete translator
-failures seen after `Prepared` started completing and avoids the later
-recursive-body optimizer runaway. SMT translation now uses the final
-explicit operands for opaque `BEq`/`LE`/`LT` applications, declares
-opaque Cardano context/projection terms, tolerates type-family and
-universe predicate qualifiers, emits annotated SMT terms as
-`(! true ...)` rather than invalid `(!true ...)`, and erases
-ByteString/Fin wrapper shapes that otherwise leak into SMT. The key
-#138 fix is that recursive helper body recovery no longer calls
-`optimizeExpr` from theorem translation after `Optimize.main` has
-already run; recovered bodies are stored in generalized form instead.
-A strict generated CTF-06 run with `BLASTER_LAKE_PREP_CEK=1` built
-`CabolBlaster.Prepared`, finished `Optimize.main` at 9,201 steps, and
-showed no post-finish optimizer runaway. `CabolBlaster.Theorems` now
-fails quickly as a normal `Undetermined` / unsolved Blaster goal rather
-than timing out in recursive optimization.
+2026-06-30 theorem-side proper-fix follow-up: the local Blaster runner
+patch now gets CTF-06 past the concrete translator failures seen after
+`Prepared` started completing and avoids the later recursive-body
+optimizer runaway. SMT translation now uses the final explicit operands
+for opaque `BEq`/`LE`/`LT` applications, declares opaque Cardano
+context/projection terms and opaque external constructors, tolerates
+type-family and universe predicate qualifiers, emits annotated SMT terms
+as `(! true ...)` rather than invalid `(!true ...)`, and erases
+ByteString/Fin wrapper shapes that otherwise leak into SMT. The theorem
+optimizer patch performs a narrow final known-case sweep, normalizes
+selector/projection spines under case discriminators, and reduces
+generated matcher helpers instead of reopening every compact case. The
+theorem generator also emits structural context/list splits for spending
+theorems with singleton input/output bounds. With those pieces in place,
+a warm CTF-06 `CabolBlaster.Theorems` rebuild replays `Prepared` and
+reaches a concrete Blaster `Falsified` counterexample in ~10s rather
+than timing out or returning an optimizer-side stuck result.
 
 The current CTF-06 root cause is therefore split cleanly. The original
 preparation-phase problem was Blaster's `#prep_uplc` optimizing the
 specialized CEK interpreter (`runSteps` / `step` / builtin evaluation)
 over the whole imported UPLC program; the local CEK-prep and matcher
 fast paths move CTF-06 past that phase. The later #138 theorem-side
-runaway was translation-time reoptimization of recovered recursive
-helper bodies; avoiding that re-entry fixes the runaway. Diagnostics
-with an instrumented generated workspace recovered exactly two helper
-bodies, `txInfoInputsToListData.go` and `txInfoOutputsToListData.go`,
-both small ledger list-to-Data encoders. A scratch selective unfolding
-of their `IsData.toData` / `mkDataConstr` calls compiled but still left
-CTF-06 unsolved under a longer theorem timeout, so it was not shipped.
-The remaining CTF-06 work is proof-strength support for ledger
-list-to-Data encoders and the prepared UPLC/source-predicate bridge, not
+runaway was residual known cases hidden behind selector applications and
+generated matcher helpers; the final known-case sweep fixes that path.
+The remaining CTF-06 work is semantic: tighten or restate the in-source
+theorem/predicates for the intended token-bloat witness. It is not
 `#import_uplc`, missing CABOL syntax/lowering, cold Lake dependency
 cache, recursive UPLC walkers, textual builtin count, one isolated
 source span, or the old optimizer blowup.

@@ -13241,6 +13241,12 @@ let parse code =
         (Printf.sprintf "unexpected parse error: %s"
            (Cabol_parser.Parse.format_error err))
 
+let read_file path =
+  let ic = open_in path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
+
 let assert_parse_fails code =
   match Cabol_parser.Parse.parse_string ~filename:"blaster_bad.cabol" code with
   | Ok _ -> assert_failure "expected parse failure"
@@ -15239,6 +15245,29 @@ let test_generator_clears_unconditional_accept_predicate_facts _ =
     "hValidContext21";
   assert_contains lean
     "clear hSource1"
+
+let test_generated_ctf06_theorem_has_singleton_context_splits _ =
+  let source_path =
+    "test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol"
+  in
+  let program = parse (read_file source_path) in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/ctf_06_tipjar_v2_token_bloat_defect.single-cbor.hex"
+  in
+  assert_not_contains lean "\t";
+  assert_contains lean
+    "clear hValidContext13 hValidContext14 hValidContext15 hValidContext18 hValidContext19 hValidContext20 hValidContext21 hValidContext22 hValidContext23 hValidContext24 hValidContext25 hValidContext26 hValidContext27 hValidContext28 hValidContext29 hValidContext30";
+  assert_contains lean
+    "cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation";
+  assert_contains lean
+    "cases scriptInfo <;>\n    simp at hValidContext8 hValidContext10 hValidContext16 hValidContext17 hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq ⊢";
+  assert_contains lean
+    "cases txInfoInputs <;>\n    simp at hValidContext11 hSource1 hSource3Eq hSource7Eq ⊢\n  rename_i inputData1 inputRest\n  cases inputRest <;>\n    simp at hValidContext11 hSource1 hSource3Eq hSource7Eq ⊢";
+  assert_contains lean
+    "cases txInfoOutputs <;>\n    simp at hValidContext12 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n  rename_i outputData1 outputRest\n  cases outputRest <;>\n    simp at hValidContext12 hSource2 hSource4 hSource5Eq hSource6Eq ⊢"
 
 let test_generator_lowers_integer_function_theorem_operand _ =
   let program = parse integer_function_theorem_operand_contract in
@@ -22010,6 +22039,8 @@ let suite =
       test_generator_lowers_hash_function_theorem_operand;
     "generator_clears_unconditional_accept_predicate_facts" >::
       test_generator_clears_unconditional_accept_predicate_facts;
+    "generated_ctf06_theorem_has_singleton_context_splits" >::
+      test_generated_ctf06_theorem_has_singleton_context_splits;
     "generator_lowers_integer_function_theorem_operand" >::
       test_generator_lowers_integer_function_theorem_operand;
     "generator_lowers_integer_arithmetic_function_theorem_operands" >::
