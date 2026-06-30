@@ -5523,7 +5523,7 @@ let lean_selected_reference_input_filter_expr prefix = function
         (lean_token_name_operand asset_name)
   | ReferenceInputDatumFieldEquals (idx, expected) ->
       Printf.sprintf
-        "(match output.txOutDatum with\n       | .OutputDatum (Data.Constr _ fields) =>\n           match fields[%d]? with\n           | some value => value == (%s)\n           | none => false\n       | _ => false)"
+        "(match output.txOutDatum with\n       | .OutputDatum (Data.Constr _ fields) =>\n           match fields[%d]? with\n           | some value => equalsData value (%s)\n           | none => false\n       | _ => false)"
         idx
         (lean_data_operand expected)
   | ReferenceInputDatumFieldCompare (idx, op, expected) ->
@@ -5553,7 +5553,7 @@ let lean_selected_reference_input_declaration program name script_hash filters =
   let script_hash_expr = lean_script_hash_target program name script_hash in
   let filter_expr =
     let checks =
-      "hasScriptAddress scriptHash output"
+      "cabolHasScriptAddress scriptHash output"
       :: List.map (lean_selected_reference_input_filter_expr prefix) filters
     in
     String.concat " &&\n     " checks
@@ -8465,17 +8465,24 @@ def cabolUnBData : Data -> CurrencySymbol
   | Data.B value => value
   | _ => ""
 
+def cabolScriptCredentialMatches (scriptHash : ScriptHash) : CardanoLedgerApi.V1.Credential.Credential -> Bool
+  | .ScriptCredential actual => equalsData (Data.B actual) (Data.B scriptHash)
+  | _ => false
+
+def cabolHasScriptAddress (scriptHash : ScriptHash) (output : TxOut) : Bool :=
+  cabolScriptCredentialMatches scriptHash output.txOutAddress.addressCredential
+
 def cabolInputsAtScriptHashCount (scriptHash : ScriptHash) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved then 1 else 0)
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved then 1 else 0)
       + cabolInputsAtScriptHashCount scriptHash rest
 
 def cabolInputsAtScriptHashCountBounded : Nat -> ScriptHash -> List TxInInfo -> Integer
   | 0, _, _ => 0
   | Nat.succ _, _, [] => 0
   | Nat.succ remaining, scriptHash, input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved then 1 else 0)
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved then 1 else 0)
       + cabolInputsAtScriptHashCountBounded remaining scriptHash rest
 
 def cabolDataTxOutScriptHashMatches (scriptHash : ScriptHash) : Data -> Bool
@@ -8486,7 +8493,7 @@ def cabolDataTxOutScriptHashMatches (scriptHash : ScriptHash) : Data -> Bool
           | some (Data.Constr tag credentialFields) =>
               if tag = 1 then
                 match credentialFields[0]? with
-                | some (Data.B actual) => actual == scriptHash
+                | some (Data.B actual) => equalsData (Data.B actual) (Data.B scriptHash)
                 | _ => false
               else false
           | _ => false
@@ -8508,7 +8515,7 @@ def cabolDataTxOutInlineDatumFieldEquals (idx : Nat) (expected : Data) : Data ->
             match datumFields[0]? with
             | some (Data.Constr _ innerFields) =>
                 match innerFields[idx]? with
-                | some value => value == expected
+                | some value => equalsData value expected
                 | none => false
             | _ => false
           else false
@@ -8528,7 +8535,7 @@ def cabolDataTxOutInlineDatumEquals (expected : Data) : Data -> Bool
       | some (Data.Constr tag datumFields) =>
           if tag = 2 then
             match datumFields[0]? with
-            | some actual => actual == expected
+            | some actual => equalsData actual expected
             | none => false
           else false
       | _ => false
@@ -8544,21 +8551,21 @@ def cabolDataTxInResolvedInlineDatumEquals (expected : Data) : Data -> Bool
 def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output then 1 else 0)
+      (if cabolHasScriptAddress scriptHash output then 1 else 0)
       + cabolOutputsAtScriptHashCount scriptHash rest
 
 def cabolOutputsAtScriptHashCountBounded : Nat -> ScriptHash -> List TxOut -> Integer
   | 0, _, _ => 0
   | Nat.succ _, _, [] => 0
   | Nat.succ remaining, scriptHash, output :: rest =>
-      (if hasScriptAddress scriptHash output then 1 else 0)
+      (if cabolHasScriptAddress scriptHash output then 1 else 0)
       + cabolOutputsAtScriptHashCountBounded remaining scriptHash rest
 
 def cabolOutputsAtScriptHashLovelaceTotalQuantity
     (scriptHash : ScriptHash) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output then
+      (if cabolHasScriptAddress scriptHash output then
         lovelaceOf output.txOutValue
       else 0)
       + cabolOutputsAtScriptHashLovelaceTotalQuantity scriptHash rest
@@ -8567,7 +8574,7 @@ def cabolInputsAtScriptHashLovelaceTotalQuantity
     (scriptHash : ScriptHash) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved then
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved then
         lovelaceOf input.txInInfoResolved.txOutValue
       else 0)
       + cabolInputsAtScriptHashLovelaceTotalQuantity scriptHash rest
@@ -8577,7 +8584,7 @@ def cabolOutputsAtScriptHashLovelaceAtLeastCount
     (minimum : Integer) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output
+      (if cabolHasScriptAddress scriptHash output
           && lovelaceOf output.txOutValue >= minimum then 1 else 0)
       + cabolOutputsAtScriptHashLovelaceAtLeastCount scriptHash minimum rest
 
@@ -8586,7 +8593,7 @@ def cabolInputsAtScriptHashLovelaceAtLeastCount
     (minimum : Integer) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved
           && lovelaceOf input.txInInfoResolved.txOutValue >= minimum then 1 else 0)
       + cabolInputsAtScriptHashLovelaceAtLeastCount scriptHash minimum rest
 
@@ -8594,7 +8601,7 @@ def cabolOutputInlineDatumFieldEquals (idx : Nat) (expected : Data) (output : Tx
   match output.txOutDatum with
   | .OutputDatum (Data.Constr _ fields) =>
       match fields[idx]? with
-      | some value => value == expected
+      | some value => equalsData value expected
       | none => false
   | _ => false
 
@@ -8628,7 +8635,7 @@ def cabolOutputInlineDatumFieldIntegerCompare
 
 def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=
   match output.txOutDatum with
-  | .OutputDatum actual => actual == expected
+  | .OutputDatum actual => equalsData actual expected
   | _ => false
 
 def cabolOutputsAtScriptHashDatumFieldEqualsCount
@@ -8637,7 +8644,7 @@ def cabolOutputsAtScriptHashDatumFieldEqualsCount
     (expected : Data) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output
+      (if cabolHasScriptAddress scriptHash output
           && cabolOutputInlineDatumFieldEquals idx expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumFieldEqualsCount scriptHash idx expected rest
 
@@ -8646,7 +8653,7 @@ def cabolOutputsAtScriptHashDatumEqualsCount
     (expected : Data) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output
+      (if cabolHasScriptAddress scriptHash output
           && cabolOutputInlineDatumEquals expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumEqualsCount scriptHash expected rest
 
@@ -8655,7 +8662,7 @@ def cabolInputsAtScriptHashDatumEqualsCount
     (expected : Data) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved
           && cabolOutputInlineDatumEquals expected input.txInInfoResolved then 1 else 0)
       + cabolInputsAtScriptHashDatumEqualsCount scriptHash expected rest
 
@@ -8665,7 +8672,7 @@ def cabolInputsAtScriptHashDatumFieldEqualsCount
     (expected : Data) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved
           && cabolOutputInlineDatumFieldEquals idx expected input.txInInfoResolved then 1 else 0)
       + cabolInputsAtScriptHashDatumFieldEqualsCount scriptHash idx expected rest
 
@@ -8676,7 +8683,7 @@ def cabolOutputsAtScriptHashDatumFieldIntegerCompareCount
     (expected : Integer) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output
+      (if cabolHasScriptAddress scriptHash output
           && cabolOutputInlineDatumFieldIntegerCompare idx cmp expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumFieldIntegerCompareCount scriptHash idx cmp expected rest
 
@@ -8687,7 +8694,7 @@ def cabolInputsAtScriptHashDatumFieldIntegerCompareCount
     (expected : Integer) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved
           && cabolOutputInlineDatumFieldIntegerCompare idx cmp expected input.txInInfoResolved then 1 else 0)
       + cabolInputsAtScriptHashDatumFieldIntegerCompareCount scriptHash idx cmp expected rest
 
@@ -8705,7 +8712,7 @@ def cabolOutputsAtScriptHashDatumFieldConstrTagCount
     (expected : Integer) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output
+      (if cabolHasScriptAddress scriptHash output
           && cabolOutputInlineDatumFieldConstrTagIs idx expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumFieldConstrTagCount scriptHash idx expected rest
 
@@ -8715,7 +8722,7 @@ def cabolInputsAtScriptHashDatumFieldConstrTagCount
     (expected : Integer) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved
           && cabolOutputInlineDatumFieldConstrTagIs idx expected input.txInInfoResolved then 1 else 0)
       + cabolInputsAtScriptHashDatumFieldConstrTagCount scriptHash idx expected rest
 
@@ -8729,7 +8736,7 @@ def cabolOutputsAtScriptHashDatumHashCount
     (expected : DatumHash) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output
+      (if cabolHasScriptAddress scriptHash output
           && cabolOutputDatumHashIs expected output then 1 else 0)
       + cabolOutputsAtScriptHashDatumHashCount scriptHash expected rest
 
@@ -8738,7 +8745,7 @@ def cabolInputsAtScriptHashDatumHashCount
     (expected : DatumHash) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved
           && cabolOutputDatumHashIs expected input.txInInfoResolved then 1 else 0)
       + cabolInputsAtScriptHashDatumHashCount scriptHash expected rest
 
@@ -8750,7 +8757,7 @@ def cabolOutputAddressMatches (expected : Data) (output : TxOut) : Bool :=
 def cabolDataTxOutAddressMatches (expected : Data) : Data -> Bool
   | Data.Constr _ fields =>
       match fields[0]? with
-      | some actual => actual == expected
+      | some actual => equalsData actual expected
       | none => false
   | _ => false
 
@@ -9025,7 +9032,7 @@ def cabolOutputsAtScriptHashAssetTotalQuantity
     (name : TokenName) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output then
+      (if cabolHasScriptAddress scriptHash output then
         cabolAssetQuantityInValue cs name output.txOutValue
       else 0)
       + cabolOutputsAtScriptHashAssetTotalQuantity scriptHash cs name rest
@@ -9036,7 +9043,7 @@ def cabolInputsAtScriptHashAssetTotalQuantity
     (name : TokenName) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved then
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved then
         cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue
       else 0)
       + cabolInputsAtScriptHashAssetTotalQuantity scriptHash cs name rest
@@ -9047,7 +9054,7 @@ def cabolOutputsAtScriptHashAssetCount
     (name : TokenName) : List TxOut -> Integer
   | [] => 0
   | output :: rest =>
-      (if hasScriptAddress scriptHash output
+      (if cabolHasScriptAddress scriptHash output
           && cabolAssetPresentInValue cs name output.txOutValue then 1 else 0)
       + cabolOutputsAtScriptHashAssetCount scriptHash cs name rest
 
@@ -9057,7 +9064,7 @@ def cabolInputsAtScriptHashAssetCount
     (name : TokenName) : List TxInInfo -> Integer
   | [] => 0
   | input :: rest =>
-      (if hasScriptAddress scriptHash input.txInInfoResolved
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved
           && cabolAssetPresentInValue cs name input.txInInfoResolved.txOutValue then 1 else 0)
       + cabolInputsAtScriptHashAssetCount scriptHash cs name rest
 
@@ -9834,7 +9841,7 @@ let lean_bounded_txout_script_hash_asset_quantity_expr
     output_expr =
   let value_expr = Printf.sprintf "%s.txOutValue" output_expr in
   Printf.sprintf
-    "(if hasScriptAddress %s %s then %s else 0)"
+    "(if cabolHasScriptAddress %s %s then %s else 0)"
     script_hash_expr
     output_expr
     (lean_bounded_data_value_asset_quantity_expr
@@ -9867,7 +9874,7 @@ let lean_bounded_txin_script_hash_asset_quantity_expr
     Printf.sprintf "%s.txInInfoResolved.txOutValue" input_expr
   in
   Printf.sprintf
-    "(if hasScriptAddress %s %s.txInInfoResolved then %s else 0)"
+    "(if cabolHasScriptAddress %s %s.txInInfoResolved then %s else 0)"
     script_hash_expr
     input_expr
     (lean_bounded_data_value_asset_quantity_expr
@@ -10100,7 +10107,7 @@ let predicate_expr ~program = function
              ~expectation:expected
              ~predicate:(fun head ->
                Printf.sprintf
-                 "hasScriptAddress %s %s.txInInfoResolved"
+                 "cabolHasScriptAddress %s %s.txInInfoResolved"
                  script_hash_expr head)
        | None ->
            lean_count_expectation
@@ -10120,7 +10127,7 @@ let predicate_expr ~program = function
              ~expectation:expected
              ~predicate:(fun head ->
                Printf.sprintf
-                 "hasScriptAddress %s %s.txInInfoResolved"
+                 "cabolHasScriptAddress %s %s.txInInfoResolved"
                  script_hash_expr head)
        | None ->
            lean_count_expectation
@@ -10142,7 +10149,7 @@ let predicate_expr ~program = function
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "hasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumFieldEquals %d (%s) %s.txInInfoResolved"
+                 "cabolHasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumFieldEquals %d (%s) %s.txInInfoResolved"
                  script_hash_expr head idx expected_expr head)
        | None ->
            lean_count_expectation
@@ -10164,7 +10171,7 @@ let predicate_expr ~program = function
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "hasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumFieldEquals %d (%s) %s.txInInfoResolved"
+                 "cabolHasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumFieldEquals %d (%s) %s.txInInfoResolved"
                  script_hash_expr head idx expected_expr head)
        | None ->
            lean_count_expectation
@@ -10222,7 +10229,7 @@ let predicate_expr ~program = function
              ~expectation:expected
              ~predicate:(fun head ->
                Printf.sprintf
-                 "hasScriptAddress %s %s"
+                 "cabolHasScriptAddress %s %s"
                  script_hash_expr head)
        | None ->
            lean_count_expectation
@@ -10276,7 +10283,7 @@ let predicate_expr ~program = function
                  limit
                  ~amount:(fun head ->
                    Printf.sprintf
-                     "if hasScriptAddress %s %s.txInInfoResolved then lovelaceOf %s.txInInfoResolved.txOutValue else 0"
+                     "if cabolHasScriptAddress %s %s.txInInfoResolved then lovelaceOf %s.txInInfoResolved.txOutValue else 0"
                      script_hash_expr head head))
               (lean_integer_operand expected)
         | None ->
@@ -10329,7 +10336,7 @@ let predicate_expr ~program = function
                  limit
                  ~amount:(fun head ->
                    Printf.sprintf
-                     "if hasScriptAddress %s %s.txInInfoResolved then lovelaceOf %s.txInInfoResolved.txOutValue else 0"
+                     "if cabolHasScriptAddress %s %s.txInInfoResolved then lovelaceOf %s.txInInfoResolved.txOutValue else 0"
                      script_hash_expr head head))
               (lean_integer_operand expected)
         | None ->
@@ -10367,7 +10374,7 @@ let predicate_expr ~program = function
                  limit
                  ~amount:(fun head ->
                    Printf.sprintf
-                     "if hasScriptAddress %s %s then lovelaceOf %s.txOutValue else 0"
+                     "if cabolHasScriptAddress %s %s then lovelaceOf %s.txOutValue else 0"
                      script_hash_expr head head))
               (lean_integer_operand expected)
         | None ->
@@ -10462,7 +10469,7 @@ let predicate_expr ~program = function
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "hasScriptAddress %s %s && cabolOutputInlineDatumFieldEquals %d (%s) %s"
+                 "cabolHasScriptAddress %s %s && cabolOutputInlineDatumFieldEquals %d (%s) %s"
                  script_hash_expr head idx expected_expr head)
        | None ->
            lean_count_expectation
@@ -10503,7 +10510,7 @@ let predicate_expr ~program = function
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "hasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumEquals (%s) %s.txInInfoResolved"
+                 "cabolHasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumEquals (%s) %s.txInInfoResolved"
                  script_hash_expr head expected_expr head)
        | None ->
            lean_count_expectation
@@ -10525,7 +10532,7 @@ let predicate_expr ~program = function
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "hasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumEquals (%s) %s.txInInfoResolved"
+                 "cabolHasScriptAddress %s %s.txInInfoResolved && cabolOutputInlineDatumEquals (%s) %s.txInInfoResolved"
                  script_hash_expr head expected_expr head)
        | None ->
            lean_count_expectation
@@ -10547,7 +10554,7 @@ let predicate_expr ~program = function
              ~expectation:count
              ~predicate:(fun head ->
                Printf.sprintf
-                 "hasScriptAddress %s %s && cabolOutputInlineDatumEquals (%s) %s"
+                 "cabolHasScriptAddress %s %s && cabolOutputInlineDatumEquals (%s) %s"
                  script_hash_expr head expected_expr head)
        | None ->
            lean_count_expectation
@@ -11175,6 +11182,59 @@ let purpose_shape_guards = function
         "cabolSpendingOwnInputPresent ctx" ]
   | Minting | Certifying | Rewarding | Voting | Proposing -> []
 
+let transparent_singleton_spending_input_guard ~program purpose =
+  match purpose, inputs_occurs_bound program with
+  | Spending, Some 1 ->
+      [
+        "(match ctx.scriptContextScriptInfo with | .SpendingScript ownTxOutRef _ => (match ctx.scriptContextTxInfo.txInfoInputs with | inputData1 :: [] => inputData1.txInInfoOutRef = ownTxOutRef | _ => False) | _ => False)";
+      ]
+  | _ -> []
+
+let theorem_references_spending_datum ~program theorem =
+  referenced_fields_for_theorem ~program theorem
+  |> List.exists (fun field ->
+       match field.theorem_field_source with
+       | SourceDatum -> true
+       | SourceRedeemer
+       | SourceReferenceInput _
+       | SourceCurrentCertificate
+       | SourceCurrentProposalAction
+       | SourceCurrentProposal
+       | SourceCurrentStakeCredential
+       | SourceCurrentVoter ->
+           false)
+
+let transparent_singleton_spending_datum_guard ~program theorem purpose =
+  match purpose, inputs_occurs_bound program with
+  | Spending, Some 1 when theorem_references_spending_datum ~program theorem
+    ->
+      [
+        "(match ctx.scriptContextScriptInfo with | .SpendingScript _ (some datum) => (match ctx.scriptContextTxInfo.txInfoInputs with | inputData1 :: [] => inputData1.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum | _ => False) | .SpendingScript _ none => True | _ => False)";
+      ]
+  | _ -> []
+
+let transparent_singleton_txout_value_validity_guards ~program purpose =
+  match purpose with
+  | Spending ->
+      let input_guards =
+        match inputs_occurs_bound program with
+        | Some 1 ->
+            [
+              "(match ctx.scriptContextTxInfo.txInfoInputs with | inputData1 :: [] => cabolBoolHolds (CardanoLedgerApi.V2.validTxOutValue inputData1.txInInfoResolved.txOutValue) | _ => False)";
+            ]
+        | _ -> []
+      in
+      let output_guards =
+        match outputs_occurs_bound program with
+        | Some 1 ->
+            [
+              "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | outputData1 :: [] => cabolBoolHolds (CardanoLedgerApi.V2.validTxOutValue outputData1.txOutValue) | _ => False)";
+            ]
+        | _ -> []
+      in
+      input_guards @ output_guards
+  | Minting | Certifying | Rewarding | Voting | Proposing -> []
+
 let theorem_list_length_at_most_guard ~tail_prefix list_expr limit =
   let rec loop remaining expr =
     if remaining <= 0 then
@@ -11272,7 +11332,10 @@ let theorem_linkage_root_guard_exprs program =
 let valid_context_guards ~program theorem =
   let purpose = theorem_purpose program theorem in
   let purpose_guards =
-    purpose_context_expr purpose :: purpose_shape_guards purpose
+    purpose_context_expr purpose
+    :: (purpose_shape_guards purpose
+       @ transparent_singleton_spending_input_guard ~program purpose
+       @ transparent_singleton_spending_datum_guard ~program theorem purpose)
   in
   if not theorem.assume_valid_context then
     purpose_guards
@@ -11302,6 +11365,7 @@ let valid_context_guards ~program theorem =
        |> List.concat_map (fun field ->
             theorem_constructor_guard_exprs field
             @ [theorem_field_guard_expr field]))
+      @ transparent_singleton_txout_value_validity_guards ~program purpose
     in
     guards
     |> List.sort_uniq String.compare
@@ -11515,6 +11579,7 @@ let theorem_can_clear_valid_context_facts theorem =
 let theorem_should_preserve_valid_context_fact guard =
   let guard = String.trim guard in
   string_contains ~needle:"ctx.scriptContextScriptInfo" guard
+  || string_contains ~needle:"cabolCurrentRedeemerPresent ctx" guard
   || string_contains ~needle:"cabolSpendingInputDatumValid ctx" guard
   || string_contains ~needle:"cabolSpendingOwnInputPresent ctx" guard
   || string_has_prefix ~prefix:"(match ctx.scriptContextTxInfo" guard
@@ -11690,6 +11755,7 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
       let script_info_facts =
         valid_fact_names (fun guard ->
             string_contains ~needle:"ctx.scriptContextScriptInfo" guard
+            || string_contains ~needle:"cabolCurrentRedeemerPresent" guard
             || string_contains ~needle:"cabolSpendingDatum" guard
             || string_contains ~needle:"cabolSpendingInputDatumValid" guard
             || string_contains ~needle:"cabolSpendingOwnInputPresent" guard)
@@ -11703,7 +11769,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         match script_info_facts with
         | [] -> ""
         | facts ->
-            Printf.sprintf "  cases scriptInfo <;>\n%s"
+            Printf.sprintf
+              "  cases scriptInfo <;>\n%s  rename_i ownTxOutRef ownDatum\n"
               (simp_line facts)
       in
       let input_split =
@@ -11724,11 +11791,92 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
               (simp_line facts)
               (simp_line facts)
       in
+      let record_facts =
+        script_info_facts @ input_facts @ output_facts
+        |> List.sort_uniq String.compare
+      in
+      let record_split =
+        match record_facts with
+        | [] -> ""
+        | facts ->
+            Printf.sprintf
+              "  rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n  rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n  rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩\n  simp at %s ⊢\n"
+              (String.concat " " facts)
+      in
+      let address_split =
+        let source_uses_script_address =
+          List.exists
+            (fun hypothesis ->
+              string_contains ~needle:"AtScriptHash" hypothesis
+              || string_contains ~needle:"cabolHasScriptAddress" hypothesis)
+            source_hypotheses
+        in
+        match record_facts with
+        | [] -> ""
+        | facts when source_uses_script_address ->
+            let fact_names = String.concat " " facts in
+            Printf.sprintf
+              "  all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp at %s ⊢\n  all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp at %s ⊢\n"
+              fact_names fact_names
+        | _ -> ""
+      in
+      let output_datum_split =
+        let has_output_datum_fact =
+          List.exists
+            (fun hypothesis ->
+              string_contains ~needle:"cabolOutputInlineDatumEquals"
+                hypothesis)
+            source_hypotheses
+        in
+        if not has_output_datum_fact then
+          ""
+        else
+          Printf.sprintf
+            "  all_goals\n    cases outputDatum <;>\n      try simp at %s ⊢\n"
+            (String.concat " " record_facts)
+      in
+      let datum_split =
+        let has_transparent_datum_guard =
+          List.exists
+            (fun guard ->
+              string_contains
+                ~needle:"inputData1.txInInfoResolved.txOutDatum"
+                guard)
+            valid_context
+        in
+        if not has_transparent_datum_guard then
+          ""
+        else
+          Printf.sprintf
+            "  all_goals\n    cases ownDatum <;>\n      try simp at %s ⊢\n"
+            (String.concat " " record_facts)
+      in
+      let input_datum_split =
+        let has_transparent_datum_guard =
+          List.exists
+            (fun guard ->
+              string_contains
+                ~needle:"inputData1.txInInfoResolved.txOutDatum"
+                guard)
+            valid_context
+        in
+        if not has_transparent_datum_guard then
+          ""
+        else
+          Printf.sprintf
+            "  all_goals\n    cases inputDatum <;>\n      try simp at %s ⊢\n"
+            (String.concat " " record_facts)
+      in
       Printf.sprintf
         "  cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation\n%s%s%s"
         script_info_split
         input_split
         output_split
+      ^ record_split
+      ^ address_split
+      ^ output_datum_split
+      ^ datum_split
+      ^ input_datum_split
 
 let diagnostic_theorem_defs ~program theorem =
   let valid_context = valid_context_guards ~program theorem in
@@ -11866,8 +12014,9 @@ theorem %s :
   -- unfold %s
   -- unfold %s
   -- unfold %s
-  unfold %s
-  blaster (timeout: %d)
+  all_goals
+    unfold %s
+    blaster (timeout: %d)
 |}
     theorem.theorem_name
     (show_conclusion theorem.conclusion)
@@ -11907,8 +12056,9 @@ theorem %s :
   -- unfold %s
   -- unfold %s
   -- unfold %s
-  unfold %s
-  blaster (timeout: %d)
+  all_goals
+    unfold %s
+    blaster (timeout: %d)
 |}
         theorem.theorem_name
         (show_conclusion theorem.conclusion)

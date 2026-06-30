@@ -1,17 +1,19 @@
 # CABOL Implementation Gaps
 
 > Last updated: 2026-06-30 (CTF-06 Blaster issue #138 proper-fix
-> follow-up: the local theorem runner patch now performs a narrow final
-> known-case sweep, normalizes selector/projection spines under case
-> discriminators, reduces generated matcher helpers, and declares opaque
-> external constructors in SMT. The theorem generator now emits structural
-> context/list splits for spending theorems with singleton input/output
-> bounds. A warm CTF-06 `CabolBlaster.Theorems` rebuild replays
-> `Prepared` and reaches a concrete Blaster `Falsified` counterexample in
-> ~10s instead of timing out or returning an optimizer-side stuck result.
-> The remaining CTF-06 work is semantic: tighten or restate the in-source
-> theorem/predicates for the intended token-bloat witness. It is no longer
-> the old #138 optimizer blowup.)
+> follow-up: the local theorem runner patch now keeps the known-case /
+> projection simplifier binder-safe, routes ByteString relational SMT
+> operators correctly, and keeps the final known-case sweep out of
+> `onlyOptimize` mode. The CABOL Blaster generator now aligns generated
+> source predicates with imported UPLC equality (`equalsData` for Data and
+> script credentials), preserves `cabolCurrentRedeemerPresent` through the
+> theorem proof script, and splits singleton spending input/output/datum
+> structure. A fresh CTF-06 `CabolBlaster.Theorems` run replays
+> `Prepared`, proves 45 split branches, and fails after ~534s with one
+> unsolved goal in the symbolic input-staking/reference-script
+> serialization branch. The previous spurious `Falsified` model is gone;
+> remaining work is Blaster-side symbolic serialization/case reduction,
+> not the old #138 optimizer blowup.)
 >
 > Previous 2026-06-29 CTF-06 Blaster issue #138 proper-fix follow-up:
 > the local Blaster patch now fixes the root Lean matcher

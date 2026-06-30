@@ -15251,6 +15251,7 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
     "test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol"
   in
   let program = parse (read_file source_path) in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
   let lean =
     Cabol_blaster.Blaster_gen.lean_source
       ~program
@@ -15258,16 +15259,51 @@ let test_generated_ctf06_theorem_has_singleton_context_splits _ =
         "artifacts/ctf_06_tipjar_v2_token_bloat_defect.single-cbor.hex"
   in
   assert_not_contains lean "\t";
+  assert_contains spec
+    "def cabolScriptCredentialMatches (scriptHash : ScriptHash) : CardanoLedgerApi.V1.Credential.Credential -> Bool";
+  assert_contains spec
+    "| .ScriptCredential actual => equalsData (Data.B actual) (Data.B scriptHash)";
   assert_contains lean
-    "clear hValidContext13 hValidContext14 hValidContext15 hValidContext18 hValidContext19 hValidContext20 hValidContext21 hValidContext22 hValidContext23 hValidContext24 hValidContext25 hValidContext26 hValidContext27 hValidContext28 hValidContext29 hValidContext30";
+    "TOTAL-QUANTITY 1 AND INPUTS AT SCRIPT-HASH TIPJAR-SCRIPT CONTAINING ASSET";
+  assert_contains lean
+    "(match ctx.scriptContextScriptInfo with | .SpendingScript _ (some datum) => (match ctx.scriptContextTxInfo.txInfoInputs with | inputData1 :: [] => inputData1.txInInfoResolved.txOutDatum = CardanoLedgerApi.V2.Tx.OutputDatum.OutputDatum datum | _ => False) | .SpendingScript _ none => True | _ => False)";
+  assert_contains lean
+    "(match ctx.scriptContextTxInfo.txInfoInputs with | inputData1 :: [] => cabolBoolHolds (CardanoLedgerApi.V2.validTxOutValue inputData1.txInInfoResolved.txOutValue) | _ => False)";
+  assert_contains lean
+    "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | outputData1 :: [] => cabolBoolHolds (CardanoLedgerApi.V2.validTxOutValue outputData1.txOutValue) | _ => False)";
+  assert_contains lean
+    "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs with | [] => 0 | outputData1 :: _ => ((if cabolHasScriptAddress cabolScriptHash_tipjar_script outputData1 then";
+  assert_contains lean
+    ")) + 0)) (1) :=";
+  assert_contains lean
+    "clear hValidContext17 hValidContext18 hValidContext21 hValidContext22 hValidContext23 hValidContext24 hValidContext25 hValidContext26 hValidContext27 hValidContext28 hValidContext29 hValidContext30 hValidContext31 hValidContext32 hValidContext33";
   assert_contains lean
     "cases ctx\n  rename_i txInfo redeemer scriptInfo\n  cases txInfo\n  rename_i txInfoInputs txInfoReferenceInputs txInfoOutputs txInfoFee txInfoMint txInfoTxCerts txInfoWdrl txInfoValidRange txInfoSignatories txInfoRedeemers txInfoData txInfoId txInfoVotes txInfoProposalProcedures txInfoCurrentTreasuryAmount txInfoTreasuryDonation";
   assert_contains lean
-    "cases scriptInfo <;>\n    simp at hValidContext8 hValidContext10 hValidContext16 hValidContext17 hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq ⊢";
+    "cases scriptInfo <;>\n    simp at hValidContext7 hValidContext9 hValidContext10 hValidContext11 hValidContext16 hValidContext19 hValidContext20 hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq ⊢\n  rename_i ownTxOutRef ownDatum";
   assert_contains lean
-    "cases txInfoInputs <;>\n    simp at hValidContext11 hSource1 hSource3Eq hSource7Eq ⊢\n  rename_i inputData1 inputRest\n  cases inputRest <;>\n    simp at hValidContext11 hSource1 hSource3Eq hSource7Eq ⊢";
+    "cases txInfoInputs <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢\n  rename_i inputData1 inputRest\n  cases inputRest <;>\n    simp at hValidContext9 hValidContext11 hValidContext12 hValidContext13 hSource1 hSource3Eq hSource7Eq ⊢";
   assert_contains lean
-    "cases txInfoOutputs <;>\n    simp at hValidContext12 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n  rename_i outputData1 outputRest\n  cases outputRest <;>\n    simp at hValidContext12 hSource2 hSource4 hSource5Eq hSource6Eq ⊢"
+    "cases txInfoOutputs <;>\n    simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢\n  rename_i outputData1 outputRest\n  cases outputRest <;>\n    simp at hValidContext14 hValidContext15 hSource2 hSource4 hSource5Eq hSource6Eq ⊢";
+  assert_contains lean
+    "rcases inputData1 with ⟨inputOutRef, inputResolved⟩\n  rcases inputResolved with ⟨inputAddress, inputValue, inputDatum, inputRefScript⟩\n  rcases outputData1 with ⟨outputAddress, outputValue, outputDatum, outputRefScript⟩";
+  assert_contains lean
+    "simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+  assert_contains lean
+    "all_goals\n    rcases inputAddress with ⟨inputCredential, inputStakeCredential⟩\n    cases inputCredential <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+  assert_contains lean
+    "all_goals\n    rcases outputAddress with ⟨outputCredential, outputStakeCredential⟩\n    cases outputCredential <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+  assert_contains lean
+    "all_goals\n    cases outputDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+  assert_contains lean
+    "all_goals\n    cases ownDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+  assert_contains lean
+    "all_goals\n    cases inputDatum <;>\n      try simp at hSource1 hSource2 hSource3Eq hSource4 hSource5Eq hSource6Eq hSource7Eq hValidContext10 hValidContext11 hValidContext12 hValidContext13 hValidContext14 hValidContext15 hValidContext16 hValidContext19 hValidContext20 hValidContext7 hValidContext9 ⊢";
+  assert_not_contains lean "rename_i ownDatumValue";
+  assert_contains lean
+    "all_goals\n    unfold cabolBlasterDiagnostic_token_bloat_can_continue_tipjar_goal\n    blaster (timeout: 10)";
+  assert_not_contains lean
+    "cabolCurrentRedeemerDataFieldIntegerCompare 4 CabolIntegerComparison.greaterThan"
 
 let test_generator_lowers_integer_function_theorem_operand _ =
   let program = parse integer_function_theorem_operand_contract in
@@ -17778,11 +17814,11 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains lean
     "match ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved";
+    "cabolHasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved";
   assert_contains lean
-    "(true = hasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved)";
+    "(true = cabolHasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved)";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
+    "cabolHasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
   assert_contains lean
     "(match ctx.scriptContextTxInfo.txInfoInputs with | [] => True | _ :: inputBoundRest2 =>";
   assert_contains lean
@@ -17790,11 +17826,11 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains lean
     "match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script outputData3";
+    "cabolHasScriptAddress cabolScriptHash_pool_script outputData3";
   assert_contains lean
-    "(true = hasScriptAddress cabolScriptHash_pool_script outputData3)";
+    "(true = cabolHasScriptAddress cabolScriptHash_pool_script outputData3)";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script outputData1";
+    "cabolHasScriptAddress cabolScriptHash_pool_script outputData1";
   assert_contains lean
     "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | _ :: outputBoundRest3 =>";
   assert_contains lean
@@ -17867,11 +17903,11 @@ let test_generated_bounded_inputs_at_script_hash_datum_field _ =
   assert_contains lean
     "(match ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved";
+    "cabolHasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData1.txInInfoResolved";
+    "cabolHasScriptAddress cabolScriptHash_multisig_script inputData1.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData1.txInInfoResolved";
   assert_contains lean
-    "(true = hasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved)";
+    "(true = cabolHasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved)";
   assert_not_contains lean
     "cabolIntegerEquals (cabolInputsAtScriptHashDatumFieldEqualsCount";
   assert_not_contains lean
@@ -17896,7 +17932,7 @@ let test_generated_bounded_inputs_at_script_hash_datum_field_dynamic_count
   assert_contains lean
     "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains lean
-    "if hasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved then 1 else 0";
+    "if cabolHasScriptAddress cabolScriptHash_multisig_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 3 (cabolData_expected_signed_users_of_treasury_redeemer ctx) inputData2.txInInfoResolved then 1 else 0";
   assert_contains lean
     ") (cabolInteger_expected_count_of_treasury_redeemer ctx)";
   assert_not_contains lean
@@ -18225,11 +18261,11 @@ let test_generated_filtered_selected_reference_input_fields _ =
   assert_contains spec
     "def cabolReferenceInput_price_feedOutputMatches (scriptHash : ScriptHash) (ctx : ScriptContext) (output : TxOut) : Bool :=";
   assert_contains spec
-    "hasScriptAddress scriptHash output &&";
+    "cabolHasScriptAddress scriptHash output &&";
   assert_contains spec
     "| .OutputDatum (Data.Constr _ fields) =>";
   assert_contains spec
-    "| some value => value == (cabolData_expected_round_of_lock_redeemer ctx)";
+    "| some value => equalsData value (cabolData_expected_round_of_lock_redeemer ctx)";
   assert_contains spec
     "def cabolData_expected_round_of_lock_redeemer (ctx : ScriptContext) : Data :=";
   assert_contains spec
@@ -18328,7 +18364,7 @@ let test_generated_literal_filtered_selected_reference_input_fields _ =
   assert_contains spec
     "cabolReferenceInput_price_feedAssetPresentInValue (\"feedface\") (\"price-feed\") output.txOutValue";
   assert_contains spec
-    "| some value => value == (Data.B \"round-1\")";
+    "| some value => equalsData value (Data.B \"round-1\")";
   assert_contains spec
     "let expected := 100";
   assert_contains spec
@@ -18364,13 +18400,13 @@ let test_generated_function_filtered_selected_reference_input_fields _ =
   assert_contains spec
     "cabolReferenceInput_price_feedAssetPresentInValue (cabolBytes_function_sha_256_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer__ ctx) (cabolTokenName_function_integer_to_bytestring_false__4__expected_asset_id_of_lock_redeemer_ ctx) output.txOutValue";
   assert_contains spec
-    "| some value => value == (cabolData_function_sha_256_payload_seed_of_lock_redeemer_ ctx)";
+    "| some value => equalsData value (cabolData_function_sha_256_payload_seed_of_lock_redeemer_ ctx)";
   assert_contains spec
     "let expected := cabolInteger_function_length_bytestring_asset_name_of_lock_redeemer_ ctx";
   assert_contains spec
     "if actual >= expected then true else false";
   assert_contains spec
-    "| some value => value == (cabolData_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_ ctx)";
+    "| some value => equalsData value (cabolData_function_integer_to_bytestring_true__8__expected_nonce_of_lock_redeemer_ ctx)";
   assert_contains spec
     "def cabolBytes_asset_name_of_lock_redeemer (ctx : ScriptContext) : CurrencySymbol :=\n  match cabolRedeemerBytesPathField [1] ctx with";
   assert_contains spec
@@ -18724,7 +18760,7 @@ let test_generated_outputs_at_script_hash_selected_binding _ =
   assert_contains spec
     "def cabolOutputsAtScriptHashCount (scriptHash : ScriptHash) : List TxOut -> Integer";
   assert_contains spec
-    "if hasScriptAddress scriptHash output then 1 else 0";
+    "if cabolHasScriptAddress scriptHash output then 1 else 0";
   assert_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs) (1)";
   assert_not_contains lean
@@ -19621,11 +19657,11 @@ let test_generated_bounded_outputs_at_script_hash_datum_field _ =
   assert_contains lean
     "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2";
+    "cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script outputData1 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData1";
+    "cabolHasScriptAddress cabolScriptHash_pool_script outputData1 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData1";
   assert_contains lean
-    "(true = hasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2)";
+    "(true = cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2)";
   assert_not_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashDatumFieldEqualsCount";
   assert_not_contains lean
@@ -19647,7 +19683,7 @@ let test_generated_outputs_at_script_hash_datum_from_replacing _ =
   assert_contains spec
     "def cabolOutputInlineDatumEquals (expected : Data) (output : TxOut) : Bool :=";
   assert_contains spec
-    "| .OutputDatum actual => actual == expected";
+    "| .OutputDatum actual => equalsData actual expected";
   assert_contains spec
     "def cabolOutputsAtScriptHashDatumEqualsCount";
   assert_contains spec
@@ -19694,13 +19730,13 @@ let test_generated_bounded_outputs_at_script_hash_datum_from_replacing _ =
   assert_contains lean
     "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
+    "cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
   assert_contains lean
     "outputData2";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script outputData1 && cabolOutputInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
+    "cabolHasScriptAddress cabolScriptHash_pool_script outputData1 && cabolOutputInlineDatumEquals (Data.Constr 0 [cabolData_next_reserve_a_of_pool_redeemer ctx";
   assert_contains lean
-    "(true = hasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumEquals";
+    "(true = cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumEquals";
   assert_not_contains lean
     "cabolIntegerEquals (cabolOutputsAtScriptHashDatumEqualsCount";
   assert_not_contains spec
@@ -20052,15 +20088,15 @@ let test_generated_bounded_outputs_at_script_hash_lovelace_asset_total _ =
   assert_contains lean
     "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoInputs";
   assert_contains lean
-    "if hasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved then lovelaceOf inputData2.txInInfoResolved.txOutValue else 0";
+    "if cabolHasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved then lovelaceOf inputData2.txInInfoResolved.txOutValue else 0";
   assert_contains lean
-    "if hasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved then lovelaceOf inputData1.txInInfoResolved.txOutValue else 0";
+    "if cabolHasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved then lovelaceOf inputData1.txInInfoResolved.txOutValue else 0";
   assert_contains lean
     "cabolIntegerEquals ((match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "if hasScriptAddress cabolScriptHash_pool_script outputData2 then lovelaceOf outputData2.txOutValue else 0";
+    "if cabolHasScriptAddress cabolScriptHash_pool_script outputData2 then lovelaceOf outputData2.txOutValue else 0";
   assert_contains lean
-    "if hasScriptAddress cabolScriptHash_pool_script outputData1 then lovelaceOf outputData1.txOutValue else 0";
+    "if cabolHasScriptAddress cabolScriptHash_pool_script outputData1 then lovelaceOf outputData1.txOutValue else 0";
   assert_contains lean
     ") (cabolInteger_expected_lovelace_of_pool_redeemer ctx)";
   assert_not_contains lean
@@ -20099,9 +20135,9 @@ let test_generated_bounded_script_hash_native_asset_total _ =
   assert_contains lean
     "(match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
+    "cabolHasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
   assert_contains lean
-    "hasScriptAddress cabolScriptHash_pool_script outputData1";
+    "cabolHasScriptAddress cabolScriptHash_pool_script outputData1";
   assert_contains lean
     "(Data.B policyKey2, Data.Map tokenMap2)";
   assert_contains lean

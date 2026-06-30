@@ -3167,15 +3167,20 @@ dependencies.
   shipped. The next work remains theorem-context reduction / case-split
   support rather than more CEK-prep patching.
   A 2026-06-30 proper-fix follow-up removed the remaining theorem-side
-  optimizer runaway by adding a narrow final known-case sweep, normalizing
+  optimizer runaway by making the known-case/projection simplifier
+  binder-safe, adding a narrow final known-case sweep, normalizing
   selector/projection spines under case discriminators, reducing generated
-  matcher helpers, and declaring opaque external constructors in SMT. The
-  theorem generator also now emits structural context/list splits for
-  spending theorems with singleton input/output bounds. A warm CTF-06
-  `CabolBlaster.Theorems` rebuild replays `Prepared` and reaches a
-  concrete Blaster `Falsified` counterexample in ~10s. Next work: tighten
-  or restate the in-source CTF-06 theorem/predicates so the intended
-  token-bloat witness is captured precisely.
+  matcher helpers, and fixing ByteString relational SMT routing. The
+  CABOL theorem generator now also aligns generated source predicates
+  with imported UPLC equality (`equalsData` for Data/script credentials),
+  preserves `cabolCurrentRedeemerPresent`, and emits structural
+  context/list/datum splits for singleton spending theorems. A fresh
+  CTF-06 `CabolBlaster.Theorems` run replays `Prepared`, proves 45 split
+  branches, and fails after 534.012s with one unsolved symbolic
+  serialization branch involving input staking/reference-script and
+  output staking/reference-script cases. Next work: teach Blaster to
+  reduce or split these ledger `toData` serialization branches without
+  exploding, so CTF-06 can close without weakening the in-source theorem.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and
