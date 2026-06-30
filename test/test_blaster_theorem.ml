@@ -15248,7 +15248,7 @@ let test_generator_clears_unconditional_accept_predicate_facts _ =
 
 let test_generated_ctf06_theorem_has_singleton_context_splits _ =
   let source_path =
-    "test/contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol"
+    "contracts/ctf_06_tipjar_v2_token_bloat_defect.cabol"
   in
   let program = parse (read_file source_path) in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
