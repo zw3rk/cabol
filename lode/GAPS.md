@@ -1,46 +1,20 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-30 (CTF-06 Blaster issue #138 proper fix:
-> the local theorem runner patch now activates Blaster's equality map for
-> Nat/Int hypotheses, rewrites relational operands from that map, reduces
-> Plutus integer builtins to Lean `Int` operations, and re-enters optimizer
-> processing after success-state simplification. The previous symbolic
-> `Value` map/list arithmetic branch is closed for CTF-06: a fresh
-> disposable workspace rebuilt the patched dependencies and built
-> `CabolBlaster.Prepared` plus `CabolBlaster.Obligations`; the all-in-one
-> 300s strict run hit the Lake timeout because cold dependencies shared the
-> theorem budget, then the full focused Nix-backed CTF-06 gate passed with
-> `BLASTER_LAKE_PREP_CEK=1` and the normal 1200s Lake timeout:
-> `Prepared`, `Obligations`, `Theorems`, and `Diagnostics` all built, with
-> `CabolBlaster.Theorems` reporting `✅ Valid` in 285s.)
+> Last updated: 2026-07-01. No open CRITICAL/HIGH/MEDIUM compiler
+> correctness gaps are known. CTF-06 and CTF-07 now have focused
+> Nix-backed Blaster proof gates reporting `Valid` under the local
+> `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. CTF-09 is
+> still not strict `Valid`, but the fresh run builds `Prepared` and
+> `Obligations`; after the minting script-info split it now fails in
+> `CabolBlaster.Theorems` with an unsolved minting proof goal rather than
+> a preparation timeout or unsupported SMT `Voter.CommitteeVoter`
+> translation. That remains theorem-side Blaster work, not a CABOL UPLC
+> correctness gap.
 >
-> Previous 2026-06-29 CTF-06 Blaster issue #138 proper-fix follow-up:
-> the local Blaster patch now fixes the root Lean matcher
-> issue: direct and generic known-constructor match reductions select
-> alternatives through `betaReduceRhs`, so nullary alternatives force
-> Lean's hidden `Unit` thunk instead of returning a `Unit -> ...`
-> function. The proof fast path also recursively lowers
-> `isSuccessful`/`isHaltState` over known CEK/Data/List case wrappers,
-> handles Plutus bool `ifThenElse`, and keeps Prop-valued matcher apps
-> compact instead of optimizing every branch. Verified with
-> `scripts/test_blaster_manifest_runner.sh` and a cold generated CTF-06
-> run:
-> `BLASTER_CTF_CASES=ctf-06-tipjar-v2 BLASTER_CTF_TARGETS=CabolBlaster.Optimize BLASTER_CTF_WORKDIR=/tmp/cabol-ctf06-final BLASTER_CTF_KEEP_WORKDIR=1 BLASTER_LAKE_REUSE=0 BLASTER_LAKE_PREP_CEK=1 BLASTER_LAKE_TIMEOUT_SECONDS=300 make test-blaster-ctf-strict`
-> using Bash 5 on PATH. Result: `CabolBlaster.Optimize` built
-> successfully in the generated workspace and reported `⚠️ Undetermined`
-> in 1.7s, with no optimizer blowup or nullary matcher type mismatch.
-> Full theorem SMT proof remains open; scratch translator experiments
-> progressed past several missing constructs but ended in a Lean stack
-> overflow and were not shipped. This remains theorem-side Blaster work,
-> not a CABOL compiler correctness gap.
 > Previous
 > 2026-06-27 fixture follow-up: the fused
 > `COMPUTE ...` / `IF computed < ... REJECT` polarity bug is
-> **RESOLVED** with focused CPS and `pluc` regression coverage; the
-> remaining CTF-06 blocker is documented in `STATE.md` / `ROADMAP.md`
-> as Blaster `#prep_uplc` CEK-preparation scale, with
-> `runSteps`/WHNF match reduction hot, not a CABOL compiler correctness
-> gap.)
+> **RESOLVED** with focused CPS and `pluc` regression coverage.)
 >
 > Previous baseline: 2026-06-17 (deep code audit + remediation. All audit
 > correctness findings AUDIT-C1/C2/C3/C5 are now **RESOLVED** — see

@@ -1,139 +1,25 @@
 # CABOL Implementation State
 
-> Last updated: 2026-06-25 (Midnight bounded dynamic loops now cover
-> deterministic data-constr CALL, fixed-width STRING including
-> active-aware runtime delimiter scans and STRING WITH POINTER, fixed-byte
-> UNSTRING including top-level bounded runtime POINTER starts plus
-> active-aware bounded dynamic UNSTRING WITH POINTER, dynamic IF/EVALUATE
-> branch-condition reads, dynamic-loop termination-condition reads, and
-> SET-source plus map key/value-source reads from materialized local
-> OCCURS tables, fixed-byte INSPECT TALLYING/REPLACING assignments, and
-> materialized OCCURS INSPECT TALLYING; source-level direct handoff now
-> covers materialized dynamic OCCURS returns, branch conditions,
-> arithmetic COMPUTE/ADD reads, and dynamic-index local OCCURS writes,
-> fixed-byte indexed reads, and public
-> `LINKAGE OCCURS` vector length, membership, and indexed reads;
-> target/property/architecture docs now pin canonical hash, disclosure,
-> byte-vector/scalar, size-error spellings, and failure-phase reporting;
-> mixed byte/scalar ZK storage sugar such as `OCTET-VECTOR LENGTH N
-> USAGE IS ZK-FIELD-ELEMENT` now parses and is rejected by the Midnight
-> type diagnostics instead of falling out as an unclassified parse
-> failure, while broad COBOL usages such as `USAGE IS DISPLAY` are not
-> accepted after ZK shorthand declarations;
-> Compact toolchain success now requires generated ZKIR/key files and
-> records generated artifact file lists in the manifest; target/property
-> docs now also pin explicit `RETURNING` witness fetches and local
-> input/proof-setup classification for overwide boundary values; direct
-> ZKIR now emits an experimental raw text candidate and line-map sidecar
-> after the raw encoder for encoder-ready direct circuits, carries
-> wire-program `sourceInstructionRef` fingerprints, reuses rendered
-> direct artifacts during filesystem packaging, and summarizes
-> stage-level payload-body digest checks in the manifest; the first
-> Midnight golden pins privacy-bulletin-board IR and Compact output; LSP
-> preview now dispatches `cabol.compileToUplc` only for
-> `CARDANO-UPLC-V3` and `cabol.compileToMidnight` for in-memory
-> Midnight Compact/IR output;
-> direct-ZKIR expression plans now parse top-level binary operators with
-> precedence-aware splitting, so ordinary `EVALUATE` range conditions such
-> as `(mode >= low && mode <= high)` stay as supported boolean/comparison
-> `binary-op` trees through the experimental direct raw-artifact handoff,
-> equivalent no-whitespace Compact expressions such as `a+b`,
-> `a==b`, and `a&&b` are structured the same way without confusing
-> generic type arguments like `identity<Bytes<32>>(x)` for comparisons;
-> exact one-argument `identity<T>(x)` calls over supported direct scalar
-> and byte domains now pass through as typed no-op function-call rows
-> when `x` has exactly type `T`, while malformed identity calls still
-> block with the normal function-call arity/type diagnostics,
-> indexed reads over nested supported byte expressions now derive their
-> result type from the receiver expression, so
-> `slice<3>(source_value, 1)[input_idx]` remains a ready `Bytes<1>`
-> handoff instead of blocking as a `Field` assignment,
-> target-typed byte expressions inside `Bytes[...]` concatenations now
-> infer the single missing component width from the fixed byte target
-> when every other component width is known, including conditional
-> wrappers around `data_constr_field_bytes(...)`, and the same target
-> typing now propagates through fixed-width
-> conditional branches plus `persistentHash<Bytes<N>>(...)` and
-> multi-argument `persistentHash<[Bytes<N>, ...]>(...)` positions and
-> fixed-width byte equality/inequality operands, including those nested
-> inside boolean, unary-not, or conditional guard expressions, as well
-> as vector `.includes(...)` needles and declared map lookup keys,
-> while uncontextualized `data_constr_field_bytes(...)` expressions now
-> block direct emission with
-> `unsupported-data-constr-byte-width-context` instead of silently
-> inheriting an assumed `Bytes<32>` width,
-> and direct unsigned literal readiness now blocks negative `Uint<64>`
-> rows with `unsupported-uint-literal-value` instead of treating them as
-> raw-emitter-ready;
-> read-only `LEDGER-STORAGE` references, simple disclosed ledger
-> assignments, and disclosed ledger `MAP-OF` inserts now remain
-> direct-handoff eligible as public proof-boundary inputs/outputs,
-> carrying explicit `ledgerReadWires` and
-> `ledgerWriteWires` through wire-program, encoder-input, raw-preview,
-> raw-encoder, raw-text, and final direct raw-artifact rows plus
-> `ledgerReadBoundaries` and `ledgerWriteBoundaries` in the final
-> artifact; privacy-validated witness-storage reads and callback returns
-> now preserve
-> explicit `witnessCallbackArgumentWireIds`,
-> `witnessCallbackReturnWireIds`,
-> `witnessCallbackReturnWires`, and `witnessStorageWires` through that
-> same direct handoff chain and copy boundary `witnessCallbacks` into
-> final raw-artifact rows; host-call
-> operation rows are now structurally supported by the experimental
-> direct emitter, and callbacks that return into `WITNESS-STORAGE`
-> may proceed as witness-return proof inputs through the experimental
-> direct raw-artifact handoff, while unsupported host-callback shapes and
-> witness-tainted callback arguments remain explicit privacy/boundary
-> eligibility gates; comparison
-> and manifest summaries now count raw-artifact public input,
-> ledger-read, ledger-write, witness-callback, witness wire, witness
-> storage wire, local proof input/output template, and return-boundary
-> metadata per circuit and in aggregate;
-> non-disclosed
-> ledger map writes, non-ledger/invalid
-> disclosure moves, callbacks with witness-tainted arguments, and
-> callbacks without a typed witness-storage return sink still block the
-> current direct handoff;
-> pure source-level statically bounded `PERFORM VARYING` and
-> `PERFORM UNTIL` loops now reach that same handoff after unrolling into
-> assignment, `binary-op`, and return rows;
-> source-level pure `SEARCH ... VARYING name` now records explicit
-> undeclared varying names as typed synthetic `occurs-index` working
-> values in the Midnight IR and direct plan, so explicit search indexes
-> reach the experimental direct raw-artifact handoff instead of blocking
-> as unknown assignment targets;
-> they also infer exact `Bytes<N>` widths for quoted Compact byte literals
-> such as `"domain"`, use that width when checking
-> `persistentHash<[Bytes<N>, ...]>` arguments, and preserve the literal
-> value/type through draft, wire, encoder, raw-preview, raw-encoder,
-> raw-text candidate, and direct raw-artifact artifacts;
-> Tiers 1–4 shipped + the full
-> post-Tier-4 plan + five quick wins + post-QW bug fixes &
-> compiler extensions. All six V3 script purposes wired
-> end-to-end; nested-Constr Data destructuring (incl. raw-Data
-> field projection) shipped; the COMPUTE direct-assignment unwrap
-> bug fixed at root — workarounds removed from crowdsale_pool,
-> multisig_rotation, and bonding_curve_sale. CIP-0171 source
-> manifest generation is available via `cabol cip171`; the 2026-06-05
-> syntax UX round added helper `FUNCTION` aliases, `USAGE DATA`,
-> continuing-output assertions, threshold signatures, assertion
-> reasons, numeric separators, `USAGE BPS`, optional dummy context
-> records, ignored matching binders, and Blaster theorem
-> annotation / project-generation support, including certifying
-> current-certificate, proposing current-proposal/action, rewarding
-> current-stake-cred, and voting current-voter data-field predicates
-> plus whole-current-object linkage equalities.)
+> Last updated: 2026-07-01. CABOL is a mature Cardano UPLC compiler with
+> parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
+> and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
+> are wired end-to-end. The active high-leverage proof status is now:
+> CTF-01, CTF-02, CTF-03, CTF-04, CTF-05, CTF-06, CTF-07, CTF-08, and
+> CTF-10 have strict focused/Nix Blaster evidence for `Valid`; CTF-09
+> now reaches `Prepared` and `Obligations` with `BLASTER_LAKE_PREP_CEK=1`
+> but remains open in `CabolBlaster.Theorems` with an unsolved minting
+> proof goal.
 
-**Snapshot:** 52 example contracts in `examples/complex/` +
-2 at top-level + 345 unit/regression test contracts in
-`test/contracts/` ; latest local `pluc` 0.2.0 integration probe
-on 2026-06-14 reports **621 passed / 62 failed / 0 skipped**
-(683 total), with failures concentrated in existing complex
-valid-path scenarios reporting "Type mismatch: Expected bytestring
-constant" ; **all dune tests pass** ; **44 contracts in
-`examples/complex/` production-tested end-to-end in CI** ;
-**5 / 5 property tests pass** (determinism / O1-O3 idempotence
-/ corpus totality).
+**Snapshot:** 85 example contracts total, including 52 under
+`examples/complex/`; 355 unit/regression `.cabol` contracts under
+`test/contracts/`; latest local `pluc` 0.2.0 integration probe on
+2026-06-14 reports **621 passed / 62 failed / 0 skipped** (683 total),
+with failures concentrated in existing complex valid-path scenarios
+reporting "Type mismatch: Expected bytestring constant"; **44 contracts
+in `examples/complex/` production-tested end-to-end in CI**; **5 / 5
+property tests pass** (determinism / O1-O3 idempotence / corpus
+totality). A 2026-07-01 full `dune build @runtest` rerun passes after
+the Blaster proof-generator and docs refresh.
 
 All six V3 script purposes are now wired end-to-end:
 SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.
@@ -388,8 +274,9 @@ as expected for insufficient final fuel; 501 fuel with chunk 50 built
 in 171s after 15,598,844 optimizer stack steps and also printed
 constant `State.Error`; full 10,000 fuel with chunk 50 was still
 CPU-bound in Lean when killed after 627.719s, and chunk 500 was still
-CPU-bound when killed after 768.586s. Full 10,000-fuel CTF-06 strict
-`Valid` is still open.
+CPU-bound when killed after 768.586s. At that point, before the later
+2026-06-30 proof-fastpath fix, full 10,000-fuel CTF-06 strict `Valid`
+was still open.
 A 2026-06-29 follow-up opened upstream Lean-blaster issue #138 and
 tested cache-preserving checkpoint preparation. Reusing the optimizer
 environment across 501-fuel / chunk-50 checkpoints grew the preserved
@@ -579,7 +466,7 @@ guard still runs before the value reject, preserving source reject
 ordering while avoiding the standalone input value scan.
 It records
 `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-recursiveListWalker=False` with 41,205 UPLC bytes, 520 UPLC lines, and
+recursiveListWalker=False` with 40,921 UPLC bytes, 517 UPLC lines, and
 66 manifest-counted builtins after the V3 preamble decodes cached
 bounded `txInfo.outputs` once for output scans while deliberately
 leaving two-slot `txInfo.inputs` scans local, after the UPLC optimizer
@@ -587,16 +474,14 @@ stopped duplicating multi-use partial decoder bindings, and after
 bounded script-hash input/output scans started comparing ledger-origin
 credentials directly against constructed `ScriptCredential` data. The
 focused Nix CTF obligations gate
-builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. A focused
-Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
-`BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
-50,056-byte / 632-line / 106-builtin nonrecursive profile. A 2026-06-25
-rerun against the previous 41,229-byte / 520-line / 74-builtin profile
-still timed out in `CabolBlaster.Prepared` after 300 seconds. A rerun
-against the current 41,205-byte / 520-line / 66-builtin profile also
-timed out in `CabolBlaster.Prepared` after 300 seconds; strict `Valid`
-is not yet established and the open blocker remains Blaster preparation
-scale.
+builds `CabolBlaster.Spec` and `CabolBlaster.Obligations`. Older
+focused `CabolBlaster.Prepared` runs against larger 2026-06-25 profiles
+timed out under 300-second caps. A fresh 2026-07-01 focused Nix-backed
+run with `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and
+`BLASTER_LAKE_TIMEOUT_SECONDS=1200` built `Prepared`, `Obligations`,
+`Theorems`, and `Diagnostics`; `CabolBlaster.Theorems` reported
+`Valid`. `make test-blaster-ctf-07-nix` is the focused wrapper for this
+proof profile.
 
 2026-06-20 — CTF-09 multisig-treasury-v3 validation-token
 double-satisfaction now generates a nonrecursive Blaster project profile
@@ -631,17 +516,18 @@ follow-up specializes the fused count+value helper into unseen/seen scan
 states so literal state branches are not emitted. The
 focused Nix CTF obligations gate
 builds `CabolBlaster.Spec` and `CabolBlaster.Obligations` against the
-current 38,501-byte profile. A focused
-Nix-backed `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
-`BLASTER_LAKE_TIMEOUT_SECONDS=300` first timed out against the previous
-47,039-byte / 587-line / 89-builtin nonrecursive profile. After the
-Nix-built Blaster dependency closure was realized locally, a 2026-06-25
-rerun of `CabolBlaster.Prepared` against the earlier 46,700-byte /
-581-line / 87-builtin profile also timed out after 300 seconds. A
-2026-06-25 rerun against the previous 39,331-byte / 491-line /
-61-builtin profile still timed out in `CabolBlaster.Prepared` after 300
-seconds. Strict `Valid` is not yet established for the current smaller
-CTF-09 profile and the open blocker remains Blaster preparation scale.
+current 38,501-byte profile. Older focused `CabolBlaster.Prepared` runs
+against larger 2026-06-25 profiles timed out under 300-second caps. A
+fresh 2026-07-01 focused Nix-backed run with `BLASTER_LAKE_REUSE=0`,
+`BLASTER_LAKE_PREP_CEK=1`, and `BLASTER_LAKE_TIMEOUT_SECONDS=1200`
+built `Prepared` and `Obligations`. After clearing non-spending
+`cabolCurrentRedeemerPresent` facts and splitting minting script-info
+before SMT, the earlier `Voter.CommitteeVoter` translator failure is no
+longer the blocker; `CabolBlaster.Theorems` now type-checks the
+generated theorem and fails with an unsolved `MintingScript` proof goal.
+Strict `Valid` is not yet established for CTF-09; the open item is now a
+theorem-strength / structural-splitting blocker, not proof-preparation
+scale.
 
 2026-06-20 — CTF-10 king-of-cardano extra-continuation defect now
 reaches strict Blaster `Valid` under the Nix-backed CTF driver. The

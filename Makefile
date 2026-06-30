@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-06-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -256,11 +256,19 @@ test-blaster-ctf-nix: ## Prove CTF defect theorems reusing nix-built Lean deps a
 	 echo "nix Lean deps  : $$DEPS" ; echo "nix proof tools: $$TOOLS" ; \
 	 PATH="$$TOOLS/bin:$$PATH" BLASTER_NIX_DEPS="$$DEPS" LAKE="$$TOOLS/bin/lake" ./scripts/test_blaster_ctf_strict.sh
 
+test-blaster-ctf-prep-cek-nix: ## Prove CTF cases with local Blaster CEK/proof fast paths
+	@BLASTER_LAKE_REUSE=0 \
+	 BLASTER_LAKE_PREP_CEK=1 \
+	 BLASTER_LAKE_TIMEOUT_SECONDS=$${BLASTER_LAKE_TIMEOUT_SECONDS:-1200} \
+	 $(MAKE) test-blaster-ctf-nix
+
 test-blaster-ctf-06-nix: ## Prove CTF-06 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-06-tipjar-v2 \
-	 BLASTER_LAKE_REUSE=0 \
-	 BLASTER_LAKE_PREP_CEK=1 \
-	 $(MAKE) test-blaster-ctf-nix
+	 $(MAKE) test-blaster-ctf-prep-cek-nix
+
+test-blaster-ctf-07-nix: ## Prove CTF-07 with local Blaster CEK/proof fast paths
+	@BLASTER_CTF_CASES=ctf-07-multisig-treasury-v2 \
+	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
 test-blaster-ctf-obligations: ## Build CTF Blaster Spec/Obligations; set BLASTER_CTF_CASES/WORKDIR for focused runs
 	@dune build src/cabol.exe

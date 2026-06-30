@@ -2622,10 +2622,12 @@ dependencies.
   and source theorem name / location / conclusion from
   `manifest.json`; this keeps preparation timeouts and theorem-goal
   failures triageable from the failing CI log.
-  `make test-blaster-ctf-06-nix` is the focused CTF-06 proof gate; it
-  wraps `test-blaster-ctf-nix` with `BLASTER_CTF_CASES=ctf-06-tipjar-v2`,
-  `BLASTER_LAKE_REUSE=0`, and `BLASTER_LAKE_PREP_CEK=1` so the local
-  Blaster CEK/proof fast paths are applied in the generated workspace.
+  `make test-blaster-ctf-prep-cek-nix` is the named local Blaster
+  CEK/proof fast-path profile; it keeps the default CTF runner unchanged
+  while setting `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a
+  default 1200-second Lake timeout. `make test-blaster-ctf-06-nix` and
+  `make test-blaster-ctf-07-nix` are focused wrappers over that profile
+  for `ctf-06-tipjar-v2` and `ctf-07-multisig-treasury-v2`.
   `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
@@ -3241,23 +3243,19 @@ dependencies.
   standalone input value scan. Regenerating
   `ctf-07-multisig-treasury-v2` at `-O 3`
   records `proofPreparation: phase=nonrecursive, recursiveUplc=False,
-  recursiveListWalker=False` with 41,205 UPLC text bytes, 520 manifest
+  recursiveListWalker=False` with 40,921 UPLC text bytes, 517 manifest
   lines, and 66 manifest-counted builtins after the UPLC optimizer
   stopped duplicating multi-use partial decoder bindings. The focused
   Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  gate builds both targets for CTF-07. A focused Nix-backed
-  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
-  `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the earlier
-  50,056-byte / 632-line / 106-builtin nonrecursive profile. A
-  2026-06-25 rerun against the previous 41,229-byte / 520-line /
-  74-builtin profile still timed out in `CabolBlaster.Prepared` after
-  300 seconds. A rerun against the current 41,205-byte / 520-line /
-  66-builtin profile also timed out in `CabolBlaster.Prepared` after
-  300 seconds. Strict `Valid` is not yet established for the current
-  smaller profile. Treat the open item as proof-preparation scale for
-  this validator shape, not a missing source predicate or recursive
-  runtime lowering.
+  gate builds both targets for CTF-07. Earlier 2026-06-25 prepared-only
+  runs against larger profiles timed out under 300-second caps. A fresh
+  2026-07-01 focused Nix-backed run with `BLASTER_LAKE_REUSE=0`,
+  `BLASTER_LAKE_PREP_CEK=1`, and `BLASTER_LAKE_TIMEOUT_SECONDS=1200`
+  built `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
+  `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
+  target reported `Valid`. `make test-blaster-ctf-07-nix` is now the
+  focused wrapper for this proof gate.
   A later 2026-06-19 pass added bounded `FIELD-INDEX INPUTS OCCURS
   2 TIMES` and `FIELD-INDEX OUTPUTS OCCURS 2 TIMES` context metadata
   to `ctf_08_lending_missing_borrower_payment_defect.cabol`. Its
@@ -3419,20 +3417,20 @@ dependencies.
   duplicating scan states. The
   focused Nix-backed
   `BLASTER_CTF_TARGETS=CabolBlaster.Spec,CabolBlaster.Obligations`
-  gate builds both targets for the current CTF-09 profile. A focused Nix-backed
-  `BLASTER_CTF_TARGETS=CabolBlaster.Prepared` rerun with
-  `BLASTER_LAKE_TIMEOUT_SECONDS=300` timed out against the previous
-  47,039-byte / 587-line / 89-builtin nonrecursive profile. After the
-  Nix-built Blaster dependency closure was realized locally, a
-  2026-06-25 rerun of `CabolBlaster.Prepared` against the earlier
-  46,700-byte / 581-line / 87-builtin profile also timed out after
-  300 seconds. A 2026-06-25 rerun against the previous 39,331-byte /
-  491-line / 61-builtin profile still timed out in
-  `CabolBlaster.Prepared` after 300 seconds. Strict `Valid` is not yet
-  established for the current smaller CTF-09 profile. Treat
-  the open item as proof-preparation scale for this validator shape,
-  not a missing mint/output source predicate, cold dependency-cache
-  issue, or recursive runtime lowering.
+  gate builds both targets for the current CTF-09 profile. Earlier
+  2026-06-25 prepared-only runs against larger profiles timed out under
+  300-second caps. A fresh 2026-07-01 focused Nix-backed run with
+  `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and
+  `BLASTER_LAKE_TIMEOUT_SECONDS=1200` now builds `CabolBlaster.Prepared`
+  and `CabolBlaster.Obligations`. The generator also clears
+  non-spending `cabolCurrentRedeemerPresent` facts and splits minting
+  `ScriptInfo` before the final tactic, avoiding the previous unsupported
+  SMT `Voter.CommitteeVoter` translation. Strict `Valid` is still not
+  established: `CabolBlaster.Theorems` now fails with an unsolved
+  `MintingScript` proof goal. Treat the open item as theorem-strength /
+  structural-splitting work for this validator shape, not a missing
+  mint/output source predicate, cold dependency-cache issue, preparation
+  timeout, or recursive runtime lowering.
   A 2026-06-20 CTF-10 king-of-cardano pass closed the
   extra-continuation proof path by declaring the bounded witness shape
   directly in the context: two outputs plus one output native-asset
