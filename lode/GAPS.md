@@ -1,18 +1,20 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-06-30 (CTF-06 Blaster issue #138 follow-up:
-> the local SMT compatibility patch now also covers explicit operands
-> for opaque relational operators, opaque Cardano external context
-> sorts/projections, fvar/sort predicate qualifiers, and SMT annotated
-> term spacing. This gets CTF-06 past the previously observed
-> `validRedeemerMap`, `Option.some PubKeyHash`, and `(!true ... :pattern)`
-> translator failures. A fresh CTF-06 theorem run still times out in
-> Lean-side match translation with Z3 idle, sampled under
-> `Blaster.Smt.Translate.translateMatch?` /
-> `matchExprRewriter_commonMatchRewriter`; a scratch source-list split
-> did not close the proof under a 300s cap and was not shipped. The
-> remaining work is proof-context reduction / case-split support for
-> match-heavy hypotheses or smaller generated theorem obligations.)
+> Last updated: 2026-06-30 (CTF-06 Blaster issue #138 proper-fix
+> follow-up: the local SMT compatibility patch now recovers recursive
+> helper bodies without re-entering `optimizeExpr` from theorem
+> translation after `Optimize.main` has already run. A strict generated
+> CTF-06 run with full-fuel CEK preparation built `CabolBlaster.Prepared`,
+> finished `Optimize.main` at 9,201 steps, and no longer showed the
+> post-finish optimizer runaway. `CabolBlaster.Theorems` now fails as a
+> normal Blaster `Undetermined` / unsolved-goal result instead of getting
+> stuck. Diagnostics found only two recovered recursive helper bodies:
+> `txInfoInputsToListData.go` and `txInfoOutputsToListData.go`, both
+> small ledger list-to-Data encoders. A scratch selective unfolding of
+> their `IsData.toData` / `mkDataConstr` calls compiled but did not close
+> CTF-06. The remaining work is proof-strength support around ledger
+> list-to-Data encoders and the prepared UPLC/source-predicate bridge,
+> not the old optimizer blowup.)
 >
 > Previous 2026-06-29 CTF-06 Blaster issue #138 proper-fix follow-up:
 > the local Blaster patch now fixes the root Lean matcher

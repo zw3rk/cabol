@@ -16,10 +16,10 @@ let lean_test_bytes_from_hex hex =
     List.init (len / 2) (fun i ->
       let hi = hex_char_value hex.[i * 2] in
       let lo = hex_char_value hex.[(i * 2) + 1] in
-      Printf.sprintf "Char.ofUInt8 %d" ((hi lsl 4) lor lo))
-    |> String.concat ", "
+      Printf.sprintf "\\x%02X" ((hi lsl 4) lor lo))
+    |> String.concat ""
   in
-  Printf.sprintf "{ data := String.mk [%s] }" bytes
+  Printf.sprintf "{ data := \"%s\" }" bytes
 
 let base_contract verification =
   Printf.sprintf {|
@@ -4401,6 +4401,7 @@ VERIFICATION DIVISION.
 BLASTER SECTION.
 THEOREM BOUNDED-SCRIPT-COUNTS-IMPLY-ACCEPTS.
    FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
    IF INPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 1
       AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT COUNT 2
       THEN SCRIPT ACCEPTS.
@@ -15232,8 +15233,8 @@ let test_generator_clears_unconditional_accept_predicate_facts _ =
     "clear hHypotheses hValidContext hSourceHypotheses";
   assert_not_contains lean "cases hScriptInfo : ctx.scriptContextScriptInfo";
   assert_not_contains lean "all_goals try contradiction";
-  assert_contains lean
-    "clear hValidContext1";
+  assert_not_contains lean
+    "clear hValidContext1 ";
   assert_contains lean
     "hValidContext21";
   assert_contains lean
@@ -17596,7 +17597,10 @@ let test_generated_spec_lowers_selected_utxo_and_placeholders _ =
       ~artifact_hex:"artifacts/blaster_mint_theorem_test.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolUtxoRef_mint_auth_utxo : TxOutRef := { txOutRefId := { data := String.mk [Char.ofUInt8 161, Char.ofUInt8 178";
+    ("def cabolUtxoRef_mint_auth_utxo : TxOutRef := { txOutRefId := "
+     ^ lean_test_bytes_from_hex
+         "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
+    );
   assert_contains spec
     "txOutRefIdx := 0 }";
   assert_contains spec
@@ -17751,6 +17755,10 @@ let test_generated_bounded_script_hash_counts _ =
   assert_contains lean
     "hasScriptAddress cabolScriptHash_pool_script inputData1.txInInfoResolved";
   assert_contains lean
+    "(match ctx.scriptContextTxInfo.txInfoInputs with | [] => True | _ :: inputBoundRest2 =>";
+  assert_contains lean
+    "(match inputBoundRest1 with | [] => True | _ :: _ => False)";
+  assert_contains lean
     "match ctx.scriptContextTxInfo.txInfoOutputs";
   assert_contains lean
     "hasScriptAddress cabolScriptHash_pool_script outputData3";
@@ -17758,6 +17766,10 @@ let test_generated_bounded_script_hash_counts _ =
     "(true = hasScriptAddress cabolScriptHash_pool_script outputData3)";
   assert_contains lean
     "hasScriptAddress cabolScriptHash_pool_script outputData1";
+  assert_contains lean
+    "(match ctx.scriptContextTxInfo.txInfoOutputs with | [] => True | _ :: outputBoundRest3 =>";
+  assert_contains lean
+    "(match outputBoundRest1 with | [] => True | _ :: _ => False)";
   assert_not_contains lean
     "CardanoLedgerApi.V3.Contexts.txInfoInputsToListData ctx.scriptContextTxInfo.txInfoInputs";
   assert_not_contains lean
@@ -17980,9 +17992,10 @@ let test_generated_reference_input_utxo_selected_binding _ =
   assert_contains rendered
     "REFERENCE-INPUTS CONTAIN ORACLE-UTXO COUNT 1";
   assert_contains spec
-    "def cabolUtxoRef_oracle_utxo : TxOutRef := { txOutRefId := { data := String.mk [Char.ofUInt8 170, Char.ofUInt8 170";
-  assert_contains spec
-    "Char.ofUInt8 136, Char.ofUInt8 153, Char.ofUInt8 153] }, txOutRefIdx := 2 }";
+    ("def cabolUtxoRef_oracle_utxo : TxOutRef := { txOutRefId := "
+     ^ lean_test_bytes_from_hex
+         "aaaabbbbccccddddeeeeffff0000111122223333444455556666777788889999"
+     ^ ", txOutRefIdx := 2 }");
   assert_contains spec
     "def cabolReferenceInputUtxoCount (ref : TxOutRef) (ctx : ScriptContext) : Integer :=";
   assert_contains spec
@@ -18612,9 +18625,10 @@ let test_generated_current_spending_utxo_selected_binding _ =
       ~artifact_hex:"artifacts/blaster_spending_utxo_selected.single-cbor.hex"
   in
   assert_contains spec
-    "def cabolUtxoRef_expected_utxo : TxOutRef := { txOutRefId := { data := String.mk [Char.ofUInt8 17, Char.ofUInt8 17";
-  assert_contains spec
-    "Char.ofUInt8 255, Char.ofUInt8 0, Char.ofUInt8 0] }, txOutRefIdx := 1 }";
+    ("def cabolUtxoRef_expected_utxo : TxOutRef := { txOutRefId := "
+     ^ lean_test_bytes_from_hex
+         "111122223333444455556666777788889999aaaabbbbccccddddeeeeffff0000"
+     ^ ", txOutRefIdx := 1 }");
   assert_contains lean
     "cabolCurrentSpendingUtxoIs cabolUtxoRef_expected_utxo ctx";
   assert_not_contains spec "opaque cabolUtxoRef_expected_utxo"

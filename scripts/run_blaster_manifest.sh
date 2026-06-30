@@ -1334,7 +1334,9 @@ basic = replace_once(
     """         else if let some mInfo ← isMatcher? f then
 """,
     """         else if let some r ← cabolOptimizeSuccessState? f args then
-           optimizeExprAux (.InitOptimizeExpr r :: xs)
+           match (← stackContinuity xs r) with
+           | Sum.inr e' => return e'
+           | Sum.inl stack' => optimizeExprAux stack'
          else if let some r := cabolReduceKnownCaseApp? f args then
            optimizeExprAux (.InitOptimizeExpr r :: xs)
          else if let some mInfo ← isMatcher? f then
@@ -1426,10 +1428,12 @@ PY
 patch_smt_compat() {
   local workspace=$1
   local app="$workspace/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean"
+  local match_translate="$workspace/.lake/packages/Blaster/Blaster/Smt/Translate/Match.lean"
   local quant="$workspace/.lake/packages/Blaster/Blaster/Smt/Translate/Quantifier.lean"
   local syntax="$workspace/.lake/packages/Blaster/Blaster/Smt/Syntax.lean"
   local emit="$workspace/.lake/packages/Blaster/Blaster/Smt/EmitCommand.lean"
   local env="$workspace/.lake/packages/Blaster/Blaster/Optimize/Env.lean"
+  local opaque="$workspace/.lake/packages/Blaster/Blaster/Optimize/Opaque.lean"
 
   if ! truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" && ! truthy "${BLASTER_LAKE_PREP_CEK:-0}"; then
     return 0
@@ -1438,7 +1442,7 @@ patch_smt_compat() {
     return 0
   fi
 
-  for path in "$app" "$quant" "$syntax" "$emit" "$env"; do
+  for path in "$app" "$match_translate" "$quant" "$syntax" "$emit" "$env" "$opaque"; do
     if [ ! -f "$path" ]; then
       echo -e "${RED}cannot enable BLASTER_LAKE_SMT_COMPAT; Blaster source not found:${NC} $path" >&2
       return 1
@@ -1452,14 +1456,29 @@ patch_smt_compat() {
      grep -qF "isOpaqueExternalTypeExpr receiverType" "$app" && \
      grep -qF '| ``Decidable.decide =>' "$app" && \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" && \
+     grep -qF "cabolByteStringMkName" "$app" && \
+     grep -qF "cabolFinMkName" "$app" && \
+     grep -qF "let optimized := generalized" "$app" && \
+     grep -qF "n == cabolByteStringTypeName && idx == 0" "$app" && \
+     grep -qF "n == cabolFinTypeName && idx == 0" "$app" && \
+     grep -qF "cabolGetMatchInfo?" "$match_translate" && \
+     grep -qF "getMatcherRecInfo?" "$match_translate" && \
+     grep -qF "let some mInfo ← cabolGetMatchInfo? f" "$match_translate" && \
+     grep -qF "mkLet se args[0]! rhs k" "$match_translate" && \
+     grep -qF "mkCond se args[0]! andTerms termTranslator" "$match_translate" && \
      grep -qF "opaqueExternalTypeNames" "$quant" && \
+     grep -qF "cabolByteStringTypeName" "$quant" && \
+     grep -qF "translateByteStringType e" "$quant" && \
+     grep -qF "cabolFinTypeName" "$quant" && \
+     grep -qF "translateFinType t" "$quant" && \
      grep -qF "let t ← removeTypeAbbrev (headBeta' t)" "$quant" && \
      grep -qF "let t := headBeta' t" "$quant" && \
      grep -qF "| Expr.fvar _ => return trueSmt" "$quant" && \
      grep -qF "| Expr.sort .. =>" "$quant" && \
      grep -qF 's!"(! {t.toString} {sannot})\n"' "$syntax" && \
      grep -qF 'h.putStr "(! "' "$emit" && \
-     grep -qF "| Expr.bvar _ => return false" "$env"; then
+     grep -qF "| Expr.bvar _ => return false" "$env" && \
+     grep -qF "cabolOpaqueByteStringTypeName" "$opaque"; then
     echo -e "${YELLOW}BLASTER_LAKE_SMT_COMPAT already present:${NC} $app" >&2
     return 0
   fi
@@ -1470,22 +1489,32 @@ patch_smt_compat() {
      grep -qF "isOpaqueExternalTypeExpr receiverType" "$app" || \
      grep -qF '| ``Decidable.decide =>' "$app" || \
      grep -qF '| ``ite => getOpaqueSmtEquivFun f iteSymbol' "$app" || \
+     grep -qF "cabolByteStringMkName" "$app" || \
+     grep -qF "cabolFinMkName" "$app" || \
+     grep -qF "let optimized := generalized" "$app" || \
+     grep -qF "cabolGetMatchInfo?" "$match_translate" || \
+     grep -qF "let some mInfo ← cabolGetMatchInfo? f" "$match_translate" || \
+     grep -qF "mkLet se args[0]! rhs k" "$match_translate" || \
+     grep -qF "mkCond se args[0]! andTerms termTranslator" "$match_translate" || \
      grep -qF "opaqueExternalTypeNames" "$quant" || \
+     grep -qF "cabolByteStringTypeName" "$quant" || \
+     grep -qF "cabolFinTypeName" "$quant" || \
      grep -qF "let t ← removeTypeAbbrev (headBeta' t)" "$quant" || \
      grep -qF "| Expr.fvar _ => return trueSmt" "$quant" || \
      grep -qF 's!"(! {t.toString} {sannot})\n"' "$syntax" || \
      grep -qF 'h.putStr "(! "' "$emit" || \
-     grep -qF "| Expr.bvar _ => return false" "$env"; then
+     grep -qF "| Expr.bvar _ => return false" "$env" || \
+     grep -qF "cabolOpaqueByteStringTypeName" "$opaque"; then
     echo -e "${RED}cannot enable BLASTER_LAKE_SMT_COMPAT; partial prior patch is already present:${NC} $app" >&2
     echo "use a fresh generated Blaster workspace or reset the generated dependency checkout" >&2
     return 1
   fi
 
-  "$PYTHON3" - "$app" "$quant" "$syntax" "$emit" "$env" <<'PY'
+  "$PYTHON3" - "$app" "$match_translate" "$quant" "$syntax" "$emit" "$env" "$opaque" <<'PY'
 from pathlib import Path
 import sys
 
-app_path, quant_path, syntax_path, emit_path, env_path = map(Path, sys.argv[1:])
+app_path, match_path, quant_path, syntax_path, emit_path, env_path, opaque_path = map(Path, sys.argv[1:])
 path = app_path
 text = app_path.read_text(encoding="utf-8")
 
@@ -1663,6 +1692,21 @@ replace_once(
 )
 
 replace_once(
+    "    translateAppliedCtor? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n"
+    "      let ConstantInfo.ctorInfo info ← getConstEnvInfo n | return none\n",
+    "    translateAppliedCtor? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n"
+    "      if n == cabolByteStringMkName && args.size == 1 then\n"
+    "        return some (← termTranslator args[0]!)\n"
+    "      let ConstantInfo.ctorInfo info ← getConstEnvInfo n | return none\n"
+    "      if n == cabolFinMkName && args.size >= info.numParams + info.numFields then\n"
+    "        if info.numFields == 0 then\n"
+    "          return none\n"
+    "        else\n"
+    "          return some (← termTranslator args[info.numParams]!)\n",
+    "ByteString constructor translator",
+)
+
+replace_once(
     "    translateFullyApplied? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n",
     "    translateUninterpretedDefApp? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do\n"
     "      if isForbiddenConst n then return none\n"
@@ -1719,7 +1763,8 @@ replace_once(
     "          | none =>\n"
     "              let generalized ← recoverRecFunBody auxApp params\n"
     "              cacheFunName instApp\n"
-    "              let optimized ← optimizeExpr generalized\n"
+    "              -- Avoid re-entering the optimizer from SMT translation; Optimize.main already ran.\n"
+    "              let optimized := generalized\n"
     "              uncacheFunName instApp\n"
     "              discard $ storeRecFunDef instApp params optimized\n"
     "              let some fbody := (← get).optEnv.recFunInstCache.get? instApp\n"
@@ -1739,6 +1784,10 @@ replace_once(
     "  (termTranslator : Expr → TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do\n"
     " let selectorSym := mkCtorSelectorSymbol (← getProjectionCtor n) idx\n"
     " let receiverType ← removeTypeAbbrev (← inferTypeEnv p)\n"
+    " if n == cabolByteStringTypeName && idx == 0 then\n"
+    "   return (← termTranslator p)\n"
+    " if n == cabolFinTypeName && idx == 0 then\n"
+    "   return (← termTranslator p)\n"
     " if isOpaqueExternalTypeExpr receiverType then\n"
     "   let domain ← translateType termTranslator receiverType\n"
     "   let range ← translateType termTranslator (← inferTypeEnv (Expr.proj n idx p))\n"
@@ -1761,12 +1810,102 @@ def replace_once_in(source: str, old: str, new: str, path: Path, label: str) -> 
         raise SystemExit(f"unable to patch {path}: expected {label} snippet not found")
     return source.replace(old, new, 1)
 
+match_text = match_path.read_text(encoding="utf-8")
+match_text = replace_once_in(
+    match_text,
+    "/-- Translate a `match` expression to an smt if-then-else term s.t.:\n",
+    "private def cabolGetMatchInfo? (f : Expr) : TranslateEnvT (Option MatchInfo) := do\n"
+    "  if let some mInfo ← isMatcher? f then\n"
+    "    return some mInfo\n"
+    "  let Expr.const n l := f | return none\n"
+    "  let some recInfo ← getMatcherRecInfo? n l | return none\n"
+    "  let cInfo ← getConstEnvInfo n\n"
+    "  let instApp ← instantiateValueLevelParams cInfo l\n"
+    "  let mInfo := ({ name := n, nameExpr := f, instApp, recInfo } : MatchInfo)\n"
+    "  updateIsMatcherCache n mInfo\n"
+    "  return some mInfo\n\n"
+    "/-- Translate a `match` expression to an smt if-then-else term s.t.:\n",
+    match_path,
+    "matcher cache recovery helper",
+)
+
+match_text = replace_once_in(
+    match_text,
+    "  let some mInfo ← isMatcher? f | return none\n",
+    "  let some mInfo ← cabolGetMatchInfo? f | return none\n",
+    match_path,
+    "match info lookup",
+)
+
+match_text = replace_once_in(
+    match_text,
+    "     if args.size == 0 then\n"
+    "       -- case: p = C (i.e., nullary constructor)\n"
+    "       k rhs\n"
+    "     else\n"
+    "       -- case: p' = C x₁ ... xₖ\n"
+    "       mkLetCtors n (args.size - 1) args se rhs k\n",
+    "     if n == cabolByteStringMkName && args.size == 1 then\n"
+    "       mkLet se args[0]! rhs k\n"
+    "     else if args.size == 0 then\n"
+    "       -- case: p = C (i.e., nullary constructor)\n"
+    "       k rhs\n"
+    "     else\n"
+    "       -- case: p' = C x₁ ... xₖ\n"
+    "       mkLetCtors n (args.size - 1) args se rhs k\n",
+    match_path,
+    "ByteString match let erasure",
+)
+
+match_text = replace_once_in(
+    match_text,
+    "     let mut mand := andTerms.push (mkCtorTestorTerm n se)\n"
+    "     for i in [:args.size] do\n"
+    "       let selectorTerm := mkSimpleSmtAppN (mkCtorSelectorSymbol n i) #[se]\n"
+    "       mand ← mkCond selectorTerm args[i]! mand termTranslator\n"
+    "     return mand\n",
+    "     if n == cabolByteStringMkName && args.size == 1 then\n"
+    "       mkCond se args[0]! andTerms termTranslator\n"
+    "     else\n"
+    "       let mut mand := andTerms.push (mkCtorTestorTerm n se)\n"
+    "       for i in [:args.size] do\n"
+    "         let selectorTerm := mkSimpleSmtAppN (mkCtorSelectorSymbol n i) #[se]\n"
+    "         mand ← mkCond selectorTerm args[i]! mand termTranslator\n"
+    "       return mand\n",
+    match_path,
+    "ByteString match condition erasure",
+)
+
 quant_text = replace_once_in(
     quant_text,
     "/-- Translate opaque sorts to their Smt counterpart.\n"
     "    An error is triggered when `e` does not correspond to a name expression.\n"
     "    TODO: update function when opacifying other Lean inductive types (e.g., BitVector, Char, etc).\n"
     "-/\n",
+    "def cabolByteStringTypeName : Name :=\n"
+    "  \"PlutusCore.ByteString.PlutusCore.ByteStringInternal.ByteString\".toName\n\n"
+    "def cabolByteStringMkName : Name :=\n"
+    "  \"PlutusCore.ByteString.PlutusCore.ByteStringInternal.ByteString.mk\".toName\n\n"
+    "def cabolFinTypeName : Name := ``Fin\n\n"
+    "def cabolFinMkName : Name := ``Fin.mk\n\n"
+    "def cabolIsFinTypeExpr (e : Expr) : Bool :=\n"
+    "  match e.getAppFn with\n"
+    "  | Expr.const n _ => n == cabolFinTypeName\n"
+    "  | _ => false\n\n"
+    "def translateByteStringType (e : Expr) : TranslateEnvT SortExpr := do\n"
+    "  discard $ translateSmtEquivType (mkConst ``String) stringSymbol stringSort\n"
+    "  match (← get).smtEnv.indTypeInstCache.get? e with\n"
+    "  | some decl => return decl.instSort\n"
+    "  | none =>\n"
+    "      let decl ← updateIndInstCache e stringSymbol stringSort (isReservedSymbol := true)\n"
+    "      return decl.instSort\n\n"
+    "def translateFinType (e : Expr) : TranslateEnvT SortExpr := do\n"
+    "  discard $ translateNatType (mkConst ``Nat)\n"
+    "  match (← get).smtEnv.indTypeInstCache.get? e with\n"
+    "  | some decl => return decl.instSort\n"
+    "  | none =>\n"
+    "      let decl ← updateIndInstCache e natSymbol natSort (isReservedSymbol := true)\n"
+    "      return decl.instSort\n\n"
     "def opaqueExternalTypeNames : NameHashSet :=\n"
     "  List.foldr (fun c s => s.insert c) Std.HashSet.emptyWithCapacity\n"
     "  [\n"
@@ -1818,6 +1957,8 @@ quant_text = replace_once_in(
     " | Expr.const n _ =>\n"
     "    match n with\n",
     " | Expr.const n _ =>\n"
+    "    if n == cabolByteStringTypeName then\n"
+    "      return some (← translateByteStringType e)\n"
     "    if isOpaqueExternalTypeName n then\n"
     "      return some (← translateOpaqueExternalType e n)\n"
     "    match n with\n",
@@ -1858,6 +1999,20 @@ quant_text = replace_once_in(
     "   let e := t.getAppFn\n",
     quant_path,
     "type translator normalization",
+)
+
+quant_text = replace_once_in(
+    quant_text,
+    "   | Expr.const .. =>\n"
+    "      if let some r ← translateOpaqueType e then return r\n"
+    "      translateNonOpaqueType e t.getAppArgs\n",
+    "   | Expr.const .. =>\n"
+    "      if cabolIsFinTypeExpr t then\n"
+    "        return (← translateFinType t)\n"
+    "      if let some r ← translateOpaqueType e then return r\n"
+    "      translateNonOpaqueType e t.getAppArgs\n",
+    quant_path,
+    "Fin type lowering dispatch",
 )
 
 quant_text = replace_once_in(
@@ -1915,6 +2070,33 @@ env_text = replace_once_in(
     "generic parameter bound variable handling",
 )
 
+opaque_text = opaque_path.read_text(encoding="utf-8")
+opaque_text = replace_once_in(
+    opaque_text,
+    "/-- list of types for which:\n",
+    "def cabolOpaqueByteStringTypeName : Name :=\n"
+    "  \"PlutusCore.ByteString.PlutusCore.ByteStringInternal.ByteString\".toName\n\n"
+    "/-- list of types for which:\n",
+    opaque_path,
+    "ByteString relational type helper",
+)
+opaque_text = replace_once_in(
+    opaque_text,
+    "  [ ``Nat,\n"
+    "    ``Int,\n"
+    "    ``Bool,\n"
+    "    ``String\n"
+    "  ]\n",
+    "  [ ``Nat,\n"
+    "    ``Int,\n"
+    "    ``Bool,\n"
+    "    ``String,\n"
+    "    cabolOpaqueByteStringTypeName\n"
+    "  ]\n",
+    opaque_path,
+    "ByteString relational compatibility",
+)
+
 syntax_text = syntax_path.read_text(encoding="utf-8")
 syntax_text = replace_once_in(
     syntax_text,
@@ -1936,10 +2118,12 @@ emit_text = replace_once_in(
 )
 
 app_path.write_text(app_text, encoding="utf-8")
+match_path.write_text(match_text, encoding="utf-8")
 quant_path.write_text(quant_text, encoding="utf-8")
 syntax_path.write_text(syntax_text, encoding="utf-8")
 emit_path.write_text(emit_text, encoding="utf-8")
 env_path.write_text(env_text, encoding="utf-8")
+opaque_path.write_text(opaque_text, encoding="utf-8")
 PY
 
   echo -e "${YELLOW}enabled Blaster SMT translation compatibility patch:${NC} $app" >&2

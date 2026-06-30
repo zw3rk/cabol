@@ -695,6 +695,7 @@ assert_contains "$proof_fastpath_opt_app" "cabolConstListCaseState"
 assert_contains "$proof_fastpath_opt_app" "if let some e := cabolReduceKnownCaseApp? f args then return e"
 assert_contains "$proof_fastpath_opt_app" "if let some e ← cabolOptimizeSuccessState? f args then return e"
 assert_contains "$proof_fastpath_basic" "else if let some r ← cabolOptimizeSuccessState? f args then"
+assert_contains "$proof_fastpath_basic" "stackContinuity xs r"
 assert_contains "$proof_fastpath_basic" "else if let some r := cabolReduceKnownCaseApp? f args then"
 assert_contains "$proof_fastpath_basic" "match cabolReduceKnownCaseApp? f args with"
 assert_contains "$proof_fastpath_basic" "if cabolKeepCaseAppCompact? f args then"
@@ -926,6 +927,12 @@ def translateApp
     translateAxiomOrUndeclFun? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
       return none
 
+    translateAppliedCtor? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
+      let ConstantInfo.ctorInfo info ← getConstEnvInfo n | return none
+      if args.size < info.numParams + info.numFields
+      then termTranslator (← Optimize.etaExpand e)
+      else return none
+
     translateFullyApplied? (f : Expr) (n : Name) (args : Array Expr) : TranslateEnvT (Option SmtTerm) := do
       return none
 
@@ -934,6 +941,70 @@ def translateProj
   (termTranslator : Expr → TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do
  let selectorSym := mkCtorSelectorSymbol (← getProjectionCtor n) idx
  return (mkSimpleSmtAppN selectorSym #[← termTranslator p])
+
+end Blaster.Smt
+LEAN
+cat > "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Match.lean" <<'LEAN'
+import Lean
+open Lean Meta Blaster.Optimize
+namespace Blaster.Smt
+
+structure MatchResult where
+  iteTerm : Option SmtTerm
+
+private partial def mkLet
+  (se : SmtTerm) (p : Expr) (rhs : SmtTerm)
+  (k : SmtTerm → TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do
+  match p with
+  | _ =>
+     let some (n, args) ← isCtorPattern p
+       | throwEnvError "mkLet: unexpected pattern expression: {reprStr p}"
+     if args.size == 0 then
+       -- case: p = C (i.e., nullary constructor)
+       k rhs
+     else
+       -- case: p' = C x₁ ... xₖ
+       mkLetCtors n (args.size - 1) args se rhs k
+
+private partial def mkLetCtors
+  (c : Name) (idx : Nat) (args : Array Expr) (se : SmtTerm) (rhs : SmtTerm)
+  (k : SmtTerm → TranslateEnvT SmtTerm) : TranslateEnvT SmtTerm := do
+  let selectorTerm := mkSimpleSmtAppN (mkCtorSelectorSymbol c idx) #[se]
+  if idx == 0 then
+    mkLet selectorTerm args[idx]! rhs k
+  else
+    mkLet selectorTerm args[idx]! rhs
+      fun rhs' => mkLetCtors c (idx - 1) args se rhs' k
+
+private partial def mkCond
+  (se : SmtTerm) (pp : Expr) (andTerms : Array SmtTerm)
+  (termTranslator : Expr → TranslateEnvT SmtTerm) : TranslateEnvT (Array SmtTerm) := do
+  let p' ← removeAndOptNamedPatternExpr pp
+  match p' with
+  | _ =>
+     let some (n, args) ← isCtorPattern p'
+       | throwEnvError "mkCond: unexpected pattern expression: {reprStr p'}"
+     let mut mand := andTerms.push (mkCtorTestorTerm n se)
+     for i in [:args.size] do
+       let selectorTerm := mkSimpleSmtAppN (mkCtorSelectorSymbol n i) #[se]
+       mand ← mkCond selectorTerm args[i]! mand termTranslator
+     return mand
+
+def translateMatchAux?
+  (termTranslator : Expr → TranslateEnvT SmtTerm)
+  (idx : Nat) (discrs : Array Expr) (lhs : Array Expr)
+  (alt : Expr) (matchType : Expr) (acc : Option MatchResult) :
+  TranslateEnvT (Option MatchResult) := do
+  pure acc
+
+/-- Translate a `match` expression to an smt if-then-else term s.t.:
+-/
+def translateMatch?
+  (f : Expr) (args : Array Expr)
+  (termTranslator : Expr → TranslateEnvT SmtTerm) : TranslateEnvT (Option SmtTerm) := do
+  let some mInfo ← isMatcher? f | return none
+  let some r ← matchExprRewriter mInfo args (translateMatchAux? termTranslator) | return none
+  return r.iteTerm
 
 end Blaster.Smt
 LEAN
@@ -965,7 +1036,9 @@ partial def translateTypeAux
   TranslateEnvT SortExpr := do
    let e := t.getAppFn
    match e with
-   | Expr.const .. => translateNonOpaqueType e t.getAppArgs
+   | Expr.const .. =>
+      if let some r ← translateOpaqueType e then return r
+      translateNonOpaqueType e t.getAppArgs
         (λ a b => translateTypeAux termTranslator a b)
         termTranslator topts
    | Expr.fvar v =>
@@ -1009,6 +1082,26 @@ partial def isGenericParam (e : Expr) : TranslateEnvT Bool := do
 
 end Blaster.Optimize
 LEAN
+cat > "$smt_compat_project/.lake/packages/Blaster/Blaster/Optimize/Opaque.lean" <<'LEAN'
+import Lean
+open Lean Meta
+namespace Blaster.Optimize
+
+/-- list of types for which:
+     - LT instance is guaranteed to be irrelexive, anti-symmetric and transitive.
+     - LE instance is guaranteed to be reflexive, symmetric and transitive.
+TODO: add other basic lean types (e.g., Char, etc)
+-/
+def relationalCompatibleTypes : NameHashSet :=
+  List.foldr (fun c s => s.insert c) Std.HashSet.emptyWithCapacity
+  [ ``Nat,
+    ``Int,
+    ``Bool,
+    ``String
+  ]
+
+end Blaster.Optimize
+LEAN
 
 smt_compat_output=$(BLASTER_LAKE_REUSE=0 \
   BLASTER_LAKE_SMT_COMPAT=1 \
@@ -1018,6 +1111,7 @@ smt_compat_output=$(BLASTER_LAKE_REUSE=0 \
 assert_contains "$smt_compat_output" "enabled Blaster SMT translation compatibility patch:"
 assert_contains "$smt_compat_output" "Blaster manifest Lake targets complete:"
 smt_compat_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Application.lean")
+smt_compat_match_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Match.lean")
 smt_compat_syntax_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Syntax.lean")
 smt_compat_emit_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/EmitCommand.lean")
 assert_contains "$smt_compat_patch" '| ``ite => getOpaqueSmtEquivFun f iteSymbol'
@@ -1038,6 +1132,13 @@ assert_contains "$smt_compat_patch" "if args.size != 2 then"
 assert_contains "$smt_compat_patch" "termTranslator args[0]!"
 assert_contains "$smt_compat_patch" "let some lhs := args[args.size - 2]?"
 assert_contains "$smt_compat_patch" "return mkSmtAppN smtId #[← termTranslator lhs, ← termTranslator rhs]"
+assert_contains "$smt_compat_patch" "if n == cabolByteStringMkName && args.size == 1 then"
+assert_contains "$smt_compat_patch" "return some (← termTranslator args[0]!)"
+assert_contains "$smt_compat_patch" "if n == cabolFinMkName && args.size >= info.numParams + info.numFields then"
+assert_contains "$smt_compat_patch" "return some (← termTranslator args[info.numParams]!)"
+assert_contains "$smt_compat_patch" "if n == cabolByteStringTypeName && idx == 0 then"
+assert_contains "$smt_compat_patch" "if n == cabolFinTypeName && idx == 0 then"
+assert_contains "$smt_compat_patch" "return (← termTranslator p)"
 assert_contains "$smt_compat_patch" "isOpaqueExternalTypeExpr receiverType"
 assert_contains "$smt_compat_patch" "declareFun selectorSym #[domain] range"
 assert_contains "$smt_compat_patch" "updateFunInstCacheBase selectorKey (.SimpleIdent selectorSym)"
@@ -1051,13 +1152,35 @@ assert_contains "$smt_compat_patch" "recoverRecFunBody"
 assert_contains "$smt_compat_patch" "let unsafeName := Name.str n \"_unsafe_rec\""
 assert_contains "$smt_compat_patch" "generalizeRecCall (mkConst unsafeName us) params rawBody"
 assert_contains "$smt_compat_patch" "cacheFunName instApp"
-assert_contains "$smt_compat_patch" "let optimized ← optimizeExpr generalized"
+assert_contains "$smt_compat_patch" "Optimize.main already ran"
+assert_contains "$smt_compat_patch" "let optimized := generalized"
 assert_contains "$smt_compat_patch" "storeRecFunDef instApp params optimized"
+assert_contains "$smt_compat_match_patch" "def cabolGetMatchInfo?"
+assert_contains "$smt_compat_match_patch" "getMatcherRecInfo? n l"
+assert_contains "$smt_compat_match_patch" "instantiateValueLevelParams cInfo l"
+assert_contains "$smt_compat_match_patch" "updateIsMatcherCache n mInfo"
+assert_contains "$smt_compat_match_patch" "let some mInfo ← cabolGetMatchInfo? f | return none"
+assert_contains "$smt_compat_match_patch" "mkLet se args[0]! rhs k"
+assert_contains "$smt_compat_match_patch" "mkCond se args[0]! andTerms termTranslator"
 assert_contains "$smt_compat_syntax_patch" 's!"(! {t.toString} {sannot})\n"'
 assert_contains "$smt_compat_emit_patch" 'h.putStr "(! "'
 smt_compat_quantifier_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Smt/Translate/Quantifier.lean")
 smt_compat_env_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Optimize/Env.lean")
+smt_compat_opaque_patch=$(cat "$smt_compat_project/.lake/packages/Blaster/Blaster/Optimize/Opaque.lean")
 assert_contains "$smt_compat_quantifier_patch" "def opaqueExternalTypeNames : NameHashSet :="
+assert_contains "$smt_compat_quantifier_patch" "def cabolByteStringTypeName : Name :="
+assert_contains "$smt_compat_quantifier_patch" "def cabolByteStringMkName : Name :="
+assert_contains "$smt_compat_quantifier_patch" 'def cabolFinTypeName : Name := ``Fin'
+assert_contains "$smt_compat_quantifier_patch" 'def cabolFinMkName : Name := ``Fin.mk'
+assert_contains "$smt_compat_quantifier_patch" "def cabolIsFinTypeExpr"
+assert_contains "$smt_compat_quantifier_patch" "def translateByteStringType"
+assert_contains "$smt_compat_quantifier_patch" "def translateFinType"
+assert_contains "$smt_compat_quantifier_patch" "n == cabolByteStringTypeName"
+assert_contains "$smt_compat_quantifier_patch" "translateByteStringType e"
+assert_contains "$smt_compat_quantifier_patch" "if cabolIsFinTypeExpr t then"
+assert_contains "$smt_compat_quantifier_patch" "translateFinType t"
+assert_contains "$smt_compat_quantifier_patch" 'translateNatType (mkConst ``Nat)'
+assert_contains "$smt_compat_quantifier_patch" 'translateSmtEquivType (mkConst ``String) stringSymbol stringSort'
 assert_contains "$smt_compat_quantifier_patch" '"CardanoLedgerApi.V3.Contexts.ScriptContext".toName'
 assert_contains "$smt_compat_quantifier_patch" "def translateOpaqueExternalType"
 assert_contains "$smt_compat_quantifier_patch" "definePredQualifier decl.instName #[sort] (some true)"
@@ -1071,6 +1194,8 @@ assert_contains "$smt_compat_quantifier_patch" "return trueSmt"
 assert_contains "$smt_compat_quantifier_patch" "match ← getPredicateDeclaration t with"
 assert_contains "$smt_compat_quantifier_patch" "| Expr.fvar _ => return trueSmt"
 assert_contains "$smt_compat_env_patch" "| Expr.bvar _ => return false"
+assert_contains "$smt_compat_opaque_patch" "def cabolOpaqueByteStringTypeName : Name :="
+assert_contains "$smt_compat_opaque_patch" "cabolOpaqueByteStringTypeName"
 
 smt_compat_again_output=$(BLASTER_LAKE_REUSE=0 \
   BLASTER_LAKE_SMT_COMPAT=1 \

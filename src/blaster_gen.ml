@@ -67,13 +67,22 @@ let hex_byte_values hex =
     let lo = hex_char_value hex.[(i * 2) + 1] in
     (hi lsl 4) lor lo)
 
+let lean_byte_string_literal bytes =
+  let b = Buffer.create ((List.length bytes * 4) + 2) in
+  Buffer.add_char b '"';
+  List.iter
+    (fun byte ->
+      if byte < 0 || byte > 255 then
+        invalid_arg
+          (Printf.sprintf "Lean byte literal out of UInt8 range: %d" byte);
+      Buffer.add_string b (Printf.sprintf "\\x%02X" byte))
+    bytes;
+  Buffer.add_char b '"';
+  Buffer.contents b
+
 let lean_bytes_from_hex hex =
-  let byte_exprs =
-    hex_byte_values hex
-    |> List.map (Printf.sprintf "Char.ofUInt8 %d")
-    |> String.concat ", "
-  in
-  Printf.sprintf "{ data := String.mk [%s] }" byte_exprs
+  Printf.sprintf "{ data := %s }"
+    (lean_byte_string_literal (hex_byte_values hex))
 
 let lean_selected_byte_constant kind value =
   match kind with
@@ -11166,6 +11175,38 @@ let purpose_shape_guards = function
         "cabolSpendingOwnInputPresent ctx" ]
   | Minting | Certifying | Rewarding | Voting | Proposing -> []
 
+let theorem_list_length_at_most_guard ~tail_prefix list_expr limit =
+  let rec loop remaining expr =
+    if remaining <= 0 then
+      Printf.sprintf "(match %s with | [] => True | _ :: _ => False)"
+        expr
+    else
+      let tail = Printf.sprintf "%s%d" tail_prefix remaining in
+      Printf.sprintf
+        "(match %s with | [] => True | _ :: %s => %s)"
+        expr
+        tail
+        (loop (remaining - 1) tail)
+  in
+  loop limit list_expr
+
+let theorem_context_bound_guards program =
+  let guard tail_prefix list_expr = function
+    | Some limit ->
+        Some
+          (theorem_list_length_at_most_guard ~tail_prefix list_expr
+             limit)
+    | None -> None
+  in
+  [ guard "inputBoundRest" "ctx.scriptContextTxInfo.txInfoInputs"
+      (inputs_occurs_bound program);
+    guard "referenceInputBoundRest"
+      "ctx.scriptContextTxInfo.txInfoReferenceInputs"
+      (reference_inputs_occurs_bound program);
+    guard "outputBoundRest" "ctx.scriptContextTxInfo.txInfoOutputs"
+      (outputs_occurs_bound program) ]
+  |> List.filter_map (fun bound -> bound)
+
 let theorem_field_guard_expr field =
   let accessor =
     match field.theorem_field_kind with
@@ -11238,6 +11279,7 @@ let valid_context_guards ~program theorem =
   else
     let guards =
       purpose_guards
+      @ theorem_context_bound_guards program
       @ [ "cabolCurrentRedeemerPresent ctx";
         "cabolHasTxInputs ctx";
         "cabolValidInputs ctx";
@@ -11471,7 +11513,17 @@ let theorem_can_clear_valid_context_facts theorem =
   | BlasterAcceptsImplies _ -> false
 
 let theorem_should_preserve_valid_context_fact guard =
+  let guard = String.trim guard in
   string_contains ~needle:"ctx.scriptContextScriptInfo" guard
+  || string_contains ~needle:"cabolSpendingInputDatumValid ctx" guard
+  || string_contains ~needle:"cabolSpendingOwnInputPresent ctx" guard
+  || string_has_prefix ~prefix:"(match ctx.scriptContextTxInfo" guard
+  ||
+  (string_has_prefix ~prefix:"(match " guard
+   &&
+   (string_contains ~needle:"PathField" guard
+    || string_contains ~needle:"cabolSpendingDatum" guard
+    || string_contains ~needle:"ctx.scriptContextRedeemer" guard))
 
 let theorem_projection_fact_lines ~program ~applied_name theorem =
   let valid_context = valid_context_guards ~program theorem in

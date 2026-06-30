@@ -3166,9 +3166,22 @@ dependencies.
   missing constructs but ended in a Lean stack overflow and were not
   shipped. The next work remains theorem-context reduction / case-split
   support rather than more CEK-prep patching.
-  Next work: add proof-context reduction / case-split support for
-  match-shaped hypotheses, or generate smaller theorem obligations for
-  CTF-06's datum/value equality path.
+  A 2026-06-30 proper-fix follow-up removed the remaining theorem-side
+  optimizer runaway by changing SMT recursive helper recovery to store
+  the generalized recovered body instead of calling `optimizeExpr` from
+  theorem translation after `Optimize.main` already ran. A strict
+  generated CTF-06 run built full-fuel `CabolBlaster.Prepared`, finished
+  `Optimize.main` at 9,201 steps, and reached `CabolBlaster.Theorems`
+  without post-finish optimizer growth. The theorem now fails as a
+  normal Blaster `Undetermined` / unsolved goal. Instrumentation found
+  only two recovered recursive helpers,
+  `txInfoInputsToListData.go` and `txInfoOutputsToListData.go`, both
+  small ledger list-to-Data encoders; a scratch selective unfolding of
+  their `IsData.toData` / `mkDataConstr` calls compiled but did not
+  close the proof. Next work: add proof-strength support for those
+  ledger list-to-Data encoders and the prepared UPLC/source-predicate
+  bridge, or generate smaller theorem obligations for CTF-06's
+  datum/value equality path.
   A 2026-06-20 CTF-07 multisig-treasury-v2 pass added bounded context
   metadata for the validation-token escape witness: two inputs, one
   output, one signatory, and one policy/token slot in both input and
