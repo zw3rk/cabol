@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-06-27
+> Last updated: 2026-07-01
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -353,6 +353,23 @@ Exit criteria:
 
 Goal: generate well-formed CABOL intent before rendering source text.
 
+First implementation slice (2026-07-01):
+
+- Build a typed model first; no generator may assemble random source
+  strings and then parse them to recover intent.
+- Start with parser/desugar/compiler roundtrip seeds for stabilized
+  syntax families:
+  `ASSERT OUTPUT ... FROM ... REPLACING ... BY ...`,
+  `SELECT ... CONTAINING ASSET ...`, theorem arithmetic/grouping,
+  map lookup and map iteration, and `EVALUATE MATCHING` constructor
+  dispatch.
+- For each syntax family, keep positive seeds, negative diagnostic seeds,
+  and regression seeds that name the original shipped bug or contract
+  shape.
+- The first Cardano profile should compare parsed intent and generated
+  compiler artifacts only; `pluc` and Blaster proof replay can be layered
+  after the typed model and renderer roundtrip are stable.
+
 Required work:
 
 - define a typed model for programs, divisions, storage declarations,
@@ -372,6 +389,10 @@ Required work:
   bulletin-board sketches can be tested only as diagnostics;
 - assign stable IDs to generated declarations, statements, expressions,
   scenario inputs, and expected outcomes for shrinking and replay.
+- model the Phase 1 Cardano syntax seeds explicitly:
+  output assertions with datum replacement, selected asset-containing
+  inputs/outputs, grouped theorem arithmetic operands, map lookup and
+  key/value iteration, and constructor-pattern matching with `WHEN OTHER`.
 
 Deliverables:
 

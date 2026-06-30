@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-06-27
+> Last updated: 2026-07-01
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -1165,6 +1165,32 @@ Exit criteria:
 Goal: specify the ABI CABOL owns before emitting official direct ZKIR.
 This is the largest correctness boundary. Without this phase, raw ZKIR
 output would be a text artifact without a stable meaning.
+
+First implementation slice (2026-07-01):
+
+- Public contract interface shape: define the exported unit as
+  `(contract-id, backendMode, abiVersion, circuits[])`, with each circuit
+  carrying a stable source name, generated artifact name, visibility,
+  entry-argument list, return convention, rejection surface, and source-map
+  span set.
+- Manifest fields: pin `abiVersion`, `backendMode`, `officialZkir`,
+  `proofSurface`, `circuits[].publicInputs`, `circuits[].ledgerReads`,
+  `circuits[].ledgerWrites`, `circuits[].witnessCallbacks`,
+  `circuits[].witnessReturns`, `circuits[].returns`, and
+  `circuits[].rejections` before adding new raw-ZKIR emission behavior.
+- Golden fixtures: add ABI JSON goldens for a pure public circuit,
+  read-only ledger circuit, disclosed ledger write, disclosed map insert,
+  witness callback return, and the bulletin-board `post_message` /
+  `clear_message` pair.
+- Error reporting: keep duplicate/missing boundary names and overwide
+  public values in `input-adapter`, overwide witness returns in
+  `proof-setup`, and unsupported emitter rows in the emitter phase; error
+  messages must name the source field, boundary role, expected ABI shape,
+  and observed shape.
+- Compatibility: because CABOL is unreleased, ABI-breaking changes are
+  allowed only after review and must bump `abiVersion`; old draft
+  Midnight spellings remain invalid-profile tests, not compatibility
+  aliases.
 
 Required work:
 
