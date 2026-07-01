@@ -83,7 +83,9 @@ run rebuilds `Prepared`, `Obligations`, and `Diagnostics` for the same
 nonrecursive 61,848-byte / 763-line / 99-builtin profile; the generated
 Bank-00 theorem still has 6 source hypotheses and 27 valid-context
 hypotheses, but the payout hypothesis is smaller. Warmed
-`CabolBlaster.Theorems` still times out after 300s, so the strict bank
+`CabolBlaster.Theorems` still times out after 300s; a scratch generated
+theorem probe that additionally cleared the exploit-only negative-balance
+datum witness before `blaster` also timed out after 300s. The strict bank
 proof matrix is unchanged.
 
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining

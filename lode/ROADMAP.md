@@ -2839,7 +2839,9 @@ dependencies.
   `/tmp/cabol-bank00-lower-bound` run still builds `Prepared`,
   `Obligations`, and `Diagnostics` with the same nonrecursive Bank-00
   profile, but warmed `CabolBlaster.Theorems` still times out after
-  300s.
+  300s. A scratch generated theorem probe that also cleared the
+  exploit-only negative-balance datum witness before `blaster` still
+  timed out after 300s.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

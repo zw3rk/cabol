@@ -23,6 +23,9 @@
 > from exact `COUNT 1` to `COUNT AT LEAST 1`; a fresh Bank-00
 > lower-bound run still builds `Prepared`, `Obligations`, and
 > `Diagnostics`, while warmed `Theorems` still times out after 300s.
+> A scratch generated Bank-00 theorem probe that also cleared the
+> exploit-only negative-balance datum witness before `blaster` still
+> timed out after 300s.
 > A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses and still times out in
 > `CabolBlaster.Theorems` after 300s, even after scratch generated-theorem
