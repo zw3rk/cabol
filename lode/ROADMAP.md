@@ -2769,10 +2769,10 @@ dependencies.
   tightened with direct account input/output count and output-balance
   comparison premises and proved strict `Valid` under
   `BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_REUSE=0`, and the normal
-  1200s Lake timeout. Bank 00 is nonrecursive, but with generated
-  `Prepared.lean` heartbeats lifted it still timed out in
-  `CabolBlaster.Prepared` after a 1200s scratch probe on the
-  62,091-byte / 766-line / 99-builtin profile. Later cheque probes added
+  1200s Lake timeout. Bank 00 is nonrecursive and now builds
+  `Prepared`, `Obligations`, and `Diagnostics` under the residualized
+  prep profile, but `CabolBlaster.Theorems` times out after 1200s.
+  Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling
   for `SerializeData`, `VerifyEd25519Signature`, and `Blake2b_224`, then
