@@ -2769,8 +2769,8 @@ dependencies.
   tightened with direct account input/output count and output-balance
   comparison premises and proved strict `Valid` under
   `BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_REUSE=0`, and the normal
-  1200s Lake timeout. Bank 00 and bank 01 are nonrecursive and now
-  build `Prepared`, `Obligations`, and `Diagnostics` under the
+  1200s Lake timeout. Bank 00, bank 01, and bank 05 are nonrecursive
+  and now build `Prepared`, `Obligations`, and `Diagnostics` under the
   residualized prep profile, but `CabolBlaster.Theorems` times out after
   1200s for each case.
   Later cheque probes added
