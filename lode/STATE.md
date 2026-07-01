@@ -46,10 +46,10 @@ for each case. Both are therefore now classified as theorem-side
 proof-search scale, not `Prepared` recursion failures or missing source
 Blasterization.
 
-2026-07-01 bank-00 follow-up: reusing the same residualized prep profile,
-bank-00 now builds `Prepared`, `Obligations`, and `Diagnostics`; the
-`CabolBlaster.Theorems` target times out after 1200s. It is no longer a
-`Prepared`-phase timeout.
+2026-07-01 bank-00/bank-01 follow-up: reusing the same residualized prep
+profile, bank-00 and bank-01 now build `Prepared`, `Obligations`, and
+`Diagnostics`; `CabolBlaster.Theorems` times out after 1200s for each
+case. Bank-00 is no longer a `Prepared`-phase timeout.
 
 All six V3 script purposes are now wired end-to-end:
 SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.
