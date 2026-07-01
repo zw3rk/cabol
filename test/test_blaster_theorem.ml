@@ -1363,6 +1363,68 @@ END-THEOREM.
 END CONTRACT BLASTER-COUNT-TX-AT-SCRIPT-FUNCTION-THEOREM-TEST.
 |}
 
+let bounded_function_theorem_operand_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-FUNCTION-THEOREM-OPERAND-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 SPEND-DATUM.
+   05 SELLER-ADDRESS USAGE DATA.
+   05 MIN-LOVELACE PIC S9(18) USAGE LOVELACE.
+01 SPEND-REDEEMER.
+   05 EXPECTED-POLICY-ID PIC X(56) USAGE POLICY-ID.
+   05 EXPECTED-ASSET-NAME PIC X(32) USAGE ASSET-NAME.
+01 SPEND-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 3 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-FUNCTION-OPERANDS-ARE-FINITE.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF SCRIPT ACCEPTS
+      THEN TRANSACTION FEE IS LESS THAN
+           FUNCTION COUNT-TX-INPUTS-AT-SCRIPT(POOL-SCRIPT)
+       AND TRANSACTION FEE IS LESS THAN
+           FUNCTION COUNT-TX-OUTPUTS-AT-SCRIPT(POOL-SCRIPT)
+       AND TRANSACTION FEE IS LESS THAN
+           FUNCTION SUM-INPUT-VALUE-AT-SCRIPT(
+              POOL-SCRIPT,
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              EXPECTED-ASSET-NAME OF SPEND-REDEEMER)
+       AND TRANSACTION FEE IS LESS THAN
+           FUNCTION SUM-OUTPUT-VALUE-AT-SCRIPT(
+              POOL-SCRIPT,
+              EXPECTED-POLICY-ID OF SPEND-REDEEMER,
+              EXPECTED-ASSET-NAME OF SPEND-REDEEMER)
+       AND TRANSACTION FEE IS NOT LESS THAN
+           FUNCTION COUNT-TX-INPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
+              SELLER-ADDRESS OF SPEND-DATUM,
+              MIN-LOVELACE OF SPEND-DATUM)
+       AND TRANSACTION FEE IS NOT LESS THAN
+           FUNCTION COUNT-TX-OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST(
+              SELLER-ADDRESS OF SPEND-DATUM,
+              MIN-LOVELACE OF SPEND-DATUM).
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-FUNCTION-THEOREM-OPERAND-TEST.
+|}
+
 let length_bytestring_function_theorem_operand_contract =
   base_contract {|
 VERIFICATION DIVISION.
@@ -15862,6 +15924,30 @@ let test_generator_lowers_count_tx_at_script_function_theorem_operands _ =
   assert_not_contains spec
     "opaque cabolInteger_function_count_tx_outputs_at_script_pool_script_"
 
+let test_generator_lowers_bounded_function_theorem_operands _ =
+  let program = parse bounded_function_theorem_operand_contract in
+  let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
+  assert_contains spec
+    "def cabolInteger_function_count_tx_inputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=\n  cabolInputsAtScriptHashCountBounded 2 cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains spec
+    "def cabolInteger_function_count_tx_outputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtScriptHashCountBounded 3 cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains spec
+    "def cabolInteger_function_sum_input_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolInputsAtScriptHashAssetTotalQuantityBounded 2 cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains spec
+    "def cabolInteger_function_sum_output_value_at_script_pool_script__expected_policy_id_of_spend_redeemer__expected_asset_name_of_spend_redeemer_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtScriptHashAssetTotalQuantityBounded 3 cabolScriptHash_pool_script (cabolBytes_expected_policy_id_of_spend_redeemer ctx) (cabolTokenName_expected_asset_name_of_spend_redeemer ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains spec
+    "def cabolInteger_function_count_tx_inputs_at_address_with_lovelace_at_least_seller_address_of_spend_datum__min_lovelace_of_spend_datum_ (ctx : ScriptContext) : Integer :=\n  cabolInputsAtAddressLovelaceAtLeastCountBounded 2 (cabolData_seller_address_of_spend_datum ctx) (cabolInteger_min_lovelace_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoInputs";
+  assert_contains spec
+    "def cabolInteger_function_count_tx_outputs_at_address_with_lovelace_at_least_seller_address_of_spend_datum__min_lovelace_of_spend_datum_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtAddressLovelaceAtLeastCountBounded 3 (cabolData_seller_address_of_spend_datum ctx) (cabolInteger_min_lovelace_of_spend_datum ctx) ctx.scriptContextTxInfo.txInfoOutputs";
+  assert_contains spec
+    "def cabolInputsAtAddressLovelaceAtLeastCountBounded";
+  assert_contains spec
+    "def cabolInputsAtScriptHashAssetTotalQuantityBounded";
+  assert_contains spec
+    "def cabolOutputsAtScriptHashAssetTotalQuantityBounded";
+  assert_not_contains spec
+    "def cabolInteger_function_count_tx_outputs_at_script_pool_script_ (ctx : ScriptContext) : Integer :=\n  cabolOutputsAtScriptHashCount cabolScriptHash_pool_script ctx.scriptContextTxInfo.txInfoOutputs"
+
 let test_generator_lowers_length_bytestring_function_theorem_operands _ =
   let program = parse length_bytestring_function_theorem_operand_contract in
   let spec = Cabol_blaster.Blaster_gen.spec_source ~program in
@@ -22161,6 +22247,8 @@ let suite =
       test_generator_lowers_sum_value_at_script_function_theorem_operands;
     "generator_lowers_count_tx_at_script_function_theorem_operands" >::
       test_generator_lowers_count_tx_at_script_function_theorem_operands;
+    "generator_lowers_bounded_function_theorem_operands" >::
+      test_generator_lowers_bounded_function_theorem_operands;
     "generator_lowers_length_bytestring_function_theorem_operands" >::
       test_generator_lowers_length_bytestring_function_theorem_operands;
     "generator_lowers_index_bytestring_function_theorem_operands" >::

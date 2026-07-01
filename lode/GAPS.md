@@ -1,6 +1,6 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-07-01. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-02. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
@@ -10,7 +10,10 @@
 > strict proof closure. The remaining hard fixtures are now classified
 > past source Blasterization:
 > bank-00/01/02/04/05/07/08/09/10/11/12/13 reach theorem-side timeout.
-> That is not a known CABOL UPLC correctness gap.
+> A 2026-07-02 bounded theorem FUNCTION operand lowering removed another
+> recursive helper source for bounded contexts, but a bank-00
+> guard-function theorem probe still timed out in `CabolBlaster.Theorems`
+> after 300s. That is not a known CABOL UPLC correctness gap.
 >
 > Previous
 > 2026-06-27 fixture follow-up: the fused

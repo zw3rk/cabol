@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-01. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-02. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -21,8 +21,8 @@ with failures concentrated in existing complex valid-path scenarios
 reporting "Type mismatch: Expected bytestring constant"; **44 contracts
 in `examples/complex/` production-tested end-to-end in CI**; **5 / 5
 property tests pass** (determinism / O1-O3 idempotence / corpus
-totality). A 2026-07-01 full `dune build @runtest` rerun passes after
-the Blaster proof-generator and docs refresh.
+totality). A 2026-07-02 full `dune build @runtest` rerun passes after
+the bounded Blaster theorem-function operand lowering.
 
 2026-07-01 bank cheque follow-up: the cheque theorems now carry explicit
 successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
@@ -61,6 +61,17 @@ predicates with the validator's lower-bound runtime checks using
 attacker-payment witnesses remain present. With that witness shape,
 bank-02 builds `Prepared`, `Obligations`, and `Diagnostics`;
 `CabolBlaster.Theorems` still times out.
+
+2026-07-02 theorem-function operand follow-up: bounded
+`FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
+`FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and
+`FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST`
+theorem operands now lower to finite `...Bounded n` Lean helpers when
+matching `FIELD-INDEX ... OCCURS n TIMES` metadata is present; unbounded
+contracts keep the original recursive helpers. A bank-00 guard-function
+source theorem probe using those helpers still timed out in
+`CabolBlaster.Theorems` after 300s, so the bank proof matrix is
+unchanged.
 
 All six V3 script purposes are now wired end-to-end:
 SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.

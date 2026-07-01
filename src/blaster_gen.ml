@@ -2970,11 +2970,23 @@ let lean_integer_function_expr program name args =
     | [script_hash] ->
         let helper, list_expr =
           if is_count_tx_inputs_at_script_function_name name then
-            ("cabolInputsAtScriptHashCount",
-             "ctx.scriptContextTxInfo.txInfoInputs")
+            match inputs_occurs_bound program with
+            | Some limit ->
+                (Printf.sprintf "cabolInputsAtScriptHashCountBounded %d"
+                   limit,
+                 "ctx.scriptContextTxInfo.txInfoInputs")
+            | None ->
+                ("cabolInputsAtScriptHashCount",
+                 "ctx.scriptContextTxInfo.txInfoInputs")
           else
-            ("cabolOutputsAtScriptHashCount",
-             "ctx.scriptContextTxInfo.txInfoOutputs")
+            match outputs_occurs_bound program with
+            | Some limit ->
+                (Printf.sprintf "cabolOutputsAtScriptHashCountBounded %d"
+                   limit,
+                 "ctx.scriptContextTxInfo.txInfoOutputs")
+            | None ->
+                ("cabolOutputsAtScriptHashCount",
+                 "ctx.scriptContextTxInfo.txInfoOutputs")
         in
         Printf.sprintf "%s %s %s"
           helper
@@ -2990,11 +3002,25 @@ let lean_integer_function_expr program name args =
     | [script_hash; policy_id; asset_name] ->
         let helper, list_expr =
           if is_sum_input_value_at_script_function_name name then
-            ("cabolInputsAtScriptHashAssetTotalQuantity",
-             "ctx.scriptContextTxInfo.txInfoInputs")
+            match inputs_occurs_bound program with
+            | Some limit ->
+                (Printf.sprintf
+                   "cabolInputsAtScriptHashAssetTotalQuantityBounded %d"
+                   limit,
+                 "ctx.scriptContextTxInfo.txInfoInputs")
+            | None ->
+                ("cabolInputsAtScriptHashAssetTotalQuantity",
+                 "ctx.scriptContextTxInfo.txInfoInputs")
           else
-            ("cabolOutputsAtScriptHashAssetTotalQuantity",
-             "ctx.scriptContextTxInfo.txInfoOutputs")
+            match outputs_occurs_bound program with
+            | Some limit ->
+                (Printf.sprintf
+                   "cabolOutputsAtScriptHashAssetTotalQuantityBounded %d"
+                   limit,
+                 "ctx.scriptContextTxInfo.txInfoOutputs")
+            | None ->
+                ("cabolOutputsAtScriptHashAssetTotalQuantity",
+                 "ctx.scriptContextTxInfo.txInfoOutputs")
         in
         Printf.sprintf "%s %s (%s) (%s) %s"
           helper
@@ -3036,10 +3062,18 @@ let lean_integer_function_expr program name args =
   end else if is_count_tx_outputs_at_address_lovelace_at_least_function_name name then begin
     match args with
     | [address; minimum] ->
-        Printf.sprintf
-          "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
-          (lean_data_operand address)
-          (lean_integer_operand minimum)
+        (match outputs_occurs_bound program with
+         | Some limit ->
+             Printf.sprintf
+               "cabolOutputsAtAddressLovelaceAtLeastCountBounded %d (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+               limit
+               (lean_data_operand address)
+               (lean_integer_operand minimum)
+         | None ->
+             Printf.sprintf
+               "cabolOutputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoOutputs"
+               (lean_data_operand address)
+               (lean_integer_operand minimum))
     | _ ->
         failwith
           (Printf.sprintf
@@ -3048,10 +3082,18 @@ let lean_integer_function_expr program name args =
   end else if is_count_tx_inputs_at_address_lovelace_at_least_function_name name then begin
     match args with
     | [address; minimum] ->
-        Printf.sprintf
-          "cabolInputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
-          (lean_data_operand address)
-          (lean_integer_operand minimum)
+        (match inputs_occurs_bound program with
+         | Some limit ->
+             Printf.sprintf
+               "cabolInputsAtAddressLovelaceAtLeastCountBounded %d (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+               limit
+               (lean_data_operand address)
+               (lean_integer_operand minimum)
+         | None ->
+             Printf.sprintf
+               "cabolInputsAtAddressLovelaceAtLeastCount (%s) (%s) ctx.scriptContextTxInfo.txInfoInputs"
+               (lean_data_operand address)
+               (lean_integer_operand minimum))
     | _ ->
         failwith
           (Printf.sprintf
@@ -8819,6 +8861,15 @@ def cabolInputsAtAddressLovelaceAtLeastCount
           && lovelaceOf input.txInInfoResolved.txOutValue >= minimum then 1 else 0)
       + cabolInputsAtAddressLovelaceAtLeastCount expected minimum rest
 
+def cabolInputsAtAddressLovelaceAtLeastCountBounded
+    : Nat -> Data -> Integer -> List TxInInfo -> Integer
+  | 0, _, _, _ => 0
+  | Nat.succ _, _, _, [] => 0
+  | Nat.succ remaining, expected, minimum, input :: rest =>
+      (if cabolOutputAddressMatches expected input.txInInfoResolved
+          && lovelaceOf input.txInInfoResolved.txOutValue >= minimum then 1 else 0)
+      + cabolInputsAtAddressLovelaceAtLeastCountBounded remaining expected minimum rest
+
 def cabolOutputsAtAddressLovelaceTotalQuantity
     (expected : Data) : List TxOut -> Integer
   | [] => 0
@@ -9037,6 +9088,16 @@ def cabolOutputsAtScriptHashAssetTotalQuantity
       else 0)
       + cabolOutputsAtScriptHashAssetTotalQuantity scriptHash cs name rest
 
+def cabolOutputsAtScriptHashAssetTotalQuantityBounded
+    : Nat -> ScriptHash -> CurrencySymbol -> TokenName -> List TxOut -> Integer
+  | 0, _, _, _, _ => 0
+  | Nat.succ _, _, _, _, [] => 0
+  | Nat.succ remaining, scriptHash, cs, name, output :: rest =>
+      (if cabolHasScriptAddress scriptHash output then
+        cabolAssetQuantityInValue cs name output.txOutValue
+      else 0)
+      + cabolOutputsAtScriptHashAssetTotalQuantityBounded remaining scriptHash cs name rest
+
 def cabolInputsAtScriptHashAssetTotalQuantity
     (scriptHash : ScriptHash)
     (cs : CurrencySymbol)
@@ -9047,6 +9108,16 @@ def cabolInputsAtScriptHashAssetTotalQuantity
         cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue
       else 0)
       + cabolInputsAtScriptHashAssetTotalQuantity scriptHash cs name rest
+
+def cabolInputsAtScriptHashAssetTotalQuantityBounded
+    : Nat -> ScriptHash -> CurrencySymbol -> TokenName -> List TxInInfo -> Integer
+  | 0, _, _, _, _ => 0
+  | Nat.succ _, _, _, _, [] => 0
+  | Nat.succ remaining, scriptHash, cs, name, input :: rest =>
+      (if cabolHasScriptAddress scriptHash input.txInInfoResolved then
+        cabolAssetQuantityInValue cs name input.txInInfoResolved.txOutValue
+      else 0)
+      + cabolInputsAtScriptHashAssetTotalQuantityBounded remaining scriptHash cs name rest
 
 def cabolOutputsAtScriptHashAssetCount
     (scriptHash : ScriptHash)

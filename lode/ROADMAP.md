@@ -2783,6 +2783,15 @@ dependencies.
   continuation, bank total, and attacker-payment witnesses remain
   present. It builds `Prepared`, `Obligations`, and `Diagnostics`, but
   `CabolBlaster.Theorems` still times out.
+  A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
+  operands use finite helpers when matching context `OCCURS` metadata is
+  present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
+  `SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and
+  `COUNT-TX-INPUTS/OUTPUTS-AT-ADDRESS-WITH-LOVELACE-AT-LEAST` now lower
+  to `...Bounded n` helper definitions for bounded contexts. A bank-00
+  guard-function theorem probe using that shape still timed out in
+  `CabolBlaster.Theorems` after 300s, so keep bank-00 on the strict
+  proof-closure list.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling
