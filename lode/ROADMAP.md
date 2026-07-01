@@ -2781,10 +2781,10 @@ dependencies.
   Bank-11 builds `Prepared`, `Obligations`, and `Diagnostics`, but
   `CabolBlaster.Theorems` times out after 1200s. Bank-12 now builds
   `Prepared` in 288s plus `Obligations` and `Diagnostics`, but
-  `CabolBlaster.Theorems` times out after 1200s. Bank-13 compiles the
-  patched `PreProcess` dependency but still times out in
-  `CabolBlaster.Prepared` after 1200s. Bank-04 and bank-10 now build
+  `CabolBlaster.Theorems` times out after 1200s. Bank-13 now also builds
   `Prepared`, `Obligations`, and `Diagnostics`, but
+  `CabolBlaster.Theorems` times out after 1200s. Bank-04 and bank-10
+  now build `Prepared`, `Obligations`, and `Diagnostics`, but
   `CabolBlaster.Theorems` times out after 1200s. Treat bank-00..02,
   bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated

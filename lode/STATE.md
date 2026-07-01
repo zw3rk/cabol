@@ -30,10 +30,11 @@ patch handles `SerializeData`, `VerifyEd25519Signature`, and
 `Obligations`, and `Diagnostics`, while `CabolBlaster.Theorems` times
 out after 1200s. Bank-12 now builds `Prepared` in 288s plus
 `Obligations` and `Diagnostics`, while `CabolBlaster.Theorems` times
-out after 1200s. Bank-13 compiles the patched `PreProcess` dependency
-but still times out in `CabolBlaster.Prepared` after 1200s. These
-cheque fixtures therefore remain open at proof-search/proof-preparation
-scale, not at source Blasterization.
+out after 1200s. After the symbolic list residualization follow-up,
+bank-13 also builds `Prepared`, `Obligations`, and `Diagnostics`, while
+`CabolBlaster.Theorems` times out after 1200s. These cheque fixtures
+therefore remain open at theorem-side proof-search scale, not at source
+Blasterization.
 
 2026-07-01 bank-04/bank-10 follow-up: the local prep-CEK patch now
 residualizes symbolic `DataList` and `PairDataList` head/tail/null
