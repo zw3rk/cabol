@@ -83,6 +83,13 @@ still build with a nonrecursive profile, but warmed
 `CabolBlaster.Theorems` times out after 300s. Keep bank-07 on the strict
 proof-closure list.
 
+2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
+now carries the same account-balance transition witnesses: bank input
+lovelace, updated-account equality, and non-negative account balance.
+Fresh generated-project non-theorem targets build with a nonrecursive
+profile (194,591 UPLC text bytes / 2,348 lines / 335 builtins), but
+warmed `CabolBlaster.Theorems` still times out after 300s.
+
 2026-07-02 bank-02 follow-up: the source theorem now keeps the exact
 account-script input count, but aligns the account continuation output
 predicates with the validator's lower-bound runtime checks using
