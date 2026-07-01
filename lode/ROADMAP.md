@@ -2881,7 +2881,15 @@ dependencies.
   attacker payout that define the exploit. Fresh non-theorem targets
   build for its nonrecursive 131,429-byte / 1,596-line / 234-builtin
   profile, but warmed `CabolBlaster.Theorems` still times out after
-  300s. Treat bank-00..02, bank-04..05, and
+  300s. A later bank-11 source-pruning pass removed proof-only
+  config-reference, victim-owner mirror, attacker-key mirror, and
+  bank-continuation-lovelace assumptions plus matching unused metadata,
+  while keeping the runtime cheque amount/key/signature, bank input
+  presence, account balance transition, owner preservation, and attacker
+  payout shape. Fresh non-theorem targets build for its nonrecursive
+  94,262-byte / 1,152-line / 181-builtin profile, but warmed
+  `CabolBlaster.Theorems` still times out after 300s. Treat
+  bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`

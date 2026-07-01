@@ -68,6 +68,11 @@
 > signal plus validator guard witnesses. The fresh pruned
 > generated-project run still rebuilds `Prepared`, `Obligations`, and
 > `Diagnostics`, while warmed `Theorems` still times out after 300s.
+> A later bank-11 source-pruning pass removed proof-only config,
+> victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
+> assumptions plus matching unused metadata; fresh `Prepared`,
+> `Obligations`, and `Diagnostics` still build for the nonrecursive
+> profile, while warmed `Theorems` still times out after 300s.
 > That is not a known CABOL UPLC correctness gap.
 >
 > Previous
