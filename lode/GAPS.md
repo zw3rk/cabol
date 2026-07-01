@@ -13,7 +13,11 @@
 > A 2026-07-02 bounded theorem FUNCTION operand lowering removed another
 > recursive helper source for bounded contexts, but a bank-00
 > guard-function theorem probe still timed out in `CabolBlaster.Theorems`
-> after 300s. That is not a known CABOL UPLC correctness gap.
+> after 300s. A bank-01 guard-aligned source theorem probe now carries
+> the validator's balance-transition witnesses and still times out in
+> `CabolBlaster.Theorems` after 300s, even after scratch generated-theorem
+> simplification/owner-fact clearing probes. That is not a known CABOL
+> UPLC correctness gap.
 >
 > Previous
 > 2026-06-27 fixture follow-up: the fused

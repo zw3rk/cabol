@@ -54,6 +54,18 @@ bank-07, bank-08, and bank-09 now build `Prepared`, `Obligations`, and
 case. Bank-00 is no longer a
 `Prepared`-phase timeout.
 
+2026-07-02 bank-01 follow-up: the source theorem now carries the
+validator's actual balance-transition witnesses: account input balance,
+bank input/output lovelace, updated-account equality, and non-negative
+updated balance. A fresh generated-project run builds
+`CabolBlaster.Prepared`, `Obligations`, and `Diagnostics`, but a warmed
+`CabolBlaster.Theorems` run still times out after 300s. Scratch
+generated-theorem probes that simplified the new arithmetic facts and
+cleared the owner-change witness facts before final `blaster` also timed
+out after 300s. Keep bank-01 on the strict proof-closure list; the next
+step is stronger theorem-side bridging for the bounded datum/value reads,
+not missing source Blasterization.
+
 2026-07-02 bank-02 follow-up: the source theorem now keeps the exact
 account-script input count, but aligns the account continuation output
 predicates with the validator's lower-bound runtime checks using

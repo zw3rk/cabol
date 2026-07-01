@@ -2777,6 +2777,15 @@ dependencies.
   bank 09 are nonrecursive and now build `Prepared`, `Obligations`, and
   `Diagnostics` under the residualized prep profile, but
   `CabolBlaster.Theorems` times out after 1200s for each case.
+  Bank 01 now additionally carries the validator's real
+  balance-transition witnesses in its source theorem: account input
+  balance, bank input/output lovelace, updated-account equality, and
+  non-negative updated balance. Fresh generated non-theorem targets
+  still build, but warmed `CabolBlaster.Theorems` times out after 300s.
+  Scratch generated-theorem probes that simplified the new arithmetic
+  facts and cleared owner-change witness facts before final `blaster`
+  also timed out after 300s, so keep bank 01 classified as theorem-side
+  proof-search/bridge work rather than missing Blasterization.
   Bank 02 now keeps the exact account input count while using
   lower-bound account output continuation hypotheses (`COUNT AT LEAST
   1`) that match its runtime account-output checks. The whole-datum
