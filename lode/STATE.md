@@ -29,13 +29,25 @@ successful `VERIFY-ED25519-SIGNATURE` premises, and the local prep-CEK
 patch handles `SerializeData`, `VerifyEd25519Signature`, and
 `Blake2b_224` as compact residuals. Bank-11 builds `Prepared`,
 `Obligations`, and `Diagnostics`, while `CabolBlaster.Theorems` times
-out after 1200s. Bank-12 now builds `Prepared` in 288s plus
+out after 1200s. A prior bank-12 run built `Prepared` in 288s plus
 `Obligations` and `Diagnostics`, while `CabolBlaster.Theorems` times
 out after 1200s. After the symbolic list residualization follow-up,
 bank-13 also builds `Prepared`, `Obligations`, and `Diagnostics`, while
 `CabolBlaster.Theorems` times out after 1200s. These cheque fixtures
 therefore remain open at theorem-side proof-search scale, not at source
 Blasterization.
+
+2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
+unclosed source theorems now mirror more of their validator runtime
+guards. Bank-09 carries the non-negative account-output balance check;
+bank-10 carries the bank input lovelace equality witness matching its
+bank-funds conservation check; bank-11 through bank-13 carry the cheque
+account-balance transition equation, and bank-12/bank-13 also carry the
+`BLAKE2B-224(CHEQUE-KEY) = OWNER-PKH` witness required by their owner
+binding checks. A focused bank-12 `CabolBlaster.Spec`/`Obligations`
+build verifies the new hash/equality witness shape, but a scratch
+post-witness `CabolBlaster.Prepared` probe still timed out after 600s;
+the strict bank proof matrix is therefore unchanged.
 
 2026-07-01 bank-04/bank-10 follow-up: the local prep-CEK patch now
 residualizes symbolic `DataList` and `PairDataList` head/tail/null

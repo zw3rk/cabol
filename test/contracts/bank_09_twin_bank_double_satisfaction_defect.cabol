@@ -119,6 +119,10 @@
                    "59595959595959595959595959595959595959595959595959595959"
                    "A"
                 TOTAL-QUANTITY 0
+             AND FUNCTION LE-INTEGER(
+                    0,
+                    ACCOUNT-BALANCE-AFTER OF BANK-REDEEMER)
+                IS TRUE
              THEN SCRIPT ACCEPTS.
        END-THEOREM.
       *

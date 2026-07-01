@@ -2823,14 +2823,20 @@ dependencies.
   residualized symbolic `DataList` and `PairDataList` list operations to
   avoid specialized CEK constructor-case recursion during preparation.
   Bank-11 builds `Prepared`, `Obligations`, and `Diagnostics`, but
-  `CabolBlaster.Theorems` times out after 1200s. Bank-12 now builds
-  `Prepared` in 288s plus `Obligations` and `Diagnostics`, but
+  `CabolBlaster.Theorems` times out after 1200s. A prior bank-12 run
+  built `Prepared` in 288s plus `Obligations` and `Diagnostics`, but
   `CabolBlaster.Theorems` times out after 1200s. Bank-13 now also builds
   `Prepared`, `Obligations`, and `Diagnostics`, but
   `CabolBlaster.Theorems` times out after 1200s. Bank-04 and bank-10
   now build `Prepared`, `Obligations`, and `Diagnostics`, but
-  `CabolBlaster.Theorems` times out after 1200s. Treat bank-00..02,
-  bank-04..05, and
+  `CabolBlaster.Theorems` times out after 1200s. A later 2026-07-02
+  witness-alignment pass added bank-09's non-negative account-output
+  balance premise, bank-10's bank input lovelace premise, the
+  bank-11..13 cheque balance-transition equations, and the bank-12/13
+  `BLAKE2B-224(CHEQUE-KEY) = OWNER-PKH` owner-binding premises. A
+  focused bank-12 `Spec`/`Obligations` build verifies that new shape, but
+  a post-witness `Prepared` scratch probe still timed out after 600s, so
+  strict proof closure remains open. Treat bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
