@@ -16,8 +16,10 @@
 > after 300s. A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses and still times out in
 > `CabolBlaster.Theorems` after 300s, even after scratch generated-theorem
-> simplification/owner-fact clearing probes. That is not a known CABOL
-> UPLC correctness gap.
+> simplification/owner-fact clearing probes. A bank-07 guard-aligned
+> theorem witness now carries the deposit-flow/account-balance runtime
+> guards and also still times out in `CabolBlaster.Theorems` after 300s.
+> That is not a known CABOL UPLC correctness gap.
 >
 > Previous
 > 2026-06-27 fixture follow-up: the fused

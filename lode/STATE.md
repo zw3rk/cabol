@@ -66,6 +66,14 @@ out after 300s. Keep bank-01 on the strict proof-closure list; the next
 step is stronger theorem-side bridging for the bounded datum/value reads,
 not missing source Blasterization.
 
+2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
+deposit-flow and account-balance runtime guards: bank input/output
+lovelace, non-negative bank delta, updated-account equality, and
+non-negative account balance. Fresh generated-project non-theorem targets
+still build with a nonrecursive profile, but warmed
+`CabolBlaster.Theorems` times out after 300s. Keep bank-07 on the strict
+proof-closure list.
+
 2026-07-02 bank-02 follow-up: the source theorem now keeps the exact
 account-script input count, but aligns the account continuation output
 predicates with the validator's lower-bound runtime checks using

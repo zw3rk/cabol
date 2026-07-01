@@ -2786,6 +2786,12 @@ dependencies.
   facts and cleared owner-change witness facts before final `blaster`
   also timed out after 300s, so keep bank 01 classified as theorem-side
   proof-search/bridge work rather than missing Blasterization.
+  Bank 07 now carries the corresponding deposit-flow/account-balance
+  runtime guards in its theorem witness: bank input/output lovelace,
+  non-negative bank delta, updated-account equality, and non-negative
+  account balance. Its fresh non-theorem targets build with a
+  nonrecursive profile, but warmed `CabolBlaster.Theorems` still times
+  out after 300s.
   Bank 02 now keeps the exact account input count while using
   lower-bound account output continuation hypotheses (`COUNT AT LEAST
   1`) that match its runtime account-output checks. The whole-datum
