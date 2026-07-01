@@ -78,6 +78,12 @@
 > metadata; fresh `Prepared`, `Obligations`, and `Diagnostics` still
 > build for the nonrecursive profile, while warmed `Theorems` still
 > times out after 300s.
+> A later bank-13 source-pruning pass removed proof-only config, owner
+> mirror, and bank-continuation-lovelace assumptions plus matching unused
+> metadata while preserving the valid-cheque-id before/after witnesses;
+> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
+> nonrecursive profile, while warmed `Theorems` still times out after
+> 300s.
 > That is not a known CABOL UPLC correctness gap.
 >
 > Previous
