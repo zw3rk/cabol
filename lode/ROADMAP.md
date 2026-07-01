@@ -2781,11 +2781,11 @@ dependencies.
   `Prepared` in 288s plus `Obligations` and `Diagnostics`, but
   `CabolBlaster.Theorems` times out after 1200s. Bank-13 compiles the
   patched `PreProcess` dependency but still times out in
-  `CabolBlaster.Prepared` after 1200s. Bank-10 rebuilds
-  `CabolBlaster.Spec`, then fails quickly in `CabolBlaster.Prepared`
-  with Lean interpreter deep-recursion in the specialized CEK list/data
-  traversal path; raising the process stack to the local 65520 KB hard
-  limit did not clear it. Treat bank-00..02, bank-04..05, and
+  `CabolBlaster.Prepared` after 1200s. Bank-04 and bank-10 rebuild
+  `CabolBlaster.Spec`, then fail in `CabolBlaster.Prepared` with Lean
+  interpreter deep-recursion in the specialized CEK list/data traversal
+  path; bank-10 still fails when the process stack is raised to the
+  local 65520 KB hard limit. Treat bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
