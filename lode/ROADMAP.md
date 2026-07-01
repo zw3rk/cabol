@@ -2772,17 +2772,18 @@ dependencies.
   1200s Lake timeout. Bank 00 is nonrecursive, but with generated
   `Prepared.lean` heartbeats lifted it still timed out in
   `CabolBlaster.Prepared` after a 1200s scratch probe on the
-  62,091-byte / 766-line / 99-builtin profile. A later bank-11 cheque
-  probe added explicit source hypotheses for successful
-  `VERIFY-ED25519-SIGNATURE` and extended the local prep-CEK patch with
-  compact residual handling for `SerializeData` and
-  `VerifyEd25519Signature`; a fresh generated-project check built
-  `CabolBlaster.Prepared` in 132s, and the preserved scratch workspace
-  built `Prepared`, `Obligations`, and `Diagnostics`, but
-  `CabolBlaster.Theorems` timed out after 1200s. Treat bank-00..02,
-  bank-04..05, and bank-07..13 as strict proof-closure work over
-  nonrecursive generated profiles, not missing in-source Blaster
-  sections.
+  62,091-byte / 766-line / 99-builtin profile. Later cheque probes added
+  explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
+  and extended the local prep-CEK patch with compact residual handling
+  for `SerializeData`, `VerifyEd25519Signature`, and `Blake2b_224`.
+  Bank-11 builds `Prepared`, `Obligations`, and `Diagnostics`, but
+  `CabolBlaster.Theorems` times out after 1200s. Bank-12 now builds
+  `Prepared` in 288s plus `Obligations` and `Diagnostics`, but
+  `CabolBlaster.Theorems` times out after 1200s. Bank-13 compiles the
+  patched `PreProcess` dependency but still times out in
+  `CabolBlaster.Prepared` after 1200s. Treat bank-00..02, bank-04..05,
+  and bank-07..13 as strict proof-closure work over nonrecursive
+  generated profiles, not missing in-source Blaster sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
   preparation timeout by adding bounded
   `FIELD-INDEX OUTPUTS OCCURS 1 TIMES` context metadata and a

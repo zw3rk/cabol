@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..ebe6ed2 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1364 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1381 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -445,6 +445,13 @@ index ddbaa30..ebe6ed2 100644
 +        (CekValue.CekValue.VCon (UPLC.Term.Const.Bool result))
 +  | .error _ => CekMachine.State.Error
 +
++@[irreducible] def cabolRunBlake2b224Residual
++    (remaining : Nat) (stack : CekMachine.Stack)
++    (bytes : PlutusCore.ByteString.ByteString) : CekMachine.State :=
++  cabolContinueValue remaining stack
++    (CekValue.CekValue.VCon
++      (UPLC.Term.Const.ByteString (PlutusCore.Crypto.Hash.blake2b_224 bytes)))
++
 +def cabolMkDataCaseState
 +    (d onConstr onMap onList onI onB : Expr) : Expr :=
 +  mkApp6 (mkConst ``cabolDataCaseState) d onConstr onMap onList onI onB
@@ -477,6 +484,9 @@ index ddbaa30..ebe6ed2 100644
 +    (remaining : Nat) (stack publicKey message signature : Expr) : Expr :=
 +  mkApp5 (mkConst ``cabolRunVerifyEd25519SignatureResidual)
 +    (mkNatLit remaining) stack publicKey message signature
++
++def cabolMkRunBlake2b224Residual (remaining : Nat) (stack bytes : Expr) : Expr :=
++  mkApp3 (mkConst ``cabolRunBlake2b224Residual) (mkNatLit remaining) stack bytes
 +
 +def cabolMkRunChooseDataResidual
 +    (remaining : Nat) (stack d constrCase mapCase listCase iCase bCase : Expr) : Expr :=
@@ -868,6 +878,10 @@ index ddbaa30..ebe6ed2 100644
 +    cabolRunInteger2 remaining stack args[1]! args[0]! ``PlutusCore.Integer.lessThanEqualsInteger true
 +  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.EqualsByteString && args.size == 2 then
 +    cabolRunByteString2 remaining stack args[1]! args[0]! ``PlutusCore.ByteString.equalsByteString true
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.Blake2b_224 && args.size == 1 then
++    match (← cabolConstByteStringOfValue? args[0]!) with
++    | some bytes => cabolRunBlake2b224 remaining stack bytes
++    | none => cabolSelectedError remaining "blake2b_224 expected ByteString" (cabolMkStateReturn stack args[0]!)
 +  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.SerializeData && args.size == 1 then
 +    match (← cabolConstDataOfValue? args[0]!) with
 +    | some d => cabolRunSerializeData remaining stack d
@@ -1026,6 +1040,9 @@ index ddbaa30..ebe6ed2 100644
 +      let c := if returnsBool then cabolMkConstBool r else cabolMkConstByteString r
 +      cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon c))
 +  | _, _ => cabolSelectedError remaining s!"bytestring builtin expected ByteString args for {fn}" (cabolMkStateReturn stack v1)
++
++partial def cabolRunBlake2b224 (remaining : Nat) (stack bytes : Expr) : TermElabM Expr := do
++  return cabolMkRunBlake2b224Residual remaining stack (← whnf bytes)
 +
 +partial def cabolRunSerializeData (remaining : Nat) (stack d : Expr) : TermElabM Expr := do
 +  return cabolMkRunSerializeDataResidual remaining stack (← whnf d)
@@ -1367,11 +1384,11 @@ index ddbaa30..ebe6ed2 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1404,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1421,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1509 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1526 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram
