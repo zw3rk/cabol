@@ -8,8 +8,9 @@
 > nonrecursive at manifest level; bank-03 and bank-06 are strict
 > `Valid`, while bank-00..02, bank-04..05, and bank-07..13 still need
 > strict proof closure. The bank cheque fixtures are now classified past
-> source Blasterization: bank-11/12 reach theorem-side timeout, while
-> bank-13 still times out in `Prepared`. That is not a known CABOL UPLC
+> source Blasterization: bank-11/12 reach theorem-side timeout, bank-13
+> still times out in `Prepared`, and bank-10 fails in `Prepared` with
+> Lean interpreter deep-recursion. That is not a known CABOL UPLC
 > correctness gap.
 >
 > Previous
