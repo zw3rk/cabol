@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..ebe6ed2 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1381 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1354 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -1317,22 +1317,9 @@ index ddbaa30..ebe6ed2 100644
 +      else
 +        return cabolMkStateError
 +  | .unknown xs =>
-+      let onCons ← Meta.withLocalDeclD `h (mkConst ``PlutusCore.Data.Data) fun h =>
-+        Meta.withLocalDeclD `t (cabolMkListType (mkConst ``PlutusCore.Data.Data)) fun t => do
-+          let body ←
-+            if op == "head" then
-+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstData h)))
-+            else if op == "tail" then
-+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList t)))
-+            else
-+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
-+          mkLambdaFVars #[h, t] body
-+      let onNil ←
-+        if op == "null" then
-+          cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
-+        else
-+          pure cabolMkStateError
-+      return cabolMkDataListCaseState xs onCons onNil
++      let some opCode := cabolListOpCode? op
++        | cabolSelectedError remaining s!"unsupported DataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstDataList xs)))
++      return cabolMkResidualOp ``cabolRunDataListOpResidual remaining stack opCode xs
 +
 +partial def cabolRunPairDataListOp (remaining : Nat) (stack xs : Expr) (op : String) : TermElabM Expr := do
 +  match (← cabolListViewOf xs) with
@@ -1349,23 +1336,9 @@ index ddbaa30..ebe6ed2 100644
 +      else
 +        return cabolMkStateError
 +  | .unknown xs =>
-+      let pairType := cabolDataPairType
-+      let onCons ← Meta.withLocalDeclD `h pairType fun h =>
-+        Meta.withLocalDeclD `t (cabolMkListType pairType) fun t => do
-+          let body ←
-+            if op == "head" then
-+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairData h)))
-+            else if op == "tail" then
-+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList t)))
-+            else
-+              cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.false))))
-+          mkLambdaFVars #[h, t] body
-+      let onNil ←
-+        if op == "null" then
-+          cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstBool (mkConst ``Bool.true))))
-+        else
-+          pure cabolMkStateError
-+      return cabolMkPairDataListCaseState xs onCons onNil
++      let some opCode := cabolListOpCode? op
++        | cabolSelectedError remaining s!"unsupported PairDataList op {op}" (cabolMkStateReturn stack (cabolMkVCon (cabolMkConstPairDataList xs)))
++      return cabolMkResidualOp ``cabolRunPairDataListOpResidual remaining stack opCode xs
 +end
 +
 +partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
@@ -1384,11 +1357,11 @@ index ddbaa30..ebe6ed2 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1421,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1394,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1526 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1499 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram

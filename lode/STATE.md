@@ -35,15 +35,15 @@ but still times out in `CabolBlaster.Prepared` after 1200s. These
 cheque fixtures therefore remain open at proof-search/proof-preparation
 scale, not at source Blasterization.
 
-2026-07-01 bank-04/bank-10 follow-up: focused generated-project runs
-with the patched prep-CEK stack rebuilt `CabolBlaster.Spec`, then failed
-in `CabolBlaster.Prepared` with Lean interpreter deep-recursion inside
-the specialized CEK list/data traversal path. Bank-10 fails quickly, and
-raising the process stack from the default 8176 KB to the local hard
-limit of 65520 KB does not change that failure. Bank-04 reaches the same
-failure shape after 105s. Both are therefore classified as
-`Prepared`-phase specialized-CEK recursion-depth failures, not timeouts
-or missing source Blasterization.
+2026-07-01 bank-04/bank-10 follow-up: the local prep-CEK patch now
+residualizes symbolic `DataList` and `PairDataList` head/tail/null
+operations instead of recursively splitting their unknown constructors
+during preparation. Fresh generated-project runs then rebuild
+`CabolBlaster.Spec`, `Prepared`, `Obligations`, and `Diagnostics` for
+both bank-04 and bank-10; `CabolBlaster.Theorems` times out after 1200s
+for each case. Both are therefore now classified as theorem-side
+proof-search scale, not `Prepared` recursion failures or missing source
+Blasterization.
 
 All six V3 script purposes are now wired end-to-end:
 SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.
