@@ -2,7 +2,7 @@ diff --git a/PlutusCore/UPLC/PreProcess.lean b/PlutusCore/UPLC/PreProcess.lean
 index ddbaa30..ebe6ed2 100644
 --- a/PlutusCore/UPLC/PreProcess.lean
 +++ b/PlutusCore/UPLC/PreProcess.lean
-@@ -33,0 +34,1319 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
+@@ -33,0 +34,1364 @@ def parseMaxSteps : TSyntax `uplcMaxSteps → TermElabM Nat
 +def cabolPrepCheckpointChunk : Nat := 50
 +
 +def cabolRunStepsDefault (sigma : PlutusCore.UPLC.CekMachine.State) (n : Nat) : PlutusCore.UPLC.CekMachine.State :=
@@ -426,6 +426,25 @@ index ddbaa30..ebe6ed2 100644
 +  | 2, _ :: _ => cabolContinueValue remaining stack (CekValue.CekValue.VCon (UPLC.Term.Const.Bool false))
 +  | _, _ => CekMachine.State.Error
 +
++@[irreducible] def cabolRunSerializeDataResidual
++    (remaining : Nat) (stack : CekMachine.Stack) (d : PlutusCore.Data.Data) : CekMachine.State :=
++  match PlutusCore.Cbor.encodeData d with
++  | some bytes =>
++      cabolContinueValue remaining stack
++        (CekValue.CekValue.VCon
++          (UPLC.Term.Const.ByteString ({ data := bytes } : PlutusCore.ByteString.ByteString)))
++  | none => CekMachine.State.Error
++
++@[irreducible] def cabolRunVerifyEd25519SignatureResidual
++    (remaining : Nat) (stack : CekMachine.Stack)
++    (publicKey message signature : PlutusCore.ByteString.ByteString) :
++    CekMachine.State :=
++  match PlutusCore.Crypto.Ed25519.verifyEd25519Signature publicKey message signature with
++  | .ok result =>
++      cabolContinueValue remaining stack
++        (CekValue.CekValue.VCon (UPLC.Term.Const.Bool result))
++  | .error _ => CekMachine.State.Error
++
 +def cabolMkDataCaseState
 +    (d onConstr onMap onList onI onB : Expr) : Expr :=
 +  mkApp6 (mkConst ``cabolDataCaseState) d onConstr onMap onList onI onB
@@ -450,6 +469,14 @@ index ddbaa30..ebe6ed2 100644
 +
 +def cabolMkResidualOp (name : Name) (remaining : Nat) (stack : Expr) (op : Nat) (xs : Expr) : Expr :=
 +  mkApp4 (mkConst name) (mkNatLit remaining) stack (mkNatLit op) xs
++
++def cabolMkRunSerializeDataResidual (remaining : Nat) (stack d : Expr) : Expr :=
++  mkApp3 (mkConst ``cabolRunSerializeDataResidual) (mkNatLit remaining) stack d
++
++def cabolMkRunVerifyEd25519SignatureResidual
++    (remaining : Nat) (stack publicKey message signature : Expr) : Expr :=
++  mkApp5 (mkConst ``cabolRunVerifyEd25519SignatureResidual)
++    (mkNatLit remaining) stack publicKey message signature
 +
 +def cabolMkRunChooseDataResidual
 +    (remaining : Nat) (stack d constrCase mapCase listCase iCase bCase : Expr) : Expr :=
@@ -841,6 +868,16 @@ index ddbaa30..ebe6ed2 100644
 +    cabolRunInteger2 remaining stack args[1]! args[0]! ``PlutusCore.Integer.lessThanEqualsInteger true
 +  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.EqualsByteString && args.size == 2 then
 +    cabolRunByteString2 remaining stack args[1]! args[0]! ``PlutusCore.ByteString.equalsByteString true
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.SerializeData && args.size == 1 then
++    match (← cabolConstDataOfValue? args[0]!) with
++    | some d => cabolRunSerializeData remaining stack d
++    | none => cabolSelectedError remaining "serializeData expected Data" (cabolMkStateReturn stack args[0]!)
++  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.VerifyEd25519Signature && args.size == 3 then
++    match (← cabolConstByteStringOfValue? args[2]!), (← cabolConstByteStringOfValue? args[1]!), (← cabolConstByteStringOfValue? args[0]!) with
++    | some publicKey, some message, some signature =>
++        cabolRunVerifyEd25519Signature remaining stack publicKey message signature
++    | _, _, _ =>
++        cabolSelectedError remaining "verifyEd25519Signature expected ByteString args" (cabolMkStateReturn stack (cabolMkVBuiltin b (args.foldr cabolMkValueListCons cabolMkValueListNil) (mkConst ``PlutusCore.UPLC.Builtins.ExpectedBuiltinArgs.One)))
 +  else if cabolIsHead b ``PlutusCore.UPLC.Term.BuiltinFun.MkPairData && args.size == 2 then
 +    match (← cabolConstDataOfValue? args[1]!), (← cabolConstDataOfValue? args[0]!) with
 +    | some f, some s =>
@@ -989,6 +1026,14 @@ index ddbaa30..ebe6ed2 100644
 +      let c := if returnsBool then cabolMkConstBool r else cabolMkConstByteString r
 +      cabolRunCek remaining (cabolMkStateReturn stack (cabolMkVCon c))
 +  | _, _ => cabolSelectedError remaining s!"bytestring builtin expected ByteString args for {fn}" (cabolMkStateReturn stack v1)
++
++partial def cabolRunSerializeData (remaining : Nat) (stack d : Expr) : TermElabM Expr := do
++  return cabolMkRunSerializeDataResidual remaining stack (← whnf d)
++
++partial def cabolRunVerifyEd25519Signature
++    (remaining : Nat) (stack publicKey message signature : Expr) : TermElabM Expr := do
++  return cabolMkRunVerifyEd25519SignatureResidual remaining stack
++    (← whnf publicKey) (← whnf message) (← whnf signature)
 +
 +partial def cabolRunUnConstrData (remaining : Nat) (stack d : Expr) : TermElabM Expr := do
 +  let dWhnf ← whnf d
@@ -1322,11 +1367,11 @@ index ddbaa30..ebe6ed2 100644
 +def cabolOptimizePrepWithSpecializedCek (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
 +  cabolOptimizePrepSpecialized stx plutusScript totalFuel
 +
-@@ -40 +1359,2 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -40 +1404,2 @@ def preprocessImp : CommandElab := fun stx => do
 -        let (e, _) ← Optimize.main app|>.run default
 +        let totalFuel ← parseMaxSteps ⟨stx[4]⟩
 +        let e ← cabolOptimizePrepWithSpecializedCek stx plutusScript totalFuel
-@@ -144,10 +1464 @@ def preprocessImp : CommandElab := fun stx => do
+@@ -144,10 +1509 @@ def preprocessImp : CommandElab := fun stx => do
 -      -- validate that Type(f) := α₁ → .. → αₙ → List Term` ∧
 -      --  ∀ i ∈ [1..inputs.size], Type(inputs[i]!) = αᵢ
 -      let cekExec := Lean.mkConst ``cekExecuteProgram

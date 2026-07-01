@@ -2769,13 +2769,20 @@ dependencies.
   tightened with direct account input/output count and output-balance
   comparison premises and proved strict `Valid` under
   `BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_REUSE=0`, and the normal
-  1200s Lake timeout. Bank 00 is nonrecursive but still fails in
-  `CabolBlaster.Prepared` at Lean's default 200,000-heartbeat `whnf`
-  cap with a 62,091-byte / 766-line / 99-builtin profile; an
-  unlimited-heartbeat scratch probe was still running after several
-  minutes and was stopped. Treat bank-00..02, bank-04..05, and
-  bank-07..13 as strict proof-closure work over nonrecursive generated
-  profiles, not missing in-source Blaster sections.
+  1200s Lake timeout. Bank 00 is nonrecursive, but with generated
+  `Prepared.lean` heartbeats lifted it still timed out in
+  `CabolBlaster.Prepared` after a 1200s scratch probe on the
+  62,091-byte / 766-line / 99-builtin profile. A later bank-11 cheque
+  probe added explicit source hypotheses for successful
+  `VERIFY-ED25519-SIGNATURE` and extended the local prep-CEK patch with
+  compact residual handling for `SerializeData` and
+  `VerifyEd25519Signature`; a fresh generated-project check built
+  `CabolBlaster.Prepared` in 132s, and the preserved scratch workspace
+  built `Prepared`, `Obligations`, and `Diagnostics`, but
+  `CabolBlaster.Theorems` timed out after 1200s. Treat bank-00..02,
+  bank-04..05, and bank-07..13 as strict proof-closure work over
+  nonrecursive generated profiles, not missing in-source Blaster
+  sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
   preparation timeout by adding bounded
   `FIELD-INDEX OUTPUTS OCCURS 1 TIMES` context metadata and a

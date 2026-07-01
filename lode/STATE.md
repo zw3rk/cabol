@@ -23,6 +23,16 @@ property tests pass** (determinism / O1-O3 idempotence / corpus
 totality). A 2026-07-01 full `dune build @runtest` rerun passes after
 the Blaster proof-generator and docs refresh.
 
+2026-07-01 bank-11 cheque follow-up: the cheque theorem now carries an
+explicit successful `VERIFY-ED25519-SIGNATURE` premise, and the local
+prep-CEK patch handles `SerializeData` plus `VerifyEd25519Signature`
+as compact residuals. A clean generated-project prepared-only check
+builds `CabolBlaster.Prepared` in 132s; the preserved scratch workspace
+also builds `Prepared`, `Obligations`, and `Diagnostics`, while
+`CabolBlaster.Theorems` times out after 1200s. Bank-11 therefore
+remains open at theorem-side proof-search scale, not at source
+Blasterization or `Prepared` import.
+
 All six V3 script purposes are now wired end-to-end:
 SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.
 
