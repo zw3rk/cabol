@@ -8,7 +8,7 @@
 > nonrecursive at manifest level; bank-03 and bank-06 are strict
 > `Valid`, while bank-00..02, bank-04..05, and bank-07..13 still need
 > strict proof closure. The remaining hard fixtures are now classified
-> past source Blasterization: bank-00/01/04/05/10/11/12/13 reach
+> past source Blasterization: bank-00/01/04/05/07/10/11/12/13 reach
 > theorem-side timeout. That is not a known CABOL UPLC correctness gap.
 >
 > Previous
