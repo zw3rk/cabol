@@ -2832,6 +2832,14 @@ dependencies.
   Fresh non-theorem targets build for its nonrecursive 61,848-byte /
   763-line / 99-builtin profile, but warmed `CabolBlaster.Theorems`
   still times out after 300s.
+  A later payout lower-bound pass changed bank-00, bank-02, bank-04,
+  bank-05, and bank-11 through bank-13 attacker/cheque payout witnesses
+  from exact `COUNT 1` to `COUNT AT LEAST 1`, preserving the exploit
+  signal while dropping unnecessary non-match obligations. The fresh
+  `/tmp/cabol-bank00-lower-bound` run still builds `Prepared`,
+  `Obligations`, and `Diagnostics` with the same nonrecursive Bank-00
+  profile, but warmed `CabolBlaster.Theorems` still times out after
+  300s.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

@@ -73,6 +73,19 @@ before/after datum witnesses, and attacker payout shape. A fresh
 33 valid-context hypotheses. Warmed `CabolBlaster.Theorems` still times
 out after 300s, so Bank-13 remains theorem-side proof-search work.
 
+2026-07-02 bank payout lower-bound follow-up: bank-00, bank-02,
+bank-04, bank-05, and bank-11 through bank-13 now state attacker/cheque
+payout witnesses as `COUNT AT LEAST 1` instead of exact `COUNT 1` when
+the exact cardinality is not part of the validator guard. This preserves
+the exploit signal while removing unnecessary non-match obligations from
+the generated theorem hypotheses. A fresh `/tmp/cabol-bank00-lower-bound`
+run rebuilds `Prepared`, `Obligations`, and `Diagnostics` for the same
+nonrecursive 61,848-byte / 763-line / 99-builtin profile; the generated
+Bank-00 theorem still has 6 source hypotheses and 27 valid-context
+hypotheses, but the payout hypothesis is smaller. Warmed
+`CabolBlaster.Theorems` still times out after 300s, so the strict bank
+proof matrix is unchanged.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;

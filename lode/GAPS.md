@@ -18,6 +18,11 @@
 > fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
 > nonrecursive profile, while warmed `Theorems` still times out after
 > 300s.
+> A later payout lower-bound pass changed bank-00, bank-02, bank-04,
+> bank-05, and bank-11 through bank-13 attacker/cheque payout witnesses
+> from exact `COUNT 1` to `COUNT AT LEAST 1`; a fresh Bank-00
+> lower-bound run still builds `Prepared`, `Obligations`, and
+> `Diagnostics`, while warmed `Theorems` still times out after 300s.
 > A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses and still times out in
 > `CabolBlaster.Theorems` after 300s, even after scratch generated-theorem
