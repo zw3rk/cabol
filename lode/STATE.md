@@ -135,6 +135,20 @@ still build with a nonrecursive profile, but warmed
 `CabolBlaster.Theorems` times out after 300s. Keep bank-07 on the strict
 proof-closure list.
 
+2026-07-02 bank-07 pruning follow-up: the Bank-07 source theorem now
+drops proof-only config reference-input, owner-datum, and zero-mint
+assumptions and removes the unused config selection, owner redeemer
+field, reference-input bound, and mint value-map bounds. It keeps the
+account-token escape signal: one account token enters the account script,
+zero account tokens remain at the account script, and one account token
+is paid to the attacker address, plus the bank/account lovelace and
+balance-transition witnesses used by the validator guards. A fresh
+`/tmp/cabol-bank07-pruned` run rebuilds `Prepared`, `Obligations`, and
+`Diagnostics` for a nonrecursive 132,205-byte / 1,606-line /
+235-builtin profile; the generated theorem has 14 source hypotheses.
+Warmed `CabolBlaster.Theorems` still times out after 300s, so Bank-07
+remains theorem-side proof-search work.
+
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input
 lovelace, updated-account equality, and non-negative account balance.

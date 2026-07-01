@@ -2796,7 +2796,12 @@ dependencies.
   non-negative bank delta, updated-account equality, and non-negative
   account balance. Its fresh non-theorem targets build with a
   nonrecursive profile, but warmed `CabolBlaster.Theorems` still times
-  out after 300s.
+  out after 300s. A later bank-07 source-pruning pass removed proof-only
+  config reference-input, owner-datum, and zero-mint assumptions plus
+  matching unused metadata; fresh `Prepared`, `Obligations`, and
+  `Diagnostics` still build for its nonrecursive 132,205-byte /
+  1,606-line / 235-builtin profile, but warmed `CabolBlaster.Theorems`
+  still times out after 300s.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed

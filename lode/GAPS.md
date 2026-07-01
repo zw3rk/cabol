@@ -19,6 +19,11 @@
 > simplification/owner-fact clearing probes. A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
+> A later bank-07 source-pruning pass removed proof-only config,
+> owner-datum, and zero-mint assumptions plus matching unused metadata;
+> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
+> nonrecursive profile, while warmed `Theorems` still times out after
+> 300s.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. Bank-08 now carries the same account-balance transition
