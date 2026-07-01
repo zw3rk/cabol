@@ -53,11 +53,13 @@ bank-07, bank-08, and bank-09 now build `Prepared`, `Obligations`, and
 case. Bank-00 is no longer a
 `Prepared`-phase timeout.
 
-2026-07-01 bank-02 follow-up: the source theorem now carries exact
-account-script input/output counts plus the whole-datum continuation
-predicate already implied by the runtime account-output checks. With
-that strengthened witness, bank-02 builds `Prepared`, `Obligations`, and
-`Diagnostics`; `CabolBlaster.Theorems` times out after 1200s.
+2026-07-02 bank-02 follow-up: the source theorem now keeps the exact
+account-script input count, but aligns the account continuation output
+predicates with the validator's lower-bound runtime checks using
+`COUNT AT LEAST 1`; the whole-datum continuation, bank total, and
+attacker-payment witnesses remain present. With that witness shape,
+bank-02 builds `Prepared`, `Obligations`, and `Diagnostics`;
+`CabolBlaster.Theorems` still times out.
 
 All six V3 script purposes are now wired end-to-end:
 SPENDING, MINTING, CERTIFYING, REWARDING, VOTING, PROPOSING.
