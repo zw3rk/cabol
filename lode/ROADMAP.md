@@ -2773,6 +2773,10 @@ dependencies.
   bank 09 are nonrecursive and now build `Prepared`, `Obligations`, and
   `Diagnostics` under the residualized prep profile, but
   `CabolBlaster.Theorems` times out after 1200s for each case.
+  Bank 02 now carries exact account input/output count and whole-datum
+  continuation hypotheses matching its runtime account-output checks;
+  it also builds `Prepared`, `Obligations`, and `Diagnostics`, but
+  `CabolBlaster.Theorems` times out after 1200s.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling
