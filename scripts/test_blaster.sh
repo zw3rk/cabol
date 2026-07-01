@@ -419,6 +419,7 @@ done
 for expected in \
   'import CabolBlaster.Spec' \
   '#import_uplc blaster_theorem_testObligationValidator PlutusV3 single_cbor_hex "artifacts/blaster_theorem_test.single-cbor.hex"' \
+  'set_option maxHeartbeats 0' \
   '#prep_uplc applied_blaster_theorem_test blaster_theorem_testObligationValidator spendingInputs 10000' \
   'def cabolBlasterPrepFuel : Nat := 10000'
 do
@@ -565,6 +566,7 @@ for expected in \
   '-- `#prep_uplc` fuel bounds the generated CEK evaluator. Too-low' \
   '-- make `SCRIPT ACCEPTS` obligations falsify by evaluator exhaustion even' \
   '-- when the script accepts under a larger budget.' \
+  'set_option maxHeartbeats 0' \
   '#prep_uplc applied_blaster_true_theorem_test blaster_true_theorem_testObligationValidator spendingInputs 10000'
 do
   if ! grep -qF -- "$expected" "$proof_prepared"; then

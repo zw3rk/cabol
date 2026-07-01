@@ -13816,6 +13816,7 @@ let test_generated_true_theorem _ =
     "-- make `SCRIPT ACCEPTS` obligations falsify by evaluator exhaustion even";
   assert_contains prepared
     "-- when the script accepts under a larger budget.";
+  assert_contains prepared "set_option maxHeartbeats 0";
   assert_contains lean "theorem accept_success_is_true :";
   assert_contains lean
     "cabolBlasterDiagnostic_accept_success_is_true_obligation (isSuccessful (applied_blaster_theorem_test.prop ctx)) ctx := by";

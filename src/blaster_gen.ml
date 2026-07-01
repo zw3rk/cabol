@@ -12233,6 +12233,8 @@ open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
 open PlutusCore.UPLC.Utils
 
+set_option maxHeartbeats 0
+
 #import_uplc %s PlutusV3 single_cbor_hex %S
 %s
 
