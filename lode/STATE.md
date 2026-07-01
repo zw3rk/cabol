@@ -140,6 +140,17 @@ bank-07, bank-08, and bank-09 now build `Prepared`, `Obligations`, and
 case. Bank-00 is no longer a
 `Prepared`-phase timeout.
 
+2026-07-02 bank-00 pruning follow-up: the overdraw theorem now drops the
+proof-only account-owner datum assumption and matching unused redeemer
+field while keeping the runtime owner signature, bank continuation
+lovelace, account negative-balance output, and attacker payout shape. A
+fresh `/tmp/cabol-bank00-pruned` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` for a nonrecursive 61,848-byte /
+763-line / 99-builtin profile; the generated theorem has 6 source
+hypotheses and 27 valid-context hypotheses. Warmed
+`CabolBlaster.Theorems` still times out after 300s, so Bank-00 remains
+theorem-side proof-search work.
+
 2026-07-02 bank-01 follow-up: the source theorem now carries the
 validator's actual balance-transition witnesses: account input balance,
 bank input/output lovelace, updated-account equality, and non-negative

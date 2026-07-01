@@ -2825,7 +2825,13 @@ dependencies.
   to `...Bounded n` helper definitions for bounded contexts. A bank-00
   guard-function theorem probe using that shape still timed out in
   `CabolBlaster.Theorems` after 300s, so keep bank-00 on the strict
-  proof-closure list.
+  proof-closure list. A later bank-00 source-pruning pass removed the
+  proof-only account-owner datum assumption and matching unused redeemer
+  field while keeping the runtime owner signature, bank continuation
+  lovelace, account negative-balance output, and attacker payout shape.
+  Fresh non-theorem targets build for its nonrecursive 61,848-byte /
+  763-line / 99-builtin profile, but warmed `CabolBlaster.Theorems`
+  still times out after 300s.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

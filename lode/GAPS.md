@@ -13,7 +13,12 @@
 > A 2026-07-02 bounded theorem FUNCTION operand lowering removed another
 > recursive helper source for bounded contexts, but a bank-00
 > guard-function theorem probe still timed out in `CabolBlaster.Theorems`
-> after 300s. A bank-01 guard-aligned source theorem probe now carries
+> after 300s. A later bank-00 source-pruning pass removed the proof-only
+> account-owner datum assumption plus matching unused redeemer field;
+> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
+> nonrecursive profile, while warmed `Theorems` still times out after
+> 300s.
+> A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses and still times out in
 > `CabolBlaster.Theorems` after 300s, even after scratch generated-theorem
 > simplification/owner-fact clearing probes. A bank-07 guard-aligned
