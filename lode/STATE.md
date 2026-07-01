@@ -108,6 +108,18 @@ nonrecursive profiles (`bank-04`: 116,159 UPLC text bytes / 1,417 lines /
 Warmed `CabolBlaster.Theorems` runs still time out after 300s for both,
 so the strict proof matrix is unchanged.
 
+2026-07-02 bank-05 pruning follow-up: the fake-config misconfiguration
+theorem now drops proof-only attacker-signature and owner-datum
+assumptions plus the matching unused signatory and owner metadata. It
+keeps the fake-config reference input, fake-account input/output
+transition, bank-account lovelace relation, and attacker payout that
+define the exploit shape. A fresh `/tmp/cabol-bank05-pruned` run rebuilds
+`Prepared`, `Obligations`, and `Diagnostics` for a nonrecursive
+131,429-byte / 1,596-line / 234-builtin profile; the generated theorem
+has 12 source hypotheses and 29 valid-context hypotheses. Warmed
+`CabolBlaster.Theorems` still times out after 300s, so Bank-05 remains
+theorem-side proof-search work, not missing Blasterization.
+
 2026-07-01 bank-00/bank-01/bank-05/bank-07/bank-08/bank-09 follow-up:
 reusing the same residualized prep profile, bank-00, bank-01, bank-05,
 bank-07, bank-08, and bank-09 now build `Prepared`, `Obligations`, and

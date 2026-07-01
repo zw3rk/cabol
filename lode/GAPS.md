@@ -26,7 +26,13 @@
 > 300s.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
-> after 300s. Bank-08 now carries the same account-balance transition
+> after 300s. A later bank-05 source-pruning pass removed proof-only
+> attacker-signature and owner-datum assumptions plus matching unused
+> signatory/owner metadata while keeping the fake-config exploit shape;
+> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
+> nonrecursive profile, while warmed `Theorems` still times out after
+> 300s.
+> Bank-08 now carries the same account-balance transition
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-08 source-pruning pass removed proof-only config,
 > owner-datum, and zero-mint assumptions plus matching unused metadata;

@@ -2861,7 +2861,14 @@ dependencies.
   context bound, mint value-map bounds, and proof-only owner/inflated /
   zero-mint assumptions; fresh `Prepared`, `Obligations`, and
   `Diagnostics` still build, but warmed `CabolBlaster.Theorems` still
-  times out after 300s. Treat bank-00..02, bank-04..05, and
+  times out after 300s. A later bank-05 source-pruning pass removed
+  proof-only attacker-signature and owner-datum assumptions plus matching
+  unused signatory/owner metadata, while keeping the fake-config
+  reference input, account transition, bank lovelace relation, and
+  attacker payout that define the exploit. Fresh non-theorem targets
+  build for its nonrecursive 131,429-byte / 1,596-line / 234-builtin
+  profile, but warmed `CabolBlaster.Theorems` still times out after
+  300s. Treat bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
