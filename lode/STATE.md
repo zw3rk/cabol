@@ -142,6 +142,19 @@ Fresh generated-project non-theorem targets build with a nonrecursive
 profile (194,591 UPLC text bytes / 2,348 lines / 335 builtins), but
 warmed `CabolBlaster.Theorems` still times out after 300s.
 
+2026-07-02 bank-08 pruning follow-up: the Bank-08 source theorem now
+drops proof-only config reference-input, owner-datum, and zero-mint
+assumptions and removes the unused config selection, owner redeemer
+field, reference-input bound, and mint value-map bounds. It keeps the
+self-collision exploit signal that an account token escapes to the
+attacker address, plus the bank/account token, lovelace, balance
+transition, and non-negative balance witnesses used by the validator
+guards. A fresh `/tmp/cabol-bank08-pruned` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` for the same nonrecursive 194,591-byte
+/ 2,348-line / 335-builtin profile; the generated theorem has 13 source
+hypotheses. Warmed `CabolBlaster.Theorems` still times out after 300s,
+so Bank-08 remains theorem-side proof-search work.
+
 2026-07-02 bank-02 follow-up: the source theorem now keeps the exact
 account-script input count, but aligns the account continuation output
 predicates with the validator's lower-bound runtime checks using

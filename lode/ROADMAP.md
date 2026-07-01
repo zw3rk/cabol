@@ -2800,7 +2800,12 @@ dependencies.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed
-  `CabolBlaster.Theorems` still times out after 300s.
+  `CabolBlaster.Theorems` still times out after 300s. A later bank-08
+  source-pruning pass removed proof-only config reference-input,
+  owner-datum, and zero-mint assumptions plus matching unused metadata;
+  fresh `Prepared`, `Obligations`, and `Diagnostics` still build for its
+  nonrecursive 194,591-byte / 2,348-line / 335-builtin profile, but
+  warmed `CabolBlaster.Theorems` still times out after 300s.
   Bank 02 now keeps the exact account input count while using
   lower-bound account output continuation hypotheses (`COUNT AT LEAST
   1`) that match its runtime account-output checks. The whole-datum

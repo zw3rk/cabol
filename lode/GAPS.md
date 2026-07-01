@@ -23,6 +23,11 @@
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. Bank-08 now carries the same account-balance transition
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
+> A later bank-08 source-pruning pass removed proof-only config,
+> owner-datum, and zero-mint assumptions plus matching unused metadata;
+> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
+> nonrecursive profile, while warmed `Theorems` still times out after
+> 300s.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a
