@@ -19,7 +19,9 @@
 > simplification/owner-fact clearing probes. A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
-> That is not a known CABOL UPLC correctness gap.
+> Bank-04 and bank-05 now carry their account-balance transition
+> equation witnesses and also still time out in `CabolBlaster.Theorems`
+> after 300s. That is not a known CABOL UPLC correctness gap.
 >
 > Previous
 > 2026-06-27 fixture follow-up: the fused

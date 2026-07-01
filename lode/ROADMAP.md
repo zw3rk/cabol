@@ -2777,6 +2777,11 @@ dependencies.
   bank 09 are nonrecursive and now build `Prepared`, `Obligations`, and
   `Diagnostics` under the residualized prep profile, but
   `CabolBlaster.Theorems` times out after 1200s for each case.
+  Bank 04 and bank 05 now carry the runtime account-balance transition
+  equation in their theorem witnesses by adding bank input lovelace and
+  the expected zero account continuation balance relation. Fresh
+  non-theorem targets build with nonrecursive profiles, but warmed
+  `CabolBlaster.Theorems` runs still time out after 300s for both.
   Bank 01 now additionally carries the validator's real
   balance-transition witnesses in its source theorem: account input
   balance, bank input/output lovelace, updated-account equality, and

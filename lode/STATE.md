@@ -47,6 +47,15 @@ for each case. Both are therefore now classified as theorem-side
 proof-search scale, not `Prepared` recursion failures or missing source
 Blasterization.
 
+2026-07-02 bank-04/bank-05 follow-up: both theorem witnesses now carry
+the runtime account-balance transition equation by adding bank input
+lovelace and the expected zero account continuation balance relation.
+Fresh generated-project non-theorem targets still build with
+nonrecursive profiles (`bank-04`: 116,159 UPLC text bytes / 1,417 lines /
+208 builtins; `bank-05`: 131,429 bytes / 1,596 lines / 234 builtins).
+Warmed `CabolBlaster.Theorems` runs still time out after 300s for both,
+so the strict proof matrix is unchanged.
+
 2026-07-01 bank-00/bank-01/bank-05/bank-07/bank-08/bank-09 follow-up:
 reusing the same residualized prep profile, bank-00, bank-01, bank-05,
 bank-07, bank-08, and bank-09 now build `Prepared`, `Obligations`, and
