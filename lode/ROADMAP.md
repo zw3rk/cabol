@@ -2888,7 +2888,14 @@ dependencies.
   presence, account balance transition, owner preservation, and attacker
   payout shape. Fresh non-theorem targets build for its nonrecursive
   94,262-byte / 1,152-line / 181-builtin profile, but warmed
-  `CabolBlaster.Theorems` still times out after 300s. Treat
+  `CabolBlaster.Theorems` still times out after 300s. A later bank-12
+  source-pruning pass removed proof-only config-reference, owner mirror,
+  and bank-continuation-lovelace assumptions plus matching unused
+  metadata, while keeping the runtime cheque amount/key/signature,
+  owner-hash binding, account balance transition, owner preservation,
+  and attacker payout shape. Fresh non-theorem targets build for its
+  nonrecursive 95,551-byte / 1,167-line / 185-builtin profile, but
+  warmed `CabolBlaster.Theorems` still times out after 300s. Treat
   bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.

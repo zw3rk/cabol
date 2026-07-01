@@ -49,6 +49,18 @@ has 12 source hypotheses and 30 valid-context hypotheses. Warmed
 `CabolBlaster.Theorems` still times out after 300s, so Bank-11 remains
 theorem-side proof-search work.
 
+2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
+drops proof-only config-reference, owner mirror, and
+bank-continuation-lovelace assumptions plus matching unused metadata. It
+keeps the runtime cheque amount/key/signature, owner-hash binding,
+account balance transition, owner preservation, and attacker payout
+shape. A fresh `/tmp/cabol-bank12-pruned` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` for a nonrecursive 95,551-byte /
+1,167-line / 185-builtin profile; the generated theorem has 13 source
+hypotheses and 30 valid-context hypotheses. Warmed
+`CabolBlaster.Theorems` still times out after 300s, so Bank-12 remains
+theorem-side proof-search work.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;
