@@ -2625,9 +2625,11 @@ dependencies.
   `make test-blaster-ctf-prep-cek-nix` is the named local Blaster
   CEK/proof fast-path profile; it keeps the default CTF runner unchanged
   while setting `BLASTER_LAKE_REUSE=0`, `BLASTER_LAKE_PREP_CEK=1`, and a
-  default 1200-second Lake timeout. `make test-blaster-ctf-06-nix` and
-  `make test-blaster-ctf-07-nix` are focused wrappers over that profile
-  for `ctf-06-tipjar-v2` and `ctf-07-multisig-treasury-v2`.
+  default 1200-second Lake timeout. `make test-blaster-ctf-06-nix`,
+  `make test-blaster-ctf-07-nix`, `make test-blaster-ctf-09-nix`,
+  `make test-blaster-bank-03-nix`, and
+  `make test-blaster-bank-06-nix` are focused wrappers over that profile
+  for the strict `Valid` prep-CEK cases.
   `make test-blaster-ctf-nix` and
   `make test-blaster-ctf-obligations-nix` are the preferred CTF proof
   gates when using the flake-built Lean dependency closure: they build
@@ -2760,7 +2762,8 @@ dependencies.
   profile, and the focused strict Nix gate builds
   `CabolBlaster.Prepared`, `CabolBlaster.Obligations`,
   `CabolBlaster.Theorems`, and `CabolBlaster.Diagnostics`; the theorem
-  build reports `Valid`. Bank 06 is therefore no longer on the
+  build reports `Valid`. `make test-blaster-bank-06-nix` is the focused
+  wrapper for this gate. Bank 06 is therefore no longer on the
   recursive-list preparation blocker track.
   A 2026-07-01 bank proof pass added explicit bounded witness metadata
   to the remaining bank fixtures. All bank-00 through bank-13 manifests
@@ -2769,7 +2772,8 @@ dependencies.
   tightened with direct account input/output count and output-balance
   comparison premises and proved strict `Valid` under
   `BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_REUSE=0`, and the normal
-  1200s Lake timeout. Bank 00, bank 01, bank 05, bank 07, bank 08, and
+  1200s Lake timeout; `make test-blaster-bank-03-nix` is the focused
+  wrapper for that gate. Bank 00, bank 01, bank 05, bank 07, bank 08, and
   bank 09 are nonrecursive and now build `Prepared`, `Obligations`, and
   `Diagnostics` under the residualized prep profile, but
   `CabolBlaster.Theorems` times out after 1200s for each case.

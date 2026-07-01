@@ -1,4 +1,4 @@
-.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-09-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
+.PHONY: help build test clean repl doc fmt lint setup test-pluc-parse test-pluc-eval test-pluc-costs test-pluc-integration test-o3-correctness test-cip171 test-blaster test-blaster-strict test-blaster-nix test-blaster-smoke-strict test-blaster-smoke-strict-nix test-blaster-ctf-strict test-blaster-ctf-nix test-blaster-ctf-prep-cek-nix test-blaster-ctf-06-nix test-blaster-ctf-07-nix test-blaster-ctf-09-nix test-blaster-bank-03-nix test-blaster-bank-06-nix test-blaster-ctf-obligations test-blaster-ctf-obligations-nix test-blaster-ctf-optimize test-blaster-ctf-optimize-nix test-blaster-ctf-driver test-blaster-manifest-runner test-blaster-manifest-validator audit-cardano-ctf audit-cardano-ctf-upstream compare-ctf06-aiken test-compare-ctf06-aiken compile-aiken-refs test-equivalence compile-examples
 
 # Default target
 help: ## Show this help message
@@ -272,6 +272,14 @@ test-blaster-ctf-07-nix: ## Prove CTF-07 with local Blaster CEK/proof fast paths
 
 test-blaster-ctf-09-nix: ## Prove CTF-09 with local Blaster CEK/proof fast paths
 	@BLASTER_CTF_CASES=ctf-09-multisig-treasury-v3 \
+	 $(MAKE) test-blaster-ctf-prep-cek-nix
+
+test-blaster-bank-03-nix: ## Prove bank-03 with local Blaster CEK/proof fast paths
+	@BLASTER_CTF_CASES=bank-03-increase-balance \
+	 $(MAKE) test-blaster-ctf-prep-cek-nix
+
+test-blaster-bank-06-nix: ## Prove bank-06 with local Blaster CEK/proof fast paths
+	@BLASTER_CTF_CASES=bank-06-free-mint \
 	 $(MAKE) test-blaster-ctf-prep-cek-nix
 
 test-blaster-ctf-obligations: ## Build CTF Blaster Spec/Obligations; set BLASTER_CTF_CASES/WORKDIR for focused runs
