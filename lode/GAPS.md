@@ -30,6 +30,12 @@
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
+> A later bank-10 source-pruning pass removed unused config
+> reference-input, owner/inflated redeemer, dead reference-input bound,
+> and mint value-map metadata and kept only the negative-balance exploit
+> signal plus validator guard witnesses. The fresh pruned
+> generated-project run still rebuilds `Prepared`, `Obligations`, and
+> `Diagnostics`, while warmed `Theorems` still times out after 300s.
 > That is not a known CABOL UPLC correctness gap.
 >
 > Previous

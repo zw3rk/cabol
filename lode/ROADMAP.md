@@ -2840,7 +2840,12 @@ dependencies.
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after
   300s; deeper scratch bounded-list splitting plus broad simplification
-  also timed out. Treat bank-00..02, bank-04..05, and
+  also timed out. A later bank-10 source-pruning pass removed the unused
+  config reference-input, owner/inflated redeemer fields, reference-input
+  context bound, mint value-map bounds, and proof-only owner/inflated /
+  zero-mint assumptions; fresh `Prepared`, `Obligations`, and
+  `Diagnostics` still build, but warmed `CabolBlaster.Theorems` still
+  times out after 300s. Treat bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`

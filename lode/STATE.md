@@ -60,6 +60,20 @@ probe with `simp_all` before a forced failure timed out after 60s. Keep
 bank-10 classified as theorem/simplification scale over the finite
 profile, not missing source Blasterization.
 
+2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
+drops proof-only config reference-input, inflated/owner datum-field, and
+zero-mint assumptions, keeps the exploit's negative-balance output plus
+explicit `LT-INTEGER(NEGATIVE-BALANCE, 0)`, and removes the unused
+config reference input, dead owner/inflated redeemer fields, reference
+input bound, and mint value-map bounds from the fixture metadata. A fresh
+`/tmp/cabol-bank10-pruned` run still rebuilds `Prepared`,
+`Obligations`, and `Diagnostics`; the UPLC profile remains 116,917 bytes
+/ 1,424 lines / 197 builtins because the removed fields were not runtime
+reads. The generated theorem shrinks from 239 to 235 lines and from 27
+to 26 valid-context hypotheses, but warmed `CabolBlaster.Theorems` still
+times out after 300s. Bank-10 therefore remains strict proof-search
+work, not missing Blasterization or an over-broad source theorem.
+
 2026-07-01 bank-04/bank-10 follow-up: the local prep-CEK patch now
 residualizes symbolic `DataList` and `PairDataList` head/tail/null
 operations instead of recursively splitting their unknown constructors
