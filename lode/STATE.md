@@ -49,6 +49,17 @@ build verifies the new hash/equality witness shape, but a scratch
 post-witness `CabolBlaster.Prepared` probe still timed out after 600s;
 the strict bank proof matrix is therefore unchanged.
 
+2026-07-02 bank-10 focused follow-up: a fresh generated-project run
+after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
+`Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /
+1,424-line / 197-builtin profile. A warmed `CabolBlaster.Theorems` run
+still times out after 300s. Scratch generated-theorem probes that split
+bounded input/output lists more deeply and added a broad `simp_all`
+before the final proof still timed out after 240s; a residual-inspection
+probe with `simp_all` before a forced failure timed out after 60s. Keep
+bank-10 classified as theorem/simplification scale over the finite
+profile, not missing source Blasterization.
+
 2026-07-01 bank-04/bank-10 follow-up: the local prep-CEK patch now
 residualizes symbolic `DataList` and `PairDataList` head/tail/null
 operations instead of recursively splitting their unknown constructors

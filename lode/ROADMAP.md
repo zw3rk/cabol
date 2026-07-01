@@ -2836,7 +2836,11 @@ dependencies.
   `BLAKE2B-224(CHEQUE-KEY) = OWNER-PKH` owner-binding premises. A
   focused bank-12 `Spec`/`Obligations` build verifies that new shape, but
   a post-witness `Prepared` scratch probe still timed out after 600s, so
-  strict proof closure remains open. Treat bank-00..02, bank-04..05, and
+  strict proof closure remains open. A fresh post-witness bank-10
+  generated-project run builds `Prepared`, `Obligations`, and
+  `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after
+  300s; deeper scratch bounded-list splitting plus broad simplification
+  also timed out. Treat bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.
   A 2026-06-19 follow-up closed the earlier `ctf-01-sell-nft`
