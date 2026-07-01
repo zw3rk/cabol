@@ -49,6 +49,21 @@ build verifies the new hash/equality witness shape, but a scratch
 post-witness `CabolBlaster.Prepared` probe still timed out after 600s;
 the strict bank proof matrix is therefore unchanged.
 
+2026-07-02 bank-09 pruning follow-up: the Bank-09 source theorem now
+drops proof-only config/reference-UTxO, current-spending-UTxO,
+owner-datum, bank-lovelace-output, and zero-mint assumptions, and removes
+the unused config/UTxO selections, owner and bank-lovelace redeemer
+fields, reference-input bound, and mint value-map bounds from the
+fixture metadata. The theorem still states the twin-bank exploit shape:
+two bank inputs, one bank output, one account input/output transition,
+account token witnesses, non-negative account output balance, and an
+attacker lovelace payment with `COUNT AT LEAST 1`. A fresh
+`/tmp/cabol-bank09-pruned` run rebuilds `Prepared`, `Obligations`, and
+`Diagnostics` for a nonrecursive 176,912-byte / 2,134-line /
+305-builtin profile; the generated theorem has 10 source hypotheses.
+Warmed `CabolBlaster.Theorems` still times out after 300s, so Bank-09
+remains theorem-side proof-search work.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /

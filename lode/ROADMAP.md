@@ -2836,7 +2836,13 @@ dependencies.
   `BLAKE2B-224(CHEQUE-KEY) = OWNER-PKH` owner-binding premises. A
   focused bank-12 `Spec`/`Obligations` build verifies that new shape, but
   a post-witness `Prepared` scratch probe still timed out after 600s, so
-  strict proof closure remains open. A fresh post-witness bank-10
+  strict proof closure remains open. A later bank-09 source-pruning pass
+  removed proof-only config/reference-UTxO, current-spending-UTxO,
+  owner-datum, bank-lovelace-output, and zero-mint assumptions plus
+  matching unused metadata; fresh `Prepared`, `Obligations`, and
+  `Diagnostics` build for its nonrecursive 176,912-byte / 2,134-line /
+  305-builtin profile, but warmed `CabolBlaster.Theorems` still times out
+  after 300s. A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after
   300s; deeper scratch bounded-list splitting plus broad simplification

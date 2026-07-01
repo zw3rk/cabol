@@ -27,6 +27,11 @@
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a
 > post-witness `Prepared` probe still timed out after 600s.
+> A later bank-09 source-pruning pass removed proof-only config/UTxO,
+> owner, bank-lovelace-output, and zero-mint assumptions plus matching
+> unused metadata; fresh `Prepared`, `Obligations`, and `Diagnostics`
+> still build for the nonrecursive profile, while warmed `Theorems`
+> still times out after 300s.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
