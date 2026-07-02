@@ -14,6 +14,7 @@ and parse_error = {
   filename : string;
   line : int;
   column : int;
+  diagnostic_code : string option;
   message : string;
 }
 

@@ -487,6 +487,18 @@ let assert_has_phased_diagnostic label phase code diagnostics =
          label (Cabol_midnight.Input_adapter.string_of_failure_phase phase)
          code actual)
 
+let assert_parse_diagnostic_code label expected_code error =
+  match error.Cabol_parser.Parse.diagnostic_code with
+  | Some actual when String.equal actual expected_code -> ()
+  | Some actual ->
+      failwith
+        (Printf.sprintf "%s expected parser diagnostic %s, got %s" label
+           expected_code actual)
+  | None ->
+      failwith
+        (Printf.sprintf "%s expected parser diagnostic %s, got <none>"
+           label expected_code)
+
 let parsed_target_name program =
   Cabol_common.Ast.string_of_compiler_target
     program.Cabol_common.Ast.environment.node.compiler_target
@@ -718,6 +730,11 @@ let assert_invalid_rendered_source label program =
       | Cabol_parser.Parse.Ok _ ->
           failwith (label ^ " invalid source unexpectedly parsed")
       | Cabol_parser.Parse.Error error ->
+          (match rendered.expected_parse_diagnostic_code with
+          | Some code -> assert_parse_diagnostic_code label code error
+          | None ->
+              failwith
+                (label ^ " parser failure is missing expected parser code"));
           assert_contains_text label fragment error.message)
   | None -> (
       match parse_invalid_rendered_source rendered with

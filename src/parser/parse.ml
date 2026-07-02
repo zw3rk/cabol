@@ -13,6 +13,7 @@ and parse_error = {
   filename : string;
   line : int;
   column : int;
+  diagnostic_code : string option;
   message : string;
 }
 
@@ -25,10 +26,37 @@ let position_info pos =
   let column = pos.Lexing.pos_cnum - pos.Lexing.pos_bol in
   (line, column)
 
+(** Stable machine-readable codes for parser-owned diagnostics. Human
+    messages stay unchanged; generated replay and LSP clients should use
+    these codes when present. *)
+let diagnostic_code_of_message message =
+  let has_prefix prefix text =
+    let prefix_length = String.length prefix in
+    String.length text >= prefix_length
+    && String.sub text 0 prefix_length = prefix
+  in
+  if
+    has_prefix "CONFIGURATION SECTION requires COMPILER-TARGET." message
+  then Some "CABOL-TARGET-MISSING"
+  else if
+    has_prefix "Unknown COMPILER-TARGET PLUTUS-UPLC-V3." message
+  then Some "CABOL-TARGET-UNSUPPORTED"
+  else if has_prefix "Unknown COMPILER-TARGET " message then
+    Some "CABOL-TARGET-UNKNOWN"
+  else if
+    has_prefix "DISCLOSE target FROM source is invalid." message
+  then Some "CABOL-DISCLOSURE-DIRECTION"
+  else None
+
 (** Create error from position and message *)
-let make_error filename pos message =
+let make_error ?diagnostic_code filename pos message =
   let line, column = position_info pos in
-  { filename; line; column; message }
+  let diagnostic_code =
+    match diagnostic_code with
+    | Some _ as code -> code
+    | None -> diagnostic_code_of_message message
+  in
+  { filename; line; column; diagnostic_code; message }
 
 (** Parse a string containing CABOL source code *)
 let parse_string ?(filename = "<string>") source =
@@ -38,7 +66,9 @@ let parse_string ?(filename = "<string>") source =
     Ok program
   with
   | Lexer.LexError (msg, pos) ->
-      Error (make_error filename pos ("Lexical error: " ^ msg))
+      Error
+        (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR" filename pos
+           ("Lexical error: " ^ msg))
   | Parser.Error ->
       let pos = lexbuf.Lexing.lex_curr_p in
       let _line_start = pos.pos_bol in
@@ -50,13 +80,19 @@ let parse_string ?(filename = "<string>") source =
           List.nth lines (pos.pos_lnum - 1)
         with _ -> ""
       in
-      let enhanced_msg = Syntax_helper.format_syntax_error filename pos "Syntax error" source_line in
-      Error (make_error filename pos enhanced_msg)
+      let enhanced_msg =
+        Syntax_helper.format_syntax_error filename pos "Syntax error"
+          source_line
+      in
+      Error
+        (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
+           enhanced_msg)
   | Failure msg -> Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
   | e ->
       let pos = lexbuf.Lexing.lex_curr_p in
       Error
-        (make_error filename pos ("Unexpected error: " ^ Printexc.to_string e))
+        (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename pos
+           ("Unexpected error: " ^ Printexc.to_string e))
 
 (** Parse a file containing CABOL source code (without preprocessing) *)
 let parse_file_raw filename =
@@ -69,7 +105,9 @@ let parse_file_raw filename =
         Ok program
       with
       | Lexer.LexError (msg, pos) ->
-          Error (make_error filename pos ("Lexical error: " ^ msg))
+          Error
+            (make_error ~diagnostic_code:"CABOL-LEXICAL-ERROR" filename pos
+               ("Lexical error: " ^ msg))
       | Parser.Error ->
           let pos = lexbuf.Lexing.lex_curr_p in
           (* Read the source line from file for better error reporting *)
@@ -79,19 +117,31 @@ let parse_file_raw filename =
               input_line channel
             with _ -> ""
           in
-          let enhanced_msg = Syntax_helper.format_syntax_error filename pos "Syntax error" source_line in
-          Error (make_error filename pos enhanced_msg)
+          let enhanced_msg =
+            Syntax_helper.format_syntax_error filename pos "Syntax error"
+              source_line
+          in
+          Error
+            (make_error ~diagnostic_code:"CABOL-SYNTAX-ERROR" filename pos
+               enhanced_msg)
       | Failure msg -> Error (make_error filename lexbuf.Lexing.lex_curr_p msg)
       | e ->
           let pos = lexbuf.Lexing.lex_curr_p in
           Error
-            (make_error filename pos
+            (make_error ~diagnostic_code:"CABOL-PARSE-UNEXPECTED" filename pos
                ("Unexpected error: " ^ Printexc.to_string e))
     in
     close_in channel;
     result
   with Sys_error msg ->
-    Error { filename; line = 0; column = 0; message = "File error: " ^ msg }
+    Error
+      {
+        filename;
+        line = 0;
+        column = 0;
+        diagnostic_code = Some "CABOL-FILE-ERROR";
+        message = "File error: " ^ msg;
+      }
 
 (** Parse a file containing CABOL source code (with preprocessing) *)
 let parse_file ?(copy_dirs = []) filename =
@@ -120,7 +170,14 @@ let parse_file ?(copy_dirs = []) filename =
     | Ok program -> Ok (Type_expansion.expand_program program)
     | Error _ as e -> e
   with Sys_error msg ->
-    Error { filename; line = 0; column = 0; message = "File error: " ^ msg }
+    Error
+      {
+        filename;
+        line = 0;
+        column = 0;
+        diagnostic_code = Some "CABOL-FILE-ERROR";
+        message = "File error: " ^ msg;
+      }
 
 (** Parse a file, raising ParseError on failure *)
 let parse_file_exn filename =

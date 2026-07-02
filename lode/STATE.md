@@ -2521,9 +2521,13 @@ as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
 reversed disclosure, mixed byte/scalar storage sugar, overwide public
 entry arguments, overwide ledger snapshots, and overwide witness returns.
-MZK-P is still blocked on broader positive renderers, generalized
-invalid-profile generation, malformed-emitter fixtures, scenario/ABI
-generation, shrinkers, and versioned replay files.
+Parser-owned target/disclosure failures now carry machine-readable
+parser diagnostic codes (`CABOL-TARGET-MISSING`,
+`CABOL-TARGET-UNKNOWN`, `CABOL-TARGET-UNSUPPORTED`, and
+`CABOL-DISCLOSURE-DIRECTION`), and LSP parser diagnostics surface those
+codes. MZK-P is still blocked on broader positive renderers,
+generalized invalid-profile generation, malformed-emitter fixtures,
+scenario/ABI generation, shrinkers, and versioned replay files.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:

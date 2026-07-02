@@ -18394,6 +18394,8 @@ END CONTRACT REVERSED-DISCLOSE-FORM.
   with
   | Ok _ -> assert_failure "reversed DISCLOSE FROM form should not parse"
   | Error err ->
+      assert_equal ~msg:"reversed disclose diagnostic code"
+        (Some "CABOL-DISCLOSURE-DIRECTION") err.diagnostic_code;
       assert_contains "reversed disclose has targeted diagnostic"
         "DISCLOSE target FROM source is invalid" err.message;
       assert_contains "reversed disclose suggests DISCLOSE TO"

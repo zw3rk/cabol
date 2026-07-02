@@ -158,6 +158,8 @@ END CONTRACT MissingTarget.
   match Cabol_parser.Parse.parse_string source with
   | Ok _ -> assert_failure "parse unexpectedly accepted missing COMPILER-TARGET"
   | Error err ->
+      assert_equal ~msg:"missing target diagnostic code"
+        (Some "CABOL-TARGET-MISSING") err.diagnostic_code;
       assert_contains ~msg:"diagnostic should mention COMPILER-TARGET"
         err.message "COMPILER-TARGET"
 
@@ -179,6 +181,8 @@ END CONTRACT PlutusAlias.
   match Cabol_parser.Parse.parse_string source with
   | Ok _ -> assert_failure "parse unexpectedly accepted PLUTUS-UPLC-V3 alias"
   | Error err ->
+      assert_equal ~msg:"PLUTUS alias diagnostic code"
+        (Some "CABOL-TARGET-UNSUPPORTED") err.diagnostic_code;
       assert_contains ~msg:"diagnostic should name rejected alias"
         err.message "Unknown COMPILER-TARGET PLUTUS-UPLC-V3";
       assert_contains ~msg:"diagnostic should say PLUTUS-UPLC-V3 is not alias"
@@ -256,6 +260,8 @@ END CONTRACT DisclosureFrom.
   | Ok _ ->
       assert_failure "parse unexpectedly accepted DISCLOSE target FROM source"
   | Error err ->
+      assert_equal ~msg:"reversed DISCLOSE diagnostic code"
+        (Some "CABOL-DISCLOSURE-DIRECTION") err.diagnostic_code;
       assert_contains ~msg:"diagnostic should explain reversed DISCLOSE"
         err.message "DISCLOSE target FROM source is invalid";
       assert_contains ~msg:"diagnostic should suggest DISCLOSE source TO target"

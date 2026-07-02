@@ -32,6 +32,7 @@ type invalid_rendered_source = {
   source : string;
   source_model_ids : Model.model_id list;
   expected_failure : Model.expected_failure;
+  expected_parse_diagnostic_code : string option;
   expected_parse_message_fragment : string option;
   expected_lowerer_diagnostic_codes : string list;
 }
@@ -394,7 +395,8 @@ let expected_failure_before_invalid_render program =
                 "invalid-profile renderer requires a modeled expected failure";
           ]
 
-let invalid_source program failure ?expected_parse_message_fragment
+let invalid_source program failure ?expected_parse_diagnostic_code
+    ?expected_parse_message_fragment
     ?(expected_lowerer_diagnostic_codes = []) source =
   Ok
     {
@@ -405,12 +407,14 @@ let invalid_source program failure ?expected_parse_message_fragment
       source;
       source_model_ids = all_ids program;
       expected_failure = failure;
+      expected_parse_diagnostic_code;
       expected_parse_message_fragment;
       expected_lowerer_diagnostic_codes;
     }
 
 let render_invalid_missing_target program failure =
   invalid_source program failure
+    ~expected_parse_diagnostic_code:failure.diagnostic_code
     ~expected_parse_message_fragment:
       "CONFIGURATION SECTION requires COMPILER-TARGET"
     (concat_lines
@@ -432,6 +436,7 @@ let render_invalid_missing_target program failure =
 
 let render_invalid_unknown_target program failure target =
   invalid_source program failure
+    ~expected_parse_diagnostic_code:failure.diagnostic_code
     ~expected_parse_message_fragment:
       (Printf.sprintf "Unknown COMPILER-TARGET %s" target)
     (concat_lines
@@ -507,6 +512,7 @@ let render_invalid_witness_using program failure =
 
 let render_invalid_reversed_disclosure program failure =
   invalid_source program failure
+    ~expected_parse_diagnostic_code:failure.diagnostic_code
     ~expected_parse_message_fragment:
       "DISCLOSE target FROM source is invalid"
     (concat_lines

@@ -14,10 +14,15 @@ let diagnostics_from_parse_error (error : Cabol_parser.Parse.parse_error) : Diag
   } in
   let range = Lsp_protocol.ast_loc_to_range loc in
   let severity = DiagnosticSeverity.Error in
+  let code =
+    Option.map (fun diagnostic_code -> `String diagnostic_code)
+      error.diagnostic_code
+  in
   Diagnostic.create ()
     ~range
     ~severity
     ~source:"cabol"
+    ?code
     ~message:error.message
 
 (* Parse once and return both the diagnostics (parse-error or
