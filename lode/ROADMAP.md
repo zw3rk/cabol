@@ -2806,7 +2806,16 @@ dependencies.
   `Obligations`, and `Diagnostics` for the same nonrecursive profile,
   but `CabolBlaster.Optimize` timed out after 1200s before theorem
   replay. The next Bank 01 pass should start with optimizer/proof-shape
-  diagnostics under the current reducer.
+  diagnostics under the current reducer. A fresh
+  `/tmp/cabol-bank01-opt-trace` run with `BLASTER_LAKE_OPT_TRACE=1`
+  rebuilt the traced local Blaster checkout, then a warmed direct
+  pinned-Lake `CabolBlaster.Optimize` replay timed out after 600s. The
+  last complete profile snapshot reached `progress@32349000`, with
+  about 9.65M implicit-argument app visits, 9.58M explicit-argument app
+  visits, 5.96M function-propagation calls / 5.43M misses, and 2.97M
+  opaque-recursive fallback visits. The next implementation pass should
+  target optimizer cache behavior or repeated opaque-fallback traversal
+  for this bounded datum/value-read shape.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative

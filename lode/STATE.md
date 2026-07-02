@@ -281,9 +281,15 @@ out after 300s. A later current-HEAD residual-list reducer rerun at
 `/tmp/cabol-bank01-current-residual-list` rebuilt `Prepared`,
 `Obligations`, and `Diagnostics` for the same nonrecursive profile, but
 `CabolBlaster.Optimize` timed out after 1200s before theorem replay.
-Keep bank-01 on the strict proof-closure list; the next step is
-optimizer/proof-shape diagnostics for the bounded datum/value reads under
-the current reducer, not missing source Blasterization.
+A fresh `/tmp/cabol-bank01-opt-trace` run with `BLASTER_LAKE_OPT_TRACE=1`
+rebuilt the traced local Blaster checkout; the warmed direct pinned-Lake
+`CabolBlaster.Optimize` replay still timed out after 600s. The last
+complete profile snapshot reached `progress@32349000`, with about 9.65M
+implicit-argument app visits, 9.58M explicit-argument app visits, 5.96M
+function-propagation calls / 5.43M misses, and 2.97M opaque-recursive
+fallback visits. Keep bank-01 on the strict proof-closure list; the next
+step is optimizer cache/opaque-fallback work for the bounded datum/value
+reads under the current reducer, not missing source Blasterization.
 
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output

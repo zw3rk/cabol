@@ -98,8 +98,16 @@
 > `Obligations`, and `Diagnostics` for the same nonrecursive
 > 83,567-byte / 1,027-line / 151-builtin profile, but
 > `CabolBlaster.Optimize` timed out after 1200s before theorem replay.
-> Treat the next Bank-01 pass as optimizer/proof-shape scale under the
-> current reducer, not source Blasterization. A bank-07 guard-aligned
+> A fresh `/tmp/cabol-bank01-opt-trace` run with
+> `BLASTER_LAKE_OPT_TRACE=1` rebuilt the traced local Blaster checkout;
+> the warmed pinned-Lake `CabolBlaster.Optimize` replay still timed out
+> after 600s. The last complete optimizer profile snapshot reached
+> `progress@32349000`, with about 9.65M implicit-argument app visits,
+> 9.58M explicit-argument app visits, 5.96M function-propagation calls
+> / 5.43M misses, and 2.97M opaque-recursive fallback visits. Treat the
+> next Bank-01 pass as optimizer cache/opaque-fallback scale under the
+> current reducer, not source Blasterization or another theorem replay.
+> A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-07 source-pruning pass removed proof-only config,
