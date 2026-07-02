@@ -324,7 +324,12 @@ balance-transition witnesses used by the validator guards. A fresh
 1,606-line / 235-builtin profile after the account input/output datum
 witnesses were lowered to `COUNT AT LEAST 1`; the generated theorem has
 14 source hypotheses and 261 lines. Warmed `CabolBlaster.Theorems` still
-times out after 300s, so Bank-07 remains theorem-side proof-search work.
+times out after 300s. A fresh `/tmp/cabol-bank07-opt-current`
+current-HEAD run rebuilt `Spec`, `Prepared`, and `Obligations` for the
+same profile, but `CabolBlaster.Optimize` timed out after 600s before
+theorem replay. Keep Bank-07 on the strict proof-closure list as
+optimizer/proof-shape scale work under the current reducer, not source
+Blasterization.
 
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input

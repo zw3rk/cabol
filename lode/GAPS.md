@@ -130,7 +130,12 @@
 > both account datum-field witnesses to `COUNT AT LEAST 1`; fresh
 > `Prepared`, `Obligations`, and `Diagnostics` still build for the
 > nonrecursive profile, while warmed `Theorems` still times out after
-> 300s.
+> 300s. A fresh `/tmp/cabol-bank07-opt-current` current-HEAD run rebuilt
+> `Spec`, `Prepared`, and `Obligations` for the nonrecursive
+> 132,205-byte / 1,606-line / 235-builtin profile, but
+> `CabolBlaster.Optimize` timed out after 600s before theorem replay.
+> Bank-07 is therefore optimizer/proof-shape scale work under the current
+> reducer, not source Blasterization.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only

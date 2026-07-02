@@ -2840,7 +2840,11 @@ dependencies.
   1,606-line / 235-builtin profile. A later source pass kept the exact
   account input/output counts but lowered both account datum-field
   witnesses to `COUNT AT LEAST 1`; warmed `CabolBlaster.Theorems` still
-  times out after 300s.
+  times out after 300s. A fresh `/tmp/cabol-bank07-opt-current`
+  current-HEAD run rebuilt `Spec`, `Prepared`, and `Obligations` for the
+  same profile, but `CabolBlaster.Optimize` timed out after 600s before
+  theorem replay. Classify Bank 07 with the Bank 01-style optimizer-scale
+  queue before spending another pass on theorem replay.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed
