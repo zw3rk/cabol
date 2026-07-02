@@ -373,6 +373,20 @@ let input_adapter_contract_json = function
       | None -> assert_failure "inputAdapterContract missing from Midnight ABI")
   | _ -> assert_failure "Midnight ABI JSON is not an object"
 
+let json_field name = function
+  | `Assoc fields -> Option.value (List.assoc_opt name fields) ~default:`Null
+  | _ -> `Null
+
+let replace_json_field name replacement = function
+  | `Assoc fields ->
+      `Assoc
+        (List.map
+           (fun (field_name, value) ->
+             if String.equal field_name name then (field_name, replacement)
+             else (field_name, value))
+           fields)
+  | json -> json
+
 let missing_disclosure_source =
   {|
 IDENTIFICATION DIVISION.
@@ -2170,6 +2184,16 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   assert_contains "configured serializer tool records candidate ABI sidecar"
     {|"midnightAbiSidecarArtifact": "contract.midnight-abi.json"|}
     manifest;
+  assert_contains "configured serializer tool records ABI sidecar object"
+    {|"midnightAbiSidecar": {|} manifest;
+  assert_contains "configured serializer tool records ABI contract interface"
+    {|"contractInterfaceCircuits": [ "commit" ]|} manifest;
+  assert_contains "configured serializer tool records ABI input adapter"
+    {|"inputAdapterCircuits": [ "commit" ]|} manifest;
+  assert_contains "configured serializer tool records ABI declaration entries"
+    {|"declarationEntries": [ "commit" ]|} manifest;
+  assert_contains "configured serializer tool records ABI proof plan circuits"
+    {|"proofPlanCircuits": [ "commit" ]|} manifest;
   assert_contains "configured serializer tool records expected candidate path"
     {|"direct-zkir/official-text/commit.zkir.candidate"|} manifest;
   assert_contains "configured serializer tool records expected candidate map path"
@@ -2244,6 +2268,71 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
     {|"officialZkir": false|} manifest;
   assert_contains "missing serializer tool keeps raw zkir false"
     {|"rawZkirEmitted": false|} manifest
+
+let test_midnight_official_serializer_candidate_input_abi_preflight _ =
+  let program = parse_pure_hash_commitment () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let pin = verified_official_serializer_pin () in
+  let backend_mode = Cabol_midnight.Backend.Official_direct_zkir in
+  let official_text =
+    Cabol_midnight.Direct_zkir_emit.official_text_json
+      ~official_serializer_pin:pin ir
+  in
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json ~backend_mode ir
+  in
+  let report =
+    Cabol_midnight.Backend.official_serializer_candidate_input_report_json
+      ~requested_official:true ~backend_mode
+      ~expected_contract:"PURE-HASH-COMMITMENT"
+      ~serializer_pin_verified:true ~serializer_contract_pinned:true
+      ~planned_circuits:[ "commit" ] ~midnight_abi official_text
+  in
+  assert_bool "valid ABI sidecar keeps serializer candidate inputs ready"
+    report.Cabol_midnight.Backend.candidate_inputs_ready;
+  let rendered =
+    Cabol_midnight.Midnight_ir.pp_json report.candidate_input_json
+  in
+  assert_contains "ABI preflight records ABI sidecar object"
+    {|"midnightAbiSidecar": {|} rendered;
+  assert_contains "ABI preflight records contract interface circuits"
+    {|"contractInterfaceCircuits": [ "commit" ]|} rendered;
+  assert_contains "ABI preflight records input adapter circuits"
+    {|"inputAdapterCircuits": [ "commit" ]|} rendered;
+  assert_contains "ABI preflight records declaration entries"
+    {|"declarationEntries": [ "commit" ]|} rendered;
+  assert_contains "ABI preflight records proof plan circuits"
+    {|"proofPlanCircuits": [ "commit" ]|} rendered;
+  let bad_contract_interface =
+    json_field "contractInterface" midnight_abi
+    |> replace_json_field "circuits" (`List [])
+  in
+  let rendered_bad_contract_interface =
+    Cabol_midnight.Midnight_ir.pp_json bad_contract_interface
+  in
+  assert_contains "test mutation empties ABI contract interface circuits"
+    {|"circuits": []|} rendered_bad_contract_interface;
+  let bad_midnight_abi =
+    replace_json_field "contractInterface" bad_contract_interface midnight_abi
+  in
+  let bad_report =
+    Cabol_midnight.Backend.official_serializer_candidate_input_report_json
+      ~requested_official:true ~backend_mode
+      ~expected_contract:"PURE-HASH-COMMITMENT"
+      ~serializer_pin_verified:true ~serializer_contract_pinned:true
+      ~planned_circuits:[ "commit" ] ~midnight_abi:bad_midnight_abi
+      official_text
+  in
+  assert_bool "ABI circuit mismatch fails serializer candidate inputs"
+    (not bad_report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal "candidate-inputs-invalid"
+    bad_report.Cabol_midnight.Backend.candidate_input_status;
+  let rendered =
+    Cabol_midnight.Midnight_ir.pp_json bad_report.candidate_input_json
+  in
+  assert_contains "ABI circuit mismatch has stable failure"
+    "candidate-input-abi-contract-interface-circuit-mismatch" rendered
 
 let official_fake_serializer_output_paths =
   [
@@ -2323,6 +2412,9 @@ let run_fake_official_serializer_lifecycle_case label lifecycle needles =
   assert_contains
     ("fake serializer lifecycle records ABI sidecar for " ^ label)
     {|"midnightAbiSidecarExpected": true|} manifest;
+  assert_contains
+    ("fake serializer lifecycle records ABI sidecar circuits for " ^ label)
+    {|"contractInterfaceCircuits": [ "commit" ]|} manifest;
   assert_contains
     ("fake serializer lifecycle records contract agreement for " ^ label)
     {|"expectedContract": "PURE-HASH-COMMITMENT"|} manifest;
@@ -27135,6 +27227,8 @@ let suite =
          >:: test_midnight_official_direct_fake_proof_tool_lifecycle;
          "official direct serializer tool contract metadata"
          >:: test_midnight_official_direct_serializer_tool_contract_metadata;
+         "official serializer candidate input ABI preflight"
+         >:: test_midnight_official_serializer_candidate_input_abi_preflight;
          "official direct fake serializer lifecycle"
          >:: test_midnight_official_direct_fake_serializer_lifecycle;
          "official direct emitter model handles pure public circuit"

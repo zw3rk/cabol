@@ -1318,10 +1318,14 @@ Acceptance evidence:
   official-text AST circuits, candidate file paths, source-map paths,
   source encoder/emitter references, AST/candidate digests, per-circuit
   text validation, source-map line references, and the planned ABI
-  sidecar. It also checks fake version probe success/failure,
-  incompatible versions, fake invocation nonzero exits, missing `.zkir`,
-  missing `.zkir.map.json`, empty text output, stale source-map output,
-  and validation-command nonzero exit;
+  sidecar. The ABI sidecar check validates the ABI format, target,
+  contract, schema version, backend mode, non-official flags, contract
+  interface circuits, input-adapter circuits, declaration entries, and
+  proof-plan circuits against the planned candidate circuit list. It
+  also checks fake version probe success/failure, incompatible versions,
+  fake invocation nonzero exits, missing `.zkir`, missing
+  `.zkir.map.json`, empty text output, stale source-map output, and
+  validation-command nonzero exit;
 - fake success still records `officialZkir: false`,
   `rawZkirEmitted: false`, `invoked: false`, and untrusted fake output
   digests;
@@ -2906,10 +2910,20 @@ Eighteenth implementation slice (2026-07-02):
   contract, AST/candidate circuit agreement, candidate and source-map
   paths, source encoder/emitter references, non-empty candidate text,
   AST/candidate digests, source-map line references, and the planned ABI
-  sidecar. It then checks fake version probe success/failure,
-  incompatible versions, fake invocation nonzero exit, missing official
-  text `.zkir`, missing `.zkir.map.json`, empty text output, stale
-  source-map output, and validation-command nonzero exit.
+  sidecar. The ABI sidecar is now checked structurally: top-level ABI
+  format/target/contract/version/backend mode, non-official flags,
+  `contractInterface.circuits`, `inputAdapterContract.circuits`,
+  `declarationAbi.entries`, and `proofPlan.circuits` must all agree
+  with the planned candidate circuit list. It then checks fake version
+  probe success/failure, incompatible versions, fake invocation nonzero
+  exit, missing official text `.zkir`, missing `.zkir.map.json`, empty
+  text output, stale source-map output, and validation-command nonzero
+  exit.
+- A follow-up hardening pass fixed the candidate-input failure
+  accumulator so every readiness condition is evaluated. Focused tests
+  now corrupt the ABI contract-interface circuit list and require
+  `candidate-input-abi-contract-interface-circuit-mismatch` before fake
+  invocation can proceed.
 - Fake serializer success remains untrusted evidence only:
   `invoked: false`, `officialZkir: false`, and `rawZkirEmitted: false`
   remain mandatory, and generated manifests/proof indexes report fake

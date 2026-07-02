@@ -1730,7 +1730,15 @@ preflight before fake invocation: target/format, backend mode, contract
 agreement, verified serializer pin, pinned serializer contract,
 AST/candidate circuit agreement, candidate and source-map paths, source
 encoder/emitter references, non-empty candidate text, AST/candidate
-digests, source-map line references, and the planned ABI sidecar. It
+digests, source-map line references, and the planned ABI sidecar. The
+ABI sidecar is now validated, not merely named: the report checks the
+top-level ABI format/target/contract/version/backend mode, keeps
+`officialZkir` and `rawZkirEmitted` false, and requires
+`contractInterface.circuits`, `inputAdapterContract.circuits`,
+`declarationAbi.entries`, and `proofPlan.circuits` to match the planned
+official-text candidate circuit list. Focused tests corrupt the ABI
+contract-interface circuit list and prove candidate readiness fails with
+`candidate-input-abi-contract-interface-circuit-mismatch`. The lifecycle
 also validates fake version probe success/failure, incompatible
 versions, fake invocation nonzero exits, missing `.zkir`, missing
 `.zkir.map.json`, empty text output, stale source-map output, and

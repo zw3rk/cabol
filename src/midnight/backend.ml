@@ -1608,9 +1608,18 @@ let json_bool_equals name expected json =
 let json_is_present name json =
   match field_or_null name json with `Null -> false | _ -> true
 
+let failure_list_from_checks checks =
+  checks
+  |> List.fold_left
+       (fun failures (condition, failure) ->
+         if condition then failures else failure :: failures)
+       []
+  |> List.rev
+
 let official_serializer_candidate_input_report_json ~requested_official
     ~backend_mode ~expected_contract ~serializer_pin_verified
-    ~serializer_contract_pinned ~planned_circuits official_text =
+    ~serializer_contract_pinned ~planned_circuits ~midnight_abi
+    official_text =
   let expected_candidate_files =
     List.map official_text_candidate_path planned_circuits
   in
@@ -1640,6 +1649,32 @@ let official_serializer_candidate_input_report_json ~requested_official
     string_list_field "officialTextCandidateMapFiles" official_text
   in
   let circuit_rows = assoc_list "circuits" official_text in
+  let abi_contract_interface =
+    field_or_null "contractInterface" midnight_abi
+  in
+  let abi_input_adapter_contract =
+    field_or_null "inputAdapterContract" midnight_abi
+  in
+  let abi_declaration =
+    field_or_null "declarationAbi" midnight_abi
+  in
+  let abi_proof_plan = field_or_null "proofPlan" midnight_abi in
+  let abi_contract_interface_circuits =
+    assoc_list "circuits" abi_contract_interface
+    |> List.filter_map (fun row -> json_string_opt "compactName" row)
+  in
+  let abi_input_adapter_circuits =
+    assoc_list "circuits" abi_input_adapter_contract
+    |> List.filter_map (fun row -> json_string_opt "compactName" row)
+  in
+  let abi_declaration_entries =
+    assoc_list "entries" abi_declaration
+    |> List.filter_map (fun row -> json_string_opt "compactName" row)
+  in
+  let abi_proof_plan_circuits =
+    assoc_list "circuits" abi_proof_plan
+    |> List.filter_map (fun row -> json_string_opt "compactName" row)
+  in
   let row_for circuit =
     List.find_opt
       (fun row ->
@@ -1684,115 +1719,65 @@ let official_serializer_candidate_input_report_json ~requested_official
                  field_or_null "officialTextAstDigest" candidate_map
                in
                let failures =
-                 []
-                 |> fun failures ->
-                 if json_bool_equals "officialTextCandidateReady" true row then
-                   failures
-                 else
-                   ("candidate-input-circuit-not-ready:" ^ circuit)
-                   :: failures
-                 |> fun failures ->
-                 if json_bool_equals "officialTextAstBuilt" true row then
-                   failures
-                 else
-                   ("candidate-input-ast-not-built:" ^ circuit) :: failures
-                 |> fun failures ->
-                 if
-                   json_string_equals "officialTextCandidatePath"
-                     expected_candidate_path row
-                 then failures
-                 else
-                   ("candidate-input-candidate-path-mismatch:" ^ circuit)
-                   :: failures
-                 |> fun failures ->
-                 if
-                   json_string_equals "officialTextCandidateMapPath"
-                     expected_map_path row
-                 then failures
-                 else
-                   ("candidate-input-map-path-mismatch:" ^ circuit) :: failures
-                 |> fun failures ->
-                 if
-                   match json_int_opt "officialTextCandidateByteLength" row with
-                   | Some value -> value > 0
-                   | None -> false
-                 then failures
-                 else
-                   ("candidate-input-candidate-text-empty:" ^ circuit)
-                   :: failures
-                 |> fun failures ->
-                 if json_is_present "officialTextCandidateText" row then
-                   failures
-                 else
-                   ("candidate-input-candidate-text-missing:" ^ circuit)
-                   :: failures
-                 |> fun failures ->
-                 if json_is_present "officialTextCandidateDigest" row then
-                   failures
-                 else
-                   ("candidate-input-candidate-digest-missing:" ^ circuit)
-                   :: failures
-                 |> fun failures ->
-                 if json_is_present "officialTextAstDigest" row then failures
-                 else
-                   ("candidate-input-ast-digest-missing:" ^ circuit)
-                   :: failures
-                 |> fun failures ->
-                 if
-                   json_string_equals "format"
-                     "cabol-official-direct-zkir-text-ast" ast
-                   && json_string_equals "target" "MIDNIGHT-ZKIR-V1" ast
-                   && json_string_equals "circuit" circuit ast
-                 then failures
-                 else
-                   ("candidate-input-ast-shape-invalid:" ^ circuit)
-                   :: failures
-                 |> fun failures ->
-                 if
-                   json_bool_equals "readyForOfficialTextCandidate" true
-                     validation
-                   && json_bool_equals "typedModelValid" true validation
-                   && json_bool_equals "officialScopeReady" true validation
-                   && json_bool_equals "typedPayloadsReady" true validation
-                   && json_bool_equals "officialTextAstBuilt" true validation
-                   && json_bool_equals "supportedOfficialTextOpcodes" true
-                        validation
-                   && json_bool_equals "officialTextCandidateNonEmpty" true
-                        validation
-                 then failures
-                 else
-                   ("candidate-input-validation-not-ready:" ^ circuit)
-                   :: failures
-                 |> fun failures ->
-                 if
-                   json_string_equals "format"
-                     "cabol-official-direct-zkir-text-candidate-map"
-                     candidate_map
-                   && json_string_equals "target" "MIDNIGHT-ZKIR-V1"
-                        candidate_map
-                   && json_string_equals "circuit" circuit candidate_map
-                   && json_string_equals "officialTextCandidatePath"
-                        expected_candidate_path candidate_map
-                   && json_string_equals "officialTextCandidateMapPath"
-                        expected_map_path candidate_map
-                   && json_string_equals "sourceOfficialEmitter"
-                        "contract.direct-zkir-official-emitter.json"
-                        candidate_map
-                   && field_or_null "lineMappings" candidate_map <> `Null
-                   && assoc_list "lineMappings" candidate_map <> []
-                   && ast_digest = map_ast_digest
-                 then failures
-                 else
-                   ("candidate-input-source-map-invalid:" ^ circuit)
-                   :: failures
-                 |> fun failures ->
-                 if json_is_present "officialTextCandidateDigest" row then
-                   failures
-                 else
-                   ("candidate-input-source-digest-missing:" ^ circuit)
-                   :: failures
+                 failure_list_from_checks
+                   [
+                     ( json_bool_equals "officialTextCandidateReady" true row,
+                       "candidate-input-circuit-not-ready:" ^ circuit );
+                     ( json_bool_equals "officialTextAstBuilt" true row,
+                       "candidate-input-ast-not-built:" ^ circuit );
+                     ( json_string_equals "officialTextCandidatePath"
+                         expected_candidate_path row,
+                       "candidate-input-candidate-path-mismatch:" ^ circuit );
+                     ( json_string_equals "officialTextCandidateMapPath"
+                         expected_map_path row,
+                       "candidate-input-map-path-mismatch:" ^ circuit );
+                     ( (match json_int_opt "officialTextCandidateByteLength" row with
+                       | Some value -> value > 0
+                       | None -> false),
+                       "candidate-input-candidate-text-empty:" ^ circuit );
+                     ( json_is_present "officialTextCandidateText" row,
+                       "candidate-input-candidate-text-missing:" ^ circuit );
+                     ( json_is_present "officialTextCandidateDigest" row,
+                       "candidate-input-candidate-digest-missing:" ^ circuit );
+                     ( json_is_present "officialTextAstDigest" row,
+                       "candidate-input-ast-digest-missing:" ^ circuit );
+                     ( json_string_equals "format"
+                         "cabol-official-direct-zkir-text-ast" ast
+                       && json_string_equals "target" "MIDNIGHT-ZKIR-V1" ast
+                       && json_string_equals "circuit" circuit ast,
+                       "candidate-input-ast-shape-invalid:" ^ circuit );
+                     ( json_bool_equals "readyForOfficialTextCandidate" true
+                         validation
+                       && json_bool_equals "typedModelValid" true validation
+                       && json_bool_equals "officialScopeReady" true validation
+                       && json_bool_equals "typedPayloadsReady" true validation
+                       && json_bool_equals "officialTextAstBuilt" true validation
+                       && json_bool_equals "supportedOfficialTextOpcodes" true
+                            validation
+                       && json_bool_equals "officialTextCandidateNonEmpty" true
+                            validation,
+                       "candidate-input-validation-not-ready:" ^ circuit );
+                     ( json_string_equals "format"
+                         "cabol-official-direct-zkir-text-candidate-map"
+                         candidate_map
+                       && json_string_equals "target" "MIDNIGHT-ZKIR-V1"
+                            candidate_map
+                       && json_string_equals "circuit" circuit candidate_map
+                       && json_string_equals "officialTextCandidatePath"
+                            expected_candidate_path candidate_map
+                       && json_string_equals "officialTextCandidateMapPath"
+                            expected_map_path candidate_map
+                       && json_string_equals "sourceOfficialEmitter"
+                            "contract.direct-zkir-official-emitter.json"
+                            candidate_map
+                       && field_or_null "lineMappings" candidate_map <> `Null
+                       && assoc_list "lineMappings" candidate_map <> []
+                       && ast_digest = map_ast_digest,
+                       "candidate-input-source-map-invalid:" ^ circuit );
+                     ( json_is_present "officialTextCandidateDigest" row,
+                       "candidate-input-source-digest-missing:" ^ circuit );
+                   ]
                in
-               let failures = List.rev failures in
                ( failures,
                  `Assoc
                    [
@@ -1825,70 +1810,82 @@ let official_serializer_candidate_input_report_json ~requested_official
   let base_failures =
     if not requested_official then []
     else
-      []
-      |> fun failures ->
-      if serializer_pin_verified then failures
-      else "candidate-input-serializer-pin-not-verified" :: failures
-      |> fun failures ->
-      if serializer_contract_pinned then failures
-      else "candidate-input-serializer-contract-not-pinned" :: failures
-      |> fun failures ->
-      if planned_circuits <> [] then failures
-      else "candidate-input-no-planned-circuits" :: failures
-      |> fun failures ->
-      if actual_target = Some "MIDNIGHT-ZKIR-V1" then failures
-      else "candidate-input-target-mismatch" :: failures
-      |> fun failures ->
-      if actual_format = Some "cabol-official-direct-zkir-text-candidate" then
-        failures
-      else "candidate-input-format-mismatch" :: failures
-      |> fun failures ->
-      if actual_contract = Some expected_contract then failures
-      else "candidate-input-contract-mismatch" :: failures
-      |> fun failures ->
-      if json_bool_equals "officialZkir" false official_text then failures
-      else "candidate-input-official-zkir-claim" :: failures
-      |> fun failures ->
-      if json_bool_equals "rawZkirEmitted" false official_text then failures
-      else "candidate-input-raw-zkir-claim" :: failures
-      |> fun failures ->
-      if
-        bool_field_or_default "officialTextCandidateEmitted" ~default:false
-          official_text
-      then failures
-      else "candidate-input-files-not-emitted" :: failures
-      |> fun failures ->
-      if ast_circuits = planned_circuits then failures
-      else "candidate-input-ast-circuit-list-mismatch" :: failures
-      |> fun failures ->
-      if candidate_circuits = planned_circuits then failures
-      else "candidate-input-circuit-list-mismatch" :: failures
-      |> fun failures ->
-      if candidate_files = expected_candidate_files then failures
-      else "candidate-input-candidate-file-list-mismatch" :: failures
-      |> fun failures ->
-      if candidate_map_files = expected_candidate_map_files then failures
-      else "candidate-input-candidate-map-file-list-mismatch" :: failures
-      |> fun failures ->
-      if List.length circuit_rows = List.length planned_circuits then failures
-      else "candidate-input-circuit-row-count-mismatch" :: failures
-      |> fun failures ->
-      if
-        source_encoder_input = Some "contract.direct-zkir-encoder-input.json"
-      then failures
-      else "candidate-input-source-encoder-mismatch" :: failures
-      |> fun failures ->
-      if
-        source_official_emitter
-        = Some "contract.direct-zkir-official-emitter.json"
-      then failures
-      else "candidate-input-source-emitter-mismatch" :: failures
-      |> fun failures ->
-      if
-        source_official_emitter_map
-        = Some "contract.direct-zkir-official-emitter.map.json"
-      then failures
-      else "candidate-input-source-emitter-map-mismatch" :: failures
+      failure_list_from_checks
+        [
+          (serializer_pin_verified, "candidate-input-serializer-pin-not-verified");
+          (serializer_contract_pinned, "candidate-input-serializer-contract-not-pinned");
+          ( json_string_equals "format" "cabol-midnight-abi" midnight_abi,
+            "candidate-input-abi-format-mismatch" );
+          ( json_string_equals "target" "MIDNIGHT-ZKIR-V1" midnight_abi,
+            "candidate-input-abi-target-mismatch" );
+          ( json_string_equals "contract" expected_contract midnight_abi,
+            "candidate-input-abi-contract-mismatch" );
+          ( json_string_equals "abiVersion" midnight_abi_version midnight_abi,
+            "candidate-input-abi-version-mismatch" );
+          ( (match json_int_opt "abiSchemaVersion" midnight_abi with
+            | Some version -> version = midnight_abi_schema_version
+            | None -> false),
+            "candidate-input-abi-schema-version-mismatch" );
+          ( json_string_equals "backendMode" (backend_mode_name backend_mode)
+              midnight_abi,
+            "candidate-input-abi-backend-mode-mismatch" );
+          ( json_bool_equals "officialZkir" false midnight_abi,
+            "candidate-input-abi-official-zkir-claim" );
+          ( json_bool_equals "rawZkirEmitted" false midnight_abi,
+            "candidate-input-abi-raw-zkir-claim" );
+          ( json_string_equals "format" "cabol-midnight-contract-interface"
+              abi_contract_interface,
+            "candidate-input-abi-contract-interface-missing" );
+          ( json_string_equals "format"
+              "cabol-midnight-input-adapter-contract"
+              abi_input_adapter_contract,
+            "candidate-input-abi-input-adapter-missing" );
+          ( (match json_int_opt "version" abi_declaration with
+            | Some version -> version = midnight_abi_schema_version
+            | None -> false),
+            "candidate-input-abi-declaration-missing" );
+          ( abi_contract_interface_circuits = planned_circuits,
+            "candidate-input-abi-contract-interface-circuit-mismatch" );
+          ( abi_input_adapter_circuits = planned_circuits,
+            "candidate-input-abi-input-adapter-circuit-mismatch" );
+          ( abi_declaration_entries = planned_circuits,
+            "candidate-input-abi-declaration-entry-mismatch" );
+          ( abi_proof_plan_circuits = planned_circuits,
+            "candidate-input-abi-proof-plan-circuit-mismatch" );
+          (planned_circuits <> [], "candidate-input-no-planned-circuits");
+          ( actual_target = Some "MIDNIGHT-ZKIR-V1",
+            "candidate-input-target-mismatch" );
+          ( actual_format
+            = Some "cabol-official-direct-zkir-text-candidate",
+            "candidate-input-format-mismatch" );
+          ( actual_contract = Some expected_contract,
+            "candidate-input-contract-mismatch" );
+          ( json_bool_equals "officialZkir" false official_text,
+            "candidate-input-official-zkir-claim" );
+          ( json_bool_equals "rawZkirEmitted" false official_text,
+            "candidate-input-raw-zkir-claim" );
+          ( bool_field_or_default "officialTextCandidateEmitted" ~default:false
+              official_text,
+            "candidate-input-files-not-emitted" );
+          ( ast_circuits = planned_circuits,
+            "candidate-input-ast-circuit-list-mismatch" );
+          ( candidate_circuits = planned_circuits,
+            "candidate-input-circuit-list-mismatch" );
+          ( candidate_files = expected_candidate_files,
+            "candidate-input-candidate-file-list-mismatch" );
+          ( candidate_map_files = expected_candidate_map_files,
+            "candidate-input-candidate-map-file-list-mismatch" );
+          ( List.length circuit_rows = List.length planned_circuits,
+            "candidate-input-circuit-row-count-mismatch" );
+          ( source_encoder_input = Some "contract.direct-zkir-encoder-input.json",
+            "candidate-input-source-encoder-mismatch" );
+          ( source_official_emitter
+            = Some "contract.direct-zkir-official-emitter.json",
+            "candidate-input-source-emitter-mismatch" );
+          ( source_official_emitter_map
+            = Some "contract.direct-zkir-official-emitter.map.json",
+            "candidate-input-source-emitter-map-mismatch" );
+        ]
   in
   let failures =
     if requested_official then List.rev base_failures @ circuit_failures else []
@@ -1921,6 +1918,29 @@ let official_serializer_candidate_input_report_json ~requested_official
           ("serializerContractPinned", `Bool serializer_contract_pinned);
           ("midnightAbiSidecarArtifact", `String midnight_abi_artifact_name);
           ("midnightAbiSidecarExpected", `Bool true);
+          ( "midnightAbiSidecar",
+            `Assoc
+              [
+                ("format", field_or_null "format" midnight_abi);
+                ("version", field_or_null "version" midnight_abi);
+                ("target", field_or_null "target" midnight_abi);
+                ("contract", field_or_null "contract" midnight_abi);
+                ("abiVersion", field_or_null "abiVersion" midnight_abi);
+                ( "abiSchemaVersion",
+                  field_or_null "abiSchemaVersion" midnight_abi );
+                ("backendMode", field_or_null "backendMode" midnight_abi);
+                ("officialZkir", field_or_null "officialZkir" midnight_abi);
+                ( "rawZkirEmitted",
+                  field_or_null "rawZkirEmitted" midnight_abi );
+                ( "contractInterfaceCircuits",
+                  string_list_json abi_contract_interface_circuits );
+                ( "inputAdapterCircuits",
+                  string_list_json abi_input_adapter_circuits );
+                ( "declarationEntries",
+                  string_list_json abi_declaration_entries );
+                ( "proofPlanCircuits",
+                  string_list_json abi_proof_plan_circuits );
+              ] );
           ("sourceEncoderInput", option_string_json source_encoder_input);
           ("sourceOfficialEmitter", option_string_json source_official_emitter);
           ( "sourceOfficialEmitterMap",
@@ -2151,7 +2171,7 @@ let official_fake_serializer_lifecycle_disabled_json =
 
 let official_serializer_tool_contract_json ~requested_official ~backend_mode
     ~expected_contract ~output_dir ~official_serializer_tool_config
-    official_text =
+    ~midnight_abi official_text =
   let serializer_contract =
     field_or_null "officialSerializerContract" official_text
   in
@@ -2249,7 +2269,8 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
   let candidate_input_report =
     official_serializer_candidate_input_report_json ~requested_official
       ~backend_mode ~expected_contract ~serializer_pin_verified
-      ~serializer_contract_pinned ~planned_circuits official_text
+      ~serializer_contract_pinned ~planned_circuits ~midnight_abi
+      official_text
   in
   let tool_command = official_serializer_tool_config.serializer_command in
   let version_arg =
@@ -4493,6 +4514,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     proof_plan_json_of_rows ~proof_circuit_names proof_plan_circuit_rows
   in
   let proof_surface = aggregate_proof_surface proof_plan_circuit_rows in
+  let midnight_abi_sidecar = midnight_abi_json ~backend_mode ir in
   let raw_zkir_emitted =
     bool_field_or_default "rawZkirEmitted" ~default:false
       direct_zkir_comparison
@@ -4569,7 +4591,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         official_serializer_tool_contract_json
           ~requested_official:(backend_mode = Official_direct_zkir)
           ~backend_mode ~expected_contract:ir.Midnight_ir.contract_name
-          ~output_dir
+          ~output_dir ~midnight_abi:midnight_abi_sidecar
           ~official_serializer_tool_config
           direct_zkir_official_text );
       ( "officialDirectProofArtifacts",
@@ -4688,6 +4710,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
   let official_text =
     Direct_zkir_emit.official_text_json ?official_serializer_pin ir
   in
+  let midnight_abi_sidecar = midnight_abi_json ~backend_mode ir in
   `Assoc
     [
       ("format", `String "cabol-midnight-proof-artifacts");
@@ -4741,7 +4764,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
         official_serializer_tool_contract_json
           ~requested_official:(backend_mode = Official_direct_zkir)
           ~backend_mode ~expected_contract:ir.Midnight_ir.contract_name
-          ~output_dir
+          ~output_dir ~midnight_abi:midnight_abi_sidecar
           ~official_serializer_tool_config
           official_text );
       ( "officialDirectProofArtifacts",
