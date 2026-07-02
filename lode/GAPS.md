@@ -32,6 +32,12 @@
 > A scratch generated Bank-02 theorem probe that cleared non-runtime
 > branch/input/bank/payout facts before `blaster` also timed out after
 > 300s.
+> A later Bank-02 exact-output probe keeps the account-script output
+> count exact because `read-output-datum-field-*` reads the first
+> matching script output; the fresh `/tmp/cabol-bank02-exact-output`
+> run still builds `Prepared`, `Obligations`, and `Diagnostics` with the
+> same nonrecursive profile, but warmed `Theorems` still times out after
+> 300s.
 > A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses and still times out in
 > `CabolBlaster.Theorems` after 300s, even after scratch generated-theorem

@@ -256,13 +256,17 @@ guards. A fresh `/tmp/cabol-bank08-pruned` run rebuilds `Prepared`,
 hypotheses. Warmed `CabolBlaster.Theorems` still times out after 300s,
 so Bank-08 remains theorem-side proof-search work.
 
-2026-07-02 bank-02 follow-up: the source theorem now keeps the exact
-account-script input count, but aligns the account continuation output
-predicates with the validator's lower-bound runtime checks using
-`COUNT AT LEAST 1`; the whole-datum continuation, bank total, and
-attacker-payment witnesses remain present. With that witness shape,
-bank-02 builds `Prepared`, `Obligations`, and `Diagnostics`;
-`CabolBlaster.Theorems` still times out.
+2026-07-02 bank-02 follow-up: the source theorem keeps exact
+account-script input and account-script output counts, while the
+account continuation datum-field predicates stay lower-bound
+(`COUNT AT LEAST 1`). The exact account-output count is deliberate:
+`read-output-datum-field-*` reads the first matching script output, so
+allowing extra account outputs can make the theorem source predicate
+weaker than the validator path being proved. The whole-datum
+continuation, bank total, and attacker-payment witnesses remain
+present. With that witness shape, bank-02 builds `Prepared`,
+`Obligations`, and `Diagnostics`; `CabolBlaster.Theorems` still times
+out.
 
 2026-07-02 bank-02 lower-bound follow-up: after the payout witness was
 relaxed to `COUNT AT LEAST 1`, a fresh `/tmp/cabol-bank02-lower-bound`
@@ -275,6 +279,15 @@ after 300s; a scratch generated theorem probe that cleared the
 non-runtime branch/input/bank/payout facts before `blaster` also timed
 out after 300s. Keep Bank-02 classified as theorem-side
 proof-search/bridge work.
+
+2026-07-02 bank-02 exact-output follow-up: a fresh
+`/tmp/cabol-bank02-exact-output` run with the exact account-script
+output count rebuilds `Prepared`, `Obligations`, and `Diagnostics` for
+the same nonrecursive 83,895-byte / 1,030-line / 159-builtin profile.
+The generated theorem still has 9 source hypotheses and 32
+valid-context hypotheses. Warmed `CabolBlaster.Theorems` timed out
+after 300s, so the exact-output alignment is retained as source
+precision but does not close the strict proof gate.
 
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
