@@ -2890,7 +2890,17 @@ dependencies.
   warmed `CabolBlaster.Theorems` still times out after 300s. A later
   current-HEAD Bank-00 probe also rebuilt non-theorem targets and showed
   that output-only output/address splitting, reduced-hypothesis clearing,
-  and `CabolBlaster.Optimize` still time out after 300s.
+  and `CabolBlaster.Optimize` still time out after 300s. A later
+  Bank-00 LT-negative source probe replaced the proof-only account datum
+  scan with a direct `FUNCTION LT-INTEGER(NEGATIVE-BALANCE, 0) IS TRUE`
+  premise; fresh non-theorem targets still build for the same
+  nonrecursive profile, while warmed `CabolBlaster.Theorems` still times
+  out after 300s. Generated-theorem scratch variants that added explicit
+  bank/account output-count equalities plus an attacker-payment lower
+  bound, unfolded residual list-operation helpers before `blaster`, or
+  retained all valid-context facts also timed out. Treat the next
+  Bank-00 step as prepared-evaluator/proof decomposition work, not
+  another source pruning pass.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

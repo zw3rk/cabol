@@ -121,7 +121,17 @@ Warmed `CabolBlaster.Theorems` still times out after 300s. A later
 txInfo output/address splitting, reduced-hypothesis clearing
 (`hValidContext6`, `hValidContext13`, `hValidContext14`, and the
 negative-balance datum witness), and `CabolBlaster.Optimize` each still
-time out after 300s. The strict bank proof matrix is unchanged.
+time out after 300s. A later `/tmp/cabol-bank00-lt-negative-probe`
+replaced the proof-only negative-balance datum scan with a direct
+`FUNCTION LT-INTEGER(NEGATIVE-BALANCE, 0) IS TRUE` premise; fresh
+`Prepared`, `Obligations`, and `Diagnostics` still build for the same
+nonrecursive 61,848-byte / 763-line / 99-builtin profile, but warmed
+`CabolBlaster.Theorems` still times out after 300s. Scratch generated
+theorem variants that derived explicit bank/account output-count
+equalities and an attacker-payment lower bound, unfolded residual
+list-operation helpers before `blaster`, or retained the full
+valid-context fact set also timed out. The strict bank proof matrix is
+unchanged.
 
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime

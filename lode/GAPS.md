@@ -34,6 +34,15 @@
 > and `Diagnostics`, then confirmed that scratch output-only output/address
 > splitting, reduced-hypothesis clearing, and `CabolBlaster.Optimize` all
 > still time out after 300s.
+> A later Bank-00 LT-negative probe replaced the proof-only datum scan
+> with `FUNCTION LT-INTEGER(NEGATIVE-BALANCE, 0) IS TRUE`; non-theorem
+> targets still build for the same nonrecursive profile, while warmed
+> `Theorems` still times out after 300s. Generated-theorem scratch
+> variants that added explicit bounded-count/payment facts, unfolded
+> residual list-operation helpers, or retained all valid-context facts
+> also timed out. The next Bank-00 work should target a stronger
+> prepared-evaluator decomposition rather than another source theorem
+> pruning pass.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
