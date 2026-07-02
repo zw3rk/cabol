@@ -52,6 +52,11 @@ Environment:
                                   with BLASTER_LAKE_PREP_TRACE and
                                   BLASTER_LAKE_PREP_CHECKPOINT_CHUNK.
                                   Also enables the Blaster match fast path.
+  BLASTER_LAKE_PREP_CEK_TRACE=1  Patch an already specialized CEK preparation
+                                  path to emit opt-in progress logs while
+                                  running `cabolRunCek`. Requires
+                                  BLASTER_LAKE_REUSE=0; use with
+                                  BLASTER_LAKE_PREP_CEK=1 for fresh projects.
   BLASTER_LAKE_MATCH_FASTPATH=1   Patch Blaster's match reducer to select
                                   known constructor alternatives directly,
                                   avoiding generic matcher WHNF. Requires
@@ -645,6 +650,93 @@ patch_prep_cek() {
   ( cd "$pkg" && git apply --unidiff-zero "$patch" )
 
   echo -e "${YELLOW}enabled #prep_uplc specialized CEK preparation:${NC} $prep" >&2
+}
+
+patch_prep_cek_trace() {
+  local workspace=$1
+  local prep="$workspace/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean"
+
+  if ! truthy "${BLASTER_LAKE_PREP_CEK_TRACE:-0}"; then
+    return 0
+  fi
+  if [ "$dry_run" = "1" ] || [ "$dry_run" = "true" ]; then
+    return 0
+  fi
+  if [ ! -f "$prep" ]; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK_TRACE; PreProcess.lean not found:${NC} $prep" >&2
+    return 1
+  fi
+  if grep -qF "[cabol-prep-cek-trace]" "$prep"; then
+    echo -e "${YELLOW}BLASTER_LAKE_PREP_CEK_TRACE already present:${NC} $prep" >&2
+    return 0
+  fi
+  if ! grep -qF "cabolOptimizePrepSpecialized" "$prep"; then
+    echo -e "${RED}cannot enable BLASTER_LAKE_PREP_CEK_TRACE; specialized CEK prep patch is not present:${NC} $prep" >&2
+    echo "set BLASTER_LAKE_PREP_CEK=1 for fresh generated projects" >&2
+    return 1
+  fi
+
+  "$PYTHON3" - "$prep" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text(encoding="utf-8")
+
+def replace_once(old: str, new: str) -> None:
+    global text
+    if old not in text:
+        raise SystemExit(f"unable to patch {path}: expected snippet not found")
+    text = text.replace(old, new, 1)
+
+replace_once(
+    "partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := do\n"
+    "  let sigma ← whnf sigma\n",
+    "partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := do\n"
+    "  let sigma ← whnf sigma\n"
+    "  if remaining % 250 == 0 then\n"
+    "    logInfo s!\"[cabol-prep-cek-trace] run remaining={remaining} head={cabolExprHead? sigma} depth={sigma.approxDepth.toNat}\"\n",
+)
+
+replace_once(
+    "partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do\n"
+    "  logInfo s!\"[cabol-prep-cek] specialized fuel={totalFuel}\"\n"
+    "  let initial ← cabolMkInitialCekStateSpecialized stx plutusScript\n"
+    "  let result ← do\n"
+    "    let t ← inferType initial\n"
+    "    match t with\n"
+    "    | Expr.forallE .. =>\n"
+    "        Meta.lambdaTelescope (← Meta.etaExpand initial) fun xs body => do\n"
+    "          let result ← cabolRunCek totalFuel body\n"
+    "          mkLambdaFVars xs result\n"
+    "    | _ => cabolRunCek totalFuel initial\n"
+    "  return result\n",
+    "partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do\n"
+    "  logInfo s!\"[cabol-prep-cek] specialized fuel={totalFuel}\"\n"
+    "  logInfo s!\"[cabol-prep-cek-trace] building initial state fuel={totalFuel}\"\n"
+    "  let initial ← cabolMkInitialCekStateSpecialized stx plutusScript\n"
+    "  logInfo s!\"[cabol-prep-cek-trace] initial head={cabolExprHead? initial} depth={initial.approxDepth.toNat}\"\n"
+    "  let result ← do\n"
+    "    let t ← inferType initial\n"
+    "    match t with\n"
+    "    | Expr.forallE .. =>\n"
+    "        Meta.lambdaTelescope (← Meta.etaExpand initial) fun xs body => do\n"
+    "          logInfo s!\"[cabol-prep-cek-trace] entering run binders={xs.size} head={cabolExprHead? body} depth={body.approxDepth.toNat}\"\n"
+    "          let result ← cabolRunCek totalFuel body\n"
+    "          logInfo s!\"[cabol-prep-cek-trace] finished run head={cabolExprHead? result} depth={result.approxDepth.toNat}\"\n"
+    "          mkLambdaFVars xs result\n"
+    "    | _ => do\n"
+    "        logInfo s!\"[cabol-prep-cek-trace] entering run binders=0 head={cabolExprHead? initial} depth={initial.approxDepth.toNat}\"\n"
+    "        let result ← cabolRunCek totalFuel initial\n"
+    "        logInfo s!\"[cabol-prep-cek-trace] finished run head={cabolExprHead? result} depth={result.approxDepth.toNat}\"\n"
+    "        return result\n"
+    "  return result\n",
+)
+
+path.write_text(text, encoding="utf-8")
+PY
+
+  echo -e "${YELLOW}enabled #prep_uplc specialized CEK trace:${NC} $prep" >&2
 }
 
 patch_match_fastpath() {
@@ -3810,6 +3902,7 @@ build_in_project() {
     patch_prep_trace "$project_dir"
     patch_prep_checkpoint "$project_dir"
     patch_prep_cek "$project_dir"
+    patch_prep_cek_trace "$project_dir"
     patch_optimizer_trace "$project_dir"
     patch_match_fastpath "$project_dir"
     patch_proof_fastpath "$project_dir"
@@ -3882,6 +3975,7 @@ NIXLAKE
     patch_prep_trace "$ws"
     patch_prep_checkpoint "$ws"
     patch_prep_cek "$ws"
+    patch_prep_cek_trace "$ws"
     patch_optimizer_trace "$ws"
     patch_match_fastpath "$ws"
     patch_proof_fastpath "$ws"
@@ -3903,7 +3997,7 @@ if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
 fi
 
 if [ "$dry_run" != "1" ] && [ "$dry_run" != "true" ] && \
-   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
+   { truthy "${BLASTER_LAKE_PREP_TRACE:-0}" || truthy "${BLASTER_LAKE_PREP_CEK:-0}" || truthy "${BLASTER_LAKE_PREP_CEK_TRACE:-0}" || truthy "${BLASTER_LAKE_MATCH_FASTPATH:-0}" || truthy "${BLASTER_LAKE_PROOF_FASTPATH:-0}" || truthy "${BLASTER_LAKE_SMT_COMPAT:-0}" || truthy "${BLASTER_LAKE_OPT_TRACE:-0}" || [ -n "${BLASTER_LAKE_PREP_CHECKPOINT_CHUNK:-}" ]; } && \
    { [ "$reuse" = "1" ] || [ "$reuse" = "true" ]; }; then
   echo -e "${RED}Blaster source patching requires BLASTER_LAKE_REUSE=0:${NC} refusing to patch the shared Lake workspace cache" >&2
   exit 2

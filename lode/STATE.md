@@ -133,6 +133,22 @@ list-operation helpers before `blaster`, or retained the full
 valid-context fact set also timed out. The strict bank proof matrix is
 unchanged.
 
+2026-07-02 bank-00 prep-CEK trace follow-up: the manifest runner now has
+an opt-in `BLASTER_LAKE_PREP_CEK_TRACE=1` patch for already-specialized
+CEK preparation. A fresh `/tmp/cabol-bank00-inspect` run first exhausted
+the 600s cold dependency budget at `CabolBlaster.Spec`; after warming,
+`Spec` and `Obligations` built in 2.891s and 1.541s. A direct
+`CabolBlaster.Prepared` run without trace then timed out after 900s, but
+after applying the trace patch and rebuilding `PreProcess.lean`, the
+warmed `Prepared` target completed in 79.954s. The trace shows fuel
+10000 entering a `State.Eval` body at depth 149 and finishing as a
+compact `cabolDataCaseState` residual at depth 118. In the same warmed
+workspace, `Diagnostics` completed in 12.212s, `Optimize` completed in
+7.391s and reported `Undetermined`, while `CabolBlaster.Theorems` still
+timed out after 300.232s. Treat Bank-00 as theorem-side proof-search
+work over a terminating specialized CEK preparation path; the strict
+bank proof matrix is unchanged.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;

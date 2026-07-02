@@ -561,7 +561,12 @@ to that same manifest runner, supports
 `BLASTER_CTF_WORKDIR=/path/to/workdir` for stable generated projects
 that can preserve Lake build state across focused reruns, and supports
 `BLASTER_CTF_KEEP_WORKDIR=1` to retain its otherwise-temporary workdir
-after a timeout or failure. Decision recorded 2026-06-19: the CTF
+after a timeout or failure. The manifest runner also supports the
+opt-in `BLASTER_LAKE_PREP_CEK_TRACE=1` generated-project patch for
+already-specialized CEK preparation; use it with
+`BLASTER_LAKE_PREP_CEK=1` and `BLASTER_LAKE_REUSE=0` on fresh projects
+when a case needs `cabolRunCek` progress logs without changing default
+proof behavior. Decision recorded 2026-06-19: the CTF
 strict proof driver and local CTF audit compile generated proof
 artifacts with `-O 3` by default, because CTF-08's bounded-helper UPLC
 profile initially dropped from roughly 120 KB / 337 builtins at O1 to
@@ -2951,10 +2956,17 @@ dependencies.
   bridge: a scratch bounded CEK reducer for concrete lazy `IfThenElse`
   return stacks compiled, kept Bank-00 `Prepared` / `Obligations` /
   `Diagnostics` green, and reduced `CabolBlaster.Optimize` to 1.9s, but
-  warmed `CabolBlaster.Theorems` still timed out after 300s. Do not
-  spend the next pass on another source pruning, residual-list reducer,
-  signatory emptiness split, shallow `IfThenElse` continuation reducer,
-  or generated structural split pass.
+  warmed `CabolBlaster.Theorems` still timed out after 300s. A later
+  `BLASTER_LAKE_PREP_CEK_TRACE=1` pass in
+  `/tmp/cabol-bank00-inspect` confirmed that current specialized CEK
+  preparation terminates: warmed `CabolBlaster.Prepared` completed in
+  79.954s after rebuilding the traced `PreProcess.lean`, the trace ended
+  at a compact `cabolDataCaseState` residual, `Diagnostics` completed in
+  12.212s, `Optimize` completed in 7.391s with `Undetermined`, and
+  warmed `Theorems` still timed out after 300.232s. Do not spend the
+  next pass on another source pruning, residual-list reducer, signatory
+  emptiness split, shallow `IfThenElse` continuation reducer, generated
+  structural split pass, or prep-CEK termination RCA.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

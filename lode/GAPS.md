@@ -55,11 +55,19 @@
 > for concrete `cabolContinueValue` / `State.Return` / lazy
 > `IfThenElse` frames compiled and kept the Bank-00 non-theorem targets
 > green; it reduced `CabolBlaster.Optimize` to 1.9s, but warmed
-> `CabolBlaster.Theorems` still timed out after 300s. The next Bank-00
-> work should target solver-side branch proof or a materially deeper CEK
-> continuation bridge, not another source theorem, residual-list reducer,
-> signatory emptiness split, shallow `IfThenElse` continuation reducer,
-> or generated structural split pass.
+> `CabolBlaster.Theorems` still timed out after 300s. A later
+> `BLASTER_LAKE_PREP_CEK_TRACE=1` runner patch confirmed the current
+> specialized CEK path itself terminates for Bank-00: after applying the
+> trace patch in `/tmp/cabol-bank00-inspect`, warmed
+> `CabolBlaster.Prepared` completed in 79.954s, ending at a compact
+> `cabolDataCaseState` residual, `Diagnostics` completed in 12.212s,
+> `Optimize` completed in 7.391s with `Undetermined`, and warmed
+> `CabolBlaster.Theorems` still timed out after 300.232s. The next
+> Bank-00 work should target solver-side branch proof or a materially
+> deeper CEK continuation bridge, not another source theorem,
+> residual-list reducer, signatory emptiness split, shallow
+> `IfThenElse` continuation reducer, generated structural split pass, or
+> prep-CEK termination RCA.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account

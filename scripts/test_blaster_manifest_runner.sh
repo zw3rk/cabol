@@ -88,6 +88,11 @@ dry_cek_output=$(BLASTER_LAKE_PREP_CEK=1 \
 assert_contains "$dry_cek_output" "DRY-RUN update: lake update"
 assert_contains "$dry_cek_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
 
+dry_cek_trace_output=$(BLASTER_LAKE_PREP_CEK_TRACE=1 \
+  "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$dry_cek_trace_output" "DRY-RUN update: lake update"
+assert_contains "$dry_cek_trace_output" "DRY-RUN build CabolBlaster.Diagnostics: lake build CabolBlaster.Diagnostics"
+
 dry_match_fastpath_output=$(BLASTER_LAKE_MATCH_FASTPATH=1 \
   "$RUNNER" --dry-run "$project" CabolBlaster.Diagnostics 2>&1)
 assert_contains "$dry_match_fastpath_output" "DRY-RUN update: lake update"
@@ -178,6 +183,14 @@ if BLASTER_LAKE_PREP_CEK=1 \
 fi
 prep_cek_reuse_output=$(cat "$tmpdir/prep-cek-reuse.out")
 assert_contains "$prep_cek_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
+
+if BLASTER_LAKE_PREP_CEK_TRACE=1 \
+  LAKE="$profile_lake" \
+  "$RUNNER" "$project" CabolBlaster.Diagnostics >"$tmpdir/prep-cek-trace-reuse.out" 2>&1; then
+  fail "runner allowed #prep_uplc CEK trace patching against the shared workspace"
+fi
+prep_cek_trace_reuse_output=$(cat "$tmpdir/prep-cek-trace-reuse.out")
+assert_contains "$prep_cek_trace_reuse_output" "Blaster source patching requires BLASTER_LAKE_REUSE=0"
 
 if BLASTER_LAKE_MATCH_FASTPATH=1 \
   LAKE="$profile_lake" \
@@ -349,6 +362,43 @@ assert_contains "$checkpoint_patch" "Optimize.main next|>.run (cabolResetPrepChu
 assert_contains "$checkpoint_patch" "cabolOptimizePrepLoop (remaining - step) optimized env"
 assert_contains "$checkpoint_patch" "cabolOptimizePrepWithCheckpoints"
 assert_contains "$checkpoint_patch" "[cabol-prep-checkpoint] chunk="
+
+prep_cek_trace_project="$tmpdir/prep-cek-trace-project"
+mkdir -p "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC"
+cp "$project/manifest.json" "$prep_cek_trace_project/manifest.json"
+cat > "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean" <<'LEAN'
+import Lean
+
+partial def cabolRunCek (remaining : Nat) (sigma : Expr) : TermElabM Expr := do
+  let sigma ← whnf sigma
+  return sigma
+
+partial def cabolOptimizePrepSpecialized (stx : Syntax) (plutusScript : Expr) (totalFuel : Nat) : TermElabM Expr := do
+  logInfo s!"[cabol-prep-cek] specialized fuel={totalFuel}"
+  let initial ← cabolMkInitialCekStateSpecialized stx plutusScript
+  let result ← do
+    let t ← inferType initial
+    match t with
+    | Expr.forallE .. =>
+        Meta.lambdaTelescope (← Meta.etaExpand initial) fun xs body => do
+          let result ← cabolRunCek totalFuel body
+          mkLambdaFVars xs result
+    | _ => cabolRunCek totalFuel initial
+  return result
+LEAN
+
+prep_cek_trace_output=$(BLASTER_LAKE_REUSE=0 \
+  BLASTER_LAKE_PREP_CEK_TRACE=1 \
+  LAKE="$profile_lake" \
+  PROFILE_LAKE_LOG="$tmpdir/prep-cek-trace-lake.log" \
+  "$RUNNER" "$prep_cek_trace_project" CabolBlaster.Diagnostics 2>&1)
+assert_contains "$prep_cek_trace_output" "enabled #prep_uplc specialized CEK trace:"
+assert_contains "$prep_cek_trace_output" "Blaster manifest Lake targets complete:"
+prep_cek_trace_patch=$(cat "$prep_cek_trace_project/.lake/packages/PlutusCore/PlutusCore/UPLC/PreProcess.lean")
+assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] run remaining="
+assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] building initial state"
+assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] entering run binders="
+assert_contains "$prep_cek_trace_patch" "[cabol-prep-cek-trace] finished run head="
 
 opt_trace_project="$tmpdir/opt-trace-project"
 mkdir -p \
