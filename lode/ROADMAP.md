@@ -2868,6 +2868,15 @@ dependencies.
   proposals, and input/output list mappers. Do not promote the `toData`
   cache alone; target structural CEK-environment/data-constructor
   compaction or a mapper residual bridge next. A 2026-07-03 scratch
+  public TxInfo mapper bridge then added local Blaster proof-fastpath
+  recognition for V1/V2/V3 public mapper families covering inputs,
+  outputs, certs, withdrawals, datum maps, signatories, and proposals.
+  A fresh `/tmp/cabol-bank01-txinfo-mapper-bridge` run confirmed the
+  expanded patch compiles in `OptimizeApp` and builds generated
+  `Spec`, `Prepared`, and `Obligations`, but generated
+  `CabolBlaster.Optimize` still timed out after 1200s. Do not spend the
+  next Bank-01 pass on another public mapper-name expansion.
+  A 2026-07-03 scratch
   continuation-reducer probe in `/tmp/cabol-bank01-continuation-scratch`
   recognized direct `cabolContinueValue` states whose top stack is the
   concrete lazy `IfThenElse` pattern and whose selected branch is a

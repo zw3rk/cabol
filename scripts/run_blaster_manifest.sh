@@ -1256,6 +1256,27 @@ private def cabolV3TxInfoTypeName : Name :=
 private def cabolV3ScriptContextTypeName : Name :=
   cabolName ["CardanoLedgerApi", "V3", "Contexts", "ScriptContext"]
 
+private def cabolV1TxInfoInputsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V1", "Contexts", "txInfoInputsToListData"]
+
+private def cabolV1TxInfoOutputsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V1", "Contexts", "txInfoOutputsToListData"]
+
+private def cabolV1TxInfoDCertsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V1", "Contexts", "txInfoDCertsToListData"]
+
+private def cabolV1TxInfoWdrlToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V1", "Contexts", "txInfoWdrlToListData"]
+
+private def cabolV1TxInfoDataToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V1", "Contexts", "txInfoDataToListData"]
+
+private def cabolV1TxInfoSignatoriesToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V1", "Contexts", "txInfoSignatoriesToListData"]
+
+private def cabolV2TxInfoInputsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V2", "Contexts", "txInfoInputsToListData"]
+
 private def cabolV2TxInfoOutputsToListDataName : Name :=
   cabolName ["CardanoLedgerApi", "V2", "Contexts", "txInfoOutputsToListData"]
 
@@ -1267,6 +1288,12 @@ private def cabolV3TxInfoReferenceInputsToListDataName : Name :=
 
 private def cabolV3TxInfoOutputsToListDataName : Name :=
   cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoOutputsToListData"]
+
+private def cabolV3TxInfoProposalProcsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoProposalProcsToListData"]
+
+private def cabolV3TxInfoTxCertsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoTxCertsToListData"]
 
 private def cabolIntegerTypeName : Name :=
   cabolName ["PlutusCore", "Integer", "Integer"]
@@ -1455,10 +1482,19 @@ private partial def cabolNameHasPrefix (n pref : Name) : Bool :=
 private def cabolIsKnownTxInfoDataListMapper (f : Expr) : Bool :=
   match cabolExprHead? f with
   | some n =>
+      cabolNameHasPrefix n cabolV1TxInfoInputsToListDataName ||
+      cabolNameHasPrefix n cabolV1TxInfoOutputsToListDataName ||
+      cabolNameHasPrefix n cabolV1TxInfoDCertsToListDataName ||
+      cabolNameHasPrefix n cabolV1TxInfoWdrlToListDataName ||
+      cabolNameHasPrefix n cabolV1TxInfoDataToListDataName ||
+      cabolNameHasPrefix n cabolV1TxInfoSignatoriesToListDataName ||
+      cabolNameHasPrefix n cabolV2TxInfoInputsToListDataName ||
       cabolNameHasPrefix n cabolV2TxInfoOutputsToListDataName ||
       cabolNameHasPrefix n cabolV3TxInfoInputsToListDataName ||
       cabolNameHasPrefix n cabolV3TxInfoReferenceInputsToListDataName ||
-      cabolNameHasPrefix n cabolV3TxInfoOutputsToListDataName
+      cabolNameHasPrefix n cabolV3TxInfoOutputsToListDataName ||
+      cabolNameHasPrefix n cabolV3TxInfoProposalProcsToListDataName ||
+      cabolNameHasPrefix n cabolV3TxInfoTxCertsToListDataName
   | none => false
 
 private partial def cabolKnownTxInfoDataList?

@@ -557,6 +557,17 @@ structural CEK-environment/data-constructor compaction or a mapper
 residual bridge that prevents full `TxInfo` serialization from being
 revisited.
 
+2026-07-03 Bank-01 public TxInfo mapper bridge probe: the local Blaster
+proof-fastpath mapper bridge now recognizes the public V1/V2/V3 TxInfo
+list-data mapper families for inputs, outputs, certificates,
+withdrawals, datum maps, signatories, and proposal procedures. A fresh
+`/tmp/cabol-bank01-txinfo-mapper-bridge` run confirmed the expanded
+patch compiles in `OptimizeApp` and reaches generated Bank-01 modules;
+`CabolBlaster.Spec`, `Prepared`, and `Obligations` built, but generated
+`CabolBlaster.Optimize` still timed out after 1200s. Keep the next
+Bank-01 pass focused on expression-size / CEK-environment compaction,
+not another public mapper-name expansion.
+
 2026-07-03 Bank-01 continuation-reducer probe: a scratch local-Blaster
 patch in `/tmp/cabol-bank01-continuation-scratch` taught
 `CabolBlaster.Optimize` to recognize direct `cabolContinueValue` states
