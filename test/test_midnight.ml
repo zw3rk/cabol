@@ -2633,9 +2633,65 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     \  \"witnessReturns\": []\n\
     }\n"
   in
-  let compile_with_scripts ?proof_runner_script ?replay_input_text
+  let read_only_ledger_program =
+    parse_source ~filename:"read_only_ledger_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. READ-ONLY-LEDGER-DIRECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT READ-VALUE.
+    GOBACK RETURNING CURRENT-VALUE.
+
+END CONTRACT READ-ONLY-LEDGER-DIRECT.
+|}
+  in
+  let read_only_ledger_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"READ-ONLY-LEDGER-DIRECT\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"read_value\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [\n\
+    \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"7\" } }\n\
+    \  ],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let read_only_ledger_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"read_value\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"read_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let compile_with_scripts ?program_override ?proof_runner_script
+      ?replay_input_text
       ?(runner_contract_verified = false) ?(expect_official_success = false)
       label proof_script =
+    let program_to_compile =
+      match program_override with Some program -> program | None -> program
+    in
     let dir =
       make_temp_dir ("cabol_midnight_external_proof_tool_" ^ label)
     in
@@ -2697,7 +2753,8 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
         ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
         ~official_serializer_pin:pin
         ~official_serializer_tool_config:serializer_config
-        ~official_proof_tool_config:proof_config ~output_dir:dir program
+        ~official_proof_tool_config:proof_config ~output_dir:dir
+        program_to_compile
         ~official_proof_runner_config:runner_config
     in
     if expect_official_success then
@@ -3084,6 +3141,81 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     {|"officialZkir": true|} verified_replay_artifact;
   assert_contains "verified standalone replay artifact marks raw zkir"
     {|"rawZkirEmitted": true|} verified_replay_artifact;
+  let ledger_dir, ledger_manifest, ledger_proof_index =
+    compile_with_scripts ~program_override:read_only_ledger_program
+      ~proof_runner_script:read_only_ledger_runner_script
+      ~replay_input_text:read_only_ledger_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_read_only_ledger_success" success_proof_script
+  in
+  assert_contains "verified ledger replay records validation success"
+    {|"replayInputValidationStatus": "replay-input-valid"|} ledger_manifest;
+  assert_contains "verified ledger replay records ledger snapshot input"
+    {|"section": "ledgerSnapshots"|} ledger_manifest;
+  assert_contains "verified ledger replay records adapter phase"
+    {|"failurePhase": "input-adapter"|} ledger_manifest;
+  assert_contains "verified ledger replay records ledger compact name"
+    {|"compactName": "current_value"|} ledger_manifest;
+  assert_contains "verified ledger replay records promoted text"
+    {|"direct-zkir/official/read_value.zkir"|} ledger_manifest;
+  assert_contains "verified ledger replay records generated binary"
+    {|"direct-zkir/official/read_value.bzkir"|} ledger_manifest;
+  assert_contains "verified ledger replay records generated prover"
+    {|"direct-zkir/official/read_value.prover"|} ledger_manifest;
+  assert_contains "verified ledger replay records generated verifier"
+    {|"direct-zkir/official/read_value.verifier"|} ledger_manifest;
+  assert_contains "verified ledger replay records proof output"
+    {|"direct-zkir/official/read_value.proof.json"|} ledger_manifest;
+  assert_contains "verified ledger replay records verification output"
+    {|"direct-zkir/official/read_value.verification.json"|} ledger_manifest;
+  assert_contains "verified ledger replay records proof runner success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    ledger_manifest;
+  assert_contains "verified ledger replay marks selected backend"
+    {|"backendModeStatus": "selected"|} ledger_manifest;
+  assert_contains "verified ledger replay marks official zkir true"
+    {|"officialZkir": true|} ledger_manifest;
+  assert_contains "verified ledger replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} ledger_manifest;
+  assert_contains "verified ledger proof index marks official zkir true"
+    {|"officialZkir": true|} ledger_proof_index;
+  assert_contains "verified ledger proof index records ledger circuit"
+    {|"read_value"|} ledger_proof_index;
+  let ledger_official_text =
+    read_file
+      (Filename.concat ledger_dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "ledger official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} ledger_official_text;
+  assert_contains "ledger official text counts one irsource input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} ledger_official_text;
+  let ledger_ir_source_map =
+    read_file
+      (Filename.concat ledger_dir
+         "direct-zkir/official-text/read_value.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "ledger irsource map records ledger snapshot binding"
+    {|"bindingKind": "ledger-snapshot"|} ledger_ir_source_map;
+  assert_contains "ledger irsource map records uint width"
+    {|"fieldBitWidths": [ 64 ]|} ledger_ir_source_map;
+  let ledger_replay_artifact =
+    read_file
+      (Filename.concat ledger_dir "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified ledger replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} ledger_replay_artifact;
+  assert_contains "verified ledger replay artifact records deterministic inputs"
+    {|"deterministicReplayInputs": {|} ledger_replay_artifact;
+  assert_contains "verified ledger replay artifact records replay validation"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    ledger_replay_artifact;
+  assert_bool "verified ledger replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat ledger_dir "direct-zkir/official/read_value.bzkir"));
+  assert_bool "verified ledger replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat ledger_dir
+          "direct-zkir/official/read_value.proof.json"));
   let overwide_dir, overwide_manifest, _overwide_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script
       ~replay_input_text:overwide_replay_input
@@ -7492,12 +7624,24 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
     {|"source": "current_value"|} official_text;
   assert_contains "read-only ledger official text carries return opcode"
     {|"wireOpcode": "wire.return"|} official_text;
+  assert_contains "read-only ledger official text emits irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "read-only ledger official text records one irsource input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|} official_text;
   assert_not_contains "read-only ledger official text no longer defers ledger read"
     "official-ledger-read-deferred" official_text;
   assert_bool "read-only ledger official text sidecar exists"
     (Sys.file_exists
        (Filename.concat dir
           "direct-zkir/official-text/read_value.zkir.candidate"));
+  assert_bool "read-only ledger irsource candidate sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/read_value.ir-source-v2.zkir"));
+  assert_bool "read-only ledger irsource map sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/read_value.ir-source-v2.zkir.map.json"));
   let official_text_sidecar =
     read_file
       (Filename.concat dir

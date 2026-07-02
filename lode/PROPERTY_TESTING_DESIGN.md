@@ -339,8 +339,11 @@ framework work. The phase sections below remain the full specification.
    written. Its first real property is
    `midnight-proof-runner-replay-schema`, which checks the stable
    Midnight proof-runner replay artifact schema across static readiness,
-   untrusted successful replay, verified successful replay with promoted
-   official-direct success, and overwide public-input rejection.
+   untrusted successful replay, verified pure-hash success with promoted
+   official-direct success, verified scalar read-only ledger success
+   through a `ledgerSnapshots` replay row, and overwide public-input
+   rejection. The default generated count is now five so the default run
+   covers all five deterministic replay-schema scenarios.
 3. PBT-C is now implemented:
    `test/property/generated_model.ml` defines model types for target,
    backend mode, divisions, sections, declarations, statements,
@@ -885,8 +888,10 @@ Current disposition at HEAD: PBT-A exists as the ongoing guard because
 the corpus QCheck executable is implemented and passing. PBT-B is
 implemented as the generated-property harness plus the first concrete
 Midnight proof-runner replay-schema property, now covering static
-readiness, untrusted success, verified success with `officialZkir: true`
-and `officialSuccessAllowed: true`, and overwide input failure. PBT-C is
+readiness, untrusted success, verified pure-hash success with
+`officialZkir: true` and `officialSuccessAllowed: true`, verified scalar
+read-only ledger success with a redacted `ledgerSnapshots` replay row,
+and overwide input failure. PBT-C is
 implemented as the
 typed generated model skeleton plus construction property. PBT-D is
 implemented as the generated-model invariant validator plus property.
@@ -901,7 +906,7 @@ spikes that do not claim implementation status.
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
 | PBT-A | Ongoing guard, implemented | preserve corpus smoke | Keep the existing corpus property executable untouched except for harness plumbing needed to coexist with generated tests. | `dune exec test/property/test_compiler_properties.exe` passes before and after every property-framework slice. |
-| PBT-B | Shipped | generated harness executable | Keep `test/property/test_generated_properties.ml` as the generated-property executable with deterministic seed/count/shrink-limit/target/backend/property/replay-output flags, generated-specific output, and the `midnight-proof-runner-replay-schema` property. | `dune exec test/property/test_generated_properties.exe` and the explicit seed/filter command above pass independently from the corpus executable. |
+| PBT-B | Shipped | generated harness executable | Keep `test/property/test_generated_properties.ml` as the generated-property executable with deterministic seed/count/shrink-limit/target/backend/property/replay-output flags, generated-specific output, and the `midnight-proof-runner-replay-schema` property. The default count covers static readiness, untrusted pure replay, verified pure replay, verified scalar ledger replay, and overwide public input. | `dune exec test/property/test_generated_properties.exe` and the explicit seed/filter command above pass independently from the corpus executable. |
 | PBT-C | Shipped | typed model skeleton | Keep `test/property/generated_model.ml` as the source-free typed model layer for targets, backend modes, programs, divisions, declarations, sections, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node carries a stable model ID. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-skeleton` constructs one Cardano scalar program, one Midnight pure-hash program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
 | PBT-D | Shipped | canonical declaration intent | Keep `Generated_model.validate_program` and `validate_scenario` as the source-free invariant gate for `(source spelling, canonical PIC, canonical USAGE, semantic domain, privacy role, boundary phase, expected diagnostic)`. Encode the `OCTET-VECTOR` byte-domain and `ZK-FIELD-ELEMENT` scalar-domain decisions here, not in renderers. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invariants` rejects `PLUTUS-UPLC-V3` modeled as success, byte/scalar mixed declarations, width-based reinterpretation of 32-byte values as field scalars, field sugar reinterpreted as bytes, missing invalid-profile diagnostics, and overwide boundary values modeled as success. |
 | PBT-E | Shipped for first positive slice | positive renderers | Keep `test/property/generated_renderer.ml` as the first positive renderer layer. It renders complete `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL for the Cardano scalar and Midnight pure-hash models, validates models before rendering, and uses only v1 Midnight forms: intrinsic `FUNCTION PERSISTENT-HASH`, byte-vector declarations, and source-to-target disclosure. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-positive-renderers` renders both positive models, parses them through the real parser, checks parsed targets, and rejects invalid-target/invariant-broken models before source output. |
@@ -1235,8 +1240,9 @@ Required work:
   `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`, with invalid-profile target
   names represented as negative cases rather than aliases;
 - model Midnight backend mode as a first-class scenario choice:
-  `compact-managed-zkir`, `experimental-direct-handoff`, and the
-  fail-closed future `official-direct-zkir`;
+  `compact-managed-zkir`, `experimental-direct-handoff`, and gated
+  `official-direct-zkir`, including both promoted verified subsets and
+  fail-closed unsupported shapes;
 - model positive and invalid-profile generation separately so old
   bulletin-board sketches can be tested only as diagnostics;
 - assign stable IDs to generated declarations, statements, expressions,

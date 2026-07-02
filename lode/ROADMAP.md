@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-02
+> Last updated: 2026-07-03
 
 ## Status
 
@@ -64,10 +64,16 @@ phase-qualified local assertions such as:
 target alias: UPLC already names the Plutus core artifact, while
 `CARDANO-UPLC-V3` names the host ledger semantics. The current Midnight
 backend selection is explicit: `--midnight-backend` accepts
-`compact-managed-zkir`, `experimental-direct-handoff`, and the
-fail-closed future `official-direct-zkir`. Mentions of the old
-hash-call, reversed disclosure, byte/scalar conflation, or truncating
-behavior in those documents are negative-test fixtures, not
+`compact-managed-zkir`, `experimental-direct-handoff`, and gated
+`official-direct-zkir`. Official-direct remains fail-closed by default,
+but the first verified pure-hash path and first verified scalar
+read-only ledger return path can now promote after official text/map
+validation, delegated proof artifact generation, replay input
+validation, verifier success, and verified proof-runner contract
+metadata all succeed. Other shapes remain candidate-only, unavailable,
+or explicitly blocked until their MZK milestones land. Mentions of the
+old hash-call, reversed disclosure, byte/scalar conflation, or
+truncating behavior in those documents are negative-test fixtures, not
 compatibility aliases.
 
 ## Near-term product direction

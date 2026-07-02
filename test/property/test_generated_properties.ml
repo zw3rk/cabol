@@ -27,6 +27,7 @@ type scenario =
   | Static_readiness
   | Successful_replay
   | Verified_success
+  | Verified_ledger_success
   | Overwide_public_input
 
 let property_midnight_replay_schema =
@@ -49,7 +50,7 @@ let backend_mode_name = "official-direct-zkir"
 let default_config =
   {
     seed = 0xCAB0;
-    count = 4;
+    count = 5;
     shrink_limit = 0;
     target_filter = None;
     backend_mode_filter = None;
@@ -169,6 +170,27 @@ let parse_pure_hash_commitment () =
   in
   parse_source ~filename:path (read_file path)
 
+let parse_read_only_ledger () =
+  parse_source ~filename:"read_only_ledger.generated.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. READ-ONLY-LEDGER-DIRECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT READ-VALUE.
+    GOBACK RETURNING CURRENT-VALUE.
+
+END CONTRACT READ-ONLY-LEDGER-DIRECT.
+|}
+
 let parse_privacy_bulletin_board () =
   let path =
     Filename.concat project_root
@@ -255,6 +277,22 @@ let proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
+let ledger_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"read_value\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"read_value\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
 let base_secret_hex =
   "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
 
@@ -280,28 +318,50 @@ let replay_input ~overwide =
     }\n"
     base_secret_hex suffix
 
+let ledger_replay_input =
+  "{\n\
+  \  \"format\": \"cabol-midnight-replay-input\",\n\
+  \  \"version\": 1,\n\
+  \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+  \  \"contract\": \"READ-ONLY-LEDGER-DIRECT\",\n\
+  \  \"backendMode\": \"official-direct-zkir\",\n\
+  \  \"circuit\": \"read_value\",\n\
+  \  \"entryArguments\": [],\n\
+  \  \"ledgerSnapshots\": [\n\
+  \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"7\" } }\n\
+  \  ],\n\
+  \  \"witnessReturns\": []\n\
+  }\n"
+
 let scenario_name = function
   | Static_readiness -> "static-readiness"
   | Successful_replay -> "successful-replay"
   | Verified_success -> "verified-success"
+  | Verified_ledger_success -> "verified-ledger-success"
   | Overwide_public_input -> "overwide-public-input"
 
 let scenario_trusted_success = function
-  | Verified_success -> true
+  | Verified_success | Verified_ledger_success -> true
   | Static_readiness | Successful_replay | Overwide_public_input -> false
 
 let scenario_gate_status = function
   | Successful_replay -> "blocked-unverified-proof-runner-contract"
-  | Verified_success -> "proof-runner-success-trusted"
+  | Verified_success | Verified_ledger_success -> "proof-runner-success-trusted"
   | Static_readiness | Overwide_public_input -> "proof-runner-not-successful"
 
 let scenario_promotion_status = function
-  | Verified_success -> "promoted-official-direct-zkir"
+  | Verified_success | Verified_ledger_success -> "promoted-official-direct-zkir"
   | scenario -> scenario_gate_status scenario
 
 let scenario_official_success = function
-  | Verified_success -> true
+  | Verified_success | Verified_ledger_success -> true
   | Static_readiness | Successful_replay | Overwide_public_input -> false
+
+let scenario_contract = function
+  | Verified_ledger_success -> "READ-ONLY-LEDGER-DIRECT"
+  | Static_readiness | Successful_replay | Verified_success
+  | Overwide_public_input ->
+      "PURE-HASH-COMMITMENT"
 
 let scenario_expectation = function
   | Static_readiness ->
@@ -316,7 +376,7 @@ let scenario_expectation = function
         "proof-runner-prove-and-verify-succeeded-untrusted",
         "success-untrusted",
         true )
-  | Verified_success ->
+  | Verified_success | Verified_ledger_success ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
         "proof-runner-prove-and-verify-succeeded-verified",
@@ -330,10 +390,11 @@ let scenario_expectation = function
         false )
 
 let scenario_for_iteration seed iteration =
-  match (seed + iteration) mod 4 with
+  match (seed + iteration) mod 5 with
   | 0 -> Static_readiness
   | 1 -> Successful_replay
   | 2 -> Verified_success
+  | 3 -> Verified_ledger_success
   | _ -> Overwide_public_input
 
 module Model = Generated_model
@@ -370,6 +431,9 @@ let json_string_list_path json path =
       in
       loop [] values
   | _ -> None
+
+let json_list_path json path =
+  match json_path json path with Some (`List values) -> Some values | _ -> None
 
 let json_is_non_null_path json path =
   match json_path json path with Some `Null | None -> false | Some _ -> true
@@ -422,6 +486,33 @@ let assert_string_list path expected json =
 let assert_non_null path json =
   if not (json_is_non_null_path json path) then
     failwith (Printf.sprintf "%s expected non-null" (String.concat "." path))
+
+let assert_ledger_replay_input_row json =
+  let rows =
+    match
+      json_list_path json
+        [
+          "officialDirectProofRunner";
+          "replayInputValidation";
+          "replayInputPayload";
+          "inputRows";
+        ]
+    with
+    | Some rows -> rows
+    | None ->
+        failwith
+          "officialDirectProofRunner.replayInputValidation.replayInputPayload.inputRows expected list"
+  in
+  let matches row =
+    json_string_path row [ "section" ] = Some "ledgerSnapshots"
+    && json_string_path row [ "compactName" ] = Some "current_value"
+    && json_string_path row [ "failurePhase" ] = Some "input-adapter"
+    && json_string_path row [ "boundaryKind" ] = Some "uint"
+    && json_string_path row [ "compactType" ] = Some "Uint<64>"
+  in
+  if not (List.exists matches rows) then
+    failwith
+      "expected redacted ledgerSnapshots/current_value replay input row in proof-runner artifact"
 
 let assert_model_ids_nonempty label program =
   Model.all_model_ids program
@@ -1213,7 +1304,12 @@ let compile_midnight_replay_scenario scenario iteration =
   let proof_runner = Filename.concat dir "fake-midnight-proof-runner" in
   write_executable serializer serializer_script;
   write_executable proof_tool proof_tool_script;
-  write_executable proof_runner proof_runner_script;
+  write_executable proof_runner
+    (match scenario with
+    | Verified_ledger_success -> ledger_proof_runner_script
+    | Static_readiness | Successful_replay | Verified_success
+    | Overwide_public_input ->
+        proof_runner_script);
   let replay_input_path =
     match scenario with
     | Static_readiness -> None
@@ -1223,6 +1319,10 @@ let compile_midnight_replay_scenario scenario iteration =
           (replay_input
              ~overwide:
                (match scenario with Overwide_public_input -> true | _ -> false));
+        Some path
+    | Verified_ledger_success ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path ledger_replay_input;
         Some path
   in
   let serializer_config =
@@ -1260,13 +1360,20 @@ let compile_midnight_replay_scenario scenario iteration =
           ?contract_authority ()
   in
   let result =
+    let program =
+      match scenario with
+      | Verified_ledger_success -> parse_read_only_ledger ()
+      | Static_readiness | Successful_replay | Verified_success
+      | Overwide_public_input ->
+          parse_pure_hash_commitment ()
+    in
     Cabol_midnight.Backend.compile_to_directory
       ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
       ~official_serializer_pin:(verified_official_serializer_pin ())
       ~official_serializer_tool_config:serializer_config
       ~official_proof_tool_config:proof_config
       ~official_proof_runner_config:runner_config
-      ~output_dir:dir (parse_pure_hash_commitment ())
+      ~output_dir:dir program
   in
   let has_errors = Cabol_midnight.Backend.has_errors result in
   if has_errors = scenario_official_success scenario then
@@ -1287,7 +1394,7 @@ let assert_replay_artifact scenario json =
   assert_string [ "format" ] "cabol-official-proof-runner-replay-artifact" json;
   assert_int [ "version" ] 1 json;
   assert_string [ "target" ] target_name json;
-  assert_string [ "contract" ] "PURE-HASH-COMMITMENT" json;
+  assert_string [ "contract" ] (scenario_contract scenario) json;
   assert_string [ "backendMode" ] backend_mode_name json;
   assert_bool [ "officialZkir" ] (scenario_official_success scenario) json;
   assert_bool [ "rawZkirEmitted" ] (scenario_official_success scenario) json;
@@ -1317,12 +1424,21 @@ let assert_replay_artifact scenario json =
   assert_string [ "propertyReplay"; "assertOutcome" ] outcome json;
   assert_bool [ "propertyReplay"; "requiresRandomGenerator" ] false json;
   assert_bool [ "propertyReplay"; "privatePayloadsRedacted" ] true json;
+  (match scenario with
+  | Verified_ledger_success ->
+      assert_string [ "replayInputValidationStatus" ] "replay-input-valid"
+        json;
+      assert_ledger_replay_input_row json
+  | Static_readiness | Successful_replay | Verified_success
+  | Overwide_public_input ->
+      ());
   assert_non_null [ "artifactDigests"; "midnightAbi" ] json;
   assert_non_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
   (match scenario with
   | Static_readiness ->
       assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
-  | Successful_replay | Verified_success | Overwide_public_input ->
+  | Successful_replay | Verified_success | Verified_ledger_success
+  | Overwide_public_input ->
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
       assert_non_null [ "artifactDigests"; "replayInput" ] json);
   if proof_outputs_expected then (

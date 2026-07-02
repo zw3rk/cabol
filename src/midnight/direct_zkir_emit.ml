@@ -2054,6 +2054,18 @@ let bytes_width_of_type = function
       | _ -> None)
   | _ -> None
 
+let uint_bits_of_type = function
+  | Some typ when string_has_prefix ~prefix:"Uint<" typ
+                  && string_has_suffix ~suffix:">" typ -> (
+      let prefix_len = String.length "Uint<" in
+      let bits_text =
+        String.sub typ prefix_len (String.length typ - prefix_len - 1)
+      in
+      match parse_int_opt bits_text with
+      | Some bits when bits > 0 && bits mod 8 = 0 -> Some bits
+      | _ -> None)
+  | _ -> None
+
 let rec repeat_value count value =
   if count <= 0 then [] else value :: repeat_value (count - 1) value
 
@@ -2070,7 +2082,15 @@ let field_byte_widths_for_bytes width =
 let field_byte_widths_for_type typ =
   match bytes_width_of_type typ with
   | Some width -> field_byte_widths_for_bytes width
-  | None -> Error "official-irsource-type-unsupported"
+  | None -> (
+      match uint_bits_of_type typ with
+      | Some bits -> Ok [ bits / 8 ]
+      | None -> Error "official-irsource-type-unsupported")
+
+let field_bit_widths_for_wire_type typ widths =
+  match uint_bits_of_type typ with
+  | Some bits -> [ bits ]
+  | None -> List.map (( * ) 8) widths
 
 let json_int_list values = `List (List.map (fun value -> `Int value) values)
 
@@ -2218,7 +2238,8 @@ let wire_layout_json ~binding_kind (wire : wire) widths indices =
       ("expressionId", opt_string_json wire.expression_id);
       ("fieldIndices", json_int_list indices);
       ("fieldByteWidths", json_int_list widths);
-      ("fieldBitWidths", json_int_list (List.map (( * ) 8) widths));
+      ( "fieldBitWidths",
+        json_int_list (field_bit_widths_for_wire_type wire.typ widths) );
     ]
 
 let set_wire_memory ctx ~binding_kind circuit wire_id widths indices =
@@ -2327,36 +2348,40 @@ let alignment_json_for_type typ =
           ])
   | None -> Error "official-irsource-alignment-type-unsupported"
 
-let initialize_public_inputs ctx circuit =
+let initialize_proof_inputs ctx circuit =
   let next_input_index = ref 0 in
+  let all_input_indices = ref [] in
+  let initialize_wire ~binding_kind wire_id =
+    match wire_by_id circuit.wires wire_id with
+    | None -> add_ir_source_blocker ctx "official-irsource-public-input-unresolved"
+    | Some wire -> (
+        match field_byte_widths_for_type wire.typ with
+        | Error reason -> add_ir_source_blocker ctx reason
+        | Ok widths ->
+            let indices =
+              List.map
+                (fun _ ->
+                  let index = !next_input_index in
+                  incr next_input_index;
+                  index)
+                widths
+            in
+            set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
+            List.iter2
+              (fun index width -> emit_constrain_bits ctx index (width * 8))
+              indices widths;
+            all_input_indices := !all_input_indices @ indices)
+  in
   List.iter
-    (fun wire_id ->
-      match wire_by_id circuit.wires wire_id with
-      | None -> add_ir_source_blocker ctx "official-irsource-public-input-unresolved"
-      | Some wire -> (
-          match field_byte_widths_for_type wire.typ with
-          | Error reason -> add_ir_source_blocker ctx reason
-          | Ok widths ->
-              let indices =
-                List.map
-                  (fun _ ->
-                    let index = !next_input_index in
-                    incr next_input_index;
-                    index)
-                  widths
-              in
-              set_wire_memory ctx ~binding_kind:"public-input" circuit wire_id
-                widths indices;
-              List.iter2
-                (fun index width -> emit_constrain_bits ctx index (width * 8))
-                indices widths))
+    (initialize_wire ~binding_kind:"public-input")
     circuit.public_input_wire_ids;
-  if !next_input_index > 0 then (
+  List.iter
+    (initialize_wire ~binding_kind:"ledger-snapshot")
+    circuit.ledger_read_wire_ids;
+  if !all_input_indices <> [] then (
     let guard = emit_load_imm ctx "01" in
-    List.iter
-      (fun index -> emit_declare_pub_input ctx index)
-      (List.init !next_input_index (fun index -> index));
-    emit_pi_skip ctx guard !next_input_index);
+    List.iter (fun index -> emit_declare_pub_input ctx index) !all_input_indices;
+    emit_pi_skip ctx guard (List.length !all_input_indices));
   !next_input_index
 
 let initialize_constant_wire ctx circuit (wire : wire) =
@@ -2575,8 +2600,8 @@ let official_ir_source_candidate_json ~contract circuit =
       ir_source_num_inputs = 0;
     }
   else
-    let public_input_widths =
-      circuit.public_input_wire_ids
+    let proof_input_widths =
+      (circuit.public_input_wire_ids @ circuit.ledger_read_wire_ids)
       |> List.filter_map (fun wire_id ->
              match wire_by_id circuit.wires wire_id with
              | None -> None
@@ -2585,11 +2610,9 @@ let official_ir_source_candidate_json ~contract circuit =
                  | Ok widths -> Some widths
                  | Error _ -> None))
     in
-    let num_inputs =
-      public_input_widths |> List.concat |> List.length
-    in
+    let num_inputs = proof_input_widths |> List.concat |> List.length in
     let ctx = make_ir_source_context ~num_inputs in
-    ignore (initialize_public_inputs ctx circuit : int);
+    ignore (initialize_proof_inputs ctx circuit : int);
     initialize_constants ctx circuit;
     lower_ir_source_instructions ctx circuit circuit.instructions;
     let blockers = unique_strings ctx.blockers in

@@ -1662,12 +1662,14 @@ The generated-property harness has now started as a separate executable:
 `test/property/test_generated_properties.ml` accepts deterministic
 `--seed`, `--count`, `--shrink-limit`, `--target`, `--backend-mode`,
 `--property`, and `--replay-output` flags. Its first concrete property,
-`midnight-proof-runner-replay-schema`, compiles the pure-hash
-official-direct fake-runner path for static readiness, successful replay,
+`midnight-proof-runner-replay-schema`, compiles official-direct
+fake-runner paths for static readiness, untrusted pure-hash replay,
+verified pure-hash success, verified scalar read-only ledger success,
 and overwide public input rejection, then asserts the stable
 `contract.midnight-proof-runner-replay.json` schema, machine
-phase/code/outcome fields, digest fields, command summaries, and
-redaction policy.
+phase/code/outcome fields, digest fields, command summaries, redaction
+policy, and the redacted `ledgerSnapshots` replay row for the ledger
+case.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2058,11 +2060,16 @@ true`, `verificationInvoked: true`, `proofRunnerSucceeded: true`,
 `runtimeInputValueStatus: validated`, and validates non-empty proof
 output plus explicit verifier success in both the inline manifest data
 and the standalone replay artifact.
-This is still not full official ZKIR success: even with current
-text/map/binary/key artifacts and a successful local
-`prove-and-verify`, manifests keep `officialZkir: false` and
-`rawZkirEmitted: false` until the proof runner/tool contract is verified
-for official success and the broader official backend gate is opened.
+This is still not full official ZKIR support. Verified official-direct
+success is now real only for the first pure-hash path and the first
+scalar read-only ledger return path: both require validated/promoted
+official text/source-map artifacts, delegated `.bzkir` / prover-key /
+verifier-key artifacts, replay input validation, proof generation,
+verifier acceptance, and explicitly verified proof-runner contract
+metadata before `officialZkir: true` and `rawZkirEmitted: true` appear.
+Unverified runner success, verifier rejection, bad replay input, stale
+artifacts, disclosed writes, byte/group/map ledger reads, witnesses, and
+the bulletin-board flows still remain blocked or candidate-only.
 With no explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
@@ -2278,9 +2285,14 @@ payload marked `disclosure: true`. The emitter now exposes
 `deterministicBoundaryCandidate` /
 `deterministicBoundaryCandidateCircuits` fields while keeping the older
 `purePublicCandidate` / `phaseScopeCandidateCircuits` fields as
-compatibility aliases. All of this remains candidate text only:
-`officialZkir: false`, `rawZkirEmitted: false`, and
-`officialFormatFinalized: false` are still required.
+compatibility aliases. For the broadened non-promoted shapes this
+remains candidate text only: `officialZkir: false`,
+`rawZkirEmitted: false`, and `officialFormatFinalized: false` are still
+required. The later verified official-direct gate can now promote only
+the first pure-hash circuit and the first scalar read-only ledger return
+circuit after official text/map, delegated proof artifacts, replay
+validation, verifier acceptance, and verified proof-runner contract
+metadata all succeed.
 The model can classify deterministic boundary circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
@@ -2288,19 +2300,22 @@ map, disclosure, witness callback, unsupported opcode, missing-payload,
 malformed-row, privacy-failed, and unresolved-wire cases remain
 structural blockers when their metadata is not valid for the
 deterministic boundary subset.
-It still records `officialZkir: false`, `rawZkirEmitted: false`,
+Unpromoted deterministic-boundary candidate rows still record
+`officialZkir: false`, `rawZkirEmitted: false`,
 `officialEmitterAvailable: false`, and `officialEmissionReady: false`.
-The
-backend policy lists `compact-managed-zkir` and
-`experimental-direct-handoff` as supported modes and
-`official-direct-zkir` as an unavailable future mode; selecting
+The backend policy lists `compact-managed-zkir` and
+`experimental-direct-handoff` as broadly supported modes and
+`official-direct-zkir` as a gated official-direct mode; selecting
 `official-direct-zkir` fails closed with
-`MIDNIGHT-BACKEND-MODE-UNAVAILABLE` and does not claim official or raw
-ZKIR emission. The CLI exposes this policy through
+`MIDNIGHT-BACKEND-MODE-UNAVAILABLE` unless the circuit is inside the
+currently promoted subset and the official text/map, delegated proof
+artifacts, replay input, verifier result, and verified proof-runner
+contract all pass. Only the pure-hash and scalar read-only ledger return
+fixtures currently satisfy that full gate. The CLI exposes this policy through
 `--midnight-backend MODE` on `compile`, `batch`, and `watch`; valid
 modes are `compact-managed-zkir`, `experimental-direct-handoff`, and
-`official-direct-zkir`, with the last mode intentionally unavailable
-until official direct emission exists. The manifest also records a
+`official-direct-zkir`, with the last mode intentionally limited to the
+verified official-direct subset rather than general availability. The manifest also records a
 versioned `contractInterface` object with exported circuits, public
 inputs, ledger reads/writes, witness callbacks/returns, return
 conventions, contract-reject rows, and source-map span rows,
@@ -2351,8 +2366,9 @@ ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
 ledger snapshots and disclosed `MAP-OF` output metadata.
 `dune exec test/test_midnight.exe` compares those full
 `contract.midnight-abi.json.golden` files against the backend renderer;
-the focused Midnight suite contains 398 tests after the direct-emitter
-diagnostic source-location slice. The sidecar is still ABI metadata only:
+the focused Midnight suite contains 399 tests after the scalar
+read-only ledger official-direct replay slice. The sidecar is still ABI
+metadata only:
 it keeps
 `officialZkir: false` and `rawZkirEmitted: false`. The manifest also
 records expected Compact-managed `compiler/`, `contract/`, `keys/`, and
@@ -2575,11 +2591,11 @@ property replay files and randomized replay scenarios remain future
 MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract under the generated
 property harness across static readiness, untrusted successful replay,
-verified successful replay, and overwide public-input rejection. The
-typed generated model skeleton also exists for
-PBT-C, canonical model invariants exist for PBT-D, and the first PBT-E
-positive renderer/parser-roundtrip slice is in place for the Cardano
-scalar and Midnight pure-hash generated models. The first deterministic
+verified successful replay, verified scalar read-only ledger replay, and
+overwide public-input rejection. The typed generated model skeleton also
+exists for PBT-C, canonical model invariants exist for PBT-D, and the
+first PBT-E positive renderer/parser-roundtrip slice is in place for the
+Cardano scalar and Midnight pure-hash generated models. The first deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
 as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
