@@ -2296,6 +2296,30 @@ Deliverables:
 - manifest summary that build systems can consume without opening every
   proof file.
 
+First implementation slice (2026-07-02):
+
+- `contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+  now include `officialDirectProofArtifacts`, a dedicated official-direct
+  lifecycle object separate from Compact-managed `proofArtifactStatus`.
+- The object reserves the official-direct artifact root
+  `direct-zkir/official/` and records per-circuit planned artifact
+  statuses for `textZkir`, `binaryZkir`, `proverKey`, `verifierKey`, and
+  `sourceMap`. Planned paths use
+  `direct-zkir/official/<circuit>.zkir`,
+  `direct-zkir/official/<circuit>.bzkir`,
+  `direct-zkir/official/<circuit>.prover`,
+  `direct-zkir/official/<circuit>.verifier`, and
+  `direct-zkir/official/<circuit>.zkir.map.json`.
+- Non-official backend modes report `status: "not-requested"`.
+  Fail-closed `official-direct-zkir` reports
+  `status: "blocked-before-artifact-generation"` and
+  `failurePhase: "official-proof-artifact-lifecycle"` because official
+  serializer, binary `.bzkir`, and key generation are still not
+  implemented.
+- This slice prevents future direct-mode proof artifacts from
+  masquerading as Compact-managed `zkir/` or `keys/` outputs. It does
+  not generate `.zkir`, `.bzkir`, prover keys, or verifier keys yet.
+
 Exit criteria:
 
 - official direct mode can produce or delegate a complete proof artifact

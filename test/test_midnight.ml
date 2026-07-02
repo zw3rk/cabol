@@ -666,6 +666,14 @@ let test_midnight_artifacts_are_written _ =
     {|"officialDirectEmitter": {|} manifest;
   assert_contains "manifest records official direct text summary"
     {|"officialDirectText": {|} manifest;
+  assert_contains "manifest records official proof artifacts"
+    {|"officialDirectProofArtifacts": {|} manifest;
+  assert_contains "manifest records official proof artifact format"
+    {|"format": "cabol-official-direct-proof-artifacts"|} manifest;
+  assert_contains "manifest records official proof artifacts not requested"
+    {|"status": "not-requested"|} manifest;
+  assert_contains "manifest records official proof artifact root"
+    {|"artifactRoot": "direct-zkir/official/"|} manifest;
   assert_contains "manifest official emitter summary stays unavailable"
     {|"officialEmitterAvailable": false|} manifest;
   assert_contains "manifest official emitter summary records model status"
@@ -687,6 +695,9 @@ let test_midnight_artifacts_are_written _ =
     manifest;
   assert_contains "manifest official text candidate directory"
     {|"directZkirOfficialTextCandidateDirectory": "direct-zkir/official-text/"|}
+    manifest;
+  assert_contains "manifest official proof artifact directory"
+    {|"officialDirectProofArtifactDirectory": "direct-zkir/official/"|}
     manifest;
   assert_contains "manifest direct ZKIR raw artifact directory"
     {|"directZkirRawArtifactDirectory": "direct-zkir/raw-artifact/"|}
@@ -1313,6 +1324,15 @@ let test_midnight_artifacts_are_written _ =
     {|"midnightAbiArtifactStatus": {|} proof_index;
   assert_contains "proof artifact index records standalone ABI path"
     {|"path": "contract.midnight-abi.json"|} proof_index;
+  assert_contains "proof artifact index records official proof artifacts"
+    {|"officialDirectProofArtifacts": {|} proof_index;
+  assert_contains "proof artifact index records official proof artifact format"
+    {|"format": "cabol-official-direct-proof-artifacts"|} proof_index;
+  assert_contains
+    "proof artifact index records official proof artifacts not requested"
+    {|"status": "not-requested"|} proof_index;
+  assert_contains "proof artifact index records official proof artifact root"
+    {|"artifactRoot": "direct-zkir/official/"|} proof_index;
   assert_contains "proof artifact index records interface circuits"
     {|"circuits": [|} proof_index;
   assert_contains "proof artifact index records interface rejection phase"
@@ -1485,6 +1505,30 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"official-zkir-serializer-unimplemented"|} official_manifest;
   assert_contains "official readiness records binary key blocker"
     {|"binary-zkir-key-lifecycle-unimplemented"|} official_manifest;
+  assert_contains "official manifest records official proof artifacts"
+    {|"officialDirectProofArtifacts": {|} official_manifest;
+  assert_contains "official proof artifacts block before generation"
+    {|"status": "blocked-before-artifact-generation"|} official_manifest;
+  assert_contains "official proof artifacts record lifecycle phase"
+    {|"failurePhase": "official-proof-artifact-lifecycle"|}
+    official_manifest;
+  assert_contains "official proof artifacts record root"
+    {|"artifactRoot": "direct-zkir/official/"|} official_manifest;
+  assert_contains "official proof artifacts record planned text zkir"
+    {|"path": "direct-zkir/official/commit.zkir"|} official_manifest;
+  assert_contains "official proof artifacts record planned binary zkir"
+    {|"path": "direct-zkir/official/commit.bzkir"|} official_manifest;
+  assert_contains "official proof artifacts record planned prover key"
+    {|"path": "direct-zkir/official/commit.prover"|} official_manifest;
+  assert_contains "official proof artifacts record planned verifier key"
+    {|"path": "direct-zkir/official/commit.verifier"|} official_manifest;
+  assert_contains "official proof artifacts record planned source map"
+    {|"path": "direct-zkir/official/commit.zkir.map.json"|}
+    official_manifest;
+  assert_contains "official proof artifacts remain absent"
+    {|"present": false|} official_manifest;
+  assert_contains "official proof artifacts are not generated"
+    {|"generationStatus": "not-generated"|} official_manifest;
   assert_contains "official manifest does not claim official zkir"
     {|"officialZkir": false|} official_manifest;
   assert_contains "official manifest does not claim raw zkir"
@@ -1502,6 +1546,13 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"consistent": true|} official_proof_index;
   assert_contains "official proof index records no consistency contradictions"
     {|"contradictions": []|} official_proof_index;
+  assert_contains "official proof index records official proof artifacts"
+    {|"officialDirectProofArtifacts": {|} official_proof_index;
+  assert_contains "official proof index proof artifacts block before generation"
+    {|"status": "blocked-before-artifact-generation"|}
+    official_proof_index;
+  assert_contains "official proof index records planned text zkir"
+    {|"path": "direct-zkir/official/commit.zkir"|} official_proof_index;
   assert_contains "official proof index records same readiness status"
     {|"status": "blocked-after-official-text-candidate"|}
     official_proof_index;

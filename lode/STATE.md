@@ -1545,6 +1545,23 @@ opcodes, and names the remaining serializer blockers. This remains a
 staging artifact: the top-level JSON, text sidecars, map sidecars,
 manifest summary, and proof-index summary keep `officialZkir: false`,
 `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+The manifest and proof artifact index also carry
+`officialDirectProofArtifacts`, a separate official-direct lifecycle
+surface for the future proof family under `direct-zkir/official/`.
+It records planned per-circuit `textZkir`, `binaryZkir`, `proverKey`,
+`verifierKey`, and `sourceMap` paths such as
+`direct-zkir/official/commit.zkir`,
+`direct-zkir/official/commit.bzkir`,
+`direct-zkir/official/commit.prover`,
+`direct-zkir/official/commit.verifier`, and
+`direct-zkir/official/commit.zkir.map.json`. The lifecycle status is
+`not-requested` for non-official backend modes and
+`blocked-before-artifact-generation` for fail-closed
+`official-direct-zkir`; all planned artifacts remain absent with
+`generationStatus: not-generated`. This intentionally keeps official
+direct proof artifacts out of the Compact-managed `zkir/` and `keys/`
+directories until the official serializer and binary/key lifecycle are
+implemented.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is

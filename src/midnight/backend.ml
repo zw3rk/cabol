@@ -1270,6 +1270,121 @@ let contract_info_expected_names (ir : Midnight_ir.t) =
   in
   unique_strings (circuits @ witnesses @ ledger)
 
+let official_direct_artifact_circuits ~proof_circuits official_text =
+  let candidate_circuits =
+    assoc_list "officialTextCandidateCircuits" official_text
+    |> List.filter_map (function `String value -> Some value | _ -> None)
+  in
+  unique_strings (candidate_circuits @ proof_circuits)
+
+let official_direct_artifact_path circuit suffix =
+  Printf.sprintf "direct-zkir/official/%s.%s" circuit suffix
+
+let official_direct_artifact_status_json ~output_dir ~artifact_kind
+    ~failure_phase ~generation_status path =
+  match artifact_status_json ~output_dir path with
+  | `Assoc fields ->
+      `Assoc
+        ([
+           ("artifactKind", `String artifact_kind);
+           ("generationStatus", `String generation_status);
+           ( "failurePhase",
+             match failure_phase with
+             | Some phase -> `String phase
+             | None -> `Null );
+         ]
+        @ fields)
+  | status -> status
+
+let official_direct_circuit_proof_artifacts_json ~output_dir ~failure_phase
+    ~generation_status circuit =
+  let status artifact_kind suffix =
+    official_direct_artifact_status_json ~output_dir ~artifact_kind
+      ~failure_phase ~generation_status
+      (official_direct_artifact_path circuit suffix)
+  in
+  `Assoc
+    [
+      ("circuit", `String circuit);
+      ("textZkir", status "official-text-zkir" "zkir");
+      ("binaryZkir", status "official-binary-zkir" "bzkir");
+      ("proverKey", status "official-prover-key" "prover");
+      ("verifierKey", status "official-verifier-key" "verifier");
+      ("sourceMap", status "official-zkir-source-map" "zkir.map.json");
+    ]
+
+let official_direct_proof_artifacts_json ~output_dir ~backend_mode
+    ~proof_circuits official_text =
+  let requested_official =
+    match backend_mode with Official_direct_zkir -> true | _ -> false
+  in
+  let official_serializer_ready =
+    bool_field_or_default "readyForOfficialZkir" ~default:false
+      (field_or_null "officialSerializerContract" official_text)
+  in
+  let circuits =
+    official_direct_artifact_circuits ~proof_circuits official_text
+  in
+  let status =
+    if not requested_official then "not-requested"
+    else if not official_serializer_ready then
+      "blocked-before-artifact-generation"
+    else "missing-official-proof-artifacts"
+  in
+  let generation_status =
+    if requested_official && official_serializer_ready then "missing"
+    else "not-generated"
+  in
+  let failure_phase =
+    if requested_official then Some "official-proof-artifact-lifecycle"
+    else None
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-proof-artifacts");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("requestedMode", `String (backend_mode_name backend_mode));
+      ("status", `String status);
+      ( "failurePhase",
+        match failure_phase with Some phase -> `String phase | None -> `Null );
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("artifactRoot", `String "direct-zkir/official/");
+      ( "generationStrategy",
+        `String
+          (if requested_official then "pending-official-tool-contract"
+           else "not-requested") );
+      ("toolDelegationConfigured", `Bool false);
+      ("toolName", `Null);
+      ("toolVersion", `Null);
+      ( "officialSerializerContractStatus",
+        field_or_null "officialSerializerContractStatus" official_text );
+      ( "officialSerializerBlockers",
+        field_or_null "officialSerializerBlockers" official_text );
+      ( "requiredArtifacts",
+        string_list_json
+          [ "textZkir"; "binaryZkir"; "proverKey"; "verifierKey"; "sourceMap" ]
+      );
+      ("circuitCount", `Int (List.length circuits));
+      ( "circuits",
+        `List
+          (List.map
+             (official_direct_circuit_proof_artifacts_json ~output_dir
+                ~failure_phase ~generation_status)
+             circuits) );
+      ( "blockers",
+        if requested_official then
+          field_or_null "officialSerializerBlockers" official_text
+        else `List [] );
+      ( "message",
+        `String
+          (if requested_official then
+             "Official direct proof artifacts are not generated because official .zkir serialization and binary/key lifecycle are not implemented."
+           else
+             "Official direct proof artifact generation was not requested for this backend mode.") );
+    ]
+
 let contract_info_metadata_mismatches ~output_dir ~expected_names artifacts =
   if not (has_artifact artifacts.compiler_files "compiler/contract-info.json")
   then []
@@ -2756,6 +2871,9 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         `String "contract.direct-zkir-official-text.json" );
       ( "officialDirectText",
         Direct_zkir_emit.official_text_summary_json direct_zkir_official_text );
+      ( "officialDirectProofArtifacts",
+        official_direct_proof_artifacts_json ~output_dir ~backend_mode
+          ~proof_circuits:proof_circuit_names direct_zkir_official_text );
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
       ( "directZkirRawPreviewFileStatus",
@@ -2818,6 +2936,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
               artifact "direct-zkir/raw-text/" );
             ( "directZkirOfficialTextCandidateDirectory",
               artifact "direct-zkir/official-text/" );
+            ( "officialDirectProofArtifactDirectory",
+              artifact "direct-zkir/official/" );
             ( "directZkirRawArtifactDirectory",
               artifact "direct-zkir/raw-artifact/" );
             ( "directZkirRawEncoderDirectory",
@@ -2909,6 +3029,9 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
         `String "contract.direct-zkir-official-text.json" );
       ( "officialDirectText",
         official_text |> Direct_zkir_emit.official_text_summary_json );
+      ( "officialDirectProofArtifacts",
+        official_direct_proof_artifacts_json ~output_dir ~backend_mode
+          ~proof_circuits:proof_circuit_names official_text );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
       ( "generatedArtifacts",
