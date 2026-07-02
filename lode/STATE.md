@@ -1447,10 +1447,17 @@ current backend mode (`compact-managed-zkir`), the current direct backend
 mode (`experimental-direct-handoff`), non-official direct-output flags
 (`officialZkir: false`, `rawZkirEmitted: false`,
 `directEmitterAvailable: false`), aggregate `proofSurface` /
-`proofSurfaceSummary` fields, a versioned `contractInterface` object
-with exported circuits, public inputs, ledger reads/writes, witness
-callbacks/returns, return conventions, contract-reject rows, and
-source-map span rows,
+`proofSurfaceSummary` fields, `backendModeStatus`,
+`effectiveBackendMode`, and a versioned `backendModePolicy` object. The
+backend policy lists `compact-managed-zkir` and
+`experimental-direct-handoff` as supported modes and
+`official-direct-zkir` as an unavailable future mode; selecting
+`official-direct-zkir` fails closed with
+`MIDNIGHT-BACKEND-MODE-UNAVAILABLE` and does not claim official or raw
+ZKIR emission. The manifest also records a versioned
+`contractInterface` object with exported circuits, public inputs,
+ledger reads/writes, witness callbacks/returns, return conventions,
+contract-reject rows, and source-map span rows,
 whether proof artifacts are required, the exact proof-requiring Compact
 circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
 for public arguments, witness callbacks, ledger reads/writes, return

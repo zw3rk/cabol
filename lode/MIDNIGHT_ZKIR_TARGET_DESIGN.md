@@ -1273,6 +1273,28 @@ Exit criteria:
 Goal: make official direct ZKIR a distinct backend mode rather than a
 silent reinterpretation of today's experimental handoff.
 
+First implementation slice (2026-07-02):
+
+- `Cabol_midnight.Backend.compile_to_directory` now accepts an explicit
+  backend mode enum. The default remains `compact-managed-zkir`, so
+  existing callers keep the current Compact-managed behavior.
+- `experimental-direct-handoff` is a selectable non-official mode. It
+  emits the existing direct plan/draft/wire/encoder/preview/text/raw
+  artifact handoff stack, keeps `officialZkir: false` and
+  `rawZkirEmitted: false`, and does not invoke the Compact toolchain as
+  the selected backend.
+- `official-direct-zkir` is declared as a future mode but fails closed
+  with diagnostic `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`. The manifest and
+  proof index record `backendModeStatus: unavailable`,
+  `effectiveBackendMode: null`, `officialDirectAvailable: false`,
+  `officialZkir: false`, and `rawZkirEmitted: false`.
+- `contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+  now include a versioned `backendModePolicy` object listing supported
+  modes (`compact-managed-zkir`, `experimental-direct-handoff`) and the
+  unavailable future mode (`official-direct-zkir`), so build tools can
+  decide from the manifest alone which backend path produced the
+  artifacts.
+
 Required work:
 
 - keep `compact-managed-zkir` for the current production-like path:

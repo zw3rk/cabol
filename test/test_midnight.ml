@@ -1234,6 +1234,89 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "proof artifact index records not-requested toolchain"
     {|"status": "not-requested"|} proof_index
 
+let test_midnight_backend_mode_selection_is_explicit _ =
+  let program = parse_pure_hash_commitment () in
+  let experimental_dir =
+    make_temp_dir "cabol_midnight_experimental_backend"
+  in
+  let experimental =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Experimental_direct_handoff
+      ~output_dir:experimental_dir program
+  in
+  assert_bool "experimental backend should not be a compiler error"
+    (not (Cabol_midnight.Backend.has_errors experimental));
+  let experimental_manifest =
+    read_file
+      (Filename.concat experimental_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "experimental manifest records selected mode"
+    {|"backendMode": "experimental-direct-handoff"|} experimental_manifest;
+  assert_contains "experimental manifest records selected status"
+    {|"backendModeStatus": "selected"|} experimental_manifest;
+  assert_contains "experimental manifest records effective mode"
+    {|"effectiveBackendMode": "experimental-direct-handoff"|}
+    experimental_manifest;
+  assert_contains "experimental manifest records backend policy"
+    {|"backendModePolicy": {|} experimental_manifest;
+  assert_contains "experimental manifest records supported modes"
+    {|"supportedModes": [|} experimental_manifest;
+  assert_contains "experimental manifest records supported compact mode"
+    {|"compact-managed-zkir"|} experimental_manifest;
+  assert_contains "experimental manifest records supported direct handoff mode"
+    {|"experimental-direct-handoff"|} experimental_manifest;
+  assert_contains "experimental manifest records unavailable modes"
+    {|"unavailableModes": [|} experimental_manifest;
+  assert_contains "experimental manifest records unavailable official mode"
+    {|"official-direct-zkir"|} experimental_manifest;
+  assert_contains "experimental manifest does not claim official zkir"
+    {|"officialZkir": false|} experimental_manifest;
+  assert_contains "experimental manifest does not claim raw zkir"
+    {|"rawZkirEmitted": false|} experimental_manifest;
+  assert_contains "experimental manifest records toolchain skipped by mode"
+    {|"status": "not-requested-backend-mode"|} experimental_manifest;
+  let experimental_proof_index =
+    read_file
+      (Filename.concat experimental_dir "contract.proof-artifacts.json")
+  in
+  assert_contains "experimental proof index records selected mode"
+    {|"backendMode": "experimental-direct-handoff"|}
+    experimental_proof_index;
+  assert_contains "experimental proof index records backend policy"
+    {|"backendModePolicy": {|} experimental_proof_index;
+  let official_dir = make_temp_dir "cabol_midnight_official_backend" in
+  let official =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~output_dir:official_dir program
+  in
+  assert_bool "official direct backend should fail closed"
+    (Cabol_midnight.Backend.has_errors official);
+  assert_has_diagnostic "MIDNIGHT-BACKEND-MODE-UNAVAILABLE"
+    official.diagnostics;
+  let official_manifest =
+    read_file (Filename.concat official_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "official manifest records requested mode"
+    {|"backendMode": "official-direct-zkir"|} official_manifest;
+  assert_contains "official manifest records unavailable status"
+    {|"backendModeStatus": "unavailable"|} official_manifest;
+  assert_contains "official manifest records no effective mode"
+    {|"effectiveBackendMode": null|} official_manifest;
+  assert_contains "official manifest records official direct unavailable"
+    {|"officialDirectAvailable": false|} official_manifest;
+  assert_contains "official manifest does not claim official zkir"
+    {|"officialZkir": false|} official_manifest;
+  assert_contains "official manifest does not claim raw zkir"
+    {|"rawZkirEmitted": false|} official_manifest;
+  assert_contains "official manifest records toolchain skipped by mode"
+    {|"status": "skipped-backend-mode"|} official_manifest;
+  let diagnostics =
+    read_file (Filename.concat official_dir "diagnostics.json")
+  in
+  assert_contains "official diagnostics persist unavailable code"
+    {|"code": "MIDNIGHT-BACKEND-MODE-UNAVAILABLE"|} diagnostics
+
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
   let dir = make_temp_dir "cabol_midnight_map_manifest" in
@@ -24152,6 +24235,8 @@ let suite =
   >::: [
          "bulletin board lowers" >:: test_midnight_bulletin_board_lowers;
          "artifacts are written" >:: test_midnight_artifacts_are_written;
+         "backend mode selection is explicit"
+         >:: test_midnight_backend_mode_selection_is_explicit;
          "manifest records map boundary metadata"
          >:: test_midnight_manifest_records_map_boundary_metadata;
          "direct handoff allows disclosed map insert"

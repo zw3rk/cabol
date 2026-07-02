@@ -15,7 +15,10 @@ type toolchain_report = {
   manifest : Yojson.Safe.t;
 }
 
-type backend_mode = Compact_managed_zkir
+type backend_mode =
+  | Compact_managed_zkir
+  | Experimental_direct_handoff
+  | Official_direct_zkir
 
 let midnight_abi_version = "cabol-midnight-abi-v1"
 
@@ -23,8 +26,26 @@ let midnight_abi_schema_version = 3
 
 let backend_mode_name = function
   | Compact_managed_zkir -> "compact-managed-zkir"
+  | Experimental_direct_handoff -> "experimental-direct-handoff"
+  | Official_direct_zkir -> "official-direct-zkir"
 
 let direct_backend_mode_name = "experimental-direct-handoff"
+
+let default_backend_mode = Compact_managed_zkir
+
+let supported_backend_modes =
+  [ Compact_managed_zkir; Experimental_direct_handoff ]
+
+let unavailable_backend_modes = [ Official_direct_zkir ]
+
+let backend_mode_status = function
+  | Compact_managed_zkir | Experimental_direct_handoff -> "selected"
+  | Official_direct_zkir -> "unavailable"
+
+let effective_backend_mode = function
+  | Compact_managed_zkir -> Some Compact_managed_zkir
+  | Experimental_direct_handoff -> Some Experimental_direct_handoff
+  | Official_direct_zkir -> None
 
 type generated_artifacts = {
   compiler_files : string list;
@@ -100,6 +121,41 @@ let generated_artifacts output_dir =
 
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
+
+let backend_mode_list_json modes =
+  `List (List.map (fun mode -> `String (backend_mode_name mode)) modes)
+
+let backend_mode_opt_json = function
+  | None -> `Null
+  | Some mode -> `String (backend_mode_name mode)
+
+let backend_mode_policy_json requested_mode =
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-backend-mode-policy");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("requestedMode", `String (backend_mode_name requested_mode));
+      ("status", `String (backend_mode_status requested_mode));
+      ( "effectiveMode",
+        backend_mode_opt_json (effective_backend_mode requested_mode) );
+      ("defaultMode", `String (backend_mode_name default_backend_mode));
+      ("supportedModes", backend_mode_list_json supported_backend_modes);
+      ("unavailableModes", backend_mode_list_json unavailable_backend_modes);
+      ("officialDirectAvailable", `Bool false);
+      ("compactManagedAvailable", `Bool true);
+      ("experimentalDirectHandoffAvailable", `Bool true);
+      ("selectionSource", `String "compiler-api");
+      ( "message",
+        `String
+          (match requested_mode with
+          | Compact_managed_zkir ->
+              "CABOL uses Compact-managed ZKIR/key generation as the default Midnight backend while experimental direct handoff artifacts are emitted for analysis."
+          | Experimental_direct_handoff ->
+              "CABOL emits experimental direct-ZKIR handoff artifacts for analysis; they are not official Midnight ZKIR and rawZkirEmitted remains false."
+          | Official_direct_zkir ->
+              "official-direct-zkir is declared as a future backend mode but is unavailable until CABOL owns official ZKIR emission, binary/key generation, and ABI validation end to end.") );
+    ]
 
 let bytes_length_of_compact_type compact_type =
   if
@@ -2240,6 +2296,25 @@ let not_requested_report =
   toolchain_report ~status:"not-requested"
     "Compact toolchain invocation was disabled by the caller."
 
+let experimental_handoff_toolchain_report =
+  toolchain_report ~status:"not-requested-backend-mode"
+    "Compact toolchain invocation was not requested because backendMode is experimental-direct-handoff."
+
+let official_direct_unavailable_message =
+  "The official-direct-zkir backend is not available yet; CABOL currently supports compact-managed-zkir and experimental-direct-handoff for MIDNIGHT-ZKIR-V1."
+
+let official_direct_unavailable_diagnostic =
+  Midnight_ir.diagnostic Midnight_ir.Error dummy_loc
+    "MIDNIGHT-BACKEND-MODE-UNAVAILABLE" official_direct_unavailable_message
+
+let official_direct_toolchain_report =
+  toolchain_report ~status:"skipped-backend-mode"
+    "Skipped Compact toolchain because official-direct-zkir was requested but is unavailable."
+
+let backend_mode_diagnostics = function
+  | Compact_managed_zkir | Experimental_direct_handoff -> []
+  | Official_direct_zkir -> [ official_direct_unavailable_diagnostic ]
+
 let diagnostic_of_validation_error (err : Frontend_validator.validation_error) =
   let severity =
     match err.severity with
@@ -2266,17 +2341,47 @@ let backend_mode_to_yojson = function
       `Assoc
         [
           ("mode", `String (backend_mode_name Compact_managed_zkir));
+          ("status", `String (backend_mode_status Compact_managed_zkir));
+          ("officialZkir", `Bool false);
+          ("rawZkirEmitted", `Bool false);
           ("compactSource", `String "contract.compact");
           ("directZkir", `Bool false);
           ( "message",
             `String
               "CABOL lowers to Midnight IR and Compact source; ZKIR/key artifacts are produced by the Compact toolchain when invoked." );
         ]
+  | Experimental_direct_handoff ->
+      `Assoc
+        [
+          ( "mode",
+            `String (backend_mode_name Experimental_direct_handoff) );
+          ( "status",
+            `String (backend_mode_status Experimental_direct_handoff) );
+          ("officialZkir", `Bool false);
+          ("rawZkirEmitted", `Bool false);
+          ("compactSource", `String "contract.compact");
+          ("directZkir", `Bool false);
+          ( "message",
+            `String
+              "CABOL selected the experimental direct-ZKIR handoff backend. It emits analysis and handoff artifacts only; it does not emit official Midnight ZKIR." );
+        ]
+  | Official_direct_zkir ->
+      `Assoc
+        [
+          ("mode", `String (backend_mode_name Official_direct_zkir));
+          ("status", `String (backend_mode_status Official_direct_zkir));
+          ("officialZkir", `Bool false);
+          ("rawZkirEmitted", `Bool false);
+          ("compactSource", `String "contract.compact");
+          ("directZkir", `Bool false);
+          ( "message",
+            `String
+              "CABOL does not yet support the official-direct-zkir backend. This mode fails closed and emits no official ZKIR artifacts." );
+        ]
 
-let artifact_manifest_json ~ir ~output_dir ~toolchain
+let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   let artifact name = `String name in
-  let backend_mode = Compact_managed_zkir in
   let proof_circuit_names = proof_circuits ir in
   let direct_zkir_comparison =
     parse_artifact_json direct_zkir_rendered_artifacts.comparison
@@ -2299,6 +2404,9 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain
       ("abiVersion", `String midnight_abi_version);
       ("abiSchemaVersion", `Int midnight_abi_schema_version);
       ("backendMode", `String (backend_mode_name backend_mode));
+      ("backendModeStatus", `String (backend_mode_status backend_mode));
+      ( "effectiveBackendMode",
+        backend_mode_opt_json (effective_backend_mode backend_mode) );
       ("directBackendMode", `String direct_backend_mode_name);
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", field_or_null "rawZkirEmitted" direct_zkir_comparison);
@@ -2306,6 +2414,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain
       ("proofSurface", `String proof_surface);
       ( "proofSurfaceSummary",
         proof_surface_summary_json proof_plan_circuit_rows );
+      ("backendModePolicy", backend_mode_policy_json backend_mode);
       ("backend", backend_mode_to_yojson backend_mode);
       ( "contractInterface",
         contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
@@ -2413,15 +2522,14 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain
       ("toolchain", toolchain.manifest);
     ]
 
-let artifact_manifest ~ir ~output_dir ~toolchain ~direct_zkir_rendered_artifacts
-    ~direct_zkir_sidecar_files diagnostics =
-  artifact_manifest_json ~ir ~output_dir ~toolchain
+let artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
+  artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   |> Midnight_ir.pp_json
 
-let proof_artifact_index_json ~ir ~output_dir ~toolchain =
+let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
   let proof_circuit_names = proof_circuits ir in
-  let backend_mode = Compact_managed_zkir in
   let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
   let proof_plan =
     proof_plan_json_of_rows ~proof_circuit_names proof_plan_circuit_rows
@@ -2436,6 +2544,9 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain =
       ("abiVersion", `String midnight_abi_version);
       ("abiSchemaVersion", `Int midnight_abi_schema_version);
       ("backendMode", `String (backend_mode_name backend_mode));
+      ("backendModeStatus", `String (backend_mode_status backend_mode));
+      ( "effectiveBackendMode",
+        backend_mode_opt_json (effective_backend_mode backend_mode) );
       ("directBackendMode", `String direct_backend_mode_name);
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
@@ -2443,6 +2554,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain =
       ("proofSurface", `String proof_surface);
       ( "proofSurfaceSummary",
         proof_surface_summary_json proof_plan_circuit_rows );
+      ("backendModePolicy", backend_mode_policy_json backend_mode);
       ("backend", backend_mode_to_yojson backend_mode);
       ( "contractInterface",
         contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
@@ -2462,18 +2574,22 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain =
       ("toolchain", toolchain.manifest);
     ]
 
-let proof_artifact_index ~ir ~output_dir ~toolchain =
-  proof_artifact_index_json ~ir ~output_dir ~toolchain
+let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode =
+  proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
   |> Midnight_ir.pp_json
 
-let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
-    ?compactc_tool ~output_dir program =
+let compile_to_directory ?(invoke_toolchain = true)
+    ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
+    ~output_dir program =
   ensure_dir output_dir;
   let frontend_diagnostics = frontend_validation_diagnostics program in
   let lowered_ir = Midnight_ir.lower_program program in
+  let mode_diagnostics = backend_mode_diagnostics backend_mode in
   let ir =
     { lowered_ir with
-      diagnostics = frontend_diagnostics @ lowered_ir.diagnostics }
+      diagnostics =
+        frontend_diagnostics @ lowered_ir.diagnostics @ mode_diagnostics
+    }
   in
   let compact_source = Compact_gen.render ir in
   let ir_file = Filename.concat output_dir "contract.midnight-ir.json" in
@@ -2589,10 +2705,14 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
   let proof_circuits = proof_circuits ir in
   let contract_info_names = contract_info_expected_names ir in
   let toolchain =
-    if not invoke_toolchain then not_requested_report
-    else if diagnostics_have_errors ir.diagnostics then skipped_for_ir_errors_report
-    else run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
-        ~proof_circuits ~contract_info_names
+    match backend_mode with
+    | Official_direct_zkir -> official_direct_toolchain_report
+    | Experimental_direct_handoff -> experimental_handoff_toolchain_report
+    | Compact_managed_zkir ->
+        if not invoke_toolchain then not_requested_report
+        else if diagnostics_have_errors ir.diagnostics then skipped_for_ir_errors_report
+        else run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
+            ~proof_circuits ~contract_info_names
   in
   let diagnostics =
     ir.diagnostics
@@ -2648,11 +2768,11 @@ let compile_to_directory ?(invoke_toolchain = true) ?compact_tool
     }
   in
   let artifact_manifest =
-    artifact_manifest ~ir ~output_dir ~toolchain
+    artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
       ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   in
   let proof_artifact_index_text =
-    proof_artifact_index ~ir ~output_dir ~toolchain
+    proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;
