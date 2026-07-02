@@ -67,7 +67,21 @@
 > deeper CEK continuation bridge, not another source theorem,
 > residual-list reducer, signatory emptiness split, shallow
 > `IfThenElse` continuation reducer, generated structural split pass, or
-> prep-CEK termination RCA.
+> prep-CEK termination RCA. A later Bank-00 signatory-mapper fastpath
+> probe in `/tmp/cabol-bank00-signatory-map` taught the local Blaster
+> patch to recognize the V1 signatory list-data mapper and ByteString
+> `toData`; fresh non-theorem targets stayed green, warm `Optimize`
+> completed in 6.3s with `Undetermined`, and warmed `Theorems` still
+> timed out after 300.171s. A deeper symbolic signatory case-split probe
+> in `/tmp/cabol-bank00-symbolic-signatory` also kept fresh
+> `Prepared`/`Obligations`/`Optimize` green (`Optimize` 4.0s), but
+> `OptimizeTrace` still contained both the source
+> `cabolDataListContainsBounded 1 ... txInfoSignatoriesToListData.go✝`
+> predicate and the prepared `cabolDataListCaseState ... 2
+> txInfoSignatoriesToListData.go✝` residual. The experimental runner
+> patch was reverted; do not retry signatory-mapper recognition or a
+> symbolic signatory list-case split without first changing the residual
+> shape those traces expose.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account

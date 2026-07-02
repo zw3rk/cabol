@@ -2965,7 +2965,8 @@ dependencies.
   12.212s, `Optimize` completed in 7.391s with `Undetermined`, and
   warmed `Theorems` still timed out after 300.232s. Do not spend the
   next pass on another source pruning, residual-list reducer, signatory
-  emptiness split, shallow `IfThenElse` continuation reducer, generated
+  emptiness split, signatory-mapper recognition, symbolic signatory
+  list-case splitting, shallow `IfThenElse` continuation reducer, generated
   structural split pass, or prep-CEK termination RCA.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`

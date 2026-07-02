@@ -149,6 +149,22 @@ timed out after 300.232s. Treat Bank-00 as theorem-side proof-search
 work over a terminating specialized CEK preparation path; the strict
 bank proof matrix is unchanged.
 
+2026-07-02 bank-00 signatory-mapper probe: a fresh
+`/tmp/cabol-bank00-signatory-map` run tested a local Blaster proof
+fastpath that recognized the V1 signatory list-data mapper and
+ByteString `toData`; fresh non-theorem targets stayed green, warm
+`Optimize` completed in 6.3s with `Undetermined`, and warmed
+`Theorems` still timed out after 300.171s. A deeper fresh
+`/tmp/cabol-bank00-symbolic-signatory` probe added a symbolic signatory
+list-case split and still built `Prepared`, `Obligations`, and
+`Optimize` (`Optimize` 4.0s), but `OptimizeTrace` still contained the
+source `cabolDataListContainsBounded 1 ... txInfoSignatoriesToListData.go✝`
+predicate and the prepared `cabolDataListCaseState ... 2
+txInfoSignatoriesToListData.go✝` residual. The experimental runner
+patch was reverted. Bank-00 remains theorem-side proof-search work; do
+not retry this signatory-mapper path without a different residual-shape
+change.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;
