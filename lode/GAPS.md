@@ -349,6 +349,11 @@
 > `Obligations`, then timed out in `Theorems`; the remaining Bank-13
 > blocker is proof-search/optimizer shape, not theorem-module
 > well-formedness.
+> A follow-up Bank-13 scratch theorem added post-address-split `try simp`
+> over the current-redeemer, signature, balance-equation, owner-hash
+> binding, and matching valid-context facts; it elaborated but still
+> timed out in warmed `Theorems` under 180s, so do not promote that
+> simplification as a standalone fix.
 > That is not a known CABOL UPLC correctness gap.
 >
 > Previous

@@ -3165,7 +3165,11 @@ dependencies.
   owner-hash hypothesis; a warm 180s theorem rerun built `Spec` and
   `Obligations`, then timed out in `Theorems`. Bank-13 is also past the
   theorem-module well-formedness issue and remains proof-search/optimizer
-  shape work. Treat
+  shape work. A follow-up Bank-13 scratch theorem added
+  post-address-split `try simp` over the current-redeemer, signature,
+  balance-equation, owner-hash binding, and matching valid-context facts;
+  it elaborated but still timed out in warmed `Theorems` under 180s, so
+  do not promote that simplification as a standalone fix. Treat
   bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.
