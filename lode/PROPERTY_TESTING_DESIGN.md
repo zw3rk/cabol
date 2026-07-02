@@ -416,6 +416,388 @@ Current status:
   replay files, pure oracles, backend property commands, and
   source-level property declarations.
 
+### Open-Only Step-by-Step TODO
+
+This is the filtered implementation plan for the remaining property
+framework work. It omits the already-shipped corpus smoke suite except
+where later work must keep it green. Each step should be independently
+reviewable and should either add executable tests or a replayable
+failure format. Do not jump to source-level `PROPERTY` declarations
+before generated replay exists; the source syntax should consume the
+runner, not define it.
+
+#### PBT-B.1: Add The Generated-Property Harness Executable
+
+Status: first open implementation slice.
+
+Next actions:
+
+1. Add a second executable under `test/property/`, leaving
+   `test_compiler_properties.exe` as the corpus smoke suite.
+2. Add deterministic flags for seed, generated case count,
+   shrink limit, target filter, backend-mode filter, and optional replay
+   output directory.
+3. Name every property explicitly in output, using stable identifiers
+   such as `generated_model_placeholder` rather than human-only
+   sentences.
+4. Define a failure header that always includes property name, seed,
+   target, backend mode, phase, diagnostic code when available, and
+   replay path when available.
+5. Start with a placeholder property that exercises the harness
+   reporting path without touching production compiler output.
+
+Done when:
+
+- the generated executable runs independently from the corpus
+  executable;
+- `dune exec test/property/test_compiler_properties.exe` still passes;
+- a synthetic failure report has enough information to rerun the same
+  seed and find the replay file once replay exists.
+
+#### PBT-B.2: Separate Corpus And Generated Failure Reporting
+
+Status: open, should land with or immediately after PBT-B.1.
+
+Next actions:
+
+1. Ensure OUnit/QCheck suite names distinguish `corpus` from
+   `generated-model`.
+2. Keep corpus determinism/idempotence/totality failures from being
+   hidden by generated-model failures.
+3. Keep generated-model failures from changing normal compile artifacts,
+   UPLC, Compact output, Midnight handoff files, source maps, or
+   Blaster metadata.
+4. Document the two executables in the property design and update
+   `STATE.md` only after generated tests actually exist.
+
+Done when:
+
+- default test output makes the failing property layer obvious;
+- the corpus suite remains an always-on guard for every later PBT slice.
+
+#### PBT-C: Build The Typed Model Skeleton
+
+Status: blocked on PBT-B harness.
+
+Next actions:
+
+1. Define target and backend-mode model types:
+   `CARDANO-UPLC-V3`, `MIDNIGHT-ZKIR-V1`,
+   `compact-managed-zkir`, `experimental-direct-handoff`, and
+   `official-direct-zkir`.
+2. Define program, division, section, declaration, entry point,
+   statement, expression, scenario, and expected-outcome records.
+3. Give every model node a stable model ID used by shrink logs, replay,
+   and source-span diagnostics.
+4. Store source spelling separately from canonical compiler intent for
+   each declaration and statement.
+5. Model expected failures as data, not exceptions: phase, diagnostic
+   code, source construct, and whether private data must be redacted.
+6. Add hand-written construction tests for one Cardano scalar program,
+   one Midnight pure-hash program, one invalid target case, and one
+   overwide-boundary scenario.
+
+Done when:
+
+- tests can build representative models without rendering strings;
+- no generator path needs to parse partial source text to recover type,
+  target, privacy, or failure intent.
+
+#### PBT-D: Enforce Canonical Type, Domain, And Privacy Invariants
+
+Status: blocked on PBT-C.
+
+Next actions:
+
+1. Encode the canonical declaration triple:
+   source spelling, canonical `PIC`, canonical `USAGE`, and semantic
+   domain.
+2. Encode privacy role separately from type domain:
+   public entry input, public ledger snapshot, ledger output,
+   private witness input, local scratch, and invalid-profile fixture.
+3. Encode boundary phase:
+   source-only, compile, input-adapter, proof-setup, contract-reject,
+   verifier-reject, emitter-unsupported, artifact-lifecycle, or
+   external-tool.
+4. Reject model construction that maps `OCTET-VECTOR LENGTH N` to
+   `PIC 9(78)`, treats `ZK-FIELD-ELEMENT` as a byte vector, combines
+   byte-vector sugar with scalar usage, accepts `PLUTUS-UPLC-V3`, or
+   omits an expected diagnostic for an invalid-profile node.
+5. Preserve the distinction between ordinary `PIC X(N)` max-width text
+   and exact `OCTET-VECTOR LENGTH N` byte vectors.
+
+Done when:
+
+- invariant tests fail before rendering for every type/domain
+  conflation the Midnight design rejects;
+- shrinkers and renderers can rely on model invariants instead of
+  rechecking the same policy ad hoc.
+
+#### PBT-E: Render Positive CABOL Source
+
+Status: blocked on PBT-C and PBT-D.
+
+Next actions:
+
+1. Render valid `CARDANO-UPLC-V3` source for the first deterministic
+   scalar/boolean/bytes subset.
+2. Render valid `MIDNIGHT-ZKIR-V1` source using only the v1 forms:
+   `FUNCTION PERSISTENT-HASH(...)`,
+   `CALL "GET-LOCAL-WITNESS" RETURNING target`,
+   `OCTET-VECTOR LENGTH N` or
+   `PIC X(N) USAGE IS OCTET-VECTOR`,
+   scalar-field declarations only for scalar-field values, and
+   source-to-target disclosure.
+3. Include enough surrounding divisions and sections that rendered
+   programs are real `.cabol` contracts, not fragments.
+4. Add snapshot tests for pure Cardano scalar, Midnight pure hash,
+   Midnight read-only ledger, and Midnight disclosed-write shapes.
+5. Parse every positive rendering through the real parser as part of
+   the renderer tests.
+
+Done when:
+
+- rendered positive programs use no generator-only dialect;
+- renderer snapshots are stable enough to diagnose source-layout
+  regressions;
+- parse failures point to model IDs and source spans.
+
+#### PBT-F: Render Invalid-Profile Source And Scenario Cases
+
+Status: blocked on positive rendering.
+
+Next actions:
+
+1. Render missing target, unknown target, and rejected
+   `PLUTUS-UPLC-V3` only as expected diagnostics.
+2. Render old `CALL "PERSISTENT-HASH" ... RETURNING ...` only as an
+   intrinsic-diagnostic fixture.
+3. Render implicit-output witness `CALL ... USING target` only as a
+   witness-output diagnostic fixture.
+4. Render `DISCLOSE target FROM source` only as a disclosure-direction
+   diagnostic fixture.
+5. Render byte/scalar mixed declarations only as type-domain diagnostic
+   fixtures.
+6. Generate overwide public entry arguments and ledger snapshots only
+   as `input-adapter` expected failures.
+7. Generate overwide witness returns only as `proof-setup` expected
+   failures.
+8. Generate malformed direct-emitter rows only as
+   `emitter-unsupported` or artifact-shape diagnostic fixtures.
+
+Done when:
+
+- no invalid-profile renderer is reachable from a positive generator;
+- every invalid-profile model carries a stable expected phase/code;
+- shrinking an invalid-profile case cannot accidentally convert it into
+  positive source.
+
+#### PBT-G: Roundtrip Parser And Lowered Intent
+
+Status: blocked on PBT-E and PBT-F.
+
+Next actions:
+
+1. Parse every positive rendered source with the real parser.
+2. Compare parsed target, storage sections, canonical type metadata,
+   intrinsic function nodes, host-call nodes, disclosure direction,
+   entry-point names, and boundary names back to model IDs.
+3. Run invalid-profile renderings through the parser/validator path and
+   compare phase/code against the model.
+4. Add a model-vs-AST diff that names model ID, source span, expected
+   intent, and actual parsed/lowered intent.
+5. Fail renderer bugs before codegen or backend execution begins.
+
+Done when:
+
+- a renderer spelling bug is caught as a property-framework failure;
+- a parser regression is caught as a compiler failure with stable
+  phase/code and source location;
+- intent comparison does not rely on human diagnostic text.
+
+#### PBT-H: Generate Scenarios From ABI Metadata
+
+Status: blocked on parser roundtrip and ABI sidecar stability.
+
+Next actions:
+
+1. Consume `contract.midnight-abi.json` and `inputAdapterContract` for
+   Midnight scenario generation instead of inferring boundary rules from
+   source names.
+2. Generate entry arguments, ledger snapshots, map snapshots, witness
+   returns, expected public returns, and expected ledger writes.
+3. Generate public boundary width/domain/range errors as
+   `input-adapter` failures.
+4. Generate witness width/domain/range errors as `proof-setup` failures.
+5. Redact or digest private witness payloads in human reports and replay
+   files while preserving enough shape metadata to reproduce failures.
+6. Add fixtures for pure, ledger-read, ledger-write, map, witness, and
+   bulletin-board scenarios.
+
+Done when:
+
+- a generated scenario replays without rerunning the generator;
+- local adapter/proof-setup failures occur before procedure execution;
+- private witness values are not leaked by property output.
+
+#### PBT-I: Implement Intent-Preserving Shrinkers
+
+Status: blocked on PBT-H.
+
+Next actions:
+
+1. Shrink typed model nodes before re-rendering source.
+2. Shrink identifiers, declarations, expressions, statements, entry
+   points, scenarios, expected outcomes, ledger snapshots, maps, and
+   witness returns independently.
+3. Hold target, backend mode, spelling class, canonical `PIC`, canonical
+   `USAGE`, semantic domain, privacy role, disclosure order, boundary
+   phase, and diagnostic code fixed.
+4. Shrink overwide payloads only to the shortest still-overwide value,
+   such as 65 bytes for a `PIC X(64)` adapter failure.
+5. Keep direct-ZKIR unsupported-function rows structured; do not shrink
+   them into generic Compact-expression fallback rows.
+6. Add negative shrinker tests proving it cannot repair hash `CALL` into
+   `FUNCTION`, reinterpret octet vectors as scalar fields, swap
+   disclosure operands, or truncate a failing adapter value into
+   success.
+
+Done when:
+
+- every minimized case still tests the same language decision as the
+  original generated case;
+- shrink logs can explain what changed and which invariants were held.
+
+#### PBT-J: Persist Versioned Replay Files
+
+Status: blocked on PBT-H and PBT-I.
+
+Next actions:
+
+1. Define a versioned replay schema with format name and schema version.
+2. Persist source, model IDs, seed, shrink path, target, backend mode,
+   scenario values, expected outcome, phase, diagnostic code, and source
+   spans.
+3. Persist canonical type/domain metadata for every boundary value.
+4. Persist ABI digest, direct-artifact digest, source-reference map
+   digest, external tool versions, and proof artifact digests as those
+   layers become available.
+5. Redact or digest private witness values by default.
+6. Add a replay runner that executes the file without invoking the
+   random generator.
+7. Make replay path printing mandatory for generated-property failures
+   once this step lands.
+
+Done when:
+
+- parser, validation, lowering, adapter, proof-setup, artifact,
+  execution, and comparison failures can be reproduced from disk;
+- CI logs point to replay files instead of dumping huge generated
+  sources.
+
+#### PBT-K: Implement A Pure Semantic Oracle
+
+Status: blocked on replay stability.
+
+Next actions:
+
+1. Implement an interpreter for the first deterministic subset:
+   integers, booleans, fixed bytes, byte vectors, field scalars, simple
+   maps/vectors, conditionals, bounded loops, deterministic intrinsics,
+   rejection codes, and local boundary width/range checks.
+2. Keep the oracle independent from compiler lowering and UPLC/ZKIR
+   codegen.
+3. Use the model IDs in oracle traces so disagreements point back to
+   generated declarations and expressions.
+4. Compare oracle results against parser/lowering behavior before
+   invoking `pluc`, Compact, or official Midnight tooling.
+
+Done when:
+
+- pure generated Cardano and Midnight cases can fail fast against an
+  independent expected result;
+- oracle/compiler disagreements produce replayable, minimized cases.
+
+#### PBT-L: Add Backend Property Layers In Strict Order
+
+Status: blocked on PBT-J and PBT-K.
+
+Next actions:
+
+1. Add parser/validation/lowering properties first; these must run in
+   the default environment.
+2. Add Cardano `pluc` execution properties where the tool is available,
+   with a strict tool-required mode for CI profiles that expect it.
+3. Add Midnight privacy and artifact-determinism properties that do not
+   require official proof artifacts.
+4. Add Compact-managed comparison properties when the Compact toolchain
+   is present.
+5. Add official-direct comparison properties only after real official
+   `.zkir`, `.bzkir`, keys, and proof-runner support exist.
+6. Preserve source, replay file, artifact digests, phase/code, and tool
+   versions for every backend mismatch.
+
+Done when:
+
+- optional external tools skip cleanly in default runs;
+- strict modes fail clearly when required tools are unavailable;
+- backend mismatches are minimized and replayable.
+
+#### PBT-M: Add Commands, CI Profiles, And Reporting
+
+Status: blocked on replay files and at least one real generated-property
+layer.
+
+Next actions:
+
+1. Add `make test-property` for fast deterministic generated runs.
+2. Add `make test-property-pluc` for Cardano execution properties that
+   require `pluc`.
+3. Add `make test-property-midnight` for Midnight artifact/privacy
+   checks.
+4. Add `make test-property-long` for high-count or nightly runs.
+5. Add flags for seed, count, target, backend mode, replay path,
+   artifact retention, shrink limit, and strict external-tool
+   requirements.
+6. Keep long generated source and artifact bodies on disk, not in test
+   logs.
+
+Done when:
+
+- developers can rerun a single minimized failure from the printed
+  command/replay path;
+- CI has a fast default property profile and optional strict profiles.
+
+#### PBT-N: Add Source-Level Property Declarations Last
+
+Status: deliberately last.
+
+Next actions:
+
+1. Parse and typecheck `VERIFICATION DIVISION` /
+   `PROPERTY-TESTING SECTION` forms for `PROPERTY`, `GENERATE`,
+   `INITIAL LEDGER`, `WITNESS`, `RUN ENTRY-POINT`, `EXPECT ACCEPTS`,
+   `EXPECT REJECTS`, `EXPECT INPUT-ERROR`, and `EXPECT LEDGER`.
+2. Lower source-level declarations into the same replay/scenario runner
+   used by generated properties.
+3. Prove normal `cabol compile` ignores property declarations for
+   production artifacts.
+4. Add a contract-level property example for the Midnight bulletin board
+   using `FUNCTION PERSISTENT-HASH(...)`, byte-vector declarations,
+   source-to-target disclosure, and phase-qualified overwide-input
+   expectations.
+5. Add negative tests proving source-level properties cannot use the old
+   hash `CALL`, reversed disclosure, byte/scalar conflation, or silent
+   truncation expectations as accepted syntax.
+
+Done when:
+
+- a contract with property declarations compiles to the same production
+  artifacts as the same contract without them;
+- property commands execute those declarations through replay;
+- source-level examples use the same v1 language as hand-written
+  contracts and generated models.
+
 ### Immediate Atomic Work Queue
 
 This is the concrete remaining-work queue for the next implementation
