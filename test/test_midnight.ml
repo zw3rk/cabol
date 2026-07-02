@@ -2805,6 +2805,32 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   assert_contains "proof index records proof runner readiness"
     {|"status": "proof-runner-contract-ready-runtime-inputs-required"|}
     success_proof_index;
+  assert_contains "manifest records replay artifact path"
+    {|"officialDirectProofRunnerReplayArtifact": "contract.midnight-proof-runner-replay.json"|}
+    success_manifest;
+  assert_contains "manifest records replay artifact status path"
+    {|"path": "contract.midnight-proof-runner-replay.json"|}
+    success_manifest;
+  assert_contains "proof index records replay artifact path"
+    {|"officialDirectProofRunnerReplayArtifact": "contract.midnight-proof-runner-replay.json"|}
+    success_proof_index;
+  let success_replay_artifact =
+    read_file
+      (Filename.concat success_dir "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "standalone replay artifact records format"
+    {|"format": "cabol-official-proof-runner-replay-artifact"|}
+    success_replay_artifact;
+  assert_contains "standalone replay artifact records readiness status"
+    {|"status": "proof-runner-contract-ready-runtime-inputs-required"|}
+    success_replay_artifact;
+  assert_contains "standalone replay artifact records source proof index"
+    {|"proofArtifactIndex": "contract.proof-artifacts.json"|}
+    success_replay_artifact;
+  assert_contains "standalone replay artifact records redaction policy"
+    {|"privateWitnessPayloads": "redacted"|} success_replay_artifact;
+  assert_contains "standalone replay artifact records no invocation"
+    {|"proofGenerationInvoked": false|} success_replay_artifact;
   assert_contains "proof index records generated-current delegated outputs"
     {|"generationStatus": "generated-current"|} success_proof_index;
   assert_bool "external proof lifecycle writes binary zkir"
@@ -2851,6 +2877,26 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   assert_contains "proof index records runner replay success"
     {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
     replay_proof_index;
+  let replay_artifact =
+    read_file
+      (Filename.concat replay_dir "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "standalone replay artifact records replay success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    replay_artifact;
+  assert_contains "standalone replay artifact records replay invocation"
+    {|"proofGenerationInvoked": true|} replay_artifact;
+  assert_contains "standalone replay artifact records verifier invocation"
+    {|"verificationInvoked": true|} replay_artifact;
+  assert_contains "standalone replay artifact records succeeded flag"
+    {|"proofRunnerSucceeded": true|} replay_artifact;
+  assert_contains "standalone replay artifact records output validation"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    replay_artifact;
+  assert_contains "standalone replay artifact records redacted replay payload"
+    {|"payloadRedacted": true|} replay_artifact;
+  assert_contains "standalone replay artifact records deterministic replay inputs"
+    {|"deterministicReplayInputs": {|} replay_artifact;
   assert_bool "proof runner replay writes proof output"
     (Sys.file_exists
        (Filename.concat replay_dir "direct-zkir/official/commit.proof.json"));

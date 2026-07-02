@@ -26,6 +26,9 @@ let midnight_abi_schema_version = 3
 
 let midnight_abi_artifact_name = "contract.midnight-abi.json"
 
+let official_proof_runner_replay_artifact_name =
+  "contract.midnight-proof-runner-replay.json"
+
 let official_proof_tool_env_var = "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL"
 
 let official_proof_tool_version_arg_env_var =
@@ -5924,6 +5927,86 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                           "The configured proof runner produced non-empty proof and verifier-success outputs. CABOL still keeps official success disabled until the runner/tool contract is verified for the official backend."
                         ()
 
+let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
+    official_proof_runner_contract =
+  let runner_json = official_proof_runner_contract.proof_runner_json in
+  `Assoc
+    [
+      ("format", `String "cabol-official-proof-runner-replay-artifact");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("contract", `String contract_name);
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("backendModeStatus", `String (backend_mode_status backend_mode));
+      ( "effectiveBackendMode",
+        backend_mode_opt_json (effective_backend_mode backend_mode) );
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ( "artifactName",
+        `String official_proof_runner_replay_artifact_name );
+      ( "sourceArtifacts",
+        `Assoc
+          [
+            ("midnightAbi", `String midnight_abi_artifact_name);
+            ("proofArtifactIndex", `String "contract.proof-artifacts.json");
+            ("manifest", `String "contract.midnight-artifacts.json");
+          ] );
+      ( "status",
+        `String official_proof_runner_contract.proof_runner_status );
+      ( "versionProbeStatus",
+        `String
+          official_proof_runner_contract.proof_runner_version_probe_status );
+      ( "toolVersion",
+        option_string_json
+          official_proof_runner_contract.proof_runner_tool_version );
+      ( "readyForReplay",
+        `Bool official_proof_runner_contract.proof_runner_ready_for_replay );
+      ( "proofGenerationInvoked",
+        `Bool official_proof_runner_contract.proof_runner_invoked );
+      ( "verificationInvoked",
+        field_or_null "verificationInvoked" runner_json );
+      ( "proofRunnerSucceeded",
+        `Bool official_proof_runner_contract.proof_runner_succeeded );
+      ( "replayInputPath",
+        field_or_null "replayInputPath" runner_json );
+      ( "replayInputValidationStatus",
+        field_or_null "replayInputValidationStatus" runner_json );
+      ( "runtimeInputValueStatus",
+        field_or_null "runtimeInputValueStatus" runner_json );
+      ( "proofRunnerOutputValidationStatus",
+        field_or_null "proofRunnerOutputValidationStatus" runner_json );
+      ("proofOutput", field_or_null "proofOutput" runner_json);
+      ("verificationOutput", field_or_null "verificationOutput" runner_json);
+      ( "redactionPolicy",
+        `Assoc
+          [
+            ("privateWitnessPayloads", `String "redacted");
+            ("replayInputPayloads", `String "redacted");
+            ("stdoutStderr", `String "captured-verbatim");
+          ] );
+      ( "deterministicReplayInputs",
+        `Assoc
+          [
+            ("runnerCommand", field_or_null "toolCommand" runner_json);
+            ("versionProbeCommand", field_or_null "versionProbeCommand" runner_json);
+            ( "plannedInvocationContract",
+              field_or_null "plannedInvocationContract" runner_json );
+            ( "proofRunnerInputContract",
+              field_or_null "proofRunnerInputContract" runner_json );
+          ] );
+      ( "officialDirectProofRunner",
+        official_proof_runner_contract.proof_runner_json );
+      ( "failures",
+        string_list_json official_proof_runner_contract.proof_runner_failures
+      );
+    ]
+
+let official_proof_runner_replay_artifact ~contract_name ~backend_mode
+    official_proof_runner_contract =
+  official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
+    official_proof_runner_contract
+  |> Midnight_ir.pp_json
+
 let contract_info_metadata_mismatches ~output_dir ~expected_names artifacts =
   if not (has_artifact artifacts.compiler_files "compiler/contract-info.json")
   then []
@@ -7541,6 +7624,11 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
           ~proof_circuits:proof_circuit_names direct_zkir_official_text );
       ( "officialDirectProofRunner",
         official_proof_runner_contract.proof_runner_json );
+      ( "officialDirectProofRunnerReplayArtifact",
+        `String official_proof_runner_replay_artifact_name );
+      ( "officialDirectProofRunnerReplayArtifactStatus",
+        artifact_status_json ~output_dir
+          official_proof_runner_replay_artifact_name );
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
       ( "directZkirRawPreviewFileStatus",
@@ -7621,6 +7709,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
             ( "directZkirComparison",
               artifact "contract.direct-zkir-comparison.json" );
             ("proofArtifactIndex", artifact "contract.proof-artifacts.json");
+            ( "officialProofRunnerReplay",
+              artifact official_proof_runner_replay_artifact_name );
             ("diagnostics", artifact "diagnostics.json");
             ("manifest", artifact "contract.midnight-artifacts.json");
             ("compilerDirectory", artifact "compiler/");
@@ -7745,6 +7835,11 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
           ~proof_circuits:proof_circuit_names official_text );
       ( "officialDirectProofRunner",
         official_proof_runner_contract.proof_runner_json );
+      ( "officialDirectProofRunnerReplayArtifact",
+        `String official_proof_runner_replay_artifact_name );
+      ( "officialDirectProofRunnerReplayArtifactStatus",
+        artifact_status_json ~output_dir
+          official_proof_runner_replay_artifact_name );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
       ( "generatedArtifacts",
@@ -7828,6 +7923,9 @@ let compile_to_directory ?(invoke_toolchain = true)
   let diagnostics_file = Filename.concat output_dir "diagnostics.json" in
   let proof_artifacts_file =
     Filename.concat output_dir "contract.proof-artifacts.json"
+  in
+  let proof_runner_replay_artifact_file =
+    Filename.concat output_dir official_proof_runner_replay_artifact_name
   in
   let manifest_file =
     Filename.concat output_dir "contract.midnight-artifacts.json"
@@ -8085,6 +8183,13 @@ let compile_to_directory ?(invoke_toolchain = true)
         ()
     else official_proof_runner_preflight_contract
   in
+  let official_proof_runner_replay_artifact_text =
+    official_proof_runner_replay_artifact
+      ~contract_name:ir.Midnight_ir.contract_name ~backend_mode
+      official_proof_runner_contract
+  in
+  write_file proof_runner_replay_artifact_file
+    official_proof_runner_replay_artifact_text;
   let direct_zkir_rendered_artifacts =
     {
       plan = direct_zkir_plan;

@@ -1862,10 +1862,18 @@ boolean shape, and redacts payloads in manifest reports. CABOL writes a
 provisional `contract.proof-artifacts.json` before invoking the runner
 so the configured command receives the documented artifact-index input,
 then overwrites the final manifest/index with the completed replay
-evidence. Successful fake-runner replay sets `proofGenerationInvoked:
+evidence. CABOL also writes the standalone replay artifact
+`contract.midnight-proof-runner-replay.json` for every compile. The
+manifest and proof index expose `officialDirectProofRunnerReplayArtifact`
+and its file status, while the artifact itself records the runner status,
+version-probe status, tool version, replay input path, redacted replay
+input validation summary, proof/verification output status, deterministic
+runner inputs, redaction policy, and the full `officialDirectProofRunner`
+object. Successful fake-runner replay sets `proofGenerationInvoked:
 true`, `verificationInvoked: true`, `proofRunnerSucceeded: true`,
 `runtimeInputValueStatus: validated`, and validates non-empty proof
-output plus explicit verifier success.
+output plus explicit verifier success in both the inline manifest data
+and the standalone replay artifact.
 This is still not full official ZKIR success: even with current
 text/map/binary/key artifacts and a successful local
 `prove-and-verify`, manifests keep `officialZkir: false` and
