@@ -33,6 +33,13 @@ let official_proof_tool_version_arg_env_var =
 
 let official_proof_tool_default_version_arg = "--version"
 
+let official_proof_runner_env_var = "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER"
+
+let official_proof_runner_version_arg_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG"
+
+let official_proof_runner_default_version_arg = "--version"
+
 let official_serializer_tool_env_var =
   "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL"
 
@@ -177,6 +184,10 @@ let official_direct_generation_decision_json =
       ( "proofToolGate",
         `String
           "official-tool-version-probed-and-required-outputs-validated" );
+      ( "proofRunnerGate",
+        `String
+          "official-proof-artifacts-version-probed-runner-and-replay-inputs-validated"
+      );
       ( "versionProbePolicy",
         `String "probe-before-invocation-after-official-serializer-ready" );
       ( "commandContract",
@@ -191,6 +202,19 @@ let official_direct_generation_decision_json =
             ( "configuredCommandMeaning",
               `String
                 "official Midnight ZKIR proof artifact generator consuming CABOL official .zkir text and ABI metadata" );
+          ] );
+      ( "proofRunnerCommandContract",
+        `Assoc
+          [
+            ("kind", `String "external-command-or-library-binding");
+            ("commandEnvVar", `String official_proof_runner_env_var);
+            ( "versionArgEnvVar",
+              `String official_proof_runner_version_arg_env_var );
+            ( "defaultVersionArgument",
+              `String official_proof_runner_default_version_arg );
+            ( "configuredCommandMeaning",
+              `String
+                "official Midnight proof runner consuming CABOL ABI, current official proof artifacts, and explicit replay input values" );
           ] );
       ( "requiredInputs",
         string_list_json
@@ -1472,6 +1496,11 @@ type official_proof_tool_config = {
   fake_lifecycle : official_fake_tool_lifecycle option;
 }
 
+type official_proof_runner_config = {
+  runner_command : string option;
+  runner_version_arg : string option;
+}
+
 type official_serializer_tool_config = {
   serializer_command : string option;
   serializer_version_arg : string option;
@@ -1506,6 +1535,9 @@ let make_official_fake_serializer_lifecycle
 let make_official_proof_tool_config ?command ?version_arg ?fake_lifecycle () =
   { command; version_arg; fake_lifecycle }
 
+let make_official_proof_runner_config ?command ?version_arg () =
+  { runner_command = command; runner_version_arg = version_arg }
+
 let make_official_serializer_tool_config ?command ?version_arg ?fake_lifecycle
     () =
   {
@@ -1519,6 +1551,13 @@ let official_proof_tool_config_from_env () =
     command = configured_command official_proof_tool_env_var;
     version_arg = configured_command official_proof_tool_version_arg_env_var;
     fake_lifecycle = None;
+  }
+
+let official_proof_runner_config_from_env () =
+  {
+    runner_command = configured_command official_proof_runner_env_var;
+    runner_version_arg =
+      configured_command official_proof_runner_version_arg_env_var;
   }
 
 let official_serializer_tool_config_from_env () =
@@ -1563,6 +1602,16 @@ type official_proof_tool_lifecycle_result = {
   proof_lifecycle_trusted_paths : string list;
   proof_lifecycle_failures : string list;
   proof_lifecycle_json : Yojson.Safe.t;
+}
+
+type official_proof_runner_contract_result = {
+  proof_runner_status : string;
+  proof_runner_version_probe_status : string;
+  proof_runner_tool_version : string option;
+  proof_runner_ready_for_replay : bool;
+  proof_runner_invoked : bool;
+  proof_runner_failures : string list;
+  proof_runner_json : Yojson.Safe.t;
 }
 
 let official_serializer_artifact_specs circuit =
@@ -4566,7 +4615,10 @@ let official_external_proof_tool_lifecycle_disabled_json =
     ]
 
 let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
-    ~output_dir ~backend_mode ~official_proof_tool_config
+    ?official_proof_runner_status
+    ?(official_proof_runner_ready_for_replay = false)
+    ?(official_proof_runner_failures = []) ~output_dir ~backend_mode
+    ~official_proof_tool_config
     ~official_serializer_promotion ~proof_circuits official_text =
   let requested_official =
     match backend_mode with Official_direct_zkir -> true | _ -> false
@@ -4635,6 +4687,18 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
   let stale_artifacts_block =
     stale_artifacts_present && not external_lifecycle_invoked
   in
+  let proof_runner_blocker_status =
+    match official_proof_runner_status with
+    | Some "proof-runner-contract-ready-runtime-inputs-required" ->
+        "proof-runner-inputs-required"
+    | Some "proof-runner-tool-not-configured" -> "proof-runner-not-configured"
+    | Some "proof-runner-tool-missing" -> "proof-runner-missing"
+    | Some "proof-runner-version-probe-failed" ->
+        "proof-runner-version-probe-failed"
+    | Some "blocked-before-proof-artifacts" -> "proof-runner-blocked"
+    | Some status -> status
+    | None -> "proof-runner-blocked"
+  in
   let status =
     if stale_artifacts_block then "stale-official-artifacts-present"
     else
@@ -4642,7 +4706,7 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       | Some result -> result.fake_status
       | None ->
           if external_lifecycle_succeeded then
-            "official-proof-artifacts-generated-proof-runner-blocked"
+            "official-proof-artifacts-generated-" ^ proof_runner_blocker_status
           else (
             match external_lifecycle_result with
             | Some result
@@ -4752,7 +4816,9 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
         @ external_lifecycle_failures
         @
         (if external_lifecycle_succeeded then
-          [ "official-proof-runner-unimplemented" ]
+          if official_proof_runner_failures = [] then
+            [ "official-proof-runner-replay-not-run" ]
+          else official_proof_runner_failures
         else if promotion_succeeded then
           [ "binary-zkir-key-lifecycle-unimplemented" ]
         else []))
@@ -4768,7 +4834,7 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       | Some _ ->
           "Fake official proof-tool lifecycle failed closed. CABOL did not write an official success manifest."
       | None when external_lifecycle_succeeded ->
-          "Official text/source-map, binary ZKIR, prover-key, and verifier-key artifacts were generated for this compile, but proof-runner replay is not implemented yet."
+          "Official text/source-map, binary ZKIR, prover-key, and verifier-key artifacts were generated for this compile, but proof-runner replay was not invoked."
       | None
         when external_lifecycle_invoked || external_lifecycle_failures <> [] ->
           "Configured official proof-tool lifecycle failed closed. CABOL did not claim official ZKIR success."
@@ -4805,6 +4871,14 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       ("toolInvocationStatus", `String tool_invocation_status);
       ("toolVersion", option_string_json tool_version);
       ("officialProofToolContract", tool_contract.json);
+      ( "officialProofRunnerStatus",
+        match official_proof_runner_status with
+        | Some status -> `String status
+        | None -> `String "not-evaluated" );
+      ( "officialProofRunnerReadyForReplay",
+        `Bool official_proof_runner_ready_for_replay );
+      ( "officialProofRunnerBlockers",
+        string_list_json official_proof_runner_failures );
       ("externalProofToolLifecycleImplemented", `Bool true);
       ( "externalProofToolLifecycleStatus",
         match external_lifecycle_result with
@@ -4855,6 +4929,241 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       ("blockers", string_list_json blockers);
       ("message", `String message);
     ]
+
+let required_json_count values =
+  values |> List.filter (fun row -> assoc_bool "required" row) |> List.length
+
+let official_proof_runner_input_contract_json midnight_abi =
+  let input_adapter = field_or_null "inputAdapterContract" midnight_abi in
+  let circuits = assoc_list "circuits" input_adapter in
+  let circuit_rows =
+    circuits
+    |> List.map (fun row ->
+           let entry_arguments = assoc_list "entryArguments" row in
+           let ledger_snapshots = assoc_list "ledgerSnapshots" row in
+           let witness_returns = assoc_list "witnessReturns" row in
+           `Assoc
+             [
+               ("compactName", field_or_null "compactName" row);
+               ("proofSurface", field_or_null "proofSurface" row);
+               ("proofRequired", field_or_null "proofRequired" row);
+               ("entryArguments", `List entry_arguments);
+               ("ledgerSnapshots", `List ledger_snapshots);
+               ("witnessReturns", `List witness_returns);
+               ("entryArgumentCount", `Int (List.length entry_arguments));
+               ("ledgerSnapshotCount", `Int (List.length ledger_snapshots));
+               ("witnessReturnCount", `Int (List.length witness_returns));
+               ( "requiredWitnessReturnCount",
+                 `Int (required_json_count witness_returns) );
+             ])
+  in
+  let sum_field name =
+    circuit_rows
+    |> List.fold_left
+         (fun acc row ->
+           match field_or_null name row with `Int value -> acc + value | _ -> acc)
+         0
+  in
+  let entry_argument_count = sum_field "entryArgumentCount" in
+  let ledger_snapshot_count = sum_field "ledgerSnapshotCount" in
+  let witness_return_count = sum_field "requiredWitnessReturnCount" in
+  let required_replay_input_count =
+    entry_argument_count + ledger_snapshot_count + witness_return_count
+  in
+  ( required_replay_input_count,
+    `Assoc
+      [
+        ("format", `String "cabol-official-proof-runner-input-contract");
+        ("version", `Int 1);
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("inputAdapterArtifact", `String midnight_abi_artifact_name);
+        ("inputAdapterContract", input_adapter);
+        ("circuitCount", `Int (List.length circuit_rows));
+        ("circuits", `List circuit_rows);
+        ("entryArgumentCount", `Int entry_argument_count);
+        ("ledgerSnapshotCount", `Int ledger_snapshot_count);
+        ("requiredWitnessReturnCount", `Int witness_return_count);
+        ("requiredReplayInputCount", `Int required_replay_input_count);
+        ("inputValueStatus", `String "not-supplied-by-compile");
+      ] )
+
+let official_proof_runner_contract_result ~requested_official
+    ~official_proof_runner_config ~official_proof_tool_lifecycle
+    ~midnight_abi =
+  let runner_command = official_proof_runner_config.runner_command in
+  let version_arg =
+    official_proof_runner_config.runner_version_arg
+    |> Option.value ~default:official_proof_runner_default_version_arg
+  in
+  let runner_configured = Option.is_some runner_command in
+  let runner_available =
+    Option.map (fun command -> command_exists command) runner_command
+  in
+  let proof_artifacts_ready, trusted_proof_artifacts, proof_artifact_failures =
+    match official_proof_tool_lifecycle with
+    | Some result when result.proof_lifecycle_succeeded ->
+        (true, result.proof_lifecycle_trusted_paths, [])
+    | Some result ->
+        (false, [], result.proof_lifecycle_failures)
+    | None -> (false, [], [ "official-proof-artifacts-not-ready" ])
+  in
+  let required_replay_input_count, replay_input_contract =
+    official_proof_runner_input_contract_json midnight_abi
+  in
+  let discovery_status =
+    match runner_command, runner_available with
+    | None, _ -> "not-configured"
+    | Some _, Some true -> "configured-runner-available"
+    | Some _, Some false -> "configured-runner-missing"
+    | Some _, None -> "configured-runner-unknown"
+  in
+  let version_probe_command =
+    match runner_command with
+    | None -> `Null
+    | Some command -> string_list_json [ command; version_arg ]
+  in
+  let not_run ~status ~version_probe_status ~tool_version ~version_probe
+      ~ready_for_replay ~failures ~message =
+    let json =
+      `Assoc
+        [
+          ("format", `String "cabol-official-proof-runner-contract");
+          ("version", `Int 1);
+          ("target", `String "MIDNIGHT-ZKIR-V1");
+          ("implemented", `Bool true);
+          ("requestedOfficial", `Bool requested_official);
+          ("status", `String status);
+          ("officialZkir", `Bool false);
+          ("rawZkirEmitted", `Bool false);
+          ("toolKind", `String "external-command-or-library-binding");
+          ("toolDelegationConfigured", `Bool runner_configured);
+          ("toolEnvVar", `String official_proof_runner_env_var);
+          ( "toolVersionArgEnvVar",
+            `String official_proof_runner_version_arg_env_var );
+          ("toolCommand", option_string_json runner_command);
+          ("toolName", option_string_json runner_command);
+          ("toolAvailable", option_bool_json runner_available);
+          ("toolDiscoveryStatus", `String discovery_status);
+          ("versionProbeArgument", `String version_arg);
+          ("versionProbeCommand", version_probe_command);
+          ( "versionProbePolicy",
+            `String
+              "probe-after-current-official-proof-artifacts-before-replay" );
+          ("versionProbeStatus", `String version_probe_status);
+          ("versionProbe", version_probe);
+          ("toolVersion", option_string_json tool_version);
+          ("proofArtifactsReady", `Bool proof_artifacts_ready);
+          ( "trustedOfficialProofArtifacts",
+            string_list_json trusted_proof_artifacts );
+          ( "proofRunnerInputContract",
+            replay_input_contract );
+          ( "requiredReplayInputCount",
+            `Int required_replay_input_count );
+          ( "runtimeInputValueStatus",
+            `String "not-supplied-by-compile" );
+          ("readyForReplay", `Bool ready_for_replay);
+          ("proofGenerationInvoked", `Bool false);
+          ("verificationInvoked", `Bool false);
+          ( "plannedInvocationContract",
+            `Assoc
+              [
+                ("subcommand", `String "prove-and-verify");
+                ( "argv",
+                  string_list_json
+                    [
+                      "<runner>";
+                      "prove-and-verify";
+                      "<contract.midnight-abi.json>";
+                      "<contract.proof-artifacts.json>";
+                      "<replay-input.json>";
+                      "<proof-output.json>";
+                      "<verification-output.json>";
+                    ] );
+              ] );
+          ( "failurePhases",
+            `Assoc
+              [
+                ("publicInputs", `String "input-adapter");
+                ("ledgerSnapshots", `String "input-adapter");
+                ("witnessReturns", `String "proof-setup");
+                ("proofGeneration", `String "proof-generation");
+                ("verification", `String "verifier-reject");
+              ] );
+          ("blockers", string_list_json failures);
+          ("failures", string_list_json failures);
+          ("message", `String message);
+        ]
+    in
+    {
+      proof_runner_status = status;
+      proof_runner_version_probe_status = version_probe_status;
+      proof_runner_tool_version = tool_version;
+      proof_runner_ready_for_replay = ready_for_replay;
+      proof_runner_invoked = false;
+      proof_runner_failures = failures;
+      proof_runner_json = json;
+    }
+  in
+  if not requested_official then
+    not_run ~status:"not-requested"
+      ~version_probe_status:"not-run-not-requested"
+      ~tool_version:None ~version_probe:`Null ~ready_for_replay:false
+      ~failures:[]
+      ~message:
+        "Official proof-runner replay was not requested for this backend mode."
+  else if not proof_artifacts_ready then
+    not_run ~status:"blocked-before-proof-artifacts"
+      ~version_probe_status:"not-run-proof-artifacts-not-ready"
+      ~tool_version:None ~version_probe:`Null ~ready_for_replay:false
+      ~failures:
+        (unique_strings
+           ("official-proof-runner-proof-artifacts-not-ready"
+           :: proof_artifact_failures))
+      ~message:
+        "Official proof-runner replay is blocked until current official text, binary ZKIR, prover-key, and verifier-key artifacts are trusted."
+  else
+    match runner_command, runner_available with
+    | None, _ ->
+        not_run ~status:"proof-runner-tool-not-configured"
+          ~version_probe_status:"not-run-tool-not-configured"
+          ~tool_version:None ~version_probe:`Null ~ready_for_replay:false
+          ~failures:[ "official-proof-runner-not-configured" ]
+          ~message:
+            "Current official proof artifacts are available, but no official proof-runner command is configured."
+    | Some _, Some false ->
+        not_run ~status:"proof-runner-tool-missing"
+          ~version_probe_status:"not-run-tool-missing"
+          ~tool_version:None ~version_probe:`Null ~ready_for_replay:false
+          ~failures:[ "official-proof-runner-unavailable" ]
+          ~message:
+            "Current official proof artifacts are available, but the configured proof-runner command is missing."
+    | Some command, _ ->
+        let version_command =
+          Printf.sprintf "%s %s" (Filename.quote command)
+            (Filename.quote version_arg)
+        in
+        let version_probe = run_captured_shell_command version_command in
+        let version_stdout = String.trim version_probe.captured_stdout in
+        if version_probe.captured_exit_code <> 0 || version_stdout = "" then
+          not_run ~status:"proof-runner-version-probe-failed"
+            ~version_probe_status:"version-probe-failed"
+            ~tool_version:None
+            ~version_probe:(captured_command_json version_probe)
+            ~ready_for_replay:false
+            ~failures:[ "official-proof-runner-version-probe-failed" ]
+            ~message:
+              "The configured official proof runner failed its version probe; CABOL did not attempt proof generation."
+        else
+          not_run
+            ~status:"proof-runner-contract-ready-runtime-inputs-required"
+            ~version_probe_status:"version-probe-succeeded"
+            ~tool_version:(Some version_stdout)
+            ~version_probe:(captured_command_json version_probe)
+            ~ready_for_replay:true
+            ~failures:
+              [ "official-proof-runner-replay-inputs-not-supplied" ]
+            ~message:
+              "Current official proof artifacts and a version-probed proof runner are available. CABOL still needs explicit replay input values before it can invoke local proof generation and verification."
 
 let contract_info_metadata_mismatches ~output_dir ~expected_names artifacts =
   if not (has_artifact artifacts.compiler_files "compiler/contract-info.json")
@@ -6172,6 +6481,7 @@ let backend_mode_consistency_json ~backend_mode ~raw_zkir_emitted =
     ]
 
 let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
+    ?official_proof_runner_status ?(official_proof_runner_failures = [])
     ~backend_mode official_text =
   let official_text_status = field_or_null "status" official_text in
   let official_format_finalized =
@@ -6215,14 +6525,26 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
        else [ "official-zkir-serializer-unimplemented" ])
       @
       (if binary_key_lifecycle_succeeded then
-        [ "official-proof-runner-unimplemented" ]
+        if official_proof_runner_failures = [] then
+          [ "official-proof-runner-replay-not-run" ]
+        else official_proof_runner_failures
       else [ "binary-zkir-key-lifecycle-unimplemented" ])
   in
   let status =
     if not requested_official then "not-requested"
     else if candidate_emitted && ast_built_count > 0
             && binary_key_lifecycle_succeeded
-    then "blocked-before-proof-runner-replay"
+    then
+      match official_proof_runner_status with
+      | Some "proof-runner-contract-ready-runtime-inputs-required" ->
+          "blocked-before-proof-runner-replay-inputs"
+      | Some "proof-runner-tool-not-configured" ->
+          "blocked-before-proof-runner-configuration"
+      | Some "proof-runner-tool-missing" ->
+          "blocked-before-proof-runner-availability"
+      | Some "proof-runner-version-probe-failed" ->
+          "blocked-before-proof-runner-version"
+      | _ -> "blocked-before-proof-runner-replay"
     else if candidate_emitted && ast_built_count > 0 then
       "blocked-after-official-text-candidate"
     else "blocked-before-official-text-candidate"
@@ -6238,6 +6560,11 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
       ("officialDirectAvailable", `Bool false);
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
+      ( "proofRunnerStatus",
+        match official_proof_runner_status with
+        | Some status -> `String status
+        | None -> `String "not-evaluated" );
+      ("proofRunnerBlockers", string_list_json official_proof_runner_failures);
       ( "officialDirectGenerationDecision",
         official_direct_generation_decision_json );
       ("officialFormatFinalized", `Bool official_format_finalized);
@@ -6319,7 +6646,7 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
 let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_external_validation ~official_serializer_promotion
-    ~official_proof_tool_lifecycle
+    ~official_proof_tool_lifecycle ~official_proof_runner_contract
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   let artifact name = `String name in
   let proof_circuit_names = proof_circuits ir in
@@ -6371,6 +6698,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
       ("backend", backend_mode_to_yojson backend_mode);
       ( "officialDirectBackendReadiness",
         official_direct_backend_readiness_json ?official_proof_tool_lifecycle
+          ~official_proof_runner_status:
+            official_proof_runner_contract.proof_runner_status
+          ~official_proof_runner_failures:
+            official_proof_runner_contract.proof_runner_failures
           ~backend_mode
           direct_zkir_official_text );
       ( "contractInterface",
@@ -6430,9 +6761,17 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
           ~official_proof_tool_config
+          ~official_proof_runner_status:
+            official_proof_runner_contract.proof_runner_status
+          ~official_proof_runner_ready_for_replay:
+            official_proof_runner_contract.proof_runner_ready_for_replay
+          ~official_proof_runner_failures:
+            official_proof_runner_contract.proof_runner_failures
           ~official_serializer_promotion
           ?official_proof_tool_lifecycle
           ~proof_circuits:proof_circuit_names direct_zkir_official_text );
+      ( "officialDirectProofRunner",
+        official_proof_runner_contract.proof_runner_json );
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
       ( "directZkirRawPreviewFileStatus",
@@ -6535,19 +6874,20 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
 let artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_external_validation ~official_serializer_promotion
-    ~official_proof_tool_lifecycle
+    ~official_proof_tool_lifecycle ~official_proof_runner_contract
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_external_validation ~official_serializer_promotion
-    ~official_proof_tool_lifecycle
+    ~official_proof_tool_lifecycle ~official_proof_runner_contract
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   |> Midnight_ir.pp_json
 
 let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
-    ~official_serializer_promotion ~official_proof_tool_lifecycle =
+    ~official_serializer_promotion ~official_proof_tool_lifecycle
+    ~official_proof_runner_contract =
   let proof_circuit_names = proof_circuits ir in
   let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
   let proof_plan =
@@ -6583,6 +6923,10 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
       ("backend", backend_mode_to_yojson backend_mode);
       ( "officialDirectBackendReadiness",
         official_direct_backend_readiness_json ?official_proof_tool_lifecycle
+          ~official_proof_runner_status:
+            official_proof_runner_contract.proof_runner_status
+          ~official_proof_runner_failures:
+            official_proof_runner_contract.proof_runner_failures
           ~backend_mode official_text );
       ( "contractInterface",
         contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
@@ -6621,9 +6965,17 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
           ~official_proof_tool_config
+          ~official_proof_runner_status:
+            official_proof_runner_contract.proof_runner_status
+          ~official_proof_runner_ready_for_replay:
+            official_proof_runner_contract.proof_runner_ready_for_replay
+          ~official_proof_runner_failures:
+            official_proof_runner_contract.proof_runner_failures
           ~official_serializer_promotion
           ?official_proof_tool_lifecycle
           ~proof_circuits:proof_circuit_names official_text );
+      ( "officialDirectProofRunner",
+        official_proof_runner_contract.proof_runner_json );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
       ( "generatedArtifacts",
@@ -6634,16 +6986,19 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
 let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
-    ~official_serializer_promotion ~official_proof_tool_lifecycle =
+    ~official_serializer_promotion ~official_proof_tool_lifecycle
+    ~official_proof_runner_contract =
   proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
     ~official_serializer_promotion ~official_proof_tool_lifecycle
+    ~official_proof_runner_contract
   |> Midnight_ir.pp_json
 
 let compile_to_directory ?(invoke_toolchain = true)
     ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
+    ?(official_proof_runner_config = official_proof_runner_config_from_env ())
     ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
     ?official_serializer_pin
     ~output_dir program =
@@ -6923,6 +7278,13 @@ let compile_to_directory ?(invoke_toolchain = true)
            ~official_serializer_promotion
            ~proof_circuits official_text_for_validation)
   in
+  let official_proof_runner_contract =
+    official_proof_runner_contract_result
+      ~requested_official:(backend_mode = Official_direct_zkir)
+      ~official_proof_runner_config
+      ~official_proof_tool_lifecycle
+      ~midnight_abi:midnight_abi_sidecar_json
+  in
   let direct_zkir_rendered_artifacts =
     {
       plan = direct_zkir_plan;
@@ -6944,7 +7306,7 @@ let compile_to_directory ?(invoke_toolchain = true)
     artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
       ~official_proof_tool_config ~official_serializer_tool_config
       ~official_serializer_external_validation ~official_serializer_promotion
-      ~official_proof_tool_lifecycle
+      ~official_proof_tool_lifecycle ~official_proof_runner_contract
       ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   in
   let proof_artifact_index_text =
@@ -6952,6 +7314,7 @@ let compile_to_directory ?(invoke_toolchain = true)
       ~official_proof_tool_config ~official_serializer_tool_config
       ~official_serializer_pin ~official_serializer_external_validation
       ~official_serializer_promotion ~official_proof_tool_lifecycle
+      ~official_proof_runner_contract
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;

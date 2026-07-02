@@ -2587,7 +2587,16 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      printf 'unexpected proof arguments: %s %s %s %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" >&2\n\
      exit 31\n"
   in
-  let compile_with_scripts label proof_script =
+  let runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let compile_with_scripts ?proof_runner_script label proof_script =
     let dir =
       make_temp_dir ("cabol_midnight_external_proof_tool_" ^ label)
     in
@@ -2597,6 +2606,15 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     let proof_tool = Filename.concat dir "fake-midnight-proof-tool" in
     write_executable serializer serializer_script;
     write_executable proof_tool proof_script;
+    let runner_config =
+      match proof_runner_script with
+      | None -> Cabol_midnight.Backend.make_official_proof_runner_config ()
+      | Some script ->
+          let runner = Filename.concat dir "fake-midnight-proof-runner" in
+          write_executable runner script;
+          Cabol_midnight.Backend.make_official_proof_runner_config
+            ~command:runner ~version_arg:"--fake-version" ()
+    in
     let serializer_config =
       Cabol_midnight.Backend.make_official_serializer_tool_config
         ~command:serializer ~version_arg:"--fake-version" ()
@@ -2611,6 +2629,7 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
         ~official_serializer_pin:pin
         ~official_serializer_tool_config:serializer_config
         ~official_proof_tool_config:proof_config ~output_dir:dir program
+        ~official_proof_runner_config:runner_config
     in
     assert_bool ("official direct backend remains fail closed for " ^ label)
       (Cabol_midnight.Backend.has_errors result);
@@ -2619,10 +2638,11 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
       read_file (Filename.concat dir "contract.proof-artifacts.json") )
   in
   let success_dir, success_manifest, success_proof_index =
-    compile_with_scripts "success" success_proof_script
+    compile_with_scripts ~proof_runner_script:runner_script "success"
+      success_proof_script
   in
   assert_contains "external proof lifecycle advances proof artifact status"
-    {|"status": "official-proof-artifacts-generated-proof-runner-blocked"|}
+    {|"status": "official-proof-artifacts-generated-proof-runner-inputs-required"|}
     success_manifest;
   assert_contains "external proof lifecycle records generated serializer status"
     {|"status": "official-text-promoted-binary-key-lifecycle-generated"|}
@@ -2673,12 +2693,63 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     {|"generationStatus": "promoted-current"|} success_manifest;
   assert_contains "external proof lifecycle records trusted rows"
     {|"trustedForCurrentCompile": true|} success_manifest;
-  assert_contains "external proof lifecycle advances blocker"
-    {|"official-proof-runner-unimplemented"|} success_manifest;
+  assert_not_contains "external proof lifecycle clears old broad runner blocker"
+    "official-proof-runner-unimplemented" success_manifest;
+  assert_contains "proof artifact summary records proof runner status"
+    {|"officialProofRunnerStatus": "proof-runner-contract-ready-runtime-inputs-required"|}
+    success_manifest;
+  assert_contains "proof artifact summary records replay readiness"
+    {|"officialProofRunnerReadyForReplay": true|} success_manifest;
   assert_not_contains "external proof lifecycle clears binary/key blocker"
     "binary-zkir-key-lifecycle-unimplemented" success_manifest;
+  assert_contains "proof runner contract is present"
+    {|"officialDirectProofRunner": {|} success_manifest;
+  assert_contains "proof runner contract records format"
+    {|"format": "cabol-official-proof-runner-contract"|}
+    success_manifest;
+  assert_contains "proof runner contract records configured command"
+    {|"toolDelegationConfigured": true|} success_manifest;
+  assert_contains "proof runner contract records env var"
+    {|"toolEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER"|}
+    success_manifest;
+  assert_contains "proof runner contract records version env var"
+    {|"toolVersionArgEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG"|}
+    success_manifest;
+  assert_contains "proof runner contract records available runner"
+    {|"toolDiscoveryStatus": "configured-runner-available"|}
+    success_manifest;
+  assert_contains "proof runner contract records version probe success"
+    {|"versionProbeStatus": "version-probe-succeeded"|} success_manifest;
+  assert_contains "proof runner contract records version output"
+    {|"toolVersion": "fake-midnight-proof-runner 1.0"|} success_manifest;
+  assert_contains "proof runner contract records ready status"
+    {|"status": "proof-runner-contract-ready-runtime-inputs-required"|}
+    success_manifest;
+  assert_contains "proof runner contract records proof artifacts ready"
+    {|"proofArtifactsReady": true|} success_manifest;
+  assert_contains "proof runner contract records replay readiness"
+    {|"readyForReplay": true|} success_manifest;
+  assert_contains "proof runner contract records no proof invocation"
+    {|"proofGenerationInvoked": false|} success_manifest;
+  assert_contains "proof runner contract records no verifier invocation"
+    {|"verificationInvoked": false|} success_manifest;
+  assert_contains "proof runner contract records compile-time input absence"
+    {|"runtimeInputValueStatus": "not-supplied-by-compile"|}
+    success_manifest;
+  assert_contains "proof runner contract records replay input blocker"
+    {|"official-proof-runner-replay-inputs-not-supplied"|}
+    success_manifest;
+  assert_contains "proof runner contract records input contract"
+    {|"proofRunnerInputContract": {|} success_manifest;
+  assert_contains "proof runner contract records required replay input count"
+    {|"requiredReplayInputCount": 1|} success_manifest;
+  assert_contains "proof runner contract records planned invocation"
+    {|"prove-and-verify"|} success_manifest;
   assert_contains "proof index records external proof lifecycle success"
     {|"externalProofToolLifecycleStatus": "external-proof-artifacts-generated"|}
+    success_proof_index;
+  assert_contains "proof index records proof runner readiness"
+    {|"status": "proof-runner-contract-ready-runtime-inputs-required"|}
     success_proof_index;
   assert_contains "proof index records generated-current delegated outputs"
     {|"generationStatus": "generated-current"|} success_proof_index;
@@ -2691,6 +2762,56 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   assert_bool "external proof lifecycle writes verifier key"
     (Sys.file_exists
        (Filename.concat success_dir "direct-zkir/official/commit.verifier"));
+  let _no_runner_dir, no_runner_manifest, _no_runner_proof_index =
+    compile_with_scripts "runner_not_configured" success_proof_script
+  in
+  assert_contains "proof artifacts record missing runner config status"
+    {|"status": "official-proof-artifacts-generated-proof-runner-not-configured"|}
+    no_runner_manifest;
+  assert_contains "proof runner missing config records status"
+    {|"status": "proof-runner-tool-not-configured"|} no_runner_manifest;
+  assert_contains "proof runner missing config skips version probe"
+    {|"versionProbeStatus": "not-run-tool-not-configured"|}
+    no_runner_manifest;
+  assert_contains "proof runner missing config records blocker"
+    {|"official-proof-runner-not-configured"|} no_runner_manifest;
+  assert_contains "proof runner missing config sees proof artifacts"
+    {|"proofArtifactsReady": true|} no_runner_manifest;
+  assert_contains "proof runner missing config keeps official zkir false"
+    {|"officialZkir": false|} no_runner_manifest;
+  assert_contains "proof runner missing config keeps raw zkir false"
+    {|"rawZkirEmitted": false|} no_runner_manifest;
+  let bad_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake runner version probe failed\\n' >&2\n\
+     \  exit 42\n\
+     fi\n\
+     printf 'proof runner replay should not run\\n' >&2\n\
+     exit 41\n"
+  in
+  let _bad_runner_dir, bad_runner_manifest, bad_runner_proof_index =
+    compile_with_scripts ~proof_runner_script:bad_runner_script
+      "runner_version_failure" success_proof_script
+  in
+  assert_contains "proof artifacts record runner probe failure status"
+    {|"status": "official-proof-artifacts-generated-proof-runner-version-probe-failed"|}
+    bad_runner_manifest;
+  assert_contains "proof runner version failure records status"
+    {|"status": "proof-runner-version-probe-failed"|} bad_runner_manifest;
+  assert_contains "proof runner version failure records probe failure"
+    {|"versionProbeStatus": "version-probe-failed"|} bad_runner_manifest;
+  assert_contains "proof runner version failure records exit code"
+    {|"exitCode": 42|} bad_runner_manifest;
+  assert_contains "proof runner version failure records blocker"
+    {|"official-proof-runner-version-probe-failed"|} bad_runner_manifest;
+  assert_contains "proof runner version failure records no proof invocation"
+    {|"proofGenerationInvoked": false|} bad_runner_manifest;
+  assert_contains "proof runner version failure keeps official zkir false"
+    {|"officialZkir": false|} bad_runner_manifest;
+  assert_contains "proof index records proof runner version failure"
+    {|"status": "proof-runner-version-probe-failed"|}
+    bad_runner_proof_index;
   let version_failure_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\

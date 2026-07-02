@@ -1703,10 +1703,12 @@ It records planned per-circuit `textZkir`, `binaryZkir`, `proverKey`,
 `not-requested` for non-official backend modes and
 `blocked-before-artifact-generation` for fail-closed
 `official-direct-zkir`; all planned artifacts remain absent with
-`generationStatus: not-generated`. This intentionally keeps official
-direct proof artifacts out of the Compact-managed `zkir/` and `keys/`
-directories until the official serializer and binary/key lifecycle are
-implemented. If stale or user-created files already exist under
+`generationStatus: not-generated`. Current official-direct text, map,
+binary, prover-key, and verifier-key outputs are confined to
+`direct-zkir/official/`; CABOL still does not mirror them into the
+Compact-managed `zkir/` and `keys/` directories or claim official
+success until proof-runner replay and verifier checks are complete. If
+stale or user-created files already exist under
 `direct-zkir/official/`, the lifecycle status becomes
 `stale-official-artifacts-present`; the files are listed in
 `staleArtifacts`, the per-file rows keep `trustedForCurrentCompile:
@@ -1827,10 +1829,31 @@ verifier-key rows only when every delegated output is present and
 non-empty. Version-probe failures, nonzero generation commands, missing
 outputs, empty outputs, and pre-existing stale files all remain
 fail-closed with stable `official-proof-tool-*` failure codes. This is
-still not full official ZKIR success: even with current text/map/binary
-and key artifacts, manifests keep `officialZkir: false` and
-`rawZkirEmitted: false` and advance the remaining blocker to
-`official-proof-runner-unimplemented`. With no explicit pin,
+now followed by a proof-runner contract/readiness layer, but not by
+proof generation. Once text/map/binary/key artifacts are trusted for
+the current compile, the manifest and proof index record
+`officialDirectProofRunner`: the configured runner command source
+(`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER`), version argument source
+(`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG`), command discovery
+status, version-probe result, optional tool version, artifact readiness,
+the future `prove-and-verify` invocation contract, and a
+`proofRunnerInputContract` derived from the ABI
+`inputAdapterContract`. That input contract records circuit rows, entry
+argument counts, ledger snapshot counts, required witness-return counts,
+required replay input counts, and `runtimeInputValueStatus:
+not-supplied-by-compile`. The status vocabulary now distinguishes
+`blocked-before-proof-artifacts`, `proof-runner-tool-not-configured`,
+`proof-runner-tool-missing`, `proof-runner-version-probe-failed`, and
+`proof-runner-contract-ready-runtime-inputs-required`. A successful
+version probe sets `readyForReplay: true` only for static replay
+readiness: `proofGenerationInvoked` and `verificationInvoked` remain
+false, runtime public/ledger/witness values are still absent, and the
+remaining blocker is `official-proof-runner-replay-inputs-not-supplied`.
+This is still not full official ZKIR success: even with current
+text/map/binary/key artifacts and proof-runner readiness, manifests keep
+`officialZkir: false` and `rawZkirEmitted: false` because no proof
+runner has been invoked and no verifier result has been checked. With no
+explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
 `pinDecisionStatus:
@@ -1955,8 +1978,15 @@ blocked-official-zkir-format-unimplemented`,
 `binary-zkir-key-lifecycle-unimplemented` blockers while still failing
 closed with `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`. With validated
 text/map promotion plus generated delegated proof artifacts, readiness
-instead advances to `blocked-before-proof-runner-replay` and records
-`official-proof-runner-unimplemented`.
+instead advances to the proof-runner contract gate. If no proof runner
+is configured it records `proof-runner-tool-not-configured`; if the
+runner version probe fails it records `proof-runner-version-probe-failed`;
+and if the configured runner is available, artifacts are trusted, and
+the version probe succeeds, it records
+`proof-runner-contract-ready-runtime-inputs-required` plus
+`official-proof-runner-replay-inputs-not-supplied`. In all three cases
+compile-time manifests still keep proof generation and verifier
+invocation false.
 The official-text AST candidate gate now accepts the broader pure
 deterministic expression surface already present in encoder input:
 references, persistent hash, boolean/bytes/uint literals, padded bytes,
