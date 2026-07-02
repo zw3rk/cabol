@@ -3204,7 +3204,7 @@ patch_optimizer_trace() {
     fi
   done
 
-  if grep -qF "cabolOptProfileVersion : Nat := 8" "$env"; then
+  if grep -qF "cabolOptProfileVersion : Nat := 9" "$env"; then
     echo -e "${YELLOW}BLASTER_LAKE_OPT_TRACE already present:${NC} $opt_dir" >&2
     return 0
   fi
@@ -3230,7 +3230,7 @@ replace_once(
     env_path,
     "abbrev TranslateEnvT := StateRefT TranslateEnv MetaM\n\n",
     "abbrev TranslateEnvT := StateRefT TranslateEnv MetaM\n\n"
-    "def cabolOptProfileVersion : Nat := 8\n\n"
+    "def cabolOptProfileVersion : Nat := 9\n\n"
     "initialize cabolOptTotal : IO.Ref Nat ←\n"
     "  IO.mkRef 0\n\n"
     "initialize cabolProfileCounters : IO.Ref (Std.HashMap String Nat) ←\n"
@@ -3244,6 +3244,10 @@ replace_once(
     "initialize cabolOpaqueFallbackEvents : IO.Ref Nat ←\n"
     "  IO.mkRef 0\n\n"
     "initialize cabolOpaqueFallbackLog : IO.Ref String ←\n"
+    "  IO.mkRef \"\"\n\n"
+    "initialize cabolAppTraversalEvents : IO.Ref Nat ←\n"
+    "  IO.mkRef 0\n\n"
+    "initialize cabolAppTraversalLog : IO.Ref String ←\n"
     "  IO.mkRef \"\"\n\n"
     "/-- [cabol-opt-profile] Increment an opt-in optimizer RCA counter. -/\n"
     "@[inline] def bumpProfileCounter (key : String) : TranslateEnvT Nat := do\n"
@@ -3507,6 +3511,21 @@ replace_once(
     "    cabolOpaqueFallbackLog.set updated\n"
     "    IO.FS.writeFile \"cabol-opaque-fallback.log\" updated\n"
     "  pure ()\n\n"
+    "def emitAppTraversalSample (phase : String) (f : Expr) (args : Array Expr) (idx stopIdx : Nat) : TranslateEnvT Unit := do\n"
+    "  let event ← cabolAppTraversalEvents.get\n"
+    "  let next := event + 1\n"
+    "  cabolAppTraversalEvents.set next\n"
+    "  if next ≤ 200 || next % 10000 == 0 then\n"
+    "    let app := mkAppN f args\n"
+    "    let stop := min args.size 8\n"
+    "    let line := s!\"[cabol-app-traversal] event={next} phase={phase} fn={exprHeadTag f} args={args.size} idx={idx} stop={stopIdx} appNodes={exprNodeCountBounded 5000 app} appDepth={app.approxDepth.toNat} argHeads={summarizeExprRangeHeads args 0 stop}\"\n"
+    "    IO.eprintln line\n"
+    "    (← IO.getStderr).flush\n"
+    "    let prior ← cabolAppTraversalLog.get\n"
+    "    let updated := prior ++ line ++ \"\\n\"\n"
+    "    cabolAppTraversalLog.set updated\n"
+    "    IO.FS.writeFile \"cabol-app-traversal.log\" updated\n"
+    "  pure ()\n\n"
     "def emitOptimizeProfile (label : String) : TranslateEnvT Unit := do\n"
     "  let env ← get\n"
     "  let total ← cabolOptTotal.get\n"
@@ -3552,7 +3571,8 @@ replace_once(
     "             let (f, ras) := getAppFnWithArgs e\n",
     "          | Expr.app .. =>\n"
     "             discard <| bumpProfileCounter \"expr.app\"\n"
-    "             let (f, ras) := getAppFnWithArgs e\n",
+    "             let (f, ras) := getAppFnWithArgs e\n"
+    "             emitAppTraversalSample \"init-app\" f ras 0 ras.size\n",
 )
 
 replace_once(
@@ -3572,6 +3592,7 @@ replace_once(
     "       if idx ≥ stopIdx then\n",
     "  | .AppOptimizeImplicitArgs f args idx startIdx stopIdx pInfo :: xs =>\n"
     "       discard <| bumpProfileCounter \"stack.AppOptimizeImplicitArgs\"\n"
+    "       emitAppTraversalSample \"implicit\" f args idx stopIdx\n"
     "       if idx ≥ stopIdx then\n",
 )
 
@@ -3607,6 +3628,7 @@ replace_once(
     "       if idx ≥ stopIdx then\n",
     "  | .AppOptimizeExplicitArgs f args idx stopIdx pInfo mInfo :: xs =>\n"
     "       discard <| bumpProfileCounter \"stack.AppOptimizeExplicitArgs\"\n"
+    "       emitAppTraversalSample \"explicit\" f args idx stopIdx\n"
     "       if idx ≥ stopIdx then\n",
 )
 

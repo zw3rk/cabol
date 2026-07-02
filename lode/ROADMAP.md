@@ -2887,6 +2887,19 @@ dependencies.
   `progress@17841000`. Saved profile samples show `opaqueFallback=0` and
   remaining cost in broad application traversal, so do not promote that
   shallow continuation reducer by itself.
+  A later `BLASTER_LAKE_OPT_TRACE=1` diagnostic now samples
+  `InitOptimizeExpr`, implicit-app, and explicit-app traversal heads into
+  `cabol-app-traversal.log`. A preserved
+  `/tmp/cabol-bank01-app-trace` workspace reached generated
+  `CabolBlaster.Optimize` and timed out after 600s at
+  `progress@28825000` with 9.00M init visits, 8.60M implicit app visits,
+  8.53M explicit app visits, 5.32M function-propagation calls / 4.84M
+  misses, and 2.65M opaque fallback visits. The 2,181 app samples were
+  dominated by concrete `List.cons`, CEK environment, and `Data.*`
+  constructor/list/map/value heads; TxInfo mapper workers were present
+  but much lower. Keep the next Bank-01 implementation pass focused on
+  structural CEK-environment / concrete Data constructor compaction, not
+  another public mapper-name bridge.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative

@@ -586,6 +586,23 @@ next Bank-01 pass needs a representation-level compaction of repeated
 CEK environment/data/TxInfo structures or a mapper residual bridge that
 shrinks the traversed expression, not just one more return-stack shortcut.
 
+2026-07-03 Bank-01 app-traversal trace follow-up: `BLASTER_LAKE_OPT_TRACE=1`
+now writes `cabol-app-traversal.log`, sampling `InitOptimizeExpr`,
+implicit-argument app, and explicit-argument app traversal heads. A
+fresh `/tmp/cabol-bank01-app-trace` run rebuilt the patched dependency
+closure, then a warmed direct `CabolBlaster.Optimize` run reached the
+generated optimizer phase and timed out after 600s at
+`progress@28825000` with 9.00M `InitOptimizeExpr`, 8.60M implicit app,
+8.53M explicit app, 5.32M function-propagation calls / 4.84M misses,
+and 2.65M opaque fallback visits. The app sampler recorded 2,181
+events; top heads were `List.cons` (905),
+`PlutusCore.UPLC.CekValue.Environment.NonEmptyEnvironment` (355),
+`Data.Constr` (213), `Data.List` (69), `Data.Map` (56), `VCon` (49),
+`Term.Const.Data` (48), `Data.I` (47), and `Data.B` (45), with V1/V2/V3
+TxInfo mapper workers present but much lower. Keep the next Bank-01 pass
+on structural CEK environment / concrete Data constructor compaction, not
+another public mapper-name bridge.
+
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output
 lovelace, non-negative bank delta, updated-account equality, and

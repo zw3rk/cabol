@@ -212,6 +212,21 @@
 > saved phase ending near `progress@17841000`. The saved profile samples
 > show `opaqueFallback=0`, leaving broad application traversal as the
 > bottleneck. Do not promote that shallow continuation reducer alone.
+> A later app-traversal trace patch extended `BLASTER_LAKE_OPT_TRACE=1`
+> with `cabol-app-traversal.log` sampling for `InitOptimizeExpr`,
+> implicit app, and explicit app traversal heads. A preserved
+> `/tmp/cabol-bank01-app-trace` workspace reached generated
+> `CabolBlaster.Optimize` and timed out after 600s at
+> `progress@28825000`; final counters included 9.00M init visits, 8.60M
+> implicit app visits, 8.53M explicit app visits, 5.32M
+> function-propagation calls / 4.84M misses, and 2.65M opaque fallback
+> visits. The 2,181 app samples were led by `List.cons` (905), CEK
+> `Environment.NonEmptyEnvironment` (355), `Data.Constr` (213),
+> `Data.List` (69), `Data.Map` (56), `VCon` (49), `Term.Const.Data`
+> (48), `Data.I` (47), and `Data.B` (45), while TxInfo mapper workers
+> were present but much lower. Keep the next Bank-01 pass on structural
+> CEK-environment / concrete Data constructor compaction, not another
+> public mapper-name bridge.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
