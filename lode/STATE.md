@@ -56,6 +56,19 @@ the same 12-source-hypothesis / 250-line theorem shape; the bank-input
 hypothesis is now lower-bound. Warmed `CabolBlaster.Theorems` still times
 out after 300s, so Bank-11 remains theorem-side proof-search work.
 
+2026-07-03 bank-11 cheque/source simplification probe: the same
+`/tmp/cabol-bank11-bank-input-lower-bound` scratch theorem added a
+post-structural-split `try simp` over the current-redeemer, datum-field,
+signature, and account-balance-equation facts (`hSource1` through
+`hSource4`, `hSource12Eq`, and the matching datum/redeemer
+valid-context facts) before the final `blaster`. The edit elaborated and
+replayed `Prepared`, but warmed `CabolBlaster.Theorems` still timed out
+under a 180s shell cap. A warmed `CabolBlaster.Optimize` diagnostic on
+the same generated obligations also timed out under 120s. Do not promote
+post-split cheque/source `simp` as a standalone Bank-11 fix; treat the
+next Bank-11 pass as optimizer/proof-shape work, not missing source
+Blasterization or a trivial source-fact simplification.
+
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

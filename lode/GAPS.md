@@ -301,6 +301,13 @@
 > same nonrecursive 94,262-byte / 1,152-line / 181-builtin profile and
 > 12-source-hypothesis / 250-line theorem, while warmed `Theorems` still
 > times out after 300s.
+> A 2026-07-03 Bank-11 scratch theorem probe added post-structural-split
+> `try simp` over the current-redeemer, datum-field, signature, and
+> account-balance-equation facts; it elaborated and replayed `Prepared`,
+> but warmed `Theorems` still timed out under 180s. A warmed
+> `CabolBlaster.Optimize` diagnostic on the same generated obligations
+> also timed out under 120s. Do not promote post-split cheque/source
+> simplification as a standalone Bank-11 fix.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output

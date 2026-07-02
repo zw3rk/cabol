@@ -3112,7 +3112,13 @@ dependencies.
   `WS-BANK-INPUTS < 1` guard; fresh non-theorem targets still build for
   the same nonrecursive profile and the generated theorem remains 12
   source hypotheses / 250 lines, while warmed `CabolBlaster.Theorems`
-  still times out after 300s. A later bank-12
+  still times out after 300s. A later Bank-11 cheque/source
+  simplification probe added post-structural-split `try simp` over the
+  current-redeemer, datum-field, signature, and account-balance-equation
+  facts; it elaborated and replayed `Prepared`, but warmed `Theorems`
+  still timed out under 180s. The same generated obligations timed out in
+  warmed `CabolBlaster.Optimize` under 120s, so do not promote that
+  source-fact simplification as a standalone fix. A later bank-12
   source-pruning pass removed proof-only config-reference, owner mirror,
   and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,
