@@ -356,6 +356,24 @@ structural CEK-environment/data-constructor compaction or a mapper
 residual bridge that prevents full `TxInfo` serialization from being
 revisited.
 
+2026-07-03 Bank-01 continuation-reducer probe: a scratch local-Blaster
+patch in `/tmp/cabol-bank01-continuation-scratch` taught
+`CabolBlaster.Optimize` to recognize direct `cabolContinueValue` states
+whose top stack is the concrete lazy `IfThenElse` pattern and whose
+selected branch is a delayed constant. The patch compiled and kept the
+fresh Bank-01 `Spec`, `Prepared`, `Obligations`, and `Diagnostics`
+workspace available, but it did not close the optimizer target. A 300s
+direct `CabolBlaster.Optimize` run timed out after reaching
+`progress@29034000`; a warmed 600s direct run also timed out after the
+profile log rolled across multiple optimizer phases, with the final saved
+phase ending near `progress@17841000`. Preserved profile samples show
+`opaqueFallback=0`; the remaining cost is broad application traversal
+(`InitOptimizeExpr`, implicit app, and explicit app counters). Do not
+promote this shallow lazy-`IfThenElse` continuation reducer alone. The
+next Bank-01 pass needs a representation-level compaction of repeated
+CEK environment/data/TxInfo structures or a mapper residual bridge that
+shrinks the traversed expression, not just one more return-stack shortcut.
+
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output
 lovelace, non-negative bank delta, updated-account equality, and

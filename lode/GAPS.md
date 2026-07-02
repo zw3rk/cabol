@@ -1,6 +1,6 @@
 # CABOL Implementation Gaps
 
-> Last updated: 2026-07-02. No open CRITICAL/HIGH/MEDIUM compiler
+> Last updated: 2026-07-03. No open CRITICAL/HIGH/MEDIUM compiler
 > correctness gaps are known. CTF-06, CTF-07, and CTF-09 now have
 > focused Nix-backed Blaster proof gates reporting `Valid` under the
 > local `BLASTER_LAKE_PREP_CEK=1` generated-project patch profile. The
@@ -161,6 +161,16 @@
 > proposals, and input/output list mappers. Do not promote the `toData`
 > cache alone; target structural CEK-environment/data-constructor
 > compaction or a mapper residual bridge next.
+> A 2026-07-03 scratch continuation-reducer probe in
+> `/tmp/cabol-bank01-continuation-scratch` recognized direct
+> `cabolContinueValue` states with the concrete lazy `IfThenElse` stack
+> and delayed-constant selected branches. It compiled, but
+> `CabolBlaster.Optimize` still timed out: a 300s direct run reached
+> `progress@29034000`, and a warmed 600s run also timed out after the
+> profile log rolled across multiple optimizer phases, with the final
+> saved phase ending near `progress@17841000`. The saved profile samples
+> show `opaqueFallback=0`, leaving broad application traversal as the
+> bottleneck. Do not promote that shallow continuation reducer alone.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.

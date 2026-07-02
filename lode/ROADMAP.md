@@ -2852,7 +2852,17 @@ dependencies.
   full-`TxInfo` field mappers such as signatories, withdrawals,
   proposals, and input/output list mappers. Do not promote the `toData`
   cache alone; target structural CEK-environment/data-constructor
-  compaction or a mapper residual bridge next.
+  compaction or a mapper residual bridge next. A 2026-07-03 scratch
+  continuation-reducer probe in `/tmp/cabol-bank01-continuation-scratch`
+  recognized direct `cabolContinueValue` states whose top stack is the
+  concrete lazy `IfThenElse` pattern and whose selected branch is a
+  delayed constant. It compiled, but `CabolBlaster.Optimize` still timed
+  out: a 300s direct run reached `progress@29034000`, and a warmed 600s
+  direct run also timed out after the profile log rolled through
+  multiple optimizer phases, with the final saved phase ending near
+  `progress@17841000`. Saved profile samples show `opaqueFallback=0` and
+  remaining cost in broad application traversal, so do not promote that
+  shallow continuation reducer by itself.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative
