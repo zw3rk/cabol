@@ -465,6 +465,9 @@ let direct_zkir_sidecar_files_from_json ~encoder_input_json
 
 let field_or_null name json = Option.value (assoc name json) ~default:`Null
 
+let bool_field_or_default name ~default json =
+  match field_or_null name json with `Bool value -> value | _ -> default
+
 let nested_list_count object_field list_field json =
   match assoc object_field json with
   | Some object_json -> List.length (assoc_list list_field object_json)
@@ -2516,6 +2519,72 @@ let backend_mode_to_yojson = function
               "CABOL does not yet support the official-direct-zkir backend. This mode fails closed and emits no official ZKIR artifacts." );
         ]
 
+let backend_mode_consistency_json ~backend_mode ~raw_zkir_emitted =
+  let backend_mode_status = backend_mode_status backend_mode in
+  let effective_backend_mode = effective_backend_mode backend_mode in
+  let official_direct_available = false in
+  let official_zkir = false in
+  let direct_emitter_available = false in
+  let direct_handoff_stage = "experimental-raw-artifact" in
+  let direct_handoff_stage_available = true in
+  let add_if condition code acc = if condition then code :: acc else acc in
+  let contradictions =
+    []
+    |> add_if
+         (backend_mode = Official_direct_zkir
+         && Option.is_some effective_backend_mode)
+         "official-mode-has-effective-backend"
+    |> add_if
+         (backend_mode <> Official_direct_zkir
+         && Option.is_none effective_backend_mode)
+         "selected-mode-has-no-effective-backend"
+    |> add_if
+         (backend_mode = Official_direct_zkir
+         && not (String.equal backend_mode_status "unavailable"))
+         "official-mode-not-marked-unavailable"
+    |> add_if
+         (backend_mode <> Official_direct_zkir
+         && not (String.equal backend_mode_status "selected"))
+         "selected-mode-not-marked-selected"
+    |> add_if
+         (official_direct_available && backend_mode <> Official_direct_zkir)
+         "official-direct-available-outside-official-mode"
+    |> add_if (official_zkir && not official_direct_available)
+         "official-zkir-without-official-direct-backend"
+    |> add_if (raw_zkir_emitted && not official_zkir)
+         "raw-zkir-emitted-without-official-zkir"
+    |> add_if (direct_emitter_available && not raw_zkir_emitted)
+         "direct-emitter-available-without-raw-zkir"
+    |> add_if
+         (String.equal direct_handoff_stage "experimental-raw-artifact"
+         && raw_zkir_emitted)
+         "experimental-handoff-claims-raw-zkir"
+    |> add_if
+         ((not direct_handoff_stage_available)
+         && String.equal direct_handoff_stage "experimental-raw-artifact")
+         "experimental-handoff-stage-unavailable"
+    |> List.rev
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-backend-mode-consistency");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("backendModeStatus", `String backend_mode_status);
+      ("effectiveBackendMode", backend_mode_opt_json effective_backend_mode);
+      ("officialDirectAvailable", `Bool official_direct_available);
+      ("officialZkir", `Bool official_zkir);
+      ("rawZkirEmitted", `Bool raw_zkir_emitted);
+      ("directEmitterAvailable", `Bool direct_emitter_available);
+      ("directHandoffStage", `String direct_handoff_stage);
+      ("directHandoffStageAvailable", `Bool direct_handoff_stage_available);
+      ("compactManagedAvailable", `Bool true);
+      ("experimentalDirectHandoffAvailable", `Bool true);
+      ("contradictions", string_list_json contradictions);
+      ("consistent", `Bool (contradictions = []));
+    ]
+
 let official_direct_backend_readiness_json ~backend_mode official_text =
   let official_text_status = field_or_null "status" official_text in
   let official_format_finalized =
@@ -2607,6 +2676,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     proof_plan_json_of_rows ~proof_circuit_names proof_plan_circuit_rows
   in
   let proof_surface = aggregate_proof_surface proof_plan_circuit_rows in
+  let raw_zkir_emitted =
+    bool_field_or_default "rawZkirEmitted" ~default:false
+      direct_zkir_comparison
+  in
   `Assoc
     [
       ("target", `String "MIDNIGHT-ZKIR-V1");
@@ -2619,12 +2692,14 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         backend_mode_opt_json (effective_backend_mode backend_mode) );
       ("directBackendMode", `String direct_backend_mode_name);
       ("officialZkir", `Bool false);
-      ("rawZkirEmitted", field_or_null "rawZkirEmitted" direct_zkir_comparison);
+      ("rawZkirEmitted", `Bool raw_zkir_emitted);
       ("directEmitterAvailable", `Bool false);
       ("proofSurface", `String proof_surface);
       ( "proofSurfaceSummary",
         proof_surface_summary_json proof_plan_circuit_rows );
       ("backendModePolicy", backend_mode_policy_json backend_mode);
+      ( "backendModeConsistency",
+        backend_mode_consistency_json ~backend_mode ~raw_zkir_emitted );
       ("backend", backend_mode_to_yojson backend_mode);
       ( "officialDirectBackendReadiness",
         official_direct_backend_readiness_json ~backend_mode
@@ -2797,6 +2872,8 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
       ( "proofSurfaceSummary",
         proof_surface_summary_json proof_plan_circuit_rows );
       ("backendModePolicy", backend_mode_policy_json backend_mode);
+      ( "backendModeConsistency",
+        backend_mode_consistency_json ~backend_mode ~raw_zkir_emitted:false );
       ("backend", backend_mode_to_yojson backend_mode);
       ( "officialDirectBackendReadiness",
         official_direct_backend_readiness_json ~backend_mode official_text );

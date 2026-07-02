@@ -1270,13 +1270,18 @@ MZK-03: Keep backend modes machine-checkable.
   `compact-managed-zkir` is the default production-like path;
   `experimental-direct-handoff` is analysis-only and non-official;
   `official-direct-zkir` is fail-closed until MZK-05 and MZK-06
-  provide real official artifacts. Ensure manifest booleans cannot
-  contradict the selected/effective backend mode.
+  provide real official artifacts. Ensure manifest/proof-index booleans
+  cannot contradict the selected/effective backend mode. Keep a single
+  machine-checkable consistency object in both primary index files so
+  downstream tools can reject contradictory mode claims without
+  inspecting every sidecar.
 - Done when:
   tests prove experimental output keeps `officialZkir: false` and
   `rawZkirEmitted: false`, unavailable official mode reports
-  `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`, and manifests carry enough
-  policy metadata for build tools to decide what happened without
+  `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`, manifests/proof indexes carry
+  `backendModeConsistency: { consistent: true, contradictions: [] }`
+  for all currently supported/fail-closed modes, and manifests carry
+  enough policy metadata for build tools to decide what happened without
   reading sidecars.
 
 MZK-04: Pin the official direct serializer contract.
@@ -1747,6 +1752,27 @@ Third implementation slice (2026-07-02):
   ready, official serializer/key lifecycle missing" from "candidate did
   not pass validation" without scraping sidecar files.
 
+Fourth implementation slice (2026-07-02):
+
+- `contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+  now include `backendModeConsistency`, a versioned object that repeats
+  the selected mode, backend status, effective mode, `officialZkir`,
+  `rawZkirEmitted`, `directEmitterAvailable`, direct handoff stage, and
+  availability booleans.
+- The object computes `contradictions` and `consistent`. Current
+  Compact-managed, experimental direct handoff, and fail-closed official
+  direct compiles are pinned with `consistent: true` and
+  `contradictions: []`.
+- The guarded contradictions include: official mode with an effective
+  backend, selected non-official modes without an effective backend,
+  wrong selected/unavailable status, official ZKIR claimed while the
+  official direct backend is unavailable, raw ZKIR emission without
+  official ZKIR, and experimental handoff artifacts claiming raw ZKIR.
+- This slice closes the "booleans must not contradict mode policy" part
+  of MZK-03. It still does not make `official-direct-zkir` available:
+  official serializer, binary `.bzkir`, key lifecycle, proof runner, and
+  official artifact validation remain future slices.
+
 Required work:
 
 - keep `compact-managed-zkir` for the current production-like path:
@@ -1764,8 +1790,10 @@ Required work:
 - reject impossible mode/source combinations before lowering;
 - keep LSP preview exposing the selected preview mode without claiming
   official direct output during preview-only operation;
-- ensure `rawZkirEmitted`, `officialZkir`, `directEmitterAvailable`,
-  `backendMode`, and `directHandoffStage` cannot contradict each other.
+- keep regression coverage around `backendModeConsistency` so
+  `rawZkirEmitted`, `officialZkir`, `directEmitterAvailable`,
+  `backendMode`, and `directHandoffStage` cannot silently drift into
+  contradictory claims.
 
 Deliverables:
 

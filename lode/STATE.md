@@ -1486,10 +1486,16 @@ mode (`experimental-direct-handoff`), non-official direct-output flags
 `directEmitterAvailable: false`), aggregate `proofSurface` /
 `proofSurfaceSummary` fields, `backendModeStatus`,
 `effectiveBackendMode`, a versioned `backendModePolicy` object, and an
-`officialDirectEmitter` summary. The official emitter summary points to
-`contract.direct-zkir-official-emitter.json` and its source-reference
-sidecar `contract.direct-zkir-official-emitter.map.json`; these artifacts
-are a typed model and validation/source-map surface only. The sidecar
+`backendModeConsistency` object with `consistent`,
+`contradictions`, selected/effective mode, `officialZkir`,
+`rawZkirEmitted`, `directEmitterAvailable`, and direct-handoff-stage
+fields so build tools can reject contradictory mode claims from the
+manifest or proof index without scraping sidecars. The manifest also
+includes an `officialDirectEmitter` summary. The official emitter
+summary points to `contract.direct-zkir-official-emitter.json` and its
+source-reference sidecar
+`contract.direct-zkir-official-emitter.map.json`; these artifacts are a
+typed model and validation/source-map surface only. The sidecar
 preserves typed circuit, wire, instruction, expression, and
 source-instruction reference rows with future `.zkir` line placeholders.
 The typed model and summary also embed an

@@ -490,6 +490,14 @@ let test_midnight_artifacts_are_written _ =
     {|"rawZkirEmitted": false|} manifest;
   assert_contains "manifest pins direct emitter availability"
     {|"directEmitterAvailable": false|} manifest;
+  assert_contains "manifest records backend mode consistency"
+    {|"backendModeConsistency": {|} manifest;
+  assert_contains "manifest records backend mode consistency format"
+    {|"format": "cabol-midnight-backend-mode-consistency"|} manifest;
+  assert_contains "manifest backend mode consistency has no contradictions"
+    {|"contradictions": []|} manifest;
+  assert_contains "manifest backend mode consistency passes"
+    {|"consistent": true|} manifest;
   assert_contains "manifest pins aggregate proof surface"
     {|"proofSurface": "provable-zkir"|} manifest;
   assert_contains "manifest records top-level proof surface summary"
@@ -1288,6 +1296,13 @@ let test_midnight_artifacts_are_written _ =
     {|"officialZkir": false|} proof_index;
   assert_contains "proof artifact index does not claim raw ZKIR emission"
     {|"rawZkirEmitted": false|} proof_index;
+  assert_contains "proof artifact index records backend mode consistency"
+    {|"backendModeConsistency": {|} proof_index;
+  assert_contains
+    "proof artifact index backend mode consistency has no contradictions"
+    {|"contradictions": []|} proof_index;
+  assert_contains "proof artifact index backend mode consistency passes"
+    {|"consistent": true|} proof_index;
   assert_contains "proof artifact index pins aggregate proof surface"
     {|"proofSurface": "provable-zkir"|} proof_index;
   assert_contains "proof artifact index records contract interface"
@@ -1376,6 +1391,18 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     experimental_manifest;
   assert_contains "experimental manifest records backend policy"
     {|"backendModePolicy": {|} experimental_manifest;
+  assert_contains "experimental manifest records backend consistency"
+    {|"backendModeConsistency": {|} experimental_manifest;
+  assert_contains "experimental manifest records consistency format"
+    {|"format": "cabol-midnight-backend-mode-consistency"|}
+    experimental_manifest;
+  assert_contains "experimental manifest records consistency success"
+    {|"consistent": true|} experimental_manifest;
+  assert_contains "experimental manifest records no consistency contradictions"
+    {|"contradictions": []|} experimental_manifest;
+  assert_contains "experimental manifest records direct handoff stage"
+    {|"directHandoffStage": "experimental-raw-artifact"|}
+    experimental_manifest;
   assert_contains "experimental manifest records official readiness"
     {|"officialDirectBackendReadiness": {|} experimental_manifest;
   assert_contains "experimental manifest records supported modes"
@@ -1403,6 +1430,12 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     experimental_proof_index;
   assert_contains "experimental proof index records backend policy"
     {|"backendModePolicy": {|} experimental_proof_index;
+  assert_contains "experimental proof index records backend consistency"
+    {|"backendModeConsistency": {|} experimental_proof_index;
+  assert_contains "experimental proof index records consistency success"
+    {|"consistent": true|} experimental_proof_index;
+  assert_contains "experimental proof index records no consistency contradictions"
+    {|"contradictions": []|} experimental_proof_index;
   let official_dir = make_temp_dir "cabol_midnight_official_backend" in
   let official =
     Cabol_midnight.Backend.compile_to_directory
@@ -1426,6 +1459,12 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"officialDirectAvailable": false|} official_manifest;
   assert_contains "official manifest records official readiness"
     {|"officialDirectBackendReadiness": {|} official_manifest;
+  assert_contains "official manifest records backend consistency"
+    {|"backendModeConsistency": {|} official_manifest;
+  assert_contains "official manifest records consistency success"
+    {|"consistent": true|} official_manifest;
+  assert_contains "official manifest records no consistency contradictions"
+    {|"contradictions": []|} official_manifest;
   assert_contains "official readiness blocks after candidate gate"
     {|"status": "blocked-after-official-text-candidate"|} official_manifest;
   assert_contains "official readiness records text candidate readiness"
@@ -1450,6 +1489,12 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   in
   assert_contains "official proof index records official readiness"
     {|"officialDirectBackendReadiness": {|} official_proof_index;
+  assert_contains "official proof index records backend consistency"
+    {|"backendModeConsistency": {|} official_proof_index;
+  assert_contains "official proof index records consistency success"
+    {|"consistent": true|} official_proof_index;
+  assert_contains "official proof index records no consistency contradictions"
+    {|"contradictions": []|} official_proof_index;
   assert_contains "official proof index records same readiness status"
     {|"status": "blocked-after-official-text-candidate"|}
     official_proof_index;
