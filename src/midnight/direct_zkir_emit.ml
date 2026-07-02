@@ -281,13 +281,13 @@ let opcode_to_string = function
 let opcode_scope_blocker = function
   | Wire_assign | Wire_branch | Wire_return | Wire_return_unit
   | Wire_reject | Wire_display
-  | Expr_reference | Expr_persistent_hash | Expr_length_property
-  | Expr_includes_call | Expr_index_access | Expr_function_call
-  | Expr_data_constr_call | Expr_unary_op | Expr_conditional | Expr_slice
-  | Expr_bytes_concat | Expr_binary_op | Expr_boolean_literal
-  | Expr_bytes_literal | Expr_pad_bytes_literal | Expr_uint_literal ->
+  | Expr_reference | Expr_persistent_hash | Expr_map_lookup
+  | Expr_length_property | Expr_includes_call | Expr_index_access
+  | Expr_function_call | Expr_data_constr_call | Expr_unary_op
+  | Expr_conditional | Expr_slice | Expr_bytes_concat | Expr_binary_op
+  | Expr_boolean_literal | Expr_bytes_literal | Expr_pad_bytes_literal
+  | Expr_uint_literal ->
       None
-  | Expr_map_lookup -> Some "official-map-lookup-deferred"
   | Wire_map_insert -> Some "official-map-insert-deferred"
   | Wire_host_call -> Some "official-witness-callback-deferred"
   | Unsupported_opcode value ->
@@ -452,8 +452,12 @@ let required_payload_fields = function
   | Wire_display -> [ "messageExpressionInputWireId" ]
   | Expr_map_lookup ->
       [
-        "mapName";
-        "keyExpressionInputWireId";
+        "mapExpressionId";
+        "mapType";
+        "mapInputWireId";
+        "keyExpressionId";
+        "keyType";
+        "keyInputWireId";
         "expressionType";
         "valueDependencyWireIds";
         "outputExpressionWireId";
@@ -1484,11 +1488,12 @@ let official_text_instruction_line node =
 let supported_official_text_opcode = function
   | Wire_assign | Wire_branch | Wire_return | Wire_return_unit
   | Wire_reject | Wire_display
-  | Expr_reference | Expr_persistent_hash | Expr_length_property
-  | Expr_includes_call | Expr_index_access | Expr_function_call
-  | Expr_data_constr_call | Expr_unary_op | Expr_conditional | Expr_slice
-  | Expr_bytes_concat | Expr_binary_op | Expr_boolean_literal
-  | Expr_bytes_literal | Expr_pad_bytes_literal | Expr_uint_literal ->
+  | Expr_reference | Expr_persistent_hash | Expr_map_lookup
+  | Expr_length_property | Expr_includes_call | Expr_index_access
+  | Expr_function_call | Expr_data_constr_call | Expr_unary_op
+  | Expr_conditional | Expr_slice | Expr_bytes_concat | Expr_binary_op
+  | Expr_boolean_literal | Expr_bytes_literal | Expr_pad_bytes_literal
+  | Expr_uint_literal ->
       true
   | _ -> false
 

@@ -1550,9 +1550,7 @@ including crypto helpers and `identity<T>`, and data-constr helper
 calls. The payload validator now uses the concrete encoder-input field
 names for these families (`sliceOffset`, `sliceWidth`,
 `conditionInputWireId`, `leftInputWireId`, `receiverInputWireId`,
-`needleInputWireId`, `indexInputWireId`, etc.). Map lookup remains
-outside this pure official-text candidate gate and still blocks via
-`official-map-lookup-deferred`.
+`needleInputWireId`, `indexInputWireId`, etc.).
 Pure public `IF` branch operations now also reach the AST-backed
 official-text candidate gate when the condition and both arms are in the
 supported pure subset. The typed official-emitter model preserves both
@@ -1581,11 +1579,24 @@ display fixtures now reach `official-text-candidate-ready`, emit
 `wire.reject` / `wire.display` candidate text and map rows, and still
 keep `officialZkir: false`, `rawZkirEmitted: false`, and
 `officialFormatFinalized: false`.
+Public/linkage `wire.expr.map-lookup` rows now also reach the
+AST-backed official-text candidate gate when the circuit has no
+ledger-read or ledger-write boundary blockers. The payload validator uses
+the concrete encoder-input map fields `mapExpressionId`, `mapType`,
+`mapInputWireId`, `keyExpressionId`, `keyType`, and `keyInputWireId`.
+The pure linkage-map lookup fixture now reaches
+`official-text-candidate-ready`, emits a `wire.expr.map-lookup`
+candidate text row and map sidecar, and still keeps
+`officialZkir: false`, `rawZkirEmitted: false`, and
+`officialFormatFinalized: false`.
+Ledger-state map lookup remains blocked by ledger boundary blockers, and
+map writes still remain outside this gate via
+`official-map-insert-deferred`.
 The model can classify pure public circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
-witness, disclosure, map, unsupported opcode, missing-payload, and
-unresolved-wire cases remain structural blockers.
+witness, disclosure, map insert, unsupported opcode, missing-payload,
+and unresolved-wire cases remain structural blockers.
 It still records `officialZkir: false`, `rawZkirEmitted: false`,
 `officialEmitterAvailable: false`, and `officialEmissionReady: false`.
 The

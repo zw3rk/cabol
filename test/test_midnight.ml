@@ -12967,7 +12967,42 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map raw artifact carries map public boundary"
     {|"sourceName": "BALANCES"|} direct_raw_artifact;
   assert_contains "linkage map raw artifact carries key public boundary"
-    {|"sourceName": "ACCOUNT-KEY"|} direct_raw_artifact
+    {|"sourceName": "ACCOUNT-KEY"|} direct_raw_artifact;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "linkage map official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "linkage map official text keeps non-official status"
+    {|"officialZkir": false|} official_text;
+  assert_contains "linkage map official text records AST"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "linkage map official text supports map lookup"
+    {|"supportedOfficialTextOpcodes": true|} official_text;
+  assert_contains "linkage map official text has no unsupported opcodes"
+    {|"unsupportedOfficialTextOpcodes": []|} official_text;
+  assert_not_contains "linkage map official text no longer defers map lookup"
+    "official-map-lookup-deferred" official_text;
+  assert_contains "linkage map official text carries map lookup opcode"
+    {|"wireOpcode": "wire.expr.map-lookup"|} official_text;
+  assert_contains "linkage map official text carries map type"
+    {|"mapType": "Map<Bytes<32>, Uint<64>>"|} official_text;
+  assert_contains "linkage map official text carries key type"
+    {|"keyType": "Bytes<32>"|} official_text;
+  let official_text_files =
+    Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
+  in
+  let official_text_path, official_text_content =
+    match official_text_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one linkage map official text sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/lookup_balance.zkir.candidate"
+    official_text_path;
+  assert_contains "linkage map official text sidecar carries lookup opcode"
+    "opcode=wire.expr.map-lookup" official_text_content
 
 let test_midnight_linkage_map_arguments_validate_as_public_inputs _ =
   let ir =

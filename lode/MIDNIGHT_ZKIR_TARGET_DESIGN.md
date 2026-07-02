@@ -1534,8 +1534,9 @@ Sixth implementation slice (2026-07-02):
   unary, binary, data-constr, length, includes, index, crypto
   function-call, and identity-call opcodes now reaches
   `official-text-candidate-ready` and produces AST-backed sidecar rows.
-  Map lookup remains out of this gate and still blocks official-text
-  candidate emission through `official-map-lookup-deferred`.
+  Map lookup was still out of this gate in this slice and continued to
+  block official-text candidate emission through
+  `official-map-lookup-deferred`.
 
 Seventh implementation slice (2026-07-02):
 
@@ -1582,6 +1583,28 @@ Eighth implementation slice (2026-07-02):
 - The reject and display official-text sidecars remain staging artifacts.
   They carry `wire.reject` / `wire.display` AST-backed candidate rows and
   source-reference maps, but still keep `officialZkir: false`,
+  `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+
+Ninth implementation slice (2026-07-02):
+
+- `wire.expr.map-lookup` now passes the official-text AST candidate gate
+  when the map itself is a public/linkage input and the circuit has no
+  ledger-read or ledger-write boundary blockers. This promotes the
+  existing pure linkage-map direct handoff without claiming ledger-state
+  map support.
+- The official-emitter payload validator now uses the encoder-input map
+  lookup field names: `mapExpressionId`, `mapType`, `mapInputWireId`,
+  `keyExpressionId`, `keyType`, and `keyInputWireId`, plus the ordinary
+  expression type/dependency/output fields.
+- Ledger map lookups still remain outside the official-text candidate
+  subset through the existing ledger boundary blockers, and
+  `wire.map-insert` remains deferred through
+  `official-map-insert-deferred`. Map-write semantics therefore stay
+  explicit public proof-boundary work rather than being hidden behind
+  the pure map-lookup opcode.
+- The linkage-map lookup official-text sidecar remains a staging
+  artifact. It carries the `wire.expr.map-lookup` AST-backed candidate
+  row and source-reference map, but still keeps `officialZkir: false`,
   `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
 
 Still open in this phase:
