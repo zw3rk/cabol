@@ -1510,7 +1510,12 @@ Done when:
 
 #### MZK-N: Finish Machine Failure Semantics
 
-Status: partially specified, not complete.
+Status: partially specified, not complete. Direct-emitter unsupported
+rows now carry `failurePhase: "emitter-unsupported"`, stable
+`MIDNIGHT-DIRECT-*` diagnostic codes, public redaction status, and
+per-reason diagnostic rows through the plan and blocked encoder-input
+handoff. Other failure layers still need the same schema before this can
+close.
 
 Next actions:
 
@@ -1520,6 +1525,9 @@ Next actions:
    `external-tool`, and `artifact-lifecycle`.
 2. Attach stable diagnostic codes, source spans, target, backend mode,
    circuit name, artifact path when relevant, and redaction status.
+   Direct-emitter unsupported rows have phase/code/redaction metadata;
+   source spans, target/backend context, and non-emitter layers remain
+   open.
 3. Ensure boundary failures always outrank executable contract branches:
    an overwide entry argument cannot be reported as
    `REJECT-TRANSACTION`.
@@ -1535,7 +1543,9 @@ Done when:
 
 #### MZK-O: Close Or Diagnose Remaining Lowerer Gaps
 
-Status: open.
+Status: open. Generic direct-emitter fallback and unsupported
+intrinsic rows are now machine-classified as `emitter-unsupported`, but
+the remaining source-shape inventory and fixture matrix are still open.
 
 Next actions:
 
@@ -2950,6 +2960,33 @@ Still open in this phase:
 - define full SSA/merge semantics before accepting multiple sequential
   writes to the same value inside a single branch arm or across nested
   branch groups.
+
+Nineteenth implementation slice (2026-07-02):
+
+- MZK-N/O gained a machine-readable direct-emitter unsupported failure
+  surface. Every unsupported expression or operation row in the direct
+  plan now keeps the existing `unsupportedReasons` list and also records
+  `failurePhase: "emitter-unsupported"`, deterministic
+  `MIDNIGHT-DIRECT-*` diagnostic codes derived from the reason atoms,
+  public redaction status, and per-reason diagnostic rows. Supported
+  rows carry empty diagnostic lists and a null failure phase.
+- Circuit-level `emitterReadiness` now aggregates
+  `failurePhases`, `diagnosticCodes`, and `unsupportedDiagnostics`, so
+  replay, CLI, and LSP consumers do not need to infer the machine phase
+  by walking every expression or parsing human messages.
+- The draft layer now preserves `emitterSupport` on expression and
+  operation instructions. Blocked wire-program and encoder-input
+  handoffs therefore retain the original unsupported reason, phase, and
+  diagnostic code even though the circuit never reaches raw encoding.
+- Focused regression coverage extends the unknown-function-call direct
+  fixture: `opaque_hash(source_value)` remains an eligible but
+  emitter-blocked circuit, the plan reports
+  `MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL`, and the blocked
+  encoder-input artifact preserves the same `emitter-unsupported`
+  phase/code metadata.
+- This does not close MZK-N or MZK-O. Source spans, target/backend
+  context on every failure row, non-emitter failure layers, the full
+  lowerer-gap inventory, and property expectation forms remain open.
 
 Required work:
 

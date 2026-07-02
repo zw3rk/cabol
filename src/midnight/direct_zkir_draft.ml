@@ -270,6 +270,7 @@ let expression_instruction_json value_lookup wire_lookup idx expr =
       ("outputWireIds", string_list_json [ output_wire ]);
       ("outputExpressionWireId", `String output_wire);
     ]
+    @ opt_json_field "emitterSupport" (assoc "emitterSupport" expr)
   in
   let specific =
     match kind with
@@ -424,6 +425,7 @@ let instruction_json value_lookup wire_lookup idx op =
         string_list_json (expression_input_wires @ value_input_wires) );
       ("outputWireIds", string_list_json value_output_wires);
     ]
+    @ opt_json_field "emitterSupport" (assoc "emitterSupport" op)
   in
   let specific =
     match op_kind with
@@ -496,6 +498,7 @@ let expression_draft_json expr =
        ("childExpressionIds", `List (assoc_list "childExpressionIds" expr));
      ]
     @ opt_string_field "emitterKind" emitter_kind
+    @ opt_json_field "emitterSupport" (assoc "emitterSupport" expr)
     @ opt_json_field "node" (assoc "node" expr))
 
 let circuit_draft_json circuit =

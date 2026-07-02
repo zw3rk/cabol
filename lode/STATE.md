@@ -2179,7 +2179,15 @@ sidecars as in-memory artifacts, records `source: "in-memory"` sidecar
 status rows, verifies their digests without touching the filesystem, and
 then waits for managed Compact runtime/ZKIR references when those
 references have not been generated. Code lenses choose the preview
-command from `COMPILER-TARGET`.
+command from `COMPILER-TARGET`. Direct-emitter unsupported rows now
+carry machine-readable `failurePhase: "emitter-unsupported"`,
+deterministic `MIDNIGHT-DIRECT-*` diagnostic codes, public redaction
+metadata, and per-reason diagnostic rows in the direct plan readiness
+object and per expression/operation `emitterSupport`. The draft and
+blocked encoder-input handoff preserve the same emitter-support payload,
+so replay and workflow tooling can classify unsupported intrinsics or
+opaque expression fallback without parsing `unsupportedReasons` strings
+alone.
 
 Remaining Midnight lowerer gaps are still explicit diagnostics rather
 than silent miscompiles: `PERFORM VARYING` with private or non-integer

@@ -10769,6 +10769,12 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
     {|"functionName": "opaque_hash"|} direct_plan;
   assert_contains "unknown function-call plan blocks raw emitter"
     {|"unsupported-function-call"|} direct_plan;
+  assert_contains "unknown function-call plan records emitter failure phase"
+    {|"failurePhases": [ "emitter-unsupported" ]|} direct_plan;
+  assert_contains "unknown function-call plan records stable diagnostic code"
+    {|"MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL"|} direct_plan;
+  assert_contains "unknown function-call plan records public metadata redaction"
+    {|"redactionStatus": "public-metadata-only"|} direct_plan;
   assert_contains "unknown function-call plan is not expression-ready"
     {|"allExpressionsSupported": false|} direct_plan;
   let direct_encoder_input =
@@ -10781,7 +10787,11 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
   assert_contains "unknown function-call encoder input preserves payload name"
     {|"functionName": "opaque_hash"|} direct_encoder_input;
   assert_contains "unknown function-call encoder input keeps unsupported reason"
-    {|"unsupported-function-call"|} direct_encoder_input
+    {|"unsupported-function-call"|} direct_encoder_input;
+  assert_contains "unknown function-call encoder input keeps failure phase"
+    {|"failurePhase": "emitter-unsupported"|} direct_encoder_input;
+  assert_contains "unknown function-call encoder input keeps diagnostic code"
+    {|"MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL"|} direct_encoder_input
 
 let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
   let module M = Cabol_midnight.Midnight_ir in
