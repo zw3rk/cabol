@@ -174,7 +174,8 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
       exit 1
   | Ok output_dir ->
       let result =
-        Cabol_midnight.Backend.compile_to_directory ~output_dir program
+        Cabol_midnight.Backend.compile_to_directory
+          ~backend_mode:opts.midnight_backend ~output_dir program
       in
       List.iter print_midnight_diagnostic result.diagnostics;
       Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
@@ -461,6 +462,10 @@ let watch_command (opts : Cli_args.watch_options) =
   if opts.source_map then Buffer.add_string batch_args " --source-map";
   if opts.validate then Buffer.add_string batch_args " --validate";
   if opts.verbose then Buffer.add_string batch_args " --verbose";
+  Buffer.add_string batch_args " --midnight-backend ";
+  Buffer.add_string batch_args
+    (Filename.quote
+       (Cabol_midnight.Backend.backend_mode_name opts.midnight_backend));
   List.iter (fun dir ->
     Buffer.add_string batch_args " --copy-dir ";
     Buffer.add_string batch_args (Filename.quote dir)

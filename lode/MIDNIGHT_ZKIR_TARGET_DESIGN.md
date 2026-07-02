@@ -1295,6 +1295,27 @@ First implementation slice (2026-07-02):
   decide from the manifest alone which backend path produced the
   artifacts.
 
+Second implementation slice (2026-07-02):
+
+- `cabol compile`, `cabol batch`, and `cabol watch` now carry an
+  explicit `--midnight-backend MODE` selection. Valid modes are
+  `compact-managed-zkir`, `experimental-direct-handoff`, and
+  `official-direct-zkir`. The default remains
+  `compact-managed-zkir`.
+- `experimental-direct-handoff` is available from the CLI for
+  analysis-only direct handoff output. It still writes manifests that
+  say `officialZkir: false`, `rawZkirEmitted: false`, and selected
+  backend mode `experimental-direct-handoff`.
+- `official-direct-zkir` is selectable only as a fail-closed future
+  mode. It produces `MIDNIGHT-BACKEND-MODE-UNAVAILABLE` and records the
+  unavailable backend policy in the manifest/proof index without
+  emitting official direct artifacts.
+- `cabol.compileToMidnight` now returns `backendMode` and
+  `backendModePolicy` in both success and error-shaped responses. The
+  in-memory preview mode is `experimental-direct-handoff`, because the
+  LSP exposes CABOL-owned direct handoff artifacts without invoking
+  Compact or writing official proof artifacts.
+
 Required work:
 
 - keep `compact-managed-zkir` for the current production-like path:
@@ -1305,13 +1326,13 @@ Required work:
 - introduce an explicit `official-direct-zkir` mode only when phases 1
   through 4 can produce real official direct artifacts for the first
   supported scope;
-- add a CLI selection policy, for example a dedicated backend flag or
-  profile setting. The source `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.`
-  remains authoritative for the platform target; the backend mode
-  selects Compact-managed versus official direct artifact generation;
+- keep CLI selection policy stable through `--midnight-backend MODE`.
+  The source `COMPILER-TARGET. MIDNIGHT-ZKIR-V1.` remains authoritative
+  for the platform target; the backend mode selects Compact-managed
+  versus experimental or future official direct artifact generation;
 - reject impossible mode/source combinations before lowering;
-- make LSP preview expose the selected mode without claiming official
-  direct output during preview-only operation;
+- keep LSP preview exposing the selected preview mode without claiming
+  official direct output during preview-only operation;
 - ensure `rawZkirEmitted`, `officialZkir`, `directEmitterAvailable`,
   `backendMode`, and `directHandoffStage` cannot contradict each other.
 
@@ -1320,8 +1341,8 @@ Deliverables:
 - manifest mode enum with at least:
   `compact-managed-zkir`, `experimental-direct-handoff`, and
   `official-direct-zkir`;
-- CLI/LSP tests for mode selection, default behavior, invalid mode
-  diagnostics, and output directory behavior;
+- CLI/LSP tests or smoke checks for mode selection, default behavior,
+  invalid mode diagnostics, and output directory behavior;
 - manifest tests proving that experimental artifacts never claim
   official status;
 - migration note in `STATE.md` when the first official direct mode lands.
@@ -1339,6 +1360,22 @@ Exit criteria:
 Goal: replace the current raw-text/raw-artifact candidate with an
 emitter that targets the official ZKIR format for a deliberately small
 scope.
+
+Step-by-step execution order:
+
+1. Introduce a typed direct-emitter AST that is separate from Compact
+   source text and separate from the existing JSON handoff rows.
+2. Write a deterministic translator from validated direct plan/draft
+   rows into that AST for the pure public subset only.
+3. Add an emitter validator that refuses unknown values, missing wires,
+   duplicate outputs, unsupported opcodes, private-to-public leaks, and
+   unsupported proof-surface rows before any `.zkir` text is written.
+4. Emit source-map rows from the preserved source instruction,
+   expression, value-flow, and wire IDs.
+5. Gate the CLI `official-direct-zkir` path on this validator; until the
+   pure subset passes, it must continue to fail closed.
+6. Add negative tests before positive expansion so unsupported handoff
+   rows cannot accidentally become partial official ZKIR.
 
 Required work:
 
@@ -1389,6 +1426,21 @@ Exit criteria:
 
 Goal: make the first official direct milestone small, closed, and
 checkable.
+
+Step-by-step execution order:
+
+1. Select and freeze the first pure fixture set listed below.
+2. Define the normalized comparison contract against Compact-managed
+   references: byte-identical where possible, semantic-equivalent where
+   official encoding order or metadata differs.
+3. Enable official direct `.zkir` text emission for only the pure public
+   subset.
+4. Keep `.bzkir` and key generation delegated or disabled until phase
+   5; manifests must say exactly which proof artifacts are present.
+5. Prove all non-pure fixtures still fail before official emission.
+6. Record the first successful official-direct manifest shape in
+   `STATE.md` and bump ABI/schema versions if any boundary contract
+   changed.
 
 Supported scope:
 
@@ -1445,6 +1497,19 @@ Exit criteria:
 Goal: own or explicitly delegate `.bzkir`, prover-key, and verifier-key
 generation with reproducible manifest semantics.
 
+Step-by-step execution order:
+
+1. Decide whether CABOL writes binary/key artifacts directly or invokes
+   an official Midnight tool/library.
+2. Implement version probing and deterministic output checks for the
+   chosen path.
+3. Add proof artifact index rows for text ZKIR, binary ZKIR, prover key,
+   verifier key, source map, digest, size, and generation status.
+4. Fail the compile when any required official artifact is missing,
+   empty, stale, or produced by an incompatible tool version.
+5. Add CLI tests with fake tool outputs before enabling real tool
+   integration.
+
 Required work:
 
 - decide whether CABOL directly writes `.bzkir` and keys or invokes an
@@ -1484,6 +1549,18 @@ Exit criteria:
 Goal: promote ledger reads where ledger state is modeled as explicit
 public proof-boundary input.
 
+Step-by-step execution order:
+
+1. Reuse the ABI ledger snapshot rows from phase 1 as the only accepted
+   public input contract.
+2. Lower every `LEDGER-STORAGE` read in the supported subset to an
+   explicit public boundary wire.
+3. Validate missing, extra, duplicate, wrong-width, and wrong-domain
+   ledger snapshot inputs before procedure execution.
+4. Add simple scalar/bytes fixtures first, then map lookup fixtures.
+5. Compare direct-mode public behavior against Compact-managed
+   references.
+
 Required work:
 
 - finalize ledger snapshot ABI from phase 1;
@@ -1519,6 +1596,19 @@ Exit criteria:
 ### Phase 7: Disclosed Ledger Writes and Map Inserts
 
 Goal: promote explicit public-state outputs.
+
+Step-by-step execution order:
+
+1. Reuse the ABI ledger output rows from phase 1 as the only accepted
+   public output contract.
+2. Emit disclosed scalar and fixed-byte writes first.
+3. Add deterministic expansion for group `MOVE CORRESPONDING ... WITH
+   DISCLOSURE`.
+4. Add map insert/update output rows with explicit key/value domains.
+5. Define and test duplicate-write ordering before enabling multiple
+   writes to the same field or map key.
+6. Reject every non-disclosed ledger write and non-ledger disclosure
+   target before official emission.
 
 Required work:
 
@@ -1563,6 +1653,22 @@ Exit criteria:
 Goal: promote private witness data without leaking it into public
 artifacts or diagnostics.
 
+Step-by-step execution order:
+
+1. Reuse the witness callback ABI rows from phase 1 as the only accepted
+   private input contract.
+2. Validate witness callback return shape during proof setup, not during
+   contract execution.
+3. Emit private witness wires for `CALL "GET-LOCAL-WITNESS" RETURNING
+   target` and future declared callbacks.
+4. Allow witness-derived deterministic computations only where privacy
+   analysis proves the flow remains local or is explicitly disclosed.
+5. Add bulletin-board `post_message` only after witness hash disclosure
+   passes; add `clear_message` after witness authorization rejection
+   semantics are stable.
+6. Audit replay, manifests, source maps, and diagnostics for private
+   payload leakage before marking the phase complete.
+
 Required work:
 
 - finalize witness callback ABI from phase 1;
@@ -1605,6 +1711,19 @@ Exit criteria:
 Goal: complete the control-flow and failure semantics in official direct
 mode.
 
+Step-by-step execution order:
+
+1. Define the machine classification for each failure surface:
+   `input-adapter`, `proof-setup`, `contract-reject`,
+   `verifier-reject`, `emitter-unsupported`, and external tool errors.
+2. Encode public `REJECT-TRANSACTION` paths as official assertion or
+   circuit-failure nodes.
+3. Keep `DISPLAY` as local diagnostic metadata only.
+4. Preserve rejection codes, `BECAUSE` text, and source spans while
+   rejecting private-tainted messages.
+5. Add property expectations that distinguish each failure surface
+   without string-matching human text.
+
 Required work:
 
 - encode `REJECT-TRANSACTION CODE ...` as the official ZK assertion or
@@ -1641,6 +1760,19 @@ Exit criteria:
 Goal: make source coverage broad enough that full support is not limited
 to toy circuits.
 
+Step-by-step execution order:
+
+1. Classify each remaining lowerer gap as implement-now, explicitly
+   reject for v1, or defer behind a named diagnostic.
+2. Finish deterministic map materialization decisions before enabling
+   map iteration under Midnight.
+3. Finish bounded dynamic loop semantics only after active-guard,
+   source-span, and direct-emitter state merging are specified.
+4. Keep string/table/search dynamic forms disabled until their bounds and
+   materialization rules are explicit.
+5. Replace generic unsupported messages with stable diagnostic codes
+   before official direct mode reaches broad source coverage.
+
 Required work:
 
 - decide and implement or explicitly reject local/default map values for
@@ -1675,6 +1807,24 @@ Exit criteria:
 ### Phase 11: Property-Based Testing Framework
 
 Goal: make the property-test design executable.
+
+Step-by-step execution order:
+
+1. Preserve the current corpus property executable as the always-on
+   smoke layer.
+2. Implement typed generator models for source, scenarios, ABI
+   boundaries, expected outputs, and expected failure phases.
+3. Render positive and invalid-profile source from the typed model, then
+   immediately parse and compare the AST/lowered intent back to the
+   model.
+4. Add shrinkers that minimize model nodes while preserving target,
+   domain, source spelling class, disclosure direction, and expected
+   diagnostic phase.
+5. Persist replay files before adding long-running execution or
+   toolchain comparisons.
+6. Add pure semantic oracles, then Cardano/UPLC execution properties,
+   then Midnight privacy/artifact/comparison properties.
+7. Wire command surfaces and CI profiles only after replay is stable.
 
 Required work:
 
@@ -1724,10 +1874,34 @@ Exit criteria:
 
 Goal: make full support usable without hand-inspecting internal JSON.
 
+Current shipped slice:
+
+- `--midnight-backend MODE` is wired through `compile`, `batch`, and
+  `watch`.
+- LSP Midnight preview exposes `backendMode` and `backendModePolicy`
+  while staying preview-only and non-official.
+
+Step-by-step execution order:
+
+1. Keep target-gating strict: Cardano-only commands must reject
+   `MIDNIGHT-ZKIR-V1`, and Midnight multi-artifact output must reject
+   `--stdout`.
+2. Add user-facing artifact summaries for the current Compact-managed
+   and experimental direct handoff paths.
+3. Once official text ZKIR exists, extend the summary to name official
+   `.zkir`, source map, manifest, and comparison status.
+4. Once phase 5 exists, add `.bzkir`, prover-key, and verifier-key
+   status, digest, and stale-artifact detection.
+5. Keep LSP preview schema stable; add fields rather than changing
+   meanings when official direct artifacts become available.
+6. Add command-level tests for invalid backend mode names, unavailable
+   `official-direct-zkir`, output directory behavior, and target-gated
+   command rejection.
+
 Required work:
 
-- add official direct backend mode to `cabol compile` when phases above
-  allow it;
+- keep `official-direct-zkir` fail-closed until phases above allow real
+  official direct artifacts;
 - keep `cabol.compileToMidnight` preview stable and honest about
   experimental versus official output;
 - add diagnostics that point users to `FUNCTION PERSISTENT-HASH`,

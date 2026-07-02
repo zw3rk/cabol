@@ -15,6 +15,7 @@ type compile_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
+  midnight_backend : Cabol_midnight.Backend.backend_mode;
   blaster_dir : string option;
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
@@ -29,6 +30,7 @@ type batch_options = {
   validate : bool;
   verbose : bool;
   parallel : bool;         (* Run compilations in parallel *)
+  midnight_backend : Cabol_midnight.Backend.backend_mode;
 }
 
 type watch_options = {
@@ -39,6 +41,7 @@ type watch_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
+  midnight_backend : Cabol_midnight.Backend.backend_mode;
 }
 
 type run_options = {
@@ -107,6 +110,21 @@ let parse_args () =
   let blaster_dir = ref None in
   let blaster_prep_fuel = ref 10000 in
   let blaster_solver_timeout = ref 10 in
+  let midnight_backend = ref Cabol_midnight.Backend.default_backend_mode in
+
+  let midnight_backend_of_string value =
+    match String.trim value with
+    | "compact-managed-zkir" -> Cabol_midnight.Backend.Compact_managed_zkir
+    | "experimental-direct-handoff" ->
+        Cabol_midnight.Backend.Experimental_direct_handoff
+    | "official-direct-zkir" -> Cabol_midnight.Backend.Official_direct_zkir
+    | other ->
+        raise
+          (Arg.Bad
+             (Printf.sprintf
+                "unknown --midnight-backend %S; expected compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir"
+                other))
+  in
   
   let set_command cmd =
     match !command with
@@ -171,6 +189,9 @@ let parse_args () =
          raise (Arg.Bad "--blaster-solver-timeout must be a positive integer");
        blaster_solver_timeout := n),
      "N Timeout seconds passed to generated blaster tactics (default: 10)");
+    ("--midnight-backend", Arg.String (fun s ->
+       midnight_backend := midnight_backend_of_string s),
+     "MODE Midnight backend mode: compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir");
   ] in
   
   let usage_msg =
@@ -281,6 +302,7 @@ let parse_args () =
         copy_dirs = List.rev !copy_dirs;  (* Reverse to maintain order *)
         validate = !validate;
         verbose = !verbose;
+        midnight_backend = !midnight_backend;
         blaster_dir = !blaster_dir;
         blaster_prep_fuel = !blaster_prep_fuel;
         blaster_solver_timeout = !blaster_solver_timeout;
@@ -304,6 +326,7 @@ let parse_args () =
         validate = !validate;
         verbose = !verbose;
         parallel = !parallel;
+        midnight_backend = !midnight_backend;
       } in
       Batch opts
   | "watch" ->
@@ -323,6 +346,7 @@ let parse_args () =
         copy_dirs = List.rev !copy_dirs;
         validate = !validate;
         verbose = !verbose;
+        midnight_backend = !midnight_backend;
       } in
       Watch opts
   | "run" ->

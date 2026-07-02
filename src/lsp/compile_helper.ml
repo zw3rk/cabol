@@ -24,6 +24,8 @@ type ok = {
 }
 
 type midnight_ok = {
+  backend_mode : string;
+  backend_mode_policy : string;
   compact : string;
   midnight_ir : string;
   proof_plan : string;
@@ -157,6 +159,11 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
     then Error (Target_error midnight_required_error)
     else
       try
+        let backend_mode = Cabol_midnight.Backend.Experimental_direct_handoff in
+        let backend_mode_policy =
+          Cabol_midnight.Midnight_ir.pp_json
+            (Cabol_midnight.Backend.backend_mode_policy_json backend_mode)
+        in
         let frontend_diagnostics =
           Cabol_midnight.Backend.frontend_validation_diagnostics program
         in
@@ -238,6 +245,8 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
         in
         Ok
           {
+            backend_mode = Cabol_midnight.Backend.backend_mode_name backend_mode;
+            backend_mode_policy;
             compact;
             midnight_ir;
             proof_plan;

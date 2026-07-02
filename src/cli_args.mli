@@ -15,6 +15,7 @@ type compile_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
+  midnight_backend : Cabol_midnight.Backend.backend_mode;
   blaster_dir : string option;
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
@@ -29,6 +30,7 @@ type batch_options = {
   validate : bool;
   verbose : bool;
   parallel : bool;         (* Run compilations in parallel *)
+  midnight_backend : Cabol_midnight.Backend.backend_mode;
 }
 
 type watch_options = {
@@ -39,6 +41,7 @@ type watch_options = {
   copy_dirs : string list;
   validate : bool;
   verbose : bool;
+  midnight_backend : Cabol_midnight.Backend.backend_mode;
 }
 
 type run_options = {

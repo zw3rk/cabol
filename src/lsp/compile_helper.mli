@@ -7,6 +7,8 @@ type ok = {
 }
 
 type midnight_ok = {
+  backend_mode : string;
+  backend_mode_policy : string;
   compact : string;
   midnight_ir : string;
   proof_plan : string;
@@ -46,12 +48,12 @@ val compile_to_uplc :
   filename:string -> string -> (ok, error) result
 
 (** Compile a MIDNIGHT-ZKIR-V1 source document to the in-memory
-    frontend artifacts useful to editors: rendered Compact, Midnight IR
-    JSON, the CABOL-owned proof-plan JSON, the CABOL-owned direct-ZKIR
-    plan JSON, the CABOL-owned proof-boundary JSON, the CABOL-owned
-    direct-ZKIR draft instruction JSON, the CABOL-owned direct-ZKIR
-    wire-program JSON, the CABOL-owned direct-ZKIR raw-preview JSON, the
-    in-memory raw-preview map/program
+    frontend artifacts useful to editors: the explicit preview backend
+    mode and backend policy JSON, rendered Compact, Midnight IR JSON,
+    the CABOL-owned proof-plan JSON, the CABOL-owned direct-ZKIR plan
+    JSON, the CABOL-owned proof-boundary JSON, the CABOL-owned direct-ZKIR
+    draft instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON,
+    the CABOL-owned direct-ZKIR raw-preview JSON, the in-memory raw-preview map/program
     sidecars, the CABOL-owned experimental raw-encoder JSON and sidecars,
     the CABOL-owned experimental raw text candidate JSON and text/map
     sidecars, the CABOL-owned experimental direct raw-artifact JSON and

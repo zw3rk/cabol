@@ -1068,6 +1068,8 @@ class cabol_lsp_server =
             match Compile_helper.compile_to_midnight ~filename content with
             | Ok
                 {
+                  backend_mode;
+                  backend_mode_policy;
                   compact;
                   midnight_ir;
                   proof_plan;
@@ -1092,6 +1094,8 @@ class cabol_lsp_server =
                   diagnostics_json;
                 } ->
               `Assoc [
+                "backendMode", `String backend_mode;
+                "backendModePolicy", `String backend_mode_policy;
                 "compact", `String compact;
                 "midnightIr", `String midnight_ir;
                 "proofPlan", `String proof_plan;
@@ -1179,6 +1183,8 @@ class cabol_lsp_server =
               ]
             | Error err ->
               `Assoc [
+                "backendMode", `String "";
+                "backendModePolicy", `String "";
                 "compact", `String "";
                 "midnightIr", `String "";
                 "proofPlan", `String "";

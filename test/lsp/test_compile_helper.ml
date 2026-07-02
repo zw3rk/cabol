@@ -93,6 +93,8 @@ let midnight_preview_compiles _ =
   with
   | Ok
       {
+        backend_mode;
+        backend_mode_policy;
         compact;
         midnight_ir;
         proof_plan;
@@ -117,6 +119,18 @@ let midnight_preview_compiles _ =
         diagnostics_json;
       } ->
     assert_equal [] diagnostics;
+    assert_equal "experimental-direct-handoff" backend_mode;
+    assert_bool "backend mode policy non-empty"
+      (String.length backend_mode_policy > 0);
+    assert_bool "backend mode policy records preview mode"
+      (contains backend_mode_policy
+         {|"requestedMode": "experimental-direct-handoff"|});
+    assert_bool "backend mode policy records selected status"
+      (contains backend_mode_policy {|"status": "selected"|});
+    assert_bool "backend mode policy records supported modes"
+      (contains backend_mode_policy {|"supportedModes": [|});
+    assert_bool "backend mode policy records official unavailable"
+      (contains backend_mode_policy {|"officialDirectAvailable": false|});
     assert_bool "compact non-empty" (String.length compact > 0);
     assert_bool "midnight IR non-empty" (String.length midnight_ir > 0);
     assert_bool "proof plan non-empty" (String.length proof_plan > 0);

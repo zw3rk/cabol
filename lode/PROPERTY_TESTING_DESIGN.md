@@ -385,6 +385,9 @@ Required work:
 - model target directives as first-class generator choices:
   `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`, with invalid-profile target
   names represented as negative cases rather than aliases;
+- model Midnight backend mode as a first-class scenario choice:
+  `compact-managed-zkir`, `experimental-direct-handoff`, and the
+  fail-closed future `official-direct-zkir`;
 - model positive and invalid-profile generation separately so old
   bulletin-board sketches can be tested only as diagnostics;
 - assign stable IDs to generated declarations, statements, expressions,
@@ -519,6 +522,21 @@ Exit criteria:
 Goal: make failures reproducible from disk without relying on a random
 seed alone.
 
+Step-by-step execution order:
+
+1. Persist the generated source, typed model IDs, target, backend mode,
+   seed, and shrink path.
+2. Persist scenario data and expected outcome with private witness values
+   redacted or digested.
+3. Persist ABI metadata, normalized PIC/USAGE/domain triples, source
+   spans, and expected diagnostic phase/code.
+4. Persist artifact digests and tool versions only after the corresponding
+   backend artifact layer exists.
+5. Add a replay runner that executes the file without invoking the
+   random generator.
+6. Make replay the required attachment for any generated-property CI
+   failure.
+
 Required work:
 
 - define a replay file schema with version, property name, seed,
@@ -603,6 +621,23 @@ Exit criteria:
 Goal: test generated `MIDNIGHT-ZKIR-V1` programs at the privacy,
 adapter, artifact, and backend-parity boundaries.
 
+Step-by-step execution order:
+
+1. Start with privacy-flow acceptance/rejection properties that do not
+   require external Midnight tools.
+2. Add input-adapter and proof-setup boundary properties for entry
+   arguments, ledger snapshots, maps, and witness returns.
+3. Add determinism properties for direct plan, boundary, draft, wire,
+   encoder, raw-preview, raw-encoder, raw-text, raw-artifact, and
+   comparison files while those files remain experimental.
+4. Add backend-mode policy properties proving Compact-managed and
+   experimental handoff manifests are distinguishable and official mode
+   fails closed until available.
+5. Add Compact-managed reference comparisons only when the Compact
+   toolchain is present or explicitly required.
+6. Add official-direct comparison properties only after the target design
+   phases enable real official artifacts.
+
 Required work:
 
 - test privacy-flow acceptance and rejection for ledger reads,
@@ -615,6 +650,8 @@ Required work:
   artifact determinism while those artifacts remain experimental;
 - test that experimental direct artifacts keep `officialZkir: false`
   and `rawZkirEmitted: false`;
+- test that `official-direct-zkir` remains a fail-closed backend mode
+  until the official emitter/key lifecycle phases complete;
 - test Compact-managed artifact references when the Compact toolchain is
   present;
 - add official-direct-ZKIR comparison properties as the phases in

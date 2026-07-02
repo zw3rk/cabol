@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-06-27
+> Last updated: 2026-07-02
 
 ## Status
 
@@ -57,10 +57,13 @@ phase-qualified local assertions such as:
 `EXPECT INPUT-ERROR CODE "MIDNIGHT-SIZE-001" PHASE "input-adapter"`.
 `PLUTUS-UPLC-V3` is not a
 target alias: UPLC already names the Plutus core artifact, while
-`CARDANO-UPLC-V3` names the host ledger semantics. Mentions of the old
-hash-call, reversed
-disclosure, byte/scalar conflation, or truncating behavior in those
-documents are negative-test fixtures, not compatibility aliases.
+`CARDANO-UPLC-V3` names the host ledger semantics. The current Midnight
+backend selection is explicit: `--midnight-backend` accepts
+`compact-managed-zkir`, `experimental-direct-handoff`, and the
+fail-closed future `official-direct-zkir`. Mentions of the old
+hash-call, reversed disclosure, byte/scalar conflation, or truncating
+behavior in those documents are negative-test fixtures, not
+compatibility aliases.
 
 ## Near-term product direction
 

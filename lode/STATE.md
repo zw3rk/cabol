@@ -1461,10 +1461,14 @@ backend policy lists `compact-managed-zkir` and
 `official-direct-zkir` as an unavailable future mode; selecting
 `official-direct-zkir` fails closed with
 `MIDNIGHT-BACKEND-MODE-UNAVAILABLE` and does not claim official or raw
-ZKIR emission. The manifest also records a versioned
-`contractInterface` object with exported circuits, public inputs,
-ledger reads/writes, witness callbacks/returns, return conventions,
-contract-reject rows, and source-map span rows,
+ZKIR emission. The CLI exposes this policy through
+`--midnight-backend MODE` on `compile`, `batch`, and `watch`; valid
+modes are `compact-managed-zkir`, `experimental-direct-handoff`, and
+`official-direct-zkir`, with the last mode intentionally unavailable
+until official direct emission exists. The manifest also records a
+versioned `contractInterface` object with exported circuits, public
+inputs, ledger reads/writes, witness callbacks/returns, return
+conventions, contract-reject rows, and source-map span rows,
 whether proof artifacts are required, the exact proof-requiring Compact
 circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
 for public arguments, witness callbacks, ledger reads/writes, return
@@ -1688,16 +1692,18 @@ as `proof-setup` failures. Existing plain diagnostic entry points remain
 available as a projection of the same checks.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
-`cabol.compileToMidnight` returns rendered Compact, Midnight IR JSON,
-proof-plan JSON, the direct-ZKIR plan JSON, proof-boundary JSON, draft
-instruction JSON, wire-program JSON, encoder-input JSON, raw-preview
-JSON, in-memory raw-preview map/program sidecars, raw-encoder JSON and
-sidecars, raw-text-candidate JSON and text/map sidecars, direct
-raw-artifact JSON and artifact/map sidecars, the direct-ZKIR comparison
-JSON, and Midnight diagnostics without invoking Compact or writing
-ZKIR/key artifacts. The proof-plan preview contains the same
-`localProofInputs` / `localProofOutputs` templates as the filesystem
-manifest. The success and error response objects both include the same
+`cabol.compileToMidnight` returns `backendMode:
+experimental-direct-handoff`, the versioned `backendModePolicy` JSON,
+rendered Compact, Midnight IR JSON, proof-plan JSON, the direct-ZKIR
+plan JSON, proof-boundary JSON, draft instruction JSON, wire-program
+JSON, encoder-input JSON, raw-preview JSON, in-memory raw-preview
+map/program sidecars, raw-encoder JSON and sidecars, raw-text-candidate
+JSON and text/map sidecars, direct raw-artifact JSON and artifact/map
+sidecars, the direct-ZKIR comparison JSON, and Midnight diagnostics
+without invoking Compact or writing ZKIR/key artifacts. The proof-plan
+preview contains the same `localProofInputs` / `localProofOutputs`
+templates as the filesystem manifest. The success and error response
+objects both include the same
 direct-ZKIR keys, including `proofPlan` and `directZkirBoundary`, so
 editor clients can keep a stable preview schema while surfacing parse or
 target errors. The direct-ZKIR comparison preview now treats generated

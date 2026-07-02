@@ -138,7 +138,10 @@ let compile_midnight_file (opts : compile_options) output_file program =
   if opts.source_map then
     Printf.eprintf
       "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map is Cardano UPLC-only; Midnight artifacts carry source spans in contract.midnight-ir.json.\n";
-  let result = Cabol_midnight.Backend.compile_to_directory ~output_dir program in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:opts.midnight_backend ~output_dir program
+  in
   List.iter print_midnight_diagnostic result.diagnostics;
   if opts.verbose then Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
   if Cabol_midnight.Backend.has_errors result then
@@ -224,6 +227,7 @@ let run_batch opts =
     copy_dirs = opts.copy_dirs;
     validate = opts.validate;
     verbose = opts.verbose;
+    midnight_backend = opts.midnight_backend;
     blaster_dir = None;
     blaster_prep_fuel = 10000;
     blaster_solver_timeout = 10;
