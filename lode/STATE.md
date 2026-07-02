@@ -1747,8 +1747,25 @@ instruction mappings. The fake serializer lifecycle and
 `candidateInputReadiness`, with stable failures such as
 `candidate-input-irsource-digest-mismatch:<circuit>` and
 `candidate-input-irsource-map-invalid:<circuit>`. This is still local
-preflight only: CABOL has not invoked `zkir mock-compile` and does not
-write trusted `direct-zkir/official/*` outputs. With no explicit pin,
+preflight for the candidate artifact itself, so
+`officialIrSourceJsonExternalValidationImplemented` on
+`contract.direct-zkir-official-text.json` remains false. The
+`officialDirectSerializerToolContract` layer now has a separate external
+validator lifecycle: when an official backend compile has a verified
+serializer-command pin, clean candidate preflight, no stale official
+artifacts, and a configured available serializer command, CABOL probes
+the command version and invokes
+`<serializer> mock-compile <candidate-irsource-json>` for each planned
+candidate. The manifest and proof index record the nested
+`externalIrSourceValidation` report, `externalIrSourceValidationStatus`,
+`externalIrSourceValidationCommandStatus`, captured stdout/stderr/exit
+codes, per-circuit validation runs, and stable failure codes such as
+`official-irsource-validator-version-probe-failed` and
+`official-irsource-validator-command-failed`. A successful external
+validation is not promotion: CABOL reports
+`candidate-validated-not-promoted`, keeps `promoted: false`, does not
+write trusted `direct-zkir/official/*` outputs, and still keeps
+`officialZkir: false` and `rawZkirEmitted: false`. With no explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
 `pinDecisionStatus:

@@ -2191,7 +2191,17 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
     Filename.concat configured_dir "fake-midnight-zkir-serializer"
   in
   write_executable fake_serializer
-    "#!/bin/sh\nprintf 'fake serializer should not run\\n'\n";
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-zkir-serializer 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"mock-compile\" ] && [ -s \"$2\" ]; then\n\
+     \  printf 'validated %s\\n' \"$2\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'unexpected serializer arguments: %s %s\\n' \"$1\" \"$2\" >&2\n\
+     exit 23\n";
   let configured_serializer_config =
     Cabol_midnight.Backend.make_official_serializer_tool_config
       ~command:fake_serializer ~version_arg:"--fake-version" ()
@@ -2219,18 +2229,55 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
     {|"toolAvailable": true|} manifest;
   assert_contains "configured serializer tool records discovery"
     {|"toolDiscoveryStatus": "configured-tool-available"|} manifest;
-  assert_contains "configured serializer tool remains unimplemented"
-    {|"status": "configured-not-invoked-serializer-unimplemented"|}
+  assert_contains "configured serializer validates candidate but does not promote"
+    {|"status": "candidate-validated-not-promoted"|}
     manifest;
-  assert_contains "configured serializer tool version probe is deferred"
-    {|"toolVersionProbeStatus": "not-run-serializer-unimplemented"|}
+  assert_contains "configured serializer tool version probe runs"
+    {|"toolVersionProbeStatus": "version-probe-succeeded"|}
     manifest;
-  assert_contains "configured serializer tool invocation is deferred"
-    {|"invocationStatus": "not-invoked-serializer-unimplemented"|}
+  assert_contains "configured serializer tool invocation is promotion-blocked"
+    {|"invocationStatus": "not-invoked-candidate-validated-no-promotion"|}
     manifest;
-  assert_contains "configured serializer tool records tool invocation"
-    {|"toolInvocationStatus": "not-invoked-serializer-unimplemented"|}
+  assert_contains "configured serializer tool records validator invocation"
+    {|"toolInvocationStatus": "validator-invoked-artifact-generation-disabled"|}
     manifest;
+  assert_contains "configured serializer records artifact generation off"
+    {|"artifactGenerationInvoked": false|} manifest;
+  assert_contains "configured serializer records validator invocation"
+    {|"validatorInvoked": true|} manifest;
+  assert_contains "configured serializer records external validation report"
+    {|"externalIrSourceValidation": {|} manifest;
+  assert_contains "configured serializer records external validation implemented"
+    {|"externalIrSourceValidationImplemented": true|} manifest;
+  assert_contains "configured serializer records external validation status"
+    {|"externalIrSourceValidationStatus": "external-validation-succeeded"|}
+    manifest;
+  assert_contains "configured serializer records external validator invoked"
+    {|"externalIrSourceValidatorInvoked": true|} manifest;
+  assert_contains "configured serializer records external validation success"
+    {|"externalIrSourceValidationSucceeded": true|} manifest;
+  assert_contains "configured serializer records validation command success"
+    {|"externalIrSourceValidationCommandStatus": "validation-command-succeeded"|}
+    manifest;
+  assert_contains "configured serializer records external validator format"
+    {|"format": "cabol-official-irsource-external-validation"|}
+    manifest;
+  assert_contains "configured serializer records version probe"
+    {|"versionProbeStatus": "version-probe-succeeded"|} manifest;
+  assert_contains "configured serializer records version stdout"
+    {|"stdout": "fake-midnight-zkir-serializer 1.0"|} manifest;
+  assert_contains "configured serializer records validation run"
+    {|"validationRuns": [|} manifest;
+  assert_contains "configured serializer records mock compile command"
+    "mock-compile" manifest;
+  assert_contains "configured serializer records candidate full path"
+    {|"candidateFullPath":|} manifest;
+  assert_contains "configured serializer records validated circuit count"
+    {|"validatedCircuitCount": 1|} manifest;
+  assert_contains "configured serializer records ready for promotion"
+    {|"readyForPromotion": true|} manifest;
+  assert_contains "configured serializer records promotion disabled"
+    {|"promoted": false|} manifest;
   assert_contains "configured serializer tool validates candidate inputs"
     {|"candidateInputValidationStatus": "candidate-inputs-ready"|}
     manifest;
@@ -2289,8 +2336,124 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   assert_contains "proof index records configured serializer tool"
     {|"toolDelegationConfigured": true|} proof_index;
   assert_contains "proof index records configured serializer status"
-    {|"status": "configured-not-invoked-serializer-unimplemented"|}
+    {|"status": "candidate-validated-not-promoted"|}
     proof_index;
+  assert_contains "proof index records external validation success"
+    {|"externalIrSourceValidationStatus": "external-validation-succeeded"|}
+    proof_index;
+  let validation_failure_dir =
+    make_temp_dir "cabol_midnight_official_serializer_validator_failure"
+  in
+  let failing_validator =
+    Filename.concat validation_failure_dir
+      "fake-midnight-zkir-serializer"
+  in
+  write_executable failing_validator
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-zkir-serializer 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"mock-compile\" ]; then\n\
+     \  printf 'bad irsource candidate %s\\n' \"$2\" >&2\n\
+     \  exit 19\n\
+     fi\n\
+     exit 23\n";
+  let failing_validator_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:failing_validator ~version_arg:"--fake-version" ()
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:pin
+      ~official_serializer_tool_config:failing_validator_config
+      ~output_dir:validation_failure_dir program
+  in
+  assert_bool
+    "official direct backend remains fail closed when validator fails"
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file
+      (Filename.concat validation_failure_dir
+         "contract.midnight-artifacts.json")
+  in
+  assert_contains "failed validator records status"
+    {|"status": "external-validation-failed"|} manifest;
+  assert_contains "failed validator records version success"
+    {|"toolVersionProbeStatus": "version-probe-succeeded"|} manifest;
+  assert_contains "failed validator records command failure"
+    {|"externalIrSourceValidationCommandStatus": "validation-command-failed"|}
+    manifest;
+  assert_contains "failed validator records external failure"
+    {|"externalIrSourceValidationStatus": "external-validation-failed"|}
+    manifest;
+  assert_contains "failed validator records invocation"
+    {|"validatorInvoked": true|} manifest;
+  assert_contains "failed validator records unsuccessful validation"
+    {|"externalIrSourceValidationSucceeded": false|} manifest;
+  assert_contains "failed validator records run failure"
+    {|"status": "failed"|} manifest;
+  assert_contains "failed validator records exit code" {|"exitCode": 19|}
+    manifest;
+  assert_contains "failed validator records stable blocker"
+    {|"official-irsource-validator-command-failed"|} manifest;
+  assert_contains "failed validator keeps official zkir false"
+    {|"officialZkir": false|} manifest;
+  assert_contains "failed validator keeps raw zkir false"
+    {|"rawZkirEmitted": false|} manifest;
+  let version_failure_dir =
+    make_temp_dir "cabol_midnight_official_serializer_version_failure"
+  in
+  let bad_version_validator =
+    Filename.concat version_failure_dir "fake-midnight-zkir-serializer"
+  in
+  write_executable bad_version_validator
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'version probe failed\\n' >&2\n\
+     \  exit 42\n\
+     fi\n\
+     printf 'validator should not run\\n' >&2\n\
+     exit 23\n";
+  let bad_version_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:bad_version_validator ~version_arg:"--fake-version" ()
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:pin
+      ~official_serializer_tool_config:bad_version_config
+      ~output_dir:version_failure_dir program
+  in
+  assert_bool
+    "official direct backend remains fail closed when version probe fails"
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file
+      (Filename.concat version_failure_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "version failure records status"
+    {|"status": "external-validation-failed"|} manifest;
+  assert_contains "version failure records probe failure"
+    {|"toolVersionProbeStatus": "version-probe-failed"|} manifest;
+  assert_contains "version failure records external probe failure"
+    {|"externalIrSourceValidationStatus": "version-probe-failed"|}
+    manifest;
+  assert_contains "version failure skips validation command"
+    {|"externalIrSourceValidationCommandStatus": "not-run-version-probe-failed"|}
+    manifest;
+  assert_contains "version failure does not invoke validator"
+    {|"validatorInvoked": false|} manifest;
+  assert_contains "version failure records exit code" {|"exitCode": 42|}
+    manifest;
+  assert_contains "version failure records stable blocker"
+    {|"official-irsource-validator-version-probe-failed"|} manifest;
+  assert_contains "version failure keeps official zkir false"
+    {|"officialZkir": false|} manifest;
+  assert_contains "version failure keeps raw zkir false"
+    {|"rawZkirEmitted": false|} manifest;
   let missing_dir =
     make_temp_dir "cabol_midnight_official_serializer_tool_missing"
   in
@@ -3690,8 +3853,17 @@ let test_midnight_official_serializer_pin_validation _ =
     verified_serializer_manifest;
   assert_contains "serializer tool contract remains uninvoked"
     {|"invoked": false|} verified_serializer_manifest;
+  assert_contains "serializer tool contract records unconfigured validator"
+    {|"status": "configured-tool-not-configured"|}
+    verified_serializer_manifest;
+  assert_contains "serializer tool contract records version probe blocker"
+    {|"toolVersionProbeStatus": "not-run-tool-not-configured"|}
+    verified_serializer_manifest;
   assert_contains "serializer tool contract records invocation blocker"
-    {|"invocationStatus": "not-invoked-serializer-unimplemented"|}
+    {|"invocationStatus": "not-invoked-tool-not-configured"|}
+    verified_serializer_manifest;
+  assert_contains "serializer tool contract records validation blocker"
+    {|"official-irsource-validator-tool-not-configured"|}
     verified_serializer_manifest;
   assert_contains "serializer tool contract records validation command"
     {|"validationCommand": "zkir mock-compile <candidate>"|}
@@ -3713,8 +3885,8 @@ let test_midnight_official_serializer_pin_validation _ =
   assert_contains "proof index records serializer tool contract"
     {|"officialDirectSerializerToolContract": {|}
     verified_serializer_proof_index;
-  assert_contains "proof index records serializer unimplemented invocation"
-    {|"invocationStatus": "not-invoked-serializer-unimplemented"|}
+  assert_contains "proof index records serializer unconfigured invocation"
+    {|"invocationStatus": "not-invoked-tool-not-configured"|}
     verified_serializer_proof_index
 
 let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =

@@ -2533,9 +2533,305 @@ let official_fake_serializer_lifecycle_disabled_json =
       ("failures", `List []);
     ]
 
+type captured_command_result = {
+  captured_command : string;
+  captured_exit_code : int;
+  captured_stdout : string;
+  captured_stderr : string;
+}
+
+let read_file_if_exists path =
+  if Sys.file_exists path then
+    let ic = open_in_bin path in
+    Fun.protect
+      ~finally:(fun () -> close_in_noerr ic)
+      (fun () -> really_input_string ic (in_channel_length ic))
+  else ""
+
+let remove_file_if_exists path =
+  if Sys.file_exists path then try Sys.remove path with Sys_error _ -> ()
+
+let run_captured_shell_command command =
+  let stdout_path = Filename.temp_file "cabol-zkir-validator-stdout" ".log" in
+  let stderr_path = Filename.temp_file "cabol-zkir-validator-stderr" ".log" in
+  let redirected_command =
+    Printf.sprintf "%s > %s 2> %s" command (Filename.quote stdout_path)
+      (Filename.quote stderr_path)
+  in
+  let exit_code = Sys.command redirected_command in
+  let stdout = read_file_if_exists stdout_path in
+  let stderr = read_file_if_exists stderr_path in
+  remove_file_if_exists stdout_path;
+  remove_file_if_exists stderr_path;
+  {
+    captured_command = command;
+    captured_exit_code = exit_code;
+    captured_stdout = stdout;
+    captured_stderr = stderr;
+  }
+
+let captured_command_status result =
+  if result.captured_exit_code = 0 then "succeeded" else "failed"
+
+let captured_command_json result =
+  `Assoc
+    [
+      ("command", `String result.captured_command);
+      ("status", `String (captured_command_status result));
+      ("exitCode", `Int result.captured_exit_code);
+      ("stdout", `String (String.trim result.captured_stdout));
+      ("stderr", `String (String.trim result.captured_stderr));
+    ]
+
+let official_serializer_validation_command ~tool_command ~candidate_path =
+  Printf.sprintf "%s mock-compile %s" (Filename.quote tool_command)
+    (Filename.quote candidate_path)
+
+let official_serializer_external_validation_json ~requested_official
+    ~output_dir ~official_serializer_tool_config ~candidate_input_report
+    official_text =
+  let serializer_contract =
+    field_or_null "officialSerializerContract" official_text
+  in
+  let validation_command_template =
+    match
+      field_or_null "serializerPinValidation" serializer_contract
+      |> field_or_null "pin" |> field_or_null "validationCommand"
+    with
+    | `String value -> Some value
+    | _ -> None
+  in
+  let tool_command = official_serializer_tool_config.serializer_command in
+  let version_arg =
+    official_serializer_tool_config.serializer_version_arg
+    |> Option.value ~default:official_serializer_tool_default_version_arg
+  in
+  let tool_available =
+    Option.map (fun command -> command_exists command) tool_command
+  in
+  let fake_lifecycle_configured =
+    Option.is_some official_serializer_tool_config.serializer_fake_lifecycle
+  in
+  let planned_circuits =
+    string_list_field "officialIrSourceJsonCandidateCircuits" official_text
+  in
+  let candidate_files =
+    string_list_field "officialIrSourceJsonCandidateFiles" official_text
+  in
+  let stale_artifacts =
+    official_direct_existing_artifacts ~output_dir
+    |> List.filter (fun path ->
+           let suffix_len suffix =
+             let suffix_len = String.length suffix in
+             String.length path >= suffix_len
+             && String.sub path (String.length path - suffix_len) suffix_len
+                = suffix
+           in
+           suffix_len ".zkir" || suffix_len ".zkir.map.json")
+  in
+  let not_run status failures message =
+    `Assoc
+      [
+        ("format", `String "cabol-official-irsource-external-validation");
+        ("version", `Int 1);
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("implemented", `Bool true);
+        ("requestedOfficial", `Bool requested_official);
+        ("status", `String status);
+        ("invoked", `Bool false);
+        ("officialZkir", `Bool false);
+        ("rawZkirEmitted", `Bool false);
+        ("toolCommand", option_string_json tool_command);
+        ("toolAvailable", option_bool_json tool_available);
+        ("versionProbeArgument", `String version_arg);
+        ("versionProbeStatus", `String ("not-run-" ^ status));
+        ("versionProbe", `Null);
+        ( "validationCommandTemplate",
+          option_string_json validation_command_template );
+        ("validationCommandStatus", `String ("not-run-" ^ status));
+        ("candidateInputValidationStatus",
+         `String candidate_input_report.candidate_input_status);
+        ("candidateInputsReady",
+         `Bool candidate_input_report.candidate_inputs_ready);
+        ("plannedCircuits", string_list_json planned_circuits);
+        ("candidateFiles", string_list_json candidate_files);
+        ("validationRuns", `List []);
+        ("validatedCircuitCount", `Int 0);
+        ("externalValidationSucceeded", `Bool false);
+        ("readyForPromotion", `Bool false);
+        ("promoted", `Bool false);
+        ("failures", string_list_json failures);
+        ("message", `String message);
+      ]
+  in
+  if not requested_official then
+    not_run "not-requested" []
+      "External IrSource validation was not requested for this backend mode."
+  else if fake_lifecycle_configured then
+    not_run "fake-lifecycle-configured"
+      [ "official-irsource-validation-skipped-fake-lifecycle-configured" ]
+      "Fake serializer lifecycle is configured; CABOL does not also run the real external validator."
+  else if stale_artifacts <> [] then
+    not_run "stale-official-artifacts-present"
+      ("stale-official-serializer-artifacts-present" :: stale_artifacts)
+      "Stale official serializer artifacts are present; external validation is skipped until they are removed."
+  else
+    match tool_command, tool_available with
+    | None, _ ->
+        not_run "tool-not-configured"
+          [ "official-irsource-validator-tool-not-configured" ]
+          "No official serializer validator command is configured."
+    | Some _, Some false ->
+        not_run "tool-missing" [ "official-irsource-validator-tool-missing" ]
+          "The configured official serializer validator command is missing."
+    | Some command, _ ->
+        if not candidate_input_report.candidate_inputs_ready then
+          not_run "candidate-inputs-invalid"
+            ("official-irsource-validator-candidate-inputs-invalid"
+            :: candidate_input_report.candidate_input_failures)
+            "External IrSource validation was skipped because local candidate preflight failed."
+        else if Option.is_none validation_command_template then
+          not_run "validation-command-missing"
+            [ "official-irsource-validation-command-missing" ]
+            "External IrSource validation was skipped because the pinned contract has no validation command."
+        else if candidate_files = [] then
+          not_run "candidate-files-missing"
+            [ "official-irsource-validation-candidate-files-missing" ]
+            "External IrSource validation was skipped because no candidate files were emitted."
+        else
+          let version_command =
+            Printf.sprintf "%s %s" (Filename.quote command)
+              (Filename.quote version_arg)
+          in
+          let version_probe = run_captured_shell_command version_command in
+          let version_ok =
+            version_probe.captured_exit_code = 0
+            && String.trim version_probe.captured_stdout <> ""
+          in
+          if not version_ok then
+            `Assoc
+              [
+                ( "format",
+                  `String "cabol-official-irsource-external-validation" );
+                ("version", `Int 1);
+                ("target", `String "MIDNIGHT-ZKIR-V1");
+                ("implemented", `Bool true);
+                ("requestedOfficial", `Bool true);
+                ("status", `String "version-probe-failed");
+                ("invoked", `Bool false);
+                ("officialZkir", `Bool false);
+                ("rawZkirEmitted", `Bool false);
+                ("toolCommand", option_string_json tool_command);
+                ("toolAvailable", option_bool_json tool_available);
+                ("versionProbeArgument", `String version_arg);
+                ("versionProbeStatus", `String "version-probe-failed");
+                ("versionProbe", captured_command_json version_probe);
+                ( "validationCommandTemplate",
+                  option_string_json validation_command_template );
+                ( "validationCommandStatus",
+                  `String "not-run-version-probe-failed" );
+                ("candidateInputValidationStatus",
+                 `String candidate_input_report.candidate_input_status);
+                ("candidateInputsReady",
+                 `Bool candidate_input_report.candidate_inputs_ready);
+                ("plannedCircuits", string_list_json planned_circuits);
+                ("candidateFiles", string_list_json candidate_files);
+                ("validationRuns", `List []);
+                ("validatedCircuitCount", `Int 0);
+                ("externalValidationSucceeded", `Bool false);
+                ("readyForPromotion", `Bool false);
+                ("promoted", `Bool false);
+                ( "failures",
+                  string_list_json
+                    [ "official-irsource-validator-version-probe-failed" ] );
+                ( "message",
+                  `String
+                    "The configured official serializer validator failed its version probe." );
+              ]
+          else
+            let runs =
+              planned_circuits
+              |> List.map (fun circuit ->
+                     let rel_path = official_ir_source_candidate_path circuit in
+                     let full_path = Filename.concat output_dir rel_path in
+                     let command =
+                       official_serializer_validation_command ~tool_command:command
+                         ~candidate_path:full_path
+                     in
+                     let result = run_captured_shell_command command in
+                     let ok = result.captured_exit_code = 0 in
+                     ( ok,
+                       `Assoc
+                         [
+                           ("circuit", `String circuit);
+                           ("candidatePath", `String rel_path);
+                           ("candidateFullPath", `String full_path);
+                           ( "candidateMapPath",
+                             `String (official_ir_source_candidate_map_path circuit)
+                           );
+                           ("command", `String command);
+                           ("status", `String (if ok then "succeeded" else "failed"));
+                           ("exitCode", `Int result.captured_exit_code);
+                           ("stdout", `String (String.trim result.captured_stdout));
+                           ("stderr", `String (String.trim result.captured_stderr));
+                         ] ))
+            in
+            let successes, run_jsons = List.split runs in
+            let all_ok = List.for_all Fun.id successes in
+            let failure_codes =
+              if all_ok then []
+              else [ "official-irsource-validator-command-failed" ]
+            in
+            `Assoc
+              [
+                ( "format",
+                  `String "cabol-official-irsource-external-validation" );
+                ("version", `Int 1);
+                ("target", `String "MIDNIGHT-ZKIR-V1");
+                ("implemented", `Bool true);
+                ("requestedOfficial", `Bool true);
+                ( "status",
+                  `String
+                    (if all_ok then "external-validation-succeeded"
+                     else "external-validation-failed") );
+                ("invoked", `Bool true);
+                ("officialZkir", `Bool false);
+                ("rawZkirEmitted", `Bool false);
+                ("toolCommand", option_string_json tool_command);
+                ("toolAvailable", option_bool_json tool_available);
+                ("versionProbeArgument", `String version_arg);
+                ("versionProbeStatus", `String "version-probe-succeeded");
+                ("versionProbe", captured_command_json version_probe);
+                ( "validationCommandTemplate",
+                  option_string_json validation_command_template );
+                ( "validationCommandStatus",
+                  `String
+                    (if all_ok then "validation-command-succeeded"
+                     else "validation-command-failed") );
+                ("candidateInputValidationStatus",
+                 `String candidate_input_report.candidate_input_status);
+                ("candidateInputsReady",
+                 `Bool candidate_input_report.candidate_inputs_ready);
+                ("plannedCircuits", string_list_json planned_circuits);
+                ("candidateFiles", string_list_json candidate_files);
+                ("validationRuns", `List run_jsons);
+                ( "validatedCircuitCount",
+                  `Int (List.length (List.filter Fun.id successes)) );
+                ("externalValidationSucceeded", `Bool all_ok);
+                ("readyForPromotion", `Bool all_ok);
+                ("promoted", `Bool false);
+                ("failures", string_list_json failure_codes);
+                ( "message",
+                  `String
+                    (if all_ok then
+                       "Generated IrSource candidates passed the configured external validator, but CABOL has not promoted them to official artifacts yet."
+                     else
+                       "At least one generated IrSource candidate failed the configured external validator.") );
+              ]
+
 let official_serializer_tool_contract_json ~requested_official ~backend_mode
     ~expected_contract ~output_dir ~official_serializer_tool_config
-    ~midnight_abi official_text =
+    ~midnight_abi ~external_validation official_text =
   let serializer_contract =
     field_or_null "officialSerializerContract" official_text
   in
@@ -2693,6 +2989,34 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
          ~candidate_input_report ~circuits:planned_circuits)
       official_serializer_tool_config.serializer_fake_lifecycle
   in
+  let external_validation_status =
+    match json_string_opt "status" external_validation with
+    | Some value -> value
+    | None -> "unknown"
+  in
+  let external_validation_invoked =
+    match json_bool_opt "invoked" external_validation with
+    | Some value -> value
+    | None -> false
+  in
+  let external_validation_succeeded =
+    match json_bool_opt "externalValidationSucceeded" external_validation with
+    | Some value -> value
+    | None -> false
+  in
+  let external_validation_failures =
+    string_list_field "failures" external_validation
+  in
+  let external_version_probe_status =
+    match json_string_opt "versionProbeStatus" external_validation with
+    | Some value -> value
+    | None -> "unknown"
+  in
+  let external_validation_command_status =
+    match json_string_opt "validationCommandStatus" external_validation with
+    | Some value -> value
+    | None -> "unknown"
+  in
   let status =
     if not requested_official then "not-requested"
     else if stale_present then "stale-official-serializer-artifacts-present"
@@ -2701,12 +3025,19 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
       | Some result -> result.fake_serializer_status
       | None -> (
           match tool_command, tool_available with
+          | None, _ -> "configured-tool-not-configured"
           | Some _, Some false -> "configured-tool-missing"
           | _ ->
               if not serializer_pin_verified then
                 "blocked-serializer-pin-not-verified"
               else if not serializer_contract_pinned then
                 "blocked-official-serializer-contract-unpinned"
+              else if external_validation_succeeded then
+                "candidate-validated-not-promoted"
+              else if external_validation_invoked
+                      || String.equal external_validation_status
+                           "version-probe-failed"
+              then "external-validation-failed"
               else if not serializer_implemented then
                 "configured-not-invoked-serializer-unimplemented"
               else "configured-not-invoked-artifact-generation-disabled")
@@ -2718,11 +3049,16 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
       "not-invoked-fake-serializer-lifecycle-test"
     else
       match tool_command, tool_available with
+      | None, _ -> "not-invoked-tool-not-configured"
       | Some _, Some false -> "not-invoked-tool-missing"
       | _ ->
           if not serializer_pin_verified then "not-invoked-pin-not-verified"
           else if not serializer_contract_pinned then
             "not-invoked-serializer-contract-unpinned"
+          else if external_validation_invoked then
+            "not-invoked-candidate-validated-no-promotion"
+          else if String.equal external_validation_status "version-probe-failed"
+          then "not-invoked-validator-version-probe-failed"
           else if not serializer_implemented then
             "not-invoked-serializer-unimplemented"
           else "not-invoked-artifact-generation-disabled"
@@ -2731,23 +3067,15 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
     match fake_lifecycle_result with
     | Some result -> result.fake_serializer_version_probe_status
     | None ->
-        if not requested_official then "not-run-not-requested"
-        else (
-          match tool_command, tool_available with
-          | None, _ -> "not-run-tool-not-configured"
-          | Some _, Some false -> "not-run-tool-missing"
-          | Some _, _ ->
-              if not serializer_pin_verified then "not-run-pin-not-verified"
-              else if not serializer_contract_pinned then
-                "not-run-serializer-contract-unpinned"
-              else if not serializer_implemented then
-                "not-run-serializer-unimplemented"
-              else "not-run-artifact-generation-disabled")
+        external_version_probe_status
   in
   let tool_invocation_status =
     match fake_lifecycle_result with
     | Some result -> result.fake_serializer_invocation_status
-    | None -> invocation_status
+    | None ->
+        if external_validation_invoked then
+          "validator-invoked-artifact-generation-disabled"
+        else invocation_status
   in
   let serializer_version =
     match fake_lifecycle_result with
@@ -2792,7 +3120,7 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
       @
       (if serializer_implemented then []
        else [ "official-zkir-serializer-unimplemented" ])
-      @ fake_lifecycle_failures
+      @ fake_lifecycle_failures @ external_validation_failures
   in
   `Assoc
     [
@@ -2804,6 +3132,8 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("invoked", `Bool false);
+      ("artifactGenerationInvoked", `Bool false);
+      ("validatorInvoked", `Bool external_validation_invoked);
       ("invocationStatus", `String invocation_status);
       ( "failurePhase",
         if requested_official then
@@ -2828,7 +3158,7 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
         | None -> `Null
         | Some command -> string_list_json [ command; version_arg ] );
       ( "versionProbePolicy",
-        `String "fake-lifecycle-only-until-official-serializer-implemented" );
+        `String "probe-before-irsource-validation-when-configured" );
       ("toolVersionProbeStatus", `String tool_version_probe_status);
       ("toolInvocationStatus", `String tool_invocation_status);
       ("serializerVersion", option_string_json serializer_version);
@@ -2899,6 +3229,16 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
       ( "fakeSerializerValidationCommandStatus",
         `String fake_validation_command_status );
       ("fakeSerializerLifecycle", fake_lifecycle_json);
+      ("externalIrSourceValidationImplemented", `Bool true);
+      ( "externalIrSourceValidationStatus",
+        `String external_validation_status );
+      ( "externalIrSourceValidatorInvoked",
+        `Bool external_validation_invoked );
+      ( "externalIrSourceValidationSucceeded",
+        `Bool external_validation_succeeded );
+      ( "externalIrSourceValidationCommandStatus",
+        `String external_validation_command_status );
+      ("externalIrSourceValidation", external_validation);
       ("staleArtifactsPresent", `Bool stale_present);
       ("staleArtifacts", string_list_json stale_artifacts);
       ("blockers", string_list_json blockers);
@@ -2914,6 +3254,13 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
              "Official serializer pin evidence is not sufficient to invoke or trust an official .zkir serializer."
            else if tool_available = Some false then
              "The configured official serializer command was not found or is not executable. CABOL has not invoked it."
+           else if external_validation_succeeded then
+             "Generated IrSource candidates passed external validation, but CABOL has not promoted official .zkir artifacts yet."
+           else if external_validation_invoked
+                   || String.equal external_validation_status
+                        "version-probe-failed"
+           then
+             "The configured official serializer validator failed before CABOL could promote official .zkir artifacts."
            else if not serializer_implemented then
              "Official serializer contract is pinned, but CABOL has not implemented or invoked the official .zkir serializer."
            else
@@ -4928,7 +5275,8 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
 
 let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
-    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
+    ~official_serializer_external_validation ~direct_zkir_rendered_artifacts
+    ~direct_zkir_sidecar_files diagnostics =
   let artifact name = `String name in
   let proof_circuit_names = proof_circuits ir in
   let direct_zkir_comparison =
@@ -5030,6 +5378,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
           ~backend_mode ~expected_contract:ir.Midnight_ir.contract_name
           ~output_dir ~midnight_abi:midnight_abi_sidecar
           ~official_serializer_tool_config
+          ~external_validation:official_serializer_external_validation
           direct_zkir_official_text );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
@@ -5136,15 +5485,17 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
 
 let artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
+    ~official_serializer_external_validation
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
+    ~official_serializer_external_validation
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   |> Midnight_ir.pp_json
 
 let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
-    ~official_serializer_pin =
+    ~official_serializer_pin ~official_serializer_external_validation =
   let proof_circuit_names = proof_circuits ir in
   let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
   let proof_plan =
@@ -5210,6 +5561,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
           ~backend_mode ~expected_contract:ir.Midnight_ir.contract_name
           ~output_dir ~midnight_abi:midnight_abi_sidecar
           ~official_serializer_tool_config
+          ~external_validation:official_serializer_external_validation
           official_text );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
@@ -5224,10 +5576,10 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
 
 let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
-    ~official_serializer_pin =
+    ~official_serializer_pin ~official_serializer_external_validation =
   proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
-    ~official_serializer_pin
+    ~official_serializer_pin ~official_serializer_external_validation
   |> Midnight_ir.pp_json
 
 let compile_to_directory ?(invoke_toolchain = true)
@@ -5451,6 +5803,47 @@ let compile_to_directory ?(invoke_toolchain = true)
     |> Midnight_ir.pp_json
   in
   write_file direct_zkir_comparison_file direct_zkir_comparison;
+  let midnight_abi_sidecar_json = midnight_abi_json ~backend_mode ir in
+  let official_text_for_validation = direct_zkir_official_text_json in
+  let official_serializer_contract_for_validation =
+    field_or_null "officialSerializerContract" official_text_for_validation
+  in
+  let serializer_pin_verified_for_validation =
+    bool_field_or_default "serializerPinVerifiedOfficial" ~default:false
+      official_text_for_validation
+  in
+  let serializer_tool_contract_pinned_for_validation =
+    bool_field_or_default "officialSerializerToolContractPinned"
+      ~default:false official_serializer_contract_for_validation
+  in
+  let grammar_pinned_for_validation =
+    bool_field_or_default "officialGrammarPinned" ~default:false
+      official_text_for_validation
+  in
+  let serializer_contract_pinned_for_validation =
+    serializer_tool_contract_pinned_for_validation
+    || grammar_pinned_for_validation
+  in
+  let planned_serializer_circuits_for_validation =
+    string_list_field "officialTextCandidateCircuits"
+      official_text_for_validation
+  in
+  let serializer_candidate_input_report =
+    official_serializer_candidate_input_report_json
+      ~requested_official:(backend_mode = Official_direct_zkir)
+      ~backend_mode ~expected_contract:ir.Midnight_ir.contract_name
+      ~serializer_pin_verified:serializer_pin_verified_for_validation
+      ~serializer_contract_pinned:serializer_contract_pinned_for_validation
+      ~planned_circuits:planned_serializer_circuits_for_validation
+      ~midnight_abi:midnight_abi_sidecar_json official_text_for_validation
+  in
+  let official_serializer_external_validation =
+    official_serializer_external_validation_json
+      ~requested_official:(backend_mode = Official_direct_zkir)
+      ~output_dir ~official_serializer_tool_config
+      ~candidate_input_report:serializer_candidate_input_report
+      official_text_for_validation
+  in
   let direct_zkir_rendered_artifacts =
     {
       plan = direct_zkir_plan;
@@ -5471,12 +5864,13 @@ let compile_to_directory ?(invoke_toolchain = true)
   let artifact_manifest =
     artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
       ~official_proof_tool_config ~official_serializer_tool_config
+      ~official_serializer_external_validation
       ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   in
   let proof_artifact_index_text =
     proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
       ~official_proof_tool_config ~official_serializer_tool_config
-      ~official_serializer_pin
+      ~official_serializer_pin ~official_serializer_external_validation
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;
