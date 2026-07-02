@@ -1298,35 +1298,37 @@ Done when:
 
 #### MZK-G.1: Add A Serializer Invocation Gate Before Real Emission
 
-Status: open and implementable before the real grammar lands. This is a
-fail-closed lifecycle harness for the future official text serializer,
-similar in spirit to the shipped fake proof-tool lifecycle.
+Status: closed for the current fail-closed harness. This does not mean
+official `.zkir` emission exists; it means the lifecycle gate that will
+protect official text emission now exists and is tested.
 
-Next actions:
+Acceptance evidence:
 
-1. Extend `officialDirectSerializerToolContract` with an explicit
-   lifecycle state for configured-but-not-invoked, missing serializer,
-   incompatible version, nonzero exit, missing `.zkir`, missing source
-   map, empty output, stale output, and validation-command failure.
-2. Allow tests to inject a fake serializer lifecycle without running a
-   real external command and without writing official artifacts.
-3. Validate candidate inputs before fake invocation: official-text
-   candidate AST, source-reference map, ABI sidecar, target, backend
-   mode, circuit list, and source digest must all agree.
-4. Validate fake outputs after fake invocation: expected paths,
-   non-empty output, freshness relative to the current compile, source
-   map shape, digest rows, and circuit-name agreement.
-5. Keep `officialZkir: false`, `rawZkirEmitted: false`, and the backend
-   unavailable for all fake serializer cases.
-
-Done when:
-
-- fake serializer lifecycle tests cover every bad output class the real
-  integration must reject;
-- fake success still cannot claim official output;
-- the manifest/proof index can explain whether the current blocker is
-  no official contract, missing serializer implementation, serializer
-  validation failure, or binary/key lifecycle absence.
+- `officialDirectSerializerToolContract` records configured-but-not-run
+  serializer commands, missing serializer commands, tool discovery,
+  deferred version probing, deferred invocation, planned candidate
+  inputs, planned official text outputs, stale output detection, and
+  fake lifecycle status;
+- embedding callers can inject an `official_serializer_tool_config` with
+  a fake serializer lifecycle without running a real external command
+  and without writing official artifacts;
+- fake lifecycle validation checks a structured candidate-input
+  preflight before fake invocation: target/format, backend mode,
+  contract name, verified serializer pin, pinned serializer contract,
+  official-text AST circuits, candidate file paths, source-map paths,
+  source encoder/emitter references, AST/candidate digests, per-circuit
+  text validation, source-map line references, and the planned ABI
+  sidecar. It also checks fake version probe success/failure,
+  incompatible versions, fake invocation nonzero exits, missing `.zkir`,
+  missing `.zkir.map.json`, empty text output, stale source-map output,
+  and validation-command nonzero exit;
+- fake success still records `officialZkir: false`,
+  `rawZkirEmitted: false`, `invoked: false`, and untrusted fake output
+  digests;
+- the manifest and proof index can distinguish no official contract,
+  missing serializer implementation, missing serializer command, fake
+  serializer validation failure, stale serializer outputs, and the later
+  binary/key lifecycle blocker.
 
 #### MZK-G.2: Implement Official Text Serialization For The First Pure Subset
 
@@ -2883,6 +2885,38 @@ Seventeenth implementation slice (2026-07-02):
   artifact evidence, but a real official grammar, command contract, or
   library interface is still required before MZK-G can write official
   text `.zkir`.
+
+Eighteenth implementation slice (2026-07-02):
+
+- `officialDirectSerializerToolContract` now has a dedicated serializer
+  tool configuration path separate from the proof-tool configuration.
+  Embedding callers can pass `official_serializer_tool_config`; the
+  default reads `CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL` and
+  `CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL_VERSION_ARG`.
+- The serializer contract now reports configured-but-not-run commands,
+  missing commands, command discovery, deferred version probing,
+  deferred invocation, a structured candidate-input readiness report,
+  fake lifecycle status, fake output validation status, and fake
+  validation-command status.
+- A fake serializer lifecycle can be injected for tests without running
+  a real external command and without writing
+  `direct-zkir/official/*` files. It first requires the official-text
+  candidate input preflight to pass: target/format, backend mode,
+  contract agreement, verified serializer pin, pinned serializer
+  contract, AST/candidate circuit agreement, candidate and source-map
+  paths, source encoder/emitter references, non-empty candidate text,
+  AST/candidate digests, source-map line references, and the planned ABI
+  sidecar. It then checks fake version probe success/failure,
+  incompatible versions, fake invocation nonzero exit, missing official
+  text `.zkir`, missing `.zkir.map.json`, empty text output, stale
+  source-map output, and validation-command nonzero exit.
+- Fake serializer success remains untrusted evidence only:
+  `invoked: false`, `officialZkir: false`, and `rawZkirEmitted: false`
+  remain mandatory, and generated manifests/proof indexes report fake
+  digests only inside the lifecycle metadata.
+- This closes MZK-G.1. MZK-G.2 remains blocked on the real official
+  serializer grammar, command contract, or library interface; CABOL still
+  does not write official `.zkir`.
 
 Still open in this phase:
 

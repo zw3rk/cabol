@@ -1704,6 +1704,25 @@ now also covers both `direct-zkir/official/<circuit>.zkir` and
 `.zkir.map.json`, proving the serializer preflight contract lists them
 as stale, marks them untrusted, and keeps `invoked: false`,
 `officialZkir: false`, and `rawZkirEmitted: false`.
+MZK-G.1 is now closed for the fail-closed serializer lifecycle harness.
+`officialDirectSerializerToolContract` accepts a separate
+`official_serializer_tool_config` for embedding callers and can report a
+configured serializer command, missing serializer command, deferred
+version probe, deferred invocation, and an injected fake serializer
+lifecycle. The fake lifecycle now depends on a structured candidate-input
+preflight before fake invocation: target/format, backend mode, contract
+agreement, verified serializer pin, pinned serializer contract,
+AST/candidate circuit agreement, candidate and source-map paths, source
+encoder/emitter references, non-empty candidate text, AST/candidate
+digests, source-map line references, and the planned ABI sidecar. It
+also validates fake version probe success/failure, incompatible
+versions, fake invocation nonzero exits, missing `.zkir`, missing
+`.zkir.map.json`, empty text output, stale source-map output, and
+validation-command nonzero exit. Fake serializer outputs are never
+written to
+`direct-zkir/official/`, never trusted, and never set `officialZkir` or
+`rawZkirEmitted`; they only populate manifest/proof-index metadata so
+the future real serializer has a fail-closed output validation contract.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is

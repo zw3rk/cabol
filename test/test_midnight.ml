@@ -2096,6 +2096,382 @@ let test_midnight_official_direct_fake_proof_tool_lifecycle _ =
       {|"fake-official-proof-tool-stale-output:direct-zkir/official/commit.bzkir"|};
     ]
 
+let verified_official_serializer_pin () =
+  Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
+    ~pin_kind:"official-serializer-command-contract"
+    ~contract_name:"midnight-zkir-serializer"
+    ~contract_version:"future-official-version"
+    ~authority:"midnight-official"
+    ~source_uri:
+      "https://docs.midnight.network/compact/reference/compact-reference"
+    ~content_digest:"sha256:future-official-digest"
+    ~instruction_set_version:"future-zkir-v1"
+    ~validation_command:"midnight-zkir-serializer --validate <candidate>"
+    ~verified_official:true ()
+
+let test_midnight_official_direct_serializer_tool_contract_metadata _ =
+  let program = parse_pure_hash_commitment () in
+  let pin = verified_official_serializer_pin () in
+  let configured_dir =
+    make_temp_dir "cabol_midnight_official_serializer_tool_configured"
+  in
+  let fake_serializer =
+    Filename.concat configured_dir "fake-midnight-zkir-serializer"
+  in
+  write_executable fake_serializer
+    "#!/bin/sh\nprintf 'fake serializer should not run\\n'\n";
+  let configured_serializer_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:fake_serializer ~version_arg:"--fake-version" ()
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:pin
+      ~official_serializer_tool_config:configured_serializer_config
+      ~output_dir:configured_dir program
+  in
+  assert_bool "official direct backend remains fail closed"
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file
+      (Filename.concat configured_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "configured serializer tool contract is present"
+    {|"officialDirectSerializerToolContract": {|} manifest;
+  assert_contains "configured serializer tool records delegation"
+    {|"toolDelegationConfigured": true|} manifest;
+  assert_contains "configured serializer tool records command" fake_serializer
+    manifest;
+  assert_contains "configured serializer tool records availability"
+    {|"toolAvailable": true|} manifest;
+  assert_contains "configured serializer tool records discovery"
+    {|"toolDiscoveryStatus": "configured-tool-available"|} manifest;
+  assert_contains "configured serializer tool remains unimplemented"
+    {|"status": "configured-not-invoked-serializer-unimplemented"|}
+    manifest;
+  assert_contains "configured serializer tool version probe is deferred"
+    {|"toolVersionProbeStatus": "not-run-serializer-unimplemented"|}
+    manifest;
+  assert_contains "configured serializer tool invocation is deferred"
+    {|"invocationStatus": "not-invoked-serializer-unimplemented"|}
+    manifest;
+  assert_contains "configured serializer tool records tool invocation"
+    {|"toolInvocationStatus": "not-invoked-serializer-unimplemented"|}
+    manifest;
+  assert_contains "configured serializer tool validates candidate inputs"
+    {|"candidateInputValidationStatus": "candidate-inputs-ready"|}
+    manifest;
+  assert_contains "configured serializer tool records candidate input report"
+    {|"candidateInputReadiness": {|} manifest;
+  assert_contains "configured serializer tool records candidate report format"
+    {|"format": "cabol-official-serializer-candidate-input-readiness"|}
+    manifest;
+  assert_contains "configured serializer tool records candidate ABI sidecar"
+    {|"midnightAbiSidecarArtifact": "contract.midnight-abi.json"|}
+    manifest;
+  assert_contains "configured serializer tool records expected candidate path"
+    {|"direct-zkir/official-text/commit.zkir.candidate"|} manifest;
+  assert_contains "configured serializer tool records expected candidate map path"
+    {|"direct-zkir/official-text/commit.zkir.candidate.map.json"|}
+    manifest;
+  assert_contains "configured serializer tool records source emitter"
+    {|"sourceOfficialEmitter": "contract.direct-zkir-official-emitter.json"|}
+    manifest;
+  assert_contains "configured serializer tool records source map rows"
+    {|"sourceReferenceMapLineCount":|} manifest;
+  assert_contains "configured serializer tool records env var"
+    {|"toolEnvVar": "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL"|}
+    manifest;
+  assert_contains "configured serializer tool records version env var"
+    {|"toolVersionArgEnvVar": "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL_VERSION_ARG"|}
+    manifest;
+  assert_contains "configured serializer tool keeps fake lifecycle off"
+    {|"fakeSerializerLifecycleConfigured": false|} manifest;
+  assert_contains "configured serializer tool keeps official zkir false"
+    {|"officialZkir": false|} manifest;
+  assert_contains "configured serializer tool keeps raw zkir false"
+    {|"rawZkirEmitted": false|} manifest;
+  let proof_index =
+    read_file
+      (Filename.concat configured_dir "contract.proof-artifacts.json")
+  in
+  assert_contains "proof index records configured serializer tool"
+    {|"toolDelegationConfigured": true|} proof_index;
+  assert_contains "proof index records configured serializer status"
+    {|"status": "configured-not-invoked-serializer-unimplemented"|}
+    proof_index;
+  let missing_dir =
+    make_temp_dir "cabol_midnight_official_serializer_tool_missing"
+  in
+  let missing_serializer =
+    Filename.concat missing_dir "missing-midnight-zkir-serializer"
+  in
+  let missing_serializer_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:missing_serializer ()
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:pin
+      ~official_serializer_tool_config:missing_serializer_config
+      ~output_dir:missing_dir program
+  in
+  assert_bool "official direct backend remains fail closed with missing serializer"
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file (Filename.concat missing_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "missing serializer tool records delegation"
+    {|"toolDelegationConfigured": true|} manifest;
+  assert_contains "missing serializer tool records unavailable"
+    {|"toolAvailable": false|} manifest;
+  assert_contains "missing serializer tool records discovery"
+    {|"toolDiscoveryStatus": "configured-tool-missing"|} manifest;
+  assert_contains "missing serializer tool records status"
+    {|"status": "configured-tool-missing"|} manifest;
+  assert_contains "missing serializer tool version probe skipped"
+    {|"toolVersionProbeStatus": "not-run-tool-missing"|} manifest;
+  assert_contains "missing serializer tool invocation skipped"
+    {|"invocationStatus": "not-invoked-tool-missing"|} manifest;
+  assert_contains "missing serializer still validates candidate inputs"
+    {|"candidateInputValidationStatus": "candidate-inputs-ready"|}
+    manifest;
+  assert_contains "missing serializer tool records blocker"
+    {|"official-serializer-tool-unavailable"|} manifest;
+  assert_contains "missing serializer tool keeps official zkir false"
+    {|"officialZkir": false|} manifest;
+  assert_contains "missing serializer tool keeps raw zkir false"
+    {|"rawZkirEmitted": false|} manifest
+
+let official_fake_serializer_output_paths =
+  [
+    "direct-zkir/official/commit.zkir";
+    "direct-zkir/official/commit.zkir.map.json";
+  ]
+
+let official_fake_serializer_outputs
+    ?(text = Cabol_midnight.Backend.FakePresent "fake official zkir")
+    ?(source_map =
+      Cabol_midnight.Backend.FakePresent {|{"fake":"source-map"}|})
+    () =
+  [
+    ("direct-zkir/official/commit.zkir", text);
+    ("direct-zkir/official/commit.zkir.map.json", source_map);
+  ]
+
+let run_fake_official_serializer_lifecycle_case label lifecycle needles =
+  let program = parse_pure_hash_commitment () in
+  let dir =
+    make_temp_dir ("cabol_midnight_fake_official_serializer_" ^ label)
+  in
+  let fake_serializer =
+    Filename.concat dir "fake-midnight-zkir-serializer"
+  in
+  write_executable fake_serializer
+    "#!/bin/sh\nprintf 'fake serializer should not run\\n'\n";
+  let config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:fake_serializer ~version_arg:"--fake-version"
+      ~fake_lifecycle:lifecycle ()
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:(verified_official_serializer_pin ())
+      ~official_serializer_tool_config:config ~output_dir:dir program
+  in
+  assert_bool
+    ("official direct backend remains fail closed for fake serializer "
+   ^ label)
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file (Filename.concat dir "contract.midnight-artifacts.json")
+  in
+  assert_contains
+    ("fake serializer lifecycle configured for " ^ label)
+    {|"fakeSerializerLifecycleConfigured": true|} manifest;
+  assert_contains
+    ("fake serializer lifecycle report present for " ^ label)
+    {|"fakeSerializerLifecycle": {|} manifest;
+  assert_contains
+    ("fake serializer lifecycle report format for " ^ label)
+    {|"format": "cabol-official-serializer-fake-lifecycle"|} manifest;
+  assert_contains
+    ("fake serializer lifecycle keeps real invocation false for " ^ label)
+    {|"invoked": false|} manifest;
+  assert_contains
+    ("fake serializer lifecycle records fake invocation gate for " ^ label)
+    {|"invocationStatus": "not-invoked-fake-serializer-lifecycle-test"|}
+    manifest;
+  assert_contains
+    ("fake serializer lifecycle keeps official zkir false for " ^ label)
+    {|"officialZkir": false|} manifest;
+  assert_contains
+    ("fake serializer lifecycle keeps raw zkir false for " ^ label)
+    {|"rawZkirEmitted": false|} manifest;
+  assert_contains
+    ("fake serializer lifecycle records candidate inputs for " ^ label)
+    {|"candidateInputsReady": true|} manifest;
+  assert_contains
+    ("fake serializer lifecycle validates candidate preflight for " ^ label)
+    {|"candidateInputValidationStatus": "candidate-inputs-ready"|} manifest;
+  assert_contains
+    ("fake serializer lifecycle records candidate preflight report for " ^ label)
+    {|"candidateInputReadiness": {|} manifest;
+  assert_contains
+    ("fake serializer lifecycle records ABI sidecar for " ^ label)
+    {|"midnightAbiSidecarExpected": true|} manifest;
+  assert_contains
+    ("fake serializer lifecycle records contract agreement for " ^ label)
+    {|"expectedContract": "PURE-HASH-COMMITMENT"|} manifest;
+  assert_contains
+    ("fake serializer lifecycle records source reference map for " ^ label)
+    {|"sourceReferenceMapLineCount":|} manifest;
+  List.iter
+    (fun needle ->
+      assert_contains ("fake serializer lifecycle " ^ label) needle manifest)
+    needles;
+  List.iter
+    (fun rel_path ->
+      assert_bool
+        (Printf.sprintf
+           "fake serializer lifecycle %s must not write official artifact %s"
+           label rel_path)
+        (not (Sys.file_exists (Filename.concat dir rel_path))))
+    official_fake_serializer_output_paths;
+  let proof_index =
+    read_file (Filename.concat dir "contract.proof-artifacts.json")
+  in
+  assert_contains
+    ("proof index records fake serializer lifecycle for " ^ label)
+    {|"fakeSerializerLifecycleConfigured": true|} proof_index;
+  assert_contains
+    ("proof index keeps official zkir false for " ^ label)
+    {|"officialZkir": false|} proof_index;
+  assert_contains
+    ("proof index keeps raw zkir false for " ^ label)
+    {|"rawZkirEmitted": false|} proof_index
+
+let test_midnight_official_direct_fake_serializer_lifecycle _ =
+  let make_lifecycle ?version_exit_code ?version_stdout
+      ?compatible_version_prefix ?invocation_exit_code ?validation_exit_code
+      ?outputs () =
+    Cabol_midnight.Backend.make_official_fake_serializer_lifecycle
+      ?version_exit_code ?version_stdout ?compatible_version_prefix
+      ?invocation_exit_code ?validation_exit_code ?outputs ()
+  in
+  run_fake_official_serializer_lifecycle_case "complete"
+    (make_lifecycle
+       ~compatible_version_prefix:"fake-midnight-zkir-serializer 1."
+       ~outputs:(official_fake_serializer_outputs ()) ())
+    [
+      {|"status": "fake-serializer-lifecycle-complete-untrusted"|};
+      {|"toolVersionProbeStatus": "fake-version-probe-succeeded"|};
+      {|"toolInvocationStatus": "fake-invocation-succeeded"|};
+      {|"fakeSerializerOutputValidationStatus": "fake-artifacts-present-nonempty-current"|};
+      {|"fakeSerializerValidationCommandStatus": "fake-validation-command-succeeded"|};
+      {|"serializerVersion": "fake-midnight-zkir-serializer 1.0"|};
+      {|"requiredSerializerArtifactCount": 2|};
+      {|"artifactKind": "official-text-zkir"|};
+      {|"artifactKind": "official-zkir-source-map"|};
+      {|"checkStatus": "present-nonempty-output"|};
+    ];
+  run_fake_official_serializer_lifecycle_case "incompatible_version"
+    (make_lifecycle
+       ~version_stdout:"fake-midnight-zkir-serializer 2.0"
+       ~compatible_version_prefix:"fake-midnight-zkir-serializer 1."
+       ~outputs:(official_fake_serializer_outputs ()) ())
+    [
+      {|"status": "fake-serializer-lifecycle-failed"|};
+      {|"toolVersionProbeStatus": "fake-version-probe-incompatible-version"|};
+      {|"versionCompatible": false|};
+      {|"fake-official-serializer-version-incompatible"|};
+    ];
+  run_fake_official_serializer_lifecycle_case "version_probe_nonzero"
+    (make_lifecycle ~version_exit_code:42
+       ~outputs:(official_fake_serializer_outputs ()) ())
+    [
+      {|"status": "fake-serializer-lifecycle-failed"|};
+      {|"toolVersionProbeStatus": "fake-version-probe-failed-nonzero-exit"|};
+      {|"toolInvocationStatus": "not-invoked-version-probe-failed"|};
+      {|"fake-official-serializer-version-probe-nonzero-exit"|};
+    ];
+  run_fake_official_serializer_lifecycle_case "invocation_nonzero"
+    (make_lifecycle ~invocation_exit_code:7
+       ~outputs:(official_fake_serializer_outputs ()) ())
+    [
+      {|"status": "fake-serializer-lifecycle-failed"|};
+      {|"toolVersionProbeStatus": "fake-version-probe-succeeded"|};
+      {|"toolInvocationStatus": "fake-invocation-failed-nonzero-exit"|};
+      {|"fake-official-serializer-invocation-nonzero-exit"|};
+    ];
+  run_fake_official_serializer_lifecycle_case "missing_zkir"
+    (make_lifecycle
+       ~outputs:
+         (official_fake_serializer_outputs
+            ~text:Cabol_midnight.Backend.FakeMissing ())
+       ())
+    [
+      {|"status": "fake-serializer-lifecycle-failed"|};
+      {|"fakeSerializerOutputValidationStatus": "fake-artifact-validation-failed"|};
+      {|"path": "direct-zkir/official/commit.zkir"|};
+      {|"fakeOutputState": "missing"|};
+      {|"checkStatus": "missing-output"|};
+      {|"fake-official-serializer-missing-output:direct-zkir/official/commit.zkir"|};
+    ];
+  run_fake_official_serializer_lifecycle_case "missing_source_map"
+    (make_lifecycle
+       ~outputs:
+         (official_fake_serializer_outputs
+            ~source_map:Cabol_midnight.Backend.FakeMissing ())
+       ())
+    [
+      {|"status": "fake-serializer-lifecycle-failed"|};
+      {|"path": "direct-zkir/official/commit.zkir.map.json"|};
+      {|"fakeOutputState": "missing"|};
+      {|"fake-official-serializer-missing-output:direct-zkir/official/commit.zkir.map.json"|};
+    ];
+  run_fake_official_serializer_lifecycle_case "empty_zkir"
+    (make_lifecycle
+       ~outputs:
+         (official_fake_serializer_outputs
+            ~text:Cabol_midnight.Backend.FakeEmpty ())
+       ())
+    [
+      {|"status": "fake-serializer-lifecycle-failed"|};
+      {|"artifactKind": "official-text-zkir"|};
+      {|"fakeOutputState": "empty"|};
+      {|"checkStatus": "empty-output"|};
+      {|"fake-official-serializer-empty-output:direct-zkir/official/commit.zkir"|};
+    ];
+  run_fake_official_serializer_lifecycle_case "stale_source_map"
+    (make_lifecycle
+       ~outputs:
+         (official_fake_serializer_outputs
+            ~source_map:
+              (Cabol_midnight.Backend.FakeStale "stale source map")
+            ())
+       ())
+    [
+      {|"status": "fake-serializer-lifecycle-failed"|};
+      {|"fakeOutputState": "stale"|};
+      {|"checkStatus": "stale-output"|};
+      {|"stale": true|};
+      {|"fake-official-serializer-stale-output:direct-zkir/official/commit.zkir.map.json"|};
+    ];
+  run_fake_official_serializer_lifecycle_case "validation_nonzero"
+    (make_lifecycle ~validation_exit_code:9
+       ~outputs:(official_fake_serializer_outputs ()) ())
+    [
+      {|"status": "fake-serializer-lifecycle-failed"|};
+      {|"fakeSerializerOutputValidationStatus": "fake-artifacts-present-nonempty-current"|};
+      {|"fakeSerializerValidationCommandStatus": "fake-validation-command-failed-nonzero-exit"|};
+      {|"validationCommandExitCode": 9|};
+      {|"fake-official-serializer-validation-command-nonzero-exit"|};
+    ]
+
 let test_midnight_official_direct_emitter_model_for_pure_public _ =
   let program = parse_pure_hash_commitment () in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -26757,6 +27133,10 @@ let suite =
          >:: test_midnight_official_direct_proof_tool_contract_metadata;
          "official direct fake proof tool lifecycle"
          >:: test_midnight_official_direct_fake_proof_tool_lifecycle;
+         "official direct serializer tool contract metadata"
+         >:: test_midnight_official_direct_serializer_tool_contract_metadata;
+         "official direct fake serializer lifecycle"
+         >:: test_midnight_official_direct_fake_serializer_lifecycle;
          "official direct emitter model handles pure public circuit"
          >:: test_midnight_official_direct_emitter_model_for_pure_public;
          "official serializer pin validation"

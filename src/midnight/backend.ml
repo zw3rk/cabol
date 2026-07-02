@@ -33,6 +33,14 @@ let official_proof_tool_version_arg_env_var =
 
 let official_proof_tool_default_version_arg = "--version"
 
+let official_serializer_tool_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL"
+
+let official_serializer_tool_version_arg_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL_VERSION_ARG"
+
+let official_serializer_tool_default_version_arg = "--version"
+
 let backend_mode_name = function
   | Compact_managed_zkir -> "compact-managed-zkir"
   | Experimental_direct_handoff -> "experimental-direct-handoff"
@@ -1394,6 +1402,17 @@ type official_fake_tool_output_state =
   | FakePresent of string
   | FakeStale of string
 
+let fake_output_state_name = function
+  | FakeMissing -> "missing"
+  | FakeEmpty -> "empty"
+  | FakePresent _ -> "present"
+  | FakeStale _ -> "stale"
+
+let official_fake_output_state_for_path outputs path =
+  match List.assoc_opt path outputs with
+  | Some state -> state
+  | None -> FakeMissing
+
 type official_fake_tool_lifecycle = {
   version_exit_code : int;
   version_stdout : string;
@@ -1402,10 +1421,25 @@ type official_fake_tool_lifecycle = {
   outputs : (string * official_fake_tool_output_state) list;
 }
 
+type official_fake_serializer_lifecycle = {
+  serializer_version_exit_code : int;
+  serializer_version_stdout : string;
+  serializer_compatible_version_prefix : string option;
+  serializer_invocation_exit_code : int;
+  serializer_validation_exit_code : int;
+  serializer_outputs : (string * official_fake_tool_output_state) list;
+}
+
 type official_proof_tool_config = {
   command : string option;
   version_arg : string option;
   fake_lifecycle : official_fake_tool_lifecycle option;
+}
+
+type official_serializer_tool_config = {
+  serializer_command : string option;
+  serializer_version_arg : string option;
+  serializer_fake_lifecycle : official_fake_serializer_lifecycle option;
 }
 
 let make_official_fake_tool_lifecycle ?(version_exit_code = 0)
@@ -1419,8 +1453,30 @@ let make_official_fake_tool_lifecycle ?(version_exit_code = 0)
     outputs;
   }
 
+let make_official_fake_serializer_lifecycle
+    ?(version_exit_code = 0)
+    ?(version_stdout = "fake-midnight-zkir-serializer 1.0")
+    ?compatible_version_prefix ?(invocation_exit_code = 0)
+    ?(validation_exit_code = 0) ?(outputs = []) () =
+  {
+    serializer_version_exit_code = version_exit_code;
+    serializer_version_stdout = version_stdout;
+    serializer_compatible_version_prefix = compatible_version_prefix;
+    serializer_invocation_exit_code = invocation_exit_code;
+    serializer_validation_exit_code = validation_exit_code;
+    serializer_outputs = outputs;
+  }
+
 let make_official_proof_tool_config ?command ?version_arg ?fake_lifecycle () =
   { command; version_arg; fake_lifecycle }
+
+let make_official_serializer_tool_config ?command ?version_arg ?fake_lifecycle
+    () =
+  {
+    serializer_command = command;
+    serializer_version_arg = version_arg;
+    serializer_fake_lifecycle = fake_lifecycle;
+  }
 
 let official_proof_tool_config_from_env () =
   {
@@ -1429,9 +1485,21 @@ let official_proof_tool_config_from_env () =
     fake_lifecycle = None;
   }
 
+let official_serializer_tool_config_from_env () =
+  {
+    serializer_command = configured_command official_serializer_tool_env_var;
+    serializer_version_arg =
+      configured_command official_serializer_tool_version_arg_env_var;
+    serializer_fake_lifecycle = None;
+  }
+
 let string_list_field name json =
   assoc_list name json
   |> List.filter_map (function `String value -> Some value | _ -> None)
+
+let string_has_prefix ~prefix value =
+  let prefix_len = String.length prefix in
+  String.length value >= prefix_len && String.sub value 0 prefix_len = prefix
 
 type official_proof_tool_contract = {
   tool_configured : bool;
@@ -1446,7 +1514,643 @@ type official_proof_tool_contract = {
   json : Yojson.Safe.t;
 }
 
-let official_serializer_tool_contract_json ~requested_official ~output_dir
+let official_serializer_artifact_specs circuit =
+  [
+    ("official-text-zkir", official_direct_artifact_path circuit "zkir");
+    ( "official-zkir-source-map",
+      official_direct_artifact_path circuit "zkir.map.json" );
+  ]
+
+let official_text_candidate_path circuit =
+  Printf.sprintf "direct-zkir/official-text/%s.zkir.candidate" circuit
+
+let official_text_candidate_map_path circuit =
+  official_text_candidate_path circuit ^ ".map.json"
+
+let fake_serializer_artifact_status_json ~path ~artifact_kind state =
+  let content =
+    match state with
+    | FakeMissing -> None
+    | FakeEmpty -> Some ""
+    | FakePresent content | FakeStale content -> Some content
+  in
+  let byte_length = Option.map String.length content in
+  let content_digest =
+    Option.map (fun content -> Digest.string content |> Digest.to_hex) content
+  in
+  let check_status =
+    match state with
+    | FakeMissing -> "missing-output"
+    | FakeEmpty -> "empty-output"
+    | FakePresent _ -> "present-nonempty-output"
+    | FakeStale _ -> "stale-output"
+  in
+  let failure =
+    match state with
+    | FakeMissing -> Some ("fake-official-serializer-missing-output:" ^ path)
+    | FakeEmpty -> Some ("fake-official-serializer-empty-output:" ^ path)
+    | FakeStale _ -> Some ("fake-official-serializer-stale-output:" ^ path)
+    | FakePresent _ -> None
+  in
+  ( failure,
+    `Assoc
+      [
+        ("path", `String path);
+        ("artifactKind", `String artifact_kind);
+        ("requiredFromSerializer", `Bool true);
+        ("fakeOutputState", `String (fake_output_state_name state));
+        ("checkStatus", `String check_status);
+        ("present", `Bool (Option.is_some byte_length));
+        ( "byteLength",
+          match byte_length with Some size -> `Int size | None -> `Null );
+        ( "nonEmpty",
+          `Bool
+            (match byte_length with Some size -> size > 0 | None -> false) );
+        ( "contentDigest",
+          match content_digest with
+          | Some digest -> `String digest
+          | None -> `Null );
+        ( "digestAlgorithm",
+          match content_digest with Some _ -> `String "md5" | None -> `Null
+        );
+        ("trustedForCurrentCompile", `Bool false);
+        ( "stale",
+          `Bool (match state with FakeStale _ -> true | _ -> false) );
+        ("failurePhase", `String "official-serializer-artifact-lifecycle");
+      ] )
+
+type official_serializer_candidate_input_report = {
+  candidate_inputs_ready : bool;
+  candidate_input_status : string;
+  candidate_input_failures : string list;
+  candidate_input_json : Yojson.Safe.t;
+}
+
+let json_string_opt name json =
+  match field_or_null name json with `String value -> Some value | _ -> None
+
+let json_int_opt name json =
+  match field_or_null name json with `Int value -> Some value | _ -> None
+
+let json_bool_opt name json =
+  match field_or_null name json with `Bool value -> Some value | _ -> None
+
+let json_string_equals name expected json =
+  match json_string_opt name json with
+  | Some value -> String.equal value expected
+  | None -> false
+
+let json_bool_equals name expected json =
+  match json_bool_opt name json with
+  | Some value -> Bool.equal value expected
+  | None -> false
+
+let json_is_present name json =
+  match field_or_null name json with `Null -> false | _ -> true
+
+let official_serializer_candidate_input_report_json ~requested_official
+    ~backend_mode ~expected_contract ~serializer_pin_verified
+    ~serializer_contract_pinned ~planned_circuits official_text =
+  let expected_candidate_files =
+    List.map official_text_candidate_path planned_circuits
+  in
+  let expected_candidate_map_files =
+    List.map official_text_candidate_map_path planned_circuits
+  in
+  let actual_target = json_string_opt "target" official_text in
+  let actual_format = json_string_opt "format" official_text in
+  let actual_contract = json_string_opt "contract" official_text in
+  let source_encoder_input =
+    json_string_opt "sourceEncoderInput" official_text
+  in
+  let source_official_emitter =
+    json_string_opt "sourceOfficialEmitter" official_text
+  in
+  let source_official_emitter_map =
+    json_string_opt "sourceOfficialEmitterMap" official_text
+  in
+  let ast_circuits = string_list_field "officialTextAstCircuits" official_text in
+  let candidate_circuits =
+    string_list_field "officialTextCandidateCircuits" official_text
+  in
+  let candidate_files =
+    string_list_field "officialTextCandidateFiles" official_text
+  in
+  let candidate_map_files =
+    string_list_field "officialTextCandidateMapFiles" official_text
+  in
+  let circuit_rows = assoc_list "circuits" official_text in
+  let row_for circuit =
+    List.find_opt
+      (fun row ->
+        match json_string_opt "compactName" row with
+        | Some value -> String.equal value circuit
+        | None -> false)
+      circuit_rows
+  in
+  let circuit_failures, circuit_reports =
+    planned_circuits
+    |> List.map (fun circuit ->
+           let expected_candidate_path = official_text_candidate_path circuit in
+           let expected_map_path = official_text_candidate_map_path circuit in
+           match row_for circuit with
+           | None ->
+               ( [ "candidate-input-circuit-row-missing:" ^ circuit ],
+                 `Assoc
+                   [
+                     ("circuit", `String circuit);
+                     ("status", `String "missing-circuit-row");
+                     ("ready", `Bool false);
+                     ( "expectedCandidatePath",
+                       `String expected_candidate_path );
+                     ("expectedCandidateMapPath", `String expected_map_path);
+                     ("failures",
+                      string_list_json
+                        [ "candidate-input-circuit-row-missing:" ^ circuit ]);
+                   ] )
+           | Some row ->
+               let validation =
+                 field_or_null "officialTextCandidateValidation" row
+               in
+               let ast = field_or_null "officialTextAst" row in
+               let candidate_map =
+                 field_or_null "officialTextCandidateMap" row
+               in
+               let ast_digest = field_or_null "officialTextAstDigest" row in
+               let candidate_digest =
+                 field_or_null "officialTextCandidateDigest" row
+               in
+               let map_ast_digest =
+                 field_or_null "officialTextAstDigest" candidate_map
+               in
+               let failures =
+                 []
+                 |> fun failures ->
+                 if json_bool_equals "officialTextCandidateReady" true row then
+                   failures
+                 else
+                   ("candidate-input-circuit-not-ready:" ^ circuit)
+                   :: failures
+                 |> fun failures ->
+                 if json_bool_equals "officialTextAstBuilt" true row then
+                   failures
+                 else
+                   ("candidate-input-ast-not-built:" ^ circuit) :: failures
+                 |> fun failures ->
+                 if
+                   json_string_equals "officialTextCandidatePath"
+                     expected_candidate_path row
+                 then failures
+                 else
+                   ("candidate-input-candidate-path-mismatch:" ^ circuit)
+                   :: failures
+                 |> fun failures ->
+                 if
+                   json_string_equals "officialTextCandidateMapPath"
+                     expected_map_path row
+                 then failures
+                 else
+                   ("candidate-input-map-path-mismatch:" ^ circuit) :: failures
+                 |> fun failures ->
+                 if
+                   match json_int_opt "officialTextCandidateByteLength" row with
+                   | Some value -> value > 0
+                   | None -> false
+                 then failures
+                 else
+                   ("candidate-input-candidate-text-empty:" ^ circuit)
+                   :: failures
+                 |> fun failures ->
+                 if json_is_present "officialTextCandidateText" row then
+                   failures
+                 else
+                   ("candidate-input-candidate-text-missing:" ^ circuit)
+                   :: failures
+                 |> fun failures ->
+                 if json_is_present "officialTextCandidateDigest" row then
+                   failures
+                 else
+                   ("candidate-input-candidate-digest-missing:" ^ circuit)
+                   :: failures
+                 |> fun failures ->
+                 if json_is_present "officialTextAstDigest" row then failures
+                 else
+                   ("candidate-input-ast-digest-missing:" ^ circuit)
+                   :: failures
+                 |> fun failures ->
+                 if
+                   json_string_equals "format"
+                     "cabol-official-direct-zkir-text-ast" ast
+                   && json_string_equals "target" "MIDNIGHT-ZKIR-V1" ast
+                   && json_string_equals "circuit" circuit ast
+                 then failures
+                 else
+                   ("candidate-input-ast-shape-invalid:" ^ circuit)
+                   :: failures
+                 |> fun failures ->
+                 if
+                   json_bool_equals "readyForOfficialTextCandidate" true
+                     validation
+                   && json_bool_equals "typedModelValid" true validation
+                   && json_bool_equals "officialScopeReady" true validation
+                   && json_bool_equals "typedPayloadsReady" true validation
+                   && json_bool_equals "officialTextAstBuilt" true validation
+                   && json_bool_equals "supportedOfficialTextOpcodes" true
+                        validation
+                   && json_bool_equals "officialTextCandidateNonEmpty" true
+                        validation
+                 then failures
+                 else
+                   ("candidate-input-validation-not-ready:" ^ circuit)
+                   :: failures
+                 |> fun failures ->
+                 if
+                   json_string_equals "format"
+                     "cabol-official-direct-zkir-text-candidate-map"
+                     candidate_map
+                   && json_string_equals "target" "MIDNIGHT-ZKIR-V1"
+                        candidate_map
+                   && json_string_equals "circuit" circuit candidate_map
+                   && json_string_equals "officialTextCandidatePath"
+                        expected_candidate_path candidate_map
+                   && json_string_equals "officialTextCandidateMapPath"
+                        expected_map_path candidate_map
+                   && json_string_equals "sourceOfficialEmitter"
+                        "contract.direct-zkir-official-emitter.json"
+                        candidate_map
+                   && field_or_null "lineMappings" candidate_map <> `Null
+                   && assoc_list "lineMappings" candidate_map <> []
+                   && ast_digest = map_ast_digest
+                 then failures
+                 else
+                   ("candidate-input-source-map-invalid:" ^ circuit)
+                   :: failures
+                 |> fun failures ->
+                 if json_is_present "officialTextCandidateDigest" row then
+                   failures
+                 else
+                   ("candidate-input-source-digest-missing:" ^ circuit)
+                   :: failures
+               in
+               let failures = List.rev failures in
+               ( failures,
+                 `Assoc
+                   [
+                     ("circuit", `String circuit);
+                     ( "status",
+                       `String
+                         (if failures = [] then "ready"
+                          else "candidate-input-invalid") );
+                     ("ready", `Bool (failures = []));
+                     ("expectedCandidatePath", `String expected_candidate_path);
+                     ("actualCandidatePath",
+                      field_or_null "officialTextCandidatePath" row);
+                     ("expectedCandidateMapPath", `String expected_map_path);
+                     ("actualCandidateMapPath",
+                      field_or_null "officialTextCandidateMapPath" row);
+                     ("candidateByteLength",
+                      field_or_null "officialTextCandidateByteLength" row);
+                     ("candidateDigest", candidate_digest);
+                     ("astDigest", ast_digest);
+                     ("sourceMapAstDigest", map_ast_digest);
+                     ( "sourceReferenceMapLineCount",
+                       `Int (List.length (assoc_list "lineMappings" candidate_map))
+                     );
+                     ("candidateValidation", validation);
+                     ("failures", string_list_json failures);
+                   ] ))
+    |> List.split
+  in
+  let circuit_failures = List.concat circuit_failures in
+  let base_failures =
+    if not requested_official then []
+    else
+      []
+      |> fun failures ->
+      if serializer_pin_verified then failures
+      else "candidate-input-serializer-pin-not-verified" :: failures
+      |> fun failures ->
+      if serializer_contract_pinned then failures
+      else "candidate-input-serializer-contract-not-pinned" :: failures
+      |> fun failures ->
+      if planned_circuits <> [] then failures
+      else "candidate-input-no-planned-circuits" :: failures
+      |> fun failures ->
+      if actual_target = Some "MIDNIGHT-ZKIR-V1" then failures
+      else "candidate-input-target-mismatch" :: failures
+      |> fun failures ->
+      if actual_format = Some "cabol-official-direct-zkir-text-candidate" then
+        failures
+      else "candidate-input-format-mismatch" :: failures
+      |> fun failures ->
+      if actual_contract = Some expected_contract then failures
+      else "candidate-input-contract-mismatch" :: failures
+      |> fun failures ->
+      if json_bool_equals "officialZkir" false official_text then failures
+      else "candidate-input-official-zkir-claim" :: failures
+      |> fun failures ->
+      if json_bool_equals "rawZkirEmitted" false official_text then failures
+      else "candidate-input-raw-zkir-claim" :: failures
+      |> fun failures ->
+      if
+        bool_field_or_default "officialTextCandidateEmitted" ~default:false
+          official_text
+      then failures
+      else "candidate-input-files-not-emitted" :: failures
+      |> fun failures ->
+      if ast_circuits = planned_circuits then failures
+      else "candidate-input-ast-circuit-list-mismatch" :: failures
+      |> fun failures ->
+      if candidate_circuits = planned_circuits then failures
+      else "candidate-input-circuit-list-mismatch" :: failures
+      |> fun failures ->
+      if candidate_files = expected_candidate_files then failures
+      else "candidate-input-candidate-file-list-mismatch" :: failures
+      |> fun failures ->
+      if candidate_map_files = expected_candidate_map_files then failures
+      else "candidate-input-candidate-map-file-list-mismatch" :: failures
+      |> fun failures ->
+      if List.length circuit_rows = List.length planned_circuits then failures
+      else "candidate-input-circuit-row-count-mismatch" :: failures
+      |> fun failures ->
+      if
+        source_encoder_input = Some "contract.direct-zkir-encoder-input.json"
+      then failures
+      else "candidate-input-source-encoder-mismatch" :: failures
+      |> fun failures ->
+      if
+        source_official_emitter
+        = Some "contract.direct-zkir-official-emitter.json"
+      then failures
+      else "candidate-input-source-emitter-mismatch" :: failures
+      |> fun failures ->
+      if
+        source_official_emitter_map
+        = Some "contract.direct-zkir-official-emitter.map.json"
+      then failures
+      else "candidate-input-source-emitter-map-mismatch" :: failures
+  in
+  let failures =
+    if requested_official then List.rev base_failures @ circuit_failures else []
+  in
+  let ready = requested_official && failures = [] in
+  let status =
+    if not requested_official then "not-run-not-requested"
+    else if ready then "candidate-inputs-ready"
+    else "candidate-inputs-invalid"
+  in
+  {
+    candidate_inputs_ready = ready;
+    candidate_input_status = status;
+    candidate_input_failures = failures;
+    candidate_input_json =
+      `Assoc
+        [
+          ("format", `String "cabol-official-serializer-candidate-input-readiness");
+          ("version", `Int 1);
+          ("target", `String "MIDNIGHT-ZKIR-V1");
+          ("requestedOfficial", `Bool requested_official);
+          ("backendMode", `String (backend_mode_name backend_mode));
+          ("status", `String status);
+          ("ready", `Bool ready);
+          ("officialZkir", `Bool false);
+          ("rawZkirEmitted", `Bool false);
+          ("expectedContract", `String expected_contract);
+          ("actualContract", option_string_json actual_contract);
+          ("serializerPinVerifiedOfficial", `Bool serializer_pin_verified);
+          ("serializerContractPinned", `Bool serializer_contract_pinned);
+          ("midnightAbiSidecarArtifact", `String midnight_abi_artifact_name);
+          ("midnightAbiSidecarExpected", `Bool true);
+          ("sourceEncoderInput", option_string_json source_encoder_input);
+          ("sourceOfficialEmitter", option_string_json source_official_emitter);
+          ( "sourceOfficialEmitterMap",
+            option_string_json source_official_emitter_map );
+          ("plannedCircuitCount", `Int (List.length planned_circuits));
+          ("plannedCircuits", string_list_json planned_circuits);
+          ("officialTextAstCircuits", string_list_json ast_circuits);
+          ("officialTextCandidateCircuits", string_list_json candidate_circuits);
+          ("expectedCandidateFiles", string_list_json expected_candidate_files);
+          ("actualCandidateFiles", string_list_json candidate_files);
+          ( "expectedCandidateMapFiles",
+            string_list_json expected_candidate_map_files );
+          ("actualCandidateMapFiles", string_list_json candidate_map_files);
+          ("circuitInputChecks", `List circuit_reports);
+          ("failures", string_list_json failures);
+        ];
+  }
+
+type official_fake_serializer_lifecycle_result = {
+  fake_serializer_status : string;
+  fake_serializer_version_probe_status : string;
+  fake_serializer_candidate_input_status : string;
+  fake_serializer_invocation_status : string;
+  fake_serializer_artifact_validation_status : string;
+  fake_serializer_validation_command_status : string;
+  fake_serializer_version : string option;
+  fake_serializer_failures : string list;
+  fake_serializer_json : Yojson.Safe.t;
+}
+
+let official_fake_serializer_lifecycle_json ~requested_official
+    ~candidate_input_report ~circuits fake_lifecycle =
+  let version_stdout =
+    String.trim fake_lifecycle.serializer_version_stdout
+  in
+  let version_probe_status =
+    if not requested_official then "not-run-not-requested"
+    else if fake_lifecycle.serializer_version_exit_code <> 0 then
+      "fake-version-probe-failed-nonzero-exit"
+    else if version_stdout = "" then "fake-version-probe-failed-empty-output"
+    else
+      match fake_lifecycle.serializer_compatible_version_prefix with
+      | Some prefix when not (string_has_prefix ~prefix version_stdout) ->
+          "fake-version-probe-incompatible-version"
+      | _ -> "fake-version-probe-succeeded"
+  in
+  let version_failures =
+    match version_probe_status with
+    | "fake-version-probe-succeeded" | "not-run-not-requested" -> []
+    | "fake-version-probe-failed-nonzero-exit" ->
+        [ "fake-official-serializer-version-probe-nonzero-exit" ]
+    | "fake-version-probe-failed-empty-output" ->
+        [ "fake-official-serializer-version-probe-empty-output" ]
+    | "fake-version-probe-incompatible-version" ->
+        [ "fake-official-serializer-version-incompatible" ]
+    | _ -> [ "fake-official-serializer-version-probe-failed" ]
+  in
+  let version_ok = version_failures = [] && requested_official in
+  let candidate_input_status =
+    if not requested_official then "not-run-not-requested"
+    else if not version_ok then "not-run-version-probe-failed"
+    else if candidate_input_report.candidate_inputs_ready then
+      "fake-candidate-input-validation-succeeded"
+    else "fake-candidate-input-validation-failed"
+  in
+  let candidate_failures =
+    match candidate_input_status with
+    | "fake-candidate-input-validation-succeeded" | "not-run-not-requested"
+    | "not-run-version-probe-failed" ->
+        []
+    | "fake-candidate-input-validation-failed" ->
+        "fake-official-serializer-candidate-inputs-invalid"
+        :: candidate_input_report.candidate_input_failures
+    | _ -> [ "fake-official-serializer-candidate-input-validation-failed" ]
+  in
+  let candidate_ok =
+    version_ok && String.equal candidate_input_status
+      "fake-candidate-input-validation-succeeded"
+  in
+  let invocation_status =
+    if not requested_official then "not-invoked-not-requested"
+    else if not version_ok then "not-invoked-version-probe-failed"
+    else if not candidate_ok then
+      "not-invoked-candidate-input-validation-failed"
+    else if fake_lifecycle.serializer_invocation_exit_code <> 0 then
+      "fake-invocation-failed-nonzero-exit"
+    else "fake-invocation-succeeded"
+  in
+  let invocation_failures =
+    match invocation_status with
+    | "fake-invocation-succeeded" | "not-invoked-not-requested"
+    | "not-invoked-version-probe-failed"
+    | "not-invoked-candidate-input-validation-failed" ->
+        []
+    | "fake-invocation-failed-nonzero-exit" ->
+        [ "fake-official-serializer-invocation-nonzero-exit" ]
+    | _ -> [ "fake-official-serializer-invocation-failed" ]
+  in
+  let artifact_failures, artifact_rows =
+    if String.equal invocation_status "fake-invocation-succeeded" then
+      circuits
+      |> List.concat_map (fun circuit ->
+             official_serializer_artifact_specs circuit
+             |> List.map (fun (artifact_kind, path) ->
+                    fake_serializer_artifact_status_json ~path ~artifact_kind
+                      (official_fake_output_state_for_path
+                         fake_lifecycle.serializer_outputs path)))
+      |> List.split
+    else ([], [])
+  in
+  let artifact_failures = List.filter_map Fun.id artifact_failures in
+  let artifact_validation_status =
+    if not (String.equal invocation_status "fake-invocation-succeeded") then
+      "not-run-invocation-not-successful"
+    else if artifact_failures = [] then
+      "fake-artifacts-present-nonempty-current"
+    else "fake-artifact-validation-failed"
+  in
+  let validation_command_status =
+    if not (String.equal invocation_status "fake-invocation-succeeded") then
+      "not-run-invocation-not-successful"
+    else if artifact_failures <> [] then "not-run-artifact-validation-failed"
+    else if fake_lifecycle.serializer_validation_exit_code <> 0 then
+      "fake-validation-command-failed-nonzero-exit"
+    else "fake-validation-command-succeeded"
+  in
+  let validation_failures =
+    match validation_command_status with
+    | "fake-validation-command-succeeded" | "not-run-invocation-not-successful"
+    | "not-run-artifact-validation-failed" ->
+        []
+    | "fake-validation-command-failed-nonzero-exit" ->
+        [ "fake-official-serializer-validation-command-nonzero-exit" ]
+    | _ -> [ "fake-official-serializer-validation-command-failed" ]
+  in
+  let failures =
+    version_failures @ candidate_failures @ invocation_failures
+    @ artifact_failures @ validation_failures
+  in
+  let fake_status =
+    if not requested_official then "not-requested"
+    else if failures = [] then "fake-serializer-lifecycle-complete-untrusted"
+    else "fake-serializer-lifecycle-failed"
+  in
+  let fake_serializer_version =
+    match version_probe_status with
+    | "fake-version-probe-succeeded" -> Some version_stdout
+    | _ -> None
+  in
+  let json =
+    `Assoc
+      [
+        ("format", `String "cabol-official-serializer-fake-lifecycle");
+        ("version", `Int 1);
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("enabled", `Bool true);
+        ("requestedOfficial", `Bool requested_official);
+        ("status", `String fake_status);
+        ("officialZkir", `Bool false);
+        ("rawZkirEmitted", `Bool false);
+        ( "candidateInputsReady",
+          `Bool candidate_input_report.candidate_inputs_ready );
+        ( "candidateInputValidationStatus",
+          `String candidate_input_status );
+        ( "candidateInputReadiness",
+          candidate_input_report.candidate_input_json );
+        ("versionProbeStatus", `String version_probe_status);
+        ("versionProbeExitCode", `Int fake_lifecycle.serializer_version_exit_code);
+        ("versionProbeOutput", `String version_stdout);
+        ( "compatibleVersionPrefix",
+          option_string_json
+            fake_lifecycle.serializer_compatible_version_prefix );
+        ( "versionCompatible",
+          match fake_serializer_version with
+          | Some _ -> `Bool true
+          | None ->
+              if requested_official
+                 && fake_lifecycle.serializer_version_exit_code = 0
+                 && version_stdout <> ""
+              then `Bool false
+              else `Null );
+        ("serializerVersion", option_string_json fake_serializer_version);
+        ("invocationStatus", `String invocation_status);
+        ("invocationExitCode", `Int fake_lifecycle.serializer_invocation_exit_code);
+        ( "artifactValidationStatus",
+          `String artifact_validation_status );
+        ( "validationCommandStatus",
+          `String validation_command_status );
+        ( "validationCommandExitCode",
+          `Int fake_lifecycle.serializer_validation_exit_code );
+        ("requiredSerializerArtifactCount", `Int (List.length artifact_rows));
+        ("artifactChecks", `List artifact_rows);
+        ("failures", string_list_json failures);
+        ( "message",
+          `String
+            (if not requested_official then
+               "Fake official serializer lifecycle was configured but official-direct-zkir was not requested."
+             else if failures = [] then
+               "Fake official serializer lifecycle produced complete text outputs, but CABOL keeps them untrusted and does not enable official ZKIR success."
+             else
+               "Fake official serializer lifecycle failed closed before any official text artifact could be trusted.") );
+      ]
+  in
+  {
+    fake_serializer_status = fake_status;
+    fake_serializer_version_probe_status = version_probe_status;
+    fake_serializer_candidate_input_status = candidate_input_status;
+    fake_serializer_invocation_status = invocation_status;
+    fake_serializer_artifact_validation_status = artifact_validation_status;
+    fake_serializer_validation_command_status = validation_command_status;
+    fake_serializer_version;
+    fake_serializer_failures = failures;
+    fake_serializer_json = json;
+  }
+
+let official_fake_serializer_lifecycle_disabled_json =
+  `Assoc
+    [
+      ("format", `String "cabol-official-serializer-fake-lifecycle");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("enabled", `Bool false);
+      ("status", `String "not-configured");
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("failures", `List []);
+    ]
+
+let official_serializer_tool_contract_json ~requested_official ~backend_mode
+    ~expected_contract ~output_dir ~official_serializer_tool_config
     official_text =
   let serializer_contract =
     field_or_null "officialSerializerContract" official_text
@@ -1542,31 +2246,123 @@ let official_serializer_tool_contract_json ~requested_official ~output_dir
   let serializer_contract_pinned =
     grammar_pinned || serializer_tool_contract_pinned
   in
+  let candidate_input_report =
+    official_serializer_candidate_input_report_json ~requested_official
+      ~backend_mode ~expected_contract ~serializer_pin_verified
+      ~serializer_contract_pinned ~planned_circuits official_text
+  in
+  let tool_command = official_serializer_tool_config.serializer_command in
+  let version_arg =
+    official_serializer_tool_config.serializer_version_arg
+    |> Option.value ~default:official_serializer_tool_default_version_arg
+  in
+  let tool_configured = Option.is_some tool_command in
+  let tool_available =
+    Option.map (fun command -> command_exists command) tool_command
+  in
+  let tool_discovery_status =
+    match tool_command, tool_available with
+    | None, _ -> "not-configured"
+    | Some _, Some true -> "configured-tool-available"
+    | Some _, Some false -> "configured-tool-missing"
+    | Some _, None -> "configured-tool-unknown"
+  in
+  let fake_lifecycle_result =
+    Option.map
+      (official_fake_serializer_lifecycle_json ~requested_official
+         ~candidate_input_report ~circuits:planned_circuits)
+      official_serializer_tool_config.serializer_fake_lifecycle
+  in
   let status =
     if not requested_official then "not-requested"
     else if stale_present then "stale-official-serializer-artifacts-present"
-    else if not serializer_pin_verified then "blocked-serializer-pin-not-verified"
-    else if not serializer_contract_pinned then
-      "blocked-official-serializer-contract-unpinned"
-    else if not serializer_implemented then
-      "configured-not-invoked-serializer-unimplemented"
-    else "configured-not-invoked-artifact-generation-disabled"
+    else
+      match fake_lifecycle_result with
+      | Some result -> result.fake_serializer_status
+      | None -> (
+          match tool_command, tool_available with
+          | Some _, Some false -> "configured-tool-missing"
+          | _ ->
+              if not serializer_pin_verified then
+                "blocked-serializer-pin-not-verified"
+              else if not serializer_contract_pinned then
+                "blocked-official-serializer-contract-unpinned"
+              else if not serializer_implemented then
+                "configured-not-invoked-serializer-unimplemented"
+              else "configured-not-invoked-artifact-generation-disabled")
   in
   let invocation_status =
     if not requested_official then "not-invoked-not-requested"
     else if stale_present then "not-invoked-stale-artifacts-present"
-    else if not serializer_pin_verified then "not-invoked-pin-not-verified"
-    else if not serializer_contract_pinned then
-      "not-invoked-serializer-contract-unpinned"
-    else if not serializer_implemented then
-      "not-invoked-serializer-unimplemented"
-    else "not-invoked-artifact-generation-disabled"
+    else if Option.is_some fake_lifecycle_result then
+      "not-invoked-fake-serializer-lifecycle-test"
+    else
+      match tool_command, tool_available with
+      | Some _, Some false -> "not-invoked-tool-missing"
+      | _ ->
+          if not serializer_pin_verified then "not-invoked-pin-not-verified"
+          else if not serializer_contract_pinned then
+            "not-invoked-serializer-contract-unpinned"
+          else if not serializer_implemented then
+            "not-invoked-serializer-unimplemented"
+          else "not-invoked-artifact-generation-disabled"
+  in
+  let tool_version_probe_status =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_serializer_version_probe_status
+    | None ->
+        if not requested_official then "not-run-not-requested"
+        else (
+          match tool_command, tool_available with
+          | None, _ -> "not-run-tool-not-configured"
+          | Some _, Some false -> "not-run-tool-missing"
+          | Some _, _ ->
+              if not serializer_pin_verified then "not-run-pin-not-verified"
+              else if not serializer_contract_pinned then
+                "not-run-serializer-contract-unpinned"
+              else if not serializer_implemented then
+                "not-run-serializer-unimplemented"
+              else "not-run-artifact-generation-disabled")
+  in
+  let tool_invocation_status =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_serializer_invocation_status
+    | None -> invocation_status
+  in
+  let serializer_version =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_serializer_version
+    | None -> None
+  in
+  let fake_lifecycle_failures =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_serializer_failures
+    | None -> []
+  in
+  let fake_lifecycle_json =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_serializer_json
+    | None -> official_fake_serializer_lifecycle_disabled_json
+  in
+  let fake_artifact_validation_status =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_serializer_artifact_validation_status
+    | None -> "not-run-fake-lifecycle-not-configured"
+  in
+  let fake_validation_command_status =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_serializer_validation_command_status
+    | None -> "not-run-fake-lifecycle-not-configured"
   in
   let blockers =
     if not requested_official then []
     else
       (if stale_present then [ "stale-official-serializer-artifacts-present" ]
        else [])
+      @
+      (match tool_command, tool_available with
+      | Some _, Some false -> [ "official-serializer-tool-unavailable" ]
+      | _ -> [])
       @
       (if serializer_pin_verified then []
        else [ "official-serializer-pin-not-verified" ])
@@ -1576,6 +2372,7 @@ let official_serializer_tool_contract_json ~requested_official ~output_dir
       @
       (if serializer_implemented then []
        else [ "official-zkir-serializer-unimplemented" ])
+      @ fake_lifecycle_failures
   in
   `Assoc
     [
@@ -1588,10 +2385,33 @@ let official_serializer_tool_contract_json ~requested_official ~output_dir
       ("rawZkirEmitted", `Bool false);
       ("invoked", `Bool false);
       ("invocationStatus", `String invocation_status);
+      ( "failurePhase",
+        if requested_official then
+          `String "official-serializer-artifact-lifecycle"
+        else `Null );
       ("artifactRoot", `String "direct-zkir/official/");
       ("candidateRoot", `String "direct-zkir/official-text/");
       ( "officialDirectGenerationDecision",
         official_direct_generation_decision_json );
+      ("toolKind", `String "external-command-or-library-binding");
+      ("toolDelegationConfigured", `Bool tool_configured);
+      ("toolEnvVar", `String official_serializer_tool_env_var);
+      ( "toolVersionArgEnvVar",
+        `String official_serializer_tool_version_arg_env_var );
+      ("toolCommand", option_string_json tool_command);
+      ("toolName", option_string_json tool_command);
+      ("toolAvailable", option_bool_json tool_available);
+      ("toolDiscoveryStatus", `String tool_discovery_status);
+      ("toolVersionProbeArgument", `String version_arg);
+      ( "versionProbeCommand",
+        match tool_command with
+        | None -> `Null
+        | Some command -> string_list_json [ command; version_arg ] );
+      ( "versionProbePolicy",
+        `String "fake-lifecycle-only-until-official-serializer-implemented" );
+      ("toolVersionProbeStatus", `String tool_version_probe_status);
+      ("toolInvocationStatus", `String tool_invocation_status);
+      ("serializerVersion", option_string_json serializer_version);
       ("pinStatus", `String pin_status);
       ("pinDecisionStatus", `String pin_decision_status);
       ("serializerPinVerifiedOfficial", `Bool serializer_pin_verified);
@@ -1628,6 +2448,21 @@ let official_serializer_tool_contract_json ~requested_official ~output_dir
       ("plannedCircuitCount", `Int (List.length planned_circuits));
       ("plannedCircuits", string_list_json planned_circuits);
       ("plannedOutputs", `List planned_outputs);
+      ( "candidateInputsReady",
+        `Bool candidate_input_report.candidate_inputs_ready );
+      ( "candidateInputValidationStatus",
+        `String candidate_input_report.candidate_input_status );
+      ( "candidateInputValidationFailures",
+        string_list_json candidate_input_report.candidate_input_failures );
+      ( "candidateInputReadiness",
+        candidate_input_report.candidate_input_json );
+      ( "fakeSerializerLifecycleConfigured",
+        `Bool (Option.is_some fake_lifecycle_result) );
+      ( "fakeSerializerOutputValidationStatus",
+        `String fake_artifact_validation_status );
+      ( "fakeSerializerValidationCommandStatus",
+        `String fake_validation_command_status );
+      ("fakeSerializerLifecycle", fake_lifecycle_json);
       ("staleArtifactsPresent", `Bool stale_present);
       ("staleArtifacts", string_list_json stale_artifacts);
       ("blockers", string_list_json blockers);
@@ -1637,8 +2472,12 @@ let official_serializer_tool_contract_json ~requested_official ~output_dir
              "Official serializer tool contract was not requested for this backend mode."
            else if stale_present then
              "Official serializer outputs already exist under direct-zkir/official/, but CABOL did not generate trusted official artifacts for this compile."
+           else if Option.is_some fake_lifecycle_result then
+             "Fake official serializer lifecycle evidence was recorded, but CABOL keeps official-direct-zkir fail-closed and does not trust fake text outputs."
            else if not serializer_contract_pinned then
              "Official serializer pin evidence is not sufficient to invoke or trust an official .zkir serializer."
+           else if tool_available = Some false then
+             "The configured official serializer command was not found or is not executable. CABOL has not invoked it."
            else if not serializer_implemented then
              "Official serializer contract is pinned, but CABOL has not implemented or invoked the official .zkir serializer."
            else
@@ -1830,21 +2669,6 @@ let official_direct_circuit_proof_artifacts_json ~output_dir ~failure_phase
       ("verifierKey", status "official-verifier-key" "verifier");
       ("sourceMap", status "official-zkir-source-map" "zkir.map.json");
     ]
-
-let string_has_prefix ~prefix value =
-  let prefix_len = String.length prefix in
-  String.length value >= prefix_len && String.sub value 0 prefix_len = prefix
-
-let fake_output_state_name = function
-  | FakeMissing -> "missing"
-  | FakeEmpty -> "empty"
-  | FakePresent _ -> "present"
-  | FakeStale _ -> "stale"
-
-let official_fake_output_state_for_path outputs path =
-  match List.assoc_opt path outputs with
-  | Some state -> state
-  | None -> FakeMissing
 
 let official_delegated_artifact_specs circuit =
   [
@@ -3645,8 +4469,8 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
     ]
 
 let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
-    ~official_proof_tool_config ~direct_zkir_rendered_artifacts
-    ~direct_zkir_sidecar_files diagnostics =
+    ~official_proof_tool_config ~official_serializer_tool_config
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   let artifact name = `String name in
   let proof_circuit_names = proof_circuits ir in
   let direct_zkir_comparison =
@@ -3743,7 +4567,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         Direct_zkir_emit.official_text_summary_json direct_zkir_official_text );
       ( "officialDirectSerializerToolContract",
         official_serializer_tool_contract_json
-          ~requested_official:(backend_mode = Official_direct_zkir) ~output_dir
+          ~requested_official:(backend_mode = Official_direct_zkir)
+          ~backend_mode ~expected_contract:ir.Midnight_ir.contract_name
+          ~output_dir
+          ~official_serializer_tool_config
           direct_zkir_official_text );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
@@ -3842,15 +4669,16 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ]
 
 let artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
-    ~official_proof_tool_config ~direct_zkir_rendered_artifacts
-    ~direct_zkir_sidecar_files diagnostics =
+    ~official_proof_tool_config ~official_serializer_tool_config
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
-    ~official_proof_tool_config ~direct_zkir_rendered_artifacts
-    ~direct_zkir_sidecar_files diagnostics
+    ~official_proof_tool_config ~official_serializer_tool_config
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   |> Midnight_ir.pp_json
 
 let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
-    ~official_proof_tool_config ~official_serializer_pin =
+    ~official_proof_tool_config ~official_serializer_tool_config
+    ~official_serializer_pin =
   let proof_circuit_names = proof_circuits ir in
   let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
   let proof_plan =
@@ -3911,7 +4739,10 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
         official_text |> Direct_zkir_emit.official_text_summary_json );
       ( "officialDirectSerializerToolContract",
         official_serializer_tool_contract_json
-          ~requested_official:(backend_mode = Official_direct_zkir) ~output_dir
+          ~requested_official:(backend_mode = Official_direct_zkir)
+          ~backend_mode ~expected_contract:ir.Midnight_ir.contract_name
+          ~output_dir
+          ~official_serializer_tool_config
           official_text );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
@@ -3925,14 +4756,17 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ]
 
 let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
-    ~official_proof_tool_config ~official_serializer_pin =
+    ~official_proof_tool_config ~official_serializer_tool_config
+    ~official_serializer_pin =
   proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
-    ~official_proof_tool_config ~official_serializer_pin
+    ~official_proof_tool_config ~official_serializer_tool_config
+    ~official_serializer_pin
   |> Midnight_ir.pp_json
 
 let compile_to_directory ?(invoke_toolchain = true)
     ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
+    ?(official_serializer_tool_config = official_serializer_tool_config_from_env ())
     ?official_serializer_pin
     ~output_dir program =
   ensure_dir output_dir;
@@ -4163,12 +4997,13 @@ let compile_to_directory ?(invoke_toolchain = true)
   in
   let artifact_manifest =
     artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
-      ~official_proof_tool_config ~direct_zkir_rendered_artifacts
-      ~direct_zkir_sidecar_files diagnostics
+      ~official_proof_tool_config ~official_serializer_tool_config
+      ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   in
   let proof_artifact_index_text =
     proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
-      ~official_proof_tool_config ~official_serializer_pin
+      ~official_proof_tool_config ~official_serializer_tool_config
+      ~official_serializer_pin
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;
