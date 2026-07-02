@@ -1352,6 +1352,11 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
   assert_contains "official emitter records pure hash candidate status"
     {|"status": "typed-model-ready-official-format-unimplemented"|}
     emitter;
+  assert_contains "official emitter records validation status"
+    {|"officialEmitterValidationStatus": "typed-model-valid-official-format-unimplemented"|}
+    emitter;
+  assert_contains "official emitter validation accepts typed model"
+    {|"typedModelValid": true|} emitter;
   assert_contains "official emitter keeps official ZKIR disabled"
     {|"officialZkir": false|} emitter;
   assert_contains "official emitter keeps raw emission disabled"
@@ -1426,8 +1431,140 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"officialDirectEmitter": {|} manifest;
   assert_contains "manifest summary records pure candidate count"
     {|"phaseScopeCandidateCircuitCount": 1|} manifest;
+  assert_contains "manifest summary records official emitter validation"
+    {|"officialEmitterValidationStatus": "typed-model-valid-official-format-unimplemented"|}
+    manifest;
   assert_contains "manifest summary records format blocker"
     {|"official-zkir-format-unimplemented"|} manifest
+
+let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
+  let source_ref =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String "bad");
+        ("instructionId", `String "instr-dup");
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let malformed_encoder_input =
+    `Assoc
+      [
+        ("contract", `String "MALFORMED-OFFICIAL-EMITTER-INPUT");
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("sourceName", `String "BAD");
+                  ("compactName", `String "bad");
+                  ("returnType", `String "Bytes<32>");
+                  ( "encoderInputValidation",
+                    `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                  ( "publicInputWireIds",
+                    `List [ `String "wire-arg"; `String "wire-public-missing" ]
+                  );
+                  ("ledgerReadWireIds", `List []);
+                  ("ledgerWriteWireIds", `List []);
+                  ("witnessCallbackArgumentWireIds", `List []);
+                  ("witnessCallbackReturnWireIds", `List []);
+                  ("witnessStorageWires", `List []);
+                  ( "returnWireIds",
+                    `List [ `String "wire-secret"; `String "wire-return-missing" ]
+                  );
+                  ( "wires",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-arg");
+                            ("sourceKind", `String "strange-source-kind");
+                            ("role", `String "public-input");
+                            ("type", `String "Bytes<32>");
+                          ];
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-arg");
+                            ("sourceKind", `String "value");
+                            ("role", `String "not-a-wire-role");
+                            ("type", `String "Bytes<32>");
+                          ];
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-secret");
+                            ("sourceKind", `String "value");
+                            ("role", `String "witness");
+                            ("type", `String "Bytes<32>");
+                          ];
+                      ] );
+                  ( "instructions",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-dup");
+                            ("wireOpcode", `String "wire.expr.future-unknown");
+                            ("inputWireIds", `List [ `String "wire-missing" ]);
+                            ("outputWireIds", `List [ `String "wire-out" ]);
+                          ];
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-dup");
+                            ("wireOpcode", `String "wire.return");
+                            ("inputWireIds", `List [ `String "wire-secret" ]);
+                            ("outputWireIds", `List [ `String "wire-out" ]);
+                            ("encoderPayload", `Assoc []);
+                            ("sourceInstructionRef", source_ref);
+                          ];
+                      ] );
+                ];
+            ] );
+      ]
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+      malformed_encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "malformed typed model has validation format"
+    {|"format": "cabol-official-direct-emitter-validation"|} emitter;
+  assert_contains "malformed typed model sets top-level status"
+    {|"status": "blocked-by-malformed-typed-model"|} emitter;
+  assert_contains "malformed typed model sets validation status"
+    {|"officialEmitterValidationStatus": "blocked-by-malformed-typed-model"|}
+    emitter;
+  assert_contains "malformed typed model is not valid"
+    {|"typedModelValid": false|} emitter;
+  assert_contains "malformed typed model has no phase candidate"
+    {|"phaseScopeCandidateCircuitCount": 0|} emitter;
+  assert_contains "malformed typed model stays non-official"
+    {|"officialZkir": false|} emitter;
+  assert_contains "malformed typed model does not emit raw zkir"
+    {|"rawZkirEmitted": false|} emitter;
+  assert_contains "duplicate wire id is a blocker"
+    {|"official-duplicate-wire-id"|} emitter;
+  assert_contains "duplicate instruction id is a blocker"
+    {|"official-duplicate-instruction-id"|} emitter;
+  assert_contains "duplicate output wire is a blocker"
+    {|"official-duplicate-output-wire"|} emitter;
+  assert_contains "unresolved instruction wire is a blocker"
+    {|"official-wire-reference-unresolved"|} emitter;
+  assert_contains "unresolved public input boundary is a blocker"
+    {|"official-public-input-wire-unresolved"|} emitter;
+  assert_contains "unresolved return boundary is a blocker"
+    {|"official-return-wire-unresolved"|} emitter;
+  assert_contains "unknown source kind is a blocker"
+    {|"official-wire-source-kind-unknown"|} emitter;
+  assert_contains "unknown role is a blocker"
+    {|"official-wire-role-unknown"|} emitter;
+  assert_contains "unknown opcode is a blocker"
+    {|"official-wire-opcode-unknown"|} emitter;
+  assert_contains "missing payload is a blocker"
+    {|"official-encoder-payload-missing"|} emitter;
+  assert_contains "missing source instruction ref is a blocker"
+    {|"official-source-instruction-ref-missing"|} emitter;
+  assert_contains "private return wire is a blocker"
+    {|"official-private-return-wire"|} emitter
 
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
@@ -24351,6 +24488,8 @@ let suite =
          >:: test_midnight_backend_mode_selection_is_explicit;
          "official direct emitter model handles pure public circuit"
          >:: test_midnight_official_direct_emitter_model_for_pure_public;
+         "official direct emitter rejects malformed typed rows"
+         >:: test_midnight_official_direct_emitter_rejects_malformed_typed_rows;
          "manifest records map boundary metadata"
          >:: test_midnight_manifest_records_map_boundary_metadata;
          "direct handoff allows disclosed map insert"

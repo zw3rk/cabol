@@ -239,6 +239,9 @@ let midnight_preview_compiles _ =
     assert_bool "ledger preview blocks official scope"
       (contains direct_zkir_official_emitter
          {|"status": "blocked-by-official-scope"|});
+    assert_bool "ledger preview records official validation status"
+      (contains direct_zkir_official_emitter
+         {|"officialEmitterValidationStatus": "blocked-by-official-scope"|});
     assert_bool "official emitter map has expected format"
       (contains direct_zkir_official_emitter_map
          {|"format": "cabol-direct-zkir-official-emitter-map"|});
@@ -553,6 +556,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "official emitter records pure public candidate"
       (contains direct_zkir_official_emitter
          {|"status": "typed-model-ready-official-format-unimplemented"|});
+    assert_bool "official emitter records pure validation status"
+      (contains direct_zkir_official_emitter
+         {|"officialEmitterValidationStatus": "typed-model-valid-official-format-unimplemented"|});
     assert_bool "official emitter records pure candidate circuit"
       (contains direct_zkir_official_emitter
          {|"phaseScopeCandidateCircuits": [ "commit" ]|});

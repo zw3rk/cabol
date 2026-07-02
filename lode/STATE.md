@@ -1477,6 +1477,19 @@ sidecar `contract.direct-zkir-official-emitter.map.json`; these artifacts
 are a typed model and validation/source-map surface only. The sidecar
 preserves typed circuit, wire, instruction, expression, and
 source-instruction reference rows with future `.zkir` line placeholders.
+The typed model and summary also embed an
+`officialEmitterValidation` object for the
+`official-emitter-validation` phase, with `typedModelValid`,
+`officialScopeReady`, `officialTextEmissionImplemented: false`,
+`readyForOfficialTextEmission: false`, issue counts, issue reasons, and
+per-circuit validation rows. Direct malformed-row tests now feed
+synthetic encoder-input JSON into the official-emitter model and verify
+that duplicate wire IDs, duplicate instruction IDs, duplicate output
+wires, unresolved instruction and boundary wires, unknown source kinds,
+unknown roles, unknown opcodes, missing payloads, missing
+`sourceInstructionRef` rows, and private witness return wires all block
+with `blocked-by-malformed-typed-model` before any future official
+`.zkir` text can be written.
 The model can classify pure public circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,

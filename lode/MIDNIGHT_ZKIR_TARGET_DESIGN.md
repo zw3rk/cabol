@@ -1409,6 +1409,33 @@ First implementation slice (2026-07-02):
   a typed official-emitter model and reference map exist without
   confusing them with official ZKIR.
 
+Second implementation slice (2026-07-02):
+
+- The typed official-direct emitter now exposes an explicit
+  `officialEmitterValidation` object at the top level, per circuit, and
+  in the manifest/proof-index `officialDirectEmitter` summary. The
+  validation phase is named `official-emitter-validation`, records
+  `typedModelValid`, `officialScopeReady`,
+  `officialTextEmissionImplemented: false`,
+  `readyForOfficialTextEmission: false`, issue counts, issue reasons,
+  and per-issue structured metadata.
+- The validator rejects malformed typed rows before any future `.zkir`
+  text can be written. Current blockers include duplicate wire IDs,
+  duplicate instruction IDs, duplicate output wires, unresolved
+  instruction and boundary wires, unknown wire source kinds, unknown
+  roles, unknown opcodes, missing encoder payloads, missing source
+  instruction references, and witness/private return wires at public
+  return boundaries.
+- The role vocabulary now matches the encoder-input surface used by
+  direct handoff: `public-input`, `public-argument`, `constant`,
+  `working`, `ledger`, `ledger-read`, `ledger-write`, `linkage`, and
+  `witness`.
+- A direct malformed-row regression test feeds synthetic encoder-input
+  JSON into `Direct_zkir_emit.to_yojson_from_encoder_input`, proving the
+  official model reports `blocked-by-malformed-typed-model` and preserves
+  every blocker as structured validation metadata without claiming
+  official or raw ZKIR emission.
+
 Still open in this phase:
 
 - implement the official textual `.zkir` serializer;
@@ -1416,8 +1443,8 @@ Still open in this phase:
   official `.zkir` source map once textual `.zkir` emission exists;
 - replace the hard fail-closed `official-direct-zkir` backend with a
   validator-gated path for the first pure public scope;
-- add negative tests that feed malformed typed emitter rows directly,
-  not only through encoder-input artifacts.
+- broaden direct malformed-row tests as new official emitter nodes are
+  introduced.
 
 Required work:
 

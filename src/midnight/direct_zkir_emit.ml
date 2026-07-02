@@ -5,9 +5,13 @@ type source_kind =
 
 type wire_role =
   | Public_input
+  | Public_argument
   | Constant
   | Working
   | Ledger
+  | Ledger_read
+  | Ledger_write
+  | Linkage
   | Witness
   | Unknown_role of string
 
@@ -86,6 +90,17 @@ type model = {
   circuits : circuit list;
 }
 
+type validation_issue = {
+  category : string;
+  reason : string;
+  severity : string;
+  wire_id : string option;
+  instruction_id : string option;
+  field : string option;
+  expected : string option;
+  observed : string option;
+}
+
 let official_format_unimplemented = "official-zkir-format-unimplemented"
 
 let string_list_json values =
@@ -130,6 +145,42 @@ let unique_strings values =
            Hashtbl.add seen value ();
            true))
 
+let duplicate_strings values =
+  values
+  |> List.filter (fun value ->
+         List.length (List.filter (( = ) value) values) > 1)
+  |> unique_strings
+
+let issue ?wire_id ?instruction_id ?field ?expected ?observed ~category
+    reason =
+  {
+    category;
+    reason;
+    severity = "blocker";
+    wire_id;
+    instruction_id;
+    field;
+    expected;
+    observed;
+  }
+
+let opt_field name value =
+  match value with None -> [] | Some value -> [ (name, `String value) ]
+
+let validation_issue_to_yojson ~circuit issue =
+  `Assoc
+    ([
+       ("circuit", `String circuit);
+       ("category", `String issue.category);
+       ("reason", `String issue.reason);
+       ("severity", `String issue.severity);
+     ]
+    @ opt_field "wireId" issue.wire_id
+    @ opt_field "instructionId" issue.instruction_id
+    @ opt_field "field" issue.field
+    @ opt_field "expected" issue.expected
+    @ opt_field "observed" issue.observed)
+
 let source_kind_of_string = function
   | "value" -> Value
   | "expression" -> Expression
@@ -142,17 +193,25 @@ let source_kind_to_string = function
 
 let role_of_string = function
   | "public-input" -> Public_input
+  | "public-argument" -> Public_argument
   | "constant" -> Constant
   | "working" -> Working
   | "ledger" -> Ledger
+  | "ledger-read" -> Ledger_read
+  | "ledger-write" -> Ledger_write
+  | "linkage" -> Linkage
   | "witness" -> Witness
   | other -> Unknown_role other
 
 let role_to_string = function
   | Public_input -> "public-input"
+  | Public_argument -> "public-argument"
   | Constant -> "constant"
   | Working -> "working"
   | Ledger -> "ledger"
+  | Ledger_read -> "ledger-read"
+  | Ledger_write -> "ledger-write"
+  | Linkage -> "linkage"
   | Witness -> "witness"
   | Unknown_role value -> value
 
@@ -263,22 +322,197 @@ let instruction_of_yojson json =
     source_instruction_ref = assoc "sourceInstructionRef" json;
   }
 
-let wire_ids wires = List.map (fun wire -> wire.wire_id) wires
+let wire_ids (wires : wire list) =
+  List.map (fun (wire : wire) -> wire.wire_id) wires
 
-let missing_wire_ids wires instructions =
+let missing_wire_ids (wires : wire list) (instructions : instruction list) =
   let known = Hashtbl.create 32 in
   List.iter (fun id -> Hashtbl.replace known id ()) (wire_ids wires);
   instructions
-  |> List.concat_map (fun instruction ->
+  |> List.concat_map (fun (instruction : instruction) ->
          instruction.input_wire_ids @ instruction.output_wire_ids)
   |> List.filter (fun id -> not (Hashtbl.mem known id))
   |> unique_strings
 
 let missing_payload_instruction_ids instructions =
   instructions
-  |> List.filter_map (fun instruction ->
+  |> List.filter_map (fun (instruction : instruction) ->
          if instruction.payload_present then None
          else Some instruction.instruction_id)
+
+let wire_id_known (wires : wire list) id =
+  List.exists (fun (wire : wire) -> wire.wire_id = id) wires
+
+let wire_by_id (wires : wire list) id =
+  List.find_opt (fun (wire : wire) -> wire.wire_id = id) wires
+
+let all_instruction_output_wire_ids (instructions : instruction list) =
+  List.concat_map
+    (fun (instruction : instruction) -> instruction.output_wire_ids)
+    instructions
+
+let boundary_wire_reference_issues ~field ~reason wires ids =
+  ids
+  |> List.filter_map (fun id ->
+         if wire_id_known wires id then None
+         else
+           Some
+             (issue ~wire_id:id ~field ~category:"malformed-typed-model"
+                reason))
+
+let public_input_role_issues wires ids =
+  ids
+  |> List.filter_map (fun id ->
+         match wire_by_id wires id with
+         | Some { role = Some (Public_input | Public_argument | Linkage); _ }
+         | None ->
+             None
+         | Some wire ->
+             Some
+               (issue ~wire_id:id ~field:"publicInputWireIds"
+                  ~expected:"public-input|public-argument|linkage"
+                  ~observed:
+                    (match wire.role with
+                    | None -> "<missing-role>"
+                    | Some role -> role_to_string role)
+                  ~category:"malformed-typed-model"
+                  "official-public-input-role-mismatch"))
+
+let private_return_wire_issues wires ids =
+  ids
+  |> List.filter_map (fun id ->
+         match wire_by_id wires id with
+         | Some { role = Some Witness; _ } ->
+             Some
+               (issue ~wire_id:id ~field:"returnWireIds" ~expected:"public-return"
+                  ~observed:"witness"
+                  ~category:"malformed-typed-model"
+                  "official-private-return-wire")
+         | _ -> None)
+
+let typed_model_validation_issues (circuit : circuit) =
+  let duplicate_wire_issues =
+    duplicate_strings (wire_ids circuit.wires)
+    |> List.map (fun id ->
+           issue ~wire_id:id ~field:"wires[].wireId"
+             ~category:"malformed-typed-model" "official-duplicate-wire-id")
+  in
+  let duplicate_instruction_issues =
+    duplicate_strings
+      (List.map
+         (fun (instruction : instruction) -> instruction.instruction_id)
+         circuit.instructions)
+    |> List.map (fun id ->
+           issue ~instruction_id:id ~field:"instructions[].instructionId"
+             ~category:"malformed-typed-model"
+             "official-duplicate-instruction-id")
+  in
+  let duplicate_output_issues =
+    duplicate_strings (all_instruction_output_wire_ids circuit.instructions)
+    |> List.map (fun id ->
+           issue ~wire_id:id ~field:"instructions[].outputWireIds"
+             ~category:"malformed-typed-model"
+             "official-duplicate-output-wire")
+  in
+  let unresolved_wire_issues =
+    missing_wire_ids circuit.wires circuit.instructions
+    |> List.map (fun id ->
+           issue ~wire_id:id ~field:"instructions[].inputWireIds/outputWireIds"
+             ~category:"malformed-typed-model"
+             "official-wire-reference-unresolved")
+  in
+  let missing_payload_issues =
+    missing_payload_instruction_ids circuit.instructions
+    |> List.map (fun id ->
+           issue ~instruction_id:id ~field:"encoderPayload"
+             ~category:"malformed-typed-model"
+             "official-encoder-payload-missing")
+  in
+  let unknown_source_kind_issues =
+    circuit.wires
+    |> List.filter_map (fun wire ->
+           match wire.source_kind with
+           | Unknown_source_kind observed ->
+               Some
+                 (issue ~wire_id:wire.wire_id ~field:"sourceKind"
+                    ~expected:"value|expression" ~observed
+                    ~category:"malformed-typed-model"
+                    "official-wire-source-kind-unknown")
+           | Value | Expression -> None)
+  in
+  let unknown_role_issues =
+    circuit.wires
+    |> List.filter_map (fun wire ->
+           match wire.role with
+           | Some (Unknown_role observed) ->
+               Some
+                 (issue ~wire_id:wire.wire_id ~field:"role"
+                    ~expected:
+                      "public-input|public-argument|constant|working|ledger|ledger-read|ledger-write|linkage|witness"
+                    ~observed ~category:"malformed-typed-model"
+                    "official-wire-role-unknown")
+           | Some
+               ( Public_input | Public_argument | Constant | Working | Ledger
+               | Ledger_read | Ledger_write | Linkage | Witness )
+           | None ->
+               None)
+  in
+  let unknown_opcode_issues =
+    circuit.instructions
+    |> List.filter_map (fun (instruction : instruction) ->
+           match instruction.opcode with
+           | Unsupported_opcode observed ->
+               Some
+                 (issue ~instruction_id:instruction.instruction_id
+                    ~field:"wireOpcode" ~observed
+                    ~category:"malformed-typed-model"
+                    "official-wire-opcode-unknown")
+           | _ -> None)
+  in
+  let missing_source_ref_issues =
+    circuit.instructions
+    |> List.filter_map (fun (instruction : instruction) ->
+           match instruction.source_instruction_ref with
+           | Some _ -> None
+           | None ->
+               Some
+                 (issue ~instruction_id:instruction.instruction_id
+                    ~field:"sourceInstructionRef"
+                    ~category:"malformed-typed-model"
+                    "official-source-instruction-ref-missing"))
+  in
+  duplicate_wire_issues @ duplicate_instruction_issues
+  @ duplicate_output_issues @ unresolved_wire_issues @ missing_payload_issues
+  @ unknown_source_kind_issues @ unknown_role_issues @ unknown_opcode_issues
+  @ missing_source_ref_issues
+  @ boundary_wire_reference_issues ~field:"publicInputWireIds"
+      ~reason:"official-public-input-wire-unresolved" circuit.wires
+      circuit.public_input_wire_ids
+  @ boundary_wire_reference_issues ~field:"ledgerReadWireIds"
+      ~reason:"official-ledger-read-wire-unresolved" circuit.wires
+      circuit.ledger_read_wire_ids
+  @ boundary_wire_reference_issues ~field:"ledgerWriteWireIds"
+      ~reason:"official-ledger-write-wire-unresolved" circuit.wires
+      circuit.ledger_write_wire_ids
+  @ boundary_wire_reference_issues ~field:"witnessCallbackArgumentWireIds"
+      ~reason:"official-witness-callback-argument-wire-unresolved"
+      circuit.wires circuit.witness_callback_argument_wire_ids
+  @ boundary_wire_reference_issues ~field:"witnessCallbackReturnWireIds"
+      ~reason:"official-witness-callback-return-wire-unresolved"
+      circuit.wires circuit.witness_callback_return_wire_ids
+  @ boundary_wire_reference_issues ~field:"witnessStorageWires"
+      ~reason:"official-witness-storage-wire-unresolved" circuit.wires
+      circuit.witness_storage_wire_ids
+  @ boundary_wire_reference_issues ~field:"returnWireIds"
+      ~reason:"official-return-wire-unresolved" circuit.wires
+      circuit.return_wire_ids
+  @ public_input_role_issues circuit.wires circuit.public_input_wire_ids
+  @ private_return_wire_issues circuit.wires circuit.return_wire_ids
+
+let typed_model_validation_reasons circuit =
+  typed_model_validation_issues circuit
+  |> List.map (fun (issue : validation_issue) -> issue.reason)
+  |> unique_strings
 
 let opcode_blockers instructions =
   instructions
@@ -298,9 +532,33 @@ let circuit_name circuit =
       (Option.value circuit.source_name ~default:"<unknown-circuit>")
 
 let structural_blockers row wires instructions =
+  let partial_circuit =
+    {
+      source_name = assoc_string "sourceName" row;
+      compact_name = assoc_string "compactName" row;
+      return_type = assoc_string "returnType" row;
+      ready_for_raw_encoder = ready_for_raw_encoder row;
+      public_input_wire_ids = assoc_string_list "publicInputWireIds" row;
+      ledger_read_wire_ids = assoc_string_list "ledgerReadWireIds" row;
+      ledger_write_wire_ids = assoc_string_list "ledgerWriteWireIds" row;
+      witness_callback_argument_wire_ids =
+        assoc_string_list "witnessCallbackArgumentWireIds" row;
+      witness_callback_return_wire_ids =
+        assoc_string_list "witnessCallbackReturnWireIds" row;
+      witness_storage_wire_ids =
+        assoc_list "witnessStorageWires" row
+        |> List.filter_map (assoc_string "wireId");
+      return_wire_ids = assoc_string_list "returnWireIds" row;
+      wires;
+      instructions;
+      structural_blockers = [];
+    }
+  in
   let missing_wires = missing_wire_ids wires instructions in
   let missing_payloads = missing_payload_instruction_ids instructions in
   let base =
+    typed_model_validation_reasons partial_circuit
+    @
     (if ready_for_raw_encoder row then [] else [ "encoder-input-not-ready" ])
     @ (if missing_wires = [] then []
        else [ "official-wire-reference-unresolved" ])
@@ -364,7 +622,7 @@ let model_of_encoder_input ?(source_encoder_input =
     circuits = List.map circuit_of_yojson (assoc_list "circuits" encoder_input);
   }
 
-let wire_to_yojson wire =
+let wire_to_yojson (wire : wire) =
   `Assoc
     [
       ("wireId", `String wire.wire_id);
@@ -377,7 +635,7 @@ let wire_to_yojson wire =
       ("constantValue", opt_json wire.constant_value);
     ]
 
-let instruction_to_yojson instruction =
+let instruction_to_yojson (instruction : instruction) =
   `Assoc
     [
       ("instructionId", `String instruction.instruction_id);
@@ -396,11 +654,43 @@ let instruction_to_yojson instruction =
         | Some blocker -> `String blocker );
     ]
 
-let circuit_official_blockers circuit =
+let circuit_official_blockers (circuit : circuit) =
   if circuit.structural_blockers = [] then [ official_format_unimplemented ]
   else circuit.structural_blockers
 
-let circuit_to_yojson circuit =
+let circuit_validation_issues (circuit : circuit) =
+  typed_model_validation_issues circuit
+
+let circuit_validation_json (circuit : circuit) =
+  let issues = circuit_validation_issues circuit in
+  let name = circuit_name circuit in
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-emitter-circuit-validation");
+      ("version", `Int 1);
+      ("phase", `String "official-emitter-validation");
+      ("scope", `String "pure-public-circuit-v1");
+      ("circuit", `String name);
+      ("typedModelValid", `Bool (issues = []));
+      ("scopeReady", `Bool (circuit.structural_blockers = []));
+      ("officialTextEmissionImplemented", `Bool false);
+      ("readyForOfficialTextEmission", `Bool false);
+      ("issueCount", `Int (List.length issues));
+      ( "issueReasons",
+        string_list_json
+          (issues
+          |> List.map (fun (issue : validation_issue) -> issue.reason)
+          |> unique_strings)
+      );
+      ("scopeBlockers", string_list_json circuit.structural_blockers);
+      ( "officialEmissionBlockers",
+        string_list_json (circuit_official_blockers circuit) );
+      ( "issues",
+        `List
+          (List.map (validation_issue_to_yojson ~circuit:name) issues) );
+    ]
+
+let circuit_to_yojson (circuit : circuit) =
   let pure_public_candidate = circuit.structural_blockers = [] in
   `Assoc
     [
@@ -412,6 +702,7 @@ let circuit_to_yojson circuit =
       ("readyForRawEncoder", `Bool circuit.ready_for_raw_encoder);
       ("purePublicCandidate", `Bool pure_public_candidate);
       ("officialEmissionReady", `Bool false);
+      ("officialEmitterValidation", circuit_validation_json circuit);
       ( "structuralBlockers",
         string_list_json circuit.structural_blockers );
       ( "officialEmissionBlockers",
@@ -430,7 +721,8 @@ let circuit_to_yojson circuit =
       ("typedWires", `List (List.map wire_to_yojson circuit.wires));
       ( "typedInstructionOrder",
         string_list_json
-          (List.map (fun instruction -> instruction.instruction_id)
+          (List.map
+             (fun (instruction : instruction) -> instruction.instruction_id)
              circuit.instructions) );
       ( "typedInstructions",
         `List (List.map instruction_to_yojson circuit.instructions) );
@@ -442,11 +734,54 @@ let phase_scope_candidates circuits =
 let scope_blocked circuits =
   List.filter (fun circuit -> circuit.structural_blockers <> []) circuits
 
+let model_validation_issues model =
+  model.circuits |> List.concat_map circuit_validation_issues
+
+let model_validation_status model =
+  let issues = model_validation_issues model in
+  if model.circuits = [] then "no-official-emitter-circuits"
+  else if issues <> [] then "blocked-by-malformed-typed-model"
+  else if phase_scope_candidates model.circuits = [] then
+    "blocked-by-official-scope"
+  else "typed-model-valid-official-format-unimplemented"
+
+let model_validation_json model =
+  let issues = model_validation_issues model in
+  let issue_reasons =
+    issues |> List.map (fun (issue : validation_issue) -> issue.reason)
+    |> unique_strings
+  in
+  let scope_blockers =
+    model.circuits
+    |> List.concat_map (fun circuit -> circuit.structural_blockers)
+    |> unique_strings
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-emitter-validation");
+      ("version", `Int 1);
+      ("phase", `String "official-emitter-validation");
+      ("scope", `String "pure-public-circuit-v1");
+      ("status", `String (model_validation_status model));
+      ("typedModelValid", `Bool (issues = []));
+      ("officialScopeReady", `Bool (scope_blockers = []));
+      ("officialTextEmissionImplemented", `Bool false);
+      ("readyForOfficialTextEmission", `Bool false);
+      ("validatedCircuitCount", `Int (List.length model.circuits));
+      ("issueCount", `Int (List.length issues));
+      ("issueReasons", string_list_json issue_reasons);
+      ("scopeBlockers", string_list_json scope_blockers);
+      ( "circuits",
+        `List (List.map circuit_validation_json model.circuits) );
+    ]
+
 let model_status model =
+  let validation_issues = model_validation_issues model in
   let candidates = phase_scope_candidates model.circuits in
   let blocked = scope_blocked model.circuits in
   match (model.circuits, candidates, blocked) with
   | [], _, _ -> "no-official-emitter-circuits"
+  | _, _, _ when validation_issues <> [] -> "blocked-by-malformed-typed-model"
   | _, _ :: _, [] -> "typed-model-ready-official-format-unimplemented"
   | _, _ :: _, _ :: _ -> "mixed-official-scope-candidates"
   | _, [], _ :: _ -> "blocked-by-official-scope"
@@ -463,12 +798,13 @@ let model_blocking_reasons model =
   in
   unique_strings (structural @ format)
 
-let to_yojson ?(source_encoder_input =
-    "contract.direct-zkir-encoder-input.json") ir =
-  let encoder_input = Direct_zkir_encoder_input.to_yojson ir in
+let to_yojson_from_encoder_input
+    ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
+    encoder_input =
   let model = model_of_encoder_input ~source_encoder_input encoder_input in
   let candidates = phase_scope_candidates model.circuits in
   let blocked = scope_blocked model.circuits in
+  let validation = model_validation_json model in
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-official-emitter");
@@ -482,6 +818,8 @@ let to_yojson ?(source_encoder_input =
       ("officialEmitterAvailable", `Bool false);
       ("typedModelBuilt", `Bool (model.circuits <> []));
       ("officialEmissionReady", `Bool false);
+      ("officialEmitterValidationStatus", field_or_null "status" validation);
+      ("officialEmitterValidation", validation);
       ( "officialEmissionBlockers",
         string_list_json (model_blocking_reasons model) );
       ("sourceEncoderInput", `String model.source_encoder_input);
@@ -499,6 +837,10 @@ let to_yojson ?(source_encoder_input =
           "CABOL built a typed official-direct emitter model from the encoder-input handoff. Official Midnight ZKIR text/binary emission is still disabled until the official format and key lifecycle are implemented." );
     ]
 
+let to_yojson ?source_encoder_input ir =
+  let encoder_input = Direct_zkir_encoder_input.to_yojson ir in
+  to_yojson_from_encoder_input ?source_encoder_input encoder_input
+
 let summary_json ?(artifact = "contract.direct-zkir-official-emitter.json")
     ?(map_artifact = "contract.direct-zkir-official-emitter.map.json") emitter =
   `Assoc
@@ -514,6 +856,10 @@ let summary_json ?(artifact = "contract.direct-zkir-official-emitter.json")
       ("officialEmitterAvailable", field_or_null "officialEmitterAvailable" emitter);
       ("typedModelBuilt", field_or_null "typedModelBuilt" emitter);
       ("officialEmissionReady", field_or_null "officialEmissionReady" emitter);
+      ( "officialEmitterValidationStatus",
+        field_or_null "officialEmitterValidationStatus" emitter );
+      ( "officialEmitterValidation",
+        field_or_null "officialEmitterValidation" emitter );
       ("typedCircuitCount", field_or_null "typedCircuitCount" emitter);
       ( "phaseScopeCandidateCircuitCount",
         field_or_null "phaseScopeCandidateCircuitCount" emitter );
@@ -532,7 +878,7 @@ let source_ref_field instruction =
   | None -> `Null
   | Some value -> value
 
-let wire_map_row ~circuit_name row_index wire =
+let wire_map_row ~circuit_name row_index (wire : wire) =
   `Assoc
     [
       ("row", `Int row_index);
@@ -547,7 +893,7 @@ let wire_map_row ~circuit_name row_index wire =
       ("expressionId", opt_string_json wire.expression_id);
     ]
 
-let instruction_map_row ~circuit_name row_index instruction =
+let instruction_map_row ~circuit_name row_index (instruction : instruction) =
   `Assoc
     [
       ("row", `Int row_index);
@@ -567,7 +913,7 @@ let instruction_map_row ~circuit_name row_index instruction =
       ("futureZkirColumn", `Null);
     ]
 
-let circuit_map_rows row_start circuit =
+let circuit_map_rows row_start (circuit : circuit) =
   let name = circuit_name circuit in
   let header =
     `Assoc
