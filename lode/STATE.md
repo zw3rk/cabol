@@ -54,10 +54,12 @@ drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It
 keeps the runtime cheque amount/key/signature, owner-hash binding,
 account balance transition, owner preservation, and attacker payout
-shape. A fresh `/tmp/cabol-bank12-pruned` run rebuilds `Prepared`,
+shape. The exact account input/output counts stay exact, while the three
+account datum-field witnesses now use `COUNT AT LEAST 1`. A fresh
+`/tmp/cabol-bank12-lower-bound-fields` run rebuilds `Prepared`,
 `Obligations`, and `Diagnostics` for a nonrecursive 95,551-byte /
 1,167-line / 185-builtin profile; the generated theorem has 13 source
-hypotheses and 30 valid-context hypotheses. Warmed
+hypotheses, 30 valid-context hypotheses, and 254 lines. Warmed
 `CabolBlaster.Theorems` still times out after 300s, so Bank-12 remains
 theorem-side proof-search work.
 

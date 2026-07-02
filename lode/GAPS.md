@@ -120,9 +120,12 @@
 > `Theorems` still times out after 300s.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
-> metadata; fresh `Prepared`, `Obligations`, and `Diagnostics` still
-> build for the nonrecursive profile, while warmed `Theorems` still
-> times out after 300s.
+> metadata. A later source pass kept the exact account input/output
+> counts but lowered the three account datum-field witnesses to
+> `COUNT AT LEAST 1`; fresh `Prepared`, `Obligations`, and `Diagnostics`
+> still build for the nonrecursive 95,551-byte / 1,167-line /
+> 185-builtin profile, while warmed `Theorems` still times out after
+> 300s.
 > A later bank-13 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata while preserving the valid-cheque-id before/after witnesses;

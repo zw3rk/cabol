@@ -2944,9 +2944,14 @@ dependencies.
   and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,
   owner-hash binding, account balance transition, owner preservation,
-  and attacker payout shape. Fresh non-theorem targets build for its
-  nonrecursive 95,551-byte / 1,167-line / 185-builtin profile, but
-  warmed `CabolBlaster.Theorems` still times out after 300s. A later
+  and attacker payout shape. A later source pass kept exact account
+  input/output counts but lowered the three account datum-field
+  witnesses to `COUNT AT LEAST 1`; fresh
+  `/tmp/cabol-bank12-lower-bound-fields` non-theorem targets build for
+  its nonrecursive 95,551-byte / 1,167-line / 185-builtin profile, with
+  a 13-source-hypothesis / 30-valid-context-hypothesis / 254-line
+  generated theorem, but warmed `CabolBlaster.Theorems` still times out
+  after 300s. A later
   bank-13 source-pruning pass removed proof-only config-reference, owner
   mirror, and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,
