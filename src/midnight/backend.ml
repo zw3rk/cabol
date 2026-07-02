@@ -1446,6 +1446,205 @@ type official_proof_tool_contract = {
   json : Yojson.Safe.t;
 }
 
+let official_serializer_tool_contract_json ~requested_official ~output_dir
+    official_text =
+  let serializer_contract =
+    field_or_null "officialSerializerContract" official_text
+  in
+  let pin_status =
+    match field_or_null "officialSerializerPinStatus" official_text with
+    | `String value -> value
+    | _ -> "unknown"
+  in
+  let pin_decision_status =
+    match field_or_null "officialSerializerPinDecisionStatus" official_text with
+    | `String value -> value
+    | _ -> "unknown"
+  in
+  let serializer_pin_verified =
+    bool_field_or_default "serializerPinVerifiedOfficial" ~default:false
+      official_text
+  in
+  let serializer_tool_contract_pinned =
+    bool_field_or_default "officialSerializerToolContractPinned" ~default:false
+      serializer_contract
+  in
+  let grammar_pinned =
+    bool_field_or_default "officialGrammarPinned" ~default:false
+      official_text
+  in
+  let serializer_implemented =
+    bool_field_or_default "officialSerializerImplemented" ~default:false
+      official_text
+  in
+  let format_finalized =
+    bool_field_or_default "officialFormatFinalized" ~default:false
+      official_text
+  in
+  let validation_command =
+    match
+      field_or_null "serializerPinValidation" serializer_contract
+      |> field_or_null "pin" |> field_or_null "validationCommand"
+    with
+    | `String value -> Some value
+    | _ -> None
+  in
+  let pinned_contract =
+    match field_or_null "pinnedOfficialSerializerContract" official_text with
+    | `String value -> Some value
+    | _ -> None
+  in
+  let pinned_contract_version =
+    match
+      field_or_null "pinnedOfficialSerializerContractVersion" official_text
+    with
+    | `String value -> Some value
+    | _ -> None
+  in
+  let planned_circuits =
+    string_list_field "officialTextCandidateCircuits" official_text
+  in
+  let planned_outputs =
+    planned_circuits
+    |> List.map (fun circuit ->
+           `Assoc
+             [
+               ("circuit", `String circuit);
+               ( "candidateText",
+                 `String
+                   (Printf.sprintf
+                      "direct-zkir/official-text/%s.zkir.candidate" circuit)
+               );
+               ( "candidateMap",
+                 `String
+                   (Printf.sprintf
+                      "direct-zkir/official-text/%s.zkir.candidate.map.json"
+                      circuit) );
+               ( "officialTextZkir",
+                 `String (official_direct_artifact_path circuit "zkir") );
+               ( "officialSourceMap",
+                 `String
+                   (official_direct_artifact_path circuit "zkir.map.json") );
+             ])
+  in
+  let has_suffix suffix value =
+    let suffix_len = String.length suffix in
+    let value_len = String.length value in
+    value_len >= suffix_len
+    && String.sub value (value_len - suffix_len) suffix_len = suffix
+  in
+  let stale_artifacts =
+    official_direct_existing_artifacts ~output_dir
+    |> List.filter (fun path ->
+           has_suffix ".zkir" path || has_suffix ".zkir.map.json" path)
+  in
+  let stale_present = stale_artifacts <> [] in
+  let serializer_contract_pinned =
+    grammar_pinned || serializer_tool_contract_pinned
+  in
+  let status =
+    if not requested_official then "not-requested"
+    else if stale_present then "stale-official-serializer-artifacts-present"
+    else if not serializer_pin_verified then "blocked-serializer-pin-not-verified"
+    else if not serializer_contract_pinned then
+      "blocked-official-serializer-contract-unpinned"
+    else if not serializer_implemented then
+      "configured-not-invoked-serializer-unimplemented"
+    else "configured-not-invoked-artifact-generation-disabled"
+  in
+  let invocation_status =
+    if not requested_official then "not-invoked-not-requested"
+    else if stale_present then "not-invoked-stale-artifacts-present"
+    else if not serializer_pin_verified then "not-invoked-pin-not-verified"
+    else if not serializer_contract_pinned then
+      "not-invoked-serializer-contract-unpinned"
+    else if not serializer_implemented then
+      "not-invoked-serializer-unimplemented"
+    else "not-invoked-artifact-generation-disabled"
+  in
+  let blockers =
+    if not requested_official then []
+    else
+      (if stale_present then [ "stale-official-serializer-artifacts-present" ]
+       else [])
+      @
+      (if serializer_pin_verified then []
+       else [ "official-serializer-pin-not-verified" ])
+      @
+      (if serializer_contract_pinned then []
+       else [ "official-zkir-serializer-contract-unpinned" ])
+      @
+      (if serializer_implemented then []
+       else [ "official-zkir-serializer-unimplemented" ])
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-serializer-tool-contract");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("requestedOfficial", `Bool requested_official);
+      ("status", `String status);
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("invoked", `Bool false);
+      ("invocationStatus", `String invocation_status);
+      ("artifactRoot", `String "direct-zkir/official/");
+      ("candidateRoot", `String "direct-zkir/official-text/");
+      ( "officialDirectGenerationDecision",
+        official_direct_generation_decision_json );
+      ("pinStatus", `String pin_status);
+      ("pinDecisionStatus", `String pin_decision_status);
+      ("serializerPinVerifiedOfficial", `Bool serializer_pin_verified);
+      ( "officialSerializerToolContractPinned",
+        `Bool serializer_tool_contract_pinned );
+      ("officialGrammarPinned", `Bool grammar_pinned);
+      ("officialFormatFinalized", `Bool format_finalized);
+      ("officialSerializerImplemented", `Bool serializer_implemented);
+      ("pinnedOfficialSerializerContract", option_string_json pinned_contract);
+      ( "pinnedOfficialSerializerContractVersion",
+        option_string_json pinned_contract_version );
+      ("validationCommand", option_string_json validation_command);
+      ( "validationCommandConfigured",
+        `Bool (Option.is_some validation_command) );
+      ( "requiredInputs",
+        string_list_json
+          [
+            "official-text-candidate-ast";
+            "official-text-candidate-map";
+            "midnight-abi";
+            "source-reference-map";
+          ] );
+      ( "requiredOutputs",
+        string_list_json [ "official-text-zkir"; "official-zkir-source-map" ]
+      );
+      ( "artifactSuffixes",
+        `Assoc
+          [
+            ("officialTextZkir", `String ".zkir");
+            ("officialSourceMap", `String ".zkir.map.json");
+            ("candidateText", `String ".zkir.candidate");
+            ("candidateMap", `String ".zkir.candidate.map.json");
+          ] );
+      ("plannedCircuitCount", `Int (List.length planned_circuits));
+      ("plannedCircuits", string_list_json planned_circuits);
+      ("plannedOutputs", `List planned_outputs);
+      ("staleArtifactsPresent", `Bool stale_present);
+      ("staleArtifacts", string_list_json stale_artifacts);
+      ("blockers", string_list_json blockers);
+      ( "message",
+        `String
+          (if not requested_official then
+             "Official serializer tool contract was not requested for this backend mode."
+           else if stale_present then
+             "Official serializer outputs already exist under direct-zkir/official/, but CABOL did not generate trusted official artifacts for this compile."
+           else if not serializer_contract_pinned then
+             "Official serializer pin evidence is not sufficient to invoke or trust an official .zkir serializer."
+           else if not serializer_implemented then
+             "Official serializer contract is pinned, but CABOL has not implemented or invoked the official .zkir serializer."
+           else
+             "Official serializer contract is pinned, but official serializer artifact generation is still disabled.") );
+    ]
+
 let official_direct_proof_tool_contract_json ~requested_official
     ~official_serializer_ready ~official_proof_tool_config official_text =
   let tool_command = official_proof_tool_config.command in
@@ -3542,6 +3741,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         `String "contract.direct-zkir-official-text.json" );
       ( "officialDirectText",
         Direct_zkir_emit.official_text_summary_json direct_zkir_official_text );
+      ( "officialDirectSerializerToolContract",
+        official_serializer_tool_contract_json
+          ~requested_official:(backend_mode = Official_direct_zkir) ~output_dir
+          direct_zkir_official_text );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
           ~official_proof_tool_config
@@ -3706,6 +3909,10 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
         `String "contract.direct-zkir-official-text.json" );
       ( "officialDirectText",
         official_text |> Direct_zkir_emit.official_text_summary_json );
+      ( "officialDirectSerializerToolContract",
+        official_serializer_tool_contract_json
+          ~requested_official:(backend_mode = Official_direct_zkir) ~output_dir
+          official_text );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
           ~official_proof_tool_config

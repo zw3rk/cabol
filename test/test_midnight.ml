@@ -2646,7 +2646,41 @@ let test_midnight_official_serializer_pin_validation _ =
   assert_contains "verified serializer pin keeps official zkir false"
     {|"officialZkir": false|} verified_serializer_manifest;
   assert_contains "verified serializer pin keeps raw zkir false"
-    {|"rawZkirEmitted": false|} verified_serializer_manifest
+    {|"rawZkirEmitted": false|} verified_serializer_manifest;
+  assert_contains "manifest records serializer tool contract"
+    {|"officialDirectSerializerToolContract": {|}
+    verified_serializer_manifest;
+  assert_contains "serializer tool contract format"
+    {|"format": "cabol-official-direct-serializer-tool-contract"|}
+    verified_serializer_manifest;
+  assert_contains "serializer tool contract remains uninvoked"
+    {|"invoked": false|} verified_serializer_manifest;
+  assert_contains "serializer tool contract records invocation blocker"
+    {|"invocationStatus": "not-invoked-serializer-unimplemented"|}
+    verified_serializer_manifest;
+  assert_contains "serializer tool contract records validation command"
+    {|"validationCommand": "midnight-zkir-serializer --validate <candidate>"|}
+    verified_serializer_manifest;
+  assert_contains "serializer tool contract records planned outputs"
+    {|"plannedOutputs": [|} verified_serializer_manifest;
+  assert_contains "serializer tool contract records official text path"
+    {|"direct-zkir/official/commit.zkir"|} verified_serializer_manifest;
+  assert_contains "serializer tool contract records official map path"
+    {|"direct-zkir/official/commit.zkir.map.json"|}
+    verified_serializer_manifest;
+  assert_contains "serializer tool contract records candidate input"
+    {|"direct-zkir/official-text/commit.zkir.candidate"|}
+    verified_serializer_manifest;
+  let verified_serializer_proof_index =
+    read_file
+      (Filename.concat verified_serializer_dir "contract.proof-artifacts.json")
+  in
+  assert_contains "proof index records serializer tool contract"
+    {|"officialDirectSerializerToolContract": {|}
+    verified_serializer_proof_index;
+  assert_contains "proof index records serializer unimplemented invocation"
+    {|"invocationStatus": "not-invoked-serializer-unimplemented"|}
+    verified_serializer_proof_index
 
 let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
   let source_ref =

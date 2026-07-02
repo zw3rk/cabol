@@ -2421,6 +2421,39 @@ Fifteenth implementation slice (2026-07-02):
   official pin as soon as it exists, but the actual official
   grammar/tool contract still has not been identified in public docs.
 
+Sixteenth implementation slice (2026-07-02):
+
+- `contract.midnight-artifacts.json` and
+  `contract.proof-artifacts.json` now include
+  `officialDirectSerializerToolContract`, a fail-closed preflight
+  surface for the future official text serializer lifecycle.
+- The contract is derived from `contract.direct-zkir-official-text.json`
+  and the optional serializer pin. It records the pin status, pinned
+  serializer contract/version, validation command, whether a grammar or
+  serializer tool contract is pinned, whether the serializer is
+  implemented, and the planned official text artifacts under
+  `direct-zkir/official/<circuit>.zkir` and
+  `direct-zkir/official/<circuit>.zkir.map.json`.
+- The contract also records the candidate inputs the future serializer
+  would consume:
+  `direct-zkir/official-text/<circuit>.zkir.candidate` and
+  `.zkir.candidate.map.json`, plus the ABI/source-reference inputs
+  listed in `requiredInputs`.
+- Stale text `.zkir` / `.zkir.map.json` files under
+  `direct-zkir/official/` are detected and reported by the serializer
+  contract. Binary/key stale artifacts remain the responsibility of the
+  existing `officialDirectProofArtifacts` lifecycle.
+- The serializer contract is intentionally not invoked yet. Even with a
+  verified serializer-command pin, the lifecycle reports
+  `invoked: false`,
+  `invocationStatus: "not-invoked-serializer-unimplemented"`,
+  `officialSerializerImplemented: false`, `officialZkir: false`, and
+  `rawZkirEmitted: false`.
+- This is an MZK-G/MZK-I preparatory slice, not official emission. It
+  gives tooling a stable place to inspect the future serializer inputs,
+  planned outputs, validation command, and blockers before CABOL is
+  allowed to write official `.zkir`.
+
 Still open in this phase:
 
 - implement the official textual `.zkir` serializer from the explicit

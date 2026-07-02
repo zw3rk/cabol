@@ -1679,6 +1679,17 @@ mirrored as `pinned-official-zkir-contract`, but readiness still keeps
 `official-zkir-serializer-unimplemented`, `officialZkir: false`, and
 `rawZkirEmitted: false` because pinning the contract is not the same as
 implementing the serializer.
+The manifest and proof artifact index also expose
+`officialDirectSerializerToolContract`, a fail-closed MZK-G/MZK-I
+preflight object derived from the official-text candidate and serializer
+pin. It records the pinned serializer contract/version, validation
+command, planned candidate inputs, planned official `.zkir` and
+`.zkir.map.json` outputs under `direct-zkir/official/`, stale text
+artifact detection, and blockers. The contract is never invoked in the
+current implementation: `invoked: false`, `officialZkir: false`, and
+`rawZkirEmitted: false` remain mandatory, and a pinned serializer
+contract still reports `not-invoked-serializer-unimplemented` until the
+real official serializer writer exists.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is
