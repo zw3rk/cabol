@@ -401,37 +401,37 @@ framework work. The phase sections below remain the full specification.
    expected ledger outputs, expected returns, and expected local failure
    phases. Public entry and ledger width errors are `input-adapter`;
    witness width errors are `proof-setup`.
-9. Execute PBT-I:
+10. Execute PBT-I:
    shrink source shape, declarations, statements, expressions, scenario
    values, and expected outcomes without changing target, spelling
    class, type/domain intent, disclosure direction, privacy role, or
    failure phase. A shrink that repairs an invalid-profile case is a
    property-framework bug.
-10. Execute PBT-J before adding expensive execution:
+11. Execute PBT-J before adding expensive execution:
    write a versioned replay file containing source, model IDs, seed,
    shrink path, target, backend mode, scenario data, expected result,
    normalized type/domain metadata, diagnostic phase/code, source spans,
    and relevant artifact digests. Private witness values must be
    redacted or digested.
-11. Execute PBT-K:
+12. Execute PBT-K:
    model the deterministic subset independently of the compiler,
    including integer/boolean/byte expressions, field values, vectors,
    simple maps, conditionals, bounded loops, deterministic intrinsics,
    rejection codes, and boundary width checks.
-12. Execute PBT-L:
+13. Execute PBT-L:
     first parser/validation/lowering properties, then Cardano `pluc`
     execution where available, then Midnight privacy/artifact
     determinism, then Compact-managed comparisons, then official-direct
     comparisons only after the ZKIR target phases produce real official
     artifacts.
-13. Execute PBT-M:
+14. Execute PBT-M:
     add `make test-property` for fast deterministic runs,
     `make test-property-pluc` for tool-required Cardano execution,
     `make test-property-midnight` for Midnight artifact/privacy checks,
     and `make test-property-long` for high-count or nightly runs. Every
     generated failure should print property name, seed, source span,
     target, backend mode, phase, diagnostic code, and replay path.
-14. Execute PBT-N last:
+15. Execute PBT-N last:
     parse and typecheck `VERIFICATION DIVISION` /
     `PROPERTY-TESTING SECTION` only after replay and command surfaces
     are stable. Normal `cabol compile` must ignore these declarations
@@ -453,10 +453,13 @@ Current status:
 - Implemented: first positive generated renderer property for one
   Cardano scalar source and one Midnight pure-hash source, including
   real parser roundtrip and parsed-target checks.
-- Not implemented yet: broader positive renderer coverage,
-  invalid-profile generators/renderers, scenario/ABI generators,
-  shrinkers, full replay files, pure oracles, backend property commands,
-  and source-level property declarations.
+- Implemented: first deterministic invalid-profile renderer, ABI-boundary
+  scenario, parser-code, and malformed direct-emitter artifact-shape
+  slice through `generated-model-invalid-renderers`.
+- Not implemented yet: broader positive renderer coverage, randomized
+  invalid-profile generation, intent-preserving shrinkers, generated
+  replay files, scenario/ABI generators, pure oracles, backend property
+  commands, and source-level property declarations.
 
 ### Open-Only Step-by-Step TODO
 
@@ -467,6 +470,11 @@ reviewable and should either add executable tests or a replayable
 failure format. Do not jump to source-level `PROPERTY` declarations
 before generated replay exists; the source syntax should consume the
 runner, not define it.
+Status-shipped entries in this section are retained as guardrails. At
+HEAD, new implementation work should start with the remaining PBT-F work:
+randomized invalid-profile model families, shrinker locks for the
+invalid classes, and replay file emission for minimized invalid cases.
+PBT-G through PBT-N remain blocked in order after that.
 
 #### PBT-B.1: Add The Generated-Property Harness Executable
 
