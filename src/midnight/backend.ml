@@ -5632,6 +5632,247 @@ let replay_section_validation ~section ~expected_rows replay_rows =
   ( missing @ extra @ duplicate @ List.concat value_failures,
     redacted_rows )
 
+let replay_row_by_key (rows : Yojson.Safe.t list) name =
+  let key = normalized_replay_name name in
+  rows
+  |> List.find_opt (fun row ->
+         match replay_row_key row with
+         | Some row_key -> String.equal row_key key
+         | None -> false)
+
+let map_lookup_evidence_name (evidence : Yojson.Safe.t) =
+  match assoc_string "ledgerSnapshotCompactName" evidence with
+  | Some name -> Some name
+  | None -> assoc_string "mapName" evidence
+
+let map_lookup_selected_key_boundary (evidence : Yojson.Safe.t) =
+  match field_or_null "selectedKey" evidence with
+  | `Assoc _ as boundary -> Some boundary
+  | _ -> None
+
+let map_lookup_selected_key_compact (evidence : Yojson.Safe.t) =
+  match map_lookup_selected_key_boundary evidence with
+  | Some boundary -> assoc_string "compact" boundary
+  | None -> None
+
+let map_lookup_selected_value_boundary (evidence : Yojson.Safe.t) =
+  match field_or_null "selectedValueBoundary" evidence with
+  | `Assoc _ as boundary -> Some boundary
+  | _ -> None
+
+let map_entries_with_key_fingerprints ~section ~map_name
+    (map_boundary : Yojson.Safe.t) (map_row : Yojson.Safe.t) =
+  match map_component_boundary map_boundary "key" with
+  | None -> []
+  | Some key_boundary -> (
+      match replay_payload_field "mapEntries" map_row with
+      | Some (`List entries) ->
+          entries
+          |> List.mapi (fun index entry ->
+                 match entry with
+                 | `Assoc _ -> (
+                     match assoc "key" entry with
+                     | None -> None
+                     | Some key_payload ->
+                         let key_name =
+                           Printf.sprintf "%s.key%d" map_name (index + 1)
+                         in
+                         let named_key_boundary =
+                           replay_boundary_named key_name key_boundary
+                         in
+                         let failures =
+                           replay_value_validation_failures_named ~section
+                             ~name:key_name named_key_boundary key_payload
+                         in
+                         if failures <> [] then None
+                         else
+                           replay_key_fingerprint named_key_boundary key_payload
+                           |> Option.map (fun fingerprint ->
+                                  (fingerprint, entry)))
+                 | _ -> None)
+          |> List.filter_map Fun.id
+      | _ -> [])
+
+let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
+    ~selected_key_compact ~map_snapshot_present ~selected_key_present
+    ~membership_matched ~selected_value_present ~blocked_by_map_validation
+    ~blocked_by_selected_key_validation =
+  `Assoc
+    [
+      ("section", `String "mapLookupEvidence");
+      ("failurePhase", `String "input-adapter");
+      ("inputKind", field_or_null "inputKind" evidence);
+      ("evidenceKind", field_or_null "evidenceKind" evidence);
+      ("mapName", `String map_name);
+      ("ledgerSnapshotCompactName", field_or_null "ledgerSnapshotCompactName" evidence);
+      ("selectedKeyCompact", option_string_json selected_key_compact);
+      ("mapSnapshotPresent", `Bool map_snapshot_present);
+      ("selectedKeyValuePresent", `Bool selected_key_present);
+      ("membershipMatched", `Bool membership_matched);
+      ("selectedValuePresent", `Bool selected_value_present);
+      ("blockedByMapValidation", `Bool blocked_by_map_validation);
+      ( "blockedBySelectedKeyValidation",
+        `Bool blocked_by_selected_key_validation );
+      ("promotionStatus", field_or_null "promotionStatus" evidence);
+      ("payloadRedacted", `Bool true);
+    ]
+
+let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
+    (replay_json : Yojson.Safe.t) =
+  let section = "mapLookupEvidence" in
+  let fail name code = replay_failure ~section ~name code in
+  let entry_rows = assoc_list "entryArguments" replay_json in
+  let ledger_rows = assoc_list "ledgerSnapshots" replay_json in
+  let ledger_boundaries = assoc_list "ledgerSnapshots" adapter_row in
+  let evidence_rows = assoc_list "mapLookupEvidence" adapter_row in
+  evidence_rows
+  |> List.map (fun evidence ->
+         let map_name =
+           Option.value (map_lookup_evidence_name evidence) ~default:"<unnamed-map>"
+         in
+         let selected_key_compact = map_lookup_selected_key_compact evidence in
+         let map_snapshot = replay_row_by_key ledger_rows map_name in
+         let map_boundary = replay_row_by_key ledger_boundaries map_name in
+         let selected_key_row =
+           Option.bind selected_key_compact (replay_row_by_key entry_rows)
+         in
+         let selected_key_boundary =
+           map_lookup_selected_key_boundary evidence
+         in
+         let selected_key_failures =
+           match (selected_key_compact, selected_key_row, selected_key_boundary) with
+           | None, _, _ ->
+               [
+                 fail map_name
+                   "official-proof-runner-replay-map-lookup-selected-key-boundary-missing";
+               ]
+           | Some selected_key_name, None, _ ->
+               [
+                 fail map_name
+                   "official-proof-runner-replay-map-lookup-selected-key-not-found";
+                 fail selected_key_name
+                   "official-proof-runner-replay-map-lookup-selected-key-not-materialized";
+               ]
+           | Some selected_key_name, Some row, Some boundary ->
+               replay_value_validation_failures_named ~section:"entryArguments"
+                 ~name:selected_key_name boundary row
+           | Some _, Some _, None ->
+               [
+                 fail map_name
+                   "official-proof-runner-replay-map-lookup-selected-key-boundary-missing";
+               ]
+         in
+         let map_validation_failures =
+           match (map_boundary, map_snapshot) with
+           | Some boundary, Some row ->
+               replay_value_validation_failures_named ~section:"ledgerSnapshots"
+                 ~name:map_name boundary row
+           | _ -> []
+         in
+         let map_lookup_failures =
+           (match map_snapshot with
+           | Some _ -> []
+           | None ->
+               [
+                 fail map_name
+                   "official-proof-runner-replay-map-lookup-snapshot-not-found";
+               ])
+           @
+           (match map_boundary with
+           | Some _ -> []
+           | None ->
+               [
+                 fail map_name
+                   "official-proof-runner-replay-map-lookup-boundary-not-found";
+               ])
+         in
+         let selected_key_fingerprint =
+           match (selected_key_row, selected_key_boundary, selected_key_failures) with
+           | Some row, Some boundary, [] -> replay_key_fingerprint boundary row
+           | _ -> None
+         in
+         let key_fingerprint_failure =
+           match (selected_key_row, selected_key_boundary, selected_key_failures) with
+           | Some _, Some _, [] when selected_key_fingerprint = None ->
+               [
+                 fail map_name
+                   "official-proof-runner-replay-map-lookup-selected-key-unfingerprintable";
+               ]
+           | _ -> []
+         in
+         let matched_entry =
+           match (map_boundary, map_snapshot, selected_key_fingerprint) with
+           | Some boundary, Some row, Some fingerprint
+             when map_validation_failures = [] ->
+               map_entries_with_key_fingerprints ~section:"ledgerSnapshots"
+                 ~map_name boundary row
+               |> List.find_opt (fun (entry_fingerprint, _entry) ->
+                      String.equal entry_fingerprint fingerprint)
+               |> Option.map snd
+           | _ -> None
+         in
+         let membership_failures =
+           match
+             ( map_boundary,
+               map_snapshot,
+               selected_key_row,
+               selected_key_fingerprint,
+               map_validation_failures )
+           with
+           | Some _, Some _, Some _, Some _, [] when matched_entry = None ->
+               [
+                 fail map_name
+                   "official-proof-runner-replay-map-lookup-key-not-found";
+               ]
+           | _ -> []
+         in
+         let selected_value_failures =
+           match (matched_entry, map_lookup_selected_value_boundary evidence) with
+           | Some (`Assoc _ as entry), Some value_boundary -> (
+               match assoc "value" entry with
+               | Some value_payload ->
+                   replay_value_validation_failures_named ~section
+                     ~name:(map_name ^ ".selectedValue")
+                     (replay_boundary_named (map_name ^ ".selectedValue")
+                        value_boundary)
+                     value_payload
+               | None ->
+                   [
+                     fail (map_name ^ ".selectedValue")
+                       "official-proof-runner-replay-map-lookup-selected-value-missing";
+                   ])
+           | Some _, None ->
+               [
+                 fail (map_name ^ ".selectedValue")
+                   "official-proof-runner-replay-map-lookup-selected-value-boundary-missing";
+               ]
+           | Some _, Some _ ->
+               [
+                 fail (map_name ^ ".selectedValue")
+                   "official-proof-runner-replay-map-lookup-selected-entry-invalid";
+               ]
+           | None, _ -> []
+         in
+         let selected_value_present =
+           match matched_entry with
+           | Some (`Assoc _ as entry) -> Option.is_some (assoc "value" entry)
+           | _ -> false
+         in
+         ( selected_key_failures @ map_validation_failures @ map_lookup_failures
+           @ key_fingerprint_failure @ membership_failures
+           @ selected_value_failures,
+           redacted_map_lookup_evidence_row_json evidence ~map_name
+             ~selected_key_compact
+             ~map_snapshot_present:(Option.is_some map_snapshot)
+             ~selected_key_present:(Option.is_some selected_key_row)
+             ~membership_matched:(Option.is_some matched_entry)
+             ~selected_value_present
+             ~blocked_by_map_validation:(map_validation_failures <> [])
+             ~blocked_by_selected_key_validation:(selected_key_failures <> [])
+         ))
+  |> List.split
+  |> fun (failures, rows) -> (List.concat failures, rows)
+
 type official_replay_input_validation_result = {
   replay_input_path : string option;
   replay_input_circuit : string option;
@@ -5775,9 +6016,13 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                   in
                   let entry_failures, entry_rows = validate "entryArguments" in
                   let ledger_failures, ledger_rows = validate "ledgerSnapshots" in
+                  let map_lookup_failures, map_lookup_rows =
+                    replay_map_lookup_evidence_validation row replay_json
+                  in
                   let witness_failures, witness_rows = validate "witnessReturns" in
-                  ( entry_failures @ ledger_failures @ witness_failures,
-                    entry_rows @ ledger_rows @ witness_rows )
+                  ( entry_failures @ ledger_failures @ map_lookup_failures
+                    @ witness_failures,
+                    entry_rows @ ledger_rows @ map_lookup_rows @ witness_rows )
             in
             let failures =
               unique_strings (top_failures @ digest_failures @ section_failures)

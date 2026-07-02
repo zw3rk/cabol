@@ -17606,6 +17606,14 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     {|"boundaryKind":"map"|} valid_json;
   assert_contains "map replay validation records map boundary metadata"
     {|"mapBoundary":{|} valid_json;
+  assert_contains "map replay validation records lookup evidence row"
+    {|"section":"mapLookupEvidence"|} valid_json;
+  assert_contains "map replay validation records selected key name"
+    {|"selectedKeyCompact":"account_key"|} valid_json;
+  assert_contains "map replay validation confirms selected key membership"
+    {|"membershipMatched":true|} valid_json;
+  assert_contains "map replay validation confirms selected value binding"
+    {|"selectedValuePresent":true|} valid_json;
   assert_not_contains "map replay validation does not echo map key"
     key_hex valid_json;
   let assert_invalid label ledger_snapshots expected_failure =
@@ -17627,6 +17635,41 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     assert_not_contains ("map replay " ^ label ^ " does not echo key")
       key_hex validation_json
   in
+  let other_key_hex = String.make 64 'f' in
+  let missing_selected_key =
+    validate "missing_selected_key"
+      (Printf.sprintf
+         "[\n\
+         \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+         \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } }\n\
+         \    ] } }\n\
+         \  ]"
+         other_key_hex)
+  in
+  assert_bool
+    "map replay missing selected key should fail validation"
+    (not missing_selected_key.Cabol_midnight.Backend.replay_input_valid);
+  let missing_selected_key_failures =
+    String.concat "\n"
+      missing_selected_key.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_contains "map replay missing selected key records evidence failure"
+    "official-proof-runner-replay-map-lookup-key-not-found:input-adapter:mapLookupEvidence:balances"
+    missing_selected_key_failures;
+  let missing_selected_key_json =
+    Yojson.Safe.to_string
+      missing_selected_key.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains "map replay missing selected key records evidence row"
+    {|"section":"mapLookupEvidence"|} missing_selected_key_json;
+  assert_contains "map replay missing selected key records no membership"
+    {|"membershipMatched":false|} missing_selected_key_json;
+  assert_contains "map replay missing selected key keeps payload redacted"
+    {|"payloadRedacted":true|} missing_selected_key_json;
+  assert_not_contains "map replay missing selected key does not echo selected key"
+    key_hex missing_selected_key_json;
+  assert_not_contains "map replay missing selected key does not echo supplied key"
+    other_key_hex missing_selected_key_json;
   ignore
     (assert_invalid "missing_entries"
        "[\n\

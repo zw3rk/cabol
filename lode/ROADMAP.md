@@ -76,11 +76,13 @@ generation, replay input validation, verifier success, and verified
 proof-runner contract metadata all succeed. Map-shaped ledger snapshot
 replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
-including recursive key/value checks and duplicate-key rejection, but it
-is not official map lookup promotion; map lookup still needs IrSource
-map-root/membership semantics before it can produce generated
-proof-runner artifacts. Other shapes remain candidate-only, unavailable,
-or explicitly blocked until their MZK milestones land. Mentions of the
+including recursive key/value checks and duplicate-key rejection. The
+backend replay adapter also consumes `mapLookupEvidence` for simple
+public selected-key membership checks, but this is not official map
+lookup promotion; map lookup still needs IrSource map-root/membership
+semantics before it can produce generated proof-runner artifacts. Other
+shapes remain candidate-only, unavailable, or explicitly blocked until
+their MZK milestones land. Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not
 compatibility aliases.
