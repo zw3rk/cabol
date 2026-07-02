@@ -2554,6 +2554,218 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   assert_contains "missing serializer tool keeps raw zkir false"
     {|"rawZkirEmitted": false|} manifest
 
+let test_midnight_official_direct_external_proof_tool_lifecycle _ =
+  let program = parse_pure_hash_commitment () in
+  let pin = verified_official_serializer_pin () in
+  let serializer_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-zkir-serializer 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"mock-compile\" ] && [ -s \"$2\" ]; then\n\
+     \  printf 'validated %s\\n' \"$2\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'unexpected serializer arguments: %s %s\\n' \"$1\" \"$2\" >&2\n\
+     exit 23\n"
+  in
+  let success_proof_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
+     \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
+     \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
+     \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+     \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'unexpected proof arguments: %s %s %s %s %s %s %s\\n' \"$1\" \"$2\" \"$3\" \"$4\" \"$5\" \"$6\" \"$7\" >&2\n\
+     exit 31\n"
+  in
+  let compile_with_scripts label proof_script =
+    let dir =
+      make_temp_dir ("cabol_midnight_external_proof_tool_" ^ label)
+    in
+    let serializer =
+      Filename.concat dir "fake-midnight-zkir-serializer"
+    in
+    let proof_tool = Filename.concat dir "fake-midnight-proof-tool" in
+    write_executable serializer serializer_script;
+    write_executable proof_tool proof_script;
+    let serializer_config =
+      Cabol_midnight.Backend.make_official_serializer_tool_config
+        ~command:serializer ~version_arg:"--fake-version" ()
+    in
+    let proof_config =
+      Cabol_midnight.Backend.make_official_proof_tool_config
+        ~command:proof_tool ~version_arg:"--fake-version" ()
+    in
+    let result =
+      Cabol_midnight.Backend.compile_to_directory
+        ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+        ~official_serializer_pin:pin
+        ~official_serializer_tool_config:serializer_config
+        ~official_proof_tool_config:proof_config ~output_dir:dir program
+    in
+    assert_bool ("official direct backend remains fail closed for " ^ label)
+      (Cabol_midnight.Backend.has_errors result);
+    ( dir,
+      read_file (Filename.concat dir "contract.midnight-artifacts.json"),
+      read_file (Filename.concat dir "contract.proof-artifacts.json") )
+  in
+  let success_dir, success_manifest, success_proof_index =
+    compile_with_scripts "success" success_proof_script
+  in
+  assert_contains "external proof lifecycle advances proof artifact status"
+    {|"status": "official-proof-artifacts-generated-proof-runner-blocked"|}
+    success_manifest;
+  assert_contains "external proof lifecycle records generated serializer status"
+    {|"status": "official-text-promoted-binary-key-lifecycle-generated"|}
+    success_manifest;
+  assert_contains "external proof lifecycle records binary lifecycle success"
+    {|"binaryKeyLifecycleSucceeded": true|} success_manifest;
+  assert_contains "external proof lifecycle records proof runner readiness"
+    {|"readyForProofRunner": true|} success_manifest;
+  assert_contains "external proof lifecycle is implemented"
+    {|"externalProofToolLifecycleImplemented": true|} success_manifest;
+  assert_contains "external proof lifecycle records success"
+    {|"externalProofToolLifecycleStatus": "external-proof-artifacts-generated"|}
+    success_manifest;
+  assert_contains "external proof lifecycle records invocation"
+    {|"externalProofToolInvoked": true|} success_manifest;
+  assert_contains "external proof lifecycle records trusted delegated outputs"
+    {|"delegatedProofArtifactsTrusted": true|} success_manifest;
+  assert_contains "external proof lifecycle records artifact validation success"
+    {|"externalProofToolArtifactValidationStatus": "external-artifacts-present-nonempty-current"|}
+    success_manifest;
+  assert_contains "external proof lifecycle records proof tool version"
+    {|"toolVersion": "fake-midnight-proof-tool 1.0"|} success_manifest;
+  assert_contains "external proof lifecycle records proof tool contract success"
+    {|"toolContractStatus": "configured-proof-artifact-lifecycle-succeeded"|}
+    success_manifest;
+  assert_contains "external proof lifecycle records version probe success"
+    {|"toolVersionProbeStatus": "version-probe-succeeded"|} success_manifest;
+  assert_contains "external proof lifecycle records generation success"
+    {|"toolInvocationStatus": "proof-artifact-generation-succeeded"|}
+    success_manifest;
+  assert_contains "external proof lifecycle records command contract"
+    {|"commandContract": {|} success_manifest;
+  assert_contains "external proof lifecycle records compile subcommand"
+    {|"compile"|} success_manifest;
+  assert_contains "external proof lifecycle records ABI input"
+    {|"midnight-abi-with-proof-plan"|} success_manifest;
+  assert_contains "external proof lifecycle records generated artifacts"
+    {|"generatedOfficialProofArtifacts": [|} success_manifest;
+  assert_contains "external proof lifecycle records generated bzkir"
+    {|"direct-zkir/official/commit.bzkir"|} success_manifest;
+  assert_contains "external proof lifecycle records generated prover"
+    {|"direct-zkir/official/commit.prover"|} success_manifest;
+  assert_contains "external proof lifecycle records generated verifier"
+    {|"direct-zkir/official/commit.verifier"|} success_manifest;
+  assert_contains "external proof lifecycle records generated-current rows"
+    {|"generationStatus": "generated-current"|} success_manifest;
+  assert_contains "external proof lifecycle records promoted-current rows"
+    {|"generationStatus": "promoted-current"|} success_manifest;
+  assert_contains "external proof lifecycle records trusted rows"
+    {|"trustedForCurrentCompile": true|} success_manifest;
+  assert_contains "external proof lifecycle advances blocker"
+    {|"official-proof-runner-unimplemented"|} success_manifest;
+  assert_not_contains "external proof lifecycle clears binary/key blocker"
+    "binary-zkir-key-lifecycle-unimplemented" success_manifest;
+  assert_contains "proof index records external proof lifecycle success"
+    {|"externalProofToolLifecycleStatus": "external-proof-artifacts-generated"|}
+    success_proof_index;
+  assert_contains "proof index records generated-current delegated outputs"
+    {|"generationStatus": "generated-current"|} success_proof_index;
+  assert_bool "external proof lifecycle writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat success_dir "direct-zkir/official/commit.bzkir"));
+  assert_bool "external proof lifecycle writes prover key"
+    (Sys.file_exists
+       (Filename.concat success_dir "direct-zkir/official/commit.prover"));
+  assert_bool "external proof lifecycle writes verifier key"
+    (Sys.file_exists
+       (Filename.concat success_dir "direct-zkir/official/commit.verifier"));
+  let version_failure_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake proof version probe failed\\n' >&2\n\
+     \  exit 42\n\
+     fi\n\
+     printf 'proof compile should not run\\n' >&2\n\
+     exit 31\n"
+  in
+  let version_dir, version_manifest, _version_proof_index =
+    compile_with_scripts "version_failure" version_failure_script
+  in
+  assert_contains "external proof version failure records lifecycle failure"
+    {|"externalProofToolLifecycleStatus": "external-proof-tool-lifecycle-failed"|}
+    version_manifest;
+  assert_contains "external proof version failure records probe failure"
+    {|"toolVersionProbeStatus": "version-probe-failed"|} version_manifest;
+  assert_contains "external proof version failure skips invocation"
+    {|"toolInvocationStatus": "not-invoked-version-probe-failed"|}
+    version_manifest;
+  assert_contains "external proof version failure records exit code"
+    {|"exitCode": 42|} version_manifest;
+  assert_contains "external proof version failure records blocker"
+    {|"official-proof-tool-version-probe-failed"|} version_manifest;
+  assert_contains "external proof version failure keeps delegated outputs untrusted"
+    {|"delegatedProofArtifactsTrusted": false|} version_manifest;
+  assert_contains "external proof version failure keeps official zkir false"
+    {|"officialZkir": false|} version_manifest;
+  assert_contains "external proof version failure keeps raw zkir false"
+    {|"rawZkirEmitted": false|} version_manifest;
+  assert_bool "external proof version failure does not write bzkir"
+    (not
+       (Sys.file_exists
+          (Filename.concat version_dir "direct-zkir/official/commit.bzkir")));
+  let missing_output_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
+     \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
+     \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 31\n"
+  in
+  let _missing_dir, missing_manifest, missing_proof_index =
+    compile_with_scripts "missing_output" missing_output_script
+  in
+  assert_contains "external proof missing output records lifecycle failure"
+    {|"externalProofToolLifecycleStatus": "external-proof-tool-lifecycle-failed"|}
+    missing_manifest;
+  assert_contains "external proof missing output records invocation success"
+    {|"toolInvocationStatus": "proof-artifact-generation-succeeded"|}
+    missing_manifest;
+  assert_contains "external proof missing output records validation failure"
+    {|"externalProofToolArtifactValidationStatus": "external-artifact-validation-failed"|}
+    missing_manifest;
+  assert_contains "external proof missing output records missing bzkir"
+    {|"official-proof-tool-missing-output:direct-zkir/official/commit.bzkir"|}
+    missing_manifest;
+  assert_contains "external proof missing output records check failure"
+    {|"checkStatus": "missing-output"|} missing_manifest;
+  assert_contains "external proof missing output keeps delegated outputs untrusted"
+    {|"delegatedProofArtifactsTrusted": false|} missing_manifest;
+  assert_contains "external proof missing output keeps official zkir false"
+    {|"officialZkir": false|} missing_manifest;
+  assert_contains "external proof missing output keeps raw zkir false"
+    {|"rawZkirEmitted": false|} missing_manifest;
+  assert_contains "proof index records missing output validation failure"
+    {|"externalProofToolArtifactValidationStatus": "external-artifact-validation-failed"|}
+    missing_proof_index
+
 let test_midnight_official_serializer_candidate_input_abi_preflight _ =
   let program = parse_pure_hash_commitment () in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -27935,6 +28147,8 @@ let suite =
          >:: test_midnight_official_direct_fake_proof_tool_lifecycle;
          "official direct serializer tool contract metadata"
          >:: test_midnight_official_direct_serializer_tool_contract_metadata;
+         "official direct external proof tool lifecycle"
+         >:: test_midnight_official_direct_external_proof_tool_lifecycle;
          "official serializer candidate input ABI preflight"
          >:: test_midnight_official_serializer_candidate_input_abi_preflight;
          "official direct fake serializer lifecycle"

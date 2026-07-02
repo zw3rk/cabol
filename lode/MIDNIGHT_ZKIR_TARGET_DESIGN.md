@@ -1373,15 +1373,33 @@ Acceptance evidence:
   external-validation-succeeded`, `readyForPromotion: true`, promotes
   the validated IrSource candidate and source map into
   `direct-zkir/official/<circuit>.zkir` and `.zkir.map.json`, and then
-  reports `official-text-promoted-binary-key-lifecycle-blocked`;
-  promoted text/map rows are `trustedForCurrentCompile: true`, while
-  `officialZkir` and `rawZkirEmitted` remain false until the binary/key
-  lifecycle is implemented;
+  reports `official-text-promoted-binary-key-lifecycle-blocked` unless a
+  configured proof artifact command is also available;
+- after validated text/map promotion, the configured proof artifact
+  command is invoked once per compile using the command contract
+  `<tool> compile <official.zkir> <official.zkir.map.json>
+  <contract.midnight-abi.json> <out.bzkir> <out.prover>
+  <out.verifier>`. A successful run records
+  `externalProofToolLifecycleStatus: external-proof-artifacts-generated`,
+  `toolVersionProbeStatus: version-probe-succeeded`,
+  `toolInvocationStatus: proof-artifact-generation-succeeded`,
+  `generatedOfficialProofArtifacts`, and
+  `generationStatus: generated-current` / `trustedForCurrentCompile:
+  true` for `.bzkir`, prover-key, and verifier-key rows;
+- promoted text/map rows remain `promoted-current`; generated delegated
+  rows are trusted only when all required outputs are present and
+  non-empty. Version-probe failures, failed invocations, missing output,
+  empty output, and stale pre-existing official files keep the official
+  backend fail-closed with `official-proof-tool-*` failure codes;
+- even after text/map/binary/key generation succeeds, `officialZkir` and
+  `rawZkirEmitted` remain false until proof-runner replay and verifier
+  checks exist. The remaining blocker becomes
+  `official-proof-runner-unimplemented`;
 - the manifest and proof index can distinguish no official contract,
   missing serializer implementation, missing serializer command, version
   probe failure, external validator failure, fake serializer validation
-  failure, stale serializer outputs, and the later binary/key lifecycle
-  blocker.
+  failure, stale serializer outputs, delegated proof-tool failures, and
+  the later proof-runner blocker.
 
 #### MZK-G.2: Implement Official Text Serialization For The First Pure Subset
 
@@ -1453,26 +1471,41 @@ Done when:
 
 #### MZK-I: Implement Binary `.bzkir` And Key Lifecycle
 
-Status: blocked on MZK-H and the delegated official tool/library
-contract.
+Status: partially implemented for the promoted pure-hash subset through
+the configured external-command lifecycle; still blocked for full
+official success on proof-runner replay, official tool/library
+compatibility hardening, and broader promoted subsets.
 
 Next actions:
 
-1. Invoke or bind the official Midnight binary/key generator selected by
-   the MZK-D hybrid decision.
-2. Pass only validated official text, source map, ABI, circuit name,
-   target, and version metadata into the tool/library.
-3. Record `.bzkir`, prover key, verifier key, source map, digest, size,
-   freshness, generation status, validation status, tool name, and tool
-   version in the proof artifact index and primary manifest.
-4. Fail official mode on missing, empty, stale, incompatible, wrong
-   circuit, wrong target, wrong version, or digest-mismatched outputs.
+1. Replace the current narrow external command contract, or bless it
+   with a verified official Midnight proof-tool/library pin:
+   `<tool> compile <official.zkir> <official.zkir.map.json>
+   <contract.midnight-abi.json> <out.bzkir> <out.prover>
+   <out.verifier>`.
+2. Preserve the current one-shot lifecycle discipline: after validated
+   official text/map promotion, run version probe once and invoke one
+   compile command per promoted circuit; pass only validated official
+   text, source map, ABI/proof-plan sidecar, and output paths into the
+   tool/library.
+3. Keep recording `.bzkir`, prover key, verifier key, source map,
+   digest, size, freshness, generation status, validation status, tool
+   name, tool version, command line, stdout/stderr, and exit code in the
+   proof artifact index and primary manifest.
+4. Continue to fail official mode on missing, empty, stale,
+   incompatible, wrong circuit, wrong target, wrong version, or
+   digest-mismatched outputs. Current coverage includes version-probe
+   failure and missing output for the real configured path, plus a
+   broader fake lifecycle matrix.
 5. Keep Compact-managed `zkir/` and `keys/` artifacts separate from
-   direct official artifacts.
+   `direct-zkir/official/` artifacts and never allow Compact-managed
+   files to satisfy official-direct proof artifact rows.
 
 Done when:
 
-- the pure official subset has a complete current proof artifact family;
+- the pure official subset has a complete current proof artifact family
+  under a verified official proof-tool/library contract, not just a test
+  command fixture;
 - every required artifact can be located from the manifest alone;
 - no success manifest is written for incomplete, stale, or incompatible
   proof artifacts.
@@ -1743,8 +1776,13 @@ The serializer preflight now validates the `IrSource` JSON candidate as
 a required tool input, and an explicitly configured available validator
 can run `mock-compile` against that candidate. For the first pure hash
 shape, successful validation now promotes text/map artifacts into
-`direct-zkir/official/`. This still does not make an official success
-manifest because binary ZKIR and keys are not generated.
+`direct-zkir/official/`. A configured proof artifact command can now
+consume those promoted files plus the ABI/proof-plan sidecar and produce
+current `.bzkir`, prover-key, and verifier-key rows under
+`direct-zkir/official/`; those rows are trusted only after non-empty
+output validation. This still does not make an official success manifest
+because local proof-runner replay and verifier checks are not
+implemented.
 MZK-N has one direct-emitter slice shipped:
 unsupported expression/operation rows now carry machine failure phase,
 stable diagnostic codes, redaction status, source locations, and
@@ -1760,9 +1798,9 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-E | Closed | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
 | MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, first pure-hash `IrSource` JSON writer shipped, configured external validator path available, validated text/map promotion shipped for that first shape | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, validation command, version probe, external validation result, and promotion result. | Verified pins can identify the public ZKIR contract and configured validators can validate/promote generated candidates while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL produces binary/key artifacts. |
 | MZK-G | In progress; pure-hash v2 JSON candidate emitted, local IrSource preflighted, configured `mock-compile` validation recorded, and validated text/map artifacts promoted; broader subset and default validator policy still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written and never treat text/map promotion alone as official success. | Pure hash and the other phase-4 pure fixtures produce deterministic official `.zkir` plus source map without Compact. Unsupported rows fail with structured emitter diagnostics before writing official text. |
-| MZK-H | Blocked on MZK-I for full success; text/map promotion evidence now exists for first pure hash | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key checks pass. Do not claim proof artifacts if `.bzkir`/keys are not requested or not yet part of the selected gate. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
-| MZK-I | Blocked on MZK-H and delegated tool lifecycle | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, and generation statuses for the pure milestone. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts. Any missing/empty/stale/incompatible output makes the official compile fail. |
-| MZK-J | Blocked on MZK-I | proof runner integration | Add the local proof-generation invocation or library call using the ABI sidecar and artifact index. Classify proof setup, witness validation, proof generation, and verifier failures separately. | A pure official fixture can run through proof generation and verification locally, and bad inputs fail with machine phases rather than message matching. |
+| MZK-H | Blocked on proof-runner replay; text/map plus delegated binary/key evidence now exists for first pure hash but still keeps `officialZkir: false` | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key/proof-runner checks pass. Do not claim proof artifacts if `.bzkir`/keys are absent, untrusted, or not replayed through the selected proof runner. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
+| MZK-I | Partially implemented for promoted pure hash through configured external command; needs verified official proof-tool/library pin and broader subset hardening | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, command evidence, and generation statuses for the pure milestone. Keep the current one-shot post-promotion lifecycle and fail closed on missing/empty/stale/incompatible outputs. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts under a verified official proof-tool/library contract. Any missing/empty/stale/incompatible output makes the official compile fail. |
+| MZK-J | Blocked on verified MZK-I artifacts and proof-runner contract | proof runner integration | Add the local proof-generation invocation or library call using the ABI sidecar and artifact index. Classify proof setup, witness validation, proof generation, and verifier failures separately. | A pure official fixture can run through proof generation and verification locally, and bad inputs fail with machine phases rather than message matching. |
 | MZK-K | Blocked on MZK-J | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. | Scalar, bytes, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
 | MZK-L | Blocked on MZK-K | disclosed ledger writes and map outputs | Promote `MOVE ... WITH DISCLOSURE`, `DISCLOSE source TO target`, group disclosure expansion, map insert, and integer map read-modify-write outputs to official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, duplicate-write ordering is specified, and simple write/map fixtures compare against Compact-managed references. |
 | MZK-M | Blocked on MZK-L | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; bulletin-board `post_message` and `clear_message` have direct-mode comparison evidence. |
@@ -3225,10 +3263,48 @@ Twenty-fourth implementation slice (2026-07-03):
   `officialDirectProofArtifacts.status:
   official-text-promoted-binary-key-lifecycle-blocked`, and
   `binary-zkir-key-lifecycle-unimplemented` remain mandatory.
-- This advances MZK-G for the first pure hash text/map artifact only.
-  MZK-G remains open for broader pure subset coverage and default
-  official validator selection; MZK-H/MZK-I remain blocked until binary
-  ZKIR and key generation are real.
+- At this slice boundary, this advanced MZK-G for the first pure hash
+  text/map artifact only. MZK-G remained open for broader pure subset
+  coverage and default official validator selection; MZK-H/MZK-I still
+  had no current binary ZKIR or key generation evidence until the next
+  slice.
+
+Twenty-fifth implementation slice (2026-07-03):
+
+- CABOL now has a real configured proof artifact lifecycle after
+  validated official text/map promotion. The backend computes the
+  lifecycle once per compile and shares that immutable evidence between
+  `contract.midnight-artifacts.json` and
+  `contract.proof-artifacts.json`, so manifest generation cannot invoke
+  the tool twice or reclassify current outputs as stale.
+- The command contract for this slice is explicit:
+  `<tool> compile <official.zkir> <official.zkir.map.json>
+  <contract.midnight-abi.json> <out.bzkir> <out.prover>
+  <out.verifier>`. CABOL probes `<tool> <version-arg>` first, then runs
+  one compile command per promoted circuit. The ABI sidecar carries the
+  proof plan input for this contract.
+- A successful lifecycle records
+  `externalProofToolLifecycleStatus: external-proof-artifacts-generated`,
+  `toolVersionProbeStatus: version-probe-succeeded`,
+  `toolInvocationStatus: proof-artifact-generation-succeeded`,
+  the captured command line/stdout/stderr/exit code, generated paths,
+  byte lengths, MD5 digests, and `generationStatus:
+  generated-current` / `trustedForCurrentCompile: true` for `.bzkir`,
+  prover-key, and verifier-key rows. Promoted `.zkir` and map rows stay
+  `promoted-current`.
+- Failure remains fail-closed. Version-probe failure prevents
+  invocation, missing/empty outputs are rejected after invocation, stale
+  pre-existing official files still block before overwrite, and the
+  manifest records stable `official-proof-tool-*` failure codes. Fake
+  proof lifecycle tests remain test-only and untrusted.
+- Even when text/map/binary/key artifacts are current and trusted, CABOL
+  still keeps `officialZkir: false` and `rawZkirEmitted: false`.
+  `officialDirectBackendReadiness`, the serializer contract, and proof
+  artifact index advance the remaining blocker to
+  `official-proof-runner-unimplemented`. MZK-I is therefore partially
+  implemented for the promoted pure-hash shape, while MZK-H remains
+  blocked on proof-runner replay and verified official tool/library
+  compatibility.
 
 Required work:
 

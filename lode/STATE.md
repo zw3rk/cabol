@@ -1804,13 +1804,24 @@ pure hash subset: CABOL copies the validated
 promotion metadata, refuses to overwrite pre-existing official files,
 and records `officialTextPromotionStatus: promotion-succeeded`,
 `promotedOfficialArtifacts`, byte lengths, file MD5 digests, and
-`trustedForCurrentCompile: true` for the promoted text/map rows. This is
-still not full official ZKIR success: manifests and proof indexes report
-`official-text-promoted-binary-key-lifecycle-blocked`, keep
-`officialZkir: false` and `rawZkirEmitted: false`, and leave `.bzkir`,
-prover key, and verifier key rows at
-`not-generated-binary-key-lifecycle` with
-`binary-zkir-key-lifecycle-unimplemented`. With no explicit pin,
+`trustedForCurrentCompile: true` for the promoted text/map rows. When a
+configured proof artifact command is also available after promotion,
+CABOL now runs the delegated lifecycle exactly once for the compile:
+`<tool> compile <official.zkir> <official.zkir.map.json>
+<contract.midnight-abi.json> <out.bzkir> <out.prover> <out.verifier>`.
+The manifest and proof index record the nested
+`externalProofToolLifecycle`, version probe, per-circuit command line,
+captured stdout/stderr/exit codes, generated artifact paths, MD5
+digests, byte lengths, `generationStatus: generated-current`, and
+`trustedForCurrentCompile: true` for the `.bzkir`, prover-key, and
+verifier-key rows only when every delegated output is present and
+non-empty. Version-probe failures, nonzero generation commands, missing
+outputs, empty outputs, and pre-existing stale files all remain
+fail-closed with stable `official-proof-tool-*` failure codes. This is
+still not full official ZKIR success: even with current text/map/binary
+and key artifacts, manifests keep `officialZkir: false` and
+`rawZkirEmitted: false` and advance the remaining blocker to
+`official-proof-runner-unimplemented`. With no explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
 `pinDecisionStatus:
@@ -1926,13 +1937,17 @@ The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is
 `not-requested`; when `official-direct-zkir` is selected it is derived
-from the AST-backed official-text candidate artifact. The pure hash
-fixture now reports `blocked-after-official-text-candidate` with
+from the AST-backed official-text candidate artifact. Without a verified
+serializer/proof-tool path, the pure hash fixture reports
+`blocked-after-official-text-candidate` with
 `officialSerializerContractStatus:
 blocked-official-zkir-format-unimplemented`,
 `official-zkir-serializer-unimplemented`, and
 `binary-zkir-key-lifecycle-unimplemented` blockers while still failing
-closed with `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`.
+closed with `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`. With validated
+text/map promotion plus generated delegated proof artifacts, readiness
+instead advances to `blocked-before-proof-runner-replay` and records
+`official-proof-runner-unimplemented`.
 The official-text AST candidate gate now accepts the broader pure
 deterministic expression surface already present in encoder input:
 references, persistent hash, boolean/bytes/uint literals, padded bytes,
