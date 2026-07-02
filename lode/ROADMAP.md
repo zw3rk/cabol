@@ -25,7 +25,10 @@ The authoritative step-by-step remaining-work checklists live in
 `MIDNIGHT_ZKIR_TARGET_DESIGN.md` under "Remaining Work To Full
 Midnight/ZKIR" and in `PROPERTY_TESTING_DESIGN.md` under "Remaining
 Implementation Checklist"; this roadmap intentionally points to those
-checklists instead of duplicating them.
+checklists instead of duplicating them. Each document now also has an
+"Immediate Atomic Work Queue" directly above its execution board; use
+those queues as the day-to-day implementation order and the longer phase
+sections as the acceptance specification.
 Those documents record the breaking decision to require
 `COMPILER-TARGET`, use `CARDANO-UPLC-V3` for the current Cardano backend
 and `MIDNIGHT-ZKIR-V1` for the planned Midnight path, treat

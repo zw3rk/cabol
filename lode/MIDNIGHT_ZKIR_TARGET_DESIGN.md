@@ -1197,6 +1197,64 @@ Current implementation status against that path:
   manifests, witness/private input promotion, full ABI input adapters,
   Compact/direct semantic comparison, and generated property replay.
 
+### Immediate Atomic Work Queue
+
+This is the current remaining-work queue for full Midnight/ZKIR support.
+Each item should land as a separately reviewable slice with tests and, if
+the support state changes, a `STATE.md` or design-doc update. The
+existing candidate handoff files are useful evidence, but they do not
+complete any item that requires official `.zkir`, `.bzkir`, keys, proof
+runner integration, or official success manifests.
+
+Current disposition at HEAD: MZK-A is the permanent guard and is green
+for the latest committed slice. ABI identity, positive ABI sidecars,
+backend-mode policy, official-emitter candidate models, official-text
+candidate sidecars, official serializer blocking metadata, and stale
+official-artifact detection are already shipped. MZK-B is still open
+because the ABI negative fixture set is not complete. MZK-C is the next
+official-direct lifecycle slice. MZK-D and later remain blocked until
+their predecessors supply the machine contract they depend on.
+
+| Order | Slice | Build exactly this | Acceptance evidence |
+| --- | --- | --- | --- |
+| MZK-A | baseline guard | Keep the existing Compact-managed backend, experimental direct handoff, fail-closed official mode, LSP preview, source maps, and Cardano backend green after every slice. | `dune exec test/test_midnight.exe`, `dune exec test/lsp/test_compile_helper.exe`, `dune exec test/property/test_compiler_properties.exe`, `dune build @all`, and `git diff --check` pass or the slice records a precise deferral. |
+| MZK-B | ABI negative fixture closure | Extend ABI v1 negative coverage for duplicate boundary names, missing required ledger snapshots, extra ledger fields, overwide entry inputs, overwide witness returns, wrong map key/value domains, scalar range failures, and private data in public diagnostics. | `contract.midnight-abi.json` plus `inputAdapterContract` is sufficient for a local adapter/property replay runner to validate these failures without scraping Compact or source text. |
+| MZK-C | official proof tool contract metadata | Record the future official proof tool/library contract in manifests and proof indexes without invoking it yet: configured command or library name, discovery source, version-probe policy, required inputs, required outputs, expected artifact suffixes, and fail-closed status. | `officialDirectProofArtifacts` distinguishes unconfigured, configured-but-not-run, missing-tool, and serializer-blocked states while keeping `officialZkir: false` and `rawZkirEmitted: false`. |
+| MZK-D | direct writer versus delegated tool decision | Make the explicit engineering decision for official text/binary/key generation: CABOL-owned serializer/writer, official Midnight tool delegation, or official library binding. Document inputs, outputs, determinism expectations, versioning, and error classification. | The design names one primary path, fallback policy if any, and the exact command/library contract. There is no ambiguous "maybe direct, maybe tool" wording in the active acceptance gate. |
+| MZK-E | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
+| MZK-F | official grammar or serializer contract pin | Pin the actual official `.zkir` grammar or official tool/library serializer interface. Replace the current staging-candidate contract with a versioned contract CABOL can validate. | The serializer contract moves from "grammar/tool unpinned" to a pinned version while still blocking emission until validator and output checks are implemented. |
+| MZK-G | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written. | Pure hash and the other phase-4 pure fixtures produce deterministic official `.zkir` plus source map without Compact. Unsupported rows fail with structured emitter diagnostics before writing official text. |
+| MZK-H | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map checks pass. Do not claim proof artifacts if `.bzkir`/keys are not requested or not yet part of the selected gate. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
+| MZK-I | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, and generation statuses for the pure milestone. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts. Any missing/empty/stale/incompatible output makes the official compile fail. |
+| MZK-J | proof runner integration | Add the local proof-generation invocation or library call using the ABI sidecar and artifact index. Classify proof setup, witness validation, proof generation, and verifier failures separately. | A pure official fixture can run through proof generation and verification locally, and bad inputs fail with machine phases rather than message matching. |
+| MZK-K | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. | Scalar, bytes, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
+| MZK-L | disclosed ledger writes and map outputs | Promote `MOVE ... WITH DISCLOSURE`, `DISCLOSE source TO target`, group disclosure expansion, map insert, and integer map read-modify-write outputs to official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, duplicate-write ordering is specified, and simple write/map fixtures compare against Compact-managed references. |
+| MZK-M | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; bulletin-board `post_message` and `clear_message` have direct-mode comparison evidence. |
+| MZK-N | machine failure semantics | Finish the stable failure vocabulary across compile, input adapter, proof setup, contract reject, verifier reject, emitter unsupported, and external tool errors. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts. |
+| MZK-O | remaining lowerer gap closure | Classify maps, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
+| MZK-P | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
+| MZK-Q | CLI/LSP workflow completion | Add user-facing artifact summaries, official proof-file discovery from manifests, stale-artifact reporting, stable LSP preview fields, and strict target/backend gating for the finished official path. | A user can locate every required proof artifact from the manifest alone, and editor clients can preview the same ABI/boundary/diagnostic data without writing official proof artifacts. |
+| MZK-R | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
+
+Hard gates:
+
+- `officialZkir: true` is forbidden until CABOL has emitted or delegated
+  real official `.zkir` for the selected supported subset.
+- `rawZkirEmitted: true` is forbidden for candidate `.zkir.candidate`,
+  experimental raw handoff, or any path that skipped official serializer
+  validation.
+- A success manifest for official proof mode is forbidden unless every
+  required `.zkir`, `.bzkir`, prover key, verifier key, source map,
+  digest, and tool-version row required by that mode is present,
+  non-empty, current, and trusted for the current compile.
+- `compact-managed-zkir` remains the default production-like backend
+  until the official direct path has proof artifacts, validation, and
+  comparison evidence for the selected subset.
+- Old discussion spellings remain negative fixtures: no hash `CALL`, no
+  implicit-output witness `USING`, no reversed `DISCLOSE target FROM
+  source`, no `PLUTUS-UPLC-V3` alias, no byte/scalar conflation, and no
+  classic COBOL truncation at Midnight boundaries.
+
 ### Execution Board
 
 Use this board as the step-by-step TODO list for the remaining

@@ -404,6 +404,49 @@ Current status:
   replay files, pure oracles, backend property commands, and
   source-level property declarations.
 
+### Immediate Atomic Work Queue
+
+This is the concrete remaining-work queue for the next implementation
+passes. Each item is intentionally small enough to review and commit on
+its own. Do not merge a later item into an earlier one unless the earlier
+item's acceptance evidence still remains separately visible in tests or
+docs.
+
+Current disposition at HEAD: PBT-A exists as the ongoing guard because
+the corpus QCheck executable is implemented and passing. PBT-B is the
+first open implementation slice. PBT-C through PBT-N are intentionally
+open and should remain blocked on their listed predecessors, except for
+small design spikes that do not claim implementation status.
+
+| Order | Slice | Build exactly this | Acceptance evidence |
+| --- | --- | --- | --- |
+| PBT-A | preserve corpus smoke | Keep the existing corpus property executable untouched except for harness plumbing needed to coexist with generated tests. | `dune exec test/property/test_compiler_properties.exe` passes before and after every property-framework slice. |
+| PBT-B | generated harness executable | Add a second executable under `test/property/` with deterministic seed/count flags, named properties, optional replay-output directory, and clear failure headers. It may initially run a placeholder property. | The new executable can run independently from the corpus executable, and a failure report names property, seed, target, backend mode, phase, and replay path if one exists. |
+| PBT-C | typed model skeleton | Define model types for target, backend mode, program, divisions, declarations, sections, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node gets a stable model ID. | Unit tests construct one Cardano scalar program, one Midnight pure-hash program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
+| PBT-D | canonical declaration intent | Add invariant checks for `(source spelling, canonical PIC, canonical USAGE, semantic domain, privacy role, boundary phase, expected diagnostic)`. Encode the `OCTET-VECTOR` byte-domain and `ZK-FIELD-ELEMENT` scalar-domain decisions here, not in renderers. | Tests reject `PLUTUS-UPLC-V3`, byte/scalar mixed declarations, width-based reinterpretation of 32-byte values as field scalars, and missing expected diagnostics for invalid-profile nodes. |
+| PBT-E | positive renderers | Render valid `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL from typed models. Midnight output must use only the v1 forms: intrinsic `FUNCTION PERSISTENT-HASH`, explicit `CALL ... RETURNING`, byte-vector declarations, scalar declarations, and source-to-target disclosure. | Rendered positive sources parse through the real parser. Snapshot tests cover at least pure Cardano scalar, Midnight pure hash, Midnight ledger read, and Midnight disclosed write shapes. |
+| PBT-F | invalid-profile renderers | Render negative sources/scenarios only when the model carries a matching expected diagnostic: missing/unknown target, `PLUTUS-UPLC-V3`, old hash `CALL`, implicit-output witness `USING`, reversed disclosure, byte/scalar mix, malformed direct-emitter row, overwide public input, and overwide witness return. | Each invalid-profile fixture fails at the expected parser, target, type, privacy, adapter, proof-setup, or emitter phase. No invalid renderer is callable from a positive generator path. |
+| PBT-G | parser and intent roundtrip | Parse rendered positive sources with the real parser and compare the AST/lowered intent back to the model: target, storage domain, canonical type metadata, function expression nodes, disclosure direction, entry boundaries, and property-facing names. | Renderer mistakes produce model-ID/source-span failures before backend compilation. Invalid-profile failures compare stable diagnostic phase/code instead of human message strings. |
+| PBT-H | scenario and ABI generators | Generate entry arguments, ledger snapshots, maps, witness returns, expected returns, expected ledger writes, and local failure phases from the ABI sidecar rather than from source-name heuristics. | Pure, ledger-read, ledger-write, map, witness, and bulletin-board scenarios replay without rerunning the generator. Public boundary failures are `input-adapter`; witness failures are `proof-setup`; private values are redacted or digested. |
+| PBT-I | intent-preserving shrinkers | Shrink model nodes, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, PIC/USAGE/domain, privacy role, disclosure order, boundary phase, and diagnostic code fixed. | Shrinker tests prove it cannot fix old hash `CALL` into `FUNCTION`, reinterpret `OCTET-VECTOR` as a field scalar, swap disclosure operands, or truncate an overwide boundary value into success. |
+| PBT-J | versioned replay files | Persist source, typed model IDs, seed, shrink path, target, backend mode, scenario data, expected outcome, normalized type/domain metadata, diagnostic phase/code, source spans, artifact digests, and tool versions where relevant. | A replay runner reproduces parser, validation, lowering, adapter, proof-setup, artifact, and execution failures without invoking the random generator. |
+| PBT-K | pure semantic oracle | Implement an independent evaluator for the first deterministic subset: integer/boolean/fixed-byte expressions, byte vectors, field values, simple maps/vectors, conditionals, bounded loops, deterministic intrinsics, rejection codes, and local boundary width checks. | Generated pure Cardano and Midnight cases can be checked against oracle results before any backend execution tool runs. Oracle disagreements name model IDs and source spans. |
+| PBT-L | backend property layers | Add backend checks in strict order: parser/validation/lowering, Cardano `pluc`, Midnight privacy/artifact determinism, Compact-managed comparison, then official-direct comparison only after real official artifacts exist. | Optional external tools skip cleanly in default runs, strict tool-required runs fail clearly when unavailable, and every backend mismatch preserves replay, source, artifact, and diagnostic context. |
+| PBT-M | command and CI surface | Add `make test-property`, `make test-property-pluc`, `make test-property-midnight`, and `make test-property-long` only after replay files are stable enough for CI failures. | Fast deterministic generated-property runs are CI-safe, long runs retain artifacts on disk, and logs point to replay files instead of dumping huge generated sources. |
+| PBT-N | source-level declarations | Parse/typecheck `VERIFICATION DIVISION` / `PROPERTY-TESTING SECTION` forms only after generated replay and command surfaces exist. Normal compile must ignore these declarations for production artifacts. | A contract with property declarations compiles to the same production artifacts as the same contract without them, while property commands execute the declarations through the replay runner. |
+
+Critical ordering rules:
+
+- PBT-B through PBT-G come before any expensive backend execution. The
+  generator must first prove it can render and roundtrip real source.
+- PBT-H through PBT-J come before CI integration. A generated failure
+  without a replay file is not actionable enough for regular runs.
+- PBT-K and PBT-L are layered after replay so semantic and backend
+  disagreements can be minimized and rerun from disk.
+- PBT-N is deliberately last. Source-level property declarations should
+  consume the mature runner; they should not be the place where the
+  runner semantics are invented.
+
 ### Execution Board
 
 Use this board as the day-to-day TODO list. The longer phase sections
