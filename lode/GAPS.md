@@ -278,6 +278,13 @@
 > witnesses to `COUNT AT LEAST 1`; fresh `Prepared`, `Obligations`, and
 > `Diagnostics` still build for the nonrecursive profile, while warmed
 > `Theorems` still times out after 300s.
+> A later current-HEAD Bank-09 probe rebuilt `Spec`, `Prepared`, and
+> `Obligations` quickly, but warmed `CabolBlaster.Optimize` timed out
+> under 180s. A scratch three-slot bounded input/output destructuring
+> theorem reached Blaster and still timed out under 180s, and a
+> `COUNT AT LEAST 2` bank-input source variant preserved the twin-bank
+> witness but still timed out in warm `Optimize`; do not promote that
+> source variant or shallow bounded-slot split as a standalone fix.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
