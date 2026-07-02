@@ -1461,6 +1461,22 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"rawZkirEmitted": false|} official_text;
   assert_contains "official text candidate keeps format unfinalized"
     {|"officialFormatFinalized": false|} official_text;
+  assert_contains "official text candidate records AST count"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "official text candidate records AST circuit"
+    {|"officialTextAstCircuits": [ "commit" ]|} official_text;
+  assert_contains "official text candidate builds circuit AST"
+    {|"officialTextAstBuilt": true|} official_text;
+  assert_contains "official text candidate embeds AST format"
+    {|"format": "cabol-official-direct-zkir-text-ast"|} official_text;
+  assert_contains "official text candidate records deterministic AST traversal"
+    {|"deterministicAstTraversal": true|} official_text;
+  assert_contains "official text candidate records AST wire order"
+    {|"astWireOrder": [|} official_text;
+  assert_contains "official text candidate records AST instruction order"
+    {|"astInstructionOrder": [|} official_text;
+  assert_contains "official text candidate records AST digest"
+    {|"officialTextAstDigestAlgorithm": "md5"|} official_text;
   assert_contains "official text candidate records emitted file"
     {|"direct-zkir/official-text/commit.zkir.candidate"|} official_text;
   assert_contains "official text candidate embeds hash instruction"
@@ -1488,6 +1504,13 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
   assert_contains "official text map has expected format"
     {|"format": "cabol-official-direct-zkir-text-candidate-map"|}
     official_text_map;
+  assert_contains "official text map records AST source format"
+    {|"sourceOfficialTextAstFormat": "cabol-official-direct-zkir-text-ast"|}
+    official_text_map;
+  assert_contains "official text map records AST digest"
+    {|"officialTextAstDigest": "|} official_text_map;
+  assert_contains "official text map records AST instruction indexes"
+    {|"astInstructionIndex": 3|} official_text_map;
   assert_contains "official text map preserves source refs"
     {|"sourceInstructionRef": {|} official_text_map;
   let manifest =
@@ -1506,6 +1529,8 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"officialDirectEmitter": {|} manifest;
   assert_contains "manifest embeds official text summary"
     {|"officialDirectText": {|} manifest;
+  assert_contains "manifest summary records AST count"
+    {|"officialTextAstBuiltCount": 1|} manifest;
   assert_contains "manifest records official text candidate file status"
     {|"directZkirOfficialTextCandidateFileStatus": [|} manifest;
   assert_contains "manifest summary records pure candidate count"

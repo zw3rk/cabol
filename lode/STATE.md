@@ -1505,13 +1505,21 @@ validate `reference`, `persistent-hash`, `assign`, and `return` payloads
 as typed and digest-stable while still reporting the official text
 format as unimplemented.
 `contract.direct-zkir-official-text.json` is now the validator-gated
-official-text candidate artifact. It emits deterministic
+official-text candidate artifact. It builds an explicit deterministic
+`cabol-official-direct-zkir-text-ast` from the typed emitter model before
+rendering candidate text, so the candidate path is no longer a direct
+pretty-print of JSON handoff rows. The AST records stable wire order,
+stable instruction order, normalized payload kinds, payload digests, and
+source-instruction references. It emits deterministic
 `direct-zkir/official-text/<circuit>.zkir.candidate` sidecars only for
 pure-public circuits that pass typed-model validation, typed payload
 validation, and the first official-text opcode subset. The pure hash
 `commit` fixture reaches `official-text-candidate-ready` and writes a
-candidate text sidecar plus a source-reference map sidecar. This remains
-a staging artifact: the top-level JSON, text sidecars, map sidecars,
+candidate text sidecar plus a source-reference map sidecar that records
+AST indexes and the source AST digest. The top-level JSON, manifest
+summary, proof-index summary, and LSP preview expose
+`officialTextAstBuiltCount` / `officialTextAstCircuits`. This remains a
+staging artifact: the top-level JSON, text sidecars, map sidecars,
 manifest summary, and proof-index summary keep `officialZkir: false`,
 `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
 The model can classify pure public circuits such as the pure hash
@@ -1764,7 +1772,8 @@ rendered Compact, Midnight IR JSON, proof-plan JSON, the direct-ZKIR
 plan JSON, proof-boundary JSON, draft instruction JSON, wire-program
 JSON, encoder-input JSON, the typed official-direct emitter model JSON,
 the typed official-direct emitter map JSON, validator-gated official-text
-candidate JSON, raw-preview JSON,
+candidate JSON including deterministic official-text AST metadata,
+raw-preview JSON,
 in-memory raw-preview map/program sidecars,
 raw-encoder JSON and sidecars, raw-text-candidate JSON and text/map
 sidecars, direct raw-artifact JSON and artifact/map sidecars, the

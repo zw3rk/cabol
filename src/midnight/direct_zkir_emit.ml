@@ -1237,6 +1237,34 @@ let map_json ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
 let render_map ?source_encoder_input ?source_emitter_model ir =
   map_json ?source_encoder_input ?source_emitter_model ir |> Midnight_ir.pp_json
 
+type official_text_wire_node = {
+  ast_wire_index : int;
+  ast_wire_id : string;
+  ast_wire_type : string option;
+  ast_wire_role : string;
+  ast_wire_source : string;
+}
+
+type official_text_instruction_node = {
+  ast_instruction_index : int;
+  ast_instruction_id : string;
+  ast_wire_opcode : opcode;
+  ast_payload_kind : string;
+  ast_input_wire_ids : string list;
+  ast_output_wire_ids : string list;
+  ast_payload_digest : string option;
+  ast_source_instruction_ref : Yojson.Safe.t option;
+  ast_official_emitter_payload : Yojson.Safe.t;
+}
+
+type official_text_circuit_ast = {
+  ast_contract : string;
+  ast_circuit : string;
+  ast_return_type : string option;
+  ast_wires : official_text_wire_node list;
+  ast_instructions : official_text_instruction_node list;
+}
+
 let official_text_candidate_path compact_name =
   Printf.sprintf "direct-zkir/official-text/%s.zkir.candidate" compact_name
 
@@ -1249,34 +1277,135 @@ let role_label = function
   | None -> "expression"
   | Some role -> role_to_string role
 
-let wire_text_line index (wire : wire) =
-  let typ = Option.value wire.typ ~default:"<unknown-type>" in
-  let source =
-    match (wire.value_name, wire.expression_id, wire.source_name) with
-    | Some value_name, _, _ -> value_name
-    | None, Some expression_id, _ -> expression_id
-    | None, None, Some source_name -> source_name
-    | None, None, None -> "<anonymous>"
-  in
-  Printf.sprintf "  wire %04d %s : %s role=%s source=%s" index
-    wire.wire_id typ (role_label wire.role) source
+let wire_source_label (wire : wire) =
+  match (wire.value_name, wire.expression_id, wire.source_name) with
+  | Some value_name, _, _ -> value_name
+  | None, Some expression_id, _ -> expression_id
+  | None, None, Some source_name -> source_name
+  | None, None, None -> "<anonymous>"
 
-let instruction_text_line index (instruction : instruction) =
+let payload_digest_string (instruction : instruction) =
+  match official_emitter_payload_json instruction with
+  | `Assoc fields -> (
+      match List.assoc_opt "payloadDigest" fields with
+      | Some (`String value) -> Some value
+      | _ -> None)
+  | _ -> None
+
+let official_text_wire_node index (wire : wire) =
+  {
+    ast_wire_index = index;
+    ast_wire_id = wire.wire_id;
+    ast_wire_type = wire.typ;
+    ast_wire_role = role_label wire.role;
+    ast_wire_source = wire_source_label wire;
+  }
+
+let official_text_instruction_node index (instruction : instruction) =
+  {
+    ast_instruction_index = index;
+    ast_instruction_id = instruction.instruction_id;
+    ast_wire_opcode = instruction.opcode;
+    ast_payload_kind = payload_kind instruction.opcode;
+    ast_input_wire_ids = instruction.input_wire_ids;
+    ast_output_wire_ids = instruction.output_wire_ids;
+    ast_payload_digest = payload_digest_string instruction;
+    ast_source_instruction_ref = instruction.source_instruction_ref;
+    ast_official_emitter_payload = official_emitter_payload_json instruction;
+  }
+
+let official_text_circuit_ast ~contract circuit =
+  {
+    ast_contract = contract;
+    ast_circuit = circuit_name circuit;
+    ast_return_type = circuit.return_type;
+    ast_wires =
+      List.mapi
+        (fun index wire -> official_text_wire_node (index + 1) wire)
+        circuit.wires;
+    ast_instructions =
+      List.mapi
+        (fun index instruction ->
+          official_text_instruction_node (index + 1) instruction)
+        circuit.instructions;
+  }
+
+let official_text_ast_line_count ast =
+  7 + List.length ast.ast_wires + List.length ast.ast_instructions + 1
+
+let official_text_wire_node_json node =
+  `Assoc
+    [
+      ("index", `Int node.ast_wire_index);
+      ("wireId", `String node.ast_wire_id);
+      ("type", opt_string_json node.ast_wire_type);
+      ("role", `String node.ast_wire_role);
+      ("source", `String node.ast_wire_source);
+    ]
+
+let official_text_instruction_node_json node =
+  `Assoc
+    [
+      ("index", `Int node.ast_instruction_index);
+      ("instructionId", `String node.ast_instruction_id);
+      ("wireOpcode", `String (opcode_to_string node.ast_wire_opcode));
+      ("payloadKind", `String node.ast_payload_kind);
+      ("inputWireIds", string_list_json node.ast_input_wire_ids);
+      ("outputWireIds", string_list_json node.ast_output_wire_ids);
+      ("payloadDigest", opt_string_json node.ast_payload_digest);
+      ("sourceInstructionRef", opt_json node.ast_source_instruction_ref);
+      ("officialEmitterPayload", node.ast_official_emitter_payload);
+    ]
+
+let official_text_ast_json ast =
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-zkir-text-ast");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("artifactKind", `String "cabol-official-direct-text-ast");
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("officialFormatFinalized", `Bool false);
+      ("contract", `String ast.ast_contract);
+      ("circuit", `String ast.ast_circuit);
+      ("returnType", opt_string_json ast.ast_return_type);
+      ("deterministicTraversal", `Bool true);
+      ("lineCount", `Int (official_text_ast_line_count ast));
+      ("wireCount", `Int (List.length ast.ast_wires));
+      ("instructionCount", `Int (List.length ast.ast_instructions));
+      ( "astWireOrder",
+        string_list_json
+          (List.map (fun node -> node.ast_wire_id) ast.ast_wires) );
+      ( "astInstructionOrder",
+        string_list_json
+          (List.map
+             (fun node -> node.ast_instruction_id)
+             ast.ast_instructions) );
+      ( "wires",
+        `List (List.map official_text_wire_node_json ast.ast_wires) );
+      ( "instructions",
+        `List
+          (List.map official_text_instruction_node_json ast.ast_instructions)
+      );
+    ]
+
+let official_text_wire_line node =
+  let typ = Option.value node.ast_wire_type ~default:"<unknown-type>" in
+  Printf.sprintf "  wire %04d %s : %s role=%s source=%s"
+    node.ast_wire_index node.ast_wire_id typ node.ast_wire_role
+    node.ast_wire_source
+
+let official_text_instruction_line node =
   let payload_digest =
-    match official_emitter_payload_json instruction with
-    | `Assoc fields -> (
-        match List.assoc_opt "payloadDigest" fields with
-        | Some (`String value) -> value
-        | _ -> "<missing>")
-    | _ -> "<missing>"
+    Option.value node.ast_payload_digest ~default:"<missing>"
   in
   Printf.sprintf
-    "  instr %04d %s id=%s opcode=%s in=%s out=%s payload-digest=%s" index
-    (payload_kind instruction.opcode)
-    instruction.instruction_id
-    (opcode_to_string instruction.opcode)
-    (bracketed instruction.input_wire_ids)
-    (bracketed instruction.output_wire_ids)
+    "  instr %04d %s id=%s opcode=%s in=%s out=%s payload-digest=%s"
+    node.ast_instruction_index node.ast_payload_kind node.ast_instruction_id
+    (opcode_to_string node.ast_wire_opcode)
+    (bracketed node.ast_input_wire_ids)
+    (bracketed node.ast_output_wire_ids)
     payload_digest
 
 let supported_official_text_opcode = function
@@ -1301,9 +1430,8 @@ let unsupported_official_text_opcode_rows circuit =
 let official_text_payloads_ready circuit =
   List.for_all payload_ready circuit.instructions
 
-let official_text_candidate_text ~contract circuit =
-  let compact_name = circuit_name circuit in
-  let return_type = Option.value circuit.return_type ~default:"[]" in
+let official_text_candidate_text ast =
+  let return_type = Option.value ast.ast_return_type ~default:"[]" in
   let header =
     [
       "; cabol-official-direct-zkir-text-candidate v1";
@@ -1311,26 +1439,25 @@ let official_text_candidate_text ~contract circuit =
       "; raw-zkir-emitted=false";
       "; official-format-finalized=false";
       "; source-official-emitter=contract.direct-zkir-official-emitter.json";
-      "contract " ^ contract;
-      Printf.sprintf "circuit %s returns %s {" compact_name return_type;
+      "contract " ^ ast.ast_contract;
+      Printf.sprintf "circuit %s returns %s {" ast.ast_circuit return_type;
     ]
   in
-  let wire_lines = List.mapi (fun index wire -> wire_text_line (index + 1) wire) circuit.wires in
+  let wire_lines = List.map official_text_wire_line ast.ast_wires in
   let instruction_lines =
-    List.mapi
-      (fun index instruction -> instruction_text_line (index + 1) instruction)
-      circuit.instructions
+    List.map official_text_instruction_line ast.ast_instructions
   in
   String.concat "\n" (header @ wire_lines @ instruction_lines @ [ "}" ]) ^ "\n"
 
-let official_text_candidate_validation_json circuit text =
+let official_text_candidate_validation_json circuit ast text =
   let unsupported_opcodes = unsupported_official_text_opcode_rows circuit in
   let typed_model_valid = circuit_validation_issues circuit = [] in
   let scope_ready = circuit.structural_blockers = [] in
   let payloads_ready = official_text_payloads_ready circuit in
+  let ast_built = Option.is_some ast in
   let text_nonempty = text <> "" in
   let ready =
-    typed_model_valid && scope_ready && payloads_ready
+    typed_model_valid && scope_ready && payloads_ready && ast_built
     && unsupported_opcodes = [] && text_nonempty
   in
   `Assoc
@@ -1339,6 +1466,12 @@ let official_text_candidate_validation_json circuit text =
       ("typedModelValid", `Bool typed_model_valid);
       ("officialScopeReady", `Bool scope_ready);
       ("typedPayloadsReady", `Bool payloads_ready);
+      ("officialTextAstBuilt", `Bool ast_built);
+      ( "officialTextAstFormat",
+        if ast_built then
+          `String "cabol-official-direct-zkir-text-ast"
+        else `Null );
+      ("deterministicAstTraversal", `Bool ast_built);
       ("supportedOfficialTextOpcodes", `Bool (unsupported_opcodes = []));
       ("officialTextCandidateNonEmpty", `Bool text_nonempty);
       ("officialFormatFinalized", `Bool false);
@@ -1348,8 +1481,8 @@ let official_text_candidate_validation_json circuit text =
       ("scopeBlockers", string_list_json circuit.structural_blockers);
     ]
 
-let official_text_candidate_line_mappings circuit =
-  let compact_name = circuit_name circuit in
+let official_text_candidate_line_mappings ast =
+  let compact_name = ast.ast_circuit in
   let header_rows =
     [
       `Assoc [ ("line", `Int 1); ("kind", `String "header") ];
@@ -1367,55 +1500,57 @@ let official_text_candidate_line_mappings circuit =
           ("line", `Int 7);
           ("kind", `String "circuit");
           ("circuit", `String compact_name);
-          ("returnType", opt_string_json circuit.return_type);
+          ("returnType", opt_string_json ast.ast_return_type);
         ];
     ]
   in
   let wire_start = 8 in
   let wire_rows =
-    circuit.wires
-    |> List.mapi (fun index (wire : wire) ->
+    ast.ast_wires
+    |> List.mapi (fun index node ->
            `Assoc
              [
                ("line", `Int (wire_start + index));
                ("kind", `String "wire");
                ("circuit", `String compact_name);
-               ("wireId", `String wire.wire_id);
-               ("role", `String (role_label wire.role));
-               ("type", opt_string_json wire.typ);
+               ("wireId", `String node.ast_wire_id);
+               ("role", `String node.ast_wire_role);
+               ("type", opt_string_json node.ast_wire_type);
+               ("astWireIndex", `Int node.ast_wire_index);
              ])
   in
-  let instruction_start = wire_start + List.length circuit.wires in
+  let instruction_start = wire_start + List.length ast.ast_wires in
   let instruction_rows =
-    circuit.instructions
-    |> List.mapi (fun index (instruction : instruction) ->
+    ast.ast_instructions
+    |> List.mapi (fun index node ->
            `Assoc
              [
                ("line", `Int (instruction_start + index));
                ("kind", `String "instruction");
                ("circuit", `String compact_name);
-               ("instructionId", `String instruction.instruction_id);
-               ("wireOpcode", `String (opcode_to_string instruction.opcode));
-               ("payloadKind", `String (payload_kind instruction.opcode));
-               ("inputWireIds", string_list_json instruction.input_wire_ids);
-               ("outputWireIds", string_list_json instruction.output_wire_ids);
-               ("sourceInstructionRef", source_ref_field instruction);
-               ( "officialEmitterPayload",
-                 official_emitter_payload_json instruction );
+               ("instructionId", `String node.ast_instruction_id);
+               ("wireOpcode", `String (opcode_to_string node.ast_wire_opcode));
+               ("payloadKind", `String node.ast_payload_kind);
+               ("inputWireIds", string_list_json node.ast_input_wire_ids);
+               ("outputWireIds", string_list_json node.ast_output_wire_ids);
+               ("astInstructionIndex", `Int node.ast_instruction_index);
+               ( "sourceInstructionRef",
+                 opt_json node.ast_source_instruction_ref );
+               ("officialEmitterPayload", node.ast_official_emitter_payload);
              ])
   in
   let close_row =
     `Assoc
       [
-        ("line", `Int (instruction_start + List.length circuit.instructions));
+        ("line", `Int (instruction_start + List.length ast.ast_instructions));
         ("kind", `String "circuit-close");
         ("circuit", `String compact_name);
       ]
   in
   header_rows @ wire_rows @ instruction_rows @ [ close_row ]
 
-let official_text_candidate_map_json ~contract ~source_official_emitter circuit =
-  let compact_name = circuit_name circuit in
+let official_text_candidate_map_json ~source_official_emitter ast ast_digest =
+  let compact_name = ast.ast_circuit in
   let path = official_text_candidate_path compact_name in
   let map_path = official_text_candidate_map_path compact_name in
   `Assoc
@@ -1428,22 +1563,34 @@ let official_text_candidate_map_json ~contract ~source_official_emitter circuit 
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("officialFormatFinalized", `Bool false);
-      ("contract", `String contract);
+      ("contract", `String ast.ast_contract);
       ("circuit", `String compact_name);
       ("sourceOfficialEmitter", `String source_official_emitter);
+      ("sourceOfficialTextAstFormat", `String "cabol-official-direct-zkir-text-ast");
+      ("officialTextAstDigest", ast_digest);
+      ("lineCount", `Int (official_text_ast_line_count ast));
       ("officialTextCandidatePath", `String path);
       ("officialTextCandidateMapPath", `String map_path);
-      ("lineMappings", `List (official_text_candidate_line_mappings circuit));
+      ("lineMappings", `List (official_text_candidate_line_mappings ast));
     ]
 
 let circuit_official_text_candidate_json ~contract ~source_official_emitter
     circuit =
-  let text =
+  let ast =
     if circuit.structural_blockers = [] then
-      official_text_candidate_text ~contract circuit
-    else ""
+      Some (official_text_circuit_ast ~contract circuit)
+    else None
   in
-  let validation = official_text_candidate_validation_json circuit text in
+  let ast_json = Option.map official_text_ast_json ast in
+  let ast_digest, ast_digest_algorithm =
+    match ast_json with
+    | None -> (`Null, `Null)
+    | Some ast_json -> digest_json ast_json
+  in
+  let text =
+    match ast with None -> "" | Some ast -> official_text_candidate_text ast
+  in
+  let validation = official_text_candidate_validation_json circuit ast text in
   let ready = bool_field_or_false "readyForOfficialTextCandidate" validation in
   let compact_name = circuit_name circuit in
   let digest, digest_algorithm =
@@ -1458,6 +1605,10 @@ let circuit_official_text_candidate_json ~contract ~source_official_emitter
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("officialFormatFinalized", `Bool false);
+      ("officialTextAstBuilt", `Bool (Option.is_some ast));
+      ("officialTextAst", opt_json ast_json);
+      ("officialTextAstDigest", ast_digest);
+      ("officialTextAstDigestAlgorithm", ast_digest_algorithm);
       ( "officialTextCandidatePath",
         if ready then `String (official_text_candidate_path compact_name)
         else `Null );
@@ -1465,16 +1616,21 @@ let circuit_official_text_candidate_json ~contract ~source_official_emitter
         if ready then `String (official_text_candidate_map_path compact_name)
         else `Null );
       ("officialTextCandidateValidation", validation);
-      ("officialTextCandidateLineCount", `Int (List.length (official_text_candidate_line_mappings circuit)));
+      ( "officialTextCandidateLineCount",
+        `Int
+          (match ast with
+          | None -> 0
+          | Some ast -> official_text_ast_line_count ast) );
       ("officialTextCandidateByteLength", `Int (String.length text));
       ("officialTextCandidateDigest", digest);
       ("digestAlgorithm", digest_algorithm);
       ("officialTextCandidateText", if ready then `String text else `Null);
       ( "officialTextCandidateMap",
-        if ready then
-          official_text_candidate_map_json ~contract ~source_official_emitter
-            circuit
-        else `Null );
+        match ast with
+        | Some ast when ready ->
+            official_text_candidate_map_json ~source_official_emitter ast
+              ast_digest
+        | _ -> `Null );
     ]
 
 let official_text_status rows =
@@ -1490,6 +1646,15 @@ let official_text_status rows =
   else if ready_count = List.length rows then "official-text-candidate-ready"
   else if ready_count = 0 then "blocked-by-official-text-validation"
   else "partial-official-text-candidate-ready"
+
+let official_text_ast_circuits rows =
+  rows
+  |> List.filter_map (fun row ->
+         match
+           (assoc_bool "officialTextAstBuilt" row, assoc_string "compactName" row)
+         with
+         | Some true, Some circuit -> Some circuit
+         | _ -> None)
 
 let official_text_candidate_file_rows rows =
   rows
@@ -1530,6 +1695,7 @@ let official_text_json
       (circuit_official_text_candidate_json ~contract ~source_official_emitter)
       model.circuits
   in
+  let ast_circuits = official_text_ast_circuits rows in
   let files = official_text_candidate_file_rows rows in
   let map_files = official_text_candidate_map_file_rows rows in
   `Assoc
@@ -1542,6 +1708,8 @@ let official_text_json
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("officialFormatFinalized", `Bool false);
+      ("officialTextAstBuiltCount", `Int (List.length ast_circuits));
+      ("officialTextAstCircuits", string_list_json ast_circuits);
       ("officialTextCandidateEmitted", `Bool (files <> []));
       ("sourceEncoderInput", `String source_encoder_input);
       ("sourceOfficialEmitter", `String source_official_emitter);
@@ -1574,6 +1742,9 @@ let official_text_summary_json
       ("officialZkir", field_or_null "officialZkir" text);
       ("rawZkirEmitted", field_or_null "rawZkirEmitted" text);
       ("officialFormatFinalized", field_or_null "officialFormatFinalized" text);
+      ( "officialTextAstBuiltCount",
+        field_or_null "officialTextAstBuiltCount" text );
+      ("officialTextAstCircuits", field_or_null "officialTextAstCircuits" text);
       ( "officialTextCandidateEmitted",
         field_or_null "officialTextCandidateEmitted" text );
       ( "officialTextCandidateCircuits",

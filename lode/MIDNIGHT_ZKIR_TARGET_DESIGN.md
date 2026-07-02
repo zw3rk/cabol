@@ -1475,16 +1475,37 @@ Fourth implementation slice (2026-07-02):
   sidecars. LSP `compileToMidnight` returns the same
   `directZkirOfficialText` JSON for editor preview.
 
+Fifth implementation slice (2026-07-02):
+
+- The official-text candidate path now builds an explicit deterministic
+  `cabol-official-direct-zkir-text-ast` before rendering candidate text.
+  The AST is separate from Compact source text and separate from the
+  encoder-input JSON rows. It records contract/circuit identity,
+  return type, stable wire order, stable instruction order, normalized
+  payload kinds, payload digests, and preserved source-instruction
+  references.
+- Candidate `.zkir.candidate` text and `.map.json` sidecars are rendered
+  from this AST instead of directly from the typed row stream. The map
+  sidecar records AST wire/instruction indexes plus the AST digest, so a
+  later official serializer can prove which AST it consumed.
+- `contract.direct-zkir-official-text.json`, manifest summaries, proof
+  index summaries, and LSP previews now expose
+  `officialTextAstBuiltCount` / `officialTextAstCircuits` and per-circuit
+  `officialTextAst` metadata. The AST and all derived sidecars still
+  keep `officialZkir: false`, `rawZkirEmitted: false`, and
+  `officialFormatFinalized: false`.
+
 Still open in this phase:
 
-- implement the official textual `.zkir` serializer;
-- replace the current candidate text and source-reference sidecar with a
-  real official `.zkir` serializer/source map once the official grammar
-  is locked;
+- implement the official textual `.zkir` serializer from the explicit
+  AST;
+- replace the current candidate AST renderer and source-reference
+  sidecar with a real official `.zkir` serializer/source map once the
+  official grammar is locked;
 - replace the hard fail-closed `official-direct-zkir` backend with a
   validator-gated path for the first pure public scope;
-- broaden direct malformed-row tests as new official emitter nodes are
-  introduced.
+- broaden direct malformed-row and AST-node tests as new official
+  emitter nodes are introduced.
 
 Required work:
 
@@ -3134,13 +3155,15 @@ false`, `rawZkirEmitted: false`, `officialEmitterAvailable: false`, and
 
 `contract.direct-zkir-official-text.json` is the first
 validator-gated official-text candidate artifact. It consumes the typed
-official-emitter model and emits deterministic
+official-emitter model, builds an explicit deterministic
+`cabol-official-direct-zkir-text-ast`, and emits deterministic
 `direct-zkir/official-text/<circuit>.zkir.candidate` sidecars only for
 pure-public circuits whose typed model, payloads, and first text-opcode
 subset are ready. Each candidate has a `.map.json` companion that
-preserves line-to-wire/instruction/source-reference metadata. This is a
-staging artifact, not final Midnight ZKIR: it keeps `officialZkir:
-false`, `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+preserves line-to-wire/instruction/source-reference metadata and records
+the source AST digest. This is a staging artifact, not final Midnight
+ZKIR: it keeps `officialZkir: false`, `rawZkirEmitted: false`, and
+`officialFormatFinalized: false`.
 
 `contract.direct-zkir-raw-preview.json` is the experimental raw-preview
 artifact. It is derived from

@@ -254,6 +254,9 @@ let midnight_preview_compiles _ =
     assert_bool "ledger preview blocks official text candidate"
       (contains direct_zkir_official_text
          {|"status": "blocked-by-official-text-validation"|});
+    assert_bool "ledger preview does not build official text AST"
+      (contains direct_zkir_official_text
+         {|"officialTextAstBuiltCount": 0|});
     assert_bool "raw preview has expected format"
       (contains direct_zkir_raw_preview
          {|"format": "cabol-direct-zkir-raw-preview"|});
@@ -579,6 +582,15 @@ let midnight_preview_includes_direct_zkir_plan _ =
          {|"status": "official-text-candidate-ready"|});
     assert_bool "official text candidate remains non-official"
       (contains direct_zkir_official_text {|"officialZkir": false|});
+    assert_bool "official text candidate records AST count"
+      (contains direct_zkir_official_text
+         {|"officialTextAstBuiltCount": 1|});
+    assert_bool "official text candidate records AST format"
+      (contains direct_zkir_official_text
+         {|"format": "cabol-official-direct-zkir-text-ast"|});
+    assert_bool "official text candidate records deterministic AST"
+      (contains direct_zkir_official_text
+         {|"deterministicAstTraversal": true|});
     assert_bool "official text candidate contains persistent hash line"
       (contains direct_zkir_official_text {|persistent-hash|});
     assert_bool "official emitter records pure candidate circuit"
