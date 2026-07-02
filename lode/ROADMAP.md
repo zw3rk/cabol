@@ -2914,10 +2914,15 @@ dependencies.
   the same reducer also timed out after 300s. Adding an explicit
   signatory-list split from the `cabolTxSignedByBounded 1` source
   hypothesis before that output split also timed out after 300s. Treat
-  the next Bank-00 step as the remaining `cabolContinueValue` /
-  `State.Return` continuation bridge or solver-side branch proof, not
-  another source pruning, residual-list reducer, signatory emptiness
-  split, or generated structural split pass.
+  the next Bank-00 step as the remaining solver-side branch proof or a
+  materially deeper `cabolContinueValue` / `State.Return` continuation
+  bridge: a scratch bounded CEK reducer for concrete lazy `IfThenElse`
+  return stacks compiled, kept Bank-00 `Prepared` / `Obligations` /
+  `Diagnostics` green, and reduced `CabolBlaster.Optimize` to 1.9s, but
+  warmed `CabolBlaster.Theorems` still timed out after 300s. Do not
+  spend the next pass on another source pruning, residual-list reducer,
+  signatory emptiness split, shallow `IfThenElse` continuation reducer,
+  or generated structural split pass.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

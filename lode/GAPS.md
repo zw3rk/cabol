@@ -51,10 +51,15 @@
 > generated-theorem output split under the same reducer also timed out
 > after 300s; adding an explicit signatory-list split from the
 > `cabolTxSignedByBounded 1` source hypothesis before that output split
-> also timed out after 300s. The next Bank-00 work should target the
-> remaining `cabolContinueValue` / `State.Return` continuation bridge or
-> solver-side branch proof, not another source theorem, residual-list
-> reducer, signatory emptiness split, or generated structural split pass.
+> also timed out after 300s. A scratch bounded CEK continuation reducer
+> for concrete `cabolContinueValue` / `State.Return` / lazy
+> `IfThenElse` frames compiled and kept the Bank-00 non-theorem targets
+> green; it reduced `CabolBlaster.Optimize` to 1.9s, but warmed
+> `CabolBlaster.Theorems` still timed out after 300s. The next Bank-00
+> work should target solver-side branch proof or a materially deeper CEK
+> continuation bridge, not another source theorem, residual-list reducer,
+> signatory emptiness split, shallow `IfThenElse` continuation reducer,
+> or generated structural split pass.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
