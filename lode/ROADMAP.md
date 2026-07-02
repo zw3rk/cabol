@@ -2923,8 +2923,10 @@ dependencies.
   reference input, account transition, bank lovelace relation, and
   attacker payout that define the exploit. Fresh non-theorem targets
   build for its nonrecursive 131,429-byte / 1,596-line / 234-builtin
-  profile, but warmed `CabolBlaster.Theorems` still times out after
-  300s. A later bank-11 source-pruning pass removed proof-only
+  profile. A later source pass kept the exact fake-account input/output
+  counts but lowered both fake-account datum-field witnesses to
+  `COUNT AT LEAST 1`; warmed `CabolBlaster.Theorems` still times out
+  after 300s. A later bank-11 source-pruning pass removed proof-only
   config-reference, victim-owner mirror, attacker-key mirror, and
   bank-continuation-lovelace assumptions plus matching unused metadata,
   while keeping the runtime cheque amount/key/signature, bank input

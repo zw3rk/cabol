@@ -191,7 +191,11 @@ transition, bank-account lovelace relation, and attacker payout that
 define the exploit shape. A fresh `/tmp/cabol-bank05-pruned` run rebuilds
 `Prepared`, `Obligations`, and `Diagnostics` for a nonrecursive
 131,429-byte / 1,596-line / 234-builtin profile; the generated theorem
-has 12 source hypotheses and 29 valid-context hypotheses. Warmed
+has 12 source hypotheses and 29 valid-context hypotheses. A later source
+pass kept the exact fake-account input/output counts but lowered both
+fake-account datum-field witnesses to `COUNT AT LEAST 1`;
+`/tmp/cabol-bank05-lower-bound-fields` rebuilds the same nonrecursive
+profile with 12 source hypotheses and a 254-line theorem. Warmed
 `CabolBlaster.Theorems` still times out after 300s, so Bank-05 remains
 theorem-side proof-search work, not missing Blasterization.
 
