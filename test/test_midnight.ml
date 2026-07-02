@@ -2654,20 +2654,26 @@ ENTRY-POINT READ-VALUE.
 END CONTRACT READ-ONLY-LEDGER-DIRECT.
 |}
   in
+  let read_only_ledger_replay_input_for ledger_snapshots =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"READ-ONLY-LEDGER-DIRECT\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"read_value\",\n\
+      \  \"entryArguments\": [],\n\
+      \  \"ledgerSnapshots\": %s,\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      ledger_snapshots
+  in
   let read_only_ledger_replay_input =
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"READ-ONLY-LEDGER-DIRECT\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"read_value\",\n\
-    \  \"entryArguments\": [],\n\
-    \  \"ledgerSnapshots\": [\n\
-    \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"7\" } }\n\
-    \  ],\n\
-    \  \"witnessReturns\": []\n\
-    }\n"
+    read_only_ledger_replay_input_for
+      "[\n\
+      \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"7\" } }\n\
+      \  ]"
   in
   let read_only_ledger_runner_script =
     "#!/bin/sh\n\
@@ -2683,6 +2689,18 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
      \  exit 0\n\
      fi\n\
      printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let ledger_validation_failure_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ]; then\n\
+     \  printf 'ledger validation failure test must not invoke proof runner\\n' >&2\n\
+     \  exit 77\n\
+     fi\n\
      exit 41\n"
   in
   let compile_with_scripts ?program_override ?proof_runner_script
@@ -3216,6 +3234,103 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
     (Sys.file_exists
        (Filename.concat ledger_dir
           "direct-zkir/official/read_value.proof.json"));
+  let assert_ledger_replay_validation_failure label ledger_snapshots
+      expected_failure =
+    let replay_input = read_only_ledger_replay_input_for ledger_snapshots in
+    let dir, manifest, proof_index =
+      compile_with_scripts ~program_override:read_only_ledger_program
+        ~proof_runner_script:ledger_validation_failure_runner_script
+        ~replay_input_text:replay_input ~runner_contract_verified:true
+        ("runner_replay_read_only_ledger_" ^ label) success_proof_script
+    in
+    assert_contains
+      ("ledger replay " ^ label ^ " fails before runner invocation")
+      {|"status": "proof-runner-replay-input-validation-failed"|}
+      manifest;
+    assert_contains
+      ("ledger replay " ^ label ^ " records validation failed status")
+      {|"replayInputValidationStatus": "replay-input-validation-failed"|}
+      manifest;
+    assert_contains ("ledger replay " ^ label ^ " records failure")
+      expected_failure manifest;
+    assert_contains ("ledger replay " ^ label ^ " keeps official zkir false")
+      {|"officialZkir": false|} manifest;
+    assert_contains ("ledger replay " ^ label ^ " keeps raw zkir false")
+      {|"rawZkirEmitted": false|} manifest;
+    assert_contains
+      ("ledger replay " ^ label ^ " does not invoke proof generation")
+      {|"proofGenerationInvoked": false|} manifest;
+    assert_contains ("ledger replay " ^ label ^ " does not invoke verifier")
+      {|"verificationInvoked": false|} manifest;
+    assert_contains ("ledger replay " ^ label ^ " redacts replay payloads")
+      {|"payloadRedacted": true|} manifest;
+    assert_contains ("ledger proof index " ^ label ^ " keeps official false")
+      {|"officialZkir": false|} proof_index;
+    let replay_artifact =
+      read_file
+        (Filename.concat dir "contract.midnight-proof-runner-replay.json")
+    in
+    assert_contains
+      ("ledger replay artifact " ^ label ^ " records validation failure")
+      {|"status": "proof-runner-replay-input-validation-failed"|}
+      replay_artifact;
+    assert_contains ("ledger replay artifact " ^ label ^ " records phase")
+      {|"phase": "input-adapter"|} replay_artifact;
+    assert_contains ("ledger replay artifact " ^ label ^ " records code")
+      expected_failure replay_artifact;
+    assert_contains ("ledger replay artifact " ^ label ^ " records outcome")
+      {|"outcome": "blocked-before-runner-invocation"|} replay_artifact;
+    assert_contains
+      ("ledger replay artifact " ^ label ^ " blocks official success")
+      {|"officialSuccessAllowed": false|} replay_artifact;
+    assert_bool
+      ("ledger replay " ^ label ^ " writes no proof output")
+      (not
+         (Sys.file_exists
+            (Filename.concat dir
+               "direct-zkir/official/read_value.proof.json")));
+    (manifest, replay_artifact)
+  in
+  ignore
+    (assert_ledger_replay_validation_failure "missing_snapshot" "[]"
+       "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:current_value");
+  ignore
+    (assert_ledger_replay_validation_failure "extra_snapshot"
+       "[\n\
+       \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"7\" } },\n\
+       \    { \"compactName\": \"other_value\", \"value\": { \"integer\": \"1\" } }\n\
+       \  ]"
+       "official-proof-runner-replay-extra-input:input-adapter:ledgerSnapshots:other_value");
+  ignore
+    (assert_ledger_replay_validation_failure "duplicate_snapshot"
+       "[\n\
+       \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"7\" } },\n\
+       \    { \"compactName\": \"CURRENT_VALUE\", \"value\": { \"integer\": \"8\" } }\n\
+       \  ]"
+       "official-proof-runner-replay-duplicate-input:input-adapter:ledgerSnapshots:current_value");
+  ignore
+    (assert_ledger_replay_validation_failure "wrong_domain_snapshot"
+       "[\n\
+       \    { \"compactName\": \"current_value\", \"value\": { \"bytesHex\": \"00\" } }\n\
+       \  ]"
+       "official-proof-runner-replay-missing-integer:input-adapter:ledgerSnapshots:current_value");
+  ignore
+    (assert_ledger_replay_validation_failure "negative_snapshot"
+       "[\n\
+       \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"-1\" } }\n\
+       \  ]"
+       "official-proof-runner-replay-integer-out-of-range:input-adapter:ledgerSnapshots:current_value");
+  let overflow_manifest, overflow_replay_artifact =
+    assert_ledger_replay_validation_failure "overflow_snapshot"
+      "[\n\
+      \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"18446744073709551616\" } }\n\
+      \  ]"
+      "official-proof-runner-replay-integer-out-of-range:input-adapter:ledgerSnapshots:current_value"
+  in
+  assert_not_contains "ledger overflow manifest redacts raw value"
+    "18446744073709551616" overflow_manifest;
+  assert_not_contains "ledger overflow artifact redacts raw value"
+    "18446744073709551616" overflow_replay_artifact;
   let overwide_dir, overwide_manifest, _overwide_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script
       ~replay_input_text:overwide_replay_input

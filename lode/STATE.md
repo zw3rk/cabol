@@ -1681,11 +1681,12 @@ The generated-property harness has now started as a separate executable:
 `midnight-proof-runner-replay-schema`, compiles official-direct
 fake-runner paths for static readiness, untrusted pure-hash replay,
 verified pure-hash success, verified scalar read-only ledger success,
-and overwide public input rejection, then asserts the stable
+scalar ledger snapshot overflow rejection, and overwide public input
+rejection, then asserts the stable
 `contract.midnight-proof-runner-replay.json` schema, machine
 phase/code/outcome fields, digest fields, command summaries, redaction
-policy, and the redacted `ledgerSnapshots` replay row for the ledger
-case.
+policy, the redacted `ledgerSnapshots` replay row for the ledger case,
+and the `input-adapter` range failure for `Uint<64>` overflow.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2055,8 +2056,9 @@ selected`, `effectiveBackendMode: official-direct-zkir`,
 validation reads `contract.midnight-replay-input.json`-style data,
 checks target/contract/backend/circuit identity, optional ABI/proof-index
 digests, required/extra/duplicate entry arguments, ledger snapshots,
-required witness returns, exact byte widths, integer range shape, and
-boolean shape, and redacts payloads in manifest reports. CABOL writes a
+required witness returns, exact byte widths, decimal `Uint<N>` range
+shape including upper-bound overflow, and boolean shape, and redacts
+payloads in manifest reports. CABOL writes a
 provisional `contract.proof-artifacts.json` before invoking the runner
 so the configured command receives the documented artifact-index input,
 then overwrites the final manifest/index with the completed replay
@@ -2083,9 +2085,13 @@ official text/source-map artifacts, delegated `.bzkir` / prover-key /
 verifier-key artifacts, replay input validation, proof generation,
 verifier acceptance, and explicitly verified proof-runner contract
 metadata before `officialZkir: true` and `rawZkirEmitted: true` appear.
-Unverified runner success, verifier rejection, bad replay input, stale
-artifacts, disclosed writes, byte/group/map ledger reads, witnesses, and
-the bulletin-board flows still remain blocked or candidate-only.
+For that scalar ledger path, replay now rejects missing, extra,
+duplicate, wrong-domain, negative, and overflow `ledgerSnapshots` rows
+as local `input-adapter` failures before proof-runner invocation.
+Unverified runner success, verifier rejection, other bad replay inputs,
+stale artifacts, disclosed writes, byte/group/map ledger reads,
+witnesses, and the bulletin-board flows still remain blocked or
+candidate-only.
 With no explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
@@ -2608,10 +2614,11 @@ MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract under the generated
 property harness across static readiness, untrusted successful replay,
 verified successful replay, verified scalar read-only ledger replay, and
-overwide public-input rejection. The typed generated model skeleton also
-exists for PBT-C, canonical model invariants exist for PBT-D, and the
-first PBT-E positive renderer/parser-roundtrip slice is in place for the
-Cardano scalar and Midnight pure-hash generated models. The first deterministic
+scalar ledger snapshot overflow rejection, plus overwide public-input
+rejection. The typed generated model skeleton also exists for PBT-C,
+canonical model invariants exist for PBT-D, and the first PBT-E positive
+renderer/parser-roundtrip slice is in place for the Cardano scalar and
+Midnight pure-hash generated models. The first deterministic
 PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
 as `generated-model-invalid-renderers`: it covers missing/unknown target,
 rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,

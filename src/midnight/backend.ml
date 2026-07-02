@@ -5217,6 +5217,74 @@ let decimal_string_is_nonnegative value =
   if value.[0] = '-' then false
   else String.for_all (function '0' .. '9' -> true | _ -> false) value
 
+let normalized_decimal_string value =
+  let value = String.trim value in
+  if value = "" || value.[0] = '-' then None
+  else if not (String.for_all (function '0' .. '9' -> true | _ -> false) value)
+  then None
+  else
+    let len = String.length value in
+    let rec first_nonzero index =
+      if index >= len then None
+      else if value.[index] = '0' then first_nonzero (index + 1)
+      else Some index
+    in
+    match first_nonzero 0 with
+    | None -> Some "0"
+    | Some index -> Some (String.sub value index (len - index))
+
+let decimal_double value =
+  let carry = ref 0 in
+  let chars = ref [] in
+  for index = String.length value - 1 downto 0 do
+    let digit = Char.code value.[index] - Char.code '0' in
+    let doubled = (digit * 2) + !carry in
+    chars := Char.chr (Char.code '0' + (doubled mod 10)) :: !chars;
+    carry := doubled / 10
+  done;
+  let chars =
+    if !carry = 0 then !chars
+    else Char.chr (Char.code '0' + !carry) :: !chars
+  in
+  String.of_seq (List.to_seq chars)
+
+let decimal_power_of_two exponent =
+  let rec loop remaining value =
+    if remaining <= 0 then value else loop (remaining - 1) (decimal_double value)
+  in
+  loop exponent "1"
+
+let decimal_compare left right =
+  let left = Option.value (normalized_decimal_string left) ~default:"0" in
+  let right = Option.value (normalized_decimal_string right) ~default:"0" in
+  match compare (String.length left) (String.length right) with
+  | 0 -> String.compare left right
+  | other -> other
+
+let uint_bits_of_compact_type compact_type =
+  let prefix = "Uint<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length compact_type > prefix_len
+    && String.sub compact_type 0 prefix_len = prefix
+    && compact_type.[String.length compact_type - 1] = '>'
+  then
+    try
+      let bits =
+        String.sub compact_type prefix_len
+          (String.length compact_type - prefix_len - 1)
+        |> int_of_string
+      in
+      if bits > 0 then Some bits else None
+    with _ -> None
+  else None
+
+let decimal_string_fits_uint_bits value bits =
+  match normalized_decimal_string value with
+  | None -> false
+  | Some normalized ->
+      decimal_compare normalized (decimal_power_of_two bits) < 0
+
 let exact_byte_length row =
   match field_or_null "exactByteLength" row with
   | `Int value -> Some value
@@ -5275,7 +5343,19 @@ let replay_value_validation_failures ~section boundary replay_row =
                     ]
             in
             shape_failures @ width_failures)
-    | "uint" | "field" -> (
+    | "uint" -> (
+        match replay_payload_string_field "integer" replay_row with
+        | None -> [ fail "official-proof-runner-replay-missing-integer" ]
+        | Some integer ->
+            let compact_type =
+              assoc_string "compactType" boundary
+              |> Option.value ~default:"Uint<64>"
+            in
+            match uint_bits_of_compact_type compact_type with
+            | Some bits when decimal_string_fits_uint_bits integer bits -> []
+            | Some _ | None ->
+                [ fail "official-proof-runner-replay-integer-out-of-range" ])
+    | "field" -> (
         match replay_payload_string_field "integer" replay_row with
         | None -> [ fail "official-proof-runner-replay-missing-integer" ]
         | Some integer ->
