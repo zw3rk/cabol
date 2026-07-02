@@ -10109,6 +10109,38 @@ END CONTRACT PURE-REJECT-DIRECT-ARTIFACT.
     {|"status": "raw-text-candidate-ready"|} direct_raw_text;
   assert_contains "reject direct raw text records reject opcode"
     "encode.reject" direct_raw_text;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "reject official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "reject official text keeps non-official status"
+    {|"officialZkir": false|} official_text;
+  assert_contains "reject official text records AST"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "reject official text supports reject opcode"
+    {|"supportedOfficialTextOpcodes": true|} official_text;
+  assert_contains "reject official text has no unsupported opcodes"
+    {|"unsupportedOfficialTextOpcodes": []|} official_text;
+  assert_contains "reject official text carries reject opcode"
+    {|"wireOpcode": "wire.reject"|} official_text;
+  assert_contains "reject official text carries reject reason"
+    {|"reason": "ZERO INPUT"|} official_text;
+  let official_text_files =
+    Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
+  in
+  let official_text_path, official_text_content =
+    match official_text_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one reject official text sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/check.zkir.candidate"
+    official_text_path;
+  assert_contains "reject official text sidecar carries reject payload"
+    "reject id=instr-" official_text_content;
+  assert_contains "reject official text sidecar carries reject opcode"
+    "opcode=wire.reject" official_text_content;
   let direct_raw_artifact =
     Cabol_midnight.Direct_zkir_raw_artifact.render ir
   in
@@ -10271,6 +10303,38 @@ END CONTRACT PURE-DISPLAY-DIRECT-ARTIFACT.
     {|"status": "raw-text-candidate-ready"|} direct_raw_text;
   assert_contains "display direct raw text records display opcode"
     "encode.display" direct_raw_text;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "display official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "display official text keeps non-official status"
+    {|"officialZkir": false|} official_text;
+  assert_contains "display official text records AST"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "display official text supports display opcode"
+    {|"supportedOfficialTextOpcodes": true|} official_text;
+  assert_contains "display official text has no unsupported opcodes"
+    {|"unsupportedOfficialTextOpcodes": []|} official_text;
+  assert_contains "display official text carries display opcode"
+    {|"wireOpcode": "wire.display"|} official_text;
+  assert_contains "display official text carries message input wire"
+    {|"messageExpressionInputWireId": "wire-|} official_text;
+  let official_text_files =
+    Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
+  in
+  let official_text_path, official_text_content =
+    match official_text_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one display official text sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/trace.zkir.candidate"
+    official_text_path;
+  assert_contains "display official text sidecar carries display payload"
+    "display id=instr-" official_text_content;
+  assert_contains "display official text sidecar carries display opcode"
+    "opcode=wire.display" official_text_content;
   let direct_raw_artifact =
     Cabol_midnight.Direct_zkir_raw_artifact.render ir
   in

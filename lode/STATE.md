@@ -1567,11 +1567,25 @@ spanning unrelated branch groups still block as
 `official-text-candidate-ready`, emits `wire.branch` candidate text and
 map rows, and still keeps `officialZkir: false`,
 `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+Pure public `REJECT-TRANSACTION` and public `DISPLAY` operation rows now
+also reach the AST-backed official-text candidate gate when the enclosing
+circuit is otherwise in the supported pure subset. Reject rows validate
+both `code` and `reason`; display rows validate the public
+`messageExpressionInputWireId`, with witness-tainted display messages
+still rejected earlier by the Midnight privacy checker. The official
+payload validator now uses the concrete encoder-input literal fields
+`literalValue` and, for padded byte literals, `literalWidth`, so
+conditions such as `IF INPUT-VALUE EQUAL 0` no longer fail official-text
+candidate validation on stale `literal` field names. The pure reject and
+display fixtures now reach `official-text-candidate-ready`, emit
+`wire.reject` / `wire.display` candidate text and map rows, and still
+keep `officialZkir: false`, `rawZkirEmitted: false`, and
+`officialFormatFinalized: false`.
 The model can classify pure public circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
-witness, disclosure, map, rejection, display, unsupported opcode,
-missing-payload, and unresolved-wire cases remain structural blockers.
+witness, disclosure, map, unsupported opcode, missing-payload, and
+unresolved-wire cases remain structural blockers.
 It still records `officialZkir: false`, `rawZkirEmitted: false`,
 `officialEmitterAvailable: false`, and `officialEmissionReady: false`.
 The

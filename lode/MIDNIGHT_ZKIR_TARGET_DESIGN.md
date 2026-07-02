@@ -1562,6 +1562,28 @@ Seventh implementation slice (2026-07-02):
   and map sidecar, but still keeps `officialZkir: false`,
   `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
 
+Eighth implementation slice (2026-07-02):
+
+- Pure public `REJECT-TRANSACTION` and public `DISPLAY` operation rows
+  now pass the official-text AST candidate gate when their surrounding
+  circuit is otherwise in the supported pure subset. This covers the
+  assertion/diagnostic operations that realistic Midnight contracts use
+  before ledger and witness boundaries are fully promoted.
+- The official-emitter payload validator now uses the encoder-input
+  literal field names for literal expressions: `literalValue` for
+  boolean, bytes, and uint literals, and `literalValue` plus
+  `literalWidth` for padded byte literals. This fixes conditions such as
+  `IF INPUT-VALUE EQUAL 0` in reject/assertion circuits.
+- Reject payload validation requires both `code` and `reason`, matching
+  the encoder-input and raw-preview payload summaries. Display payload
+  validation continues to require the public `messageExpressionInputWireId`;
+  witness-tainted display messages remain rejected by the Midnight
+  privacy checker before the official-emitter stage.
+- The reject and display official-text sidecars remain staging artifacts.
+  They carry `wire.reject` / `wire.display` AST-backed candidate rows and
+  source-reference maps, but still keep `officialZkir: false`,
+  `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+
 Still open in this phase:
 
 - implement the official textual `.zkir` serializer from the explicit

@@ -280,6 +280,7 @@ let opcode_to_string = function
 
 let opcode_scope_blocker = function
   | Wire_assign | Wire_branch | Wire_return | Wire_return_unit
+  | Wire_reject | Wire_display
   | Expr_reference | Expr_persistent_hash | Expr_length_property
   | Expr_includes_call | Expr_index_access | Expr_function_call
   | Expr_data_constr_call | Expr_unary_op | Expr_conditional | Expr_slice
@@ -289,8 +290,6 @@ let opcode_scope_blocker = function
   | Expr_map_lookup -> Some "official-map-lookup-deferred"
   | Wire_map_insert -> Some "official-map-insert-deferred"
   | Wire_host_call -> Some "official-witness-callback-deferred"
-  | Wire_reject -> Some "official-rejection-deferred"
-  | Wire_display -> Some "official-display-diagnostic-deferred"
   | Unsupported_opcode value ->
       Some ("unsupported-wire-opcode:" ^ value)
 
@@ -419,9 +418,15 @@ let required_payload_fields = function
         "valueDependencyWireIds";
         "outputExpressionWireId";
       ]
-  | Expr_boolean_literal | Expr_bytes_literal | Expr_pad_bytes_literal
-  | Expr_uint_literal ->
-      [ "literal"; "expressionType"; "outputExpressionWireId" ]
+  | Expr_boolean_literal | Expr_bytes_literal | Expr_uint_literal ->
+      [ "literalValue"; "expressionType"; "outputExpressionWireId" ]
+  | Expr_pad_bytes_literal ->
+      [
+        "literalValue";
+        "literalWidth";
+        "expressionType";
+        "outputExpressionWireId";
+      ]
   | Wire_assign ->
       [
         "target";
@@ -443,7 +448,7 @@ let required_payload_fields = function
         "valueType";
       ]
   | Wire_host_call -> [ "callbackName"; "returningValueOutputWireId" ]
-  | Wire_reject -> [ "code" ]
+  | Wire_reject -> [ "code"; "reason" ]
   | Wire_display -> [ "messageExpressionInputWireId" ]
   | Expr_map_lookup ->
       [
@@ -1478,6 +1483,7 @@ let official_text_instruction_line node =
 
 let supported_official_text_opcode = function
   | Wire_assign | Wire_branch | Wire_return | Wire_return_unit
+  | Wire_reject | Wire_display
   | Expr_reference | Expr_persistent_hash | Expr_length_property
   | Expr_includes_call | Expr_index_access | Expr_function_call
   | Expr_data_constr_call | Expr_unary_op | Expr_conditional | Expr_slice
