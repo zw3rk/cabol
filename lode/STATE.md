@@ -205,10 +205,16 @@ theorem-side proof-search work.
 2026-07-02 bank-01 follow-up: the source theorem now carries the
 validator's actual balance-transition witnesses: account input balance,
 bank input/output lovelace, updated-account equality, and non-negative
-updated balance. A fresh generated-project run builds
-`CabolBlaster.Prepared`, `Obligations`, and `Diagnostics`, but a warmed
-`CabolBlaster.Theorems` run still times out after 300s. Scratch
-generated-theorem probes that simplified the new arithmetic facts and
+updated balance. A later source pass kept the exact account input/output
+counts but changed the four account datum-field witnesses to
+`COUNT AT LEAST 1`, matching the witness facts needed by the exploit
+without adding redundant non-match cardinality obligations. A fresh
+`/tmp/cabol-bank01-lower-bound-fields` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` for a nonrecursive 83,567-byte /
+1,027-line / 151-builtin profile; the generated theorem has 12 source
+hypotheses and 29 valid-context hypotheses. Warmed
+`CabolBlaster.Theorems` still times out after 300s. Scratch
+generated-theorem probes that simplified the arithmetic facts and
 cleared the owner-change witness facts before final `blaster` also timed
 out after 300s. Keep bank-01 on the strict proof-closure list; the next
 step is stronger theorem-side bridging for the bounded datum/value reads,

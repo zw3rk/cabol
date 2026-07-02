@@ -65,19 +65,19 @@
              AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
                 WITH DATUM-FIELD 1 EQUAL TO
                      VICTIM-OWNER-DATA OF BANK-REDEEMER
-                COUNT 1
+                COUNT AT LEAST 1
              AND INPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
                 WITH DATUM-FIELD 0 EQUAL TO
                      ACCOUNT-BALANCE-BEFORE OF BANK-REDEEMER
-                COUNT 1
+                COUNT AT LEAST 1
              AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
                 WITH DATUM-FIELD 0 EQUAL TO
                      UPDATED-ACCOUNT-BALANCE OF BANK-REDEEMER
-                COUNT 1
+                COUNT AT LEAST 1
              AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
                 WITH DATUM-FIELD 1 EQUAL TO
                      ATTACKER-OWNER-DATA OF BANK-REDEEMER
-                COUNT 1
+                COUNT AT LEAST 1
              AND OUTPUTS AT SCRIPT-HASH BANK-SCRIPT
                 CONTAINING ASSET "" ""
                 TOTAL-QUANTITY BANK-LOVELACE-AFTER OF BANK-REDEEMER

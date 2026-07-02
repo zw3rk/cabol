@@ -45,9 +45,13 @@
 > probe also still timed out after 300s, so the datum witnesses remain
 > lower-bound.
 > A bank-01 guard-aligned source theorem probe now carries
-> the validator's balance-transition witnesses and still times out in
-> `CabolBlaster.Theorems` after 300s, even after scratch generated-theorem
-> simplification/owner-fact clearing probes. A bank-07 guard-aligned
+> the validator's balance-transition witnesses. A later pass kept its
+> exact account input/output counts but lowered the four account
+> datum-field witnesses to `COUNT AT LEAST 1`; fresh `Prepared`,
+> `Obligations`, and `Diagnostics` still build for the nonrecursive
+> profile, while warmed `CabolBlaster.Theorems` still times out after
+> 300s even after scratch generated-theorem simplification/owner-fact
+> clearing probes. A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-07 source-pruning pass removed proof-only config,

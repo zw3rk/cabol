@@ -2785,12 +2785,17 @@ dependencies.
   Bank 01 now additionally carries the validator's real
   balance-transition witnesses in its source theorem: account input
   balance, bank input/output lovelace, updated-account equality, and
-  non-negative updated balance. Fresh generated non-theorem targets
-  still build, but warmed `CabolBlaster.Theorems` times out after 300s.
-  Scratch generated-theorem probes that simplified the new arithmetic
-  facts and cleared owner-change witness facts before final `blaster`
-  also timed out after 300s, so keep bank 01 classified as theorem-side
-  proof-search/bridge work rather than missing Blasterization.
+  non-negative updated balance. A later source pass kept exact account
+  input/output counts but lowered the four account datum-field witnesses
+  to `COUNT AT LEAST 1`, matching the exploit witness shape without
+  unnecessary exact field cardinality. Fresh generated non-theorem
+  targets build for a nonrecursive 83,567-byte / 1,027-line /
+  151-builtin profile, but warmed `CabolBlaster.Theorems` still times
+  out after 300s. Scratch generated-theorem probes that simplified the
+  arithmetic facts and cleared owner-change witness facts before final
+  `blaster` also timed out after 300s, so keep bank 01 classified as
+  theorem-side proof-search/bridge work rather than missing
+  Blasterization.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative
