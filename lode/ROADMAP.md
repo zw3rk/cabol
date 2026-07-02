@@ -2828,7 +2828,15 @@ dependencies.
   timed out after 300s. A fresh `/tmp/cabol-bank02-exact-output` run
   with the exact account-output count builds the same nonrecursive
   profile through `Prepared`, `Obligations`, and `Diagnostics`; warmed
-  `CabolBlaster.Theorems` still timed out after 300s.
+  `CabolBlaster.Theorems` still timed out after 300s. A later
+  positive-only bounded `COUNT AT LEAST` lowering probe shrank Bank-02
+  and Bank-00 source hypotheses and kept non-theorem targets passing,
+  but both bank theorem targets still timed out after 300s, and closed
+  CTF-08 regressed to a 1200s `CabolBlaster.Theorems` timeout. Do not
+  promote that lowering unless the CTF-08 strict proof remains `Valid`.
+  A Bank-02 exact datum-field/whole-datum `COUNT 1` source probe also
+  rebuilt non-theorem targets but still timed out in `Theorems`, so keep
+  those datum witnesses lower-bound.
   A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
   operands use finite helpers when matching context `OCCURS` metadata is
   present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,

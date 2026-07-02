@@ -289,6 +289,29 @@ valid-context hypotheses. Warmed `CabolBlaster.Theorems` timed out
 after 300s, so the exact-output alignment is retained as source
 precision but does not close the strict proof gate.
 
+2026-07-02 lower-bound lowering regression probe: a scratch generator
+change made bounded `COUNT AT LEAST` theorem predicates emit
+positive-only disjunctions instead of the previous
+match-or-non-match/tail form. This shrank Bank-02's lower-bound output
+hypotheses and fresh `/tmp/cabol-bank02-positive-atleast` plus
+`/tmp/cabol-bank00-positive-atleast` runs still built `Prepared`,
+`Obligations`, and `Diagnostics`, but warmed `CabolBlaster.Theorems`
+timed out after 300s for both cases. A combined Bank-02 scratch theorem
+with deeper output-list splitting also timed out after 300s. The same
+generator change regressed closed CTF evidence:
+`/tmp/cabol-ctf08-positive-atleast` timed out in
+`CabolBlaster.Theorems` after 1200s. The generator change was not
+promoted; keep the current lower-bound lowering unless a replacement
+preserves CTF-08 strict `Valid`.
+
+2026-07-02 bank-02 exact-field probe: with the exact account-script
+output count already present, changing the account-output datum-field
+and whole-datum witnesses from `COUNT AT LEAST 1` to exact `COUNT 1`
+rebuilt `Prepared`, `Obligations`, and `Diagnostics` in
+`/tmp/cabol-bank02-exact-fields`, but warmed `CabolBlaster.Theorems`
+still timed out after 300s. The source probe was reverted; keep the
+datum witnesses lower-bound.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

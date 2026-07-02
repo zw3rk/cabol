@@ -38,6 +38,12 @@
 > run still builds `Prepared`, `Obligations`, and `Diagnostics` with the
 > same nonrecursive profile, but warmed `Theorems` still times out after
 > 300s.
+> Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
+> to positive-only disjunction globally: Bank-00 and Bank-02 still timed
+> out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
+> timeout. A Bank-02 exact datum-field/whole-datum `COUNT 1` source
+> probe also still timed out after 300s, so the datum witnesses remain
+> lower-bound.
 > A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses and still times out in
 > `CabolBlaster.Theorems` after 300s, even after scratch generated-theorem
