@@ -179,6 +179,18 @@ which raised the final `blaster` solver timeout from 10s to 30s under a
 cap. Do not treat Bank-00 as under-budgeted at the final SMT call or as
 a simple pre-Blaster arithmetic simplification issue.
 
+2026-07-03 bank-00 typed-signatory residual probe: the same scratch
+workspace changed only generated `Spec.lean` so bounded
+`cabolTxSignedByBounded` walks `ctx.scriptContextTxInfo.txInfoSignatories`
+as a typed `List PubKeyHash`, avoiding the serialized
+`txInfoSignatoriesToListData` source predicate shape. `Spec`,
+`Prepared`, and `Obligations` rebuilt cleanly; warmed `Prepared` replayed
+in 880ms. Warmed `CabolBlaster.Optimize` still completed quickly in 2.3s
+with `Undetermined`, but warmed `CabolBlaster.Theorems` timed out under
+a 180s shell cap. Treat the typed bounded-signatory helper as
+insufficient on its own for Bank-00 closure; do not promote it without a
+larger theorem/proof-shape win and closed-CTF regression evidence.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;

@@ -3003,6 +3003,13 @@ dependencies.
   and `TheoremsSimpOmega.lean` (`try simp_all`; `try omega`; final
   `blaster`) both timed out under 240s, so do not chase simple solver
   timeout increases or pre-Blaster arithmetic cleanup next.
+  A later typed-signatory residual probe in the same scratch workspace
+  changed bounded `cabolTxSignedByBounded` to walk typed
+  `ctx.scriptContextTxInfo.txInfoSignatories` rather than serialized
+  `txInfoSignatoriesToListData`. `Spec`, `Prepared`, and `Obligations`
+  rebuilt cleanly, warmed `Optimize` completed in 2.3s with
+  `Undetermined`, and warmed `Theorems` still timed out under 180s; do
+  not promote this helper as a standalone Bank-00 fix.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

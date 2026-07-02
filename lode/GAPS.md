@@ -90,6 +90,14 @@
 > final `blaster` in `TheoremsSimpOmega.lean` both timed out under 240s.
 > Keep Bank-00 classified as theorem-side proof-shape/search, not
 > final-SMT underbudgeting or simple arithmetic cleanup.
+> A later typed-signatory residual probe in the same workspace changed
+> bounded `cabolTxSignedByBounded` to walk typed
+> `ctx.scriptContextTxInfo.txInfoSignatories` instead of serialized
+> `txInfoSignatoriesToListData` in the source predicate. `Spec`,
+> `Prepared`, and `Obligations` rebuilt cleanly, warmed `Prepared`
+> replayed in 880ms, and warmed `Optimize` completed in 2.3s with
+> `Undetermined`; warmed `Theorems` still timed out under 180s. Do not
+> promote the typed bounded-signatory helper as a standalone Bank-00 fix.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
