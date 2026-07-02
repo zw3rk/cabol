@@ -71,7 +71,12 @@ read-only ledger return path plus the first verified byte-vector
 read-only ledger return path can now promote after official text/map
 validation, delegated proof artifact generation, replay input
 validation, verifier success, and verified proof-runner contract
-metadata all succeed. Other shapes remain candidate-only, unavailable,
+metadata all succeed. Map-shaped ledger snapshot replay validation now
+exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
+including recursive key/value checks and duplicate-key rejection, but it
+is not official map lookup promotion; map lookup still needs IrSource
+map-root/membership semantics before it can produce generated
+proof-runner artifacts. Other shapes remain candidate-only, unavailable,
 or explicitly blocked until their MZK milestones land. Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not

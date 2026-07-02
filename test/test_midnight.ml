@@ -16492,6 +16492,142 @@ let test_midnight_input_adapter_checks_entry_map_ledger_snapshots _ =
   assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
     "MIDNIGHT-INPUT-004" duplicate_map_key
 
+let test_midnight_official_replay_validates_map_ledger_snapshots _ =
+  let ir =
+    parse_ledger_map_lookup_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal [] ir.diagnostics;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+    |> Yojson.Safe.from_string
+  in
+  let dir = make_temp_dir "cabol_midnight_map_replay_validation" in
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let replay_input_for ledger_snapshots =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"LEDGER-MAP-LOOKUP\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"lookup_balance\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"account_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": %s,\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      key_hex ledger_snapshots
+  in
+  let validate label ledger_snapshots =
+    let replay_input_path =
+      Filename.concat dir
+        ("contract.midnight-map-" ^ label ^ "-replay-input.json")
+    in
+    write_text_file replay_input_path (replay_input_for ledger_snapshots);
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+  in
+  let valid =
+    validate "valid"
+      (Printf.sprintf
+         "[\n\
+         \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+         \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } }\n\
+         \    ] } }\n\
+         \  ]"
+         key_hex)
+  in
+  let valid_failures =
+    String.concat "\n"
+      valid.Cabol_midnight.Backend.replay_input_failures
+  in
+  assert_bool
+    ("valid map replay should have no validation failures: "
+    ^ valid_failures)
+    (String.equal "" valid_failures);
+  assert_bool "valid map replay input should pass"
+    valid.Cabol_midnight.Backend.replay_input_valid;
+  let valid_json =
+    Yojson.Safe.to_string valid.Cabol_midnight.Backend.replay_input_json
+  in
+  assert_contains "map replay validation redacts payload"
+    {|"payloadRedacted":true|} valid_json;
+  assert_contains "map replay validation records map boundary"
+    {|"boundaryKind":"map"|} valid_json;
+  assert_contains "map replay validation records map boundary metadata"
+    {|"mapBoundary":{|} valid_json;
+  assert_not_contains "map replay validation does not echo map key"
+    key_hex valid_json;
+  let assert_invalid label ledger_snapshots expected_failure =
+    let validation = validate label ledger_snapshots in
+    assert_bool ("map replay " ^ label ^ " should fail validation")
+      (not validation.Cabol_midnight.Backend.replay_input_valid);
+    let failures =
+      String.concat "\n"
+        validation.Cabol_midnight.Backend.replay_input_failures
+    in
+    assert_contains ("map replay " ^ label ^ " records expected failure")
+      expected_failure failures;
+    let validation_json =
+      Yojson.Safe.to_string
+        validation.Cabol_midnight.Backend.replay_input_json
+    in
+    assert_contains ("map replay " ^ label ^ " redacts payload")
+      {|"payloadRedacted":true|} validation_json;
+    assert_not_contains ("map replay " ^ label ^ " does not echo key")
+      key_hex validation_json
+  in
+  ignore
+    (assert_invalid "missing_entries"
+       "[\n\
+       \    { \"compactName\": \"balances\", \"value\": { \"integer\": \"7\" } }\n\
+       \  ]"
+       "official-proof-runner-replay-missing-map-entries:input-adapter:ledgerSnapshots:balances");
+  let short_key = String.sub key_hex 0 62 in
+  ignore
+    (assert_invalid "short_key"
+       (Printf.sprintf
+          "[\n\
+          \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+          \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } }\n\
+          \    ] } }\n\
+          \  ]"
+          short_key)
+       "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:ledgerSnapshots:balances.key1");
+  ignore
+    (assert_invalid "negative_value"
+       (Printf.sprintf
+          "[\n\
+          \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+          \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"-1\" } }\n\
+          \    ] } }\n\
+          \  ]"
+          key_hex)
+       "official-proof-runner-replay-integer-out-of-range:input-adapter:ledgerSnapshots:balances.value1");
+  let duplicate_key = String.uppercase_ascii key_hex in
+  ignore
+    (assert_invalid "duplicate_key"
+       (Printf.sprintf
+          "[\n\
+          \    { \"compactName\": \"balances\", \"value\": { \"mapEntries\": [\n\
+          \      { \"key\": { \"bytesHex\": \"%s\" }, \"value\": { \"integer\": \"10\" } },\n\
+          \      { \"key\": { \"bytesHex\": \"0x%s\" }, \"value\": { \"integer\": \"11\" } }\n\
+          \    ] } }\n\
+          \  ]"
+          key_hex duplicate_key)
+       "official-proof-runner-replay-duplicate-map-key:input-adapter:ledgerSnapshots:balances")
+
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
   let root = make_temp_dir "cabol_midnight_toolchain_pure_missing" in
@@ -29415,6 +29551,8 @@ let suite =
          >:: test_midnight_input_adapter_checks_entry_ledger_snapshots;
          "input adapter checks entry map ledger snapshots"
          >:: test_midnight_input_adapter_checks_entry_map_ledger_snapshots;
+         "official replay validates map ledger snapshots"
+         >:: test_midnight_official_replay_validates_map_ledger_snapshots;
          "pure compact toolchain requires managed artifacts"
          >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"

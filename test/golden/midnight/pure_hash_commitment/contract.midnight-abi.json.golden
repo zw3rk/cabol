@@ -83,7 +83,8 @@
             "fieldPayloadRequired": false,
             "vectorElementType": null,
             "vectorElementKind": null,
-            "mapOf": null
+            "mapOf": null,
+            "mapBoundary": null
           }
         ],
         "ledgerReads": [],
@@ -186,6 +187,7 @@
             "vectorElementType": null,
             "vectorElementKind": null,
             "mapOf": null,
+            "mapBoundary": null,
             "boundary": {
               "role": "public-argument",
               "sourceName": "PASSING-SECRET",
@@ -203,7 +205,8 @@
               "fieldPayloadRequired": false,
               "vectorElementType": null,
               "vectorElementKind": null,
-              "mapOf": null
+              "mapOf": null,
+              "mapBoundary": null
             }
           }
         ],
@@ -331,7 +334,8 @@
             "fieldPayloadRequired": false,
             "vectorElementType": null,
             "vectorElementKind": null,
-            "mapOf": null
+            "mapOf": null,
+            "mapBoundary": null
           }
         ],
         "witnessCallbacks": [],
@@ -373,6 +377,7 @@
               "vectorElementType": null,
               "vectorElementKind": null,
               "mapOf": null,
+              "mapBoundary": null,
               "boundary": {
                 "role": "public-argument",
                 "sourceName": "PASSING-SECRET",
@@ -390,7 +395,8 @@
                 "fieldPayloadRequired": false,
                 "vectorElementType": null,
                 "vectorElementKind": null,
-                "mapOf": null
+                "mapOf": null,
+                "mapBoundary": null
               }
             }
           ],

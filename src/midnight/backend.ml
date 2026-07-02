@@ -5172,8 +5172,13 @@ let replay_payload row =
 let replay_payload_has_value row =
   match assoc "value" row with
   | Some `Null | None -> (
-      match (assoc "bytesHex" row, assoc "integer" row, assoc "boolean" row) with
-      | None, None, None -> false
+      match
+        ( assoc "bytesHex" row,
+          assoc "integer" row,
+          assoc "boolean" row,
+          assoc "mapEntries" row )
+      with
+      | None, None, None, None -> false
       | _ -> true)
   | Some _ -> true
 
@@ -5297,12 +5302,78 @@ let validation_phase_for_section = function
   | "witnessReturns" -> "proof-setup"
   | _ -> "input-adapter"
 
-let replay_value_validation_failures ~section boundary replay_row =
+let replay_failure ~section ~name code =
   let phase = validation_phase_for_section section in
-  let name = replay_row_display_name boundary in
-  let fail code = Printf.sprintf "%s:%s:%s:%s" code phase section name in
+  Printf.sprintf "%s:%s:%s:%s" code phase section name
+
+let replay_boundary_kind boundary =
+  Option.value (assoc_string "boundaryKind" boundary) ~default:"unknown"
+
+let replay_boundary_named name = function
+  | `Assoc fields ->
+      let fields =
+        fields
+        |> List.remove_assoc "compactName"
+        |> List.remove_assoc "sourceName"
+      in
+      `Assoc (("compactName", `String name) :: fields)
+  | _ -> `Assoc [ ("compactName", `String name) ]
+
+let map_component_boundary boundary component =
+  match field_or_null "mapBoundary" boundary with
+  | `Assoc _ as map_boundary -> (
+      match assoc component map_boundary with
+      | Some (`Assoc _ as component_boundary) -> Some component_boundary
+      | _ -> None)
+  | _ -> None
+
+let replay_key_fingerprint boundary replay_row =
+  match replay_boundary_kind boundary with
+  | "bytes" -> (
+      match replay_payload_string_field "bytesHex" replay_row with
+      | None -> None
+      | Some raw_hex ->
+          let hex = strip_hex_prefix raw_hex |> String.lowercase_ascii in
+          if String.length hex mod 2 = 0 && is_hex_string hex then
+            Some ("bytes:" ^ hex)
+          else None)
+  | "uint" -> (
+      match replay_payload_string_field "integer" replay_row with
+      | None -> None
+      | Some integer ->
+          normalized_decimal_string integer
+          |> Option.map (fun value -> "uint:" ^ value))
+  | "field" -> (
+      match replay_payload_string_field "integer" replay_row with
+      | None -> None
+      | Some integer ->
+          normalized_decimal_string integer
+          |> Option.map (fun value -> "field:" ^ value))
+  | "boolean" -> (
+      match replay_payload_bool_field "boolean" replay_row with
+      | Some value -> Some ("boolean:" ^ string_of_bool value)
+      | None -> None)
+  | _ -> None
+
+let duplicate_map_key_failures ~section ~name fingerprints =
+  let seen = Hashtbl.create 16 in
+  fingerprints
+  |> List.filter_map (fun (position, fingerprint) ->
+         match Hashtbl.find_opt seen fingerprint with
+         | Some _first_position ->
+             Some
+               (replay_failure ~section ~name
+                  "official-proof-runner-replay-duplicate-map-key")
+         | None ->
+             Hashtbl.add seen fingerprint position;
+             None)
+  |> unique_strings
+
+let rec replay_value_validation_failures_named ~section ~name boundary
+    replay_row =
+  let fail code = replay_failure ~section ~name code in
   let boundary_kind =
-    Option.value (assoc_string "boundaryKind" boundary) ~default:"unknown"
+    replay_boundary_kind boundary
   in
   let value_present = replay_payload_has_value replay_row in
   let value_ref_present = replay_payload_has_value_ref replay_row in
@@ -5365,7 +5436,96 @@ let replay_value_validation_failures ~section boundary replay_row =
         match replay_payload_bool_field "boolean" replay_row with
         | Some _ -> []
         | None -> [ fail "official-proof-runner-replay-missing-boolean" ])
+    | "map" ->
+        replay_map_validation_failures ~section ~name boundary replay_row
     | _ -> []
+
+and replay_map_validation_failures ~section ~name boundary replay_row =
+  let fail code = replay_failure ~section ~name code in
+  match
+    ( map_component_boundary boundary "key",
+      map_component_boundary boundary "value" )
+  with
+  | None, _ | _, None ->
+      [ fail "official-proof-runner-replay-map-boundary-missing" ]
+  | Some key_boundary, Some value_boundary -> (
+      match replay_payload_field "mapEntries" replay_row with
+      | None -> [ fail "official-proof-runner-replay-missing-map-entries" ]
+      | Some (`List entries) ->
+          let entry_failures, fingerprints =
+            entries
+            |> List.mapi (fun index entry ->
+                   let position = index + 1 in
+                   let entry_name =
+                     Printf.sprintf "%s.entry%d" name position
+                   in
+                   match entry with
+                   | `Assoc _ ->
+                       let key_name =
+                         Printf.sprintf "%s.key%d" name position
+                       in
+                       let value_name =
+                         Printf.sprintf "%s.value%d" name position
+                       in
+                       let key_result =
+                         match assoc "key" entry with
+                         | None ->
+                             ( [
+                                 replay_failure ~section ~name:entry_name
+                                   "official-proof-runner-replay-missing-map-key";
+                               ],
+                               None )
+                         | Some key_payload ->
+                             let named_key_boundary =
+                               replay_boundary_named key_name key_boundary
+                             in
+                             let failures =
+                               replay_value_validation_failures_named
+                                 ~section ~name:key_name
+                                 named_key_boundary key_payload
+                             in
+                             let fingerprint =
+                               if failures = [] then
+                                 replay_key_fingerprint named_key_boundary
+                                   key_payload
+                               else None
+                             in
+                             (failures, fingerprint)
+                       in
+                       let value_failures =
+                         match assoc "value" entry with
+                         | None ->
+                             [
+                               replay_failure ~section ~name:entry_name
+                                 "official-proof-runner-replay-missing-map-value";
+                             ]
+                         | Some value_payload ->
+                             replay_value_validation_failures_named
+                               ~section ~name:value_name
+                               (replay_boundary_named value_name value_boundary)
+                               value_payload
+                       in
+                       let key_failures, fingerprint = key_result in
+                       ( key_failures @ value_failures,
+                         Option.map
+                           (fun fingerprint -> (position, fingerprint))
+                           fingerprint )
+                   | _ ->
+                       ( [
+                           replay_failure ~section ~name:entry_name
+                             "official-proof-runner-replay-map-entry-invalid";
+                         ],
+                         None ))
+            |> List.split
+          in
+          List.concat entry_failures
+          @ duplicate_map_key_failures ~section ~name
+              (List.filter_map Fun.id fingerprints)
+      | Some _ -> [ fail "official-proof-runner-replay-map-entries-invalid" ])
+
+let replay_value_validation_failures ~section boundary replay_row =
+  let name = replay_row_display_name boundary in
+  replay_value_validation_failures_named ~section ~name boundary replay_row
 
 let redacted_replay_input_row_json ~section boundary replay_row =
   let name = replay_row_display_name boundary in
@@ -5376,6 +5536,7 @@ let redacted_replay_input_row_json ~section boundary replay_row =
       ("failurePhase", `String (validation_phase_for_section section));
       ("boundaryKind", field_or_null "boundaryKind" boundary);
       ("compactType", field_or_null "compactType" boundary);
+      ("mapBoundary", field_or_null "mapBoundary" boundary);
       ("required", field_or_null "required" boundary);
       ("valuePresent", `Bool (replay_payload_has_value replay_row));
       ("valueRefPresent", `Bool (replay_payload_has_value_ref replay_row));
@@ -6657,6 +6818,7 @@ let local_proof_boundary_name_fields row =
     ("vectorElementType", field_or_null "vectorElementType" row);
     ("vectorElementKind", field_or_null "vectorElementKind" row);
     ("mapOf", field_or_null "mapOf" row);
+    ("mapBoundary", field_or_null "mapBoundary" row);
   ]
 
 let local_proof_input_row ~input_kind ~failure_phase row =

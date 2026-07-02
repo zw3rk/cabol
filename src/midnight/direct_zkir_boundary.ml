@@ -101,6 +101,27 @@ let boundary_fields ?usage compact_type =
       | Some element_type -> `String (boundary_kind element_type) );
   ]
 
+let usage_of_map_type = function
+  | Cabol_common.Ast.MapBytestring -> Some Cabol_common.Ast.OctetVector
+  | Cabol_common.Ast.MapInteger | Cabol_common.Ast.MapData -> None
+
+let map_component_boundary_json map_type =
+  let compact_type = compact_type_of_map_type map_type in
+  `Assoc
+    ([
+       ("mapType", `String (map_type_to_string map_type));
+       ("compactType", `String compact_type);
+       ("exactByteLength", exact_byte_length_json compact_type);
+     ]
+    @ boundary_fields ?usage:(usage_of_map_type map_type) compact_type)
+
+let map_boundary_json (map_decl : Cabol_common.Ast.map_decl) =
+  `Assoc
+    [
+      ("key", map_component_boundary_json map_decl.key_type);
+      ("value", map_component_boundary_json map_decl.value_type);
+    ]
+
 let declaration_boundary_json ?role (decl : declaration) =
   let role_field =
     match role with None -> [] | Some role -> [ ("role", `String role) ]
@@ -133,6 +154,10 @@ let declaration_boundary_json ?role (decl : declaration) =
           match decl.map_of with
           | None -> `Null
           | Some map_decl -> map_decl_to_yojson map_decl );
+        ( "mapBoundary",
+          match decl.map_of with
+          | None -> `Null
+          | Some map_decl -> map_boundary_json map_decl );
       ])
 
 let find_decl_by_compact ir name =
@@ -461,6 +486,7 @@ let local_proof_boundary_name_fields row =
     ("vectorElementType", field_or_null "vectorElementType" row);
     ("vectorElementKind", field_or_null "vectorElementKind" row);
     ("mapOf", field_or_null "mapOf" row);
+    ("mapBoundary", field_or_null "mapBoundary" row);
   ]
 
 let local_proof_input_row ~input_kind ~failure_phase row =

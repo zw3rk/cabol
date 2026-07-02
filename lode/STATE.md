@@ -1728,7 +1728,15 @@ phase/code/outcome fields, digest fields, command summaries, redaction
 policy, the redacted `ledgerSnapshots` replay rows for scalar and
 byte-vector ledger cases, the `input-adapter` range failure for
 `Uint<64>` overflow, and the `input-adapter` exact-width failure for a
-short `Bytes<32>` ledger snapshot.
+short `Bytes<32>` ledger snapshot. Map-shaped ledger snapshot replay
+validation is now covered by focused Midnight backend tests instead of
+the generated replay-schema property: ABI/proof-boundary rows expose
+`mapBoundary.key` / `mapBoundary.value`, replay rows use
+`value.mapEntries`, key and value payloads are recursively validated,
+duplicate normalized keys fail in `input-adapter`, and raw map payloads
+stay redacted. This is not yet a generated official-direct map scenario
+because CABOL cannot honestly emit official map lookup proof artifacts
+until map-root/membership semantics exist in the ZKIR lowering.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2132,10 +2140,18 @@ ledger path, replay rejects missing, extra, duplicate, wrong-domain,
 negative, and overflow `ledgerSnapshots` rows as local `input-adapter`
 failures before proof-runner invocation. For the byte-vector ledger
 path, replay rejects short, long, and wrong-domain `Bytes<32>`
-`ledgerSnapshots` rows before proof-runner invocation. Unverified runner
-success, verifier rejection, other bad replay inputs, stale artifacts,
-disclosed writes, group/map ledger reads, witnesses, and the
-bulletin-board flows still remain blocked or candidate-only.
+`ledgerSnapshots` rows before proof-runner invocation. For future map
+lookup paths, replay validation already checks `mapBoundary` metadata,
+requires `value.mapEntries`, validates each key/value payload, rejects
+duplicate normalized keys, and redacts the supplied entries, but that
+validation is not an official map lookup promotion. Map lookup still needs
+IrSource/proof semantics for map-root binding, membership or
+non-membership evidence, selected-key binding, and duplicate-key
+semantics before generated proof-runner artifacts can cover it.
+Unverified runner success, verifier rejection, other bad replay inputs,
+stale artifacts, disclosed writes, group ledger reads, actual map lookup
+ledger reads, witnesses, and the bulletin-board flows still remain
+blocked or candidate-only.
 With no explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
@@ -2411,8 +2427,9 @@ entry arguments, return types, witness callbacks, storage declarations,
 PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
 byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
 `OCTET-VECTOR`), boundary kind, unsigned integer minimums, and required
-field/data payload flags, plus `MAP-OF` key/value boundary metadata,
-and a standalone `contract.midnight-abi.json` sidecar with the same
+field/data payload flags, plus `MAP-OF` key/value boundary metadata and
+the replay-facing `mapBoundary` key/value boundary contract, and a
+standalone `contract.midnight-abi.json` sidecar with the same
 `cabol-midnight-abi-v1` / schema-version-3 boundary contract,
 `sourceArtifacts`, `adapterFailurePhases`, `contractInterface`,
 declaration ABI, proof-plan rows, and a runner-facing
@@ -2434,8 +2451,8 @@ ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
 ledger snapshots and disclosed `MAP-OF` output metadata.
 `dune exec test/test_midnight.exe` compares those full
 `contract.midnight-abi.json.golden` files against the backend renderer;
-the focused Midnight suite contains 399 tests after the scalar
-read-only ledger official-direct replay slice. The sidecar is still ABI
+the focused Midnight suite contains 400 tests after the map-shaped replay
+validation slice. The sidecar is still ABI
 metadata only:
 it keeps
 `officialZkir: false` and `rawZkirEmitted: false`. The manifest also
