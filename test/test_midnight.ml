@@ -17550,6 +17550,9 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   let key_hex =
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
   in
+  let expected_map_commitment =
+    Digest.string ("bytes:" ^ key_hex ^ "=>uint:10") |> Digest.to_hex
+  in
   let replay_input_for ledger_snapshots =
     Printf.sprintf
       "{\n\
@@ -17614,6 +17617,20 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     {|"membershipMatched":true|} valid_json;
   assert_contains "map replay validation confirms selected value binding"
     {|"selectedValuePresent":true|} valid_json;
+  assert_contains "map replay validation records map commitment"
+    {|"mapSnapshotCommitmentPresent":true|} valid_json;
+  assert_contains "map replay validation records map commitment digest"
+    (Printf.sprintf {|"mapSnapshotCommitmentDigest":"%s"|}
+       expected_map_commitment)
+    valid_json;
+  assert_contains "map replay validation records map commitment algorithm"
+    {|"mapSnapshotCommitmentDigestAlgorithm":"md5-normalized-map-entry-fingerprints-v1"|}
+    valid_json;
+  assert_contains "map replay validation records map entry count"
+    {|"mapSnapshotEntryCount":1|} valid_json;
+  assert_contains "map replay validation records map commitment status"
+    {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+    valid_json;
   assert_not_contains "map replay validation does not echo map key"
     key_hex valid_json;
   let assert_invalid label ledger_snapshots expected_failure =
@@ -17664,6 +17681,11 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     {|"section":"mapLookupEvidence"|} missing_selected_key_json;
   assert_contains "map replay missing selected key records no membership"
     {|"membershipMatched":false|} missing_selected_key_json;
+  assert_contains "map replay missing selected key still records commitment"
+    {|"mapSnapshotCommitmentPresent":true|} missing_selected_key_json;
+  assert_contains "map replay missing selected key records commitment status"
+    {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+    missing_selected_key_json;
   assert_contains "map replay missing selected key keeps payload redacted"
     {|"payloadRedacted":true|} missing_selected_key_json;
   assert_not_contains "map replay missing selected key does not echo selected key"
@@ -17784,6 +17806,14 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     official_text;
   assert_contains "ledger map IrSource records selected value membership gap"
     {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
+    official_text;
+  assert_contains "ledger map IrSource records map commitment source"
+    {|"mapSnapshotCommitmentSource": "replay-adapter-map-snapshot-commitment"|}
+    official_text;
+  assert_contains "ledger map IrSource root proof input remains unbound"
+    {|"mapRootProofInputBound": false|} official_text;
+  assert_contains "ledger map IrSource records map root binding gap"
+    {|"mapRootBindingStatus": "blocked-map-root-proof-input-not-lowered"|}
     official_text;
   assert_contains "ledger map IrSource blocks map root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;
@@ -18532,6 +18562,14 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     official_text;
   assert_contains "linkage map IrSource records selected value membership gap"
     {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
+    official_text;
+  assert_contains "linkage map IrSource records map commitment source"
+    {|"mapSnapshotCommitmentSource": "replay-adapter-map-snapshot-commitment"|}
+    official_text;
+  assert_contains "linkage map IrSource root proof input remains unbound"
+    {|"mapRootProofInputBound": false|} official_text;
+  assert_contains "linkage map IrSource records map root binding gap"
+    {|"mapRootBindingStatus": "blocked-map-root-proof-input-not-lowered"|}
     official_text;
   assert_contains "linkage map IrSource blocks missing root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;

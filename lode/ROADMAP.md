@@ -78,12 +78,16 @@ replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
-public selected-key membership checks, but this is not official map
-lookup promotion. The IrSource candidate path now records
-`mapLookupEvidenceLowering` rows and refuses whole-map scalarization with
-map-specific blockers, and selected map values are now explicit proof
-inputs bound to the lookup output. Map lookup still needs committed
-map-root, membership/non-membership, duplicate-key, and selected-value
+public selected-key membership checks and, for valid map snapshots,
+computes a redacted adapter-side snapshot commitment digest over
+normalized key/value fingerprints. This is not official map lookup
+promotion. The IrSource candidate path now records
+`mapLookupEvidenceLowering` rows, refuses whole-map scalarization with
+map-specific blockers, labels the replay-adapter snapshot commitment as
+the current commitment source, leaves the real map-root proof input
+unbound, and binds selected map values as explicit proof inputs. Map
+lookup still needs committed map-root proof-input semantics,
+in-circuit membership/non-membership, duplicate-key, and selected-value
 membership-binding semantics before it can produce generated
 proof-runner artifacts. Other shapes remain candidate-only, unavailable,
 or explicitly blocked until

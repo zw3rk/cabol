@@ -3507,6 +3507,11 @@ let map_lookup_lowering_evidence_json circuit =
                    ("mapBoundaryIsScalarized", `Bool false);
                    ( "proofInputPolicy",
                      `String "map-boundary-is-non-scalar-evidence" );
+                   ( "mapSnapshotCommitmentSource",
+                     `String "replay-adapter-map-snapshot-commitment" );
+                   ("mapRootProofInputBound", `Bool false);
+                   ( "mapRootBindingStatus",
+                     `String "blocked-map-root-proof-input-not-lowered" );
                    ("mapInputWireId", opt_string_json map_wire_id);
                    ("mapWireRole", role_json map_role);
                    ("mapType", opt_string_json map_type);

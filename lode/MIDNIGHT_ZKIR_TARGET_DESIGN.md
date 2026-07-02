@@ -1179,14 +1179,18 @@ phase sections below define the full deliverables and exit criteria.
    required commitment/membership evidence vocabulary. The backend replay
    validator now enforces the simple public selected-key case against the
    named map snapshot and records the result as a redacted
-   `mapLookupEvidence` input row. Actual map lookup official promotion
-   still needs committed map-root, membership/non-membership,
-   duplicate-key, and selected-value membership proof lowering. The
-   IrSource candidate path now refuses to scalarize `MAP-OF` boundaries,
-   emits `mapLookupEvidenceLowering` rows with map-specific blockers, and
-   binds each selected map value to an explicit proof input, but it
-   deliberately does not promote map lookup circuits yet. Add real map
-   root/membership proof lowering next. Bad snapshots must fail in
+   `mapLookupEvidence` input row. Valid map snapshots now also produce a
+   redacted adapter-side snapshot commitment digest, digest algorithm,
+   and entry count over normalized key/value fingerprints. Actual map
+   lookup official promotion still needs a committed map-root proof
+   input, membership/non-membership, duplicate-key, and selected-value
+   membership proof lowering. The IrSource candidate path now refuses to
+   scalarize `MAP-OF` boundaries, emits `mapLookupEvidenceLowering` rows
+   with map-specific blockers, labels the replay-adapter snapshot
+   commitment as the current commitment source, and binds each selected
+   map value to an explicit proof input, but it deliberately does not
+   promote map lookup circuits yet. Add real map root/membership proof
+   lowering next. Bad snapshots must fail in
    `input-adapter` before proof setup.
 7. Execute MZK-L:
    promote disclosed scalar/byte writes, group disclosure expansion, map
@@ -1353,18 +1357,24 @@ records a narrower verification reason.
    In progress. The first replay-adapter slice enforces the simple public
    selected-key case: the selected key must be present in
    `entryArguments`, must fingerprint under the selected-key boundary,
-   and must match a key in the named `ledgerSnapshots` map. The IrSource
-   candidate path now recognizes `wire.expr.map-lookup`, records a
-   `mapLookupEvidenceLowering` row, skips whole-map scalarization, and
-   binds the selected value output to a selected-value proof input. It
-   still blocks on explicit root-binding, membership-proof, duplicate-key
-   policy, and selected-value membership-binding obligations. Continue by
-   lowering a simple read-only map lookup to official proof inputs using
-   the locked semantics. Add positive, missing key, duplicate key,
-   wrong-key-domain, wrong-value-domain, and map-root/digest mismatch
-   fixtures. Acceptance: the map fixture reaches verified official-direct
-   success, bad replay rows fail in `input-adapter`, and no whole-map
-   scalarization path exists.
+   and must match a key in the named `ledgerSnapshots` map. Valid map
+   snapshots also get a redacted adapter-side commitment digest over the
+   canonical sorted normalized key/value fingerprints, with algorithm and
+   entry-count metadata. The IrSource candidate path now recognizes
+   `wire.expr.map-lookup`, records a `mapLookupEvidenceLowering` row,
+   skips whole-map scalarization, labels the replay-adapter snapshot
+   commitment as the current source, leaves `mapRootProofInputBound`
+   false in the row, and binds the selected value output to a
+   selected-value proof input. It still blocks on explicit
+   root-proof-input binding,
+   membership-proof, duplicate-key policy, and selected-value
+   membership-binding obligations. Continue by lowering a simple
+   read-only map lookup to official proof inputs using the locked
+   semantics. Add positive, missing key, duplicate key, wrong-key-domain,
+   wrong-value-domain, and map-root/digest mismatch fixtures. Acceptance:
+   the map fixture reaches verified official-direct success, bad replay
+   rows fail in `input-adapter`, and no whole-map scalarization path
+   exists.
 7. **MZK-L.1: promote disclosed scalar and byte-vector ledger writes.**
    Lower `MOVE source TO ledger-target WITH DISCLOSURE` and
    `DISCLOSE source TO ledger-target` to official public output metadata.
@@ -1851,14 +1861,20 @@ evidence, non-membership policy, duplicate-key rejection, and
 selected-value domain checks. Backend replay validation now consumes the
 row for the simple public selected-key case, rejects a replay where the
 selected entry argument is absent from the named `mapEntries`, and adds a
-redacted `mapLookupEvidence` row to the replay-validation payload. Actual
-official map lookup promotion is still open, but the IrSource candidate
-validator now records a `mapLookupEvidenceLowering` row for each
-`wire.expr.map-lookup`, explicitly treats the map boundary as
-non-scalar, records the map/key/output wires and scalar key/value field
-widths, binds the selected value output to an explicit selected-value
-proof input, and blocks with map-specific proof obligations instead of
-the old generic
+redacted `mapLookupEvidence` row to the replay-validation payload. Valid
+map snapshots also produce redacted adapter-side snapshot commitment
+metadata: `mapSnapshotCommitmentDigest`,
+`mapSnapshotCommitmentDigestAlgorithm`, and `mapSnapshotEntryCount`.
+The digest is computed from canonical sorted normalized key/value
+fingerprints, not from raw user JSON, and is not the final Midnight map
+root. Actual official map lookup promotion is still open, but the
+IrSource candidate validator now records a `mapLookupEvidenceLowering`
+row for each `wire.expr.map-lookup`, explicitly treats the map boundary
+as non-scalar, records the map/key/output wires and scalar key/value
+field widths, labels the replay-adapter snapshot commitment as the
+current source, leaves the real map-root proof input unbound, binds the
+selected value output to an explicit selected-value proof input, and
+blocks with map-specific proof obligations instead of the old generic
 `official-irsource-opcode-unsupported:wire.expr.map-lookup` failure.
 Those rows are not yet lowered into committed map-root,
 membership/non-membership, duplicate-key, selected-value membership, or
@@ -1878,11 +1894,12 @@ Next actions:
    IrSource/proof semantics. Do not promote a map lookup merely because
    the replay validator can parse `value.mapEntries`, because the ABI
    names the selected key, because the IrSource candidate can list the
-   proof obligations, or because the replay adapter can confirm simple
-   public selected-key membership; the official circuit must encode how
-   membership/non-membership is proven, how duplicate keys are ruled out,
-   and how the map root or ledger snapshot is bound into public proof
-   inputs.
+   proof obligations, because the replay adapter can confirm simple
+   public selected-key membership, or because it can compute a redacted
+   adapter-side snapshot commitment digest; the official circuit must
+   encode how membership/non-membership is proven, how duplicate keys are
+   ruled out, and how the map root or ledger snapshot is bound into
+   public proof inputs.
 4. Add Compact-managed comparison fixtures for each promoted shape.
 
 Done when:
@@ -4235,7 +4252,9 @@ Forty-fifth implementation slice (2026-07-03):
   `mapLookupEvidence` input row with the selected key compact name,
   map-snapshot presence, selected-key presence, membership-match status,
   selected-value presence, and blocked-by-validation booleans. It does
-  not echo the selected key or supplied map keys.
+  not echo the selected key or supplied map keys. Later slices extend
+  this same redacted row with adapter-side snapshot commitment metadata;
+  the forty-fifth slice only established the membership evidence row.
 - Focused Midnight backend coverage now checks both the valid membership
   path and a missing-selected-key replay failure:
   `official-proof-runner-replay-map-lookup-key-not-found:input-adapter:mapLookupEvidence:balances`.
@@ -4271,6 +4290,8 @@ Forty-sixth implementation slice (2026-07-03):
   `official-irsource-map-lookup-membership-proof-missing`,
   `official-irsource-map-lookup-duplicate-key-policy-missing`, and
   `official-irsource-map-lookup-selected-value-binding-missing`.
+  Later slices add selected-value proof-input binding and
+  replay-adapter snapshot commitment source metadata to this row.
 - Focused Midnight tests now cover both the public/linkage map lookup
   fixture and the ledger map lookup fixture. They assert that map lookup
   remains `officialIrSourceJsonCandidateReady: false`, records the new
@@ -4315,6 +4336,41 @@ Forty-seventh implementation slice (2026-07-03):
   committed map-root/digest inputs, in-circuit membership and
   non-membership checks, duplicate-key policy, and the constraint tying
   the selected-value proof input to the proven map entry.
+
+Forty-eighth implementation slice (2026-07-03):
+
+- Backend official replay input validation now computes a deterministic
+  adapter-side snapshot commitment for valid map snapshots. The
+  canonical input is the sorted set of normalized
+  `key_fingerprint => value_fingerprint` rows derived by the same
+  key/value boundary validation used for replay checks; raw selected
+  keys, map keys, and map values remain redacted from the emitted
+  replay-validation payload.
+- The redacted `mapLookupEvidence` row now records
+  `mapSnapshotCommitmentPresent`, `mapSnapshotCommitmentDigest`,
+  `mapSnapshotCommitmentDigestAlgorithm`, `mapSnapshotEntryCount`, and
+  `mapSnapshotCommitmentStatus`. The current algorithm label is
+  `md5-normalized-map-entry-fingerprints-v1`, matching the repository's
+  existing lightweight artifact-digest style. It is deliberately named
+  as adapter evidence and must not be treated as the final Midnight map
+  root or a cryptographic membership commitment.
+- `mapLookupEvidenceLowering` rows now record
+  `mapSnapshotCommitmentSource` as
+  `replay-adapter-map-snapshot-commitment`, `mapRootProofInputBound` as
+  false, and `mapRootBindingStatus` as
+  `blocked-map-root-proof-input-not-lowered`. This gives downstream
+  tooling a precise bridge from replay evidence to the still-open root
+  binding obligation without pretending the root proof input has been
+  lowered.
+- Focused Midnight tests now assert the redacted commitment fields in
+  valid and missing-selected-key map replay scenarios, and assert the
+  new commitment-source/root-binding metadata for both ledger and
+  public/linkage map lookup IrSource candidates.
+- This is still not official map lookup promotion. CABOL still needs a
+  real map-root proof input, in-circuit membership/non-membership
+  constraints, duplicate-key policy in the proof semantics, and the
+  constraint tying the selected-value proof input to the committed map
+  entry.
 
 Required work:
 

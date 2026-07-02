@@ -5340,7 +5340,7 @@ let map_component_boundary boundary component =
       | _ -> None)
   | _ -> None
 
-let replay_key_fingerprint boundary replay_row =
+let replay_value_fingerprint boundary replay_row =
   match replay_boundary_kind boundary with
   | "bytes" -> (
       match replay_payload_string_field "bytesHex" replay_row with
@@ -5367,6 +5367,8 @@ let replay_key_fingerprint boundary replay_row =
       | Some value -> Some ("boolean:" ^ string_of_bool value)
       | None -> None)
   | _ -> None
+
+let replay_key_fingerprint = replay_value_fingerprint
 
 let duplicate_map_key_failures ~section ~name fingerprints =
   let seen = Hashtbl.create 16 in
@@ -5693,10 +5695,78 @@ let map_entries_with_key_fingerprints ~section ~map_name
           |> List.filter_map Fun.id
       | _ -> [])
 
+let map_snapshot_commitment ~section ~map_name (map_boundary : Yojson.Safe.t)
+    (map_row : Yojson.Safe.t) =
+  match
+    ( map_component_boundary map_boundary "key",
+      map_component_boundary map_boundary "value",
+      replay_payload_field "mapEntries" map_row )
+  with
+  | Some key_boundary, Some value_boundary, Some (`List entries) ->
+      let entry_fingerprints =
+        entries
+        |> List.mapi (fun index entry ->
+               match entry with
+               | `Assoc _ -> (
+                   match (assoc "key" entry, assoc "value" entry) with
+                   | Some key_payload, Some value_payload ->
+                       let position = index + 1 in
+                       let key_name =
+                         Printf.sprintf "%s.key%d" map_name position
+                       in
+                       let value_name =
+                         Printf.sprintf "%s.value%d" map_name position
+                       in
+                       let named_key_boundary =
+                         replay_boundary_named key_name key_boundary
+                       in
+                       let named_value_boundary =
+                         replay_boundary_named value_name value_boundary
+                       in
+                       let key_failures =
+                         replay_value_validation_failures_named ~section
+                           ~name:key_name named_key_boundary key_payload
+                       in
+                       let value_failures =
+                         replay_value_validation_failures_named ~section
+                           ~name:value_name named_value_boundary value_payload
+                       in
+                       if key_failures <> [] || value_failures <> [] then None
+                       else
+                         (match
+                            ( replay_key_fingerprint named_key_boundary
+                                key_payload,
+                              replay_value_fingerprint named_value_boundary
+                                value_payload )
+                          with
+                         | Some key_fingerprint, Some value_fingerprint ->
+                             Some (key_fingerprint ^ "=>" ^ value_fingerprint)
+                         | _ -> None)
+                   | _ -> None)
+               | _ -> None)
+        |> List.filter_map Fun.id
+      in
+      if List.length entry_fingerprints <> List.length entries then None
+      else
+        let canonical =
+          entry_fingerprints |> List.sort String.compare |> String.concat "\n"
+        in
+        Some
+          ( Digest.string canonical |> Digest.to_hex,
+            "md5-normalized-map-entry-fingerprints-v1",
+            List.length entries )
+  | _ -> None
+
 let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     ~selected_key_compact ~map_snapshot_present ~selected_key_present
     ~membership_matched ~selected_value_present ~blocked_by_map_validation
-    ~blocked_by_selected_key_validation =
+    ~blocked_by_selected_key_validation ~map_snapshot_commitment =
+  let commitment_digest, commitment_algorithm, commitment_entry_count =
+    match map_snapshot_commitment with
+    | Some (digest, algorithm, entry_count) ->
+        (`String digest, `String algorithm, `Int entry_count)
+    | None -> (`Null, `Null, `Null)
+  in
   `Assoc
     [
       ("section", `String "mapLookupEvidence");
@@ -5710,6 +5780,16 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
       ("selectedKeyValuePresent", `Bool selected_key_present);
       ("membershipMatched", `Bool membership_matched);
       ("selectedValuePresent", `Bool selected_value_present);
+      ( "mapSnapshotCommitmentPresent",
+        `Bool (Option.is_some map_snapshot_commitment) );
+      ("mapSnapshotCommitmentDigest", commitment_digest);
+      ("mapSnapshotCommitmentDigestAlgorithm", commitment_algorithm);
+      ("mapSnapshotEntryCount", commitment_entry_count);
+      ( "mapSnapshotCommitmentStatus",
+        `String
+          (if Option.is_some map_snapshot_commitment then
+             "adapter-snapshot-commitment-computed"
+           else "blocked-map-snapshot-commitment-unavailable") );
       ("blockedByMapValidation", `Bool blocked_by_map_validation);
       ( "blockedBySelectedKeyValidation",
         `Bool blocked_by_selected_key_validation );
@@ -5853,6 +5933,13 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
                ]
            | None, _ -> []
          in
+         let map_snapshot_commitment =
+           match (map_boundary, map_snapshot, map_validation_failures) with
+           | Some boundary, Some row, [] ->
+               map_snapshot_commitment ~section:"ledgerSnapshots" ~map_name
+                 boundary row
+           | _ -> None
+         in
          let selected_value_present =
            match matched_entry with
            | Some (`Assoc _ as entry) -> Option.is_some (assoc "value" entry)
@@ -5869,6 +5956,7 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
              ~selected_value_present
              ~blocked_by_map_validation:(map_validation_failures <> [])
              ~blocked_by_selected_key_validation:(selected_key_failures <> [])
+             ~map_snapshot_commitment
          ))
   |> List.split
   |> fun (failures, rows) -> (List.concat failures, rows)
