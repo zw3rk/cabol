@@ -2866,7 +2866,11 @@ dependencies.
   profile, but warmed `CabolBlaster.Theorems` still times out after
   300s. A scratch generated theorem probe that also cleared the
   exploit-only negative-balance datum witness before `blaster` still
-  timed out after 300s.
+  timed out after 300s. A later Bank-00 source pass kept the exact
+  account output count but lowered the negative-balance account output
+  datum witness to `COUNT AT LEAST 1`; fresh non-theorem targets still
+  build for the same 61,848-byte / 763-line / 99-builtin profile, while
+  warmed `CabolBlaster.Theorems` still times out after 300s.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

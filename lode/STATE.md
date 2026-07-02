@@ -85,8 +85,14 @@ Bank-00 theorem still has 6 source hypotheses and 27 valid-context
 hypotheses, but the payout hypothesis is smaller. Warmed
 `CabolBlaster.Theorems` still times out after 300s; a scratch generated
 theorem probe that additionally cleared the exploit-only negative-balance
-datum witness before `blaster` also timed out after 300s. The strict bank
-proof matrix is unchanged.
+datum witness before `blaster` also timed out after 300s. A later source
+pass kept Bank-00's exact account output count but changed the
+negative-balance account output datum witness to `COUNT AT LEAST 1`. A
+fresh `/tmp/cabol-bank00-lower-bound-field` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` for the same nonrecursive profile; the
+generated theorem still has 6 source hypotheses and now spans 179 lines.
+Warmed `CabolBlaster.Theorems` still times out after 300s. The strict
+bank proof matrix is unchanged.
 
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
@@ -196,12 +202,12 @@ case. Bank-00 is no longer a
 proof-only account-owner datum assumption and matching unused redeemer
 field while keeping the runtime owner signature, bank continuation
 lovelace, account negative-balance output, and attacker payout shape. A
-fresh `/tmp/cabol-bank00-pruned` run rebuilds `Prepared`,
+fresh `/tmp/cabol-bank00-lower-bound-field` run rebuilds `Prepared`,
 `Obligations`, and `Diagnostics` for a nonrecursive 61,848-byte /
-763-line / 99-builtin profile; the generated theorem has 6 source
-hypotheses and 27 valid-context hypotheses. Warmed
-`CabolBlaster.Theorems` still times out after 300s, so Bank-00 remains
-theorem-side proof-search work.
+763-line / 99-builtin profile after the negative-balance datum witness
+was lowered to `COUNT AT LEAST 1`; the generated theorem has 6 source
+hypotheses and 179 lines. Warmed `CabolBlaster.Theorems` still times out
+after 300s, so Bank-00 remains theorem-side proof-search work.
 
 2026-07-02 bank-01 follow-up: the source theorem now carries the
 validator's actual balance-transition witnesses: account input balance,

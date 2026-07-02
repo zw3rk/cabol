@@ -26,6 +26,10 @@
 > A scratch generated Bank-00 theorem probe that also cleared the
 > exploit-only negative-balance datum witness before `blaster` still
 > timed out after 300s.
+> A later Bank-00 source pass kept the exact account output count but
+> lowered that negative-balance datum witness to `COUNT AT LEAST 1`;
+> fresh non-theorem targets still build for the nonrecursive profile,
+> while warmed `Theorems` still times out after 300s.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile, but warmed `Theorems` still times out after 300s.
