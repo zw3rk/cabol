@@ -68,9 +68,11 @@
 > after 300s. A later bank-04 source-pruning pass removed proof-only
 > config-reference, attacker-signature, and owner-datum assumptions plus
 > matching unused metadata while keeping the forged-account exploit
-> shape; fresh `Prepared`, `Obligations`, and `Diagnostics` still build
-> for the nonrecursive profile, while warmed `Theorems` still times out
-> after 300s.
+> shape. A later source pass kept the exact account input/output counts
+> but lowered both account datum-field witnesses to `COUNT AT LEAST 1`;
+> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
+> nonrecursive profile, while warmed `Theorems` still times out after
+> 300s.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape;

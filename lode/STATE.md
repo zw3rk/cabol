@@ -175,8 +175,12 @@ payout that define the exploit shape. A fresh `/tmp/cabol-bank04-pruned`
 run rebuilds `Prepared`, `Obligations`, and `Diagnostics` for a
 nonrecursive 116,159-byte / 1,417-line / 208-builtin profile; the
 generated theorem has 10 source hypotheses and 28 valid-context
-hypotheses. Warmed `CabolBlaster.Theorems` still times out after 300s,
-so Bank-04 remains theorem-side proof-search work, not missing
+hypotheses. A later source pass kept the exact account input/output
+counts but lowered both account datum-field witnesses to
+`COUNT AT LEAST 1`; `/tmp/cabol-bank04-lower-bound-fields` rebuilds the
+same nonrecursive profile with 10 source hypotheses and a 236-line
+theorem. Warmed `CabolBlaster.Theorems` still times out after 300s, so
+Bank-04 remains theorem-side proof-search work, not missing
 Blasterization.
 
 2026-07-02 bank-05 pruning follow-up: the fake-config misconfiguration
