@@ -1305,13 +1305,14 @@ records a narrower verification reason.
    emitter diagnostic with source span and artifact context.
 4. **MZK-J.1: harden replay and verifier schemas before adding private
    data.**
-   Partially shipped for verifier-output schema and replay-input version
-   hardening: missing/non-integer/non-`1` replay `version`, missing proof
-   output, empty verifier output, invalid verifier JSON, missing circuit,
-   circuit mismatch, missing success flag, runner nonzero exit, and
-   schema-valid verifier rejection now fail with machine phases rather
-   than human message matching. Remaining work is to freeze the broader
-   replay-input JSON shape, optional ABI/proof-index digest checks,
+   Partially shipped for verifier-output schema, replay-input version, and
+   explicit replay digest hardening: missing/non-integer/non-`1` replay
+   `version`, stale or non-string replay `midnightAbiDigest` /
+   `proofArtifactIndexDigest`, missing proof output, empty verifier output,
+   invalid verifier JSON, missing circuit, circuit mismatch, missing
+   success flag, runner nonzero exit, and schema-valid verifier rejection
+   now fail with machine phases rather than human message matching.
+   Remaining work is to freeze the broader replay-input JSON shape,
    command-summary fields, and final digest binding between replay input,
    `.bzkir`, keys, proof output, and the real runner format.
 5. **MZK-K.2: design-lock true map lookup semantics before coding
@@ -1703,9 +1704,10 @@ untrusted runner success remains blocked.
 Next actions:
 
 1. Harden the replay input schema beyond the shipped integer `version: 1`
-   check: document exact accepted public/witness value encodings, validate
-   optional ABI/proof-index digests in golden fixtures, and add
-   map/vector/ledger snapshot fixtures.
+   and optional digest checks: document exact accepted public/witness value
+   encodings, add map/vector/ledger snapshot fixtures, and bind the final
+   real-runner artifact digest chain once the official runner format is
+   pinned.
 2. Complete proof-setup validation for private witness payloads. The
    current implementation accepts redacted witness handles and validates
    required presence; it still needs richer typed witness-value checks
@@ -3978,6 +3980,24 @@ Thirty-eighth implementation slice (2026-07-03):
   field, so property replay and schema-audit tooling can distinguish a
   missing version from a wrong-typed or unsupported version without
   exposing private payload values.
+
+Thirty-ninth implementation slice (2026-07-03):
+
+- Replay inputs that explicitly carry `midnightAbiDigest` or
+  `proofArtifactIndexDigest` now fail closed unless the field is a string
+  matching the current artifact digest. Non-string digest fields are no
+  longer treated as absent optional metadata.
+- Focused fake-runner coverage proves stale ABI digest, stale
+  proof-artifact-index digest, and wrong-typed ABI digest inputs all become
+  `proof-runner-replay-input-validation-failed` before proof generation.
+  The manifest, proof index, and standalone replay artifact preserve only
+  redacted digest metadata, keep the machine phase at `input-adapter`, and
+  keep `officialZkir` / `rawZkirEmitted` false.
+- This hardens the current optional replay digest guard. It does not yet
+  close the final real-runner digest-binding work: once the official runner
+  format is pinned, CABOL still needs to bind replay input, `.bzkir`,
+  prover/verifier keys, proof output, verification output, and command
+  summary evidence into the accepted runner contract.
 
 Required work:
 

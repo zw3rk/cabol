@@ -2105,15 +2105,20 @@ selected`, `effectiveBackendMode: official-direct-zkir`,
 `rawZkirEmitted: true`, and `officialSuccessAllowed: true`. Replay input
 validation reads `contract.midnight-replay-input.json`-style data,
 checks the top-level replay format, integer `version: 1`,
-target/contract/backend/circuit identity, optional ABI/proof-index
-digests, required/extra/duplicate entry arguments, ledger snapshots,
-required witness returns, exact byte widths, decimal `Uint<N>` range
-shape including upper-bound overflow, and boolean shape, and redacts
-payloads in manifest reports. Missing, non-integer, or unsupported replay
-schema versions fail as
+target/contract/backend/circuit identity, optional ABI/proof-index digest
+strings, required/extra/duplicate entry arguments, ledger snapshots,
+required witness returns, exact byte widths, decimal `Uint<N>` range shape
+including upper-bound overflow, and boolean shape, and redacts payloads in
+manifest reports. Missing, non-integer, or unsupported replay schema
+versions fail as
 `official-proof-runner-replay-version-mismatch` under
 `proof-runner-replay-input-validation-failed`; CABOL does not invoke proof
-generation for those inputs. CABOL writes a
+generation for those inputs. Explicit stale or non-string
+`midnightAbiDigest` / `proofArtifactIndexDigest` fields also fail under
+`proof-runner-replay-input-validation-failed` with the corresponding
+`official-proof-runner-replay-abi-digest-mismatch` or
+`official-proof-runner-replay-proof-artifact-digest-mismatch` code and
+block before the runner starts. CABOL writes a
 provisional `contract.proof-artifacts.json` before invoking the runner
 so the configured command receives the documented artifact-index input,
 then overwrites the final manifest/index with the completed replay

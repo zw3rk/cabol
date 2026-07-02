@@ -5735,11 +5735,14 @@ let official_replay_input_validation_json ~requested_official ~output_dir
             in
             let digest_failures =
               let check_digest field digest failure =
-                match (assoc_string field replay_json, digest) with
-                | None, _ -> []
-                | Some expected, Some actual when String.equal expected actual -> []
-                | Some _, Some _ -> [ failure ]
-                | Some _, None -> [ failure ^ ":missing-current-digest" ]
+                match field_or_null field replay_json with
+                | `Null -> []
+                | `String expected -> (
+                    match digest with
+                    | Some actual when String.equal expected actual -> []
+                    | Some _ -> [ failure ]
+                    | None -> [ failure ^ ":missing-current-digest" ])
+                | _ -> [ failure ]
               in
               check_digest "midnightAbiDigest"
                 (artifact_digest ~output_dir midnight_abi_artifact_name)

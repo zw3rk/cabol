@@ -2603,7 +2603,8 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
   in
-  let pure_hash_replay_input ?version_field passing_secret_hex =
+  let pure_hash_replay_input ?version_field ?(extra_top_level_fields = "")
+      passing_secret_hex =
     let version_line =
       match version_field with
       | None -> ""
@@ -2615,8 +2616,9 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     ^ "  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
       \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
       \  \"backendMode\": \"official-direct-zkir\",\n\
-      \  \"circuit\": \"commit\",\n\
-      \  \"entryArguments\": [\n\
+      \  \"circuit\": \"commit\",\n"
+    ^ extra_top_level_fields
+    ^ "  \"entryArguments\": [\n\
       \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \""
     ^ passing_secret_hex
     ^ "\" } }\n\
@@ -2639,6 +2641,23 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   in
   let future_version_replay_input =
     pure_hash_replay_input ~version_field:"2" passing_secret_hex_32
+  in
+  let stale_midnight_abi_digest_replay_input =
+    pure_hash_replay_input ~version_field:"1"
+      ~extra_top_level_fields:
+        "  \"midnightAbiDigest\": \"stale-midnight-abi-digest\",\n"
+      passing_secret_hex_32
+  in
+  let stale_proof_artifact_digest_replay_input =
+    pure_hash_replay_input ~version_field:"1"
+      ~extra_top_level_fields:
+        "  \"proofArtifactIndexDigest\": \"stale-proof-artifact-digest\",\n"
+      passing_secret_hex_32
+  in
+  let non_string_midnight_abi_digest_replay_input =
+    pure_hash_replay_input ~version_field:"1"
+      ~extra_top_level_fields:"  \"midnightAbiDigest\": 1,\n"
+      passing_secret_hex_32
   in
   let overwide_replay_input =
     pure_hash_replay_input ~version_field:"1" (passing_secret_hex_32 ^ "20")
@@ -3668,7 +3687,7 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
                "direct-zkir/official/read_key.proof.json")));
     (manifest, replay_artifact)
   in
-  let assert_replay_input_validation_failure label replay_input
+  let assert_replay_input_validation_failure ?payload_fragment label replay_input
       expected_failure =
     let dir, manifest, proof_index =
       compile_with_scripts
@@ -3704,6 +3723,13 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     assert_contains
       ("replay input validation " ^ label ^ " redacts replay payloads")
       {|"payloadRedacted": true|} manifest;
+    (match payload_fragment with
+    | Some fragment ->
+        assert_contains
+          ("replay input validation " ^ label
+         ^ " preserves redacted payload metadata")
+          fragment manifest
+    | None -> ());
     assert_contains
       ("replay input validation proof index " ^ label
      ^ " keeps official false")
@@ -3730,7 +3756,14 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     assert_contains
       ("replay input validation artifact " ^ label
      ^ " blocks official success")
-      {|"officialSuccessAllowed": false|} replay_artifact
+      {|"officialSuccessAllowed": false|} replay_artifact;
+    match payload_fragment with
+    | Some fragment ->
+        assert_contains
+          ("replay input validation artifact " ^ label
+         ^ " preserves redacted payload metadata")
+          fragment replay_artifact
+    | None -> ()
   in
   let replay_version_failure =
     "official-proof-runner-replay-version-mismatch"
@@ -3741,6 +3774,20 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     string_version_replay_input replay_version_failure;
   assert_replay_input_validation_failure "future_version"
     future_version_replay_input replay_version_failure;
+  assert_replay_input_validation_failure
+    ~payload_fragment:{|"midnightAbiDigest": "stale-midnight-abi-digest"|}
+    "stale_midnight_abi_digest" stale_midnight_abi_digest_replay_input
+    "official-proof-runner-replay-abi-digest-mismatch";
+  assert_replay_input_validation_failure
+    ~payload_fragment:
+      {|"proofArtifactIndexDigest": "stale-proof-artifact-digest"|}
+    "stale_proof_artifact_digest" stale_proof_artifact_digest_replay_input
+    "official-proof-runner-replay-proof-artifact-digest-mismatch";
+  assert_replay_input_validation_failure
+    ~payload_fragment:{|"midnightAbiDigest": 1|}
+    "non_string_midnight_abi_digest"
+    non_string_midnight_abi_digest_replay_input
+    "official-proof-runner-replay-abi-digest-mismatch";
   ignore
     (assert_ledger_replay_validation_failure "missing_snapshot" "[]"
        "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:current_value");
