@@ -2039,6 +2039,39 @@ let string_has_suffix ~suffix value =
   value_len >= suffix_len
   && String.sub value (value_len - suffix_len) suffix_len = suffix
 
+let top_level_comma text =
+  let len = String.length text in
+  let rec loop index depth =
+    if index >= len then None
+    else
+      match text.[index] with
+      | '<' -> loop (index + 1) (depth + 1)
+      | '>' -> loop (index + 1) (max 0 (depth - 1))
+      | ',' when depth = 0 -> Some index
+      | _ -> loop (index + 1) depth
+  in
+  loop 0 0
+
+let map_type_parts = function
+  | Some typ
+    when string_has_prefix ~prefix:"Map<" typ && string_has_suffix ~suffix:">" typ
+    -> (
+      let prefix_len = String.length "Map<" in
+      let inner = String.sub typ prefix_len (String.length typ - prefix_len - 1) in
+      match top_level_comma inner with
+      | None -> None
+      | Some comma ->
+          let key_type = String.sub inner 0 comma |> String.trim in
+          let value_type =
+            String.sub inner (comma + 1) (String.length inner - comma - 1)
+            |> String.trim
+          in
+          if key_type = "" || value_type = "" then None
+          else Some (key_type, value_type))
+  | _ -> None
+
+let map_shaped_type typ = Option.is_some (map_type_parts typ)
+
 let parse_int_opt text =
   try Some (int_of_string (String.trim text)) with Failure _ -> None
 
@@ -2472,6 +2505,11 @@ let initialize_proof_inputs ctx circuit =
   let initialize_wire ~binding_kind wire_id =
     match wire_by_id circuit.wires wire_id with
     | None -> add_ir_source_blocker ctx "official-irsource-public-input-unresolved"
+    | Some wire when map_shaped_type wire.typ ->
+        (* MAP-OF boundaries are non-scalar proof objects. They must be
+           handled by map-lookup evidence lowering, not by scalar public-input
+           slots. *)
+        ()
     | Some wire -> (
         match field_byte_widths_for_type wire.typ with
         | Error reason -> add_ir_source_blocker ctx reason
@@ -2760,10 +2798,109 @@ let wire_type circuit wire_id =
   | None -> None
   | Some wire -> wire.typ
 
+let wire_role circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | None -> None
+  | Some wire -> wire.role
+
 let payload_type_or_wire_type payload field_name circuit wire_id =
   match json_string_value field_name payload with
   | Some typ -> Some typ
   | None -> wire_type circuit wire_id
+
+let map_lookup_semantic_blockers =
+  [
+    "official-irsource-map-lookup-root-binding-missing";
+    "official-irsource-map-lookup-membership-proof-missing";
+    "official-irsource-map-lookup-duplicate-key-policy-missing";
+    "official-irsource-map-lookup-selected-value-binding-missing";
+  ]
+
+let map_lookup_required_evidence =
+  [
+    "map-root-or-snapshot-commitment";
+    "membership-evidence";
+    "duplicate-key-rejection";
+    "selected-value-binding";
+  ]
+
+let map_lookup_wire_role_supported = function
+  | Some (Ledger | Ledger_read | Public_input | Public_argument | Linkage) -> true
+  | _ -> false
+
+let lower_map_lookup_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None ->
+      add_ir_source_blocker ctx "official-irsource-map-lookup-payload-missing"
+  | Some payload -> (
+      match
+        ( json_string_value "mapInputWireId" payload,
+          json_string_value "keyInputWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | None, _, _ ->
+          add_ir_source_blocker ctx "official-irsource-map-lookup-map-input-missing"
+      | _, None, _ ->
+          add_ir_source_blocker ctx "official-irsource-map-lookup-key-input-missing"
+      | _, _, None ->
+          add_ir_source_blocker ctx "official-irsource-map-lookup-output-missing"
+      | Some map_wire_id, Some key_wire_id, Some output_wire_id ->
+          let map_type = json_string_value "mapType" payload in
+          let key_type =
+            payload_type_or_wire_type payload "keyType" circuit key_wire_id
+          in
+          let expression_type =
+            payload_type_or_wire_type payload "expressionType" circuit
+              output_wire_id
+          in
+          let map_type_blockers =
+            match map_type_parts map_type with
+            | Some (declared_key_type, declared_value_type) ->
+                (if Some declared_key_type = key_type then []
+                 else [ "official-irsource-map-lookup-key-type-mismatch" ])
+                @
+                if Some declared_value_type = expression_type then []
+                else [ "official-irsource-map-lookup-value-type-mismatch" ]
+            | None -> [ "official-irsource-map-lookup-map-type-unsupported" ]
+          in
+          let map_wire_blockers =
+            match wire_by_id circuit.wires map_wire_id with
+            | None -> [ "official-irsource-map-lookup-map-wire-unresolved" ]
+            | Some wire when not (map_shaped_type wire.typ) ->
+                [ "official-irsource-map-lookup-map-wire-not-map" ]
+            | Some wire when not (map_lookup_wire_role_supported wire.role) ->
+                [ "official-irsource-map-lookup-map-wire-role-unsupported" ]
+            | Some _ -> []
+          in
+          let key_width_blockers =
+            match key_type with
+            | None -> [ "official-irsource-map-lookup-key-type-missing" ]
+            | Some typ -> (
+                match field_byte_widths_for_type (Some typ) with
+                | Ok _ -> []
+                | Error _ -> [ "official-irsource-map-lookup-key-type-unsupported" ])
+          in
+          let output_width_blockers =
+            match expression_type with
+            | None -> [ "official-irsource-map-lookup-value-type-missing" ]
+            | Some typ -> (
+                match field_byte_widths_for_type (Some typ) with
+                | Ok _ -> []
+                | Error _ ->
+                    [ "official-irsource-map-lookup-value-type-unsupported" ])
+          in
+          let memory_blockers =
+            match wire_memory ctx key_wire_id with
+            | Ok _ -> []
+            | Error "official-irsource-wire-memory-unbound" ->
+                raise Ir_source_deferred
+            | Error reason -> [ reason ]
+          in
+          List.iter (add_ir_source_blocker ctx)
+            (unique_strings
+               (map_type_blockers @ map_wire_blockers @ key_width_blockers
+              @ output_width_blockers @ memory_blockers
+              @ map_lookup_semantic_blockers)))
 
 let literal_value payload = assoc "literalValue" payload
 
@@ -3102,12 +3239,28 @@ let lower_branch_return_instruction ctx circuit instruction =
               add_ir_source_blocker ctx
                 "official-irsource-branch-arm-shape-unsupported"))
 
+let map_lookup_output_wire_ids instructions =
+  instructions
+  |> List.filter (fun (instruction : instruction) ->
+         match instruction.opcode with Expr_map_lookup -> true | _ -> false)
+  |> List.concat_map (fun instruction -> instruction.output_wire_ids)
+  |> unique_strings
+
+let return_depends_on_map_lookup circuit instruction =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_return, Some payload -> (
+      match json_string_value "returnExpressionInputWireId" payload with
+      | Some wire_id -> List.mem wire_id (map_lookup_output_wire_ids circuit.instructions)
+      | None -> false)
+  | _ -> false
+
 let lower_ir_source_instruction ctx circuit instruction =
   if instruction_skipped ctx instruction then ()
   else
     match instruction.opcode with
   | Expr_reference -> lower_reference_instruction ctx circuit instruction
   | Expr_persistent_hash -> lower_persistent_hash_instruction ctx circuit instruction
+  | Expr_map_lookup -> lower_map_lookup_instruction ctx circuit instruction
   | Expr_boolean_literal
   | Expr_bytes_literal
   | Expr_pad_bytes_literal
@@ -3141,12 +3294,170 @@ let lower_ir_source_instructions ctx circuit instructions =
         else if ctx.sequence > before_sequence then loop deferred
         else
           List.iter
-            (fun (_instruction : instruction) ->
-              add_ir_source_blocker ctx
-                "official-irsource-wire-memory-unbound")
+            (fun (instruction : instruction) ->
+              if return_depends_on_map_lookup circuit instruction then
+                add_ir_source_blocker ctx
+                  "official-irsource-map-lookup-output-unbound"
+              else
+                add_ir_source_blocker ctx
+                  "official-irsource-wire-memory-unbound")
             deferred
   in
   loop instructions
+
+let role_json = function
+  | None -> `Null
+  | Some role -> `String (role_to_string role)
+
+let map_lookup_static_blockers circuit instruction =
+  match instruction.encoder_payload with
+  | None -> [ "official-irsource-map-lookup-payload-missing" ]
+  | Some payload -> (
+      match
+        ( json_string_value "mapInputWireId" payload,
+          json_string_value "keyInputWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | None, _, _ -> [ "official-irsource-map-lookup-map-input-missing" ]
+      | _, None, _ -> [ "official-irsource-map-lookup-key-input-missing" ]
+      | _, _, None -> [ "official-irsource-map-lookup-output-missing" ]
+      | Some map_wire_id, Some key_wire_id, Some output_wire_id ->
+          let map_type = json_string_value "mapType" payload in
+          let key_type =
+            payload_type_or_wire_type payload "keyType" circuit key_wire_id
+          in
+          let expression_type =
+            payload_type_or_wire_type payload "expressionType" circuit
+              output_wire_id
+          in
+          let map_type_blockers =
+            match map_type_parts map_type with
+            | Some (declared_key_type, declared_value_type) ->
+                (if Some declared_key_type = key_type then []
+                 else [ "official-irsource-map-lookup-key-type-mismatch" ])
+                @
+                if Some declared_value_type = expression_type then []
+                else [ "official-irsource-map-lookup-value-type-mismatch" ]
+            | None -> [ "official-irsource-map-lookup-map-type-unsupported" ]
+          in
+          let map_wire_blockers =
+            match wire_by_id circuit.wires map_wire_id with
+            | None -> [ "official-irsource-map-lookup-map-wire-unresolved" ]
+            | Some wire when not (map_shaped_type wire.typ) ->
+                [ "official-irsource-map-lookup-map-wire-not-map" ]
+            | Some wire when not (map_lookup_wire_role_supported wire.role) ->
+                [ "official-irsource-map-lookup-map-wire-role-unsupported" ]
+            | Some _ -> []
+          in
+          let key_width_blockers =
+            match key_type with
+            | None -> [ "official-irsource-map-lookup-key-type-missing" ]
+            | Some typ -> (
+                match field_byte_widths_for_type (Some typ) with
+                | Ok _ -> []
+                | Error _ -> [ "official-irsource-map-lookup-key-type-unsupported" ])
+          in
+          let output_width_blockers =
+            match expression_type with
+            | None -> [ "official-irsource-map-lookup-value-type-missing" ]
+            | Some typ -> (
+                match field_byte_widths_for_type (Some typ) with
+                | Ok _ -> []
+                | Error _ ->
+                    [ "official-irsource-map-lookup-value-type-unsupported" ])
+          in
+          unique_strings
+            (map_type_blockers @ map_wire_blockers @ key_width_blockers
+           @ output_width_blockers @ map_lookup_semantic_blockers))
+
+let field_widths_json typ =
+  match field_byte_widths_for_type typ with
+  | Ok widths -> json_int_list widths
+  | Error _ -> `Null
+
+let map_lookup_lowering_evidence_json circuit =
+  circuit.instructions
+  |> List.filter_map (fun (instruction : instruction) ->
+         match instruction.opcode with
+         | Expr_map_lookup ->
+             let payload = instruction.encoder_payload in
+             let map_wire_id =
+               Option.bind payload (json_string_value "mapInputWireId")
+             in
+             let key_wire_id =
+               Option.bind payload (json_string_value "keyInputWireId")
+             in
+             let output_wire_id =
+               Option.bind payload (json_string_value "outputExpressionWireId")
+             in
+             let map_type = Option.bind payload (json_string_value "mapType") in
+             let key_type =
+               match (payload, key_wire_id) with
+               | Some payload, Some key_wire_id ->
+                   payload_type_or_wire_type payload "keyType" circuit key_wire_id
+               | _ -> None
+             in
+             let value_type =
+               match (payload, output_wire_id) with
+               | Some payload, Some output_wire_id ->
+                   payload_type_or_wire_type payload "expressionType" circuit
+                     output_wire_id
+               | _ -> None
+             in
+             let declared_key_type, declared_value_type =
+               match map_type_parts map_type with
+               | Some (key_type, value_type) -> (Some key_type, Some value_type)
+               | None -> (None, None)
+             in
+             let map_role =
+               match map_wire_id with
+               | None -> None
+               | Some wire_id -> wire_role circuit wire_id
+             in
+             let key_role =
+               match key_wire_id with
+               | None -> None
+               | Some wire_id -> wire_role circuit wire_id
+             in
+             let output_role =
+               match output_wire_id with
+               | None -> None
+               | Some wire_id -> wire_role circuit wire_id
+             in
+             Some
+               (`Assoc
+                 [
+                   ("instructionId", `String instruction.instruction_id);
+                   ("operationId", opt_string_json instruction.operation_id);
+                   ("expressionId", opt_string_json instruction.expression_id);
+                   ("wireOpcode", `String (opcode_to_string instruction.opcode));
+                   ("loweringKind", `String "map-lookup-evidence");
+                   ( "loweringStatus",
+                     `String "blocked-map-proof-semantics-not-lowered" );
+                   ("scalarMapInput", `Bool false);
+                   ("mapBoundaryIsScalarized", `Bool false);
+                   ( "proofInputPolicy",
+                     `String "map-boundary-is-non-scalar-evidence" );
+                   ("mapInputWireId", opt_string_json map_wire_id);
+                   ("mapWireRole", role_json map_role);
+                   ("mapType", opt_string_json map_type);
+                   ("declaredKeyType", opt_string_json declared_key_type);
+                   ("declaredValueType", opt_string_json declared_value_type);
+                   ("keyInputWireId", opt_string_json key_wire_id);
+                   ("keyWireRole", role_json key_role);
+                   ("keyType", opt_string_json key_type);
+                   ("keyFieldByteWidths", field_widths_json key_type);
+                   ("outputExpressionWireId", opt_string_json output_wire_id);
+                   ("outputWireRole", role_json output_role);
+                   ("valueType", opt_string_json value_type);
+                   ("valueFieldByteWidths", field_widths_json value_type);
+                   ( "requiredEvidence",
+                     string_list_json map_lookup_required_evidence );
+                   ( "candidateBlockers",
+                     string_list_json
+                       (map_lookup_static_blockers circuit instruction) );
+                 ])
+         | _ -> None)
 
 let official_ir_source_candidate_json ~contract circuit =
   let name = circuit_name circuit in
@@ -3255,7 +3566,7 @@ let official_ir_source_candidate_json ~contract circuit =
         ir_source_num_inputs = num_inputs;
       }
 
-let official_ir_source_candidate_validation_json result =
+let official_ir_source_candidate_validation_json ~circuit result =
   `Assoc
     [
       ("format", `String "cabol-official-irsource-json-v2-candidate-validation");
@@ -3272,6 +3583,8 @@ let official_ir_source_candidate_validation_json result =
       ("numInputs", `Int result.ir_source_num_inputs);
       ("instructionCount", `Int result.ir_source_instruction_count);
       ("blockers", string_list_json result.ir_source_blockers);
+      ( "mapLookupEvidenceLowering",
+        `List (map_lookup_lowering_evidence_json circuit) );
     ]
 
 let circuit_official_text_candidate_json ~contract ~source_official_emitter
@@ -3340,7 +3653,8 @@ let circuit_official_text_candidate_json ~contract ~source_official_emitter
       ( "officialIrSourceJsonCandidateMapPath",
         opt_string_json ir_source_candidate.ir_source_map_path );
       ( "officialIrSourceJsonCandidateValidation",
-        official_ir_source_candidate_validation_json ir_source_candidate );
+        official_ir_source_candidate_validation_json ~circuit
+          ir_source_candidate );
       ( "officialIrSourceJsonCandidateBlockers",
         string_list_json ir_source_candidate.ir_source_blockers );
       ( "officialIrSourceJsonCandidateInstructionCount",

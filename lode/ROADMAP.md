@@ -79,7 +79,10 @@ exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks, but this is not official map
-lookup promotion; map lookup still needs IrSource map-root/membership
+lookup promotion. The IrSource candidate path now records
+`mapLookupEvidenceLowering` rows and refuses whole-map scalarization with
+map-specific blockers, but map lookup still needs committed map-root,
+membership/non-membership, duplicate-key, and selected-value proof
 semantics before it can produce generated proof-runner artifacts. Other
 shapes remain candidate-only, unavailable, or explicitly blocked until
 their MZK milestones land. Mentions of the

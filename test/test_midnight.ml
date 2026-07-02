@@ -17765,7 +17765,27 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "proof runner input contract counts map evidence"
     {|"mapLookupEvidenceCount": 1|} proof_runner_input_contract_text;
   assert_contains "proof runner input contract keeps replay input count"
-    {|"requiredReplayInputCount": 2|} proof_runner_input_contract_text
+    {|"requiredReplayInputCount": 2|} proof_runner_input_contract_text;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "ledger map IrSource records lookup evidence lowering"
+    {|"mapLookupEvidenceLowering": [|} official_text;
+  assert_contains "ledger map IrSource keeps map input non-scalar"
+    {|"scalarMapInput": false|} official_text;
+  assert_contains "ledger map IrSource records map type"
+    {|"mapType": "Map<Bytes<32>, Uint<64>>"|} official_text;
+  assert_contains "ledger map IrSource records value widths"
+    {|"valueFieldByteWidths": [ 8 ]|} official_text;
+  assert_contains "ledger map IrSource blocks map root binding"
+    "official-irsource-map-lookup-root-binding-missing" official_text;
+  assert_contains "ledger map IrSource blocks membership proof"
+    "official-irsource-map-lookup-membership-proof-missing" official_text;
+  assert_contains "ledger map IrSource blocks selected value binding"
+    "official-irsource-map-lookup-selected-value-binding-missing"
+    official_text;
+  assert_not_contains "ledger map IrSource has no scalar map type blocker"
+    "official-irsource-type-unsupported" official_text;
+  assert_not_contains "ledger map IrSource has no generic unsupported map lookup"
+    "official-irsource-opcode-unsupported:wire.expr.map-lookup" official_text
 
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
@@ -18473,6 +18493,31 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     {|"mapType": "Map<Bytes<32>, Uint<64>>"|} official_text;
   assert_contains "linkage map official text carries key type"
     {|"keyType": "Bytes<32>"|} official_text;
+  assert_contains "linkage map IrSource candidate stays blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "linkage map IrSource records map lookup evidence lowering"
+    {|"mapLookupEvidenceLowering": [|} official_text;
+  assert_contains "linkage map IrSource records evidence lowering kind"
+    {|"loweringKind": "map-lookup-evidence"|} official_text;
+  assert_contains "linkage map IrSource records non-scalar map policy"
+    {|"proofInputPolicy": "map-boundary-is-non-scalar-evidence"|}
+    official_text;
+  assert_contains "linkage map IrSource does not scalarize map boundary"
+    {|"mapBoundaryIsScalarized": false|} official_text;
+  assert_contains "linkage map IrSource records declared key type"
+    {|"declaredKeyType": "Bytes<32>"|} official_text;
+  assert_contains "linkage map IrSource records declared value type"
+    {|"declaredValueType": "Uint<64>"|} official_text;
+  assert_contains "linkage map IrSource blocks missing root binding"
+    "official-irsource-map-lookup-root-binding-missing" official_text;
+  assert_contains "linkage map IrSource blocks missing membership proof"
+    "official-irsource-map-lookup-membership-proof-missing" official_text;
+  assert_contains "linkage map IrSource blocks missing duplicate policy"
+    "official-irsource-map-lookup-duplicate-key-policy-missing" official_text;
+  assert_contains "linkage map IrSource blocks missing selected value binding"
+    "official-irsource-map-lookup-selected-value-binding-missing" official_text;
+  assert_not_contains "linkage map IrSource has no generic unsupported map lookup"
+    "official-irsource-opcode-unsupported:wire.expr.map-lookup" official_text;
   let official_text_files =
     Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
   in
