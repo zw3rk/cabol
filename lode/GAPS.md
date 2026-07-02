@@ -82,6 +82,14 @@
 > patch was reverted; do not retry signatory-mapper recognition or a
 > symbolic signatory list-case split without first changing the residual
 > shape those traces expose.
+> A fresh 2026-07-03 `/tmp/cabol-bank00-theorem-scratch` workspace
+> rebuilt current-HEAD non-theorem targets; warmed `Optimize` completed
+> in 1.9s with `Undetermined`, while baseline `Theorems` timed out under
+> a 180s shell cap. Raising the final `blaster` timeout to 30s in
+> `TheoremsSolver30.lean` and adding `try simp_all; try omega` before
+> final `blaster` in `TheoremsSimpOmega.lean` both timed out under 240s.
+> Keep Bank-00 classified as theorem-side proof-shape/search, not
+> final-SMT underbudgeting or simple arithmetic cleanup.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account

@@ -2996,6 +2996,13 @@ dependencies.
   emptiness split, signatory-mapper recognition, symbolic signatory
   list-case splitting, shallow `IfThenElse` continuation reducer, generated
   structural split pass, or prep-CEK termination RCA.
+  A fresh 2026-07-03 `/tmp/cabol-bank00-theorem-scratch` current-HEAD
+  rerun rebuilt non-theorem targets; warmed `Optimize` completed in 1.9s
+  with `Undetermined`, but warmed baseline `Theorems` timed out under a
+  180s shell cap. Scratch `TheoremsSolver30.lean` (`blaster` timeout 30)
+  and `TheoremsSimpOmega.lean` (`try simp_all`; `try omega`; final
+  `blaster`) both timed out under 240s, so do not chase simple solver
+  timeout increases or pre-Blaster arithmetic cleanup next.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

@@ -165,6 +165,20 @@ patch was reverted. Bank-00 remains theorem-side proof-search work; do
 not retry this signatory-mapper path without a different residual-shape
 change.
 
+2026-07-03 bank-00 theorem-side probe: a fresh
+`/tmp/cabol-bank00-theorem-scratch` workspace rebuilt Bank-00 `Spec`,
+`Prepared`, `Obligations`, and `Diagnostics` under the current local
+Blaster patch stack. Warmed `CabolBlaster.Optimize` completed in 1.9s
+and reported `Undetermined`, confirming the current blocker is still the
+final theorem proof rather than preparation or optimizer scale. A warmed
+baseline `CabolBlaster.Theorems` build timed out under a 180s shell cap.
+Two scratch theorem modules also timed out: `TheoremsSolver30.lean`,
+which raised the final `blaster` solver timeout from 10s to 30s under a
+240s shell cap, and `TheoremsSimpOmega.lean`, which inserted
+`try simp_all` and `try omega` before the final `blaster` under the same
+cap. Do not treat Bank-00 as under-budgeted at the final SMT call or as
+a simple pre-Blaster arithmetic simplification issue.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;
