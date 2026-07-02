@@ -2914,16 +2914,20 @@ Eighteenth implementation slice (2026-07-02):
   format/target/contract/version/backend mode, non-official flags,
   `contractInterface.circuits`, `inputAdapterContract.circuits`,
   `declarationAbi.entries`, and `proofPlan.circuits` must all agree
-  with the planned candidate circuit list. It then checks fake version
-  probe success/failure, incompatible versions, fake invocation nonzero
-  exit, missing official text `.zkir`, missing `.zkir.map.json`, empty
-  text output, stale source-map output, and validation-command nonzero
-  exit.
+  with the planned candidate circuit list. The candidate sidecars are
+  now self-checked as data, not only as named files: preflight
+  recomputes candidate text byte length, candidate text line count, the
+  MD5 digest over the JSON string payload, source-map line count, source
+  mapping row count, and consecutive source-map line numbers. It then
+  checks fake version probe success/failure, incompatible versions, fake
+  invocation nonzero exit, missing official text `.zkir`, missing
+  `.zkir.map.json`, empty text output, stale source-map output, and
+  validation-command nonzero exit.
 - A follow-up hardening pass fixed the candidate-input failure
   accumulator so every readiness condition is evaluated. Focused tests
-  now corrupt the ABI contract-interface circuit list and require
-  `candidate-input-abi-contract-interface-circuit-mismatch` before fake
-  invocation can proceed.
+  now corrupt the candidate byte length, candidate digest, source-map
+  line count, and ABI contract-interface circuit list and require stable
+  `candidate-input-*` failures before fake invocation can proceed.
 - Fake serializer success remains untrusted evidence only:
   `invoked: false`, `officialZkir: false`, and `rawZkirEmitted: false`
   remain mandatory, and generated manifests/proof indexes report fake

@@ -1757,9 +1757,13 @@ top-level ABI format/target/contract/version/backend mode, keeps
 `officialZkir` and `rawZkirEmitted` false, and requires
 `contractInterface.circuits`, `inputAdapterContract.circuits`,
 `declarationAbi.entries`, and `proofPlan.circuits` to match the planned
-official-text candidate circuit list. Focused tests corrupt the ABI
+official-text candidate circuit list. The preflight also recomputes the
+candidate text byte length, text line count, MD5 digest over the JSON
+string payload, and source-map line count/mapping sequence before any
+fake serializer lifecycle can proceed. Focused tests corrupt the
+candidate byte length, candidate digest, source-map line count, and ABI
 contract-interface circuit list and prove candidate readiness fails with
-`candidate-input-abi-contract-interface-circuit-mismatch`. The lifecycle
+stable `candidate-input-*` failure codes. The lifecycle
 also validates fake version probe success/failure, incompatible
 versions, fake invocation nonzero exits, missing `.zkir`, missing
 `.zkir.map.json`, empty text output, stale source-map output, and

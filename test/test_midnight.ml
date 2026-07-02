@@ -2282,13 +2282,21 @@ let test_midnight_official_serializer_candidate_input_abi_preflight _ =
   let midnight_abi =
     Cabol_midnight.Backend.midnight_abi_json ~backend_mode ir
   in
-  let report =
+  let valid_midnight_abi = midnight_abi in
+  let candidate_report ?(midnight_abi = valid_midnight_abi) official_text =
     Cabol_midnight.Backend.official_serializer_candidate_input_report_json
       ~requested_official:true ~backend_mode
       ~expected_contract:"PURE-HASH-COMMITMENT"
       ~serializer_pin_verified:true ~serializer_contract_pinned:true
       ~planned_circuits:[ "commit" ] ~midnight_abi official_text
   in
+  let map_first_circuit_row f json =
+    match json_field "circuits" json with
+    | `List (row :: rest) ->
+        replace_json_field "circuits" (`List (f row :: rest)) json
+    | _ -> assert_failure "official text has no circuit row"
+  in
+  let report = candidate_report official_text in
   assert_bool "valid ABI sidecar keeps serializer candidate inputs ready"
     report.Cabol_midnight.Backend.candidate_inputs_ready;
   let rendered =
@@ -2304,6 +2312,76 @@ let test_midnight_official_serializer_candidate_input_abi_preflight _ =
     {|"declarationEntries": [ "commit" ]|} rendered;
   assert_contains "ABI preflight records proof plan circuits"
     {|"proofPlanCircuits": [ "commit" ]|} rendered;
+  assert_contains "ABI preflight records computed candidate byte length"
+    {|"computedCandidateByteLength":|} rendered;
+  assert_contains "ABI preflight records computed candidate line count"
+    {|"computedCandidateLineCount":|} rendered;
+  assert_contains "ABI preflight records candidate digest match"
+    {|"candidateDigestMatchesText": true|} rendered;
+  assert_contains "ABI preflight records source map line sequence"
+    {|"sourceReferenceMapLineNumbersConsecutive": true|} rendered;
+  let bad_length_official_text =
+    map_first_circuit_row
+      (replace_json_field "officialTextCandidateByteLength" (`Int 1))
+      official_text
+  in
+  let bad_length_report = candidate_report bad_length_official_text in
+  assert_bool "candidate byte-length mismatch fails serializer inputs"
+    (not bad_length_report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal "candidate-inputs-invalid"
+    bad_length_report.Cabol_midnight.Backend.candidate_input_status;
+  let rendered =
+    Cabol_midnight.Midnight_ir.pp_json
+      bad_length_report.candidate_input_json
+  in
+  assert_contains "candidate byte-length mismatch has stable failure"
+    "candidate-input-candidate-byte-length-mismatch:commit" rendered;
+  let bad_digest_official_text =
+    map_first_circuit_row
+      (replace_json_field "officialTextCandidateDigest"
+         (`String "bogus-digest"))
+      official_text
+  in
+  let bad_digest_report = candidate_report bad_digest_official_text in
+  assert_bool "candidate digest mismatch fails serializer inputs"
+    (not bad_digest_report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal "candidate-inputs-invalid"
+    bad_digest_report.Cabol_midnight.Backend.candidate_input_status;
+  let rendered =
+    Cabol_midnight.Midnight_ir.pp_json
+      bad_digest_report.candidate_input_json
+  in
+  assert_contains "candidate digest mismatch has stable failure"
+    "candidate-input-candidate-digest-mismatch:commit" rendered;
+  let bad_source_map_line_count_official_text =
+    map_first_circuit_row
+      (fun row ->
+        let candidate_map =
+          json_field "officialTextCandidateMap" row
+          |> replace_json_field "lineCount" (`Int 999)
+        in
+        replace_json_field "officialTextCandidateMap" candidate_map row)
+      official_text
+  in
+  let bad_source_map_line_count_report =
+    candidate_report bad_source_map_line_count_official_text
+  in
+  let bad_source_map_line_count_ready =
+    bad_source_map_line_count_report.Cabol_midnight.Backend.candidate_inputs_ready
+  in
+  let bad_source_map_line_count_status =
+    bad_source_map_line_count_report.Cabol_midnight.Backend.candidate_input_status
+  in
+  assert_bool "source-map line-count mismatch fails serializer inputs"
+    (not bad_source_map_line_count_ready);
+  assert_equal "candidate-inputs-invalid"
+    bad_source_map_line_count_status;
+  let rendered =
+    Cabol_midnight.Midnight_ir.pp_json
+      bad_source_map_line_count_report.candidate_input_json
+  in
+  assert_contains "source-map line-count mismatch has stable failure"
+    "candidate-input-source-map-line-count-mismatch:commit" rendered;
   let bad_contract_interface =
     json_field "contractInterface" midnight_abi
     |> replace_json_field "circuits" (`List [])
@@ -2317,12 +2395,7 @@ let test_midnight_official_serializer_candidate_input_abi_preflight _ =
     replace_json_field "contractInterface" bad_contract_interface midnight_abi
   in
   let bad_report =
-    Cabol_midnight.Backend.official_serializer_candidate_input_report_json
-      ~requested_official:true ~backend_mode
-      ~expected_contract:"PURE-HASH-COMMITMENT"
-      ~serializer_pin_verified:true ~serializer_contract_pinned:true
-      ~planned_circuits:[ "commit" ] ~midnight_abi:bad_midnight_abi
-      official_text
+    candidate_report ~midnight_abi:bad_midnight_abi official_text
   in
   assert_bool "ABI circuit mismatch fails serializer candidate inputs"
     (not bad_report.Cabol_midnight.Backend.candidate_inputs_ready);

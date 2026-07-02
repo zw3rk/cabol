@@ -109,6 +109,8 @@ let env_is_set name =
 
 let option_string_json = function Some value -> `String value | None -> `Null
 
+let option_int_json = function Some value -> `Int value | None -> `Null
+
 let option_bool_json = function Some value -> `Bool value | None -> `Null
 
 let directory_exists path = Sys.file_exists path && Sys.is_directory path
@@ -1616,6 +1618,22 @@ let failure_list_from_checks checks =
        []
   |> List.rev
 
+let candidate_text_line_count text =
+  if text = "" then 0
+  else
+    let count = ref 0 in
+    String.iter (fun ch -> if Char.equal ch '\n' then incr count) text;
+    if Char.equal text.[String.length text - 1] '\n' then !count
+    else !count + 1
+
+let official_candidate_text_digest text =
+  Digest.string (Yojson.Safe.to_string (`String text)) |> Digest.to_hex
+
+let consecutive_line_numbers expected_count numbers =
+  List.length numbers = expected_count
+  && (List.mapi (fun index value -> value = index + 1) numbers
+     |> List.for_all Fun.id)
+
 let official_serializer_candidate_input_report_json ~requested_official
     ~backend_mode ~expected_contract ~serializer_pin_verified
     ~serializer_contract_pinned ~planned_circuits ~midnight_abi
@@ -1715,8 +1733,81 @@ let official_serializer_candidate_input_report_json ~requested_official
                let candidate_digest =
                  field_or_null "officialTextCandidateDigest" row
                in
+               let candidate_text =
+                 json_string_opt "officialTextCandidateText" row
+               in
+               let candidate_byte_length =
+                 json_int_opt "officialTextCandidateByteLength" row
+               in
+               let candidate_line_count =
+                 json_int_opt "officialTextCandidateLineCount" row
+               in
+               let candidate_digest_value =
+                 json_string_opt "officialTextCandidateDigest" row
+               in
+               let candidate_digest_algorithm =
+                 json_string_opt "digestAlgorithm" row
+               in
+               let computed_candidate_byte_length =
+                 Option.map String.length candidate_text
+               in
+               let computed_candidate_line_count =
+                 Option.map candidate_text_line_count candidate_text
+               in
+               let computed_candidate_digest =
+                 Option.map official_candidate_text_digest candidate_text
+               in
+               let candidate_byte_length_matches_text =
+                 match candidate_byte_length, computed_candidate_byte_length with
+                 | Some actual, Some expected -> actual = expected
+                 | _ -> false
+               in
+               let candidate_line_count_matches_text =
+                 match candidate_line_count, computed_candidate_line_count with
+                 | Some actual, Some expected -> actual = expected
+                 | _ -> false
+               in
+               let candidate_digest_matches_text =
+                 match candidate_digest_value, computed_candidate_digest with
+                 | Some actual, Some expected -> String.equal actual expected
+                 | _ -> false
+               in
                let map_ast_digest =
                  field_or_null "officialTextAstDigest" candidate_map
+               in
+               let source_reference_mappings =
+                 assoc_list "lineMappings" candidate_map
+               in
+               let source_reference_map_line_count =
+                 List.length source_reference_mappings
+               in
+               let source_reference_map_expected_line_count =
+                 json_int_opt "lineCount" candidate_map
+               in
+               let source_reference_map_line_numbers =
+                 source_reference_mappings
+                 |> List.filter_map (json_int_opt "line")
+               in
+               let source_map_line_count_matches_candidate =
+                 match
+                   ( source_reference_map_expected_line_count,
+                     candidate_line_count )
+                 with
+                 | Some map_count, Some text_count -> map_count = text_count
+                 | _ -> false
+               in
+               let source_map_line_mappings_match_count =
+                 match source_reference_map_expected_line_count with
+                 | Some map_count ->
+                     source_reference_map_line_count = map_count
+                 | None -> false
+               in
+               let source_reference_map_line_numbers_consecutive =
+                 match source_reference_map_expected_line_count with
+                 | Some map_count ->
+                     consecutive_line_numbers map_count
+                       source_reference_map_line_numbers
+                 | None -> false
                in
                let failures =
                  failure_list_from_checks
@@ -1735,10 +1826,21 @@ let official_serializer_candidate_input_report_json ~requested_official
                        | Some value -> value > 0
                        | None -> false),
                        "candidate-input-candidate-text-empty:" ^ circuit );
+                     ( candidate_byte_length_matches_text,
+                       "candidate-input-candidate-byte-length-mismatch:"
+                       ^ circuit );
+                     ( candidate_line_count_matches_text,
+                       "candidate-input-candidate-line-count-mismatch:"
+                       ^ circuit );
                      ( json_is_present "officialTextCandidateText" row,
                        "candidate-input-candidate-text-missing:" ^ circuit );
                      ( json_is_present "officialTextCandidateDigest" row,
                        "candidate-input-candidate-digest-missing:" ^ circuit );
+                     ( candidate_digest_algorithm = Some "md5",
+                       "candidate-input-candidate-digest-algorithm-mismatch:"
+                       ^ circuit );
+                     ( candidate_digest_matches_text,
+                       "candidate-input-candidate-digest-mismatch:" ^ circuit );
                      ( json_is_present "officialTextAstDigest" row,
                        "candidate-input-ast-digest-missing:" ^ circuit );
                      ( json_string_equals "format"
@@ -1771,9 +1873,18 @@ let official_serializer_candidate_input_report_json ~requested_official
                             "contract.direct-zkir-official-emitter.json"
                             candidate_map
                        && field_or_null "lineMappings" candidate_map <> `Null
-                       && assoc_list "lineMappings" candidate_map <> []
+                       && source_reference_mappings <> []
                        && ast_digest = map_ast_digest,
                        "candidate-input-source-map-invalid:" ^ circuit );
+                     ( source_map_line_count_matches_candidate,
+                       "candidate-input-source-map-line-count-mismatch:"
+                       ^ circuit );
+                     ( source_map_line_mappings_match_count,
+                       "candidate-input-source-map-line-mapping-count-mismatch:"
+                       ^ circuit );
+                     ( source_reference_map_line_numbers_consecutive,
+                       "candidate-input-source-map-line-sequence-mismatch:"
+                       ^ circuit );
                      ( json_is_present "officialTextCandidateDigest" row,
                        "candidate-input-source-digest-missing:" ^ circuit );
                    ]
@@ -1795,11 +1906,32 @@ let official_serializer_candidate_input_report_json ~requested_official
                       field_or_null "officialTextCandidateMapPath" row);
                      ("candidateByteLength",
                       field_or_null "officialTextCandidateByteLength" row);
+                     ("candidateLineCount",
+                      field_or_null "officialTextCandidateLineCount" row);
+                     ( "computedCandidateByteLength",
+                       option_int_json computed_candidate_byte_length );
+                     ( "computedCandidateLineCount",
+                       option_int_json computed_candidate_line_count );
                      ("candidateDigest", candidate_digest);
+                     ( "candidateDigestAlgorithm",
+                       option_string_json candidate_digest_algorithm );
+                     ( "computedCandidateDigest",
+                       option_string_json computed_candidate_digest );
+                     ( "candidateByteLengthMatchesText",
+                       `Bool candidate_byte_length_matches_text );
+                     ( "candidateLineCountMatchesText",
+                       `Bool candidate_line_count_matches_text );
+                     ( "candidateDigestMatchesText",
+                       `Bool candidate_digest_matches_text );
                      ("astDigest", ast_digest);
                      ("sourceMapAstDigest", map_ast_digest);
                      ( "sourceReferenceMapLineCount",
-                       `Int (List.length (assoc_list "lineMappings" candidate_map))
+                       `Int source_reference_map_line_count );
+                     ( "sourceReferenceMapExpectedLineCount",
+                       option_int_json
+                         source_reference_map_expected_line_count );
+                     ( "sourceReferenceMapLineNumbersConsecutive",
+                       `Bool source_reference_map_line_numbers_consecutive
                      );
                      ("candidateValidation", validation);
                      ("failures", string_list_json failures);
