@@ -1509,6 +1509,9 @@ let dependencies_for_expr known_names expr =
 
 type expression_context = {
   ir : t;
+  contract_name : string;
+  circuit_name : string;
+  circuit_source_name : string;
   circuit_return_type : string;
   known_names : (string, unit) Hashtbl.t;
   type_hints : (string, string) Hashtbl.t;
@@ -1633,6 +1636,12 @@ let expression_emitter_kind ctx expr =
 
 let emitter_unsupported_phase = "emitter-unsupported"
 
+let direct_plan_target = "MIDNIGHT-ZKIR-V1"
+
+let direct_plan_backend_mode = "experimental-direct-handoff"
+
+let direct_plan_artifact = "contract.direct-zkir-plan.json"
+
 let diagnostic_code_of_unsupported_reason reason =
   let normalized =
     reason
@@ -1644,11 +1653,17 @@ let diagnostic_code_of_unsupported_reason reason =
   in
   "MIDNIGHT-DIRECT-" ^ normalized
 
-let unsupported_reason_diagnostic_json ~subject_kind ~subject ~emitter_kind
-    reason =
+let unsupported_reason_diagnostic_json ctx ~subject_kind ~subject
+    ~emitter_kind reason =
   `Assoc
     [
       ("failurePhase", `String emitter_unsupported_phase);
+      ("target", `String direct_plan_target);
+      ("backendMode", `String direct_plan_backend_mode);
+      ("contract", `String ctx.contract_name);
+      ("circuit", `String ctx.circuit_name);
+      ("circuitSourceName", `String ctx.circuit_source_name);
+      ("artifactPath", `String direct_plan_artifact);
       ( "diagnosticCode",
         `String (diagnostic_code_of_unsupported_reason reason) );
       ("unsupportedReason", `String reason);
@@ -1663,11 +1678,11 @@ let unsupported_reason_diagnostic_json ~subject_kind ~subject ~emitter_kind
              subject_kind subject emitter_kind reason) );
     ]
 
-let unsupported_diagnostic_rows ~subject_kind ~subject ~emitter_kind
+let unsupported_diagnostic_rows ctx ~subject_kind ~subject ~emitter_kind
     unsupported_reasons =
   unsupported_reasons
   |> List.map
-       (unsupported_reason_diagnostic_json ~subject_kind ~subject
+       (unsupported_reason_diagnostic_json ctx ~subject_kind ~subject
           ~emitter_kind)
 
 let unsupported_diagnostic_codes unsupported_reasons =
@@ -1675,7 +1690,7 @@ let unsupported_diagnostic_codes unsupported_reasons =
   |> List.map diagnostic_code_of_unsupported_reason
   |> unique_strings
 
-let unsupported_support_fields ~subject_kind ~subject ~emitter_kind
+let unsupported_support_fields ctx ~subject_kind ~subject ~emitter_kind
     unsupported_reasons =
   [
     ( "failurePhase",
@@ -1685,7 +1700,7 @@ let unsupported_support_fields ~subject_kind ~subject ~emitter_kind
       string_list_json (unsupported_diagnostic_codes unsupported_reasons) );
     ( "diagnostics",
       `List
-        (unsupported_diagnostic_rows ~subject_kind ~subject ~emitter_kind
+        (unsupported_diagnostic_rows ctx ~subject_kind ~subject ~emitter_kind
            unsupported_reasons)
     );
   ]
@@ -1698,12 +1713,16 @@ let expression_emitter_support_json ctx expr =
        ("emitterKind", `String emitter_kind);
        ("unsupportedReasons", string_list_json unsupported_reasons);
      ]
-    @ unsupported_support_fields ~subject_kind:"expression"
+    @ unsupported_support_fields ctx ~subject_kind:"expression"
         ~subject:expr.compact ~emitter_kind unsupported_reasons)
 
-let expression_context ir ~circuit_return_type ~type_hints known_names =
+let expression_context ir ~circuit_name ~circuit_source_name
+    ~circuit_return_type ~type_hints known_names =
   {
     ir;
+    contract_name = ir.contract_name;
+    circuit_name;
+    circuit_source_name;
     circuit_return_type;
     known_names;
     type_hints;
@@ -2593,14 +2612,14 @@ let map_value_type_json ir map_name =
       `String (compact_type_of_map_type map_decl.value_type)
   | _ -> `String "unknown"
 
-let operation_emitter_support_json op unsupported_reasons =
+let operation_emitter_support_json ctx op unsupported_reasons =
   `Assoc
     ([
        ("supported", `Bool (unsupported_reasons = []));
        ("emitterKind", `String op);
        ("unsupportedReasons", string_list_json unsupported_reasons);
      ]
-    @ unsupported_support_fields ~subject_kind:"operation" ~subject:op
+    @ unsupported_support_fields ctx ~subject_kind:"operation" ~subject:op
         ~emitter_kind:op unsupported_reasons)
 
 let target_storage ir target =
@@ -2680,7 +2699,8 @@ let rec operation_json ctx = function
             ("sourceType", `String source_type);
             ("disclosure", `Bool disclosure);
             ( "emitterSupport",
-              operation_emitter_support_json "assign" unsupported_reasons );
+              operation_emitter_support_json ctx "assign"
+                unsupported_reasons );
             ("expression", expression_ref_json ctx source);
           ])
   | If { condition; then_body; else_body; _ } ->
@@ -2701,7 +2721,7 @@ let rec operation_json ctx = function
             ( "conditionType",
               `String condition_type );
             ( "emitterSupport",
-              operation_emitter_support_json "if"
+              operation_emitter_support_json ctx "if"
                 (if_unsupported_reasons condition_type) );
             ("then", `List then_operations);
             ("else", `List else_operations);
@@ -2723,7 +2743,8 @@ let rec operation_json ctx = function
             ("returnType", `String value_type);
             ("inferredValueType", `String inferred_value_type);
             ( "emitterSupport",
-              operation_emitter_support_json "return" unsupported_reasons );
+              operation_emitter_support_json ctx "return"
+                unsupported_reasons );
           ])
   | ExitCircuit _ ->
       `Assoc
@@ -2732,7 +2753,7 @@ let rec operation_json ctx = function
             ("op", `String "return-unit");
             ("returnType", `String "[]");
             ( "emitterSupport",
-              operation_emitter_support_json "return-unit"
+              operation_emitter_support_json ctx "return-unit"
                 (return_unit_unsupported_reasons
                    ~circuit_return_type:ctx.circuit_return_type) );
           ])
@@ -2765,7 +2786,8 @@ let rec operation_json ctx = function
             ("valueType", `String value_type);
             ("disclosure", `Bool disclosure);
             ( "emitterSupport",
-              operation_emitter_support_json "map-insert" unsupported_reasons );
+              operation_emitter_support_json ctx "map-insert"
+                unsupported_reasons );
           ])
   | HostCall { target; compact_target; args; arg_types; returning; _ } ->
       let arg_ids = List.map (expression_id ctx) args in
@@ -2793,7 +2815,7 @@ let rec operation_json ctx = function
               | None -> `Null
               | Some expr -> expression_ref_json ctx expr );
             ( "emitterSupport",
-              operation_emitter_support_json "host-call" [] );
+              operation_emitter_support_json ctx "host-call" [] );
           ])
   | Display { message; _ } ->
       let message_id = expression_id ctx message in
@@ -2804,7 +2826,7 @@ let rec operation_json ctx = function
             ("op", `String "display");
             ("message", expression_ref_json ctx message);
             ("messageExpressionId", `String message_id);
-            ("emitterSupport", operation_emitter_support_json "display" []);
+            ("emitterSupport", operation_emitter_support_json ctx "display" []);
           ])
   | Reject { code; reason; _ } ->
       `Assoc
@@ -2814,7 +2836,7 @@ let rec operation_json ctx = function
             ("code", `String code);
             ( "reason",
               match reason with None -> `Null | Some text -> `String text );
-            ("emitterSupport", operation_emitter_support_json "reject" []);
+            ("emitterSupport", operation_emitter_support_json ctx "reject" []);
           ])
 
 let working_constant_json ir (decl : declaration) =
@@ -2977,10 +2999,10 @@ let unsupported_expression_json ctx (id, expr) =
        ("emitterKind", `String emitter_kind);
        ("unsupportedReasons", string_list_json unsupported_reasons);
      ]
-    @ unsupported_support_fields ~subject_kind:"expression" ~subject:id
+    @ unsupported_support_fields ctx ~subject_kind:"expression" ~subject:id
         ~emitter_kind unsupported_reasons)
 
-let unsupported_operation_json op =
+let unsupported_operation_json ctx op =
   let operation_id =
     match assoc_string "id" op with Some id -> id | None -> "<unknown>"
   in
@@ -2991,7 +3013,8 @@ let unsupported_operation_json op =
        ("emitterKind", `String emitter_kind);
        ("unsupportedReasons", string_list_json unsupported_reasons);
      ]
-    @ unsupported_support_fields ~subject_kind:"operation" ~subject:operation_id
+    @ unsupported_support_fields ctx ~subject_kind:"operation"
+        ~subject:operation_id
         ~emitter_kind unsupported_reasons)
 
 let emitter_readiness_json ctx expression_rows operation_table =
@@ -3016,7 +3039,8 @@ let emitter_readiness_json ctx expression_rows operation_table =
   let unsupported_operations =
     operation_status
     |> List.filter_map (fun (_id, op, reasons) ->
-           if reasons = [] then None else Some (unsupported_operation_json op))
+           if reasons = [] then None
+           else Some (unsupported_operation_json ctx op))
   in
   let supported_expression_ids =
     expression_status
@@ -3037,12 +3061,12 @@ let emitter_readiness_json ctx expression_rows operation_table =
     (expression_status
     |> List.concat_map (fun (id, (_row_id, expr), reasons) ->
            let emitter_kind, _reasons = expression_emitter_kind ctx expr in
-           unsupported_diagnostic_rows ~subject_kind:"expression" ~subject:id
+           unsupported_diagnostic_rows ctx ~subject_kind:"expression" ~subject:id
              ~emitter_kind reasons))
     @ (operation_status
       |> List.concat_map (fun (id, op, reasons) ->
              let emitter_kind, _reasons = operation_emitter_status op in
-             unsupported_diagnostic_rows ~subject_kind:"operation" ~subject:id
+             unsupported_diagnostic_rows ctx ~subject_kind:"operation" ~subject:id
                ~emitter_kind reasons))
   in
   `Assoc
@@ -3066,8 +3090,9 @@ let circuit_plan_json ir (circuit : circuit) =
   let known_names = known_value_names ir circuit in
   let type_hints = type_hints_for_circuit ir circuit in
   let ctx =
-    expression_context ir ~circuit_return_type:circuit.return_type ~type_hints
-      known_names
+    expression_context ir ~circuit_name:circuit.compact_name
+      ~circuit_source_name:circuit.source_name
+      ~circuit_return_type:circuit.return_type ~type_hints known_names
   in
   let operations = List.map (operation_json ctx) circuit.body in
   let expression_rows = expression_rows ctx in

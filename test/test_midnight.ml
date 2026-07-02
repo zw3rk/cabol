@@ -10775,6 +10775,14 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
     {|"MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL"|} direct_plan;
   assert_contains "unknown function-call plan records public metadata redaction"
     {|"redactionStatus": "public-metadata-only"|} direct_plan;
+  assert_contains "unknown function-call plan records diagnostic backend mode"
+    {|"backendMode": "experimental-direct-handoff"|} direct_plan;
+  assert_contains "unknown function-call plan records diagnostic circuit"
+    {|"circuit": "hash_once"|} direct_plan;
+  assert_contains "unknown function-call plan records diagnostic source circuit"
+    {|"circuitSourceName": "HASH-ONCE"|} direct_plan;
+  assert_contains "unknown function-call plan records diagnostic artifact path"
+    {|"artifactPath": "contract.direct-zkir-plan.json"|} direct_plan;
   assert_contains "unknown function-call plan is not expression-ready"
     {|"allExpressionsSupported": false|} direct_plan;
   let direct_encoder_input =
@@ -10791,7 +10799,13 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
   assert_contains "unknown function-call encoder input keeps failure phase"
     {|"failurePhase": "emitter-unsupported"|} direct_encoder_input;
   assert_contains "unknown function-call encoder input keeps diagnostic code"
-    {|"MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL"|} direct_encoder_input
+    {|"MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL"|} direct_encoder_input;
+  assert_contains "unknown function-call encoder input keeps backend mode"
+    {|"backendMode": "experimental-direct-handoff"|} direct_encoder_input;
+  assert_contains "unknown function-call encoder input keeps circuit context"
+    {|"circuit": "hash_once"|} direct_encoder_input;
+  assert_contains "unknown function-call encoder input keeps artifact path"
+    {|"artifactPath": "contract.direct-zkir-plan.json"|} direct_encoder_input
 
 let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
   let module M = Cabol_midnight.Midnight_ir in
