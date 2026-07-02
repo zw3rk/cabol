@@ -1386,8 +1386,8 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
   let emitter = Cabol_midnight.Direct_zkir_emit.render ir in
   assert_contains "official emitter has expected format"
     {|"format": "cabol-direct-zkir-official-emitter"|} emitter;
-  assert_contains "official emitter records pure public scope"
-    {|"officialScope": "pure-public-circuit-v1"|} emitter;
+  assert_contains "official emitter records boundary-aware scope"
+    {|"officialScope": "deterministic-boundary-circuit-v1"|} emitter;
   assert_contains "official emitter builds typed model"
     {|"typedModelBuilt": true|} emitter;
   assert_contains "official emitter records pure hash candidate status"
@@ -1411,6 +1411,8 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     emitter;
   assert_contains "official emitter records candidate circuit"
     {|"phaseScopeCandidateCircuits": [ "commit" ]|} emitter;
+  assert_contains "official emitter records deterministic boundary circuit"
+    {|"deterministicBoundaryCandidateCircuits": [ "commit" ]|} emitter;
   assert_contains "official emitter records no scope blockers"
     {|"scopeBlockedCircuits": []|} emitter;
   assert_contains "official emitter preserves public input wire"
@@ -1455,6 +1457,8 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
   in
   assert_contains "filesystem official emitter records candidate"
     {|"phaseScopeCandidateCircuits": [ "commit" ]|} emitted;
+  assert_contains "filesystem official emitter records deterministic boundary candidate"
+    {|"deterministicBoundaryCandidateCircuits": [ "commit" ]|} emitted;
   let emitted_map =
     read_file
       (Filename.concat dir "contract.direct-zkir-official-emitter.map.json")
@@ -1563,6 +1567,9 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"directZkirOfficialTextCandidateFileStatus": [|} manifest;
   assert_contains "manifest summary records pure candidate count"
     {|"phaseScopeCandidateCircuitCount": 1|} manifest;
+  assert_contains
+    "manifest summary records deterministic boundary candidate count"
+    {|"deterministicBoundaryCandidateCircuitCount": 1|} manifest;
   assert_contains "manifest summary records official emitter validation"
     {|"officialEmitterValidationStatus": "typed-model-valid-official-format-unimplemented"|}
     manifest;
@@ -2113,12 +2120,20 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
   let official_text =
     read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
   in
-  assert_contains "disclosed map official text stays ledger-boundary blocked"
-    {|"status": "blocked-by-official-text-validation"|} official_text;
-  assert_contains "disclosed map official text records ledger write blocker"
-    "official-ledger-write-deferred" official_text;
+  assert_contains "disclosed map official text is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "disclosed map official text records AST"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "disclosed map official text carries ledger map wire"
+    {|"role": "ledger"|} official_text;
+  assert_contains "disclosed map official text carries map insert opcode"
+    {|"wireOpcode": "wire.map-insert"|} official_text;
+  assert_contains "disclosed map official text records disclosed map write"
+    {|"disclosure": true|} official_text;
   assert_not_contains "disclosed map official text no longer defers map insert"
     "official-map-insert-deferred" official_text;
+  assert_not_contains "disclosed map official text no longer defers ledger write"
+    "official-ledger-write-deferred" official_text;
   let direct_raw_artifact =
     read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
   in
@@ -4297,6 +4312,34 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
   assert_contains "read-only ledger raw artifact keeps proof metadata"
     {|"directRawArtifactBoundaryMetadataPresent": true|}
     direct_raw_artifact;
+  let official_text =
+    read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "read-only ledger official text is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "read-only ledger official text records AST"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "read-only ledger official text keeps non-official status"
+    {|"officialZkir": false|} official_text;
+  assert_contains "read-only ledger official text carries ledger wire"
+    {|"role": "ledger"|} official_text;
+  assert_contains "read-only ledger official text carries current value source"
+    {|"source": "current_value"|} official_text;
+  assert_contains "read-only ledger official text carries return opcode"
+    {|"wireOpcode": "wire.return"|} official_text;
+  assert_not_contains "read-only ledger official text no longer defers ledger read"
+    "official-ledger-read-deferred" official_text;
+  assert_bool "read-only ledger official text sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/read_value.zkir.candidate"));
+  let official_text_sidecar =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/read_value.zkir.candidate")
+  in
+  assert_contains "read-only ledger official text sidecar carries ledger wire"
+    "role=ledger" official_text_sidecar;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
@@ -4442,6 +4485,34 @@ END CONTRACT DISCLOSED-LEDGER-WRITE-DIRECT.
   assert_contains "disclosed write raw artifact keeps proof metadata"
     {|"directRawArtifactBoundaryMetadataPresent": true|}
     direct_raw_artifact;
+  let official_text =
+    read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "disclosed write official text is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "disclosed write official text records AST"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "disclosed write official text keeps non-official status"
+    {|"officialZkir": false|} official_text;
+  assert_contains "disclosed write official text carries ledger wire"
+    {|"role": "ledger"|} official_text;
+  assert_contains "disclosed write official text carries current value source"
+    {|"source": "current_value"|} official_text;
+  assert_contains "disclosed write official text carries assign opcode"
+    {|"wireOpcode": "wire.assign"|} official_text;
+  assert_not_contains "disclosed write official text no longer defers ledger write"
+    "official-ledger-write-deferred" official_text;
+  assert_bool "disclosed write official text sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/set_value.zkir.candidate"));
+  let official_text_sidecar =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/set_value.zkir.candidate")
+  in
+  assert_contains "disclosed write official text sidecar carries ledger wire"
+    "role=ledger" official_text_sidecar;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in

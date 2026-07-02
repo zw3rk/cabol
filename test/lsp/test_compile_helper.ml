@@ -239,24 +239,29 @@ let midnight_preview_compiles _ =
          {|"officialEmitterAvailable": false|});
     assert_bool "official emitter does not emit official ZKIR"
       (contains direct_zkir_official_emitter {|"officialZkir": false|});
-    assert_bool "ledger preview blocks official scope"
+    assert_bool "ledger preview reaches deterministic boundary scope"
       (contains direct_zkir_official_emitter
-         {|"status": "blocked-by-official-scope"|});
+         {|"status": "typed-model-ready-official-format-unimplemented"|});
     assert_bool "ledger preview records official validation status"
       (contains direct_zkir_official_emitter
-         {|"officialEmitterValidationStatus": "blocked-by-official-scope"|});
+         {|"officialEmitterValidationStatus": "typed-model-valid-official-format-unimplemented"|});
+    assert_bool "ledger preview records deterministic boundary candidate"
+      (contains direct_zkir_official_emitter
+         {|"deterministicBoundaryCandidateCircuitCount": 1|});
     assert_bool "official emitter map has expected format"
       (contains direct_zkir_official_emitter_map
          {|"format": "cabol-direct-zkir-official-emitter-map"|});
     assert_bool "official text candidate has expected format"
       (contains direct_zkir_official_text
          {|"format": "cabol-official-direct-zkir-text-candidate"|});
-    assert_bool "ledger preview blocks official text candidate"
+    assert_bool "ledger preview reaches official text candidate"
       (contains direct_zkir_official_text
-         {|"status": "blocked-by-official-text-validation"|});
-    assert_bool "ledger preview does not build official text AST"
+         {|"status": "official-text-candidate-ready"|});
+    assert_bool "ledger preview builds official text AST"
       (contains direct_zkir_official_text
-         {|"officialTextAstBuiltCount": 0|});
+         {|"officialTextAstBuiltCount": 1|});
+    assert_bool "ledger preview official text remains non-official"
+      (contains direct_zkir_official_text {|"officialZkir": false|});
     assert_bool "raw preview has expected format"
       (contains direct_zkir_raw_preview
          {|"format": "cabol-direct-zkir-raw-preview"|});
@@ -596,6 +601,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "official emitter records pure candidate circuit"
       (contains direct_zkir_official_emitter
          {|"phaseScopeCandidateCircuits": [ "commit" ]|});
+    assert_bool "official emitter records deterministic boundary circuit"
+      (contains direct_zkir_official_emitter
+         {|"deterministicBoundaryCandidateCircuits": [ "commit" ]|});
     assert_bool "official emitter map preserves instruction refs"
       (contains direct_zkir_official_emitter_map
          {|"sourceInstructionRef": {|});

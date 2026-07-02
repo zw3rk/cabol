@@ -1580,33 +1580,47 @@ display fixtures now reach `official-text-candidate-ready`, emit
 keep `officialZkir: false`, `rawZkirEmitted: false`, and
 `officialFormatFinalized: false`.
 Public/linkage `wire.expr.map-lookup` rows now also reach the
-AST-backed official-text candidate gate when the circuit has no
-ledger-read or ledger-write boundary blockers. The payload validator uses
-the concrete encoder-input map fields `mapExpressionId`, `mapType`,
+AST-backed official-text candidate gate. The payload validator uses the
+concrete encoder-input map fields `mapExpressionId`, `mapType`,
 `mapInputWireId`, `keyExpressionId`, `keyType`, and `keyInputWireId`.
 The pure linkage-map lookup fixture now reaches
 `official-text-candidate-ready`, emits a `wire.expr.map-lookup`
 candidate text row and map sidecar, and still keeps
 `officialZkir: false`, `rawZkirEmitted: false`, and
 `officialFormatFinalized: false`.
-Ledger-state map lookup remains blocked by ledger boundary blockers, and
-non-disclosed `wire.map-insert` rows now reach the AST-backed
-official-text candidate gate when the map is local to the circuit and the
-circuit has no ledger boundary blockers. The payload validator uses the
-concrete encoder-input map insert fields `mapName`, `mapValueType`,
-`keyExpressionId`, `keyExpressionInputWireId`, `valueExpressionId`,
+Non-disclosed `wire.map-insert` rows now reach the AST-backed
+official-text candidate gate when the map is local to the circuit. The
+payload validator uses the concrete encoder-input map insert fields
+`mapName`, `mapValueType`, `keyExpressionId`,
+`keyExpressionInputWireId`, `valueExpressionId`,
 `valueExpressionInputWireId`, and `disclosure`. The non-disclosure
 working-map insert fixture now reaches `official-text-candidate-ready`,
 emits a `wire.map-insert` candidate text row and map sidecar, and still
 keeps `officialZkir: false`, `rawZkirEmitted: false`, and
-`officialFormatFinalized: false`. Disclosed ledger map inserts no longer
-block because of the `wire.map-insert` opcode itself, but they still
-remain outside this gate through `official-ledger-write-deferred`.
-The model can classify pure public circuits such as the pure hash
+`officialFormatFinalized: false`.
+The official-text candidate scope is now
+`deterministic-boundary-circuit-v1`, not the older pure-public-only
+scope. `official-ledger-read-deferred` and
+`official-ledger-write-deferred` no longer block AST-backed
+official-text candidate construction. Read-only ledger fixtures reach
+`official-text-candidate-ready` with ledger-read wires and `wire.return`
+rows preserved. Simple disclosed ledger writes reach the same gate with
+ledger-write wires and `wire.assign` rows. Disclosed ledger map inserts
+reach the gate through a ledger map wire plus a `wire.map-insert`
+payload marked `disclosure: true`. The emitter now exposes
+`deterministicBoundaryCandidate` /
+`deterministicBoundaryCandidateCircuits` fields while keeping the older
+`purePublicCandidate` / `phaseScopeCandidateCircuits` fields as
+compatibility aliases. All of this remains candidate text only:
+`officialZkir: false`, `rawZkirEmitted: false`, and
+`officialFormatFinalized: false` are still required.
+The model can classify deterministic boundary circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
-witness, disclosure, unsupported opcode, missing-payload, and
-unresolved-wire cases remain structural blockers.
+map, disclosure, witness callback, unsupported opcode, missing-payload,
+malformed-row, privacy-failed, and unresolved-wire cases remain
+structural blockers when their metadata is not valid for the
+deterministic boundary subset.
 It still records `officialZkir: false`, `rawZkirEmitted: false`,
 `officialEmitterAvailable: false`, and `officialEmissionReady: false`.
 The

@@ -870,12 +870,6 @@ let structural_blockers row wires instructions =
        else [ "official-wire-reference-unresolved" ])
     @ (if missing_payloads = [] then []
        else [ "official-encoder-payload-missing" ])
-    @ (if field_nonempty "ledgerReadWireIds" row then
-         [ "official-ledger-read-deferred" ]
-       else [])
-    @ (if field_nonempty "ledgerWriteWireIds" row then
-         [ "official-ledger-write-deferred" ]
-       else [])
     @ (if field_nonempty "witnessCallbackArgumentWireIds" row then
          [ "official-witness-callback-argument-deferred" ]
        else [])
@@ -998,7 +992,7 @@ let circuit_validation_json (circuit : circuit) =
       ("format", `String "cabol-official-direct-emitter-circuit-validation");
       ("version", `Int 1);
       ("phase", `String "official-emitter-validation");
-      ("scope", `String "pure-public-circuit-v1");
+      ("scope", `String "deterministic-boundary-circuit-v1");
       ("circuit", `String name);
       ("typedModelValid", `Bool (issues = []));
       ("scopeReady", `Bool (circuit.structural_blockers = []));
@@ -1020,16 +1014,18 @@ let circuit_validation_json (circuit : circuit) =
     ]
 
 let circuit_to_yojson (circuit : circuit) =
-  let pure_public_candidate = circuit.structural_blockers = [] in
+  let deterministic_boundary_candidate = circuit.structural_blockers = [] in
   `Assoc
     [
       ("sourceName", opt_string_json circuit.source_name);
       ("compactName", opt_string_json circuit.compact_name);
       ("returnType", opt_string_json circuit.return_type);
-      ("officialScope", `String "pure-public-circuit-v1");
+      ("officialScope", `String "deterministic-boundary-circuit-v1");
       ("typedModelReady", `Bool true);
       ("readyForRawEncoder", `Bool circuit.ready_for_raw_encoder);
-      ("purePublicCandidate", `Bool pure_public_candidate);
+      ( "deterministicBoundaryCandidate",
+        `Bool deterministic_boundary_candidate );
+      ("purePublicCandidate", `Bool deterministic_boundary_candidate);
       ("officialEmissionReady", `Bool false);
       ("officialEmitterValidation", circuit_validation_json circuit);
       ( "structuralBlockers",
@@ -1090,7 +1086,7 @@ let model_validation_json model =
       ("format", `String "cabol-official-direct-emitter-validation");
       ("version", `Int 1);
       ("phase", `String "official-emitter-validation");
-      ("scope", `String "pure-public-circuit-v1");
+      ("scope", `String "deterministic-boundary-circuit-v1");
       ("status", `String (model_validation_status model));
       ("typedModelValid", `Bool (issues = []));
       ("officialScopeReady", `Bool (scope_blockers = []));
@@ -1141,7 +1137,7 @@ let to_yojson_from_encoder_input
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("status", `String (model_status model));
       ("artifactKind", `String "cabol-official-direct-emitter-model");
-      ("officialScope", `String "pure-public-circuit-v1");
+      ("officialScope", `String "deterministic-boundary-circuit-v1");
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("officialEmitterAvailable", `Bool false);
@@ -1154,6 +1150,10 @@ let to_yojson_from_encoder_input
       ("sourceEncoderInput", `String model.source_encoder_input);
       ("contract", opt_string_json model.contract);
       ("typedCircuitCount", `Int (List.length model.circuits));
+      ( "deterministicBoundaryCandidateCircuitCount",
+        `Int (List.length candidates) );
+      ( "deterministicBoundaryCandidateCircuits",
+        string_list_json (List.map circuit_name candidates) );
       ("phaseScopeCandidateCircuitCount", `Int (List.length candidates));
       ( "phaseScopeCandidateCircuits",
         string_list_json (List.map circuit_name candidates) );
@@ -1190,6 +1190,10 @@ let summary_json ?(artifact = "contract.direct-zkir-official-emitter.json")
       ( "officialEmitterValidation",
         field_or_null "officialEmitterValidation" emitter );
       ("typedCircuitCount", field_or_null "typedCircuitCount" emitter);
+      ( "deterministicBoundaryCandidateCircuitCount",
+        field_or_null "deterministicBoundaryCandidateCircuitCount" emitter );
+      ( "deterministicBoundaryCandidateCircuits",
+        field_or_null "deterministicBoundaryCandidateCircuits" emitter );
       ( "phaseScopeCandidateCircuitCount",
         field_or_null "phaseScopeCandidateCircuitCount" emitter );
       ( "phaseScopeCandidateCircuits",
@@ -1253,6 +1257,8 @@ let circuit_map_rows row_start (circuit : circuit) =
         ("sourceName", opt_string_json circuit.source_name);
         ("compactName", opt_string_json circuit.compact_name);
         ("returnType", opt_string_json circuit.return_type);
+        ( "deterministicBoundaryCandidate",
+          `Bool (circuit.structural_blockers = []) );
         ("purePublicCandidate", `Bool (circuit.structural_blockers = []));
         ("structuralBlockers", string_list_json circuit.structural_blockers);
         ( "officialEmissionBlockers",

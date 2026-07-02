@@ -1124,6 +1124,78 @@ ledger, witness, proof, or key conventions.
 The checklist is ordered. Later phases may be prototyped early, but a
 phase should not be called done until its exit criteria are met.
 
+### Current Critical Path TODO (2026-07-02)
+
+This is the short execution order for the remaining work. The detailed
+phase sections below define the full deliverables and exit criteria.
+
+1. Keep the current baseline green after every slice:
+   `dune exec test/test_midnight.exe`, `dune build @all`, LSP compile
+   helper tests, and `git diff --check`.
+2. Finish the ABI contract before enabling official direct success:
+   document the machine ABI v1 rows for public inputs, ledger snapshots,
+   ledger writes, witness callbacks, returns, and rejection points; add
+   golden fixtures and negative adapter fixtures for each boundary.
+3. Keep backend mode semantics explicit:
+   `compact-managed-zkir` remains the default, `experimental-direct-handoff`
+   remains non-official, and `official-direct-zkir` remains fail-closed
+   until real official artifacts can be emitted.
+4. Complete the official direct emitter:
+   the typed model and AST-backed official-text candidate exist, but the
+   current renderer is still a staging candidate. Replace it with a real
+   official `.zkir` serializer and source map only after the grammar is
+   pinned.
+5. Ship the first official direct milestone for pure public circuits:
+   no ledger, witness, or disclosure; deterministic public inputs and
+   public returns only; manifests may claim `officialZkir: true` and
+   `rawZkirEmitted: true` only for this closed subset.
+6. Define `.bzkir` and key lifecycle:
+   decide direct writer versus official tool delegation, record tool
+   versions and digests, and fail official builds on missing, empty, or
+   stale binary/key artifacts.
+7. Promote ledger boundaries from candidate text to official proof
+   semantics:
+   read-only ledger inputs, disclosed scalar/byte writes, group
+   disclosure expansion, map inserts, and read-modify-write map updates
+   need ABI validation, proof-output metadata, source maps, and Compact
+   comparison fixtures.
+8. Add witness/private input circuits:
+   proof-setup validation, witness wire emission, privacy-preserving
+   diagnostics/replay, and bulletin-board `post_message` / `clear_message`
+   comparisons.
+9. Finish failure semantics:
+   `input-adapter`, `proof-setup`, `contract-reject`,
+   `verifier-reject`, emitter-unsupported, and external-tool failures
+   must be machine-classified without relying on human message strings.
+10. Close remaining Midnight lowerer gaps or give them stable diagnostics:
+    maps, bounded dynamic loops, dynamic string/table/search shapes, and
+    branch/state merge semantics must either work in the supported
+    official subset or fail before emission with named codes.
+11. Build the property framework in the order defined by
+    `PROPERTY_TESTING_DESIGN.md`: typed model, renderer roundtrip,
+    scenarios, shrink/replay, pure oracle, Cardano execution, Midnight
+    artifact/privacy properties, then source-level property declarations.
+12. Finish CLI/LSP workflow:
+    artifact summaries, stale-artifact detection, official proof file
+    discovery from manifests, stable LSP preview fields, and strict
+    target/backend gating.
+
+Current implementation status against that path:
+
+- Done enough to rely on: required target names, strict v1 Midnight
+  syntax policy, Compact-managed backend, explicit backend mode enum/CLI,
+  experimental direct handoff artifacts, ABI identity fields in
+  manifests, typed official-emitter model, AST-backed official-text
+  candidate sidecars, and fail-closed `official-direct-zkir` readiness.
+- In progress: official-text candidate coverage. The scope is now
+  `deterministic-boundary-circuit-v1`, not the older pure-public-only
+  scope. Read-only ledger refs and disclosed ledger writes can pass the
+  candidate gate when their typed rows and payloads validate.
+- Still not done: official `.zkir` serialization, binary `.bzkir`,
+  prover/verifier keys, proof runner integration, official success
+  manifests, witness/private input promotion, full ABI input adapters,
+  Compact/direct semantic comparison, and generated property replay.
+
 ### Phase 0: Preserve the Current Baseline
 
 Goal: keep the existing Cardano backend, Compact-managed Midnight path,
@@ -1588,18 +1660,17 @@ Eighth implementation slice (2026-07-02):
 Ninth implementation slice (2026-07-02):
 
 - `wire.expr.map-lookup` now passes the official-text AST candidate gate
-  when the map itself is a public/linkage input and the circuit has no
-  ledger-read or ledger-write boundary blockers. This promotes the
-  existing pure linkage-map direct handoff without claiming ledger-state
-  map support.
+  when the map itself is a public/linkage input. This promotes the
+  existing linkage-map direct handoff while keeping ledger-state map
+  support tied to the explicit ledger-boundary rows promoted below.
 - The official-emitter payload validator now uses the encoder-input map
   lookup field names: `mapExpressionId`, `mapType`, `mapInputWireId`,
   `keyExpressionId`, `keyType`, and `keyInputWireId`, plus the ordinary
   expression type/dependency/output fields.
-- Ledger map lookups still remain outside the official-text candidate
-  subset through the existing ledger boundary blockers. Map-write
-  semantics therefore stay explicit public proof-boundary work rather
-  than being hidden behind the pure map-lookup opcode.
+- Ledger map lookups are not treated as pure expressions. They are
+  eligible only when represented by the deterministic ledger-read
+  boundary metadata and still remain staging candidate text until the
+  official serializer/proof ABI exists.
 - The linkage-map lookup official-text sidecar remains a staging
   artifact. It carries the `wire.expr.map-lookup` AST-backed candidate
   row and source-reference map, but still keeps `officialZkir: false`,
@@ -1608,22 +1679,49 @@ Ninth implementation slice (2026-07-02):
 Tenth implementation slice (2026-07-02):
 
 - `wire.map-insert` now passes the official-text AST candidate gate for
-  non-disclosed map inserts whose map is local to the circuit and whose
-  enclosing circuit has no ledger-read or ledger-write boundary blockers.
-  This promotes the existing working-map direct handoff without claiming
-  ledger-state map write support.
+  non-disclosed map inserts whose map is local to the circuit. This
+  promotes the existing working-map direct handoff without itself
+  claiming official ledger-state write support.
 - The official-emitter payload validator now uses the encoder-input map
   insert field names: `mapName`, `mapValueType`, `keyExpressionId`,
   `keyExpressionInputWireId`, `valueExpressionId`,
   `valueExpressionInputWireId`, and `disclosure`.
 - Disclosed ledger map inserts no longer block because of the
-  `wire.map-insert` opcode itself, but they still remain outside the
-  official-text candidate subset through `official-ledger-write-deferred`
-  until ledger-write boundary semantics are promoted.
+  `wire.map-insert` opcode itself. They still require ledger-write
+  boundary metadata and remain staging candidate text rather than
+  official ZKIR.
 - The non-disclosure map-insert official-text sidecar remains a staging
   artifact. It carries the `wire.map-insert` AST-backed candidate row and
   source-reference map, but still keeps `officialZkir: false`,
   `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+
+Eleventh implementation slice (2026-07-02):
+
+- The official-text candidate scope is widened from
+  `pure-public-circuit-v1` to `deterministic-boundary-circuit-v1`.
+  The older JSON fields `purePublicCandidate` and
+  `phaseScopeCandidateCircuits` remain as compatibility aliases, while
+  new `deterministicBoundaryCandidate` and
+  `deterministicBoundaryCandidateCircuits` fields expose the current
+  meaning.
+- `official-ledger-read-deferred` and
+  `official-ledger-write-deferred` are no longer structural blockers for
+  AST-backed official-text candidate construction. Read-only ledger refs
+  and disclosed ledger writes can pass the candidate gate when the
+  underlying wires, opcodes, payloads, and boundary metadata validate.
+- Read-only ledger fixtures now reach `official-text-candidate-ready`
+  with ledger-read wires and `wire.return` rows preserved in the AST and
+  candidate sidecar. Simple disclosed ledger writes reach the same gate
+  with ledger-write wires and `wire.assign` rows. Disclosed map inserts
+  reach the gate through a ledger map wire plus a `wire.map-insert`
+  instruction whose payload records `disclosure: true`.
+- This is not official ZKIR. The candidate JSON, text sidecars, source
+  maps, manifests, and proof index still keep `officialZkir: false`,
+  `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+- Witness callbacks, witness callback argument wires, unsupported
+  opcodes, unresolved wires, malformed rows, missing payload fields, and
+  invalid privacy flows still fail before candidate text can be treated
+  as ready.
 
 Still open in this phase:
 
@@ -1633,7 +1731,7 @@ Still open in this phase:
   sidecar with a real official `.zkir` serializer/source map once the
   official grammar is locked;
 - replace the hard fail-closed `official-direct-zkir` backend with a
-  validator-gated path for the first pure public scope;
+  validator-gated path for the first official scope;
 - broaden direct malformed-row and AST-node tests as new official
   emitter nodes are introduced;
 - define full SSA/merge semantics before accepting multiple sequential

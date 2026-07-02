@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-07-01
+> Last updated: 2026-07-02
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -320,6 +320,89 @@ oracles or backend artifacts where available.
 
 The checklist is ordered. Work may be prototyped out of order, but a
 phase should not be marked done until its exit criteria are met.
+
+### Current Critical Path TODO (2026-07-02)
+
+This is the concrete implementation order for the remaining property
+framework work. The phase sections below remain the full specification.
+
+1. Preserve the existing corpus properties:
+   keep `test/property/test_compiler_properties.ml` green and keep it
+   separate from generated-source failures. This is the always-on smoke
+   layer, not the new generator.
+2. Add a typed generator model:
+   create model types for target, backend mode, divisions, declarations,
+   storage section, statements, expressions, entry points, scenarios,
+   and expected outcomes. The model must store both source spelling and
+   canonical compiler intent: `PIC`, `USAGE`, semantic domain, privacy
+   role, boundary phase, and expected diagnostic.
+3. Build positive renderers:
+   emit real CABOL for `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`.
+   Render Midnight v1 forms only: `FUNCTION PERSISTENT-HASH(...)`,
+   `CALL "GET-LOCAL-WITNESS" RETURNING target`,
+   `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR`,
+   scalar-field declarations only for scalar-field values, and
+   source-to-target disclosure.
+4. Build invalid-profile renderers:
+   generate missing/unknown target names, rejected `PLUTUS-UPLC-V3`,
+   old hash `CALL`, implicit-output witness `USING`, reversed
+   disclosure, byte/scalar mixed declarations, malformed direct-emitter
+   rows, and overwide boundary scenarios only when the expected outcome
+   is the matching diagnostic.
+5. Add parser/intent roundtrip checks:
+   every rendered positive source must parse through the real parser and
+   compare back to the model. Every invalid-profile source must fail at
+   the expected parser, target, type, privacy, adapter, proof-setup, or
+   emitter phase.
+6. Add scenario and ABI generators:
+   generate entry arguments, ledger snapshots, maps, witness returns,
+   expected ledger outputs, expected returns, and expected local failure
+   phases. Public entry and ledger width errors are `input-adapter`;
+   witness width errors are `proof-setup`.
+7. Implement shrinkers over the typed model:
+   shrink source shape, declarations, statements, expressions, scenario
+   values, and expected outcomes without changing target, spelling
+   class, type/domain intent, disclosure direction, privacy role, or
+   failure phase. A shrink that repairs an invalid-profile case is a
+   property-framework bug.
+8. Persist replay artifacts before adding expensive execution:
+   write a versioned replay file containing source, model IDs, seed,
+   shrink path, target, backend mode, scenario data, expected result,
+   normalized type/domain metadata, diagnostic phase/code, source spans,
+   and relevant artifact digests. Private witness values must be
+   redacted or digested.
+9. Add pure semantic oracles:
+   model the deterministic subset independently of the compiler,
+   including integer/boolean/byte expressions, field values, vectors,
+   simple maps, conditionals, bounded loops, deterministic intrinsics,
+   rejection codes, and boundary width checks.
+10. Add backend layers in increasing dependency order:
+    first parser/validation/lowering properties, then Cardano `pluc`
+    execution where available, then Midnight privacy/artifact
+    determinism, then Compact-managed comparisons, then official-direct
+    comparisons only after the ZKIR target phases produce real official
+    artifacts.
+11. Wire commands and CI:
+    add `make test-property` for fast deterministic runs,
+    `make test-property-pluc` for tool-required Cardano execution,
+    `make test-property-midnight` for Midnight artifact/privacy checks,
+    and `make test-property-long` for high-count or nightly runs. Every
+    generated failure should print property name, seed, source span,
+    target, backend mode, phase, diagnostic code, and replay path.
+12. Add source-level property declarations last:
+    parse and typecheck `VERIFICATION DIVISION` /
+    `PROPERTY-TESTING SECTION` only after replay and command surfaces
+    are stable. Normal `cabol compile` must ignore these declarations
+    for production artifacts.
+
+Current status:
+
+- Implemented: corpus-level QCheck properties for determinism, O1/O2/O3
+  optimizer idempotence, and corpus totality.
+- Not implemented yet: generated typed models, source renderers,
+  invalid-profile generators, scenario/ABI generators, shrinkers,
+  replay files, pure oracles, backend property commands, and
+  source-level property declarations.
 
 ### Phase 0: Preserve Existing Corpus Properties
 
