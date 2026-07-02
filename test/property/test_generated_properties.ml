@@ -334,6 +334,17 @@ let json_bool_path json path =
 let json_int_path json path =
   match json_path json path with Some (`Int value) -> Some value | _ -> None
 
+let json_string_list_path json path =
+  match json_path json path with
+  | Some (`List values) ->
+      let rec loop acc = function
+        | [] -> Some (List.rev acc)
+        | `String value :: rest -> loop (value :: acc) rest
+        | _ -> None
+      in
+      loop [] values
+  | _ -> None
+
 let json_is_non_null_path json path =
   match json_path json path with Some `Null | None -> false | Some _ -> true
 
@@ -367,6 +378,21 @@ let assert_int path expected json =
   | None ->
       failwith (Printf.sprintf "%s expected int %d" (String.concat "." path) expected)
 
+let assert_string_list path expected json =
+  match json_string_list_path json path with
+  | Some actual when actual = expected -> ()
+  | Some actual ->
+      failwith
+        (Printf.sprintf "%s expected [%s], got [%s]"
+           (String.concat "." path)
+           (String.concat ", " expected)
+           (String.concat ", " actual))
+  | None ->
+      failwith
+        (Printf.sprintf "%s expected string list [%s]"
+           (String.concat "." path)
+           (String.concat ", " expected))
+
 let assert_non_null path json =
   if not (json_is_non_null_path json path) then
     failwith (Printf.sprintf "%s expected non-null" (String.concat "." path))
@@ -390,6 +416,10 @@ let assert_program_valid label program =
 
 let assert_scenario_valid label scenario =
   assert_no_model_violations label (Model.validate_scenario scenario)
+
+let assert_malformed_direct_emitter_fixture_valid label fixture =
+  assert_no_model_violations label
+    (Model.validate_malformed_direct_emitter_fixture fixture)
 
 let assert_program_violation label expected_code program =
   let violations = Model.validate_program program in
@@ -638,7 +668,15 @@ let assert_generated_model_skeleton () =
             failwith "overwide public input must not be private payload"
       | Model.Scenario_integer _ ->
           failwith "overwide scenario must preserve byte payload")
-  | _ -> failwith "overwide scenario must contain one input")
+  | _ -> failwith "overwide scenario must contain one input");
+  let malformed = Model.malformed_direct_emitter_fixtures () in
+  if List.length malformed <> 20 then
+    failwith "malformed direct-emitter fixture family must contain 20 cases";
+  malformed
+  |> List.iter (fun fixture ->
+         assert_malformed_direct_emitter_fixture_valid
+           ("malformed direct-emitter fixture " ^ fixture.Model.case_name)
+           fixture)
 
 let assert_generated_model_invariants () =
   assert_program_valid "cardano scalar model" (Model.cardano_scalar_program ());
@@ -664,6 +702,11 @@ let assert_generated_model_invariants () =
     (Model.overwide_ledger_snapshot_scenario ());
   assert_scenario_valid "overwide witness return fixture"
     (Model.overwide_witness_return_scenario ());
+  Model.malformed_direct_emitter_fixtures ()
+  |> List.iter (fun fixture ->
+         assert_malformed_direct_emitter_fixture_valid
+           ("malformed direct-emitter fixture " ^ fixture.Model.case_name)
+           fixture);
   assert_program_violation "octet-vector-as-field model"
     "CABOL-MODEL-SUGAR-CANONICALIZATION"
     (Model.invalid_octet_vector_reinterpreted_as_field_program ());
@@ -817,6 +860,306 @@ let assert_generated_invalid_boundary_scenarios () =
     Cabol_midnight.Input_adapter.Proof_setup "MIDNIGHT-SIZE-001"
     witness_diagnostics
 
+let string_list values = `List (List.map (fun value -> `String value) values)
+
+let replace_json_field name value = function
+  | `Assoc fields -> `Assoc ((name, value) :: List.remove_assoc name fields)
+  | _ -> failwith ("cannot replace JSON field " ^ name ^ " on non-object")
+
+let direct_emitter_source_ref fixture instruction_id =
+  `Assoc
+    [
+      ("sourceArtifact", `String fixture.Model.source_encoder_input);
+      ("circuit", `String fixture.circuit_name);
+      ("instructionId", `String instruction_id);
+      ("sourceFingerprint", `String fixture.malformed_fixture_id);
+    ]
+
+let direct_emitter_wire ?(source_kind = "value") ?(role = "working")
+    ?(typ = "Bytes<32>") ?expression_id wire_id =
+  let optional field = function
+    | None -> []
+    | Some value -> [ (field, `String value) ]
+  in
+  `Assoc
+    ([
+       ("wireId", `String wire_id);
+       ("sourceKind", `String source_kind);
+       ("role", `String role);
+       ("type", `String typ);
+     ]
+    @ optional "expressionId" expression_id)
+
+let direct_emitter_return_payload input_wire =
+  `Assoc
+    [
+      ("returnExpressionInputWireId", `String input_wire);
+      ("returnType", `String "Bytes<32>");
+    ]
+
+let direct_emitter_bytes_literal_payload output_wire =
+  `Assoc
+    [
+      ("literalValue", `String "00000000000000000000000000000000");
+      ("expressionType", `String "Bytes<32>");
+      ("outputExpressionWireId", `String output_wire);
+    ]
+
+let direct_emitter_instruction ?(phase = "operation")
+    ?(wire_opcode = "wire.return") ?(input_wire_ids = [ "wire-ret" ])
+    ?(output_wire_ids = []) ?expression_id ?encoder_payload
+    ?source_instruction_ref instruction_id =
+  let optional field = function
+    | None -> []
+    | Some value -> [ (field, value) ]
+  in
+  let optional_string field = function
+    | None -> []
+    | Some value -> [ (field, `String value) ]
+  in
+  `Assoc
+    ([
+       ("instructionId", `String instruction_id);
+       ("phase", `String phase);
+       ("wireOpcode", `String wire_opcode);
+       ("inputWireIds", string_list input_wire_ids);
+       ("outputWireIds", string_list output_wire_ids);
+     ]
+    @ optional_string "expressionId" expression_id
+    @ optional "encoderPayload" encoder_payload
+    @ optional "sourceInstructionRef" source_instruction_ref)
+
+let direct_emitter_return_instruction ?input_wire ?encoder_payload
+    ?source_instruction_ref fixture =
+  let input_wire = Option.value input_wire ~default:"wire-ret" in
+  let encoder_payload =
+    match encoder_payload with
+    | Some payload -> Some payload
+    | None -> Some (direct_emitter_return_payload input_wire)
+  in
+  let source_instruction_ref =
+    match source_instruction_ref with
+    | Some value -> Some value
+    | None -> Some (direct_emitter_source_ref fixture "instr-return")
+  in
+  direct_emitter_instruction "instr-return" ~input_wire_ids:[ input_wire ]
+    ?encoder_payload ?source_instruction_ref
+
+let direct_emitter_bytes_literal_instruction fixture instruction_id output_wire =
+  direct_emitter_instruction instruction_id ~phase:"expression"
+    ~wire_opcode:"wire.expr.bytes-literal" ~input_wire_ids:[]
+    ~output_wire_ids:[ output_wire ] ~expression_id:("expr-" ^ instruction_id)
+    ~encoder_payload:(direct_emitter_bytes_literal_payload output_wire)
+    ~source_instruction_ref:(direct_emitter_source_ref fixture instruction_id)
+
+let direct_emitter_base_wires =
+  [
+    direct_emitter_wire "wire-arg" ~role:"public-input";
+    direct_emitter_wire "wire-ret" ~role:"working";
+  ]
+
+let direct_emitter_base_circuit fixture =
+  `Assoc
+    [
+      ("sourceName", `String "GENERATED-BAD");
+      ("compactName", `String fixture.Model.circuit_name);
+      ("returnType", `String "Bytes<32>");
+      ( "encoderInputValidation",
+        `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+      ("publicInputWireIds", string_list [ "wire-arg" ]);
+      ("ledgerReadWireIds", string_list []);
+      ("ledgerWriteWireIds", string_list []);
+      ("witnessCallbackArgumentWireIds", string_list []);
+      ("witnessCallbackReturnWireIds", string_list []);
+      ("witnessStorageWires", `List []);
+      ("returnWireIds", string_list [ "wire-ret" ]);
+      ("wires", `List direct_emitter_base_wires);
+      ("instructions", `List [ direct_emitter_return_instruction fixture ]);
+    ]
+
+let direct_emitter_encoder_input fixture =
+  let with_circuit field value =
+    direct_emitter_base_circuit fixture |> replace_json_field field value
+  in
+  let circuit =
+    match fixture.Model.malformed_case with
+    | Model.Malformed_duplicate_wire_id ->
+        with_circuit "wires"
+          (`List
+            (direct_emitter_base_wires
+            @ [ direct_emitter_wire "wire-arg" ~role:"working" ]))
+    | Model.Malformed_duplicate_instruction_id ->
+        with_circuit "instructions"
+          (`List
+            [
+              direct_emitter_return_instruction fixture;
+              direct_emitter_return_instruction fixture;
+            ])
+    | Model.Malformed_duplicate_output_wire ->
+        with_circuit "instructions"
+          (`List
+            [
+              direct_emitter_bytes_literal_instruction fixture "instr-a"
+                "wire-ret";
+              direct_emitter_bytes_literal_instruction fixture "instr-b"
+                "wire-ret";
+              direct_emitter_return_instruction fixture;
+            ])
+    | Model.Malformed_unresolved_instruction_wire ->
+        with_circuit "instructions"
+          (`List
+            [
+              direct_emitter_return_instruction fixture
+                ~input_wire:"wire-missing";
+            ])
+    | Model.Malformed_unbound_input_wire ->
+        let wires =
+          direct_emitter_base_wires
+          @ [
+              direct_emitter_wire "wire-late" ~source_kind:"expression"
+                ~role:"ledger-write";
+            ]
+        in
+        with_circuit "wires" (`List wires)
+        |> replace_json_field "instructions"
+             (`List
+               [
+                 direct_emitter_return_instruction fixture
+                   ~input_wire:"wire-late";
+               ])
+    | Model.Malformed_public_input_wire_unresolved ->
+        with_circuit "publicInputWireIds"
+          (string_list [ "wire-public-missing" ])
+    | Model.Malformed_public_input_role_mismatch ->
+        with_circuit "publicInputWireIds" (string_list [ "wire-ret" ])
+    | Model.Malformed_ledger_read_wire_unresolved ->
+        with_circuit "ledgerReadWireIds"
+          (string_list [ "wire-ledger-read-missing" ])
+    | Model.Malformed_ledger_write_wire_unresolved ->
+        with_circuit "ledgerWriteWireIds"
+          (string_list [ "wire-ledger-write-missing" ])
+    | Model.Malformed_witness_callback_argument_wire_unresolved ->
+        with_circuit "witnessCallbackArgumentWireIds"
+          (string_list [ "wire-witness-arg-missing" ])
+    | Model.Malformed_witness_callback_return_wire_unresolved ->
+        with_circuit "witnessCallbackReturnWireIds"
+          (string_list [ "wire-witness-return-missing" ])
+    | Model.Malformed_witness_storage_wire_unresolved ->
+        with_circuit "witnessStorageWires"
+          (`List
+            [ `Assoc [ ("wireId", `String "wire-witness-storage-missing") ] ])
+    | Model.Malformed_return_wire_unresolved ->
+        with_circuit "returnWireIds" (string_list [ "wire-return-missing" ])
+    | Model.Malformed_unknown_source_kind ->
+        with_circuit "wires"
+          (`List
+            (direct_emitter_base_wires
+            @ [
+                direct_emitter_wire "wire-unknown-source"
+                  ~source_kind:"strange-source-kind" ~role:"working";
+              ]))
+    | Model.Malformed_unknown_role ->
+        with_circuit "wires"
+          (`List
+            (direct_emitter_base_wires
+            @ [
+                direct_emitter_wire "wire-unknown-role" ~source_kind:"value"
+                  ~role:"not-a-wire-role";
+              ]))
+    | Model.Malformed_unknown_opcode ->
+        with_circuit "instructions"
+          (`List
+            [
+              direct_emitter_instruction "instr-unknown"
+                ~wire_opcode:"wire.expr.future-unknown" ~input_wire_ids:[]
+                ~output_wire_ids:[] ~encoder_payload:(`Assoc [])
+                ~source_instruction_ref:
+                  (direct_emitter_source_ref fixture "instr-unknown");
+              direct_emitter_return_instruction fixture;
+            ])
+    | Model.Malformed_encoder_payload_missing ->
+        with_circuit "instructions"
+          (`List
+            [
+              direct_emitter_instruction "instr-return"
+                ~input_wire_ids:[ "wire-ret" ]
+                ~source_instruction_ref:
+                  (direct_emitter_source_ref fixture "instr-return");
+            ])
+    | Model.Malformed_payload_field_missing ->
+        with_circuit "instructions"
+          (`List
+            [
+              direct_emitter_return_instruction fixture
+                ~encoder_payload:
+                  (`Assoc [ ("returnExpressionInputWireId", `String "wire-ret") ]);
+            ])
+    | Model.Malformed_source_instruction_ref_missing ->
+        with_circuit "instructions"
+          (`List
+            [
+              direct_emitter_instruction "instr-return"
+                ~input_wire_ids:[ "wire-ret" ]
+                ~encoder_payload:(direct_emitter_return_payload "wire-ret");
+            ])
+    | Model.Malformed_private_return_wire ->
+        let wires =
+          direct_emitter_base_wires
+          @ [ direct_emitter_wire "wire-secret" ~role:"witness" ]
+        in
+        with_circuit "wires" (`List wires)
+        |> replace_json_field "returnWireIds" (string_list [ "wire-secret" ])
+  in
+  `Assoc
+    [
+      ("contract", `String fixture.Model.contract_name);
+      ("circuits", `List [ circuit ]);
+    ]
+
+let assert_generated_malformed_direct_emitter_fixture fixture =
+  let label = "malformed direct-emitter fixture " ^ fixture.Model.case_name in
+  assert_malformed_direct_emitter_fixture_valid label fixture;
+  let failure = fixture.Model.expected_failure in
+  assert_expected_failure label "artifact-lifecycle" failure.diagnostic_code
+    (Model.Expect_failure failure);
+  if failure.private_data_must_be_redacted then
+    failwith (label ^ " should not require private payload disclosure");
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+      ~source_encoder_input:fixture.source_encoder_input
+      (direct_emitter_encoder_input fixture)
+  in
+  assert_string [ "format" ] "cabol-direct-zkir-official-emitter" emitter;
+  assert_string [ "target" ] target_name emitter;
+  assert_string [ "status" ] fixture.expected_status emitter;
+  assert_string [ "artifactKind" ] "cabol-official-direct-emitter-model"
+    emitter;
+  assert_string [ "sourceEncoderInput" ] fixture.source_encoder_input emitter;
+  assert_string [ "contract" ] fixture.contract_name emitter;
+  assert_bool [ "officialZkir" ] fixture.expected_official_zkir emitter;
+  assert_bool [ "rawZkirEmitted" ] fixture.expected_raw_zkir_emitted emitter;
+  assert_bool [ "typedModelBuilt" ] true emitter;
+  assert_int [ "typedCircuitCount" ] 1 emitter;
+  assert_int [ "phaseScopeCandidateCircuitCount" ]
+    fixture.expected_phase_scope_candidate_count emitter;
+  assert_string_list [ "scopeBlockedCircuits" ]
+    fixture.expected_scope_blocked_circuits emitter;
+  assert_string [ "officialEmitterValidationStatus" ]
+    fixture.expected_validation_status emitter;
+  assert_string [ "officialEmitterValidation"; "format" ]
+    "cabol-official-direct-emitter-validation" emitter;
+  assert_string [ "officialEmitterValidation"; "status" ]
+    fixture.expected_validation_status emitter;
+  assert_bool [ "officialEmitterValidation"; "typedModelValid" ] false emitter;
+  assert_bool [ "officialEmitterValidation"; "readyForOfficialTextEmission" ]
+    false emitter;
+  assert_string_list [ "officialEmitterValidation"; "issueReasons" ]
+    fixture.expected_issue_reasons emitter
+
+let assert_generated_malformed_direct_emitter_fixtures () =
+  Model.malformed_direct_emitter_fixtures ()
+  |> List.iter assert_generated_malformed_direct_emitter_fixture
+
 let assert_generated_model_invalid_renderers () =
   [
     ("missing target fixture", Model.invalid_missing_target_program ());
@@ -830,7 +1173,8 @@ let assert_generated_model_invalid_renderers () =
   ]
   |> List.iter (fun (label, program) ->
          assert_invalid_rendered_source label program);
-  assert_generated_invalid_boundary_scenarios ()
+  assert_generated_invalid_boundary_scenarios ();
+  assert_generated_malformed_direct_emitter_fixtures ()
 
 let compile_midnight_replay_scenario scenario iteration =
   let dir =

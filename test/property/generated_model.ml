@@ -187,6 +187,47 @@ type scenario = {
   expected_outcome : expected_outcome;
 }
 
+type malformed_direct_emitter_case =
+  | Malformed_duplicate_wire_id
+  | Malformed_duplicate_instruction_id
+  | Malformed_duplicate_output_wire
+  | Malformed_unresolved_instruction_wire
+  | Malformed_unbound_input_wire
+  | Malformed_public_input_wire_unresolved
+  | Malformed_public_input_role_mismatch
+  | Malformed_ledger_read_wire_unresolved
+  | Malformed_ledger_write_wire_unresolved
+  | Malformed_witness_callback_argument_wire_unresolved
+  | Malformed_witness_callback_return_wire_unresolved
+  | Malformed_witness_storage_wire_unresolved
+  | Malformed_return_wire_unresolved
+  | Malformed_unknown_source_kind
+  | Malformed_unknown_role
+  | Malformed_unknown_opcode
+  | Malformed_encoder_payload_missing
+  | Malformed_payload_field_missing
+  | Malformed_source_instruction_ref_missing
+  | Malformed_private_return_wire
+
+type malformed_direct_emitter_fixture = {
+  malformed_fixture_id : model_id;
+  case_name : string;
+  contract_name : string;
+  circuit_name : string;
+  target : compiler_target;
+  backend_mode : backend_mode;
+  source_encoder_input : string;
+  malformed_case : malformed_direct_emitter_case;
+  expected_status : string;
+  expected_validation_status : string;
+  expected_issue_reasons : string list;
+  expected_scope_blocked_circuits : string list;
+  expected_phase_scope_candidate_count : int;
+  expected_official_zkir : bool;
+  expected_raw_zkir_emitted : bool;
+  expected_failure : expected_failure;
+}
+
 type program = {
   program_id : model_id;
   contract_name : string;
@@ -634,6 +675,84 @@ let validate_scenario (scenario : scenario) =
     scenario.expected_outcome has_invalid_profile
   @ validate_expected_failure_shape scenario.scenario_id scenario.expected_outcome
   @ List.concat_map (validate_scenario_input scenario) scenario.inputs
+
+let validate_malformed_direct_emitter_fixture fixture =
+  let failure = fixture.expected_failure in
+  let target =
+    if fixture.target = Midnight_zkir_v1 then []
+    else
+      [
+        violation ~owner:fixture.malformed_fixture_id
+          ~code:"CABOL-MODEL-ARTIFACT-TARGET"
+          ~message:
+            "malformed direct-emitter fixtures must target MIDNIGHT-ZKIR-V1";
+      ]
+  in
+  let backend =
+    if fixture.backend_mode = Official_direct_zkir then []
+    else
+      [
+        violation ~owner:fixture.malformed_fixture_id
+          ~code:"CABOL-MODEL-ARTIFACT-BACKEND"
+          ~message:
+            "malformed direct-emitter fixtures must use official-direct-zkir";
+      ]
+  in
+  let phase =
+    if failure.phase = Phase_artifact_lifecycle then []
+    else
+      [
+        violation ~owner:fixture.malformed_fixture_id
+          ~code:"CABOL-MODEL-ARTIFACT-PHASE"
+          ~message:
+            "malformed direct-emitter rows are artifact-shape failures";
+      ]
+  in
+  let status =
+    if
+      String.equal fixture.expected_status "blocked-by-malformed-typed-model"
+      && String.equal fixture.expected_validation_status
+           "blocked-by-malformed-typed-model"
+    then []
+    else
+      [
+        violation ~owner:fixture.malformed_fixture_id
+          ~code:"CABOL-MODEL-ARTIFACT-STATUS"
+          ~message:
+            "malformed direct-emitter fixtures must fail closed before emission";
+      ]
+  in
+  let issue =
+    if
+      List.exists
+        (String.equal failure.diagnostic_code)
+        fixture.expected_issue_reasons
+    then []
+    else
+      [
+        violation ~owner:fixture.malformed_fixture_id
+          ~code:"CABOL-MODEL-ARTIFACT-DIAGNOSTIC"
+          ~message:
+            "expected failure diagnostic must be one of the typed-row issue \
+             reasons";
+      ]
+  in
+  let source =
+    if
+      String.trim fixture.source_encoder_input <> ""
+      && String.trim fixture.contract_name <> ""
+      && String.trim fixture.circuit_name <> ""
+    then []
+    else
+      [
+        violation ~owner:fixture.malformed_fixture_id
+          ~code:"CABOL-MODEL-ARTIFACT-SOURCE"
+          ~message:
+            "malformed direct-emitter fixtures must name their source artifact, \
+             contract, and circuit";
+      ]
+  in
+  target @ backend @ phase @ status @ issue @ source
 
 let division_declarations (division : division) =
   List.concat_map
@@ -1389,6 +1508,150 @@ let invalid_mixed_zk_storage_sugar_fixture_program () =
     scenarios = [];
     expected_outcome = Expect_failure failure;
   }
+
+let malformed_direct_emitter_case_name = function
+  | Malformed_duplicate_wire_id -> "duplicate-wire-id"
+  | Malformed_duplicate_instruction_id -> "duplicate-instruction-id"
+  | Malformed_duplicate_output_wire -> "duplicate-output-wire"
+  | Malformed_unresolved_instruction_wire -> "unresolved-instruction-wire"
+  | Malformed_unbound_input_wire -> "unbound-input-wire"
+  | Malformed_public_input_wire_unresolved -> "public-input-wire-unresolved"
+  | Malformed_public_input_role_mismatch -> "public-input-role-mismatch"
+  | Malformed_ledger_read_wire_unresolved -> "ledger-read-wire-unresolved"
+  | Malformed_ledger_write_wire_unresolved -> "ledger-write-wire-unresolved"
+  | Malformed_witness_callback_argument_wire_unresolved ->
+      "witness-callback-argument-wire-unresolved"
+  | Malformed_witness_callback_return_wire_unresolved ->
+      "witness-callback-return-wire-unresolved"
+  | Malformed_witness_storage_wire_unresolved ->
+      "witness-storage-wire-unresolved"
+  | Malformed_return_wire_unresolved -> "return-wire-unresolved"
+  | Malformed_unknown_source_kind -> "unknown-source-kind"
+  | Malformed_unknown_role -> "unknown-role"
+  | Malformed_unknown_opcode -> "unknown-opcode"
+  | Malformed_encoder_payload_missing -> "encoder-payload-missing"
+  | Malformed_payload_field_missing -> "payload-field-missing"
+  | Malformed_source_instruction_ref_missing ->
+      "source-instruction-ref-missing"
+  | Malformed_private_return_wire -> "private-return-wire"
+
+let malformed_direct_emitter_reason = function
+  | Malformed_duplicate_wire_id -> "official-duplicate-wire-id"
+  | Malformed_duplicate_instruction_id ->
+      "official-duplicate-instruction-id"
+  | Malformed_duplicate_output_wire -> "official-duplicate-output-wire"
+  | Malformed_unresolved_instruction_wire ->
+      "official-wire-reference-unresolved"
+  | Malformed_unbound_input_wire -> "official-input-wire-unbound"
+  | Malformed_public_input_wire_unresolved ->
+      "official-public-input-wire-unresolved"
+  | Malformed_public_input_role_mismatch ->
+      "official-public-input-role-mismatch"
+  | Malformed_ledger_read_wire_unresolved ->
+      "official-ledger-read-wire-unresolved"
+  | Malformed_ledger_write_wire_unresolved ->
+      "official-ledger-write-wire-unresolved"
+  | Malformed_witness_callback_argument_wire_unresolved ->
+      "official-witness-callback-argument-wire-unresolved"
+  | Malformed_witness_callback_return_wire_unresolved ->
+      "official-witness-callback-return-wire-unresolved"
+  | Malformed_witness_storage_wire_unresolved ->
+      "official-witness-storage-wire-unresolved"
+  | Malformed_return_wire_unresolved -> "official-return-wire-unresolved"
+  | Malformed_unknown_source_kind -> "official-wire-source-kind-unknown"
+  | Malformed_unknown_role -> "official-wire-role-unknown"
+  | Malformed_unknown_opcode -> "official-wire-opcode-unknown"
+  | Malformed_encoder_payload_missing -> "official-encoder-payload-missing"
+  | Malformed_payload_field_missing -> "official-payload-field-missing"
+  | Malformed_source_instruction_ref_missing ->
+      "official-source-instruction-ref-missing"
+  | Malformed_private_return_wire -> "official-private-return-wire"
+
+let malformed_direct_emitter_source_construct case =
+  match case with
+  | Malformed_duplicate_wire_id -> "wires[].wireId"
+  | Malformed_duplicate_instruction_id -> "instructions[].instructionId"
+  | Malformed_duplicate_output_wire -> "instructions[].outputWireIds"
+  | Malformed_unresolved_instruction_wire ->
+      "instructions[].inputWireIds/outputWireIds"
+  | Malformed_unbound_input_wire -> "instructions[].inputWireIds"
+  | Malformed_public_input_wire_unresolved -> "publicInputWireIds"
+  | Malformed_public_input_role_mismatch -> "publicInputWireIds"
+  | Malformed_ledger_read_wire_unresolved -> "ledgerReadWireIds"
+  | Malformed_ledger_write_wire_unresolved -> "ledgerWriteWireIds"
+  | Malformed_witness_callback_argument_wire_unresolved ->
+      "witnessCallbackArgumentWireIds"
+  | Malformed_witness_callback_return_wire_unresolved ->
+      "witnessCallbackReturnWireIds"
+  | Malformed_witness_storage_wire_unresolved -> "witnessStorageWires"
+  | Malformed_return_wire_unresolved -> "returnWireIds"
+  | Malformed_unknown_source_kind -> "wires[].sourceKind"
+  | Malformed_unknown_role -> "wires[].role"
+  | Malformed_unknown_opcode -> "instructions[].wireOpcode"
+  | Malformed_encoder_payload_missing -> "instructions[].encoderPayload"
+  | Malformed_payload_field_missing -> "instructions[].encoderPayload"
+  | Malformed_source_instruction_ref_missing ->
+      "instructions[].sourceInstructionRef"
+  | Malformed_private_return_wire -> "returnWireIds"
+
+let malformed_direct_emitter_fixture case =
+  let case_name = malformed_direct_emitter_case_name case in
+  let reason = malformed_direct_emitter_reason case in
+  {
+    malformed_fixture_id =
+      "model:artifact:midnight:direct-emitter:" ^ case_name;
+    case_name;
+    contract_name = "GENERATED-MALFORMED-OFFICIAL-EMITTER-INPUT";
+    circuit_name = "generated_bad";
+    target = Midnight_zkir_v1;
+    backend_mode = Official_direct_zkir;
+    source_encoder_input =
+      "generated-property.direct-zkir-encoder-input.json";
+    malformed_case = case;
+    expected_status = "blocked-by-malformed-typed-model";
+    expected_validation_status = "blocked-by-malformed-typed-model";
+    expected_issue_reasons = [ reason ];
+    expected_scope_blocked_circuits = [ "generated_bad" ];
+    expected_phase_scope_candidate_count = 0;
+    expected_official_zkir = false;
+    expected_raw_zkir_emitted = false;
+    expected_failure =
+      {
+        failure_id =
+          "model:failure:midnight:direct-emitter:" ^ case_name;
+        phase = Phase_artifact_lifecycle;
+        diagnostic_code = reason;
+        source_construct =
+          "contract.direct-zkir-encoder-input.json:"
+          ^ malformed_direct_emitter_source_construct case;
+        private_data_must_be_redacted = false;
+      };
+  }
+
+let malformed_direct_emitter_fixtures () =
+  [
+    Malformed_duplicate_wire_id;
+    Malformed_duplicate_instruction_id;
+    Malformed_duplicate_output_wire;
+    Malformed_unresolved_instruction_wire;
+    Malformed_unbound_input_wire;
+    Malformed_public_input_wire_unresolved;
+    Malformed_public_input_role_mismatch;
+    Malformed_ledger_read_wire_unresolved;
+    Malformed_ledger_write_wire_unresolved;
+    Malformed_witness_callback_argument_wire_unresolved;
+    Malformed_witness_callback_return_wire_unresolved;
+    Malformed_witness_storage_wire_unresolved;
+    Malformed_return_wire_unresolved;
+    Malformed_unknown_source_kind;
+    Malformed_unknown_role;
+    Malformed_unknown_opcode;
+    Malformed_encoder_payload_missing;
+    Malformed_payload_field_missing;
+    Malformed_source_instruction_ref_missing;
+    Malformed_private_return_wire;
+  ]
+  |> List.map malformed_direct_emitter_fixture
 
 let invalid_octet_vector_reinterpreted_as_field_program () =
   let declaration =
