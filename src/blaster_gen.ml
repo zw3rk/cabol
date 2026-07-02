@@ -11969,11 +11969,19 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         | _ -> ""
       in
       let output_datum_split =
+        let has_datum_predicate hypothesis =
+          string_contains ~needle:"cabolOutputInlineDatumEquals"
+            hypothesis
+          || string_contains
+               ~needle:"cabolOutputInlineDatumFieldEquals"
+               hypothesis
+        in
         let has_output_datum_fact =
           List.exists
             (fun hypothesis ->
-              string_contains ~needle:"cabolOutputInlineDatumEquals"
-                hypothesis)
+              string_contains ~needle:"ctx.scriptContextTxInfo.txInfoOutputs"
+                hypothesis
+              && has_datum_predicate hypothesis)
             source_hypotheses
         in
         if not has_output_datum_fact then
@@ -11981,6 +11989,38 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         else
           Printf.sprintf
             "  all_goals\n    cases outputDatum <;>\n      try simp at %s ⊢\n"
+            (String.concat " " record_facts)
+      in
+      let input_datum_split =
+        let has_datum_predicate hypothesis =
+          string_contains ~needle:"cabolOutputInlineDatumEquals"
+            hypothesis
+          || string_contains
+               ~needle:"cabolOutputInlineDatumFieldEquals"
+               hypothesis
+        in
+        let has_input_datum_fact =
+          List.exists
+            (fun hypothesis ->
+              string_contains
+                ~needle:"ctx.scriptContextTxInfo.txInfoInputs"
+                hypothesis
+              && has_datum_predicate hypothesis)
+            source_hypotheses
+        in
+        let has_transparent_datum_guard =
+          List.exists
+            (fun guard ->
+              string_contains
+                ~needle:"inputData1.txInInfoResolved.txOutDatum"
+                guard)
+            valid_context
+        in
+        if not (has_input_datum_fact || has_transparent_datum_guard) then
+          ""
+        else
+          Printf.sprintf
+            "  all_goals\n    cases inputDatum <;>\n      try simp at %s ⊢\n"
             (String.concat " " record_facts)
       in
       let datum_split =
@@ -11997,22 +12037,6 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
         else
           Printf.sprintf
             "  all_goals\n    cases ownDatum <;>\n      try simp at %s ⊢\n"
-            (String.concat " " record_facts)
-      in
-      let input_datum_split =
-        let has_transparent_datum_guard =
-          List.exists
-            (fun guard ->
-              string_contains
-                ~needle:"inputData1.txInInfoResolved.txOutDatum"
-                guard)
-            valid_context
-        in
-        if not has_transparent_datum_guard then
-          ""
-        else
-          Printf.sprintf
-            "  all_goals\n    cases inputDatum <;>\n      try simp at %s ⊢\n"
             (String.concat " " record_facts)
       in
       Printf.sprintf

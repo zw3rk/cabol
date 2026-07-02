@@ -364,8 +364,14 @@
 > that unfold script-address helpers and split datum cases expose
 > concrete unequal bank/account script-hash equalities, but localized
 > `simp_all` hits Lean's 200k-heartbeat `whnf` limit before Blaster.
-> Keep Bank-12 as optimizer/proof-shape scale work; do not reopen it as
-> a missing ByteString open or source Blasterization issue.
+> The theorem generator now promotes datum-case splits for bounded
+> input/output hypotheses that use `cabolOutputInlineDatumEquals` or
+> `cabolOutputInlineDatumFieldEquals`; a fresh
+> `/tmp/cabol-bank12-datum-split-proof` regeneration confirms both
+> `cases outputDatum` and `cases inputDatum`, but warmed
+> `CabolBlaster.Theorems` still times out under 180s. Keep Bank-12 as
+> optimizer/proof-shape scale work; do not reopen it as a missing
+> ByteString open, missing datum split, or source Blasterization issue.
 > A later bank-13 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata while preserving the valid-cheque-id before/after witnesses.

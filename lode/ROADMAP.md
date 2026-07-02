@@ -3190,8 +3190,15 @@ dependencies.
   a localized `simp_all` probe hits Lean's 200k-heartbeat `whnf` limit
   before Blaster. Do not promote that scratch simplification alone; the
   next Bank-12 pass should target optimizer/proof-shape scale rather than
-  ByteString imports, source facts, or plain post-split `simp_all`. A later
-  bank-13 source-pruning pass removed proof-only config-reference, owner
+  ByteString imports, source facts, or plain post-split `simp_all`. A
+  later theorem-generator follow-up promotes datum-case splits for
+  bounded input/output hypotheses that use `cabolOutputInlineDatumEquals`
+  or `cabolOutputInlineDatumFieldEquals`; regenerated
+  `/tmp/cabol-bank12-datum-split-proof` theorem text confirms both
+  `cases outputDatum` and `cases inputDatum`, but warmed
+  `CabolBlaster.Theorems` still times out under 180s. Treat that split as
+  proof-shape cleanup, not Bank-12 closure. A later bank-13
+  source-pruning pass removed proof-only config-reference, owner
   mirror, and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,
   owner-hash binding, account balance transition, owner preservation,

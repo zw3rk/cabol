@@ -119,6 +119,17 @@ localized `simp_all` probe hits Lean's 200k-heartbeat `whnf` limit
 before Blaster; do not promote that scratch simplification as a
 standalone Bank-12 fix.
 
+2026-07-03 bank-12 datum-field split follow-up: the theorem generator now
+promotes datum-case splitting for bounded input/output source hypotheses
+that use `cabolOutputInlineDatumEquals` or
+`cabolOutputInlineDatumFieldEquals`, instead of only splitting whole
+output datums or spending transparent datums. A fresh
+`/tmp/cabol-bank12-datum-split-proof` dry-run regeneration confirms
+`Theorems.lean` now emits both `cases outputDatum` and `cases inputDatum`
+before the final `blaster`. Reusing the warmed Bank-12 Lake cache,
+`CabolBlaster.Theorems` still times out under a 180s cap, so this is a
+proof-shape cleanup but not Bank-12 proof closure.
+
 2026-07-02 bank-13 pruning follow-up: the almost-there cheque-id theorem
 now drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

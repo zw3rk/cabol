@@ -8113,6 +8113,50 @@ END-THEOREM.
 END CONTRACT BLASTER-BOUNDED-OUTPUTS-AT-SCRIPT-DATUM-FIELD-THEOREM-TEST.
 |}
 
+let bounded_input_output_script_datum_field_contract = {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BLASTER-BOUNDED-INPUT-OUTPUT-SCRIPT-DATUM-FIELD-THEOREM-TEST.
+SCRIPT-PURPOSE. SPENDING.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. CARDANO-UPLC-V3.
+ON-CHAIN-IO SECTION.
+REFERENCE-SCRIPT-CONTROL.
+    SELECT POOL-SCRIPT ASSIGN TO
+        SCRIPT-HASH "abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdef12".
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 POOL-DATUM.
+   05 FILLER PIC X(1).
+01 POOL-REDEEMER.
+   05 EXPECTED-OWNER USAGE DATA.
+01 POOL-CONTEXT.
+   05 SCR-INPUTS FIELD-INDEX INPUTS OCCURS 2 TIMES.
+   05 SCR-OUTPUTS FIELD-INDEX OUTPUTS OCCURS 2 TIMES.
+
+PROCEDURE DIVISION.
+MAIN.
+    ACCEPT.
+
+VERIFICATION DIVISION.
+BLASTER SECTION.
+THEOREM BOUNDED-SPEND-PRESERVES-POOL-DATUM-FIELDS.
+   FOR SPENDING.
+   ASSUME VALID LEDGER CONTEXT.
+   IF INPUTS AT SCRIPT-HASH POOL-SCRIPT
+           WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF POOL-REDEEMER
+           COUNT 1
+       AND OUTPUTS AT SCRIPT-HASH POOL-SCRIPT
+           WITH DATUM-FIELD 0 EQUAL TO EXPECTED-OWNER OF POOL-REDEEMER
+           COUNT 1
+      THEN SCRIPT ACCEPTS.
+END-THEOREM.
+
+END CONTRACT BLASTER-BOUNDED-INPUT-OUTPUT-SCRIPT-DATUM-FIELD-THEOREM-TEST.
+|}
+
 let outputs_at_script_datum_from_replacing_contract = {|
 IDENTIFICATION DIVISION.
 CONTRACT-ID. BLASTER-OUTPUTS-AT-SCRIPT-DATUM-FROM-THEOREM-TEST.
@@ -19811,6 +19855,23 @@ let test_generated_bounded_outputs_at_script_hash_datum_field _ =
   assert_not_contains spec
     "opaque cabolData_expected_owner_of_pool_redeemer"
 
+let test_generated_bounded_script_hash_datum_fields_split_datums _ =
+  let program =
+    parse bounded_input_output_script_datum_field_contract
+  in
+  let lean =
+    Cabol_blaster.Blaster_gen.lean_source
+      ~program
+      ~artifact_hex:
+        "artifacts/blaster_bounded_input_output_script_datum_field.single-cbor.hex"
+  in
+  assert_contains lean
+    "cabolHasScriptAddress cabolScriptHash_pool_script inputData2.txInInfoResolved && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) inputData2.txInInfoResolved";
+  assert_contains lean
+    "cabolHasScriptAddress cabolScriptHash_pool_script outputData2 && cabolOutputInlineDatumFieldEquals 0 (cabolData_expected_owner_of_pool_redeemer ctx) outputData2";
+  assert_contains lean "cases outputDatum <;>";
+  assert_contains lean "cases inputDatum <;>"
+
 let test_generated_outputs_at_script_hash_datum_from_replacing _ =
   let program = parse outputs_at_script_datum_from_replacing_contract in
   let rendered = Cabol_common.Ast_pp.show_contract program in
@@ -22707,6 +22768,8 @@ let suite =
       test_generated_outputs_at_script_hash_datum_field_redeemer_value;
     "generated_bounded_outputs_at_script_hash_datum_field" >::
       test_generated_bounded_outputs_at_script_hash_datum_field;
+    "generated_bounded_script_hash_datum_fields_split_datums" >::
+      test_generated_bounded_script_hash_datum_fields_split_datums;
     "generated_outputs_at_script_hash_datum_from_replacing" >::
       test_generated_outputs_at_script_hash_datum_from_replacing;
     "generated_bounded_outputs_at_script_hash_datum_from_replacing" >::
