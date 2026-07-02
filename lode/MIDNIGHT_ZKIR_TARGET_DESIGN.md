@@ -1215,11 +1215,11 @@ contract metadata is also shipped: manifests and proof indexes can now
 report unconfigured, configured-but-not-invoked, missing-tool, and
 serializer-blocked states without invoking a tool or claiming official
 artifacts. MZK-B has also gained per-entry `MAP-OF` ledger snapshot
-negative coverage, but remains open until the remaining negative fixture
-and private-diagnostic checks are complete. MZK-D is the next
-official-direct lifecycle/design decision. MZK-E and later remain
-blocked until their predecessors supply the machine contract they depend
-on.
+negative coverage and proof-setup range-value redaction for private
+witness returns, but remains open until the remaining negative fixture
+audit is complete. MZK-D is the next official-direct lifecycle/design
+decision. MZK-E and later remain blocked until their predecessors supply
+the machine contract they depend on.
 
 | Order | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -1712,6 +1712,28 @@ Sixth implementation slice (2026-07-02):
   still includes a final negative-fixture audit, private-data redaction
   checks for public diagnostics/replay artifacts, and any missing ABI
   golden rows needed by property replay.
+
+Seventh implementation slice (2026-07-02):
+
+- Proof-setup witness return validation now redacts raw range values from
+  diagnostics while preserving the public input-adapter behavior for
+  public boundary values. A bad public `Uint<N>` entry argument can still
+  report the supplied public integer; the same bad integer returned by a
+  witness callback reports that the supplied private value is outside the
+  expected range without printing the raw value.
+- The redaction applies at the input-adapter validator layer, before
+  phased diagnostics are projected to plain diagnostics or serialized for
+  replay tooling. This avoids a later JSON/string scrubber becoming the
+  only privacy boundary.
+- Focused tests cover both a private negative integer witness return and
+  an empty private field/scalar witness return. The tests assert stable
+  `MIDNIGHT-INPUT-003` diagnostics, `proof-setup` classification through
+  the witness-return path, and absence of the raw private range payload
+  in diagnostic messages.
+- This closes the known proof-setup range-value leak for MZK-B. A final
+  MZK-B closure pass must still audit all persisted replay/manifest
+  diagnostic surfaces and any remaining negative fixtures before marking
+  ABI negative fixture closure complete.
 
 Required work:
 

@@ -321,6 +321,12 @@ let assert_has_phased_diagnostic phase code diagnostics =
          diag.phase = phase && diag.diagnostic.code = code)
        diagnostics)
 
+let diagnostic_messages diagnostics =
+  diagnostics
+  |> List.map (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) ->
+         diag.message)
+  |> String.concat "\n"
+
 let missing_disclosure_source =
   {|
 IDENTIFICATION DIVISION.
@@ -12688,6 +12694,81 @@ let test_midnight_input_adapter_rejects_overwide_witness_return _ =
       (Cabol_midnight.Input_adapter.Bytes (String.make 32 's'))
   in
   assert_equal [] ok
+
+let test_midnight_input_adapter_redacts_private_witness_range_values _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WITNESS-RANGE-REDACTION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 LOCAL-SECRETS.
+   05 SECRET-AMOUNT PIC 9.
+   05 SECRET-SCALAR PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PUBLIC-AMOUNT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PUBLIC-AMOUNT.
+    CALL "GET-SECRET-AMOUNT" RETURNING SECRET-AMOUNT.
+    CALL "GET-SECRET-SCALAR" RETURNING SECRET-SCALAR.
+    EXIT-CIRCUIT.
+
+END CONTRACT WITNESS-RANGE-REDACTION.
+|}
+  in
+  let ir =
+    parse_source ~filename:"witness_range_redaction.cabol" source
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal [] ir.diagnostics;
+  let public_negative =
+    Cabol_midnight.Input_adapter.validate_entry_arguments ir ~entry_name:"RUN"
+      [ ("PUBLIC-AMOUNT", Cabol_midnight.Input_adapter.Integer (-424242)) ]
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-003" public_negative;
+  assert_contains "public range diagnostic keeps public invalid value"
+    "-424242" (diagnostic_messages public_negative);
+  let private_negative_phased =
+    Cabol_midnight.Input_adapter.validate_witness_return_with_phase ir
+      ~callback_name:"GET-SECRET-AMOUNT"
+      (Cabol_midnight.Input_adapter.Integer (-424242))
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Proof_setup
+    "MIDNIGHT-INPUT-003" private_negative_phased;
+  let private_negative =
+    Cabol_midnight.Input_adapter.diagnostics_of_phased private_negative_phased
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-003" private_negative;
+  let private_negative_messages = diagnostic_messages private_negative in
+  assert_contains "private range diagnostic explains redaction"
+    "supplied private value" private_negative_messages;
+  assert_not_contains "private range diagnostic redacts raw integer"
+    "-424242" private_negative_messages;
+  let private_empty_field_phased =
+    Cabol_midnight.Input_adapter.validate_witness_return_with_phase ir
+      ~callback_name:"GET-SECRET-SCALAR"
+      (Cabol_midnight.Input_adapter.Field " ")
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Proof_setup
+    "MIDNIGHT-INPUT-003" private_empty_field_phased;
+  let private_empty_field =
+    Cabol_midnight.Input_adapter.diagnostics_of_phased
+      private_empty_field_phased
+  in
+  assert_has_diagnostic "MIDNIGHT-INPUT-003" private_empty_field;
+  let private_field_messages = diagnostic_messages private_empty_field in
+  assert_contains "private field diagnostic explains redaction"
+    "supplied private value" private_field_messages;
+  assert_not_contains "private field diagnostic redacts actual marker"
+    "<empty>" private_field_messages
 
 let test_midnight_input_adapter_checks_integer_and_field_types _ =
   let ir =
@@ -25878,6 +25959,8 @@ let suite =
          >:: test_midnight_input_adapter_checks_vector_arguments;
          "input adapter rejects overwide witness return"
          >:: test_midnight_input_adapter_rejects_overwide_witness_return;
+         "input adapter redacts private witness range values"
+         >:: test_midnight_input_adapter_redacts_private_witness_range_values;
          "input adapter checks integer and field types"
          >:: test_midnight_input_adapter_checks_integer_and_field_types;
          "input adapter rejects duplicate entry arguments"

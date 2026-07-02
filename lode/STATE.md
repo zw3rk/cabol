@@ -1938,6 +1938,11 @@ proof tooling: entry arguments and ledger snapshots are classified as
 `input-adapter` failures, while witness callback returns are classified
 as `proof-setup` failures. Existing plain diagnostic entry points remain
 available as a projection of the same checks.
+Proof-setup range diagnostics redact the raw private witness value before
+the phased diagnostic is returned or serialized: public entry-argument
+range errors may still include the supplied public value, but witness
+return range errors report only that a supplied private value is outside
+the expected range.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:

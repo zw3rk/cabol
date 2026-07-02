@@ -115,11 +115,14 @@ let size_error loc name width actual exact =
        "%s %s, but the supplied local input has %d bytes. MIDNIGHT-ZKIR-V1 does not silently truncate or pad fixed-width values before proof construction."
        name shape actual)
 
-let range_error loc name expected actual =
+let range_error ?(redact_actual = false) loc name expected actual =
+  let actual_detail =
+    if redact_actual then "the supplied private value is outside that range"
+    else Printf.sprintf "the supplied value %s is outside that range" actual
+  in
   diagnostic loc "MIDNIGHT-INPUT-003"
-    (Printf.sprintf
-       "Local Midnight input %s expects %s, but the supplied value %s is outside that range."
-       name expected actual)
+    (Printf.sprintf "Local Midnight input %s expects %s, but %s." name
+       expected actual_detail)
 
 let vector_count_error loc name expected actual =
   diagnostic loc "MIDNIGHT-INPUT-003"
@@ -156,7 +159,8 @@ let boundary_key_fingerprint = function
   | Unit -> Some "unit"
   | MapEntries _ | Vector _ -> None
 
-let rec validate_compact_value loc name usage compact_type value =
+let rec validate_compact_value ?(redact_actual = false) loc name usage
+    compact_type value =
   match (compact_kind compact_type, value) with
   | KindBytes width, Bytes bytes ->
       validate_bytes_value loc name usage width (String.length bytes)
@@ -164,19 +168,21 @@ let rec validate_compact_value loc name usage compact_type value =
   | KindVector element_type, Vector values ->
       values
       |> List.mapi (fun index element ->
-             validate_compact_value loc
+             validate_compact_value ~redact_actual loc
                (Printf.sprintf "%s element %d" name (index + 1))
                usage element_type element)
       |> List.concat
   | KindVector _, _ -> [ type_error loc name "vector" value ]
   | KindUint, Integer n ->
-      if n < 0 then [ range_error loc name compact_type (string_of_int n) ]
+      if n < 0 then
+        [ range_error ~redact_actual loc name compact_type (string_of_int n) ]
       else []
   | KindUint, _ -> [ type_error loc name "integer" value ]
   | KindBool, Bool _ -> []
   | KindBool, _ -> [ type_error loc name "boolean" value ]
   | KindField, Field field ->
-      if String.trim field = "" then [ range_error loc name "Field" "<empty>" ]
+      if String.trim field = "" then
+        [ range_error ~redact_actual loc name "Field" "<empty>" ]
       else []
   | KindField, _ -> [ type_error loc name "field" value ]
   | KindUnknown, Unit -> [ type_error loc name compact_type value ]
@@ -198,26 +204,28 @@ let duplicate_map_key_errors loc name entries =
                  []))
   |> List.concat
 
-let validate_map_entries loc name map_decl entries =
+let validate_map_entries ?(redact_actual = false) loc name map_decl entries =
   duplicate_map_key_errors loc name entries
   @ (entries
   |> List.mapi (fun index (key, value) ->
          let key_name = Printf.sprintf "%s key %d" name (index + 1) in
          let value_name = Printf.sprintf "%s value %d" name (index + 1) in
-         validate_compact_value loc key_name
+         validate_compact_value ~redact_actual loc key_name
            (usage_of_map_type map_decl.key_type)
            (compact_type_of_map_type map_decl.key_type)
            key
-         @ validate_compact_value loc value_name
+         @ validate_compact_value ~redact_actual loc value_name
              (usage_of_map_type map_decl.value_type)
              (compact_type_of_map_type map_decl.value_type)
              value)
   |> List.concat)
 
-let validate_decl_value (decl : Midnight_ir.declaration) value =
+let validate_decl_value ?(redact_actual = false)
+    (decl : Midnight_ir.declaration) value =
   match (decl.map_of, value) with
   | Some map_decl, MapEntries entries ->
-      validate_map_entries decl.loc decl.source_name map_decl entries
+      validate_map_entries ~redact_actual decl.loc decl.source_name map_decl
+        entries
   | Some _, _ -> [ type_error decl.loc decl.source_name "map" value ]
   | None, MapEntries _ ->
       [ type_error decl.loc decl.source_name decl.value_type.compact_type value ]
@@ -230,11 +238,11 @@ let validate_decl_value (decl : Midnight_ir.declaration) value =
         | _ -> []
       in
       length_diags
-      @ validate_compact_value decl.loc decl.source_name decl.value_type.usage
-          decl.value_type.compact_type value
+      @ validate_compact_value ~redact_actual decl.loc decl.source_name
+          decl.value_type.usage decl.value_type.compact_type value
   | None, _ ->
-      validate_compact_value decl.loc decl.source_name decl.value_type.usage
-        decl.value_type.compact_type value
+      validate_compact_value ~redact_actual decl.loc decl.source_name
+        decl.value_type.usage decl.value_type.compact_type value
 
 let name_matches supplied source compact =
   let supplied = normalized_name supplied in
@@ -491,11 +499,11 @@ let missing_witness_error callback_name =
     (Printf.sprintf
        "Witness callback %s was not found in the Midnight ABI." callback_name)
 
-let validate_return_expression ir name expr value =
+let validate_return_expression ?(redact_actual = false) ir name expr value =
   match find_decl_by_compact ir.Midnight_ir.declarations expr.Midnight_ir.compact with
-  | Some decl -> validate_decl_value decl value
+  | Some decl -> validate_decl_value ~redact_actual decl value
   | None ->
-      validate_compact_value dummy_loc name None
+      validate_compact_value ~redact_actual dummy_loc name None
         (expression_type ir.declarations expr)
         value
 
@@ -514,7 +522,7 @@ let validate_witness_return_with_phase ir ~callback_name value =
                  callback_name (value_kind value));
             ])
   | Some (target, _compact_target, Some returning, _loc) ->
-      validate_return_expression ir target returning value
+      validate_return_expression ~redact_actual:true ir target returning value
       |> with_phase Proof_setup
 
 let validate_witness_return ir ~callback_name value =
