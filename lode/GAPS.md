@@ -26,6 +26,12 @@
 > A scratch generated Bank-00 theorem probe that also cleared the
 > exploit-only negative-balance datum witness before `blaster` still
 > timed out after 300s.
+> A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
+> and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
+> 159-builtin profile, but warmed `Theorems` still times out after 300s.
+> A scratch generated Bank-02 theorem probe that cleared non-runtime
+> branch/input/bank/payout facts before `blaster` also timed out after
+> 300s.
 > A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses and still times out in
 > `CabolBlaster.Theorems` after 300s, even after scratch generated-theorem

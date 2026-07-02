@@ -264,6 +264,18 @@ attacker-payment witnesses remain present. With that witness shape,
 bank-02 builds `Prepared`, `Obligations`, and `Diagnostics`;
 `CabolBlaster.Theorems` still times out.
 
+2026-07-02 bank-02 lower-bound follow-up: after the payout witness was
+relaxed to `COUNT AT LEAST 1`, a fresh `/tmp/cabol-bank02-lower-bound`
+run rebuilds `Prepared`, `Obligations`, and `Diagnostics` for a
+nonrecursive 83,895-byte / 1,030-line / 159-builtin profile. The
+generated theorem has 9 source hypotheses and 32 valid-context
+hypotheses and already performs context, input-list, and output-list
+splits before `blaster`. Warmed `CabolBlaster.Theorems` still times out
+after 300s; a scratch generated theorem probe that cleared the
+non-runtime branch/input/bank/payout facts before `blaster` also timed
+out after 300s. Keep Bank-02 classified as theorem-side
+proof-search/bridge work.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

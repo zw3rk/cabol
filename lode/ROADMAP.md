@@ -2816,7 +2816,13 @@ dependencies.
   1`) that match its runtime account-output checks. The whole-datum
   continuation, bank total, and attacker-payment witnesses remain
   present. It builds `Prepared`, `Obligations`, and `Diagnostics`, but
-  `CabolBlaster.Theorems` still times out.
+  `CabolBlaster.Theorems` still times out. After the later payout
+  lower-bound pass, `/tmp/cabol-bank02-lower-bound` builds `Prepared`,
+  `Obligations`, and `Diagnostics` for a nonrecursive 83,895-byte /
+  1,030-line / 159-builtin profile, but warmed `CabolBlaster.Theorems`
+  still times out after 300s. A scratch generated theorem probe that
+  cleared non-runtime branch/input/bank/payout facts before `blaster`
+  also timed out after 300s.
   A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
   operands use finite helpers when matching context `OCCURS` metadata is
   present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
