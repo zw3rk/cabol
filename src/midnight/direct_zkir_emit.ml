@@ -2165,6 +2165,73 @@ let hex_of_bytes bytes =
     bytes;
   Buffer.contents buf
 
+let all_decimal_digits text =
+  let len = String.length text in
+  len > 0
+  &&
+  let rec loop idx =
+    idx = len
+    ||
+    let ch = text.[idx] in
+    ch >= '0' && ch <= '9' && loop (idx + 1)
+  in
+  loop 0
+
+let normalize_decimal_digits digits =
+  let len = String.length digits in
+  let rec first_nonzero idx =
+    if idx >= len then None
+    else if digits.[idx] = '0' then first_nonzero (idx + 1)
+    else Some idx
+  in
+  match first_nonzero 0 with
+  | None -> "0"
+  | Some idx -> String.sub digits idx (len - idx)
+
+let decimal_divmod_small digits divisor =
+  let quotient = Buffer.create (String.length digits) in
+  let remainder = ref 0 in
+  let started = ref false in
+  String.iter
+    (fun ch ->
+      let value = (!remainder * 10) + (Char.code ch - Char.code '0') in
+      let digit = value / divisor in
+      remainder := value mod divisor;
+      if digit <> 0 || !started then (
+        Buffer.add_char quotient (Char.chr (Char.code '0' + digit));
+        started := true))
+    digits;
+  let quotient =
+    if Buffer.length quotient = 0 then "0" else Buffer.contents quotient
+  in
+  (quotient, !remainder)
+
+let decimal_to_fixed_width_bytes ~width digits =
+  if width <= 0 then Error "official-irsource-uint-literal-width-invalid"
+  else
+    let digits = String.trim digits in
+    if not (all_decimal_digits digits) then
+      Error "official-irsource-uint-literal-malformed"
+    else
+      let rec loop quotient bytes =
+        if quotient = "0" then Ok bytes
+        else
+          let next_quotient, byte = decimal_divmod_small quotient 256 in
+          if List.length bytes >= width then
+            Error "official-irsource-uint-literal-overwide"
+          else loop next_quotient (Char.chr byte :: bytes)
+      in
+      match loop (normalize_decimal_digits digits) [] with
+      | Error _ as err -> err
+      | Ok bytes ->
+          let padding = width - List.length bytes in
+          let buf = Buffer.create width in
+          for _ = 1 to padding do
+            Buffer.add_char buf (Char.chr 0)
+          done;
+          List.iter (Buffer.add_char buf) bytes;
+          Ok (Buffer.contents buf)
+
 let split_bytes_by_widths widths bytes =
   let total = List.fold_left ( + ) 0 widths in
   if total <> String.length bytes then
@@ -2660,6 +2727,151 @@ let payload_type_or_wire_type payload field_name circuit wire_id =
   | Some typ -> Some typ
   | None -> wire_type circuit wire_id
 
+let literal_value payload = assoc "literalValue" payload
+
+let decimal_literal_value = function
+  | Some (`Int value) when value >= 0 -> Ok (string_of_int value)
+  | Some (`Int _) -> Error "official-irsource-uint-literal-negative"
+  | Some (`Intlit text) | Some (`String text) ->
+      let text = String.trim text in
+      if string_has_prefix ~prefix:"-" text then
+        Error "official-irsource-uint-literal-negative"
+      else if all_decimal_digits text then Ok (normalize_decimal_digits text)
+      else Error "official-irsource-uint-literal-malformed"
+  | Some _ -> Error "official-irsource-uint-literal-json-unsupported"
+  | None -> Error "official-irsource-literal-value-missing"
+
+let bool_literal_value = function
+  | Some (`Bool value) -> Ok value
+  | Some (`String "true") -> Ok true
+  | Some (`String "false") -> Ok false
+  | Some _ -> Error "official-irsource-boolean-literal-json-unsupported"
+  | None -> Error "official-irsource-literal-value-missing"
+
+let string_literal_value = function
+  | Some (`String value) -> Ok value
+  | Some _ -> Error "official-irsource-bytes-literal-json-unsupported"
+  | None -> Error "official-irsource-literal-value-missing"
+
+let emit_literal_bytes ctx circuit instruction output_wire_id widths bytes
+    binding_kind =
+  match split_bytes_by_widths widths bytes with
+  | Error reason -> add_ir_source_blocker ctx reason
+  | Ok chunks ->
+      let indices =
+        List.map
+          (fun chunk ->
+            emit_load_imm ~source_instruction:instruction ctx
+              (hex_of_bytes chunk))
+          chunks
+      in
+      set_wire_memory ctx ~binding_kind circuit output_wire_id widths indices
+
+let lower_literal_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None -> add_ir_source_blocker ctx "official-irsource-literal-payload-missing"
+  | Some payload -> (
+      match json_string_value "outputExpressionWireId" payload with
+      | None -> add_ir_source_blocker ctx "official-irsource-literal-output-missing"
+      | Some output_wire_id -> (
+          match wire_widths ctx circuit output_wire_id with
+          | Error reason -> add_ir_source_blocker_or_defer ctx reason
+          | Ok widths -> (
+              let expression_type =
+                payload_type_or_wire_type payload "expressionType" circuit
+                  output_wire_id
+              in
+              match instruction.opcode with
+              | Expr_boolean_literal -> (
+                  match (bool_literal_value (literal_value payload), expression_type) with
+                  | Ok value, Some "Boolean" ->
+                      if widths <> [ 1 ] then
+                        add_ir_source_blocker ctx
+                          "official-irsource-boolean-literal-width-unsupported"
+                      else
+                        let bytes =
+                          String.make 1 (Char.chr (if value then 1 else 0))
+                        in
+                        emit_literal_bytes ctx circuit instruction output_wire_id
+                          widths bytes "boolean-literal-output"
+                  | Error reason, _ -> add_ir_source_blocker ctx reason
+                  | _, Some _ ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-boolean-literal-type-unsupported"
+                  | _, None ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-literal-type-missing")
+              | Expr_uint_literal -> (
+                  match (decimal_literal_value (literal_value payload), expression_type) with
+                  | Ok digits, Some typ -> (
+                      match uint_bits_of_type (Some typ) with
+                      | None ->
+                          add_ir_source_blocker ctx
+                            "official-irsource-uint-literal-type-unsupported"
+                      | Some bits -> (
+                          let width = bits / 8 in
+                          if widths <> [ width ] then
+                            add_ir_source_blocker ctx
+                              "official-irsource-literal-type-width-mismatch"
+                          else
+                            match decimal_to_fixed_width_bytes ~width digits with
+                            | Error reason -> add_ir_source_blocker ctx reason
+                            | Ok bytes ->
+                                emit_literal_bytes ctx circuit instruction
+                                  output_wire_id widths bytes
+                                  "uint-literal-output"))
+                  | Error reason, _ -> add_ir_source_blocker ctx reason
+                  | _, None ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-literal-type-missing")
+              | Expr_bytes_literal -> (
+                  match (string_literal_value (literal_value payload), expression_type) with
+                  | Ok bytes, Some typ -> (
+                      match bytes_width_of_type (Some typ) with
+                      | None ->
+                          add_ir_source_blocker ctx
+                            "official-irsource-bytes-literal-type-unsupported"
+                      | Some expected_width ->
+                          if String.length bytes <> expected_width then
+                            add_ir_source_blocker ctx
+                              "official-irsource-bytes-literal-width-mismatch"
+                          else
+                            emit_literal_bytes ctx circuit instruction
+                              output_wire_id widths bytes
+                              "bytes-literal-output")
+                  | Error reason, _ -> add_ir_source_blocker ctx reason
+                  | _, None ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-literal-type-missing")
+              | Expr_pad_bytes_literal -> (
+                  match (string_literal_value (literal_value payload), expression_type) with
+                  | Ok bytes, Some typ -> (
+                      match bytes_width_of_type (Some typ) with
+                      | None ->
+                          add_ir_source_blocker ctx
+                            "official-irsource-pad-bytes-literal-type-unsupported"
+                      | Some expected_width ->
+                          if String.length bytes > expected_width then
+                            add_ir_source_blocker ctx
+                              "official-irsource-pad-bytes-literal-overwide"
+                          else
+                            let padded =
+                              bytes
+                              ^ String.make
+                                  (expected_width - String.length bytes)
+                                  (Char.chr 0)
+                            in
+                            emit_literal_bytes ctx circuit instruction
+                              output_wire_id widths padded
+                              "pad-bytes-literal-output")
+                  | Error reason, _ -> add_ir_source_blocker ctx reason
+                  | _, None ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-literal-type-missing")
+              | _ ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-literal-opcode-unexpected")))
+
 let lower_unary_op_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -2858,6 +3070,11 @@ let lower_ir_source_instruction ctx circuit instruction =
     match instruction.opcode with
   | Expr_reference -> lower_reference_instruction ctx circuit instruction
   | Expr_persistent_hash -> lower_persistent_hash_instruction ctx circuit instruction
+  | Expr_boolean_literal
+  | Expr_bytes_literal
+  | Expr_pad_bytes_literal
+  | Expr_uint_literal ->
+      lower_literal_instruction ctx circuit instruction
   | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
   | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
   | Wire_branch -> lower_branch_return_instruction ctx circuit instruction

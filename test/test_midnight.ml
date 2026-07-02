@@ -2748,6 +2748,49 @@ END CONTRACT PURE-UNARY-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_literal_program =
+    parse_source ~filename:"pure_literal_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-LITERAL-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 INPUT-VALUE    PIC 9.
+   05 FALLBACK-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT ZERO-OR-VALUE USING INPUT-VALUE FALLBACK-VALUE.
+    IF INPUT-VALUE EQUAL 0
+        GOBACK RETURNING FALLBACK-VALUE
+    ELSE
+        GOBACK RETURNING INPUT-VALUE
+    END-IF.
+
+END CONTRACT PURE-LITERAL-OFFICIAL.
+|}
+  in
+  let pure_literal_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-LITERAL-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"zero_or_value\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"input_value\", \"value\": { \"integer\": \"0\" } },\n\
+    \    { \"compactName\": \"fallback_value\", \"value\": { \"integer\": \"42\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let read_only_ledger_program =
     parse_source ~filename:"read_only_ledger_official.cabol"
       {|
@@ -2901,6 +2944,22 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"choose_different\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"choose_different\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_literal_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"zero_or_value\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"zero_or_value\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -3600,6 +3659,95 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     (Sys.file_exists
        (Filename.concat pure_unary_dir
           "direct-zkir/official/choose_different.proof.json"));
+  let pure_literal_dir, pure_literal_manifest, pure_literal_proof_index =
+    compile_with_scripts ~program_override:pure_literal_program
+      ~proof_runner_script:pure_literal_runner_script
+      ~replay_input_text:pure_literal_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_literal_success" success_proof_script
+  in
+  assert_contains "verified pure literal replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_literal_manifest;
+  assert_contains "verified pure literal replay records input argument"
+    {|"compactName": "input_value"|} pure_literal_manifest;
+  assert_contains "verified pure literal replay records fallback argument"
+    {|"compactName": "fallback_value"|} pure_literal_manifest;
+  assert_contains "verified pure literal replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_literal_manifest;
+  assert_contains "verified pure literal proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_literal_manifest;
+  assert_contains "verified pure literal replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_literal_manifest;
+  assert_contains "verified pure literal replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_literal_manifest;
+  assert_contains "verified pure literal replay marks official zkir true"
+    {|"officialZkir": true|} pure_literal_manifest;
+  assert_contains "verified pure literal replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_literal_manifest;
+  assert_contains "verified pure literal replay records AST circuit"
+    {|"officialTextAstCircuits": [ "zero_or_value" ]|}
+    pure_literal_manifest;
+  assert_contains "verified pure literal replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "zero_or_value" ]|}
+    pure_literal_manifest;
+  assert_contains "verified pure literal replay records promoted text"
+    {|"direct-zkir/official/zero_or_value.zkir"|} pure_literal_manifest;
+  assert_contains "verified pure literal replay records generated binary"
+    {|"direct-zkir/official/zero_or_value.bzkir"|}
+    pure_literal_manifest;
+  assert_contains "verified pure literal replay records proof output"
+    {|"direct-zkir/official/zero_or_value.proof.json"|}
+    pure_literal_manifest;
+  assert_contains "verified pure literal proof index marks official zkir true"
+    {|"officialZkir": true|} pure_literal_proof_index;
+  assert_contains "verified pure literal proof index records circuit"
+    {|"zero_or_value"|} pure_literal_proof_index;
+  let pure_literal_official_text =
+    read_file
+      (Filename.concat pure_literal_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure literal official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_literal_official_text;
+  assert_contains "pure literal official text records uint literal opcode"
+    {|"wireOpcode": "wire.expr.uint-literal"|}
+    pure_literal_official_text;
+  assert_contains "pure literal official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} pure_literal_official_text;
+  assert_contains "pure literal irsource records literal load"
+    {|"op": "load_imm"|} pure_literal_official_text;
+  assert_contains "pure literal irsource records zero immediate"
+    {|"imm": "0000000000000000"|} pure_literal_official_text;
+  assert_contains "pure literal irsource records equality opcode"
+    {|"op": "test_eq"|} pure_literal_official_text;
+  assert_contains "pure literal irsource records conditional select opcode"
+    {|"op": "cond_select"|} pure_literal_official_text;
+  let pure_literal_replay_artifact =
+    read_file
+      (Filename.concat pure_literal_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified pure literal replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_literal_replay_artifact;
+  assert_contains "verified pure literal replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_literal_replay_artifact;
+  assert_contains "verified pure literal replay artifact records phase"
+    {|"phase": "verification"|} pure_literal_replay_artifact;
+  assert_contains "verified pure literal replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_literal_replay_artifact;
+  assert_bool "verified pure literal replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_literal_dir
+          "direct-zkir/official/zero_or_value.bzkir"));
+  assert_bool "verified pure literal replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_literal_dir
+          "direct-zkir/official/zero_or_value.proof.json"));
   let ledger_dir, ledger_manifest, ledger_proof_index =
     compile_with_scripts ~program_override:read_only_ledger_program
       ~proof_runner_script:read_only_ledger_runner_script
