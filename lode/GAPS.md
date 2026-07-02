@@ -49,12 +49,17 @@
 > run still builds `Prepared`, `Obligations`, and `Diagnostics` with the
 > same nonrecursive profile, but warmed `Theorems` still times out after
 > 300s.
+> A later Bank-02 source-pruning pass removed the redundant whole-datum
+> continuation witness; fresh `/tmp/cabol-bank02-pruned-whole-datum`
+> non-theorem targets still build for the same nonrecursive profile, the
+> generated theorem shrinks to 8 source hypotheses / 240 lines, and
+> warmed `Theorems` still times out after 300s.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
 > timeout. A Bank-02 exact datum-field/whole-datum `COUNT 1` source
-> probe also still timed out after 300s, so the datum and whole-datum
-> witnesses remain lower-bound.
+> probe also still timed out after 300s; datum-field witnesses remain
+> lower-bound, while the whole-datum witness is now removed as redundant.
 > A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses. A later pass kept its
 > exact account input/output counts but lowered the four account

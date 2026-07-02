@@ -2824,13 +2824,13 @@ dependencies.
   generated theorem, but warmed `CabolBlaster.Theorems` still times out
   after 300s.
   Bank 02 now keeps exact account input and account output counts while
-  using lower-bound account datum-field and whole-datum hypotheses
-  (`COUNT AT LEAST 1`). The exact account-output count is intentional
-  because
+  using lower-bound account datum-field hypotheses (`COUNT AT LEAST 1`).
+  The exact account-output count is intentional because
   `read-output-datum-field-*` reads the first matching script output;
   allowing extra account outputs can make the source theorem weaker
-  than the validator path. The whole-datum continuation, bank total,
-  and attacker-payment witnesses remain present. It builds `Prepared`,
+  than the validator path. A later source-pruning pass removed the
+  redundant whole-datum continuation witness; the bank total and
+  attacker-payment witnesses remain present. It builds `Prepared`,
   `Obligations`, and `Diagnostics`, but `CabolBlaster.Theorems` still
   times out. After the later payout lower-bound pass,
   `/tmp/cabol-bank02-lower-bound-input-field` builds `Prepared`,
@@ -2844,6 +2844,10 @@ dependencies.
   with the exact account-output count builds the same nonrecursive
   profile through `Prepared`, `Obligations`, and `Diagnostics`; warmed
   `CabolBlaster.Theorems` still timed out after 300s. A later
+  `/tmp/cabol-bank02-pruned-whole-datum` run after whole-datum pruning
+  also builds non-theorem targets for the same profile and shrinks the
+  generated theorem to 8 source hypotheses / 240 lines, but warmed
+  `CabolBlaster.Theorems` still times out after 300s. A later
   positive-only bounded `COUNT AT LEAST` lowering probe shrank Bank-02
   and Bank-00 source hypotheses and kept non-theorem targets passing,
   but both bank theorem targets still timed out after 300s, and closed
@@ -2851,7 +2855,7 @@ dependencies.
   promote that lowering unless the CTF-08 strict proof remains `Valid`.
   A Bank-02 exact datum-field/whole-datum `COUNT 1` source probe also
   rebuilt non-theorem targets but still timed out in `Theorems`, so keep
-  those datum witnesses lower-bound.
+  datum-field witnesses lower-bound.
   A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
   operands use finite helpers when matching context `OCCURS` metadata is
   present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,

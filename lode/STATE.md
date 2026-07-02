@@ -300,13 +300,15 @@ out after 300s, so Bank-08 remains theorem-side proof-search work.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
-account datum-field predicates and continuation whole-datum predicate
-stay lower-bound (`COUNT AT LEAST 1`). The exact account-output count is
-deliberate:
+account datum-field predicates stay lower-bound (`COUNT AT LEAST 1`).
+The exact account-output count is deliberate:
 `read-output-datum-field-*` reads the first matching script output, so
 allowing extra account outputs can make the theorem source predicate
-weaker than the validator path being proved. The whole-datum
-continuation, bank total, and attacker-payment witnesses remain
+weaker than the validator path being proved. A later source-pruning pass
+removed the redundant whole-datum continuation witness because the
+validator only reads account output datum fields 0 and 1, and the
+theorem already states those field witnesses under the exact account
+output count. The bank total and attacker-payment witnesses remain
 present. With that witness shape, bank-02 builds `Prepared`,
 `Obligations`, and `Diagnostics`; `CabolBlaster.Theorems` still times
 out.
@@ -333,6 +335,16 @@ valid-context hypotheses. Warmed `CabolBlaster.Theorems` timed out
 after 300s, so the exact-output alignment is retained as source
 precision but does not close the strict proof gate.
 
+2026-07-02 bank-02 whole-datum pruning follow-up: after removing the
+redundant `OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT WITH DATUM FROM
+ACCOUNT-DATUM ...` theorem predicate, a fresh
+`/tmp/cabol-bank02-pruned-whole-datum` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` for the same nonrecursive
+83,895-byte / 1,030-line / 159-builtin profile. The generated theorem
+now has 8 source hypotheses and 240 lines. Warmed
+`CabolBlaster.Theorems` still times out after 300s, so Bank-02 remains
+theorem-side bridge/proof-search work.
+
 2026-07-02 lower-bound lowering regression probe: a scratch generator
 change made bounded `COUNT AT LEAST` theorem predicates emit
 positive-only disjunctions instead of the previous
@@ -354,7 +366,8 @@ and whole-datum witnesses from `COUNT AT LEAST 1` to exact `COUNT 1`
 rebuilt `Prepared`, `Obligations`, and `Diagnostics` in
 `/tmp/cabol-bank02-exact-fields`, but warmed `CabolBlaster.Theorems`
 still timed out after 300s. The source probe was reverted; keep the
-datum witnesses lower-bound.
+datum-field witnesses lower-bound. The whole-datum witness was later
+removed as redundant.
 
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
