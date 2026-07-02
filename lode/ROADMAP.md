@@ -3215,7 +3215,13 @@ dependencies.
   post-address-split `try simp` over the current-redeemer, signature,
   balance-equation, owner-hash binding, and matching valid-context facts;
   it elaborated but still timed out in warmed `Theorems` under 180s, so
-  do not promote that simplification as a standalone fix. Treat
+  do not promote that simplification as a standalone fix. A fresh
+  2026-07-03 current-HEAD recheck in `/tmp/cabol-bank13-next-proof`
+  rebuilds `Spec`, `Prepared`, and `Obligations` for the same
+  nonrecursive 136,161-byte / 1,654-line / 245-builtin profile, but
+  warmed `CabolBlaster.Optimize` times out under 180s. Keep Bank-13 on
+  cheque optimizer/proof-shape scale work rather than ByteString import
+  cleanup or source Blasterization. Treat
   bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.

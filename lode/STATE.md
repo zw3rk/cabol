@@ -159,6 +159,17 @@ search, but warmed `CabolBlaster.Theorems` still timed out under the
 same 180s cap. Do not promote this local source/hash simplification as a
 standalone Bank-13 fix.
 
+2026-07-03 bank-13 current-HEAD optimizer recheck: a fresh
+`/tmp/cabol-bank13-next-proof` project rebuilds `Spec`, `Prepared`, and
+`Obligations` for the same nonrecursive 136,161-byte / 1,654-line /
+245-builtin profile; the generated theorem now has 16 source
+hypotheses, 33 valid-context hypotheses, and 279 lines. Warmed
+`CabolBlaster.Optimize` times out under a 180s shell cap after
+`Prepared` replays in 958ms and `Obligations` builds in 1.1s. Bank-13 is
+therefore classified with the cheque optimizer/proof-shape scale work,
+not missing source Blasterization or a stale ByteString theorem-module
+import issue.
+
 2026-07-02 bank payout lower-bound follow-up: bank-00, bank-02,
 bank-04, bank-05, and bank-11 through bank-13 now state attacker/cheque
 payout witnesses as `COUNT AT LEAST 1` instead of exact `COUNT 1` when
