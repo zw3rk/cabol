@@ -281,6 +281,21 @@ a 120s shell cap. Keep Bank-04 on the optimizer/proof-shape track under
 the current reducer, not just as an unprofiled final-theorem timeout and
 not as missing source Blasterization.
 
+2026-07-03 bank-04 bounded-tail split probe: the same scratch workspace
+tested a continuation-preserving theorem split that grouped
+`try (rename_i ...; cases ... <;> simp ...)` around the second input
+tail and second/third output tails, avoiding the invalid optional-name
+shape from an earlier linear split. The modified theorem entered
+Blaster instead of failing in Lean elaboration, but warmed
+`CabolBlaster.Theorems` still timed out under a 180s shell cap. An
+adjacent scratch variant also destructured the second input and
+second/third output records and credentials with guarded `try` blocks;
+it likewise reached Blaster and timed out under the same cap. Do not
+promote bounded input/output tail splitting or extra bounded
+record/address destructuring as standalone Bank-04 fixes; the remaining
+blocker is still broader optimizer/proof-shape search over the finite
+profile, not merely over-bound list tails.
+
 2026-07-02 bank-05 pruning follow-up: the fake-config misconfiguration
 theorem now drops proof-only attacker-signature and owner-datum
 assumptions plus the matching unused signatory and owner metadata. It

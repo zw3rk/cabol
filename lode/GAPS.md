@@ -210,6 +210,15 @@
 > under 120s. Keep Bank-04 grouped with optimizer/proof-shape work under
 > the current reducer, not as missing source Blasterization or an
 > unprofiled final-theorem-only timeout.
+> A later Bank-04 bounded-tail split probe in that scratch workspace used
+> grouped `try (rename_i ...; cases ... <;> simp ...)` blocks to split
+> the second input tail and second/third output tails without invalid
+> optional variable names. It reached the Blaster phase but warmed
+> `CabolBlaster.Theorems` still timed out under a 180s shell cap, so do
+> not retry bounded input/output tail splitting alone. An adjacent
+> guarded destructuring variant for the second input and second/third
+> output records/credentials also reached Blaster and timed out under
+> the same cap.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.

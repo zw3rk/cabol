@@ -3055,7 +3055,14 @@ dependencies.
   warmed `Prepared` in 1.1s, and timed out warmed raw
   `CabolBlaster.Optimize` under 120s; treat Bank-04 as
   optimizer/proof-shape work under the current reducer before another
-  theorem replay. A later bank-05
+  theorem replay. A later bounded-tail split probe grouped
+  `try (rename_i ...; cases ... <;> simp ...)` for the second input tail
+  and second/third output tails; it reached Blaster but still timed out
+  under a 180s warmed theorem cap, so do not promote structural tail
+  splitting as a standalone Bank-04 fix. A guarded extra destructuring
+  variant for the second input and second/third output
+  records/credentials also reached Blaster and timed out under the same
+  cap. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config
