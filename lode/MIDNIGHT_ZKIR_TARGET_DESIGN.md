@@ -1598,6 +1598,30 @@ Fourth implementation slice (2026-07-02):
 - This still does not execute a proof. It is the ABI contract that local
   adapters and future property replay consume before proof construction.
 
+Fifth implementation slice (2026-07-02):
+
+- The ABI v1 contract now has full JSON golden coverage for the existing
+  `pure_hash_commitment` and `privacy_bulletin_board` Midnight goldens.
+  The former pins the pure public input / public return shape; the
+  latter pins the bulletin-board `post_message` / `clear_message`
+  witness callback, ledger snapshot, disclosed ledger write, rejection,
+  and proof-plan boundary shape.
+- Two ABI-only golden fixtures were added under
+  `test/golden/midnight/ledger_read_abi/` and
+  `test/golden/midnight/map_insert_abi/`. They pin read-only ledger
+  snapshot inputs and disclosed `MAP-OF` ledger output metadata without
+  making those fixtures broader Compact/IR golden contracts.
+- `test_midnight.exe` compares each golden against
+  `Backend.midnight_abi ~backend_mode:Compact_managed_zkir`, so ABI
+  drift in `contractInterface`, `inputAdapterContract`,
+  `declarationAbi`, `proofPlan`, proof-surface classification, byte
+  policies, map boundary metadata, or failure-phase metadata now fails
+  the focused Midnight suite.
+- This is still an ABI-freeze milestone, not official direct ZKIR. The
+  goldens continue to pin `officialZkir: false` and
+  `rawZkirEmitted: false` until the official serializer and proof
+  artifact lifecycle exist.
+
 Required work:
 
 - define the exported contract unit:

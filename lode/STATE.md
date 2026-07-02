@@ -1676,12 +1676,21 @@ case-insensitive COBOL/Compact name normalization policy. The
 manifest and proof index reference this sidecar through
 `midnightAbiArtifact` and `midnightAbiArtifactStatus`, including
 presence, byte length, and MD5 digest metadata, and the manifest
-`artifacts` map includes `midnightAbi`. The sidecar is still ABI
-metadata only: it keeps `officialZkir: false` and
-`rawZkirEmitted: false`. The manifest also records
-expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
-directories plus the CABOL-owned `direct-zkir/` directory, generated file
-lists under those directories,
+`artifacts` map includes `midnightAbi`. The ABI contract is now pinned
+by golden fixtures in `test/golden/midnight/`:
+`pure_hash_commitment` pins the pure public input/output ABI,
+`privacy_bulletin_board` pins the bulletin-board entry, witness,
+ledger-snapshot, disclosed-write, rejection, and proof-plan ABI, and
+ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
+ledger snapshots and disclosed `MAP-OF` output metadata.
+`dune exec test/test_midnight.exe` compares those full
+`contract.midnight-abi.json.golden` files against the backend renderer;
+the focused Midnight suite contains 388 tests after this ABI-golden
+slice. The sidecar is still ABI metadata only: it keeps
+`officialZkir: false` and `rawZkirEmitted: false`. The manifest also
+records expected Compact-managed `compiler/`, `contract/`, `keys/`, and
+`zkir/` directories plus the CABOL-owned `direct-zkir/` directory,
+generated file lists under those directories,
 per-proof-circuit artifact status entries with `present`, `byteLength`,
 `nonEmpty`, `contentDigest`, and `digestAlgorithm` fields for `.zkir`,
 `.bzkir`, `.prover`, and `.verifier` files, diagnostic counts, and

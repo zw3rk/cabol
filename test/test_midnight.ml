@@ -11267,13 +11267,37 @@ let assert_midnight_golden_matches name source_file =
       (Cabol_midnight.Midnight_ir.to_yojson ir)
   in
   let actual_compact = Cabol_midnight.Compact_gen.render ir in
+  let actual_midnight_abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ir
+  in
   assert_equal
     (read_file
        (project_file (Filename.concat dir "contract.midnight-ir.json.golden")))
     actual_ir;
   assert_equal
     (read_file (project_file (Filename.concat dir "contract.compact.golden")))
-    actual_compact
+    actual_compact;
+  assert_equal
+    (read_file
+       (project_file
+          (Filename.concat dir "contract.midnight-abi.json.golden")))
+    actual_midnight_abi
+
+let assert_midnight_abi_golden_matches name source_file =
+  let dir = midnight_golden_dir name in
+  let program = parse_midnight_golden name source_file in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let actual_midnight_abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ir
+  in
+  assert_equal
+    (read_file
+       (project_file
+          (Filename.concat dir "contract.midnight-abi.json.golden")))
+    actual_midnight_abi
 
 let test_midnight_bulletin_board_matches_golden _ =
   assert_midnight_golden_matches "privacy_bulletin_board"
@@ -11282,6 +11306,12 @@ let test_midnight_bulletin_board_matches_golden _ =
 let test_midnight_pure_hash_commitment_matches_golden _ =
   assert_midnight_golden_matches "pure_hash_commitment"
     "pure_hash_commitment.cabol"
+
+let test_midnight_ledger_read_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "ledger_read_abi" "ledger_read_abi.cabol"
+
+let test_midnight_map_insert_abi_matches_golden _ =
+  assert_midnight_abi_golden_matches "map_insert_abi" "map_insert_abi.cabol"
 
 let test_midnight_configured_compact_toolchain_success_manifest _ =
   let program = parse_bulletin_board () in
@@ -25367,6 +25397,10 @@ let suite =
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"
          >:: test_midnight_pure_hash_commitment_matches_golden;
+         "ledger read ABI matches golden"
+         >:: test_midnight_ledger_read_abi_matches_golden;
+         "map insert ABI matches golden"
+         >:: test_midnight_map_insert_abi_matches_golden;
          "configured compact toolchain success manifest"
          >:: test_midnight_configured_compact_toolchain_success_manifest;
          "pure compact toolchain success without proof artifacts"
