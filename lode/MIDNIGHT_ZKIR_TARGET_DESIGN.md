@@ -1863,9 +1863,15 @@ artifacts are trusted, and CABOL records a replay input contract derived
 from `inputAdapterContract`. CABOL can now optionally validate a
 `contract.midnight-replay-input.json`-style file, invoke the configured
 runner with `prove-and-verify`, and validate proof/verifier outputs for
-the first pure hash replay path. This still does not make an official
-success manifest because the runner/tool contract is not yet verified as
-an official success gate and the broader replay/property schema remains
+the first pure hash replay path. By default a successful replay remains
+`proof-runner-prove-and-verify-succeeded-untrusted`; embedding callers
+can now opt into explicit runner-contract verification metadata, which
+advances the runner machine to
+`proof-runner-prove-and-verify-succeeded-verified` and records
+`proofRunnerSuccessTrusted: true`. This still does not make an official
+success manifest because `official-direct-zkir` itself remains
+unavailable until a separate backend-availability promotion gate is
+implemented, and the broader generated replay/property harness remains
 open.
 MZK-N has one direct-emitter slice shipped:
 unsupported expression/operation rows now carry machine failure phase,
@@ -1882,15 +1888,15 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-E | Closed | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
 | MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, first pure-hash `IrSource` JSON writer shipped, configured external validator path available, validated text/map promotion shipped for that first shape | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, validation command, version probe, external validation result, and promotion result. | Verified pins can identify the public ZKIR contract and configured validators can validate/promote generated candidates while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL produces binary/key artifacts. |
 | MZK-G | In progress; pure-hash v2 JSON candidate emitted, local IrSource preflighted, configured `mock-compile` validation recorded, and validated text/map artifacts promoted; broader subset and default validator policy still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written and never treat text/map promotion alone as official success. | Pure hash and the other phase-4 pure fixtures produce deterministic official `.zkir` plus source map without Compact. Unsupported rows fail with structured emitter diagnostics before writing official text. |
-| MZK-H | Blocked on proof-runner replay; text/map plus delegated binary/key evidence now exists for first pure hash but still keeps `officialZkir: false` | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key/proof-runner checks pass. Do not claim proof artifacts if `.bzkir`/keys are absent, untrusted, or not replayed through the selected proof runner. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
+| MZK-H | Blocked on official backend-availability promotion; text/map, delegated binary/key evidence, and verified proof-runner replay metadata now exist for first pure hash but still keep `officialZkir: false` | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key/proof-runner checks pass and the backend mode is explicitly promoted from unavailable to available. Do not claim proof artifacts if `.bzkir`/keys are absent, untrusted, not replayed, or replayed only under an unverified runner contract. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
 | MZK-I | Partially implemented for promoted pure hash through configured external command; needs verified official proof-tool/library pin and broader subset hardening | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, command evidence, and generation statuses for the pure milestone. Keep the current one-shot post-promotion lifecycle and fail closed on missing/empty/stale/incompatible outputs. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts under a verified official proof-tool/library contract. Any missing/empty/stale/incompatible output makes the official compile fail. |
-| MZK-J | Partially implemented for configured-runner pure hash replay; replay input validation, runner invocation, output validation, verifier rejection, success-untrusted states, standalone replay artifacts, and stable v1 replay machine-status/digest fields are recorded, but official success promotion and generated property replay remain open | proof runner integration | Harden replay input artifacts and local proof-generation/verifier invocation using the ABI sidecar, artifact index, proof-runner contract, public inputs, ledger snapshots, and witness values. Finish generated property replay wiring and verified official runner/tool success gating. | A pure official fixture can run through proof generation and verification locally under a configured runner, and bad inputs fail with machine phases rather than message matching. |
+| MZK-J | Partially implemented for configured-runner pure hash replay; replay input validation, runner invocation, output validation, verifier rejection, success-untrusted states, opt-in verified-runner success metadata, standalone replay artifacts, and stable v1 replay machine-status/digest fields are recorded, but official backend promotion and generated property replay remain open | proof runner integration | Harden replay input artifacts and local proof-generation/verifier invocation using the ABI sidecar, artifact index, proof-runner contract, public inputs, ledger snapshots, and witness values. Finish generated property replay wiring and move the verified runner/tool success gate behind an audited official backend-availability promotion. | A pure official fixture can run through proof generation and verification locally under a configured runner, bad inputs fail with machine phases rather than message matching, and an explicitly verified runner contract produces trusted replay metadata without claiming official success. |
 | MZK-K | Blocked on MZK-J | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. | Scalar, bytes, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
 | MZK-L | Blocked on MZK-K | disclosed ledger writes and map outputs | Promote `MOVE ... WITH DISCLOSURE`, `DISCLOSE source TO target`, group disclosure expansion, map insert, and integer map read-modify-write outputs to official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, duplicate-write ordering is specified, and simple write/map fixtures compare against Compact-managed references. |
 | MZK-M | Blocked on MZK-L | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; bulletin-board `post_message` and `clear_message` have direct-mode comparison evidence. |
 | MZK-N | Partially shipped for direct-emitter unsupported rows; broader layers blocked on MZK-J/MZK-M cases | machine failure semantics | Finish the stable failure vocabulary across compile, input adapter, proof setup, contract reject, verifier reject, emitter unsupported, and external tool errors. Direct-emitter unsupported diagnostics already carry phase/code/redaction/source-location/context metadata; non-emitter layers still need the same schema. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts. |
 | MZK-O | Blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
-| MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, first Midnight replay-schema property, typed model skeleton, invariant validator, first positive renderer/parser roundtrip, first invalid-profile renderer/ABI-boundary checks, parser diagnostic codes for target/disclosure fixtures, and malformed direct-emitter artifact-shape fixtures exist, but generalized invalid generation, shrinkers, and replay files are still open | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
+| MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, first Midnight replay-schema property with static/untrusted/verified/overwide scenarios, typed model skeleton, invariant validator, first positive renderer/parser roundtrip, first invalid-profile renderer/ABI-boundary checks, parser diagnostic codes for target/disclosure fixtures, and malformed direct-emitter artifact-shape fixtures exist, but generalized invalid generation, shrinkers, and replay files are still open | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
 | MZK-Q | Blocked on official artifact lifecycle | CLI/LSP workflow completion | Add user-facing artifact summaries, official proof-file discovery from manifests, stale-artifact reporting, stable LSP preview fields, and strict target/backend gating for the finished official path. | A user can locate every required proof artifact from the manifest alone, and editor clients can preview the same ABI/boundary/diagnostic data without writing official proof artifacts. |
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
 
@@ -3527,6 +3533,51 @@ Twenty-ninth implementation slice (2026-07-03):
   overwide public input rejection through the standalone artifact's
   schema, machine-status, digest, command-summary, and property-replay
   fields.
+
+Thirtieth implementation slice (2026-07-03):
+
+- CABOL now models an explicit verified proof-runner contract gate in
+  the official proof-runner configuration. Embedding callers can set
+  `contract_verified` plus optional contract name, version, and
+  authority metadata; environment-driven configuration also exposes
+  `CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERIFIED`,
+  `CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_NAME`,
+  `CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERSION`, and
+  `CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_AUTHORITY`.
+- The default remains fail-closed and untrusted. A replay that validates
+  inputs, invokes `prove-and-verify`, and receives verifier-success
+  output still records
+  `proof-runner-prove-and-verify-succeeded-untrusted`,
+  `proofRunnerSuccessTrusted: false`, and
+  `officialSuccessGateStatus:
+  blocked-unverified-proof-runner-contract` unless the runner contract
+  was explicitly marked verified.
+- When the same replay succeeds under verified runner-contract metadata,
+  the runner contract records
+  `proof-runner-prove-and-verify-succeeded-verified`,
+  `runnerContractStatus: verified-official-proof-runner-contract`,
+  `proofRunnerSuccessTrusted: true`, and
+  `officialSuccessGateStatus: proof-runner-success-trusted`.
+  `officialDirectProofArtifacts` mirrors this as
+  `official-proof-artifacts-generated-proof-runner-succeeded-verified`
+  and the standalone replay artifact reports `outcome:
+  success-verified`.
+- The top-level official backend still does not promote. The manifest,
+  proof index, readiness object, and replay artifact keep
+  `officialZkir: false`, `rawZkirEmitted: false`, and
+  `officialSuccessAllowed: false`. The new trusted replay state advances
+  the remaining readiness blocker to
+  `official-direct-backend-availability-not-promoted` with
+  `officialSuccessPromotionStatus:
+  blocked-before-official-backend-promotion`.
+- Focused coverage now checks both sides of the gate: the existing
+  successful replay remains untrusted by default, while an opt-in
+  verified runner contract records trusted success metadata, contract
+  identity fields, `success-verified` replay outcome, and the explicit
+  backend-promotion blocker. The generated
+  `midnight-proof-runner-replay-schema` property also covers the
+  verified-success machine outcome alongside static readiness,
+  untrusted success, and overwide public-input rejection.
 
 Required work:
 

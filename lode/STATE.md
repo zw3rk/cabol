@@ -264,6 +264,20 @@ payment with `COUNT AT LEAST 1`. A fresh
 hypotheses and 229 lines. Warmed `CabolBlaster.Theorems` still times out
 after 300s, so Bank-09 remains theorem-side proof-search work.
 
+2026-07-03 bank-09 optimizer/source-shape probe: a fresh current-HEAD
+`/tmp/cabol-bank09-next-proof` regeneration rebuilds `Spec`,
+`Prepared`, and `Obligations` quickly for the same nonrecursive profile,
+but warmed `CabolBlaster.Optimize` times out under a 180s shell cap. A
+scratch generated theorem that split and destructured all three bounded
+input/output slots elaborated and reached Blaster, but warmed
+`CabolBlaster.Theorems` still timed out under 180s. A source variant
+that changed the twin-bank premise from exact `INPUTS ... COUNT 2` to
+`COUNT AT LEAST 2` preserved the two-or-more bank-input witness and
+generated the same profile, but warmed `CabolBlaster.Optimize` also
+timed out under 180s, so the variant was not promoted. Keep Bank-09 on
+optimizer/proof-shape work, not exact third-bank exclusion or shallow
+bounded-slot destructuring.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /
@@ -1962,9 +1976,14 @@ compile, the manifest and proof index record
 (`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER`), version argument source
 (`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG`), optional replay
 input source (`CABOL_MIDNIGHT_OFFICIAL_REPLAY_INPUT` or embedding
-configuration), command discovery status, version-probe result, optional
-tool version, artifact readiness, the `prove-and-verify` invocation
-contract, replay validation/invocation/output-validation metadata, and a
+configuration), optional verified runner-contract metadata
+(`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERIFIED`,
+`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_NAME`,
+`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERSION`, and
+`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_AUTHORITY`), command
+discovery status, version-probe result, optional tool version, artifact
+readiness, the `prove-and-verify` invocation contract, replay
+validation/invocation/output-validation metadata, and a
 `proofRunnerInputContract` derived from the ABI
 `inputAdapterContract`. That input contract records circuit rows, entry
 argument counts, ledger snapshot counts, required witness-return counts,
@@ -1979,7 +1998,16 @@ are absent; with a replay file it additionally distinguishes
 `proof-runner-invocation-failed`,
 `proof-runner-output-validation-failed`,
 `proof-runner-verifier-rejected`, and
-`proof-runner-prove-and-verify-succeeded-untrusted`. Replay input
+`proof-runner-prove-and-verify-succeeded-untrusted`. When embedding
+configuration explicitly marks the runner contract verified, the same
+successful replay advances to
+`proof-runner-prove-and-verify-succeeded-verified` and records
+`proofRunnerSuccessTrusted: true`,
+`runnerContractStatus: verified-official-proof-runner-contract`, and
+`officialSuccessGateStatus: proof-runner-success-trusted`; the remaining
+readiness blocker becomes
+`official-direct-backend-availability-not-promoted`, so top-level
+official success still remains false. Replay input
 validation reads `contract.midnight-replay-input.json`-style data,
 checks target/contract/backend/circuit identity, optional ABI/proof-index
 digests, required/extra/duplicate entry arguments, ledger snapshots,
@@ -2144,8 +2172,13 @@ the version probe succeeds, it records
 replay input file is configured. With a replay input, readiness can
 advance to input-adapter/proof-setup validation failure, invocation
 failure, output-validation failure, verifier rejection, or
-`proof-runner-prove-and-verify-succeeded-untrusted`; official success
-still remains false in every case.
+`proof-runner-prove-and-verify-succeeded-untrusted`. If the embedding
+configuration also marks the runner contract verified, the same
+successful replay records
+`proof-runner-prove-and-verify-succeeded-verified`,
+`proofRunnerSuccessTrusted: true`, `outcome: success-verified`, and
+the remaining `official-direct-backend-availability-not-promoted`
+promotion blocker. Official success still remains false in every case.
 The official-text AST candidate gate now accepts the broader pure
 deterministic expression surface already present in encoder input:
 references, persistent hash, boolean/bytes/uint literals, padded bytes,
@@ -2512,7 +2545,9 @@ or lowered IR to validate the local boundary contract. Generated
 property replay files and randomized replay scenarios remain future
 MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract under the generated
-property harness. The typed generated model skeleton also exists for
+property harness across static readiness, untrusted successful replay,
+verified successful replay, and overwide public-input rejection. The
+typed generated model skeleton also exists for
 PBT-C, canonical model invariants exist for PBT-D, and the first PBT-E
 positive renderer/parser-roundtrip slice is in place for the Cardano
 scalar and Midnight pure-hash generated models. The first deterministic

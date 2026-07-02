@@ -26,6 +26,7 @@ type config = {
 type scenario =
   | Static_readiness
   | Successful_replay
+  | Verified_success
   | Overwide_public_input
 
 let property_midnight_replay_schema =
@@ -48,7 +49,7 @@ let backend_mode_name = "official-direct-zkir"
 let default_config =
   {
     seed = 0xCAB0;
-    count = 3;
+    count = 4;
     shrink_limit = 0;
     target_filter = None;
     backend_mode_filter = None;
@@ -282,7 +283,21 @@ let replay_input ~overwide =
 let scenario_name = function
   | Static_readiness -> "static-readiness"
   | Successful_replay -> "successful-replay"
+  | Verified_success -> "verified-success"
   | Overwide_public_input -> "overwide-public-input"
+
+let scenario_trusted_success = function
+  | Verified_success -> true
+  | Static_readiness | Successful_replay | Overwide_public_input -> false
+
+let scenario_gate_status = function
+  | Successful_replay -> "blocked-unverified-proof-runner-contract"
+  | Verified_success -> "proof-runner-success-trusted"
+  | Static_readiness | Overwide_public_input -> "proof-runner-not-successful"
+
+let scenario_promotion_status = function
+  | Verified_success -> "blocked-before-official-backend-promotion"
+  | scenario -> scenario_gate_status scenario
 
 let scenario_expectation = function
   | Static_readiness ->
@@ -297,6 +312,12 @@ let scenario_expectation = function
         "proof-runner-prove-and-verify-succeeded-untrusted",
         "success-untrusted",
         true )
+  | Verified_success ->
+      ( "proof-runner-prove-and-verify-succeeded-verified",
+        "verification",
+        "proof-runner-prove-and-verify-succeeded-verified",
+        "success-verified",
+        true )
   | Overwide_public_input ->
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
@@ -305,9 +326,10 @@ let scenario_expectation = function
         false )
 
 let scenario_for_iteration seed iteration =
-  match (seed + iteration) mod 3 with
+  match (seed + iteration) mod 4 with
   | 0 -> Static_readiness
   | 1 -> Successful_replay
+  | 2 -> Verified_success
   | _ -> Overwide_public_input
 
 module Model = Generated_model
@@ -1191,7 +1213,7 @@ let compile_midnight_replay_scenario scenario iteration =
   let replay_input_path =
     match scenario with
     | Static_readiness -> None
-    | Successful_replay | Overwide_public_input ->
+    | Successful_replay | Verified_success | Overwide_public_input ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path
           (replay_input
@@ -1208,14 +1230,30 @@ let compile_midnight_replay_scenario scenario iteration =
       ~command:proof_tool ~version_arg:"--fake-version" ()
   in
   let runner_config =
+    let contract_name =
+      if scenario_trusted_success scenario then
+        Some "generated-property-official-proof-runner"
+      else None
+    in
+    let contract_version =
+      if scenario_trusted_success scenario then Some "property-v1" else None
+    in
+    let contract_authority =
+      if scenario_trusted_success scenario then Some "generated-property"
+      else None
+    in
+    let contract_verified = scenario_trusted_success scenario in
     match replay_input_path with
     | None ->
         Cabol_midnight.Backend.make_official_proof_runner_config
-          ~command:proof_runner ~version_arg:"--fake-version" ()
+          ~command:proof_runner ~version_arg:"--fake-version"
+          ~contract_verified ?contract_name ?contract_version
+          ?contract_authority ()
     | Some replay_input_path ->
         Cabol_midnight.Backend.make_official_proof_runner_config
           ~command:proof_runner ~version_arg:"--fake-version" ~replay_input_path
-          ()
+          ~contract_verified ?contract_name ?contract_version
+          ?contract_authority ()
   in
   let _result =
     Cabol_midnight.Backend.compile_to_directory
@@ -1246,7 +1284,19 @@ let assert_replay_artifact scenario json =
   assert_string [ "machineStatus"; "code" ] code json;
   assert_string [ "machineStatus"; "status" ] status json;
   assert_string [ "machineStatus"; "outcome" ] outcome json;
+  assert_bool [ "machineStatus"; "proofRunnerSuccessTrusted" ]
+    (scenario_trusted_success scenario) json;
+  assert_string [ "machineStatus"; "officialSuccessGateStatus" ]
+    (scenario_gate_status scenario) json;
+  assert_string [ "machineStatus"; "officialSuccessPromotionStatus" ]
+    (scenario_promotion_status scenario) json;
   assert_bool [ "machineStatus"; "officialSuccessAllowed" ] false json;
+  assert_bool [ "proofRunnerSuccessTrusted" ]
+    (scenario_trusted_success scenario) json;
+  assert_string [ "officialSuccessGateStatus" ] (scenario_gate_status scenario)
+    json;
+  assert_string [ "officialSuccessPromotionStatus" ]
+    (scenario_promotion_status scenario) json;
   assert_string [ "propertyReplay"; "assertPhase" ] phase json;
   assert_string [ "propertyReplay"; "assertCode" ] code json;
   assert_string [ "propertyReplay"; "assertStatus" ] status json;
@@ -1258,7 +1308,7 @@ let assert_replay_artifact scenario json =
   (match scenario with
   | Static_readiness ->
       assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
-  | Successful_replay | Overwide_public_input ->
+  | Successful_replay | Verified_success | Overwide_public_input ->
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
       assert_non_null [ "artifactDigests"; "replayInput" ] json);
   if proof_outputs_expected then (

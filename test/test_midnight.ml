@@ -2633,8 +2633,8 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     \  \"witnessReturns\": []\n\
     }\n"
   in
-  let compile_with_scripts ?proof_runner_script ?replay_input_text label
-      proof_script =
+  let compile_with_scripts ?proof_runner_script ?replay_input_text
+      ?(runner_contract_verified = false) label proof_script =
     let dir =
       make_temp_dir ("cabol_midnight_external_proof_tool_" ^ label)
     in
@@ -2654,13 +2654,27 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     in
     let runner_config =
       let make_config ?command ?version_arg () =
+        let contract_name =
+          if runner_contract_verified then
+            Some "fake-official-proof-runner-contract"
+          else None
+        in
+        let contract_version =
+          if runner_contract_verified then Some "test-1" else None
+        in
+        let contract_authority =
+          if runner_contract_verified then Some "test-suite" else None
+        in
         match replay_input_path with
         | None ->
             Cabol_midnight.Backend.make_official_proof_runner_config ?command
-              ?version_arg ()
+              ?version_arg ~contract_verified:runner_contract_verified
+              ?contract_name ?contract_version ?contract_authority ()
         | Some replay_input_path ->
             Cabol_midnight.Backend.make_official_proof_runner_config ?command
-              ?version_arg ~replay_input_path ()
+              ?version_arg ~replay_input_path
+              ~contract_verified:runner_contract_verified ?contract_name
+              ?contract_version ?contract_authority ()
       in
       match proof_runner_script with
       | None -> make_config ()
@@ -2763,11 +2777,19 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     success_manifest;
   assert_contains "proof runner contract records configured command"
     {|"toolDelegationConfigured": true|} success_manifest;
+  assert_contains "proof runner contract defaults to unverified"
+    {|"runnerContractVerified": false|} success_manifest;
+  assert_contains "proof runner contract records unverified status"
+    {|"runnerContractStatus": "unverified-official-proof-runner-contract"|}
+    success_manifest;
   assert_contains "proof runner contract records env var"
     {|"toolEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER"|}
     success_manifest;
   assert_contains "proof runner contract records version env var"
     {|"toolVersionArgEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG"|}
+    success_manifest;
+  assert_contains "proof runner contract records verified env var"
+    {|"runnerContractVerifiedEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERIFIED"|}
     success_manifest;
   assert_contains "proof runner contract records available runner"
     {|"toolDiscoveryStatus": "configured-runner-available"|}
@@ -2893,6 +2915,11 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     {|"verificationInvoked": true|} replay_manifest;
   assert_contains "proof runner replay records success boolean"
     {|"proofRunnerSucceeded": true|} replay_manifest;
+  assert_contains "proof runner replay keeps success untrusted"
+    {|"proofRunnerSuccessTrusted": false|} replay_manifest;
+  assert_contains "proof runner replay records untrusted success gate"
+    {|"officialSuccessGateStatus": "blocked-unverified-proof-runner-contract"|}
+    replay_manifest;
   assert_contains "proof runner replay records output validation"
     {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
     replay_manifest;
@@ -2926,6 +2953,11 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     {|"verificationInvoked": true|} replay_artifact;
   assert_contains "standalone replay artifact records succeeded flag"
     {|"proofRunnerSucceeded": true|} replay_artifact;
+  assert_contains "standalone replay artifact records untrusted success flag"
+    {|"proofRunnerSuccessTrusted": false|} replay_artifact;
+  assert_contains "standalone replay artifact records untrusted promotion status"
+    {|"officialSuccessPromotionStatus": "blocked-unverified-proof-runner-contract"|}
+    replay_artifact;
   assert_contains "standalone replay artifact records output validation"
     {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
     replay_artifact;
@@ -2948,6 +2980,83 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     (Sys.file_exists
        (Filename.concat replay_dir
           "direct-zkir/official/commit.verification.json"));
+  let verified_replay_dir, verified_replay_manifest, verified_replay_proof_index
+      =
+    compile_with_scripts ~proof_runner_script:runner_script
+      ~replay_input_text:valid_replay_input ~runner_contract_verified:true
+      "runner_replay_verified_success" success_proof_script
+  in
+  assert_contains "verified proof runner replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    verified_replay_manifest;
+  assert_contains "verified proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner contract records verified flag"
+    {|"runnerContractVerified": true|} verified_replay_manifest;
+  assert_contains "verified proof runner contract records verified status"
+    {|"runnerContractStatus": "verified-official-proof-runner-contract"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner contract records name"
+    {|"runnerContractName": "fake-official-proof-runner-contract"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner contract records version"
+    {|"runnerContractVersion": "test-1"|} verified_replay_manifest;
+  assert_contains "verified proof runner contract records authority"
+    {|"runnerContractAuthority": "test-suite"|} verified_replay_manifest;
+  assert_contains "verified proof runner replay records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} verified_replay_manifest;
+  assert_contains "verified proof runner replay records success gate"
+    {|"officialSuccessGateStatus": "proof-runner-success-trusted"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner summary records trusted success"
+    {|"officialProofRunnerSuccessTrusted": true|} verified_replay_manifest;
+  assert_contains "verified readiness blocks on backend promotion"
+    {|"status": "blocked-before-official-backend-promotion"|}
+    verified_replay_manifest;
+  assert_contains "verified readiness records promotion status"
+    {|"officialSuccessPromotionStatus": "blocked-before-official-backend-promotion"|}
+    verified_replay_manifest;
+  assert_contains "verified readiness records promotion blocker"
+    {|"official-direct-backend-availability-not-promoted"|}
+    verified_replay_manifest;
+  assert_contains "verified readiness records promotion blocked bool"
+    {|"officialSuccessPromotionBlocked": true|} verified_replay_manifest;
+  assert_contains "verified replay keeps official zkir false"
+    {|"officialZkir": false|} verified_replay_manifest;
+  assert_contains "verified replay keeps raw zkir false"
+    {|"rawZkirEmitted": false|} verified_replay_manifest;
+  assert_not_contains "verified replay clears unverified success blocker"
+    "official-success-disabled-unverified-proof-runner-contract"
+    verified_replay_manifest;
+  assert_contains "verified proof index records trusted success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    verified_replay_proof_index;
+  let verified_replay_artifact =
+    read_file
+      (Filename.concat verified_replay_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified standalone replay artifact records status"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records phase"
+    {|"phase": "verification"|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records code"
+    {|"code": "proof-runner-prove-and-verify-succeeded-verified"|}
+    verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records outcome"
+    {|"outcome": "success-verified"|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records trusted flag"
+    {|"proofRunnerSuccessTrusted": true|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records gate"
+    {|"officialSuccessGateStatus": "proof-runner-success-trusted"|}
+    verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records promotion gate"
+    {|"officialSuccessPromotionStatus": "blocked-before-official-backend-promotion"|}
+    verified_replay_artifact;
+  assert_contains "verified standalone replay artifact keeps official success disabled"
+    {|"officialSuccessAllowed": false|} verified_replay_artifact;
   let overwide_dir, overwide_manifest, _overwide_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script
       ~replay_input_text:overwide_replay_input

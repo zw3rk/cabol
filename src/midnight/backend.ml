@@ -46,6 +46,18 @@ let official_proof_runner_default_version_arg = "--version"
 let official_proof_runner_replay_input_env_var =
   "CABOL_MIDNIGHT_OFFICIAL_REPLAY_INPUT"
 
+let official_proof_runner_contract_verified_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERIFIED"
+
+let official_proof_runner_contract_name_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_NAME"
+
+let official_proof_runner_contract_version_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERSION"
+
+let official_proof_runner_contract_authority_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_AUTHORITY"
+
 let official_serializer_tool_env_var =
   "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_TOOL"
 
@@ -114,6 +126,14 @@ let normalized_command_opt = function
   | _ -> None
 
 let configured_command name = normalized_command_opt (Sys.getenv_opt name)
+
+let configured_bool name =
+  match normalized_command_opt (Sys.getenv_opt name) with
+  | Some value -> (
+      match String.lowercase_ascii value with
+      | "1" | "true" | "yes" | "on" -> true
+      | _ -> false)
+  | None -> false
 
 let env_is_set name =
   match Sys.getenv_opt name with
@@ -218,6 +238,14 @@ let official_direct_generation_decision_json =
               `String official_proof_runner_version_arg_env_var );
             ( "replayInputEnvVar",
               `String official_proof_runner_replay_input_env_var );
+            ( "contractVerifiedEnvVar",
+              `String official_proof_runner_contract_verified_env_var );
+            ( "contractNameEnvVar",
+              `String official_proof_runner_contract_name_env_var );
+            ( "contractVersionEnvVar",
+              `String official_proof_runner_contract_version_env_var );
+            ( "contractAuthorityEnvVar",
+              `String official_proof_runner_contract_authority_env_var );
             ( "defaultVersionArgument",
               `String official_proof_runner_default_version_arg );
             ( "configuredCommandMeaning",
@@ -1508,6 +1536,10 @@ type official_proof_runner_config = {
   runner_command : string option;
   runner_version_arg : string option;
   runner_replay_input_path : string option;
+  runner_contract_verified : bool;
+  runner_contract_name : string option;
+  runner_contract_version : string option;
+  runner_contract_authority : string option;
 }
 
 type official_serializer_tool_config = {
@@ -1545,11 +1577,16 @@ let make_official_proof_tool_config ?command ?version_arg ?fake_lifecycle () =
   { command; version_arg; fake_lifecycle }
 
 let make_official_proof_runner_config ?command ?version_arg ?replay_input_path
-    () =
+    ?(contract_verified = false) ?contract_name ?contract_version
+    ?contract_authority () =
   {
     runner_command = command;
     runner_version_arg = version_arg;
     runner_replay_input_path = replay_input_path;
+    runner_contract_verified = contract_verified;
+    runner_contract_name = contract_name;
+    runner_contract_version = contract_version;
+    runner_contract_authority = contract_authority;
   }
 
 let make_official_serializer_tool_config ?command ?version_arg ?fake_lifecycle
@@ -1574,6 +1611,14 @@ let official_proof_runner_config_from_env () =
       configured_command official_proof_runner_version_arg_env_var;
     runner_replay_input_path =
       configured_command official_proof_runner_replay_input_env_var;
+    runner_contract_verified =
+      configured_bool official_proof_runner_contract_verified_env_var;
+    runner_contract_name =
+      configured_command official_proof_runner_contract_name_env_var;
+    runner_contract_version =
+      configured_command official_proof_runner_contract_version_env_var;
+    runner_contract_authority =
+      configured_command official_proof_runner_contract_authority_env_var;
   }
 
 let official_serializer_tool_config_from_env () =
@@ -4684,6 +4729,11 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
     | Some result -> result.proof_lifecycle_failures
     | None -> []
   in
+  let proof_runner_verified_success =
+    match official_proof_runner_status with
+    | Some "proof-runner-prove-and-verify-succeeded-verified" -> true
+    | _ -> false
+  in
   let generated_paths =
     match external_lifecycle_result with
     | Some result when result.proof_lifecycle_succeeded ->
@@ -4720,6 +4770,8 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
         "proof-runner-output-validation-failed"
     | Some "proof-runner-verifier-rejected" ->
         "proof-runner-verifier-rejected"
+    | Some "proof-runner-prove-and-verify-succeeded-verified" ->
+        "proof-runner-succeeded-verified"
     | Some "proof-runner-prove-and-verify-succeeded-untrusted" ->
         "proof-runner-succeeded-untrusted"
     | Some "blocked-before-proof-artifacts" -> "proof-runner-blocked"
@@ -4843,7 +4895,9 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
         @ external_lifecycle_failures
         @
         (if external_lifecycle_succeeded then
-          if official_proof_runner_failures = [] then
+          if proof_runner_verified_success then
+            [ "official-direct-backend-availability-not-promoted" ]
+          else if official_proof_runner_failures = [] then
             [ "official-proof-runner-replay-not-run" ]
           else official_proof_runner_failures
         else if promotion_succeeded then
@@ -4860,6 +4914,9 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
           "Fake official proof-tool lifecycle completed, but CABOL keeps official-direct-zkir fail-closed and does not trust fake outputs."
       | Some _ ->
           "Fake official proof-tool lifecycle failed closed. CABOL did not write an official success manifest."
+      | None when external_lifecycle_succeeded && proof_runner_verified_success
+        ->
+          "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile. CABOL still keeps official-direct-zkir fail-closed until backend availability is explicitly promoted."
       | None when external_lifecycle_succeeded ->
           "Official text/source-map, binary ZKIR, prover-key, and verifier-key artifacts were generated for this compile, but proof-runner replay was not invoked."
       | None
@@ -4904,6 +4961,8 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
         | None -> `String "not-evaluated" );
       ( "officialProofRunnerReadyForReplay",
         `Bool official_proof_runner_ready_for_replay );
+      ( "officialProofRunnerSuccessTrusted",
+        `Bool proof_runner_verified_success );
       ( "officialProofRunnerBlockers",
         string_list_json official_proof_runner_failures );
       ("externalProofToolLifecycleImplemented", `Bool true);
@@ -5502,6 +5561,13 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
   let runner_available =
     Option.map (fun command -> command_exists command) runner_command
   in
+  let runner_contract_verified =
+    official_proof_runner_config.runner_contract_verified
+  in
+  let runner_contract_status =
+    if runner_contract_verified then "verified-official-proof-runner-contract"
+    else "unverified-official-proof-runner-contract"
+  in
   let proof_artifacts_ready, trusted_proof_artifacts, proof_artifact_failures =
     match official_proof_tool_lifecycle with
     | Some result when result.proof_lifecycle_succeeded ->
@@ -5546,6 +5612,16 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
           ("rawZkirEmitted", `Bool false);
           ("toolKind", `String "external-command-or-library-binding");
           ("toolDelegationConfigured", `Bool runner_configured);
+          ("runnerContractVerified", `Bool runner_contract_verified);
+          ("runnerContractStatus", `String runner_contract_status);
+          ( "runnerContractName",
+            option_string_json official_proof_runner_config.runner_contract_name );
+          ( "runnerContractVersion",
+            option_string_json
+              official_proof_runner_config.runner_contract_version );
+          ( "runnerContractAuthority",
+            option_string_json
+              official_proof_runner_config.runner_contract_authority );
           ("toolEnvVar", `String official_proof_runner_env_var);
           ( "toolVersionArgEnvVar",
             `String official_proof_runner_version_arg_env_var );
@@ -5563,6 +5639,14 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
           ("toolVersion", option_string_json tool_version);
           ( "replayInputEnvVar",
             `String official_proof_runner_replay_input_env_var );
+          ( "runnerContractVerifiedEnvVar",
+            `String official_proof_runner_contract_verified_env_var );
+          ( "runnerContractNameEnvVar",
+            `String official_proof_runner_contract_name_env_var );
+          ( "runnerContractVersionEnvVar",
+            `String official_proof_runner_contract_version_env_var );
+          ( "runnerContractAuthorityEnvVar",
+            `String official_proof_runner_contract_authority_env_var );
           ("replayInputConfigured", `Bool (Option.is_some replay_input_path));
           ("replayInputPath", option_string_json replay_input_path);
           ( "replayInputValidationStatus",
@@ -5585,6 +5669,15 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
           ("verificationOutput", verification_output);
           ("proofRunnerOutputValidationStatus", `String output_validation_status);
           ("proofRunnerSucceeded", `Bool proof_runner_succeeded);
+          ( "proofRunnerSuccessTrusted",
+            `Bool (proof_runner_succeeded && runner_contract_verified) );
+          ( "officialSuccessGateStatus",
+            `String
+              (if proof_runner_succeeded && runner_contract_verified then
+                 "proof-runner-success-trusted"
+               else if proof_runner_succeeded then
+                 "blocked-unverified-proof-runner-contract"
+               else "proof-runner-not-successful") );
           ( "plannedInvocationContract",
             `Assoc
               [
@@ -5900,6 +5993,28 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~message:
                           "The proof runner exited successfully, but proof or verification outputs failed validation."
                         ()
+                    else if runner_contract_verified then
+                      not_run
+                        ~status:
+                          "proof-runner-prove-and-verify-succeeded-verified"
+                        ~version_probe_status:"version-probe-succeeded"
+                        ~tool_version:(Some version_stdout)
+                        ~version_probe:(captured_command_json version_probe)
+                        ~runtime_input_value_status:"validated"
+                        ~replay_input_validation_status:
+                          validation.replay_input_status
+                        ~replay_input_validation:validation.replay_input_json
+                        ~proof_generation_invoked:true
+                        ~verification_invoked:true ~proof_runner_succeeded:true
+                        ~runner_invocation:invocation_json
+                        ~proof_output:proof_output_json
+                        ~verification_output:verification_output_json
+                        ~output_validation_status:
+                          "proof-runner-outputs-present-verified"
+                        ~ready_for_replay:true ~failures:[]
+                        ~message:
+                          "The configured proof runner produced non-empty proof and verifier-success outputs under an explicitly verified runner contract. CABOL records the replay as trusted, but official-direct backend success still requires a separate backend-availability promotion gate."
+                        ()
                     else
                       not_run
                         ~status:
@@ -5911,8 +6026,8 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~replay_input_validation_status:
                           validation.replay_input_status
                         ~replay_input_validation:validation.replay_input_json
-                        ~proof_generation_invoked:true ~verification_invoked:true
-                        ~proof_runner_succeeded:true
+                        ~proof_generation_invoked:true
+                        ~verification_invoked:true ~proof_runner_succeeded:true
                         ~runner_invocation:invocation_json
                         ~proof_output:proof_output_json
                         ~verification_output:verification_output_json
@@ -5975,7 +6090,9 @@ let official_proof_runner_machine_phase ~status ~failures =
       | "proof-runner-invocation-failed" -> "proof-generation"
       | "proof-runner-output-validation-failed" -> "proof-output"
       | "proof-runner-verifier-rejected" -> "verifier-reject"
-      | "proof-runner-prove-and-verify-succeeded-untrusted" -> "verification"
+      | "proof-runner-prove-and-verify-succeeded-untrusted"
+      | "proof-runner-prove-and-verify-succeeded-verified" ->
+          "verification"
       | _ -> "proof-runner")
 
 let official_proof_runner_machine_code ~status ~succeeded ~failures =
@@ -5984,6 +6101,8 @@ let official_proof_runner_machine_code ~status ~succeeded ~failures =
 
 let official_proof_runner_replay_outcome ~status ~invoked ~succeeded =
   if String.equal status "not-requested" then "not-requested"
+  else if String.equal status "proof-runner-prove-and-verify-succeeded-verified"
+  then "success-verified"
   else if succeeded then "success-untrusted"
   else if invoked then "runner-failed"
   else "blocked-before-runner-invocation"
@@ -6001,6 +6120,21 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   let invocation = field_or_null "proofRunnerInvocation" runner_json in
   let proof_output = field_or_null "proofOutput" runner_json in
   let verification_output = field_or_null "verificationOutput" runner_json in
+  let proof_runner_success_trusted =
+    match json_bool_opt "proofRunnerSuccessTrusted" runner_json with
+    | Some value -> value
+    | None -> false
+  in
+  let official_success_gate_status =
+    match json_string_opt "officialSuccessGateStatus" runner_json with
+    | Some value -> value
+    | None -> "proof-runner-not-successful"
+  in
+  let official_success_promotion_status =
+    if proof_runner_success_trusted then
+      "blocked-before-official-backend-promotion"
+    else official_success_gate_status
+  in
   `Assoc
     [
       ("format", `String "cabol-official-proof-runner-replay-artifact");
@@ -6063,6 +6197,10 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
             ( "verificationInvoked",
               field_or_null "verificationInvoked" runner_json );
             ("proofRunnerSucceeded", `Bool succeeded);
+            ("proofRunnerSuccessTrusted", `Bool proof_runner_success_trusted);
+            ("officialSuccessGateStatus", `String official_success_gate_status);
+            ( "officialSuccessPromotionStatus",
+              `String official_success_promotion_status );
             ("officialSuccessAllowed", `Bool false);
           ] );
       ( "versionProbeStatus",
@@ -6079,6 +6217,10 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
         field_or_null "verificationInvoked" runner_json );
       ( "proofRunnerSucceeded",
         `Bool succeeded );
+      ("proofRunnerSuccessTrusted", `Bool proof_runner_success_trusted);
+      ("officialSuccessGateStatus", `String official_success_gate_status);
+      ( "officialSuccessPromotionStatus",
+        `String official_success_promotion_status );
       ( "replayInputPath",
         field_or_null "replayInputPath" runner_json );
       ( "replayInputFile",
@@ -7529,6 +7671,11 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
     | Some result -> result.proof_lifecycle_succeeded
     | None -> false
   in
+  let proof_runner_verified_success =
+    match official_proof_runner_status with
+    | Some "proof-runner-prove-and-verify-succeeded-verified" -> true
+    | _ -> false
+  in
   let blockers =
     if not requested_official then []
     else
@@ -7542,7 +7689,9 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
        else [ "official-zkir-serializer-unimplemented" ])
       @
       (if binary_key_lifecycle_succeeded then
-        if official_proof_runner_failures = [] then
+        if proof_runner_verified_success then
+          [ "official-direct-backend-availability-not-promoted" ]
+        else if official_proof_runner_failures = [] then
           [ "official-proof-runner-replay-not-run" ]
         else official_proof_runner_failures
       else [ "binary-zkir-key-lifecycle-unimplemented" ])
@@ -7569,6 +7718,8 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
           "blocked-before-proof-output-validation"
       | Some "proof-runner-verifier-rejected" ->
           "blocked-before-verifier-acceptance"
+      | Some "proof-runner-prove-and-verify-succeeded-verified" ->
+          "blocked-before-official-backend-promotion"
       | Some "proof-runner-prove-and-verify-succeeded-untrusted" ->
           "blocked-before-official-success-contract"
       | _ -> "blocked-before-proof-runner-replay"
@@ -7591,6 +7742,16 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
         match official_proof_runner_status with
         | Some status -> `String status
         | None -> `String "not-evaluated" );
+      ("proofRunnerSuccessTrusted", `Bool proof_runner_verified_success);
+      ( "officialSuccessPromotionStatus",
+        `String
+          (if proof_runner_verified_success then
+             "blocked-before-official-backend-promotion"
+           else if binary_key_lifecycle_succeeded then
+             "blocked-before-proof-runner-trusted-success"
+           else "blocked-before-binary-key-lifecycle") );
+      ( "officialSuccessPromotionBlocked",
+        `Bool (requested_official && proof_runner_verified_success) );
       ("proofRunnerBlockers", string_list_json official_proof_runner_failures);
       ( "officialDirectGenerationDecision",
         official_direct_generation_decision_json );
@@ -7662,7 +7823,9 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
       ( "message",
         `String
           (if requested_official then
-             if binary_key_lifecycle_succeeded then
+             if proof_runner_verified_success then
+               "official-direct-zkir is still fail-closed. CABOL has current official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts; official success still requires a separate backend-availability promotion gate."
+             else if binary_key_lifecycle_succeeded then
                "official-direct-zkir is still fail-closed. CABOL has current official text/source-map, binary ZKIR, prover-key, and verifier-key artifacts; proof-runner replay must succeed under a verified official runner contract before official success can be claimed."
              else
                "official-direct-zkir is still fail-closed. CABOL records the AST-backed official-text candidate readiness, but official .zkir serialization plus .bzkir/prover/verifier key lifecycle are not implemented."
