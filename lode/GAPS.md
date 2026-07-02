@@ -42,10 +42,17 @@
 > residual list-operation helpers, or retained all valid-context facts
 > also timed out. A later bounded structural-split probe that destructured
 > `ctx`, `txInfo`, `scriptInfo`, signatories, and the `OUTPUTS OCCURS 3`
-> spine before `simp_all; blaster` still timed out after 300s. The next
-> Bank-00 work should target success-state/residual CEK continuation
-> reduction rather than another source theorem or generated structural
-> split pass.
+> spine before `simp_all; blaster` still timed out after 300s. A later
+> residual-list success-state reducer in the local Blaster proof fastpath
+> rebuilt Bank-00 `Prepared`, `Obligations`, and `Diagnostics`; with that
+> patch, `CabolBlaster.Optimize` completes in 3.5s and reports
+> `Undetermined` instead of timing out, but warmed
+> `CabolBlaster.Theorems` still times out after 300s. A branch-local
+> generated-theorem output split under the same reducer also timed out
+> after 300s. The next Bank-00 work should target the remaining
+> `cabolContinueValue` / `State.Return` continuation bridge or
+> solver-side branch proof, not another source theorem, residual-list
+> reducer, or generated structural split pass.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account

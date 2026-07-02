@@ -864,6 +864,7 @@ patch_proof_fastpath() {
   done
 
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" && \
+     grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" && \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" && \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" && \
      grep -qF "def rewriteRelationalOperands?" "$relational" && \
@@ -873,6 +874,7 @@ patch_proof_fastpath() {
     return 0
   fi
   if grep -qF "def cabolOptimizeSuccessState?" "$opt_app" || \
+     grep -qF "def cabolRunDataListOpResidualSuccess?" "$opt_app" || \
      grep -qF "def cabolReducePlutusIntegerBuiltin?" "$opt_app" || \
      grep -qF "def rewriteUsingEqualityMap?" "$hypotheses" || \
      grep -qF "def rewriteRelationalOperands?" "$relational" || \
@@ -1096,6 +1098,18 @@ private def cabolConstListCaseStateName : Name :=
 private def cabolConstListCaseStateMatchName : Name :=
   Name.append cabolConstListCaseStateName `match_1
 
+private def cabolContinueValueName : Name :=
+  cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolContinueValue"]
+
+private def cabolRunDataListOpResidualName : Name :=
+  cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolRunDataListOpResidual"]
+
+private def cabolRunPairDataListOpResidualName : Name :=
+  cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolRunPairDataListOpResidual"]
+
+private def cabolRunConstListOpResidualName : Name :=
+  cabolName ["PlutusCore", "UPLC", "PreProcess", "cabolRunConstListOpResidual"]
+
 private def cabolDataTypeName : Name :=
   cabolName ["PlutusCore", "Data", "PlutusCore", "DataInternal", "Data"]
 
@@ -1180,6 +1194,27 @@ private def cabolByteStringTypeName : Name :=
 private def cabolConstTypeName : Name :=
   cabolName ["PlutusCore", "UPLC", "Term", "Const"]
 
+private def cabolCekValueVConName : Name :=
+  cabolName ["PlutusCore", "UPLC", "CekValue", "CekValue", "VCon"]
+
+private def cabolTermConstDataName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "Const", "Data"]
+
+private def cabolTermConstPairDataName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "Const", "PairData"]
+
+private def cabolTermConstDataListName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "Const", "ConstDataList"]
+
+private def cabolTermConstPairDataListName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "Const", "ConstPairDataList"]
+
+private def cabolTermConstListName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "Const", "ConstList"]
+
+private def cabolTermConstBoolName : Name :=
+  cabolName ["PlutusCore", "UPLC", "Term", "Const", "Bool"]
+
 private def cabolDataType : Expr :=
   mkConst cabolDataTypeName
 
@@ -1203,6 +1238,10 @@ private def cabolTrueExpr : Expr :=
 
 private def cabolFalseExpr : Expr :=
   mkConst ``false
+
+private def cabolNatLit? : Expr → Option Nat
+  | Expr.lit (Literal.natVal n) => some n
+  | _ => none
 
 private def cabolListType (elem : Expr) : Expr :=
   mkApp (mkConst ``List [levelZero]) elem
@@ -1596,6 +1635,30 @@ private def cabolMotiveReturns? (motive expected : Expr) : Bool :=
   | Expr.lam _ _ body _ => exprEq body expected
   | _ => false
 
+private def cabolMkVCon (c : Expr) : Expr :=
+  mkApp (mkConst cabolCekValueVConName) c
+
+private def cabolMkConstData (d : Expr) : Expr :=
+  mkApp (mkConst cabolTermConstDataName) d
+
+private def cabolMkConstPairData (d : Expr) : Expr :=
+  mkApp (mkConst cabolTermConstPairDataName) d
+
+private def cabolMkConstDataList (xs : Expr) : Expr :=
+  mkApp (mkConst cabolTermConstDataListName) xs
+
+private def cabolMkConstPairDataList (xs : Expr) : Expr :=
+  mkApp (mkConst cabolTermConstPairDataListName) xs
+
+private def cabolMkConstList (xs : Expr) : Expr :=
+  mkApp (mkConst cabolTermConstListName) xs
+
+private def cabolMkConstBool (b : Bool) : Expr :=
+  mkApp (mkConst cabolTermConstBoolName) (if b then cabolTrueExpr else cabolFalseExpr)
+
+private def cabolMkContinueValueState (remaining stack value : Expr) : Expr :=
+  mkApp3 (mkConst cabolContinueValueName) remaining stack value
+
 def cabolKeepCaseAppCompact? (_f : Expr) (args : Array Expr) : TranslateEnvT Bool := do
   let hasEqualityHypotheses := (← get).optEnv.hypothesisContext.equalityMap.size != 0
   return args.any cabolPropMotive? && !hasEqualityHypotheses
@@ -1701,6 +1764,126 @@ private partial def cabolDataCaseSuccess?
   else
     some (cabolMkDataCasesSuccess d onConstr onMap onList onI onB)
 
+private partial def cabolContinueValueSuccess
+    (remaining stack value : Expr) : Expr :=
+  cabolSuccessExpr (cabolMkContinueValueState remaining stack value)
+
+private partial def cabolResidualListCasesSuccess
+    (elem xs nilCase consBody : Expr) : Expr :=
+  if cabolHasHead xs ``List.nil then
+    nilCase
+  else if cabolHasHead xs ``List.cons then
+    match xs.getAppArgs[1]?, xs.getAppArgs[2]? with
+    | some head, some tail =>
+        let body := (consBody.instantiate1 tail).instantiate1 head
+        cabolSuccessExpr body
+    | _, _ => nilCase
+  else
+    let listType := cabolListType elem
+    let motive := cabolPropMotive listType
+    let consCase :=
+      mkLambda `head BinderInfo.default elem
+        (mkLambda `tail BinderInfo.default listType
+          (cabolSuccessExpr consBody))
+    mkAppN (mkConst ``List.casesOn [levelOne, levelZero])
+      #[elem, motive, xs, nilCase, consCase]
+
+private partial def cabolRunDataListOpResidualSuccess?
+    (remaining stack op xs : Expr) : Option Expr :=
+  match cabolNatLit? op with
+  | some 0 =>
+      let nilCase := mkConst ``False
+      let consBody :=
+        cabolMkContinueValueState
+          (cabolUnderBinders remaining 2)
+          (cabolUnderBinders stack 2)
+          (cabolMkVCon (cabolMkConstData (mkBVar 1)))
+      some (cabolResidualListCasesSuccess cabolDataType xs nilCase consBody)
+  | some 1 =>
+      let nilCase := mkConst ``False
+      let consBody :=
+        cabolMkContinueValueState
+          (cabolUnderBinders remaining 2)
+          (cabolUnderBinders stack 2)
+          (cabolMkVCon (cabolMkConstDataList (mkBVar 0)))
+      some (cabolResidualListCasesSuccess cabolDataType xs nilCase consBody)
+  | some 2 =>
+      let nilCase :=
+        cabolContinueValueSuccess remaining stack
+          (cabolMkVCon (cabolMkConstBool true))
+      let consBody :=
+        cabolMkContinueValueState
+          (cabolUnderBinders remaining 2)
+          (cabolUnderBinders stack 2)
+          (cabolMkVCon (cabolMkConstBool false))
+      some (cabolResidualListCasesSuccess cabolDataType xs nilCase consBody)
+  | _ => none
+
+private partial def cabolRunPairDataListOpResidualSuccess?
+    (remaining stack op xs : Expr) : Option Expr :=
+  match cabolNatLit? op with
+  | some 0 =>
+      let elem := cabolPairType cabolDataType cabolDataType
+      let nilCase := mkConst ``False
+      let consBody :=
+        cabolMkContinueValueState
+          (cabolUnderBinders remaining 2)
+          (cabolUnderBinders stack 2)
+          (cabolMkVCon (cabolMkConstPairData (mkBVar 1)))
+      some (cabolResidualListCasesSuccess elem xs nilCase consBody)
+  | some 1 =>
+      let elem := cabolPairType cabolDataType cabolDataType
+      let nilCase := mkConst ``False
+      let consBody :=
+        cabolMkContinueValueState
+          (cabolUnderBinders remaining 2)
+          (cabolUnderBinders stack 2)
+          (cabolMkVCon (cabolMkConstPairDataList (mkBVar 0)))
+      some (cabolResidualListCasesSuccess elem xs nilCase consBody)
+  | some 2 =>
+      let elem := cabolPairType cabolDataType cabolDataType
+      let nilCase :=
+        cabolContinueValueSuccess remaining stack
+          (cabolMkVCon (cabolMkConstBool true))
+      let consBody :=
+        cabolMkContinueValueState
+          (cabolUnderBinders remaining 2)
+          (cabolUnderBinders stack 2)
+          (cabolMkVCon (cabolMkConstBool false))
+      some (cabolResidualListCasesSuccess elem xs nilCase consBody)
+  | _ => none
+
+private partial def cabolRunConstListOpResidualSuccess?
+    (remaining stack op xs : Expr) : Option Expr :=
+  match cabolNatLit? op with
+  | some 0 =>
+      let nilCase := mkConst ``False
+      let consBody :=
+        cabolMkContinueValueState
+          (cabolUnderBinders remaining 2)
+          (cabolUnderBinders stack 2)
+          (cabolMkVCon (mkBVar 1))
+      some (cabolResidualListCasesSuccess cabolConstType xs nilCase consBody)
+  | some 1 =>
+      let nilCase := mkConst ``False
+      let consBody :=
+        cabolMkContinueValueState
+          (cabolUnderBinders remaining 2)
+          (cabolUnderBinders stack 2)
+          (cabolMkVCon (cabolMkConstList (mkBVar 0)))
+      some (cabolResidualListCasesSuccess cabolConstType xs nilCase consBody)
+  | some 2 =>
+      let nilCase :=
+        cabolContinueValueSuccess remaining stack
+          (cabolMkVCon (cabolMkConstBool true))
+      let consBody :=
+        cabolMkContinueValueState
+          (cabolUnderBinders remaining 2)
+          (cabolUnderBinders stack 2)
+          (cabolMkVCon (cabolMkConstBool false))
+      some (cabolResidualListCasesSuccess cabolConstType xs nilCase consBody)
+  | _ => none
+
 private partial def cabolSuccessState? (state : Expr) : Option Expr :=
   if cabolHasHead state cabolStateErrorName then
     some (mkConst ``False)
@@ -1731,6 +1914,21 @@ private partial def cabolSuccessState? (state : Expr) : Option Expr :=
           else
             none
       | _, _, _, _, _, _, _ => none
+    else if cabolHasHead state cabolRunDataListOpResidualName then
+      match args[0]?, args[1]?, args[2]?, args[3]? with
+      | some remaining, some stack, some op, some xs =>
+          cabolRunDataListOpResidualSuccess? remaining stack op xs
+      | _, _, _, _ => none
+    else if cabolHasHead state cabolRunPairDataListOpResidualName then
+      match args[0]?, args[1]?, args[2]?, args[3]? with
+      | some remaining, some stack, some op, some xs =>
+          cabolRunPairDataListOpResidualSuccess? remaining stack op xs
+      | _, _, _, _ => none
+    else if cabolHasHead state cabolRunConstListOpResidualName then
+      match args[0]?, args[1]?, args[2]?, args[3]? with
+      | some remaining, some stack, some op, some xs =>
+          cabolRunConstListOpResidualSuccess? remaining stack op xs
+      | _, _, _, _ => none
     else if cabolHasHead state cabolDataListCaseStateName ||
             cabolHasHead state cabolPairDataListCaseStateName ||
             cabolHasHead state cabolConstListCaseStateName then

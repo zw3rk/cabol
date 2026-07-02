@@ -2901,9 +2901,17 @@ dependencies.
   retained all valid-context facts also timed out. A later bounded
   structural-split probe destructured `ctx`, `txInfo`, `scriptInfo`,
   signatories, and the `OUTPUTS OCCURS 3` spine before
-  `simp_all; blaster`; it still timed out after 300s. Treat the next
-  Bank-00 step as success-state/residual CEK continuation reduction, not
-  another source pruning or generated structural split pass.
+  `simp_all; blaster`; it still timed out after 300s. A later
+  residual-list success-state reducer in the local Blaster proof
+  fastpath keeps the same nonrecursive Bank-00 profile building through
+  `Prepared`, `Obligations`, and `Diagnostics`, and moves
+  `CabolBlaster.Optimize` from a 300s timeout to a 3.5s
+  `Undetermined` diagnostic. The warmed theorem target still times out
+  after 300s, and a branch-local generated-theorem output split under
+  the same reducer also timed out after 300s. Treat the next Bank-00
+  step as the remaining `cabolContinueValue` / `State.Return`
+  continuation bridge or solver-side branch proof, not another source
+  pruning, residual-list reducer, or generated structural split pass.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling
