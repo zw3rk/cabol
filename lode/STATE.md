@@ -1596,7 +1596,13 @@ boundary phase, and expected failures. The
 `generated-model-skeleton` property constructs a Cardano scalar model, a
 Midnight pure-hash model, a rejected `PLUTUS-UPLC-V3` model, and an
 overwide `PIC X(64)` boundary scenario without rendering CABOL source.
-This closes the PBT-C skeleton only: invariant enforcement, renderers,
+The generated model now also has the first canonical invariant gate:
+`validate_program` and `validate_scenario` reject malformed model
+construction before rendering, including octet-vector-to-field
+reinterpretation, field-to-byte reinterpretation, mixed byte/scalar
+usage, `PLUTUS-UPLC-V3` modeled as success, invalid-profile nodes without
+expected diagnostics, and overwide boundary inputs modeled as success.
+This closes PBT-D for the shipped model fields: renderers,
 invalid-profile generators, scenario/ABI generators, shrinkers, replay
 files, oracles, and source-level `PROPERTY-TESTING SECTION` syntax remain
 open.
@@ -2452,8 +2458,9 @@ property replay files and randomized replay scenarios remain future
 MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract under the generated
 property harness. The typed generated model skeleton also exists for
-PBT-C; MZK-P is still blocked on canonical model invariants, renderers,
-scenario/ABI generation, shrinkers, and versioned replay files.
+PBT-C, and canonical model invariants exist for PBT-D; MZK-P is still
+blocked on renderers, scenario/ABI generation, shrinkers, and versioned
+replay files.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:

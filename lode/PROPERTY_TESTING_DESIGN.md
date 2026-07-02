@@ -349,12 +349,17 @@ framework work. The phase sections below remain the full specification.
    Cardano scalar program, one Midnight pure-hash program, one invalid
    `PLUTUS-UPLC-V3` target case, and one overwide-boundary scenario
    without rendering source.
-4. Execute PBT-D:
-   enforce canonical declaration invariants before rendering. The model,
-   not the renderer, decides whether a value is ordinary bytes,
-   cryptographic byte-vector data, scalar field data, private witness
-   data, public entry input, ledger snapshot data, or an invalid-profile
-   diagnostic fixture.
+4. PBT-D is now implemented:
+   `Generated_model.validate_program` and `validate_scenario` enforce
+   canonical declaration invariants before rendering. The model, not the
+   renderer, decides whether a value is ordinary bytes, cryptographic
+   byte-vector data, scalar field data, private witness data, public
+   entry input, ledger snapshot data, or an invalid-profile diagnostic
+   fixture. The `generated-model-invariants` property checks valid
+   Cardano/Midnight/invalid-target/overwide fixtures and rejects
+   octet-vector-to-field reinterpretation, field-to-byte reinterpretation,
+   mixed byte/scalar usage, accepted `PLUTUS-UPLC-V3`, missing
+   invalid-profile diagnostics, and overwide boundary success.
 5. Execute PBT-E:
    emit real CABOL for `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1`.
    Render Midnight v1 forms only: `FUNCTION PERSISTENT-HASH(...)`,
@@ -425,7 +430,9 @@ Current status:
 - Implemented: initial typed generated model skeleton and construction
   property for Cardano, Midnight, invalid target, and overwide-boundary
   cases.
-- Not implemented yet: canonical invariant enforcement, source renderers,
+- Implemented: canonical generated-model invariant validation with the
+  `generated-model-invariants` property.
+- Not implemented yet: source renderers,
   invalid-profile generators, scenario/ABI generators, shrinkers,
   full replay files, pure oracles, backend property commands, and
   source-level property declarations.
@@ -523,37 +530,37 @@ Done when:
 
 #### PBT-D: Enforce Canonical Type, Domain, And Privacy Invariants
 
-Status: first open implementation slice after PBT-C.
+Status: shipped for initial generated-model invariant validation.
 
 Next actions:
 
-1. Encode the canonical declaration triple:
-   source spelling, canonical `PIC`, canonical `USAGE`, and semantic
-   domain.
-2. Encode privacy role separately from type domain:
-   public entry input, public ledger snapshot, ledger output,
-   private witness input, local scratch, and invalid-profile fixture.
-3. Encode boundary phase:
-   source-only, compile, input-adapter, proof-setup, contract-reject,
-   verifier-reject, emitter-unsupported, artifact-lifecycle, or
-   external-tool.
-4. Reject model construction that maps `OCTET-VECTOR LENGTH N` to
-   `PIC 9(78)`, treats `ZK-FIELD-ELEMENT` as a byte vector, combines
-   byte-vector sugar with scalar usage, accepts `PLUTUS-UPLC-V3`, or
-   omits an expected diagnostic for an invalid-profile node.
-5. Preserve the distinction between ordinary `PIC X(N)` max-width text
-   and exact `OCTET-VECTOR LENGTH N` byte vectors.
+1. Keep `Generated_model.validate_program` and `validate_scenario` as
+   the source-free invariant gate before any renderer or shrinker runs.
+2. Keep the canonical declaration triple explicit: source spelling,
+   canonical `PIC`, canonical `USAGE`, and semantic domain.
+3. Keep privacy role separate from type domain: public entry input,
+   public ledger snapshot, ledger output, private witness input, local
+   scratch, and invalid-profile fixture.
+4. Keep boundary phase explicit: source-only, compile, input-adapter,
+   proof-setup, contract-reject, verifier-reject, emitter-unsupported,
+   artifact-lifecycle, or external-tool.
+5. Extend the validator as new model node kinds land; do not move these
+   checks into renderers.
 
 Done when:
 
-- invariant tests fail before rendering for every type/domain
-  conflation the Midnight design rejects;
-- shrinkers and renderers can rely on model invariants instead of
-  rechecking the same policy ad hoc.
+- `dune exec test/property/test_generated_properties.exe -- --property generated-model-invariants` passes;
+- the property rejects `PLUTUS-UPLC-V3` modeled as success,
+  byte/scalar mixed declarations, width-based reinterpretation of
+  32-byte values as field scalars, field sugar reinterpreted as bytes,
+  missing expected diagnostics for invalid-profile nodes, and overwide
+  boundary values modeled as success;
+- shrinkers and renderers can rely on model invariants for the shipped
+  model fields instead of rechecking the same policy ad hoc.
 
 #### PBT-E: Render Positive CABOL Source
 
-Status: blocked on PBT-D.
+Status: first open implementation slice after PBT-D.
 
 Next actions:
 
@@ -828,18 +835,20 @@ Current disposition at HEAD: PBT-A exists as the ongoing guard because
 the corpus QCheck executable is implemented and passing. PBT-B is
 implemented as the generated-property harness plus the first concrete
 Midnight proof-runner replay-schema property. PBT-C is implemented as the
-typed generated model skeleton plus construction property. PBT-D is the
-first open implementation slice. PBT-E through PBT-N are intentionally
-open and should remain blocked on their listed predecessors, except for
-small design spikes that do not claim implementation status.
+typed generated model skeleton plus construction property. PBT-D is
+implemented as the generated-model invariant validator plus property.
+PBT-E is the first open implementation slice. PBT-F through PBT-N are
+intentionally open and should remain blocked on their listed
+predecessors, except for small design spikes that do not claim
+implementation status.
 
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
 | PBT-A | Ongoing guard, implemented | preserve corpus smoke | Keep the existing corpus property executable untouched except for harness plumbing needed to coexist with generated tests. | `dune exec test/property/test_compiler_properties.exe` passes before and after every property-framework slice. |
 | PBT-B | Shipped | generated harness executable | Keep `test/property/test_generated_properties.ml` as the generated-property executable with deterministic seed/count/shrink-limit/target/backend/property/replay-output flags, generated-specific output, and the `midnight-proof-runner-replay-schema` property. | `dune exec test/property/test_generated_properties.exe` and the explicit seed/filter command above pass independently from the corpus executable. |
 | PBT-C | Shipped | typed model skeleton | Keep `test/property/generated_model.ml` as the source-free typed model layer for targets, backend modes, programs, divisions, declarations, sections, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node carries a stable model ID. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-skeleton` constructs one Cardano scalar program, one Midnight pure-hash program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
-| PBT-D | First open slice | canonical declaration intent | Add invariant checks for `(source spelling, canonical PIC, canonical USAGE, semantic domain, privacy role, boundary phase, expected diagnostic)`. Encode the `OCTET-VECTOR` byte-domain and `ZK-FIELD-ELEMENT` scalar-domain decisions here, not in renderers. | Tests reject `PLUTUS-UPLC-V3`, byte/scalar mixed declarations, width-based reinterpretation of 32-byte values as field scalars, and missing expected diagnostics for invalid-profile nodes. |
-| PBT-E | Blocked on PBT-D | positive renderers | Render valid `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL from typed models. Midnight output must use only the v1 forms: intrinsic `FUNCTION PERSISTENT-HASH`, explicit `CALL ... RETURNING`, byte-vector declarations, scalar declarations, and source-to-target disclosure. | Rendered positive sources parse through the real parser. Snapshot tests cover at least pure Cardano scalar, Midnight pure hash, Midnight ledger read, and Midnight disclosed write shapes. |
+| PBT-D | Shipped | canonical declaration intent | Keep `Generated_model.validate_program` and `validate_scenario` as the source-free invariant gate for `(source spelling, canonical PIC, canonical USAGE, semantic domain, privacy role, boundary phase, expected diagnostic)`. Encode the `OCTET-VECTOR` byte-domain and `ZK-FIELD-ELEMENT` scalar-domain decisions here, not in renderers. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invariants` rejects `PLUTUS-UPLC-V3` modeled as success, byte/scalar mixed declarations, width-based reinterpretation of 32-byte values as field scalars, field sugar reinterpreted as bytes, missing invalid-profile diagnostics, and overwide boundary values modeled as success. |
+| PBT-E | First open slice | positive renderers | Render valid `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL from typed models. Midnight output must use only the v1 forms: intrinsic `FUNCTION PERSISTENT-HASH`, explicit `CALL ... RETURNING`, byte-vector declarations, scalar declarations, and source-to-target disclosure. | Rendered positive sources parse through the real parser. Snapshot tests cover at least pure Cardano scalar, Midnight pure hash, Midnight ledger read, and Midnight disclosed write shapes. |
 | PBT-F | Blocked on PBT-E | invalid-profile renderers | Render negative sources/scenarios only when the model carries a matching expected diagnostic: missing/unknown target, `PLUTUS-UPLC-V3`, old hash `CALL`, implicit-output witness `USING`, reversed disclosure, byte/scalar mix, malformed direct-emitter row, overwide public input, and overwide witness return. | Each invalid-profile fixture fails at the expected parser, target, type, privacy, adapter, proof-setup, or emitter phase. No invalid renderer is callable from a positive generator path. |
 | PBT-G | Blocked on PBT-E/PBT-F | parser and intent roundtrip | Parse rendered positive sources with the real parser and compare the AST/lowered intent back to the model: target, storage domain, canonical type metadata, function expression nodes, disclosure direction, entry boundaries, and property-facing names. | Renderer mistakes produce model-ID/source-span failures before backend compilation. Invalid-profile failures compare stable diagnostic phase/code instead of human message strings. |
 | PBT-H | Blocked on PBT-G and ABI sidecar stability | scenario and ABI generators | Generate entry arguments, ledger snapshots, maps, witness returns, expected returns, expected ledger writes, and local failure phases from the ABI sidecar rather than from source-name heuristics. | Pure, ledger-read, ledger-write, map, witness, and bulletin-board scenarios replay without rerunning the generator. Public boundary failures are `input-adapter`; witness failures are `proof-setup`; private values are redacted or digested. |

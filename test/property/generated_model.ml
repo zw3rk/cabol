@@ -199,6 +199,13 @@ type program = {
   expected_outcome : expected_outcome;
 }
 
+type invariant_violation = {
+  violation_id : model_id;
+  model_id : model_id;
+  diagnostic_code : string;
+  message : string;
+}
+
 let spelling source_text =
   {
     source_text;
@@ -225,6 +232,427 @@ let failure_phase_name = function
   | Phase_emitter_unsupported -> "emitter-unsupported"
   | Phase_artifact_lifecycle -> "artifact-lifecycle"
   | Phase_external_tool -> "external-tool"
+
+let semantic_domain_name = function
+  | Domain_integer -> "integer"
+  | Domain_boolean -> "boolean"
+  | Domain_bytes -> "bytes"
+  | Domain_byte_vector -> "byte-vector"
+  | Domain_field -> "field"
+  | Domain_data -> "data"
+  | Domain_map -> "map"
+  | Domain_invalid_profile -> "invalid-profile"
+
+let canonical_usage_name = function
+  | Usage_display -> "DISPLAY"
+  | Usage_computational_x -> "COMPUTATIONAL-X"
+  | Usage_octet_vector -> "OCTET-VECTOR"
+  | Usage_zk_field_element -> "ZK-FIELD-ELEMENT"
+  | Usage_data -> "DATA"
+
+let has_prefix prefix text =
+  let prefix_length = String.length prefix in
+  String.length text >= prefix_length
+  && String.sub text 0 prefix_length = prefix
+
+let contains_text needle haystack =
+  let needle_length = String.length needle in
+  let haystack_length = String.length haystack in
+  if needle_length = 0 then true
+  else
+    let rec loop index =
+      index + needle_length <= haystack_length
+      && (String.sub haystack index needle_length = needle || loop (index + 1))
+    in
+    loop 0
+
+let find_char_from text start character =
+  let rec loop index =
+    if index >= String.length text then None
+    else if text.[index] = character then Some index
+    else loop (index + 1)
+  in
+  loop start
+
+let normalize_pic pic = String.uppercase_ascii (String.trim pic)
+
+let parse_pic_x_width = function
+  | None -> None
+  | Some pic ->
+      let normalized = normalize_pic pic in
+      let prefix = "PIC X(" in
+      let start = String.length prefix in
+      if not (has_prefix prefix normalized) then None
+      else
+        match find_char_from normalized start ')' with
+        | None -> None
+        | Some stop ->
+            let width_text = String.sub normalized start (stop - start) in
+            (try Some (int_of_string width_text) with Failure _ -> None)
+
+let pic_is_x pic = Option.is_some (parse_pic_x_width pic)
+
+let pic_is_field_scalar = function
+  | None -> false
+  | Some pic -> String.equal (normalize_pic pic) "PIC 9(78)"
+
+let violation ~owner ~code ~message =
+  {
+    violation_id = owner ^ ":" ^ code;
+    model_id = owner;
+    diagnostic_code = code;
+    message;
+  }
+
+let expected_failure_opt = function
+  | Expect_failure failure -> Some failure
+  | Expect_success _ -> None
+
+let expected_failure_has_code expected_outcome code =
+  match expected_failure_opt expected_outcome with
+  | Some failure -> String.equal failure.diagnostic_code code
+  | None -> false
+
+let invalid_profile_declaration declaration =
+  declaration.semantic_domain = Domain_invalid_profile
+  || declaration.privacy_role = Invalid_profile_fixture
+
+let expected_failure_is_complete (failure : expected_failure option) =
+  match failure with
+  | Some failure ->
+      String.trim failure.diagnostic_code <> ""
+      && String.trim failure.source_construct <> ""
+  | None -> false
+
+let source_mentions declaration token =
+  contains_text token declaration.spelling.normalized_text
+
+let validate_source_spelling declaration =
+  let expected = String.uppercase_ascii (String.trim declaration.spelling.source_text) in
+  if String.equal declaration.spelling.normalized_text expected then []
+  else
+    [
+      violation ~owner:declaration.declaration_id
+        ~code:"CABOL-MODEL-SOURCE-SPELLING"
+        ~message:"source spelling normalization is not canonical";
+    ]
+
+let validate_sugar_canonicalization declaration =
+  if invalid_profile_declaration declaration then []
+  else
+    let mentions_octet = source_mentions declaration "OCTET-VECTOR" in
+    let mentions_field = source_mentions declaration "ZK-FIELD-ELEMENT" in
+    let mixed =
+      if mentions_octet && mentions_field then
+        [
+          violation ~owner:declaration.declaration_id
+            ~code:"CABOL-MODEL-MIXED-BYTE-SCALAR"
+            ~message:
+              "byte-vector sugar and scalar-field usage must not be combined";
+        ]
+      else []
+    in
+    let octet =
+      if mentions_octet
+         && (declaration.canonical_usage <> Usage_octet_vector
+            || not (pic_is_x declaration.canonical_pic))
+      then
+        [
+          violation ~owner:declaration.declaration_id
+            ~code:"CABOL-MODEL-SUGAR-CANONICALIZATION"
+            ~message:
+              "OCTET-VECTOR spelling must canonicalize to PIC X(N) USAGE \
+               OCTET-VECTOR";
+        ]
+      else []
+    in
+    let field =
+      if mentions_field
+         && (declaration.canonical_usage <> Usage_computational_x
+            || not (pic_is_field_scalar declaration.canonical_pic))
+      then
+        [
+          violation ~owner:declaration.declaration_id
+            ~code:"CABOL-MODEL-SUGAR-CANONICALIZATION"
+            ~message:
+              "ZK-FIELD-ELEMENT spelling must canonicalize to PIC 9(78) \
+               USAGE COMPUTATIONAL-X";
+        ]
+      else []
+    in
+    mixed @ octet @ field
+
+let validate_usage_domain declaration =
+  if invalid_profile_declaration declaration then []
+  else
+    let owner = declaration.declaration_id in
+    match declaration.canonical_usage with
+    | Usage_octet_vector ->
+        let pic =
+          if pic_is_x declaration.canonical_pic then []
+          else
+            [
+              violation ~owner ~code:"CABOL-MODEL-PIC-USAGE"
+                ~message:"OCTET-VECTOR usage requires canonical PIC X(N)";
+            ]
+        in
+        let domain =
+          if declaration.semantic_domain = Domain_byte_vector then []
+          else
+            [
+              violation ~owner ~code:"CABOL-MODEL-DOMAIN-USAGE"
+                ~message:
+                  "OCTET-VECTOR usage must stay in the byte-vector domain";
+            ]
+        in
+        pic @ domain
+    | Usage_computational_x ->
+        let pic =
+          if pic_is_field_scalar declaration.canonical_pic then []
+          else
+            [
+              violation ~owner ~code:"CABOL-MODEL-PIC-USAGE"
+                ~message:
+                  "COMPUTATIONAL-X scalar usage requires canonical PIC 9(78)";
+            ]
+        in
+        let domain =
+          if declaration.semantic_domain = Domain_field then []
+          else
+            [
+              violation ~owner ~code:"CABOL-MODEL-DOMAIN-USAGE"
+                ~message:"COMPUTATIONAL-X usage must stay in the field domain";
+            ]
+        in
+        pic @ domain
+    | Usage_zk_field_element ->
+        [
+          violation ~owner ~code:"CABOL-MODEL-USAGE-NOT-CANONICAL"
+            ~message:
+              "ZK-FIELD-ELEMENT is source sugar; canonical usage must be \
+               COMPUTATIONAL-X";
+        ]
+    | Usage_display ->
+        if declaration.semantic_domain = Domain_byte_vector
+           || declaration.semantic_domain = Domain_field
+        then
+          [
+            violation ~owner ~code:"CABOL-MODEL-DOMAIN-USAGE"
+              ~message:
+                "DISPLAY usage cannot carry byte-vector or field semantics";
+          ]
+        else []
+    | Usage_data ->
+        if declaration.semantic_domain = Domain_data
+           || declaration.semantic_domain = Domain_map
+        then []
+        else
+          [
+            violation ~owner ~code:"CABOL-MODEL-DOMAIN-USAGE"
+              ~message:"DATA usage must stay in the data or map domain";
+          ]
+
+let validate_midnight_boundary_phase target declaration =
+  match target with
+  | Midnight_zkir_v1 -> (
+      let owner = declaration.declaration_id in
+      match declaration.privacy_role with
+      | Public_entry_input | Public_ledger_snapshot ->
+          if declaration.boundary_phase = Phase_input_adapter then []
+          else
+            [
+              violation ~owner ~code:"CABOL-MODEL-BOUNDARY-PHASE"
+                ~message:
+                  "Midnight public boundary values fail in input-adapter";
+            ]
+      | Private_witness_input ->
+          if declaration.boundary_phase = Phase_proof_setup then []
+          else
+            [
+              violation ~owner ~code:"CABOL-MODEL-BOUNDARY-PHASE"
+                ~message:"Midnight witness values fail in proof-setup";
+            ]
+      | Source_only | Public_ledger_output | Local_scratch
+      | Invalid_profile_fixture ->
+          [])
+  | Cardano_uplc_v3 | Unsupported_target _ -> []
+
+let validate_declaration ~target declaration =
+  validate_source_spelling declaration
+  @ validate_sugar_canonicalization declaration
+  @ validate_usage_domain declaration
+  @ validate_midnight_boundary_phase target declaration
+
+let validate_invalid_profile_expected_failure owner expected_outcome
+    has_invalid_profile =
+  if (not has_invalid_profile)
+     || expected_failure_is_complete (expected_failure_opt expected_outcome)
+  then []
+  else
+    [
+      violation ~owner ~code:"CABOL-MODEL-INVALID-PROFILE-DIAGNOSTIC"
+        ~message:"invalid-profile model nodes must carry an expected failure";
+    ]
+
+let validate_target (program : program) =
+  match program.target with
+  | Cardano_uplc_v3 | Midnight_zkir_v1 -> []
+  | Unsupported_target { spelling; reason_code } ->
+      let reason =
+        if String.trim reason_code <> "" then []
+        else
+          [
+            violation ~owner:program.program_id
+              ~code:"CABOL-MODEL-TARGET-DIAGNOSTIC"
+              ~message:"unsupported targets must carry a reason code";
+          ]
+      in
+      let expected =
+        match expected_failure_opt program.expected_outcome with
+        | Some failure
+          when failure.phase = Phase_compile
+               && String.equal failure.diagnostic_code reason_code ->
+            []
+        | Some failure ->
+            [
+              violation ~owner:program.program_id
+                ~code:"CABOL-MODEL-TARGET-DIAGNOSTIC"
+                ~message:
+                  (Printf.sprintf
+                     "unsupported target %s expected compile diagnostic %s, got \
+                      %s/%s"
+                     spelling reason_code (failure_phase_name failure.phase)
+                     failure.diagnostic_code);
+            ]
+        | None ->
+            [
+              violation ~owner:program.program_id
+                ~code:"CABOL-MODEL-TARGET-UNSUPPORTED"
+                ~message:
+                  (Printf.sprintf
+                     "unsupported target %s must not be modeled as success"
+                     spelling);
+            ]
+      in
+      reason @ expected
+
+let byte_length_of_hex bytes_hex =
+  if String.length bytes_hex mod 2 = 0 then Some (String.length bytes_hex / 2)
+  else None
+
+let expected_boundary_phase declaration =
+  match declaration.privacy_role with
+  | Private_witness_input -> Phase_proof_setup
+  | Public_entry_input | Public_ledger_snapshot -> Phase_input_adapter
+  | Source_only | Public_ledger_output | Local_scratch
+  | Invalid_profile_fixture ->
+      declaration.boundary_phase
+
+let validate_scenario_input (scenario : scenario) input =
+  let declaration = input.declaration in
+  let declaration_violations =
+    validate_declaration ~target:Midnight_zkir_v1 declaration
+  in
+  let domain_violations =
+    match input.value with
+    | Scenario_integer _ ->
+        if declaration.semantic_domain = Domain_integer then []
+        else
+          [
+            violation ~owner:input.input_id
+              ~code:"CABOL-MODEL-SCENARIO-DOMAIN"
+              ~message:"integer scenario value must target an integer field";
+          ]
+    | Scenario_bytes_hex { bytes_hex; semantic_domain; _ } ->
+        let kind =
+          if semantic_domain = declaration.semantic_domain then []
+          else
+            [
+              violation ~owner:input.input_id
+                ~code:"CABOL-MODEL-SCENARIO-DOMAIN"
+                ~message:
+                  (Printf.sprintf
+                     "scenario value domain %s does not match declaration \
+                      domain %s"
+                     (semantic_domain_name semantic_domain)
+                     (semantic_domain_name declaration.semantic_domain));
+            ]
+        in
+        let width =
+          match (parse_pic_x_width declaration.canonical_pic, byte_length_of_hex bytes_hex) with
+          | Some width, Some byte_length when byte_length > width -> (
+              match expected_failure_opt scenario.expected_outcome with
+              | Some failure
+                when String.equal failure.diagnostic_code "MIDNIGHT-SIZE-001"
+                     && failure.phase = expected_boundary_phase declaration ->
+                  []
+              | Some failure ->
+                  [
+                    violation ~owner:input.input_id
+                      ~code:"CABOL-MODEL-SIZE-DIAGNOSTIC"
+                      ~message:
+                        (Printf.sprintf
+                           "overwide boundary value must expect \
+                            MIDNIGHT-SIZE-001/%s, got %s/%s"
+                           (failure_phase_name
+                              (expected_boundary_phase declaration))
+                           (failure_phase_name failure.phase)
+                           failure.diagnostic_code);
+                  ]
+              | None ->
+                  [
+                    violation ~owner:input.input_id
+                      ~code:"CABOL-MODEL-SIZE-DIAGNOSTIC"
+                      ~message:
+                        "overwide boundary value must be modeled as a local \
+                         size diagnostic";
+                  ])
+          | _ -> []
+        in
+        kind @ width
+  in
+  declaration_violations @ domain_violations
+
+let validate_scenario (scenario : scenario) =
+  let has_invalid_profile =
+    List.exists
+      (fun input -> invalid_profile_declaration input.declaration)
+      scenario.inputs
+  in
+  validate_invalid_profile_expected_failure scenario.scenario_id
+    scenario.expected_outcome has_invalid_profile
+  @ List.concat_map (validate_scenario_input scenario) scenario.inputs
+
+let division_declarations (division : division) =
+  List.concat_map
+    (fun (section : section) -> section.declarations)
+    division.sections
+
+let entry_declarations (program : program) =
+  List.concat_map (fun entry -> entry.public_arguments) program.entry_points
+
+let program_declarations (program : program) =
+  program.declarations
+  @ List.concat_map division_declarations program.divisions
+  @ entry_declarations program
+
+let validate_program (program : program) =
+  let declarations = program_declarations program in
+  let has_invalid_profile =
+    List.exists invalid_profile_declaration declarations
+  in
+  validate_target program
+  @ validate_invalid_profile_expected_failure program.program_id
+      program.expected_outcome has_invalid_profile
+  @ List.concat_map (validate_declaration ~target:program.target) declarations
+  @ List.concat_map validate_scenario program.scenarios
+
+let invariant_violation_summary violation =
+  Printf.sprintf "%s:%s:%s" violation.model_id violation.diagnostic_code
+    violation.message
+
+let format_invariant_violations violations =
+  String.concat "; " (List.map invariant_violation_summary violations)
 
 let id_of_expression = function
   | Expr_integer { expression_id; _ }
@@ -598,4 +1026,126 @@ let overwide_boundary_scenario () =
         };
       ];
     expected_outcome = Expect_failure failure;
+  }
+
+let invalid_octet_vector_reinterpreted_as_field_program () =
+  let declaration =
+    {
+      declaration_id = "model:decl:invalid:octet-vector-as-field";
+      source_name = "SECRET-KEY";
+      compact_name = "secret_key";
+      spelling = spelling "05 SECRET-KEY OCTET-VECTOR LENGTH 32.";
+      canonical_pic = Some "PIC 9(78)";
+      canonical_usage = Usage_computational_x;
+      semantic_domain = Domain_field;
+      privacy_role = Public_entry_input;
+      boundary_phase = Phase_input_adapter;
+    }
+  in
+  {
+    program_id = "model:program:invalid:octet-vector-as-field";
+    contract_name = "INVALID-OCTET-VECTOR-AS-FIELD";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions = [];
+    declarations = [ declaration ];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = success "model:outcome:invalid:octet-vector-as-field";
+  }
+
+let invalid_zk_field_reinterpreted_as_byte_vector_program () =
+  let declaration =
+    {
+      declaration_id = "model:decl:invalid:zk-field-as-bytes";
+      source_name = "SECRET-SCALAR";
+      compact_name = "secret_scalar";
+      spelling = spelling "05 SECRET-SCALAR ZK-FIELD-ELEMENT.";
+      canonical_pic = Some "PIC X(32)";
+      canonical_usage = Usage_octet_vector;
+      semantic_domain = Domain_byte_vector;
+      privacy_role = Public_entry_input;
+      boundary_phase = Phase_input_adapter;
+    }
+  in
+  {
+    program_id = "model:program:invalid:zk-field-as-bytes";
+    contract_name = "INVALID-ZK-FIELD-AS-BYTES";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions = [];
+    declarations = [ declaration ];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = success "model:outcome:invalid:zk-field-as-bytes";
+  }
+
+let invalid_mixed_byte_scalar_usage_program () =
+  let declaration =
+    {
+      declaration_id = "model:decl:invalid:mixed-byte-scalar";
+      source_name = "SECRET-KEY";
+      compact_name = "secret_key";
+      spelling =
+        spelling
+          "05 SECRET-KEY OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.";
+      canonical_pic = Some "PIC X(32)";
+      canonical_usage = Usage_octet_vector;
+      semantic_domain = Domain_byte_vector;
+      privacy_role = Public_entry_input;
+      boundary_phase = Phase_input_adapter;
+    }
+  in
+  {
+    program_id = "model:program:invalid:mixed-byte-scalar";
+    contract_name = "INVALID-MIXED-BYTE-SCALAR";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions = [];
+    declarations = [ declaration ];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = success "model:outcome:invalid:mixed-byte-scalar";
+  }
+
+let unsupported_target_success_program () =
+  let program = invalid_target_program () in
+  {
+    program with
+    program_id = "model:program:invalid-target-success";
+    expected_outcome = success "model:outcome:invalid-target:success";
+  }
+
+let invalid_profile_without_diagnostic_program () =
+  let declaration =
+    {
+      declaration_id = "model:decl:invalid-profile:missing-diagnostic";
+      source_name = "BAD-SOURCE";
+      compact_name = "bad_source";
+      spelling = spelling "05 BAD-SOURCE OCTET-ECTOR LENGTH 32.";
+      canonical_pic = None;
+      canonical_usage = Usage_display;
+      semantic_domain = Domain_invalid_profile;
+      privacy_role = Invalid_profile_fixture;
+      boundary_phase = Phase_compile;
+    }
+  in
+  {
+    program_id = "model:program:invalid-profile:missing-diagnostic";
+    contract_name = "INVALID-PROFILE-MISSING-DIAGNOSTIC";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions = [];
+    declarations = [ declaration ];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = success "model:outcome:invalid-profile:missing-diagnostic";
+  }
+
+let overwide_boundary_success_scenario () =
+  let scenario = overwide_boundary_scenario () in
+  {
+    scenario with
+    scenario_id = "model:scenario:midnight:overwide-message-success";
+    expected_outcome = success "model:outcome:midnight:overwide-success";
   }

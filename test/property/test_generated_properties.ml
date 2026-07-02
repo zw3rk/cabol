@@ -33,6 +33,8 @@ let property_midnight_replay_schema =
 
 let property_generated_model_skeleton = "generated-model-skeleton"
 
+let property_generated_model_invariants = "generated-model-invariants"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -55,7 +57,8 @@ let usage () =
     ^ "[--property NAME] [--replay-output DIR]\n"
     ^ "properties:\n  "
     ^ property_midnight_replay_schema ^ "\n  "
-    ^ property_generated_model_skeleton ^ "\n"
+    ^ property_generated_model_skeleton ^ "\n  "
+    ^ property_generated_model_invariants ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -345,6 +348,46 @@ let assert_model_ids_nonempty label program =
          if String.trim id = "" then
            failwith (label ^ " contains an empty model id"))
 
+let assert_no_model_violations label violations =
+  match violations with
+  | [] -> ()
+  | _ ->
+      failwith
+        (Printf.sprintf "%s unexpected invariant violations: %s" label
+           (Model.format_invariant_violations violations))
+
+let assert_program_valid label program =
+  assert_no_model_violations label (Model.validate_program program)
+
+let assert_scenario_valid label scenario =
+  assert_no_model_violations label (Model.validate_scenario scenario)
+
+let assert_program_violation label expected_code program =
+  let violations = Model.validate_program program in
+  if
+    not
+      (List.exists
+         (fun violation ->
+           String.equal violation.Model.diagnostic_code expected_code)
+         violations)
+  then
+    failwith
+      (Printf.sprintf "%s expected invariant violation %s, got %s" label
+         expected_code (Model.format_invariant_violations violations))
+
+let assert_scenario_violation label expected_code scenario =
+  let violations = Model.validate_scenario scenario in
+  if
+    not
+      (List.exists
+         (fun violation ->
+           String.equal violation.Model.diagnostic_code expected_code)
+         violations)
+  then
+    failwith
+      (Printf.sprintf "%s expected invariant violation %s, got %s" label
+         expected_code (Model.format_invariant_violations violations))
+
 let assert_target label expected program =
   let actual = Model.target_name program.Model.target in
   if not (String.equal actual expected) then
@@ -433,6 +476,33 @@ let assert_generated_model_skeleton () =
       | Model.Scenario_integer _ ->
           failwith "overwide scenario must preserve byte payload")
   | _ -> failwith "overwide scenario must contain one input")
+
+let assert_generated_model_invariants () =
+  assert_program_valid "cardano scalar model" (Model.cardano_scalar_program ());
+  assert_program_valid "midnight pure-hash model"
+    (Model.midnight_pure_hash_program ());
+  assert_program_valid "invalid target fixture"
+    (Model.invalid_target_program ());
+  assert_scenario_valid "overwide boundary fixture"
+    (Model.overwide_boundary_scenario ());
+  assert_program_violation "octet-vector-as-field model"
+    "CABOL-MODEL-SUGAR-CANONICALIZATION"
+    (Model.invalid_octet_vector_reinterpreted_as_field_program ());
+  assert_program_violation "zk-field-as-bytes model"
+    "CABOL-MODEL-SUGAR-CANONICALIZATION"
+    (Model.invalid_zk_field_reinterpreted_as_byte_vector_program ());
+  assert_program_violation "mixed byte/scalar model"
+    "CABOL-MODEL-MIXED-BYTE-SCALAR"
+    (Model.invalid_mixed_byte_scalar_usage_program ());
+  assert_program_violation "unsupported target success model"
+    "CABOL-MODEL-TARGET-UNSUPPORTED"
+    (Model.unsupported_target_success_program ());
+  assert_program_violation "invalid-profile missing diagnostic model"
+    "CABOL-MODEL-INVALID-PROFILE-DIAGNOSTIC"
+    (Model.invalid_profile_without_diagnostic_program ());
+  assert_scenario_violation "overwide boundary success scenario"
+    "CABOL-MODEL-SIZE-DIAGNOSTIC"
+    (Model.overwide_boundary_success_scenario ())
 
 let compile_midnight_replay_scenario scenario iteration =
   let dir =
@@ -610,7 +680,7 @@ let run_midnight_replay_schema_property cfg =
         exit 1
     done
 
-let report_model_failure cfg ~message =
+let report_model_failure cfg ~property ~code ~message =
   let replay_path =
     match cfg.replay_output_dir with
     | None -> None
@@ -618,21 +688,20 @@ let report_model_failure cfg ~message =
         ensure_dir dir;
         let path =
           Filename.concat dir
-            (Printf.sprintf "%s-seed-%d.json" property_generated_model_skeleton
-               cfg.seed)
+            (Printf.sprintf "%s-seed-%d.json" property cfg.seed)
         in
         let json =
           `Assoc
             [
               ("format", `String "cabol-generated-property-failure-replay");
               ("version", `Int 1);
-              ("property", `String property_generated_model_skeleton);
+              ("property", `String property);
               ("seed", `Int cfg.seed);
               ("shrinkLimit", `Int cfg.shrink_limit);
               ("target", `String "<model-skeleton-mixed-targets>");
               ("backendMode", `String "<model-skeleton-mixed-backends>");
               ("phase", `String "source-only");
-              ("code", `String "generated-model-skeleton-invalid");
+              ("code", `String code);
               ("message", `String message);
             ]
         in
@@ -641,11 +710,10 @@ let report_model_failure cfg ~message =
   in
   Printf.eprintf
     "GENERATED-PROPERTY-FAILED property=%s seed=%d iteration=0 "
-    property_generated_model_skeleton cfg.seed;
+    property cfg.seed;
   Printf.eprintf
     "target=%s backend=%s phase=source-only code=%s replay=%s\n"
-    "<model-skeleton-mixed-targets>" "<model-skeleton-mixed-backends>"
-    "generated-model-skeleton-invalid"
+    "<model-skeleton-mixed-targets>" "<model-skeleton-mixed-backends>" code
     (Option.value replay_path ~default:"<none>");
   Printf.eprintf "%s\n" message
 
@@ -659,17 +727,40 @@ let run_generated_model_skeleton_property cfg =
       "scenario=typed-model-skeleton target=mixed backend=mixed shrinkLimit=%d\n%!"
       cfg.shrink_limit
   with exn ->
-    report_model_failure cfg ~message:(Printexc.to_string exn);
+    report_model_failure cfg ~property:property_generated_model_skeleton
+      ~code:"generated-model-skeleton-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
+let run_generated_model_invariants_property cfg =
+  try
+    assert_generated_model_invariants ();
+    Printf.printf
+      "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_invariants cfg.seed;
+    Printf.printf
+      "scenario=typed-model-invariants target=mixed backend=mixed shrinkLimit=%d\n%!"
+      cfg.shrink_limit
+  with exn ->
+    report_model_failure cfg ~property:property_generated_model_invariants
+      ~code:"generated-model-invariant-invalid"
+      ~message:(Printexc.to_string exn);
     exit 1
 
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
-      [ property_generated_model_skeleton; property_midnight_replay_schema ]
+      [
+        property_generated_model_skeleton;
+        property_generated_model_invariants;
+        property_midnight_replay_schema;
+      ]
   | Some name when String.equal name property_midnight_replay_schema ->
       [ property_midnight_replay_schema ]
   | Some name when String.equal name property_generated_model_skeleton ->
       [ property_generated_model_skeleton ]
+  | Some name when String.equal name property_generated_model_invariants ->
+      [ property_generated_model_invariants ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -681,4 +772,6 @@ let () =
            run_midnight_replay_schema_property cfg
        | property when String.equal property property_generated_model_skeleton ->
            run_generated_model_skeleton_property cfg
+       | property when String.equal property property_generated_model_invariants ->
+           run_generated_model_invariants_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))
