@@ -204,6 +204,12 @@
 > fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
 > nonrecursive profile, while warmed `Theorems` still times out after
 > 300s.
+> A 2026-07-03 Bank-04 optimizer check rebuilt fresh non-theorem targets
+> in `/tmp/cabol-bank04-proof-scratch`; warmed `Prepared` replay
+> completed in 1.1s, but warmed raw `CabolBlaster.Optimize` timed out
+> under 120s. Keep Bank-04 grouped with optimizer/proof-shape work under
+> the current reducer, not as missing source Blasterization or an
+> unprofiled final-theorem-only timeout.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.

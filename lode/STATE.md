@@ -272,6 +272,15 @@ theorem. Warmed `CabolBlaster.Theorems` still times out after 300s, so
 Bank-04 remains theorem-side proof-search work, not missing
 Blasterization.
 
+2026-07-03 bank-04 optimizer check: a fresh
+`/tmp/cabol-bank04-proof-scratch` run rebuilt Bank-04 `Spec`,
+`Prepared`, `Obligations`, and `Diagnostics`; warmed `Prepared` replay
+completed in 1.1s for the nonrecursive 116,159-byte / 1,417-line /
+208-builtin profile. Warmed raw `CabolBlaster.Optimize` timed out under
+a 120s shell cap. Keep Bank-04 on the optimizer/proof-shape track under
+the current reducer, not just as an unprofiled final-theorem timeout and
+not as missing source Blasterization.
+
 2026-07-02 bank-05 pruning follow-up: the fake-config misconfiguration
 theorem now drops proof-only attacker-signature and owner-datum
 assumptions plus the matching unused signatory and owner metadata. It

@@ -3050,7 +3050,12 @@ dependencies.
   nonrecursive 116,159-byte / 1,417-line / 208-builtin profile. A later
   source pass kept the exact account input/output counts but lowered both
   account datum-field witnesses to `COUNT AT LEAST 1`; warmed
-  `CabolBlaster.Theorems` still times out after 300s. A later bank-05
+  `CabolBlaster.Theorems` still times out after 300s. A 2026-07-03
+  Bank-04 optimizer check rebuilt fresh non-theorem targets, replayed
+  warmed `Prepared` in 1.1s, and timed out warmed raw
+  `CabolBlaster.Optimize` under 120s; treat Bank-04 as
+  optimizer/proof-shape work under the current reducer before another
+  theorem replay. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config
