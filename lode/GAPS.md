@@ -107,9 +107,10 @@
 > A later bank-10 source-pruning pass removed unused config
 > reference-input, owner/inflated redeemer, dead reference-input bound,
 > and mint value-map metadata and kept only the negative-balance exploit
-> signal plus validator guard witnesses. The fresh pruned
-> generated-project run still rebuilds `Prepared`, `Obligations`, and
-> `Diagnostics`, while warmed `Theorems` still times out after 300s.
+> signal plus validator guard witnesses. A later source pass lowered the
+> negative-balance output datum witness to `COUNT AT LEAST 1`; fresh
+> `Prepared`, `Obligations`, and `Diagnostics` still build, while warmed
+> `Theorems` still times out after 300s.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata; fresh `Prepared`,

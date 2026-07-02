@@ -143,9 +143,13 @@ input bound, and mint value-map bounds from the fixture metadata. A fresh
 `Obligations`, and `Diagnostics`; the UPLC profile remains 116,917 bytes
 / 1,424 lines / 197 builtins because the removed fields were not runtime
 reads. The generated theorem shrinks from 239 to 235 lines and from 27
-to 26 valid-context hypotheses, but warmed `CabolBlaster.Theorems` still
-times out after 300s. Bank-10 therefore remains strict proof-search
-work, not missing Blasterization or an over-broad source theorem.
+to 26 valid-context hypotheses. A later source pass lowered the
+negative-balance output datum witness to `COUNT AT LEAST 1`; the fresh
+`/tmp/cabol-bank10-lower-bound-field` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` for the same nonrecursive profile with
+an 11-hypothesis, 235-line theorem. Warmed `CabolBlaster.Theorems` still
+times out after 300s. Bank-10 therefore remains strict proof-search work,
+not missing Blasterization or an over-broad source theorem.
 
 2026-07-01 bank-04/bank-10 follow-up: the local prep-CEK patch now
 residualizes symbolic `DataList` and `PairDataList` head/tail/null

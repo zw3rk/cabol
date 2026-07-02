@@ -2909,8 +2909,10 @@ dependencies.
   config reference-input, owner/inflated redeemer fields, reference-input
   context bound, mint value-map bounds, and proof-only owner/inflated /
   zero-mint assumptions; fresh `Prepared`, `Obligations`, and
-  `Diagnostics` still build, but warmed `CabolBlaster.Theorems` still
-  times out after 300s. A later bank-04 source-pruning pass removed
+  `Diagnostics` still build. A later source pass lowered the
+  negative-balance output datum witness to `COUNT AT LEAST 1`; warmed
+  `CabolBlaster.Theorems` still times out after 300s. A later bank-04
+  source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged
   account transition, bank lovelace relation, and attacker payout that

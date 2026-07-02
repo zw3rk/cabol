@@ -85,7 +85,7 @@
              AND OUTPUTS AT SCRIPT-HASH ACCOUNT-SCRIPT
                 WITH DATUM-FIELD 0 EQUAL TO
                      NEGATIVE-BALANCE OF BANK-REDEEMER
-                COUNT 1
+                COUNT AT LEAST 1
              AND FUNCTION LT-INTEGER(
                     NEGATIVE-BALANCE OF BANK-REDEEMER,
                     0)
