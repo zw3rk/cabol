@@ -59,8 +59,10 @@
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-07 source-pruning pass removed proof-only config,
-> owner-datum, and zero-mint assumptions plus matching unused metadata;
-> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
+> owner-datum, and zero-mint assumptions plus matching unused metadata. A
+> later source pass kept the exact account input/output counts but lowered
+> both account datum-field witnesses to `COUNT AT LEAST 1`; fresh
+> `Prepared`, `Obligations`, and `Diagnostics` still build for the
 > nonrecursive profile, while warmed `Theorems` still times out after
 > 300s.
 > Bank-04 and bank-05 now carry their account-balance transition
