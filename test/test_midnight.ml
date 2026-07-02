@@ -1470,6 +1470,13 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   assert_contains "official readiness records text candidate readiness"
     {|"officialTextStatus": "official-text-candidate-ready"|}
     official_manifest;
+  assert_contains "official readiness records serializer contract blocker"
+    {|"officialSerializerContractStatus": "blocked-official-zkir-format-unimplemented"|}
+    official_manifest;
+  assert_contains "official readiness records unpinned grammar"
+    {|"officialGrammarPinned": false|} official_manifest;
+  assert_contains "official readiness records serializer unavailable"
+    {|"officialSerializerImplemented": false|} official_manifest;
   assert_contains "official readiness records AST count"
     {|"officialTextAstBuiltCount": 1|} official_manifest;
   assert_contains "official readiness records AST circuit"
@@ -1617,6 +1624,30 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"rawZkirEmitted": false|} official_text;
   assert_contains "official text candidate keeps format unfinalized"
     {|"officialFormatFinalized": false|} official_text;
+  assert_contains "official text candidate records serializer contract"
+    {|"officialSerializerContract": {|} official_text;
+  assert_contains "official text candidate records serializer contract format"
+    {|"format": "cabol-official-direct-zkir-serializer-contract"|}
+    official_text;
+  assert_contains "official text candidate records serializer contract status"
+    {|"officialSerializerContractStatus": "blocked-official-zkir-format-unimplemented"|}
+    official_text;
+  assert_contains "official text candidate records candidate suffix"
+    {|"candidateArtifactSuffix": ".zkir.candidate"|} official_text;
+  assert_contains "official text candidate records official suffix"
+    {|"officialArtifactSuffix": ".zkir"|} official_text;
+  assert_contains "official text candidate is not official zkir"
+    {|"candidateIsOfficialZkir": false|} official_text;
+  assert_contains "official text candidate records unpinned grammar"
+    {|"officialGrammarPinned": false|} official_text;
+  assert_contains "official text candidate records serializer unavailable"
+    {|"officialSerializerImplemented": false|} official_text;
+  assert_contains "official text candidate records serializer blockers"
+    {|"officialSerializerBlockers": [|} official_text;
+  assert_contains "official text candidate records grammar blocker"
+    {|"official-zkir-grammar-unpinned"|} official_text;
+  assert_contains "official text candidate records supported opcode contract"
+    {|"supportedCandidateOpcodes": [|} official_text;
   assert_contains "official text candidate records AST count"
     {|"officialTextAstBuiltCount": 1|} official_text;
   assert_contains "official text candidate records AST circuit"
@@ -1687,6 +1718,15 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"officialDirectText": {|} manifest;
   assert_contains "manifest summary records AST count"
     {|"officialTextAstBuiltCount": 1|} manifest;
+  assert_contains "manifest summary records serializer contract"
+    {|"officialSerializerContract": {|} manifest;
+  assert_contains "manifest summary records serializer contract status"
+    {|"officialSerializerContractStatus": "blocked-official-zkir-format-unimplemented"|}
+    manifest;
+  assert_contains "manifest summary records candidate is not official"
+    {|"candidateIsOfficialZkir": false|} manifest;
+  assert_contains "manifest summary records serializer blocker"
+    {|"official-zkir-serializer-unimplemented"|} manifest;
   assert_contains "manifest records official text candidate file status"
     {|"directZkirOfficialTextCandidateFileStatus": [|} manifest;
   assert_contains "manifest summary records pure candidate count"

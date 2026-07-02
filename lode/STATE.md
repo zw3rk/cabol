@@ -1529,13 +1529,19 @@ pretty-print of JSON handoff rows. The AST records stable wire order,
 stable instruction order, normalized payload kinds, payload digests, and
 source-instruction references. It emits deterministic
 `direct-zkir/official-text/<circuit>.zkir.candidate` sidecars only for
-pure-public circuits that pass typed-model validation, typed payload
-validation, and the first official-text opcode subset. The pure hash
-`commit` fixture reaches `official-text-candidate-ready` and writes a
-candidate text sidecar plus a source-reference map sidecar that records
-AST indexes and the source AST digest. The top-level JSON, manifest
-summary, proof-index summary, and LSP preview expose
-`officialTextAstBuiltCount` / `officialTextAstCircuits`. This remains a
+deterministic-boundary circuits that pass typed-model validation, typed
+payload validation, and the current official-text opcode subset. The
+pure hash `commit` fixture reaches `official-text-candidate-ready` and
+writes a candidate text sidecar plus a source-reference map sidecar that
+records AST indexes and the source AST digest. The top-level JSON,
+manifest summary, proof-index summary, and LSP preview expose
+`officialTextAstBuiltCount` / `officialTextAstCircuits`. They also carry
+an `officialSerializerContract` /
+`officialSerializerContractStatus` surface that records the current
+target contract as `blocked-official-zkir-format-unimplemented`, keeps
+`candidateIsOfficialZkir: false`, `officialGrammarPinned: false`, and
+`officialSerializerImplemented: false`, lists the supported candidate
+opcodes, and names the remaining serializer blockers. This remains a
 staging artifact: the top-level JSON, text sidecars, map sidecars,
 manifest summary, and proof-index summary keep `officialZkir: false`,
 `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
@@ -1545,7 +1551,9 @@ The manifest and proof artifact index now also expose
 `not-requested`; when `official-direct-zkir` is selected it is derived
 from the AST-backed official-text candidate artifact. The pure hash
 fixture now reports `blocked-after-official-text-candidate` with
-`official-zkir-serializer-unimplemented` and
+`officialSerializerContractStatus:
+blocked-official-zkir-format-unimplemented`,
+`official-zkir-serializer-unimplemented`, and
 `binary-zkir-key-lifecycle-unimplemented` blockers while still failing
 closed with `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`.
 The official-text AST candidate gate now accepts the broader pure

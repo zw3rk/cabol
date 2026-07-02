@@ -2090,13 +2090,44 @@ Eleventh implementation slice (2026-07-02):
   invalid privacy flows still fail before candidate text can be treated
   as ready.
 
+Twelfth implementation slice (2026-07-02):
+
+- `contract.direct-zkir-official-text.json` now carries an
+  `officialSerializerContract` object plus summary fields mirrored into
+  manifest/proof-index `officialDirectText` summaries and
+  `officialDirectBackendReadiness`.
+- The contract records the current target scope
+  (`deterministic-boundary-circuit-v1`), the source AST format
+  (`cabol-official-direct-zkir-text-ast`), the staging text/map formats,
+  candidate and future official artifact suffixes (`.zkir.candidate`
+  versus `.zkir`), supported candidate opcode/payload rows, candidate
+  circuit counts, and fail-closed requirements before official emission.
+- It explicitly keeps `candidateIsOfficialZkir: false`,
+  `officialGrammarPinned: false`, `officialSerializerImplemented:
+  false`, `officialTextEmissionImplemented: false`,
+  `readyForOfficialTextEmission: false`, and `readyForOfficialZkir:
+  false`. The contract status is
+  `blocked-official-zkir-format-unimplemented`, with blockers
+  `official-zkir-format-unimplemented`,
+  `official-zkir-grammar-unpinned`, and
+  `official-zkir-serializer-unimplemented`.
+- The official backend readiness object now repeats the serializer
+  contract status, grammar-pinned flag, serializer-implemented flag, and
+  serializer blockers, so `official-direct-zkir` failure can be
+  diagnosed from the manifest without opening candidate sidecars.
+- This slice does not invent an official raw ZKIR grammar. Current
+  Midnight public documentation still presents Compact/devtools as the
+  supported compiler/toolchain path; CABOL therefore keeps official
+  direct success blocked until the official `.zkir` grammar or tool
+  contract is pinned and validated.
+
 Still open in this phase:
 
 - implement the official textual `.zkir` serializer from the explicit
   AST;
 - replace the current candidate AST renderer and source-reference
   sidecar with a real official `.zkir` serializer/source map once the
-  official grammar is locked;
+  official grammar or tool contract is locked;
 - replace the hard fail-closed `official-direct-zkir` backend with a
   validator-gated path for the first official scope;
 - broaden direct malformed-row and AST-node tests as new official

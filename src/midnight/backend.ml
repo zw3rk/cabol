@@ -2636,6 +2636,14 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("officialFormatFinalized", `Bool official_format_finalized);
+      ( "officialSerializerContractStatus",
+        field_or_null "officialSerializerContractStatus" official_text );
+      ( "officialSerializerBlockers",
+        field_or_null "officialSerializerBlockers" official_text );
+      ( "officialGrammarPinned",
+        field_or_null "officialGrammarPinned" official_text );
+      ( "officialSerializerImplemented",
+        field_or_null "officialSerializerImplemented" official_text );
       ("officialTextStatus", official_text_status);
       ("officialTextAstBuiltCount", `Int ast_built_count);
       ( "officialTextAstCircuits",

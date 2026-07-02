@@ -1492,17 +1492,47 @@ let official_text_instruction_line node =
     (bracketed node.ast_output_wire_ids)
     payload_digest
 
-let supported_official_text_opcode = function
-  | Wire_assign | Wire_branch | Wire_return | Wire_return_unit | Wire_map_insert
-  | Wire_reject | Wire_display
-  | Expr_reference | Expr_persistent_hash | Expr_map_lookup
-  | Expr_length_property | Expr_includes_call | Expr_index_access
-  | Expr_function_call | Expr_data_constr_call | Expr_unary_op
-  | Expr_conditional | Expr_slice | Expr_bytes_concat | Expr_binary_op
-  | Expr_boolean_literal | Expr_bytes_literal | Expr_pad_bytes_literal
-  | Expr_uint_literal ->
-      true
-  | _ -> false
+let supported_official_text_opcodes =
+  [
+    Wire_assign;
+    Wire_branch;
+    Wire_return;
+    Wire_return_unit;
+    Wire_map_insert;
+    Wire_reject;
+    Wire_display;
+    Expr_reference;
+    Expr_persistent_hash;
+    Expr_map_lookup;
+    Expr_length_property;
+    Expr_includes_call;
+    Expr_index_access;
+    Expr_function_call;
+    Expr_data_constr_call;
+    Expr_unary_op;
+    Expr_conditional;
+    Expr_slice;
+    Expr_bytes_concat;
+    Expr_binary_op;
+    Expr_boolean_literal;
+    Expr_bytes_literal;
+    Expr_pad_bytes_literal;
+    Expr_uint_literal;
+  ]
+
+let supported_official_text_opcode opcode =
+  List.exists (( = ) opcode) supported_official_text_opcodes
+
+let supported_official_text_opcode_rows () =
+  `List
+    (List.map
+       (fun opcode ->
+         `Assoc
+           [
+             ("wireOpcode", `String (opcode_to_string opcode));
+             ("payloadKind", `String (payload_kind opcode));
+           ])
+       supported_official_text_opcodes)
 
 let unsupported_official_text_opcode_rows circuit =
   circuit.instructions
@@ -1772,6 +1802,69 @@ let official_text_candidate_map_file_rows rows =
              Some (circuit, path, Midnight_ir.pp_json content)
          | _ -> None)
 
+let official_serializer_contract_json rows =
+  let ready_count =
+    rows
+    |> List.filter (fun row ->
+           match assoc_bool "officialTextCandidateReady" row with
+           | Some true -> true
+           | _ -> false)
+    |> List.length
+  in
+  let ast_count = List.length (official_text_ast_circuits rows) in
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-zkir-serializer-contract");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("phase", `String "official-serializer-contract");
+      ("status", `String "blocked-official-zkir-format-unimplemented");
+      ("officialScope", `String "deterministic-boundary-circuit-v1");
+      ("candidateTextFormat", `String "cabol-official-direct-zkir-text-candidate");
+      ("candidateAstFormat", `String "cabol-official-direct-zkir-text-ast");
+      ( "candidateMapFormat",
+        `String "cabol-official-direct-zkir-text-candidate-map" );
+      ("candidateArtifactSuffix", `String ".zkir.candidate");
+      ("officialArtifactSuffix", `String ".zkir");
+      ("candidateIsOfficialZkir", `Bool false);
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("officialFormatFinalized", `Bool false);
+      ("officialGrammarPinned", `Bool false);
+      ("officialSerializerImplemented", `Bool false);
+      ("officialTextEmissionImplemented", `Bool false);
+      ("readyForOfficialTextEmission", `Bool false);
+      ("readyForOfficialZkir", `Bool false);
+      ("sourceAstRequired", `Bool true);
+      ("deterministicTraversalRequired", `Bool true);
+      ("sourceReferenceMapRequired", `Bool true);
+      ("payloadValidationRequired", `Bool true);
+      ("unsupportedRowsFailClosed", `Bool true);
+      ("candidateCircuitCount", `Int (List.length rows));
+      ("candidateReadyCircuitCount", `Int ready_count);
+      ("candidateBlockedCircuitCount", `Int (List.length rows - ready_count));
+      ("officialTextAstBuiltCount", `Int ast_count);
+      ("supportedCandidateOpcodes", supported_official_text_opcode_rows ());
+      ( "blockers",
+        string_list_json
+          [
+            "official-zkir-format-unimplemented";
+            "official-zkir-grammar-unpinned";
+            "official-zkir-serializer-unimplemented";
+          ] );
+      ( "requiredBeforeOfficialEmission",
+        string_list_json
+          [
+            "pin-official-zkir-grammar-or-tool-contract";
+            "implement-official-zkir-serializer";
+            "validate-serializer-output-against-official-tooling";
+            "define-binary-zkir-and-key-lifecycle";
+          ] );
+      ( "message",
+        `String
+          "CABOL has a deterministic official-text candidate AST and source-map contract, but it has not pinned or implemented the official Midnight .zkir serializer. Candidate .zkir.candidate files are staging artifacts only." );
+    ]
+
 let official_text_json
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ?(source_official_emitter = "contract.direct-zkir-official-emitter.json")
@@ -1788,6 +1881,7 @@ let official_text_json
   let ast_circuits = official_text_ast_circuits rows in
   let files = official_text_candidate_file_rows rows in
   let map_files = official_text_candidate_map_file_rows rows in
+  let serializer_contract = official_serializer_contract_json rows in
   `Assoc
     [
       ("format", `String "cabol-official-direct-zkir-text-candidate");
@@ -1798,6 +1892,17 @@ let official_text_json
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("officialFormatFinalized", `Bool false);
+      ("officialSerializerContract", serializer_contract);
+      ( "officialSerializerContractStatus",
+        field_or_null "status" serializer_contract );
+      ( "officialSerializerBlockers",
+        field_or_null "blockers" serializer_contract );
+      ( "candidateIsOfficialZkir",
+        field_or_null "candidateIsOfficialZkir" serializer_contract );
+      ( "officialGrammarPinned",
+        field_or_null "officialGrammarPinned" serializer_contract );
+      ( "officialSerializerImplemented",
+        field_or_null "officialSerializerImplemented" serializer_contract );
       ("officialTextAstBuiltCount", `Int (List.length ast_circuits));
       ("officialTextAstCircuits", string_list_json ast_circuits);
       ("officialTextCandidateEmitted", `Bool (files <> []));
@@ -1832,6 +1937,16 @@ let official_text_summary_json
       ("officialZkir", field_or_null "officialZkir" text);
       ("rawZkirEmitted", field_or_null "rawZkirEmitted" text);
       ("officialFormatFinalized", field_or_null "officialFormatFinalized" text);
+      ( "officialSerializerContract",
+        field_or_null "officialSerializerContract" text );
+      ( "officialSerializerContractStatus",
+        field_or_null "officialSerializerContractStatus" text );
+      ( "officialSerializerBlockers",
+        field_or_null "officialSerializerBlockers" text );
+      ("candidateIsOfficialZkir", field_or_null "candidateIsOfficialZkir" text);
+      ("officialGrammarPinned", field_or_null "officialGrammarPinned" text);
+      ( "officialSerializerImplemented",
+        field_or_null "officialSerializerImplemented" text );
       ( "officialTextAstBuiltCount",
         field_or_null "officialTextAstBuiltCount" text );
       ("officialTextAstCircuits", field_or_null "officialTextAstCircuits" text);
