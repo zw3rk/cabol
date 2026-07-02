@@ -2890,7 +2890,9 @@ dependencies.
   strict proof closure remains open. A later bank-09 source-pruning pass
   removed proof-only config/reference-UTxO, current-spending-UTxO,
   owner-datum, bank-lovelace-output, and zero-mint assumptions plus
-  matching unused metadata; fresh `Prepared`, `Obligations`, and
+  matching unused metadata. A later source pass kept the exact account
+  input/output counts but lowered the input/output account datum-field
+  witnesses to `COUNT AT LEAST 1`; fresh `Prepared`, `Obligations`, and
   `Diagnostics` build for its nonrecursive 176,912-byte / 2,134-line /
   305-builtin profile, but warmed `CabolBlaster.Theorems` still times out
   after 300s. A fresh post-witness bank-10

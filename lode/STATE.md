@@ -107,13 +107,14 @@ the unused config/UTxO selections, owner and bank-lovelace redeemer
 fields, reference-input bound, and mint value-map bounds from the
 fixture metadata. The theorem still states the twin-bank exploit shape:
 two bank inputs, one bank output, one account input/output transition,
-account token witnesses, non-negative account output balance, and an
-attacker lovelace payment with `COUNT AT LEAST 1`. A fresh
-`/tmp/cabol-bank09-pruned` run rebuilds `Prepared`, `Obligations`, and
-`Diagnostics` for a nonrecursive 176,912-byte / 2,134-line /
-305-builtin profile; the generated theorem has 10 source hypotheses.
-Warmed `CabolBlaster.Theorems` still times out after 300s, so Bank-09
-remains theorem-side proof-search work.
+account token witnesses, lower-bound input/output account datum-field
+witnesses, non-negative account output balance, and an attacker lovelace
+payment with `COUNT AT LEAST 1`. A fresh
+`/tmp/cabol-bank09-lower-bound-fields` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` for a nonrecursive 176,912-byte /
+2,134-line / 305-builtin profile; the generated theorem has 10 source
+hypotheses and 229 lines. Warmed `CabolBlaster.Theorems` still times out
+after 300s, so Bank-09 remains theorem-side proof-search work.
 
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,

@@ -86,9 +86,11 @@
 > post-witness `Prepared` probe still timed out after 600s.
 > A later bank-09 source-pruning pass removed proof-only config/UTxO,
 > owner, bank-lovelace-output, and zero-mint assumptions plus matching
-> unused metadata; fresh `Prepared`, `Obligations`, and `Diagnostics`
-> still build for the nonrecursive profile, while warmed `Theorems`
-> still times out after 300s.
+> unused metadata. A later source pass kept the exact account
+> input/output counts but lowered the input/output account datum-field
+> witnesses to `COUNT AT LEAST 1`; fresh `Prepared`, `Obligations`, and
+> `Diagnostics` still build for the nonrecursive profile, while warmed
+> `Theorems` still times out after 300s.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
