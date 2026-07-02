@@ -17769,18 +17769,33 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
   assert_contains "ledger map IrSource records lookup evidence lowering"
     {|"mapLookupEvidenceLowering": [|} official_text;
+  assert_contains "ledger map IrSource counts selected value proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
   assert_contains "ledger map IrSource keeps map input non-scalar"
     {|"scalarMapInput": false|} official_text;
   assert_contains "ledger map IrSource records map type"
     {|"mapType": "Map<Bytes<32>, Uint<64>>"|} official_text;
   assert_contains "ledger map IrSource records value widths"
     {|"valueFieldByteWidths": [ 8 ]|} official_text;
+  assert_contains "ledger map IrSource binds selected value proof input"
+    {|"selectedValueProofInputBound": true|} official_text;
+  assert_contains "ledger map IrSource records selected value binding kind"
+    {|"selectedValueProofInputBindingKind": "map-lookup-selected-value-proof-input"|}
+    official_text;
+  assert_contains "ledger map IrSource records selected value membership gap"
+    {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
+    official_text;
   assert_contains "ledger map IrSource blocks map root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;
   assert_contains "ledger map IrSource blocks membership proof"
     "official-irsource-map-lookup-membership-proof-missing" official_text;
-  assert_contains "ledger map IrSource blocks selected value binding"
-    "official-irsource-map-lookup-selected-value-binding-missing"
+  assert_contains "ledger map IrSource blocks selected value membership binding"
+    "official-irsource-map-lookup-selected-value-membership-binding-missing"
+    official_text;
+  assert_not_contains "ledger map IrSource output is not unbound"
+    "official-irsource-map-lookup-output-unbound" official_text;
+  assert_not_contains "ledger map IrSource selected value proof input is bound"
+    "official-irsource-map-lookup-selected-value-proof-input-unbound"
     official_text;
   assert_not_contains "ledger map IrSource has no scalar map type blocker"
     "official-irsource-type-unsupported" official_text;
@@ -18495,6 +18510,8 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     {|"keyType": "Bytes<32>"|} official_text;
   assert_contains "linkage map IrSource candidate stays blocked"
     {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "linkage map IrSource counts selected value proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 3|} official_text;
   assert_contains "linkage map IrSource records map lookup evidence lowering"
     {|"mapLookupEvidenceLowering": [|} official_text;
   assert_contains "linkage map IrSource records evidence lowering kind"
@@ -18508,14 +18525,28 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     {|"declaredKeyType": "Bytes<32>"|} official_text;
   assert_contains "linkage map IrSource records declared value type"
     {|"declaredValueType": "Uint<64>"|} official_text;
+  assert_contains "linkage map IrSource binds selected value proof input"
+    {|"selectedValueProofInputBound": true|} official_text;
+  assert_contains "linkage map IrSource records selected value binding kind"
+    {|"selectedValueProofInputBindingKind": "map-lookup-selected-value-proof-input"|}
+    official_text;
+  assert_contains "linkage map IrSource records selected value membership gap"
+    {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
+    official_text;
   assert_contains "linkage map IrSource blocks missing root binding"
     "official-irsource-map-lookup-root-binding-missing" official_text;
   assert_contains "linkage map IrSource blocks missing membership proof"
     "official-irsource-map-lookup-membership-proof-missing" official_text;
   assert_contains "linkage map IrSource blocks missing duplicate policy"
     "official-irsource-map-lookup-duplicate-key-policy-missing" official_text;
-  assert_contains "linkage map IrSource blocks missing selected value binding"
-    "official-irsource-map-lookup-selected-value-binding-missing" official_text;
+  assert_contains "linkage map IrSource blocks missing selected value membership binding"
+    "official-irsource-map-lookup-selected-value-membership-binding-missing"
+    official_text;
+  assert_not_contains "linkage map IrSource output is not unbound"
+    "official-irsource-map-lookup-output-unbound" official_text;
+  assert_not_contains "linkage map IrSource selected value proof input is bound"
+    "official-irsource-map-lookup-selected-value-proof-input-unbound"
+    official_text;
   assert_not_contains "linkage map IrSource has no generic unsupported map lookup"
     "official-irsource-opcode-unsupported:wire.expr.map-lookup" official_text;
   let official_text_files =

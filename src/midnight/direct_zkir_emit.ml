@@ -2494,14 +2494,44 @@ let alignment_json_for_type typ =
           [
             ("tag", `String "atom");
             ( "value",
-              `Assoc
-                [ ("tag", `String "bytes"); ("length", `Int width) ] );
+              `Assoc [ ("tag", `String "bytes"); ("length", `Int width) ] );
           ])
   | None -> Error "official-irsource-alignment-type-unsupported"
+
+let map_lookup_selected_value_inputs circuit =
+  circuit.instructions
+  |> List.filter_map (fun (instruction : instruction) ->
+         match (instruction.opcode, instruction.encoder_payload) with
+         | Expr_map_lookup, Some payload -> (
+             match json_string_value "outputExpressionWireId" payload with
+             | None -> None
+             | Some output_wire_id ->
+                 let value_type =
+                   match json_string_value "expressionType" payload with
+                   | Some _ as typ -> typ
+                   | None -> (
+                       match wire_by_id circuit.wires output_wire_id with
+                       | Some wire -> wire.typ
+                       | None -> None)
+                 in
+                 match field_byte_widths_for_type value_type with
+                 | Ok widths ->
+                     Some
+                       (instruction.instruction_id, output_wire_id, value_type, widths)
+                 | Error _ -> None)
+         | _ -> None)
 
 let initialize_proof_inputs ctx circuit =
   let next_input_index = ref 0 in
   let all_input_indices = ref [] in
+  let allocate_input_indices widths =
+    List.map
+      (fun _ ->
+        let index = !next_input_index in
+        incr next_input_index;
+        index)
+      widths
+  in
   let initialize_wire ~binding_kind wire_id =
     match wire_by_id circuit.wires wire_id with
     | None -> add_ir_source_blocker ctx "official-irsource-public-input-unresolved"
@@ -2514,19 +2544,22 @@ let initialize_proof_inputs ctx circuit =
         match field_byte_widths_for_type wire.typ with
         | Error reason -> add_ir_source_blocker ctx reason
         | Ok widths ->
-            let indices =
-              List.map
-                (fun _ ->
-                  let index = !next_input_index in
-                  incr next_input_index;
-                  index)
-                widths
-            in
+            let indices = allocate_input_indices widths in
             set_wire_memory ctx ~binding_kind circuit wire_id widths indices;
             List.iter2
               (fun index width -> emit_constrain_bits ctx index (width * 8))
               indices widths;
             all_input_indices := !all_input_indices @ indices)
+  in
+  let initialize_map_lookup_selected_value
+      (_instruction_id, output_wire_id, _value_type, widths) =
+    let indices = allocate_input_indices widths in
+    set_wire_memory ctx ~binding_kind:"map-lookup-selected-value-proof-input"
+      circuit output_wire_id widths indices;
+    List.iter2
+      (fun index width -> emit_constrain_bits ctx index (width * 8))
+      indices widths;
+    all_input_indices := !all_input_indices @ indices
   in
   List.iter
     (initialize_wire ~binding_kind:"public-input")
@@ -2534,6 +2567,8 @@ let initialize_proof_inputs ctx circuit =
   List.iter
     (initialize_wire ~binding_kind:"ledger-snapshot")
     circuit.ledger_read_wire_ids;
+  List.iter initialize_map_lookup_selected_value
+    (map_lookup_selected_value_inputs circuit);
   if !all_input_indices <> [] then (
     let guard = emit_load_imm ctx "01" in
     List.iter (fun index -> emit_declare_pub_input ctx index) !all_input_indices;
@@ -2813,7 +2848,7 @@ let map_lookup_semantic_blockers =
     "official-irsource-map-lookup-root-binding-missing";
     "official-irsource-map-lookup-membership-proof-missing";
     "official-irsource-map-lookup-duplicate-key-policy-missing";
-    "official-irsource-map-lookup-selected-value-binding-missing";
+    "official-irsource-map-lookup-selected-value-membership-binding-missing";
   ]
 
 let map_lookup_required_evidence =
@@ -2896,10 +2931,17 @@ let lower_map_lookup_instruction ctx circuit instruction =
                 raise Ir_source_deferred
             | Error reason -> [ reason ]
           in
+          let output_memory_blockers =
+            match wire_memory ctx output_wire_id with
+            | Ok _ -> []
+            | Error _ ->
+                [ "official-irsource-map-lookup-selected-value-proof-input-unbound" ]
+          in
           List.iter (add_ir_source_blocker ctx)
             (unique_strings
                (map_type_blockers @ map_wire_blockers @ key_width_blockers
               @ output_width_blockers @ memory_blockers
+              @ output_memory_blockers
               @ map_lookup_semantic_blockers)))
 
 let literal_value payload = assoc "literalValue" payload
@@ -3366,9 +3408,21 @@ let map_lookup_static_blockers circuit instruction =
                 | Error _ ->
                     [ "official-irsource-map-lookup-value-type-unsupported" ])
           in
+          let selected_value_input_blockers =
+            if
+              List.exists
+                (fun (instruction_id, selected_output_wire_id, _value_type, _widths) ->
+                  String.equal instruction_id instruction.instruction_id
+                  && String.equal selected_output_wire_id output_wire_id)
+                (map_lookup_selected_value_inputs circuit)
+            then []
+            else
+              [ "official-irsource-map-lookup-selected-value-proof-input-unbound" ]
+          in
           unique_strings
             (map_type_blockers @ map_wire_blockers @ key_width_blockers
-           @ output_width_blockers @ map_lookup_semantic_blockers))
+           @ output_width_blockers @ selected_value_input_blockers
+           @ map_lookup_semantic_blockers))
 
 let field_widths_json typ =
   match field_byte_widths_for_type typ with
@@ -3424,6 +3478,21 @@ let map_lookup_lowering_evidence_json circuit =
                | None -> None
                | Some wire_id -> wire_role circuit wire_id
              in
+             let selected_value_proof_input_bound =
+               match output_wire_id with
+               | None -> false
+               | Some output_wire_id ->
+                   List.exists
+                     (fun
+                       ( instruction_id,
+                         selected_output_wire_id,
+                         _value_type,
+                         _widths )
+                     ->
+                       String.equal instruction_id instruction.instruction_id
+                       && String.equal selected_output_wire_id output_wire_id)
+                     (map_lookup_selected_value_inputs circuit)
+             in
              Some
                (`Assoc
                  [
@@ -3451,6 +3520,14 @@ let map_lookup_lowering_evidence_json circuit =
                    ("outputWireRole", role_json output_role);
                    ("valueType", opt_string_json value_type);
                    ("valueFieldByteWidths", field_widths_json value_type);
+                   ( "selectedValueProofInputBound",
+                     `Bool selected_value_proof_input_bound );
+                   ( "selectedValueProofInputBindingKind",
+                     if selected_value_proof_input_bound then
+                       `String "map-lookup-selected-value-proof-input"
+                     else `Null );
+                   ( "selectedValueMembershipBindingStatus",
+                     `String "blocked-map-membership-proof-not-lowered" );
                    ( "requiredEvidence",
                      string_list_json map_lookup_required_evidence );
                    ( "candidateBlockers",
@@ -3481,14 +3558,17 @@ let official_ir_source_candidate_json ~contract circuit =
     }
   else
     let proof_input_widths =
-      (circuit.public_input_wire_ids @ circuit.ledger_read_wire_ids)
+      ((circuit.public_input_wire_ids @ circuit.ledger_read_wire_ids)
       |> List.filter_map (fun wire_id ->
              match wire_by_id circuit.wires wire_id with
              | None -> None
              | Some wire -> (
                  match field_byte_widths_for_type wire.typ with
                  | Ok widths -> Some widths
-                 | Error _ -> None))
+                 | Error _ -> None)))
+      @ (map_lookup_selected_value_inputs circuit
+        |> List.map (fun (_instruction_id, _wire_id, _value_type, widths) ->
+               widths))
     in
     let num_inputs = proof_input_widths |> List.concat |> List.length in
     let ctx = make_ir_source_context ~num_inputs in

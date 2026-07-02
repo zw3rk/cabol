@@ -81,10 +81,12 @@ backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks, but this is not official map
 lookup promotion. The IrSource candidate path now records
 `mapLookupEvidenceLowering` rows and refuses whole-map scalarization with
-map-specific blockers, but map lookup still needs committed map-root,
-membership/non-membership, duplicate-key, and selected-value proof
-semantics before it can produce generated proof-runner artifacts. Other
-shapes remain candidate-only, unavailable, or explicitly blocked until
+map-specific blockers, and selected map values are now explicit proof
+inputs bound to the lookup output. Map lookup still needs committed
+map-root, membership/non-membership, duplicate-key, and selected-value
+membership-binding semantics before it can produce generated
+proof-runner artifacts. Other shapes remain candidate-only, unavailable,
+or explicitly blocked until
 their MZK milestones land. Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not
