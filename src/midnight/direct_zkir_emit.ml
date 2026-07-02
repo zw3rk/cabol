@@ -1819,6 +1819,58 @@ let official_serializer_contract_json rows =
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("phase", `String "official-serializer-contract");
       ("status", `String "blocked-official-zkir-format-unimplemented");
+      ("mzkSlice", `String "MZK-F");
+      ("pinStatus", `String "blocked-no-public-official-zkir-contract");
+      ( "pinDecisionStatus",
+        `String "awaiting-official-grammar-or-serializer-interface" );
+      ("pinnedOfficialContract", `Null);
+      ("pinnedOfficialContractVersion", `Null);
+      ("officialTextGrammarVersion", `Null);
+      ("officialZkirInstructionSetVersion", `Null);
+      ("officialLinterContractPinned", `Bool false);
+      ("officialSerializerToolContractPinned", `Bool false);
+      ( "candidateContractRole",
+        `String "staging-candidate-only-not-official-zkir" );
+      ( "requiredOfficialPinKind",
+        `String
+          "official-text-grammar-or-official-serializer-tool-interface" );
+      ( "acceptedPinKinds",
+        string_list_json
+          [
+            "official-text-zkir-grammar";
+            "official-serializer-command-contract";
+            "official-serializer-library-interface";
+            "official-zkir-linter-validation-contract";
+          ] );
+      ( "publicDocumentationEvidence",
+        `Assoc
+          [
+            ( "compactReference",
+              `String
+                "Compact produces proving circuits in ZKIR and uses a ZKIR compiler to produce proving keys." );
+            ( "compactCompileArtifacts",
+              `String
+                "Current tutorials document compiler/, contract/, keys/, and zkir/ output directories." );
+            ( "zkirLinterSurface",
+              `String
+                "Current tutorials expose compact-zkir-lint as an optional inspection tool over generated zkir/ directories." );
+            ( "textGrammarAvailability",
+              `String
+                "No public Midnight textual ZKIR grammar was found in the current docs pass; CABOL must keep candidate text non-official until one is pinned." );
+          ] );
+      ( "observedOfficialArtifactContract",
+        `Assoc
+          [
+            ("textZkirSuffix", `String ".zkir");
+            ("binaryZkirSuffix", `String ".bzkir");
+            ("proverKeySuffix", `String ".prover");
+            ("verifierKeySuffix", `String ".verifier");
+            ( "managedArtifactDirectories",
+              string_list_json [ "compiler"; "contract"; "keys"; "zkir" ] );
+            ( "optionalLinterCommand",
+              `String "compact-zkir-lint -r <managed-contract>/zkir" );
+            ("observedLinterCircuitVersion", `String "v2");
+          ] );
       ("officialScope", `String "deterministic-boundary-circuit-v1");
       ("candidateTextFormat", `String "cabol-official-direct-zkir-text-candidate");
       ("candidateAstFormat", `String "cabol-official-direct-zkir-text-ast");
@@ -1850,12 +1902,15 @@ let official_serializer_contract_json rows =
           [
             "official-zkir-format-unimplemented";
             "official-zkir-grammar-unpinned";
+            "official-zkir-public-contract-unpinned";
             "official-zkir-serializer-unimplemented";
           ] );
       ( "requiredBeforeOfficialEmission",
         string_list_json
           [
             "pin-official-zkir-grammar-or-tool-contract";
+            "record-official-contract-version-and-instruction-set";
+            "record-official-linter-or-serializer-validation-command";
             "implement-official-zkir-serializer";
             "validate-serializer-output-against-official-tooling";
             "define-binary-zkir-and-key-lifecycle";
@@ -1897,6 +1952,16 @@ let official_text_json
         field_or_null "status" serializer_contract );
       ( "officialSerializerBlockers",
         field_or_null "blockers" serializer_contract );
+      ( "officialSerializerPinStatus",
+        field_or_null "pinStatus" serializer_contract );
+      ( "officialSerializerPinDecisionStatus",
+        field_or_null "pinDecisionStatus" serializer_contract );
+      ( "pinnedOfficialSerializerContract",
+        field_or_null "pinnedOfficialContract" serializer_contract );
+      ( "pinnedOfficialSerializerContractVersion",
+        field_or_null "pinnedOfficialContractVersion" serializer_contract );
+      ( "officialTextGrammarVersion",
+        field_or_null "officialTextGrammarVersion" serializer_contract );
       ( "candidateIsOfficialZkir",
         field_or_null "candidateIsOfficialZkir" serializer_contract );
       ( "officialGrammarPinned",
@@ -1943,6 +2008,16 @@ let official_text_summary_json
         field_or_null "officialSerializerContractStatus" text );
       ( "officialSerializerBlockers",
         field_or_null "officialSerializerBlockers" text );
+      ( "officialSerializerPinStatus",
+        field_or_null "officialSerializerPinStatus" text );
+      ( "officialSerializerPinDecisionStatus",
+        field_or_null "officialSerializerPinDecisionStatus" text );
+      ( "pinnedOfficialSerializerContract",
+        field_or_null "pinnedOfficialSerializerContract" text );
+      ( "pinnedOfficialSerializerContractVersion",
+        field_or_null "pinnedOfficialSerializerContractVersion" text );
+      ( "officialTextGrammarVersion",
+        field_or_null "officialTextGrammarVersion" text );
       ("candidateIsOfficialZkir", field_or_null "candidateIsOfficialZkir" text);
       ("officialGrammarPinned", field_or_null "officialGrammarPinned" text);
       ( "officialSerializerImplemented",

@@ -3394,6 +3394,16 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
         field_or_null "officialSerializerContractStatus" official_text );
       ( "officialSerializerBlockers",
         field_or_null "officialSerializerBlockers" official_text );
+      ( "officialSerializerPinStatus",
+        field_or_null "officialSerializerPinStatus" official_text );
+      ( "officialSerializerPinDecisionStatus",
+        field_or_null "officialSerializerPinDecisionStatus" official_text );
+      ( "pinnedOfficialSerializerContract",
+        field_or_null "pinnedOfficialSerializerContract" official_text );
+      ( "pinnedOfficialSerializerContractVersion",
+        field_or_null "pinnedOfficialSerializerContractVersion" official_text );
+      ( "officialTextGrammarVersion",
+        field_or_null "officialTextGrammarVersion" official_text );
       ( "officialGrammarPinned",
         field_or_null "officialGrammarPinned" official_text );
       ( "officialSerializerImplemented",

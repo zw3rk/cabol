@@ -1617,6 +1617,21 @@ key, empty verifier key, and stale output under
 `official-proof-artifact-lifecycle`. Even a complete fake lifecycle
 remains untrusted: `officialZkir` and `rawZkirEmitted` stay false, and
 the fake harness writes no official artifact files.
+MZK-F is in progress but not closed. The serializer contract now records
+the current public evidence and exact missing pin:
+`pinStatus: blocked-no-public-official-zkir-contract`,
+`pinDecisionStatus:
+awaiting-official-grammar-or-serializer-interface`, null pinned contract
+and grammar-version fields, false official linter/tool contract pins,
+accepted pin kinds, observed Compact-managed artifact suffixes, and the
+optional `compact-zkir-lint -r <managed-contract>/zkir` inspection
+surface. These fields are mirrored through `officialDirectText` summaries
+and `officialDirectBackendReadiness`. The public docs still show Compact
+as the supported producer of `zkir/` and `keys/` artifacts and expose a
+linter surface, but do not provide a public textual ZKIR grammar in the
+docs pass. CABOL therefore keeps `candidateIsOfficialZkir: false`,
+`officialGrammarPinned: false`, `officialSerializerImplemented: false`,
+`officialZkir: false`, and `rawZkirEmitted: false`.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is

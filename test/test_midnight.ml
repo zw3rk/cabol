@@ -1590,6 +1590,14 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   assert_contains "official readiness records proof tool gate"
     {|"proofToolGate": "official-tool-version-probed-and-required-outputs-validated"|}
     official_manifest;
+  assert_contains "official readiness records serializer pin status"
+    {|"officialSerializerPinStatus": "blocked-no-public-official-zkir-contract"|}
+    official_manifest;
+  assert_contains "official readiness records serializer pin decision"
+    {|"officialSerializerPinDecisionStatus": "awaiting-official-grammar-or-serializer-interface"|}
+    official_manifest;
+  assert_contains "official readiness records no pinned serializer contract"
+    {|"pinnedOfficialSerializerContract": null|} official_manifest;
   assert_contains "official manifest records backend consistency"
     {|"backendModeConsistency": {|} official_manifest;
   assert_contains "official manifest records consistency success"
@@ -2191,6 +2199,40 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
   assert_contains "official text candidate records serializer contract status"
     {|"officialSerializerContractStatus": "blocked-official-zkir-format-unimplemented"|}
     official_text;
+  assert_contains "official text candidate records mzk-f slice"
+    {|"mzkSlice": "MZK-F"|} official_text;
+  assert_contains "official text candidate records serializer pin status"
+    {|"officialSerializerPinStatus": "blocked-no-public-official-zkir-contract"|}
+    official_text;
+  assert_contains "official text candidate records serializer pin decision"
+    {|"officialSerializerPinDecisionStatus": "awaiting-official-grammar-or-serializer-interface"|}
+    official_text;
+  assert_contains "official text candidate records no pinned contract"
+    {|"pinnedOfficialSerializerContract": null|} official_text;
+  assert_contains "official text candidate records no official grammar version"
+    {|"officialTextGrammarVersion": null|} official_text;
+  assert_contains "official text candidate records candidate role"
+    {|"candidateContractRole": "staging-candidate-only-not-official-zkir"|}
+    official_text;
+  assert_contains "official text candidate records accepted pin kinds"
+    {|"acceptedPinKinds": [|} official_text;
+  assert_contains "official text candidate accepts linter validation contract"
+    {|"official-zkir-linter-validation-contract"|} official_text;
+  assert_contains "official text candidate records public docs evidence"
+    {|"publicDocumentationEvidence": {|} official_text;
+  assert_contains "official text candidate records compact reference evidence"
+    "Compact produces proving circuits in ZKIR" official_text;
+  assert_contains "official text candidate records linter surface evidence"
+    {|"zkirLinterSurface":|} official_text;
+  assert_contains "official text candidate records no public grammar evidence"
+    "No public Midnight textual ZKIR grammar was found" official_text;
+  assert_contains "official text candidate records observed artifact contract"
+    {|"observedOfficialArtifactContract": {|} official_text;
+  assert_contains "official text candidate records observed linter command"
+    {|"optionalLinterCommand": "compact-zkir-lint -r <managed-contract>/zkir"|}
+    official_text;
+  assert_contains "official text candidate records observed linter version"
+    {|"observedLinterCircuitVersion": "v2"|} official_text;
   assert_contains "official text candidate records candidate suffix"
     {|"candidateArtifactSuffix": ".zkir.candidate"|} official_text;
   assert_contains "official text candidate records official suffix"
@@ -2205,6 +2247,8 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"officialSerializerBlockers": [|} official_text;
   assert_contains "official text candidate records grammar blocker"
     {|"official-zkir-grammar-unpinned"|} official_text;
+  assert_contains "official text candidate records public contract blocker"
+    {|"official-zkir-public-contract-unpinned"|} official_text;
   assert_contains "official text candidate records supported opcode contract"
     {|"supportedCandidateOpcodes": [|} official_text;
   assert_contains "official text candidate records AST count"
@@ -2282,6 +2326,11 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
   assert_contains "manifest summary records serializer contract status"
     {|"officialSerializerContractStatus": "blocked-official-zkir-format-unimplemented"|}
     manifest;
+  assert_contains "manifest summary records serializer pin status"
+    {|"officialSerializerPinStatus": "blocked-no-public-official-zkir-contract"|}
+    manifest;
+  assert_contains "manifest summary records no pinned serializer contract"
+    {|"pinnedOfficialSerializerContract": null|} manifest;
   assert_contains "manifest summary records candidate is not official"
     {|"candidateIsOfficialZkir": false|} manifest;
   assert_contains "manifest summary records serializer blocker"
