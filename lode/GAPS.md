@@ -321,6 +321,14 @@
 > and `Diagnostics` still build with the same nonrecursive profile and
 > 13-source-hypothesis / 254-line theorem, while warmed `Theorems` still
 > times out after 300s.
+> A later bank-12 hash-binding theorem probe simplified the owner-hash
+> `EQ-BYTES(BLAKE2B-224(...), ...)` fact after structural splits and
+> exposed that generated `Theorems.lean` used `equalsByteString` without
+> opening `PlutusCore.ByteString`. The generator now emits the ByteString
+> comparison open in `Theorems.lean`; regenerated Bank-12 theorem text
+> confirms the open, and scratch theorem replay gets past name resolution
+> but still times out under a 180s cap. Treat the remaining Bank-12 work
+> as proof-search/optimizer shape, not theorem-module well-formedness.
 > A later bank-13 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata while preserving the valid-cheque-id before/after witnesses.

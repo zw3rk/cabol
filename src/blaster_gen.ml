@@ -12384,6 +12384,7 @@ import CabolBlaster.Obligations
 open CardanoLedgerApi.V3
 open PlutusCore.Data (Data)
 open PlutusCore.Data (equalsData)
+open PlutusCore.ByteString (equalsByteString lessThanByteString lessThanEqualsByteString)
 open PlutusCore.UPLC.Utils
 
 %s

@@ -15960,6 +15960,8 @@ let test_generator_lowers_length_bytestring_function_theorem_operands _ =
   assert_contains spec "import PlutusCore.ByteString";
   assert_contains spec
     "open PlutusCore.ByteString (appendByteString lengthOfByteString indexByteString sliceByteString consByteStringV2 equalsByteString lessThanByteString lessThanEqualsByteString)";
+  assert_contains lean
+    "open PlutusCore.ByteString (equalsByteString lessThanByteString lessThanEqualsByteString)";
   assert_contains spec
     "def cabolBytes_function_append_bytestring__aa___beneficiary_pkh_ (ctx : ScriptContext) : CurrencySymbol :=\n  appendByteString (\"aa\") (cabolBytes_beneficiary_pkh ctx)";
   assert_contains spec

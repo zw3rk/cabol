@@ -3134,7 +3134,16 @@ dependencies.
   input premise from exact `COUNT 1` to `COUNT AT LEAST 1`, matching the
   runtime `WS-BANK-INPUTS < 1` guard; fresh non-theorem targets still
   build for the same profile and 13-source-hypothesis / 254-line theorem,
-  while warmed `CabolBlaster.Theorems` still times out after 300s. A later
+  while warmed `CabolBlaster.Theorems` still times out after 300s. A
+  later Bank-12 hash-binding theorem probe exposed a generated
+  `Theorems.lean` well-formedness gap: post-split simplification of the
+  `EQ-BYTES(BLAKE2B-224(...), ...)` fact referenced `equalsByteString`
+  without opening `PlutusCore.ByteString`. The generator now emits the
+  same ByteString comparison open in `Theorems.lean` that obligations
+  already used; regenerated Bank-12 theorem text confirms the open, and
+  scratch theorem replay gets past name resolution but still times out
+  under 180s. Bank-12 therefore remains proof-search/optimizer-shape
+  work after the theorem-module import fix. A later
   bank-13 source-pruning pass removed proof-only config-reference, owner
   mirror, and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,

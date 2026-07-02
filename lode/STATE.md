@@ -89,6 +89,19 @@ profile and 13-source-hypothesis / 254-line theorem; warmed
 `CabolBlaster.Theorems` still times out after 300s, so Bank-12 remains
 theorem-side proof-search work.
 
+2026-07-03 bank-12 hash-binding theorem probe: simplifying the
+owner-hash binding (`FUNCTION EQ-BYTES(FUNCTION BLAKE2B-224(...), ...)`)
+after the structural splits exposed a generated `Theorems.lean`
+well-formedness gap: the theorem module referenced `equalsByteString`
+but did not open `PlutusCore.ByteString`, unlike `Obligations.lean`.
+The theorem generator now mirrors the ByteString comparison open in
+`Theorems.lean`, and a regenerated
+`/tmp/cabol-bank12-byte-open-regression` Bank-12 project confirms the
+open is emitted next to the existing hash-binding hypothesis. With the
+open added in scratch, warmed `CabolBlaster.Theorems` gets past Lean name
+resolution and still times out under a 180s cap, so Bank-12 remains
+proof-search work after the generator well-formedness fix.
+
 2026-07-02 bank-13 pruning follow-up: the almost-there cheque-id theorem
 now drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It
