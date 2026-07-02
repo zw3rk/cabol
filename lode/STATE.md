@@ -1590,13 +1590,23 @@ candidate text row and map sidecar, and still keeps
 `officialZkir: false`, `rawZkirEmitted: false`, and
 `officialFormatFinalized: false`.
 Ledger-state map lookup remains blocked by ledger boundary blockers, and
-map writes still remain outside this gate via
-`official-map-insert-deferred`.
+non-disclosed `wire.map-insert` rows now reach the AST-backed
+official-text candidate gate when the map is local to the circuit and the
+circuit has no ledger boundary blockers. The payload validator uses the
+concrete encoder-input map insert fields `mapName`, `mapValueType`,
+`keyExpressionId`, `keyExpressionInputWireId`, `valueExpressionId`,
+`valueExpressionInputWireId`, and `disclosure`. The non-disclosure
+working-map insert fixture now reaches `official-text-candidate-ready`,
+emits a `wire.map-insert` candidate text row and map sidecar, and still
+keeps `officialZkir: false`, `rawZkirEmitted: false`, and
+`officialFormatFinalized: false`. Disclosed ledger map inserts no longer
+block because of the `wire.map-insert` opcode itself, but they still
+remain outside this gate through `official-ledger-write-deferred`.
 The model can classify pure public circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
-witness, disclosure, map insert, unsupported opcode, missing-payload,
-and unresolved-wire cases remain structural blockers.
+witness, disclosure, unsupported opcode, missing-payload, and
+unresolved-wire cases remain structural blockers.
 It still records `officialZkir: false`, `rawZkirEmitted: false`,
 `officialEmitterAvailable: false`, and `officialEmissionReady: false`.
 The

@@ -2110,6 +2110,15 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
     {|"status": "raw-text-candidate-ready"|} direct_raw_text;
   assert_contains "direct raw text records typed map-insert candidate opcode"
     {|"encoderOpcode": "encode.map-insert"|} direct_raw_text;
+  let official_text =
+    read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "disclosed map official text stays ledger-boundary blocked"
+    {|"status": "blocked-by-official-text-validation"|} official_text;
+  assert_contains "disclosed map official text records ledger write blocker"
+    "official-ledger-write-deferred" official_text;
+  assert_not_contains "disclosed map official text no longer defers map insert"
+    "official-map-insert-deferred" official_text;
   let direct_raw_artifact =
     read_file (Filename.concat dir "contract.direct-zkir-raw-artifact.json")
   in
@@ -2251,6 +2260,39 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
     {|"status": "raw-text-candidate-ready"|} direct_raw_text;
   assert_contains "non-disclosure map-insert raw text records opcode"
     "encode.map-insert" direct_raw_text;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "non-disclosure map-insert official text is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "non-disclosure map-insert official text stays non-official"
+    {|"officialZkir": false|} official_text;
+  assert_contains "non-disclosure map-insert official text records AST"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "non-disclosure map-insert official text supports opcodes"
+    {|"supportedOfficialTextOpcodes": true|} official_text;
+  assert_contains "non-disclosure map-insert official text has no unsupported opcodes"
+    {|"unsupportedOfficialTextOpcodes": []|} official_text;
+  assert_contains "non-disclosure map-insert official text carries map insert"
+    {|"wireOpcode": "wire.map-insert"|} official_text;
+  assert_contains "non-disclosure map-insert official text carries map value type"
+    {|"mapValueType": "Uint<64>"|} official_text;
+  assert_contains "non-disclosure map-insert official text carries disclosure flag"
+    {|"disclosure": false|} official_text;
+  let official_text_files =
+    Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
+  in
+  let official_text_path, official_text_content =
+    match official_text_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one map-insert official text sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/update_cache.zkir.candidate"
+    official_text_path;
+  assert_contains "non-disclosure map-insert official text sidecar carries opcode"
+    "opcode=wire.map-insert" official_text_content;
   let direct_raw_artifact =
     Cabol_midnight.Direct_zkir_raw_artifact.render ir
   in

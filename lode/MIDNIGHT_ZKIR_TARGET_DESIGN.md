@@ -1597,14 +1597,32 @@ Ninth implementation slice (2026-07-02):
   `keyExpressionId`, `keyType`, and `keyInputWireId`, plus the ordinary
   expression type/dependency/output fields.
 - Ledger map lookups still remain outside the official-text candidate
-  subset through the existing ledger boundary blockers, and
-  `wire.map-insert` remains deferred through
-  `official-map-insert-deferred`. Map-write semantics therefore stay
-  explicit public proof-boundary work rather than being hidden behind
-  the pure map-lookup opcode.
+  subset through the existing ledger boundary blockers. Map-write
+  semantics therefore stay explicit public proof-boundary work rather
+  than being hidden behind the pure map-lookup opcode.
 - The linkage-map lookup official-text sidecar remains a staging
   artifact. It carries the `wire.expr.map-lookup` AST-backed candidate
   row and source-reference map, but still keeps `officialZkir: false`,
+  `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+
+Tenth implementation slice (2026-07-02):
+
+- `wire.map-insert` now passes the official-text AST candidate gate for
+  non-disclosed map inserts whose map is local to the circuit and whose
+  enclosing circuit has no ledger-read or ledger-write boundary blockers.
+  This promotes the existing working-map direct handoff without claiming
+  ledger-state map write support.
+- The official-emitter payload validator now uses the encoder-input map
+  insert field names: `mapName`, `mapValueType`, `keyExpressionId`,
+  `keyExpressionInputWireId`, `valueExpressionId`,
+  `valueExpressionInputWireId`, and `disclosure`.
+- Disclosed ledger map inserts no longer block because of the
+  `wire.map-insert` opcode itself, but they still remain outside the
+  official-text candidate subset through `official-ledger-write-deferred`
+  until ledger-write boundary semantics are promoted.
+- The non-disclosure map-insert official-text sidecar remains a staging
+  artifact. It carries the `wire.map-insert` AST-backed candidate row and
+  source-reference map, but still keeps `officialZkir: false`,
   `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
 
 Still open in this phase:

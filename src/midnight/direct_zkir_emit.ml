@@ -279,7 +279,7 @@ let opcode_to_string = function
   | Unsupported_opcode value -> value
 
 let opcode_scope_blocker = function
-  | Wire_assign | Wire_branch | Wire_return | Wire_return_unit
+  | Wire_assign | Wire_branch | Wire_return | Wire_return_unit | Wire_map_insert
   | Wire_reject | Wire_display
   | Expr_reference | Expr_persistent_hash | Expr_map_lookup
   | Expr_length_property | Expr_includes_call | Expr_index_access
@@ -288,7 +288,6 @@ let opcode_scope_blocker = function
   | Expr_boolean_literal | Expr_bytes_literal | Expr_pad_bytes_literal
   | Expr_uint_literal ->
       None
-  | Wire_map_insert -> Some "official-map-insert-deferred"
   | Wire_host_call -> Some "official-witness-callback-deferred"
   | Unsupported_opcode value ->
       Some ("unsupported-wire-opcode:" ^ value)
@@ -442,10 +441,12 @@ let required_payload_fields = function
   | Wire_map_insert ->
       [
         "mapName";
+        "mapValueType";
+        "keyExpressionId";
         "keyExpressionInputWireId";
+        "valueExpressionId";
         "valueExpressionInputWireId";
-        "keyType";
-        "valueType";
+        "disclosure";
       ]
   | Wire_host_call -> [ "callbackName"; "returningValueOutputWireId" ]
   | Wire_reject -> [ "code"; "reason" ]
@@ -1486,7 +1487,7 @@ let official_text_instruction_line node =
     payload_digest
 
 let supported_official_text_opcode = function
-  | Wire_assign | Wire_branch | Wire_return | Wire_return_unit
+  | Wire_assign | Wire_branch | Wire_return | Wire_return_unit | Wire_map_insert
   | Wire_reject | Wire_display
   | Expr_reference | Expr_persistent_hash | Expr_map_lookup
   | Expr_length_property | Expr_includes_call | Expr_index_access
