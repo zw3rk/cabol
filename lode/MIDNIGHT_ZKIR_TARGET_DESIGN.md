@@ -1216,10 +1216,12 @@ report unconfigured, configured-but-not-invoked, missing-tool, and
 serializer-blocked states without invoking a tool or claiming official
 artifacts. MZK-B has also gained per-entry `MAP-OF` ledger snapshot
 negative coverage and proof-setup range-value redaction for private
-witness returns, but remains open until the remaining negative fixture
-audit is complete. MZK-D is the next official-direct lifecycle/design
-decision. MZK-E and later remain blocked until their predecessors supply
-the machine contract they depend on.
+witness returns. The ABI-only adapter validator now consumes
+`contract.midnight-abi.json` / `inputAdapterContract` directly, so MZK-B
+is closed for ABI negative fixture closure. MZK-D is the next
+official-direct lifecycle/design decision. MZK-E and later remain
+blocked until their predecessors supply the machine contract they depend
+on.
 
 | Order | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -1735,6 +1737,32 @@ Seventh implementation slice (2026-07-02):
   diagnostic surfaces and any remaining negative fixtures before marking
   ABI negative fixture closure complete.
 
+Eighth implementation slice (2026-07-02):
+
+- The Midnight input-adapter API now has ABI-only validation entry
+  points for replay/proof tooling:
+  `validate_entry_arguments_from_abi[_with_phase]`,
+  `validate_ledger_snapshots_from_abi[_with_phase]`, and
+  `validate_witness_return_from_abi[_with_phase]`.
+- Those functions accept either the full `contract.midnight-abi.json`
+  object or the extracted `inputAdapterContract` object. They use only
+  adapter-contract JSON rows: normalized source/Compact names, required
+  flags, compact types, byte-length policy, exact byte length, integer
+  minimums, field payload requirements, `OCCURS` count, `MAP-OF` key and
+  value domains, callback names, and failure phases.
+- The ABI-only negative test covers the full MZK-B fixture list:
+  duplicate entry names, duplicate ledger snapshot names, missing ledger
+  snapshots, extra ledger snapshots, overwide entry arguments, overwide
+  witness returns, wrong map key domains, wrong map value domains,
+  duplicate map keys, scalar range failures, and redacted private
+  witness diagnostics. One map case validates against the extracted
+  `inputAdapterContract` alone, proving replay tooling does not need
+  Compact source text or lowered IR to enforce the boundary contract.
+- This closes MZK-B. Generated property replay files and randomized
+  Midnight replay scenarios are still MZK-P; MZK-B only guarantees that
+  the ABI sidecar now contains and exposes enough machine-readable data
+  for such a runner.
+
 Required work:
 
 - define the exported contract unit:
@@ -1780,9 +1808,10 @@ Deliverables:
   circuit, and bulletin-board `post_message` / `clear_message`;
 - negative tests for duplicate boundary names, missing ledger snapshot
   fields, overwide entry inputs, overwide witness values, wrong map
-  key/value types, and private data in public diagnostic text. Current
-  coverage includes per-entry read-only `MAP-OF` ledger snapshots; a
-  final MZK-B audit must still prove the whole list complete.
+  key/value types, and private data in public diagnostic text. This
+  requirement is satisfied for MZK-B by the ABI-only adapter-contract
+  validator and focused negative fixtures; generated property replay
+  remains tracked under MZK-P.
 
 Exit criteria:
 

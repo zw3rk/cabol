@@ -310,6 +310,211 @@ let duplicate_supplied_for_decl supplied (decl : Midnight_ir.declaration) =
   | _ :: _ :: _ as names -> Some names
   | _ -> None
 
+let assoc name = function
+  | `Assoc fields -> List.assoc_opt name fields
+  | _ -> None
+
+let assoc_string name json =
+  match assoc name json with Some (`String value) -> Some value | _ -> None
+
+let assoc_int name json =
+  match assoc name json with Some (`Int value) -> Some value | _ -> None
+
+let assoc_bool name json =
+  match assoc name json with Some (`Bool value) -> Some value | _ -> None
+
+let assoc_list name json =
+  match assoc name json with Some (`List values) -> values | _ -> []
+
+let adapter_contract_json json =
+  match assoc "inputAdapterContract" json with
+  | Some contract -> contract
+  | None -> json
+
+let usage_of_abi_string = function
+  | Some "OCTET-VECTOR" -> Some OctetVector
+  | Some "ZK-FIELD-ELEMENT" | Some "COMPUTATIONAL-X" -> Some ComputationalX
+  | Some "DATA" -> Some Data
+  | _ -> None
+
+let usage_of_abi_row ?(prefix = "") row =
+  match assoc_string (prefix ^ "ByteLengthPolicy") row with
+  | Some "exact" -> Some OctetVector
+  | Some _ -> None
+  | None -> usage_of_abi_string (assoc_string (prefix ^ "usage") row)
+
+let map_type_of_abi_string = function
+  | "BYTESTRING" -> Some MapBytestring
+  | "INTEGER" -> Some MapInteger
+  | "DATA" -> Some MapData
+  | _ -> None
+
+let map_decl_of_abi_row row =
+  match assoc "mapOf" row with
+  | Some (`Assoc _ as map_of) -> (
+      let key_type =
+        match assoc_string "key_type" map_of with
+        | None -> None
+        | Some value -> map_type_of_abi_string value
+      in
+      let value_type =
+        match assoc_string "value_type" map_of with
+        | None -> None
+        | Some value -> map_type_of_abi_string value
+      in
+      match (key_type, value_type) with
+      | Some key_type, Some value_type -> Some { key_type; value_type }
+      | _ -> None)
+  | _ -> None
+
+let boundary_decl_of_abi_row row =
+  let source_name =
+    assoc_string "sourceName" row
+    |> Option.value
+         ~default:(Option.value (assoc_string "compactName" row) ~default:"")
+  in
+  let compact_name =
+    Option.value (assoc_string "compactName" row) ~default:source_name
+  in
+  let compact_type =
+    Option.value (assoc_string "compactType" row) ~default:"unknown"
+  in
+  {
+    Midnight_ir.source_name;
+    compact_name;
+    group_path = [];
+    storage = Working;
+    value_type =
+      {
+        picture = assoc_string "picture" row;
+        usage = usage_of_abi_row row;
+        compact_type;
+      };
+    map_of = map_decl_of_abi_row row;
+    occurs =
+      (match assoc_int "occursCount" row with
+      | None -> None
+      | Some count -> Some (count, None));
+    value = None;
+    loc = dummy_loc;
+  }
+
+let boundary_decl_of_witness_return_row row =
+  let source_name =
+    assoc_string "callbackSourceName" row
+    |> Option.value
+         ~default:
+           (Option.value (assoc_string "callbackCompactName" row) ~default:"")
+  in
+  let compact_name =
+    Option.value (assoc_string "callbackCompactName" row) ~default:source_name
+  in
+  let compact_type = Option.value (assoc_string "returnType" row) ~default:"[]" in
+  {
+    Midnight_ir.source_name;
+    compact_name;
+    group_path = [];
+    storage = Witness;
+    value_type =
+      {
+        picture = None;
+        usage = usage_of_abi_row ~prefix:"return" row;
+        compact_type;
+      };
+    map_of = map_decl_of_abi_row row;
+    occurs = None;
+    value = None;
+    loc = dummy_loc;
+  }
+
+let abi_missing_boundary_error role entry_name (decl : Midnight_ir.declaration) =
+  diagnostic decl.loc "MIDNIGHT-INPUT-001"
+    (Printf.sprintf
+       "Entry-point %s %s %s was not supplied to the local Midnight input adapter."
+       entry_name role decl.source_name)
+
+let abi_unexpected_boundary_error role entry_name name =
+  diagnostic dummy_loc "MIDNIGHT-INPUT-001"
+    (Printf.sprintf
+       "Local Midnight %s %s does not match any %s of entry-point %s."
+       role name role entry_name)
+
+let abi_duplicate_boundary_error role entry_name (decl : Midnight_ir.declaration)
+    names =
+  diagnostic decl.loc "MIDNIGHT-INPUT-004"
+    (Printf.sprintf
+       "Entry-point %s %s %s was supplied more than once to the local Midnight input adapter (%s). Boundary inputs must be unique before proof construction."
+       entry_name role decl.source_name (String.concat ", " names))
+
+let validate_abi_boundary_rows_with_phase ~phase ~role ~entry_name rows supplied
+    =
+  let expected =
+    rows
+    |> List.filter (fun row -> Option.value (assoc_bool "required" row) ~default:true)
+    |> List.map boundary_decl_of_abi_row
+  in
+  let missing_or_invalid =
+    expected
+    |> List.concat_map (fun (decl : Midnight_ir.declaration) ->
+           match supplied_lookup supplied decl with
+           | None -> [ abi_missing_boundary_error role entry_name decl ]
+           | Some (_name, value) -> validate_decl_value decl value)
+  in
+  let duplicates =
+    expected
+    |> List.filter_map (fun decl ->
+           duplicate_supplied_for_decl supplied decl
+           |> Option.map (abi_duplicate_boundary_error role entry_name decl))
+  in
+  let unexpected =
+    supplied
+    |> List.filter_map (fun (name, _value) ->
+           let matches_expected =
+             List.exists
+               (fun (decl : Midnight_ir.declaration) ->
+                 name_matches name decl.Midnight_ir.source_name
+                   decl.compact_name)
+               expected
+           in
+           if matches_expected then None
+           else Some (abi_unexpected_boundary_error role entry_name name))
+  in
+  with_phase phase (missing_or_invalid @ duplicates @ unexpected)
+
+let find_adapter_circuit abi_json entry_name =
+  let contract = adapter_contract_json abi_json in
+  assoc_list "circuits" contract
+  |> List.find_opt (fun row ->
+         match assoc_string "compactName" row with
+         | None -> false
+         | Some compact_name -> name_matches entry_name compact_name compact_name)
+
+let validate_entry_arguments_from_abi_with_phase abi_json ~entry_name supplied =
+  match find_adapter_circuit abi_json entry_name with
+  | None -> with_phase Input_adapter [ missing_entry_error entry_name ]
+  | Some circuit ->
+      validate_abi_boundary_rows_with_phase ~phase:Input_adapter
+        ~role:"entry argument" ~entry_name
+        (assoc_list "entryArguments" circuit)
+        supplied
+
+let validate_entry_arguments_from_abi abi_json ~entry_name supplied =
+  validate_entry_arguments_from_abi_with_phase abi_json ~entry_name supplied
+  |> diagnostics_of_phased
+
+let validate_ledger_snapshots_from_abi_with_phase abi_json ~entry_name supplied =
+  match find_adapter_circuit abi_json entry_name with
+  | None -> with_phase Input_adapter [ missing_entry_error entry_name ]
+  | Some circuit ->
+      validate_abi_boundary_rows_with_phase ~phase:Input_adapter
+        ~role:"ledger snapshot" ~entry_name
+        (assoc_list "ledgerSnapshots" circuit)
+        supplied
+
+let validate_ledger_snapshots_from_abi abi_json ~entry_name supplied =
+  validate_ledger_snapshots_from_abi_with_phase abi_json ~entry_name supplied
+  |> diagnostics_of_phased
+
 let unique_strings values =
   let seen = Hashtbl.create 16 in
   values
@@ -498,6 +703,47 @@ let missing_witness_error callback_name =
   diagnostic dummy_loc "MIDNIGHT-WITNESS-003"
     (Printf.sprintf
        "Witness callback %s was not found in the Midnight ABI." callback_name)
+
+let find_witness_return_abi_row abi_json callback_name =
+  let contract = adapter_contract_json abi_json in
+  assoc_list "circuits" contract
+  |> List.concat_map (assoc_list "witnessReturns")
+  |> List.find_opt (fun row ->
+         let source =
+           Option.value (assoc_string "callbackSourceName" row) ~default:""
+         in
+         let compact =
+           Option.value (assoc_string "callbackCompactName" row) ~default:source
+         in
+         name_matches callback_name source compact)
+
+let witness_return_required row =
+  let return_type = Option.value (assoc_string "returnType" row) ~default:"[]" in
+  Option.value (assoc_bool "required" row)
+    ~default:(not (String.equal return_type "[]"))
+
+let validate_witness_return_from_abi_with_phase abi_json ~callback_name value =
+  match find_witness_return_abi_row abi_json callback_name with
+  | None -> with_phase Proof_setup [ missing_witness_error callback_name ]
+  | Some row ->
+      if not (witness_return_required row) then
+        match value with
+        | Unit -> []
+        | _ ->
+            with_phase Proof_setup
+              [
+                diagnostic dummy_loc "MIDNIGHT-WITNESS-003"
+                  (Printf.sprintf
+                     "Witness callback %s returns unit, but a %s value was supplied."
+                     callback_name (value_kind value));
+              ]
+      else
+        let decl = boundary_decl_of_witness_return_row row in
+        validate_decl_value ~redact_actual:true decl value |> with_phase Proof_setup
+
+let validate_witness_return_from_abi abi_json ~callback_name value =
+  validate_witness_return_from_abi_with_phase abi_json ~callback_name value
+  |> diagnostics_of_phased
 
 let validate_return_expression ?(redact_actual = false) ir name expr value =
   match find_decl_by_compact ir.Midnight_ir.declarations expr.Midnight_ir.compact with

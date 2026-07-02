@@ -158,6 +158,38 @@ ENTRY-POINT RUN USING AMOUNT SCALAR RAW-VALUE.
 END CONTRACT INPUT-ADAPTER-BOUNDARY.
 |}
 
+let witness_range_redaction_source =
+  {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. WITNESS-RANGE-REDACTION.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WITNESS-STORAGE SECTION.
+01 LOCAL-SECRETS.
+   05 SECRET-AMOUNT PIC 9.
+   05 SECRET-SCALAR PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PUBLIC-AMOUNT PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PUBLIC-AMOUNT.
+    CALL "GET-SECRET-AMOUNT" RETURNING SECRET-AMOUNT.
+    CALL "GET-SECRET-SCALAR" RETURNING SECRET-SCALAR.
+    EXIT-CIRCUIT.
+
+END CONTRACT WITNESS-RANGE-REDACTION.
+|}
+
+let parse_witness_range_redaction_program () =
+  parse_source ~filename:"witness_range_redaction.cabol"
+    witness_range_redaction_source
+
 let parse_map_abi_program () =
   parse_source ~filename:"map_abi.cabol"
     {|
@@ -326,6 +358,20 @@ let diagnostic_messages diagnostics =
   |> List.map (fun (diag : Cabol_midnight.Midnight_ir.diagnostic) ->
          diag.message)
   |> String.concat "\n"
+
+let midnight_abi_json program =
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  Cabol_midnight.Backend.midnight_abi
+    ~backend_mode:Cabol_midnight.Backend.Compact_managed_zkir ir
+  |> Yojson.Safe.from_string
+
+let input_adapter_contract_json = function
+  | `Assoc fields -> (
+      match List.assoc_opt "inputAdapterContract" fields with
+      | Some contract -> contract
+      | None -> assert_failure "inputAdapterContract missing from Midnight ABI")
+  | _ -> assert_failure "Midnight ABI JSON is not an object"
 
 let missing_disclosure_source =
   {|
@@ -12696,36 +12742,8 @@ let test_midnight_input_adapter_rejects_overwide_witness_return _ =
   assert_equal [] ok
 
 let test_midnight_input_adapter_redacts_private_witness_range_values _ =
-  let source =
-    {|
-IDENTIFICATION DIVISION.
-CONTRACT-ID. WITNESS-RANGE-REDACTION.
-
-ENVIRONMENT DIVISION.
-CONFIGURATION SECTION.
-       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
-
-DATA DIVISION.
-WITNESS-STORAGE SECTION.
-01 LOCAL-SECRETS.
-   05 SECRET-AMOUNT PIC 9.
-   05 SECRET-SCALAR PIC 9(78) USAGE IS ZK-FIELD-ELEMENT.
-
-LINKAGE SECTION.
-01 RUN-INPUTS.
-   05 PUBLIC-AMOUNT PIC 9.
-
-PROCEDURE DIVISION.
-ENTRY-POINT RUN USING PUBLIC-AMOUNT.
-    CALL "GET-SECRET-AMOUNT" RETURNING SECRET-AMOUNT.
-    CALL "GET-SECRET-SCALAR" RETURNING SECRET-SCALAR.
-    EXIT-CIRCUIT.
-
-END CONTRACT WITNESS-RANGE-REDACTION.
-|}
-  in
   let ir =
-    parse_source ~filename:"witness_range_redaction.cabol" source
+    parse_witness_range_redaction_program ()
     |> Cabol_midnight.Midnight_ir.lower_program
   in
   assert_equal [] ir.diagnostics;
@@ -12778,6 +12796,136 @@ END CONTRACT WITNESS-RANGE-REDACTION.
     "supplied private value" private_field_messages;
   assert_not_contains "private field diagnostic redacts actual marker"
     "<empty>" private_field_messages
+
+let test_midnight_input_adapter_contract_validates_negative_boundaries _ =
+  let bytes width ch =
+    Cabol_midnight.Input_adapter.Bytes (String.make width ch)
+  in
+  let integer value = Cabol_midnight.Input_adapter.Integer value in
+  let field value = Cabol_midnight.Input_adapter.Field value in
+  let map_entries entries = Cabol_midnight.Input_adapter.MapEntries entries in
+  let bulletin_abi = midnight_abi_json (parse_bulletin_board ()) in
+  assert_equal []
+    (Cabol_midnight.Input_adapter.validate_entry_arguments_from_abi
+       bulletin_abi ~entry_name:"POST-MESSAGE"
+       [ ("PASSING-MESSAGE", bytes 64 'p') ]);
+  let overwide_entry =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_from_abi_with_phase
+      bulletin_abi ~entry_name:"POST-MESSAGE"
+      [ ("PASSING-MESSAGE", bytes 100 'p') ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-SIZE-001" overwide_entry;
+  let overwide_witness =
+    Cabol_midnight.Input_adapter.validate_witness_return_from_abi_with_phase
+      bulletin_abi ~callback_name:"GET-LOCAL-WITNESS" (bytes 33 's')
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Proof_setup
+    "MIDNIGHT-SIZE-001" overwide_witness;
+  let missing_ledger_snapshot =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+      bulletin_abi ~entry_name:"CLEAR-MESSAGE"
+      [ ("BOARD-STATUS", integer 1) ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-001" missing_ledger_snapshot;
+  let extra_ledger_snapshot =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+      bulletin_abi ~entry_name:"CLEAR-MESSAGE"
+      [
+        ("BOARD-STATUS", integer 1);
+        ("AUTHOR-PUBLIC-KEY", bytes 32 'a');
+        ("CURRENT-MESSAGE", bytes 64 'm');
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-001" extra_ledger_snapshot;
+  let duplicate_ledger_snapshot =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+      bulletin_abi ~entry_name:"CLEAR-MESSAGE"
+      [
+        ("BOARD-STATUS", integer 1);
+        ("AUTHOR-PUBLIC-KEY", bytes 32 'a');
+        ("author_public_key", bytes 32 'b');
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-004" duplicate_ledger_snapshot;
+  let boundary_abi =
+    midnight_abi_json (parse_input_adapter_boundary_program ())
+  in
+  let duplicate_entry =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_from_abi_with_phase
+      boundary_abi ~entry_name:"RUN"
+      [
+        ("AMOUNT", integer 7);
+        ("amount", integer 8);
+        ("SCALAR", field "123");
+        ("RAW-VALUE", field "Constr 0 []");
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-004" duplicate_entry;
+  let scalar_range =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_from_abi_with_phase
+      boundary_abi ~entry_name:"RUN"
+      [
+        ("AMOUNT", integer (-1));
+        ("SCALAR", field " ");
+        ("RAW-VALUE", field "Constr 0 []");
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-003" scalar_range;
+  let ledger_map_abi =
+    midnight_abi_json (parse_ledger_map_lookup_program ())
+  in
+  let ledger_map_contract = input_adapter_contract_json ledger_map_abi in
+  let balances entries = ("BALANCES", map_entries entries) in
+  let wrong_map_key =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+      ledger_map_contract ~entry_name:"LOOKUP-BALANCE"
+      [ balances [ (integer 1, integer 10) ] ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-002" wrong_map_key;
+  let wrong_map_value =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+      ledger_map_contract ~entry_name:"LOOKUP-BALANCE"
+      [ balances [ (bytes 32 'k', bytes 4 'v') ] ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-002" wrong_map_value;
+  let duplicate_map_key =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+      ledger_map_contract ~entry_name:"LOOKUP-BALANCE"
+      [
+        balances
+          [ (bytes 32 'k', integer 10); (bytes 32 'k', integer 11) ];
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-004" duplicate_map_key;
+  let private_abi =
+    midnight_abi_json (parse_witness_range_redaction_program ())
+  in
+  let private_negative =
+    Cabol_midnight.Input_adapter.validate_witness_return_from_abi_with_phase
+      private_abi ~callback_name:"GET-SECRET-AMOUNT" (integer (-424242))
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Proof_setup
+    "MIDNIGHT-INPUT-003" private_negative;
+  let private_negative_json =
+    private_negative
+    |> List.map Cabol_midnight.Input_adapter.phased_diagnostic_to_yojson
+    |> fun rows -> Yojson.Safe.to_string (`List rows)
+  in
+  assert_contains "ABI-only private diagnostic keeps proof-setup phase"
+    {|"phase":"proof-setup"|} private_negative_json;
+  assert_contains "ABI-only private diagnostic explains redaction"
+    "supplied private value" private_negative_json;
+  assert_not_contains "ABI-only private diagnostic redacts raw integer"
+    "-424242" private_negative_json
 
 let test_midnight_input_adapter_checks_integer_and_field_types _ =
   let ir =
@@ -25970,6 +26118,9 @@ let suite =
          >:: test_midnight_input_adapter_rejects_overwide_witness_return;
          "input adapter redacts private witness range values"
          >:: test_midnight_input_adapter_redacts_private_witness_range_values;
+         "input adapter contract validates negative boundaries"
+         >::
+         test_midnight_input_adapter_contract_validates_negative_boundaries;
          "input adapter checks integer and field types"
          >:: test_midnight_input_adapter_checks_integer_and_field_types;
          "input adapter rejects duplicate entry arguments"

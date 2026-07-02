@@ -1947,6 +1947,18 @@ the phased diagnostic is returned or serialized: public entry-argument
 range errors may still include the supplied public value, but witness
 return range errors report only that a supplied private value is outside
 the expected range.
+The input adapter can now validate directly from ABI JSON as well as
+from the lowered IR. `validate_entry_arguments_from_abi`,
+`validate_ledger_snapshots_from_abi`, and
+`validate_witness_return_from_abi` accept either the full
+`contract.midnight-abi.json` object or an extracted `inputAdapterContract`
+object and enforce the same missing, unexpected, duplicate, type, size,
+range, vector-count, map key/value, and private witness redaction rules
+with phase-aware diagnostics. This closes the MZK-B ABI negative
+fixture gate: replay/proof tooling no longer needs Compact source text
+or lowered IR to validate the local boundary contract. Generated
+property replay files and randomized replay scenarios remain future
+MZK-P work.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:
