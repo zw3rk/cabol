@@ -1926,8 +1926,8 @@ ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
 ledger snapshots and disclosed `MAP-OF` output metadata.
 `dune exec test/test_midnight.exe` compares those full
 `contract.midnight-abi.json.golden` files against the backend renderer;
-the focused Midnight suite contains 395 tests after the official
-serializer-pin validation slice. The sidecar is still ABI metadata only:
+the focused Midnight suite contains 398 tests after the direct-emitter
+diagnostic source-location slice. The sidecar is still ABI metadata only:
 it keeps
 `officialZkir: false` and `rawZkirEmitted: false`. The manifest also
 records expected Compact-managed `compiler/`, `contract/`, `keys/`, and
