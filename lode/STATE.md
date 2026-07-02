@@ -1879,11 +1879,12 @@ The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:
 experimental-direct-handoff`, the versioned `backendModePolicy` JSON,
-rendered Compact, Midnight IR JSON, proof-plan JSON, the direct-ZKIR
-plan JSON, proof-boundary JSON, draft instruction JSON, wire-program
-JSON, encoder-input JSON, the typed official-direct emitter model JSON,
-the typed official-direct emitter map JSON, validator-gated official-text
-candidate JSON including deterministic official-text AST metadata,
+rendered Compact, Midnight IR JSON, standalone Midnight ABI JSON,
+proof-plan JSON, the direct-ZKIR plan JSON, proof-boundary JSON, draft
+instruction JSON, wire-program JSON, encoder-input JSON, the typed
+official-direct emitter model JSON, the typed official-direct emitter
+map JSON, validator-gated official-text candidate JSON including
+deterministic official-text AST metadata,
 raw-preview JSON,
 in-memory raw-preview map/program sidecars,
 raw-encoder JSON and sidecars, raw-text-candidate JSON and text/map
@@ -1891,8 +1892,12 @@ sidecars, direct raw-artifact JSON and artifact/map sidecars, the
 direct-ZKIR comparison JSON, and Midnight diagnostics without invoking
 Compact or writing ZKIR/key artifacts. The proof-plan preview contains
 the same `localProofInputs` / `localProofOutputs` templates as the
-filesystem manifest. The success and error response objects both include
-the same direct-ZKIR keys, including `proofPlan`, `directZkirBoundary`,
+filesystem manifest. The ABI preview contains the same
+`cabol-midnight-abi-v1` / schema-version-3 `contractInterface`,
+`inputAdapterContract`, `declarationAbi`, and `proofPlan` payload that
+filesystem compiles write to `contract.midnight-abi.json`. The success
+and error response objects both include the same direct-ZKIR and ABI
+keys, including `midnightAbi`, `proofPlan`, `directZkirBoundary`,
 `directZkirOfficialEmitter`, `directZkirOfficialEmitterMap`, and
 `directZkirOfficialText`, so editor clients can keep a stable preview
 schema while surfacing parse or target errors. The direct-ZKIR

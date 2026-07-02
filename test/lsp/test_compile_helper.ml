@@ -97,6 +97,7 @@ let midnight_preview_compiles _ =
         backend_mode_policy;
         compact;
         midnight_ir;
+        midnight_abi;
         proof_plan;
         direct_zkir_plan;
         direct_zkir_boundary;
@@ -136,6 +137,7 @@ let midnight_preview_compiles _ =
       (contains backend_mode_policy {|"officialDirectAvailable": false|});
     assert_bool "compact non-empty" (String.length compact > 0);
     assert_bool "midnight IR non-empty" (String.length midnight_ir > 0);
+    assert_bool "midnight ABI non-empty" (String.length midnight_abi > 0);
     assert_bool "proof plan non-empty" (String.length proof_plan > 0);
     assert_bool "direct ZKIR plan non-empty"
       (String.length direct_zkir_plan > 0);
@@ -182,6 +184,29 @@ let midnight_preview_compiles _ =
       (contains compact "counter = disclose(1);");
     assert_bool "IR names contract"
       (contains midnight_ir "LSP-MIDNIGHT-PREVIEW");
+    assert_bool "midnight ABI has expected format"
+      (contains midnight_abi {|"format": "cabol-midnight-abi"|});
+    assert_bool "midnight ABI records preview backend mode"
+      (contains midnight_abi {|"backendMode": "experimental-direct-handoff"|});
+    assert_bool "midnight ABI keeps official direct disabled"
+      (contains midnight_abi {|"officialZkir": false|});
+    assert_bool "midnight ABI keeps raw ZKIR disabled"
+      (contains midnight_abi {|"rawZkirEmitted": false|});
+    assert_bool "midnight ABI includes adapter contract"
+      (contains midnight_abi {|"inputAdapterContract": {|});
+    assert_bool "midnight ABI adapter has expected format"
+      (contains midnight_abi
+         {|"format": "cabol-midnight-input-adapter-contract"|});
+    assert_bool "midnight ABI includes contract interface"
+      (contains midnight_abi {|"contractInterface": {|});
+    assert_bool "midnight ABI includes declaration ABI"
+      (contains midnight_abi {|"declarationAbi": {|});
+    assert_bool "midnight ABI includes proof plan"
+      (contains midnight_abi {|"proofPlan": {|});
+    assert_bool "midnight ABI records input-adapter size code"
+      (contains midnight_abi {|"size": "MIDNIGHT-SIZE-001"|});
+    assert_bool "midnight ABI records proof-setup witness phase"
+      (contains midnight_abi {|"witnessReturns": "proof-setup"|});
     assert_bool "proof plan contains local input template"
       (contains proof_plan {|"localProofInputs": {|});
     assert_bool "proof plan contains local output template"

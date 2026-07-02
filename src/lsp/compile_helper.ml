@@ -28,6 +28,7 @@ type midnight_ok = {
   backend_mode_policy : string;
   compact : string;
   midnight_ir : string;
+  midnight_abi : string;
   proof_plan : string;
   direct_zkir_plan : string;
   direct_zkir_boundary : string;
@@ -184,6 +185,9 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
           Cabol_midnight.Midnight_ir.pp_json
             (Cabol_midnight.Backend.proof_plan_json ir)
         in
+        let midnight_abi =
+          Cabol_midnight.Backend.midnight_abi ~backend_mode ir
+        in
         let direct_zkir_plan = Cabol_midnight.Direct_zkir_plan.render ir in
         let direct_zkir_boundary =
           Cabol_midnight.Direct_zkir_boundary.render ir
@@ -261,6 +265,7 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             backend_mode_policy;
             compact;
             midnight_ir;
+            midnight_abi;
             proof_plan;
             direct_zkir_plan;
             direct_zkir_boundary;

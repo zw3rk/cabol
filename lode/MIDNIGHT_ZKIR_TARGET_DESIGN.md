@@ -4314,9 +4314,10 @@ ordinary bytes, field scalar, map, witness return, or public argument.
 Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`
 document, then returns rendered Compact, Midnight IR JSON, the
-proof plan JSON, direct plan, proof-boundary JSON, draft instruction
-JSON, wire-program JSON, encoder-input JSON, typed official-direct
-emitter model JSON, typed official-direct emitter map JSON,
+standalone Midnight ABI JSON, proof plan JSON, direct plan,
+proof-boundary JSON, draft instruction JSON, wire-program JSON,
+encoder-input JSON, typed official-direct emitter model JSON, typed
+official-direct emitter map JSON,
 raw-preview JSON, in-memory raw-preview map sidecars as path/content
 pairs plus in-memory raw-preview program sidecars as path/content pairs,
 raw-encoder JSON and sidecars, raw-text-candidate JSON and text/map
@@ -4324,12 +4325,15 @@ sidecars, direct raw-artifact JSON and artifact/map sidecars,
 direct-ZKIR comparison JSON, and diagnostics without invoking Compact
 and without writing
 `zkir/` or `keys/` artifacts. The success and error response objects
-both include the same direct-ZKIR keys, including `proofPlan` and
-`directZkirBoundary`, `directZkirOfficialEmitter`, and
+both include the same ABI and direct-ZKIR keys, including `midnightAbi`,
+`proofPlan`, `directZkirBoundary`, `directZkirOfficialEmitter`, and
 `directZkirOfficialEmitterMap`, so editor clients can preserve a stable
-schema while reporting parse or target errors. The proof plan returned
-by the LSP carries the same `localProofInputs` / `localProofOutputs`
-templates as the filesystem manifest. The direct plan, boundary, draft,
+schema while reporting parse or target errors. The ABI returned by the
+LSP carries the same `contractInterface`, `inputAdapterContract`,
+`declarationAbi`, and `proofPlan` payload as
+`contract.midnight-abi.json`; the proof plan returned by the LSP carries
+the same `localProofInputs` / `localProofOutputs` templates as the
+filesystem manifest. The direct plan, boundary, draft,
 wire program, encoder input, official emitter model/map, raw preview,
 raw-preview maps/programs, raw encoder, raw-text candidate text/maps,
 raw-artifact files/maps, and comparison returned by the LSP are the same

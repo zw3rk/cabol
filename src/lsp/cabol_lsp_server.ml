@@ -1072,6 +1072,7 @@ class cabol_lsp_server =
                   backend_mode_policy;
                   compact;
                   midnight_ir;
+                  midnight_abi;
                   proof_plan;
                   direct_zkir_plan;
                   direct_zkir_boundary;
@@ -1101,6 +1102,7 @@ class cabol_lsp_server =
                 "backendModePolicy", `String backend_mode_policy;
                 "compact", `String compact;
                 "midnightIr", `String midnight_ir;
+                "midnightAbi", `String midnight_abi;
                 "proofPlan", `String proof_plan;
                 "directZkirPlan", `String direct_zkir_plan;
                 "directZkirBoundary", `String direct_zkir_boundary;
@@ -1195,6 +1197,7 @@ class cabol_lsp_server =
                 "backendModePolicy", `String "";
                 "compact", `String "";
                 "midnightIr", `String "";
+                "midnightAbi", `String "";
                 "proofPlan", `String "";
                 "directZkirPlan", `String "";
                 "directZkirBoundary", `String "";

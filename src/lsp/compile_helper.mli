@@ -11,6 +11,7 @@ type midnight_ok = {
   backend_mode_policy : string;
   compact : string;
   midnight_ir : string;
+  midnight_abi : string;
   proof_plan : string;
   direct_zkir_plan : string;
   direct_zkir_boundary : string;
@@ -53,10 +54,11 @@ val compile_to_uplc :
 (** Compile a MIDNIGHT-ZKIR-V1 source document to the in-memory
     frontend artifacts useful to editors: the explicit preview backend
     mode and backend policy JSON, rendered Compact, Midnight IR JSON,
-    the CABOL-owned proof-plan JSON, the CABOL-owned direct-ZKIR plan
-    JSON, the CABOL-owned proof-boundary JSON, the CABOL-owned direct-ZKIR
-    draft instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON,
-    the CABOL-owned typed official-direct emitter model JSON, its
+    the standalone CABOL-owned Midnight ABI JSON, the CABOL-owned
+    proof-plan JSON, the CABOL-owned direct-ZKIR plan JSON, the
+    CABOL-owned proof-boundary JSON, the CABOL-owned direct-ZKIR draft
+    instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON, the
+    CABOL-owned typed official-direct emitter model JSON, its
     source-map/reference JSON, the CABOL-owned direct-ZKIR raw-preview JSON, the in-memory raw-preview map/program
     sidecars, the CABOL-owned experimental raw-encoder JSON and sidecars,
     the CABOL-owned experimental raw text candidate JSON and text/map
