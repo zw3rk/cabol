@@ -2975,7 +2975,11 @@ dependencies.
   its nonrecursive 95,551-byte / 1,167-line / 185-builtin profile, with
   a 13-source-hypothesis / 30-valid-context-hypothesis / 254-line
   generated theorem, but warmed `CabolBlaster.Theorems` still times out
-  after 300s. A later
+  after 300s. A later Bank-12 bank-input witness pass changed the bank
+  input premise from exact `COUNT 1` to `COUNT AT LEAST 1`, matching the
+  runtime `WS-BANK-INPUTS < 1` guard; fresh non-theorem targets still
+  build for the same profile and 13-source-hypothesis / 254-line theorem,
+  while warmed `CabolBlaster.Theorems` still times out after 300s. A later
   bank-13 source-pruning pass removed proof-only config-reference, owner
   mirror, and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,
@@ -2987,7 +2991,11 @@ dependencies.
   its nonrecursive 136,161-byte / 1,654-line / 245-builtin profile, with
   a 16-source-hypothesis / 33-valid-context-hypothesis / 278-line
   generated theorem, but warmed `CabolBlaster.Theorems` still times out
-  after 300s. Treat
+  after 300s. A later Bank-13 bank-input witness pass changed the bank
+  input premise from exact `COUNT 1` to `COUNT AT LEAST 1`, matching the
+  runtime `WS-BANK-INPUTS < 1` guard; fresh non-theorem targets still
+  build for the same profile and 16-source-hypothesis / 278-line theorem,
+  while warmed `CabolBlaster.Theorems` still times out after 300s. Treat
   bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.

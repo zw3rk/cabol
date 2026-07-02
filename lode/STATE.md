@@ -67,6 +67,12 @@ account datum-field witnesses now use `COUNT AT LEAST 1`. A fresh
 `Obligations`, and `Diagnostics` for a nonrecursive 95,551-byte /
 1,167-line / 185-builtin profile; the generated theorem has 13 source
 hypotheses, 30 valid-context hypotheses, and 254 lines. Warmed
+`CabolBlaster.Theorems` still times out after 300s. A later bank-input
+witness pass changed the bank input premise from exact `COUNT 1` to
+`COUNT AT LEAST 1`, matching the runtime `WS-BANK-INPUTS < 1` guard. A
+fresh `/tmp/cabol-bank12-13-bank-input-lower-bound` Bank-12 run rebuilds
+`Prepared`, `Obligations`, and `Diagnostics` with the same nonrecursive
+profile and 13-source-hypothesis / 254-line theorem; warmed
 `CabolBlaster.Theorems` still times out after 300s, so Bank-12 remains
 theorem-side proof-search work.
 
@@ -82,6 +88,12 @@ datum-field witnesses now use `COUNT AT LEAST 1`. A fresh
 `Obligations`, and `Diagnostics` for a nonrecursive 136,161-byte /
 1,654-line / 245-builtin profile; the generated theorem has 16 source
 hypotheses, 33 valid-context hypotheses, and 278 lines. Warmed
+`CabolBlaster.Theorems` still times out after 300s. A later bank-input
+witness pass changed the bank input premise from exact `COUNT 1` to
+`COUNT AT LEAST 1`, matching the runtime `WS-BANK-INPUTS < 1` guard. The
+same fresh `/tmp/cabol-bank12-13-bank-input-lower-bound` run rebuilds
+Bank-13 `Prepared`, `Obligations`, and `Diagnostics` with the same
+nonrecursive profile and 16-source-hypothesis / 278-line theorem; warmed
 `CabolBlaster.Theorems` still times out after 300s, so Bank-13 remains
 theorem-side proof-search work.
 
