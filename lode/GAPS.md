@@ -125,8 +125,16 @@
 > under 180s. Scratch helper-unfold and output-datum split edits prune
 > obvious impossible residual branches but the patched theorem still
 > times out, and a naive deeper output-tail split hits Lean tactic naming
-> errors. Keep Bank-02 as theorem/proof-shape work, not optimizer-build
-> scale or missing source Blasterization.
+> errors. A fresh `/tmp/cabol-bank02-datum-split-proof` regeneration
+> after datum-field splitting landed confirms the generated theorem now
+> includes `cases outputDatum`, `cases ownDatum`, and `cases inputDatum`;
+> warmed `CabolBlaster.Theorems` still times out under 180s. A scratch
+> helper-unfold variant prunes the first `PubKeyCredential` residuals and
+> speeds the no-Blaster residual print, but final theorem search still
+> times out. Clearing non-runtime branch/input/bank/payout source facts
+> before final `blaster` also still times out under 180s. Keep Bank-02 as
+> theorem/proof-shape work, not optimizer-build scale, missing datum
+> splitting, or missing source Blasterization.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
