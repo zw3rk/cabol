@@ -87,8 +87,11 @@
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-08 source-pruning pass removed proof-only config,
 > owner-datum, and zero-mint assumptions plus matching unused metadata;
-> fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
-> nonrecursive profile, while warmed `Theorems` still times out after
+> a later output-field pass kept the two-account-input datum witness
+> exact but lowered the single account-output datum-field witness to
+> `COUNT AT LEAST 1`. Fresh `Prepared`, `Obligations`, and `Diagnostics`
+> still build for the nonrecursive 194,591-byte / 2,348-line /
+> 335-builtin profile, while warmed `Theorems` still times out after
 > 300s.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12

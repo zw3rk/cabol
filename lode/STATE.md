@@ -281,11 +281,14 @@ field, reference-input bound, and mint value-map bounds. It keeps the
 self-collision exploit signal that an account token escapes to the
 attacker address, plus the bank/account token, lovelace, balance
 transition, and non-negative balance witnesses used by the validator
-guards. A fresh `/tmp/cabol-bank08-pruned` run rebuilds `Prepared`,
-`Obligations`, and `Diagnostics` for the same nonrecursive 194,591-byte
-/ 2,348-line / 335-builtin profile; the generated theorem has 13 source
-hypotheses. Warmed `CabolBlaster.Theorems` still times out after 300s,
-so Bank-08 remains theorem-side proof-search work.
+guards. The two-account-input datum-field witness remains exact, but
+the single account-output datum-field witness now uses
+`COUNT AT LEAST 1`. A fresh `/tmp/cabol-bank08-lower-bound-field` run
+rebuilds `Prepared`, `Obligations`, and `Diagnostics` for the same
+nonrecursive 194,591-byte / 2,348-line / 335-builtin profile; the
+generated theorem has 13 source hypotheses, 28 valid-context
+hypotheses, and 257 lines. Warmed `CabolBlaster.Theorems` still times
+out after 300s, so Bank-08 remains theorem-side proof-search work.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the

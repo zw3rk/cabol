@@ -2815,9 +2815,14 @@ dependencies.
   `CabolBlaster.Theorems` still times out after 300s. A later bank-08
   source-pruning pass removed proof-only config reference-input,
   owner-datum, and zero-mint assumptions plus matching unused metadata;
-  fresh `Prepared`, `Obligations`, and `Diagnostics` still build for its
-  nonrecursive 194,591-byte / 2,348-line / 335-builtin profile, but
-  warmed `CabolBlaster.Theorems` still times out after 300s.
+  a later output-field pass kept the two-account-input datum witness
+  exact but lowered the single account-output datum-field witness to
+  `COUNT AT LEAST 1`. Fresh
+  `/tmp/cabol-bank08-lower-bound-field` non-theorem targets build for
+  its nonrecursive 194,591-byte / 2,348-line / 335-builtin profile, with
+  a 13-source-hypothesis / 28-valid-context-hypothesis / 257-line
+  generated theorem, but warmed `CabolBlaster.Theorems` still times out
+  after 300s.
   Bank 02 now keeps exact account input and account output counts while
   using lower-bound account-output datum-field hypotheses (`COUNT AT
   LEAST 1`). The exact account-output count is intentional because
