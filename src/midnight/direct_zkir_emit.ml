@@ -2085,12 +2085,16 @@ let field_byte_widths_for_type typ =
   | None -> (
       match uint_bits_of_type typ with
       | Some bits -> Ok [ bits / 8 ]
-      | None -> Error "official-irsource-type-unsupported")
+      | None -> (
+          match typ with
+          | Some "Boolean" -> Ok [ 1 ]
+          | _ -> Error "official-irsource-type-unsupported"))
 
 let field_bit_widths_for_wire_type typ widths =
   match uint_bits_of_type typ with
   | Some bits -> [ bits ]
-  | None -> List.map (( * ) 8) widths
+  | None -> (
+      match typ with Some "Boolean" -> [ 1 ] | _ -> List.map (( * ) 8) widths)
 
 let json_int_list values = `List (List.map (fun value -> `Int value) values)
 
@@ -2193,6 +2197,7 @@ type ir_source_emit_context = {
   mutable instruction_mappings_rev : Yojson.Safe.t list;
   mutable memory_layout_rev : Yojson.Safe.t list;
   mutable sequence : int;
+  mutable skipped_operation_ids : string list;
   wire_indices : (string, int list) Hashtbl.t;
   wire_widths : (string, int list) Hashtbl.t;
   mutable blockers : string list;
@@ -2207,6 +2212,7 @@ let make_ir_source_context ~num_inputs =
     instruction_mappings_rev = [];
     memory_layout_rev = [];
     sequence = 0;
+    skipped_operation_ids = [];
     wire_indices = Hashtbl.create 32;
     wire_widths = Hashtbl.create 32;
     blockers = [];
@@ -2219,6 +2225,15 @@ let add_ir_source_blocker ctx reason =
 let add_ir_source_blocker_or_defer ctx = function
   | "official-irsource-wire-memory-unbound" -> raise Ir_source_deferred
   | reason -> add_ir_source_blocker ctx reason
+
+let mark_operation_skipped ctx operation_id =
+  if not (List.mem operation_id ctx.skipped_operation_ids) then
+    ctx.skipped_operation_ids <- ctx.skipped_operation_ids @ [ operation_id ]
+
+let instruction_skipped ctx (instruction : instruction) =
+  match instruction.operation_id with
+  | Some operation_id -> List.mem operation_id ctx.skipped_operation_ids
+  | None -> false
 
 let reserve_memory_indices ctx count =
   let start = ctx.next_index in
@@ -2299,6 +2314,42 @@ let emit_copy ?source_instruction ctx var =
   let index = reserve_memory_indices ctx 1 |> List.hd in
   add_ir_source_instruction ?source_instruction ctx
     (`Assoc [ ("op", `String "copy"); ("var", `Int var) ]);
+  index
+
+let emit_cond_select ?source_instruction ctx ~bit ~a ~b =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc
+      [
+        ("op", `String "cond_select");
+        ("bit", `Int bit);
+        ("a", `Int a);
+        ("b", `Int b);
+      ]);
+  index
+
+let emit_test_eq ?source_instruction ctx ~a ~b =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "test_eq"); ("a", `Int a); ("b", `Int b) ]);
+  index
+
+let emit_not ?source_instruction ctx ~a =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "not"); ("a", `Int a) ]);
+  index
+
+let emit_less_than ?source_instruction ctx ~a ~b ~bits =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc
+      [
+        ("op", `String "less_than");
+        ("a", `Int a);
+        ("b", `Int b);
+        ("bits", `Int bits);
+      ]);
   index
 
 let emit_constrain_bits ctx var bits =
@@ -2502,6 +2553,103 @@ let lower_persistent_hash_instruction ctx circuit instruction =
   | None ->
       add_ir_source_blocker ctx "official-irsource-persistent-hash-payload-missing"
 
+let scalar_wire_memory ctx wire_id =
+  match wire_memory ctx wire_id with
+  | Ok [ index ] -> Ok index
+  | Ok _ -> Error "official-irsource-scalar-wire-width-unsupported"
+  | Error reason -> Error reason
+
+let uint_binary_bits payload =
+  match
+    ( uint_bits_of_type (json_string_value "leftType" payload),
+      uint_bits_of_type (json_string_value "rightType" payload) )
+  with
+  | Some left_bits, Some right_bits when left_bits = right_bits -> Ok left_bits
+  | Some _, Some _ -> Error "official-irsource-binary-op-width-mismatch"
+  | _ -> Error "official-irsource-binary-op-uint-width-missing"
+
+let lower_binary_op_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | Some payload -> (
+      match
+        ( json_string_value "operatorKind" payload,
+          json_string_value "operator" payload,
+          json_string_value "leftInputWireId" payload,
+          json_string_value "rightInputWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | _, _, _, _, None ->
+          add_ir_source_blocker ctx "official-irsource-binary-op-output-missing"
+      | _, _, None, _, _ | _, _, _, None, _ ->
+          add_ir_source_blocker ctx "official-irsource-binary-op-input-missing"
+      | operator_kind, operator, Some left_wire_id, Some right_wire_id,
+        Some output_wire_id -> (
+          match
+            ( scalar_wire_memory ctx left_wire_id,
+              scalar_wire_memory ctx right_wire_id,
+              wire_widths ctx circuit output_wire_id )
+          with
+          | Error reason, _, _ | _, Error reason, _ | _, _, Error reason ->
+              add_ir_source_blocker_or_defer ctx reason
+          | Ok left_index, Ok right_index, Ok output_widths ->
+              let op =
+                match operator_kind with
+                | Some value -> value
+                | None -> Option.value operator ~default:""
+              in
+              let emit_comparison less_a less_b =
+                match uint_binary_bits payload with
+                | Error reason ->
+                    add_ir_source_blocker ctx reason;
+                    None
+                | Ok bits ->
+                    Some
+                      (emit_less_than ~source_instruction:instruction ctx
+                         ~a:less_a ~b:less_b ~bits)
+              in
+              let output_index =
+                match op with
+                | "equal" | "==" ->
+                    Some
+                      (emit_test_eq ~source_instruction:instruction ctx
+                         ~a:left_index ~b:right_index)
+                | "not-equal" | "!=" ->
+                    let equal_index =
+                      emit_test_eq ~source_instruction:instruction ctx
+                        ~a:left_index ~b:right_index
+                    in
+                    Some
+                      (emit_not ~source_instruction:instruction ctx
+                         ~a:equal_index)
+                | "less-than" | "<" -> emit_comparison left_index right_index
+                | "greater-than" | ">" ->
+                    emit_comparison right_index left_index
+                | "less-or-equal" | "<=" -> (
+                    match emit_comparison right_index left_index with
+                    | None -> None
+                    | Some greater_index ->
+                        Some
+                          (emit_not ~source_instruction:instruction ctx
+                             ~a:greater_index))
+                | "greater-or-equal" | ">=" -> (
+                    match emit_comparison left_index right_index with
+                    | None -> None
+                    | Some less_index ->
+                        Some
+                          (emit_not ~source_instruction:instruction ctx
+                             ~a:less_index))
+                | unsupported ->
+                    add_ir_source_blocker ctx
+                      ("official-irsource-binary-op-unsupported:" ^ unsupported);
+                    None
+              in
+              match output_index with
+              | None -> ()
+              | Some output_index ->
+                  set_wire_memory ctx ~binding_kind:"binary-op-output" circuit
+                    output_wire_id output_widths [ output_index ]))
+  | None -> add_ir_source_blocker ctx "official-irsource-binary-op-payload-missing"
+
 let lower_assign_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -2543,10 +2691,96 @@ let lower_return_instruction ctx instruction =
                 source_indices))
   | None -> add_ir_source_blocker ctx "official-irsource-return-payload-missing"
 
+let branch_return_source_wire = function
+  | { opcode = Wire_return; encoder_payload = Some payload; _ } ->
+      json_string_value "returnExpressionInputWireId" payload
+  | _ -> None
+
+let lower_branch_return_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None -> add_ir_source_blocker ctx "official-irsource-branch-payload-missing"
+  | Some payload -> (
+      match json_string_value "conditionExpressionInputWireId" payload with
+      | None ->
+          add_ir_source_blocker ctx
+            "official-irsource-branch-condition-missing"
+      | Some condition_wire_id -> (
+          let then_ids = assoc_string_list "thenOperationIds" payload in
+          let else_ids = assoc_string_list "elseOperationIds" payload in
+          match (then_ids, else_ids) with
+          | [ then_id ], [ else_id ] -> (
+              match
+                ( instruction_by_id circuit.instructions then_id,
+                  instruction_by_id circuit.instructions else_id )
+              with
+              | None, _ | _, None ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-branch-arm-unresolved"
+              | Some then_instruction, Some else_instruction -> (
+                  let then_return_wire =
+                    branch_return_source_wire then_instruction
+                  in
+                  let else_return_wire =
+                    branch_return_source_wire else_instruction
+                  in
+                  match
+                    ( then_return_wire,
+                      else_return_wire,
+                      scalar_wire_memory ctx condition_wire_id )
+                  with
+                  | None, _, _ | _, None, _ ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-branch-return-arms-required"
+                  | _, _, Error reason ->
+                      add_ir_source_blocker_or_defer ctx reason
+                  | Some then_wire_id, Some else_wire_id, Ok condition_index
+                    -> (
+                      match
+                        ( wire_memory ctx then_wire_id,
+                          wire_memory ctx else_wire_id,
+                          wire_widths ctx circuit then_wire_id,
+                          wire_widths ctx circuit else_wire_id )
+                      with
+                      | Error reason, _, _, _
+                      | _, Error reason, _, _
+                      | _, _, Error reason, _
+                      | _, _, _, Error reason ->
+                          add_ir_source_blocker_or_defer ctx reason
+                      | Ok then_indices, Ok else_indices, Ok then_widths,
+                        Ok else_widths ->
+                          if
+                            List.length then_indices
+                            <> List.length else_indices
+                            || then_widths <> else_widths
+                          then
+                            add_ir_source_blocker ctx
+                              "official-irsource-branch-return-width-mismatch"
+                          else (
+                            List.iter2
+                              (fun then_index else_index ->
+                                let selected_index =
+                                  emit_cond_select
+                                    ~source_instruction:instruction ctx
+                                    ~bit:condition_index ~a:then_index
+                                    ~b:else_index
+                                in
+                                emit_output ~source_instruction:instruction ctx
+                                  selected_index)
+                              then_indices else_indices;
+                            mark_operation_skipped ctx then_id;
+                            mark_operation_skipped ctx else_id))))
+          | _ ->
+              add_ir_source_blocker ctx
+                "official-irsource-branch-arm-shape-unsupported"))
+
 let lower_ir_source_instruction ctx circuit instruction =
-  match instruction.opcode with
+  if instruction_skipped ctx instruction then ()
+  else
+    match instruction.opcode with
   | Expr_reference -> lower_reference_instruction ctx circuit instruction
   | Expr_persistent_hash -> lower_persistent_hash_instruction ctx circuit instruction
+  | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
+  | Wire_branch -> lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_return -> lower_return_instruction ctx instruction
   | Wire_return_unit -> ()

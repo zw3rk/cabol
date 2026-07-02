@@ -2662,6 +2662,49 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   let overwide_replay_input =
     pure_hash_replay_input ~version_field:"1" (passing_secret_hex_32 ^ "20")
   in
+  let pure_branch_program =
+    parse_source ~filename:"pure_branch_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BRANCH-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 LEFT-VALUE  PIC 9.
+   05 RIGHT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHOOSE USING LEFT-VALUE RIGHT-VALUE.
+    IF LEFT-VALUE IS GREATER THAN RIGHT-VALUE
+        GOBACK RETURNING LEFT-VALUE
+    ELSE
+        GOBACK RETURNING RIGHT-VALUE
+    END-IF.
+
+END CONTRACT PURE-BRANCH-OFFICIAL.
+|}
+  in
+  let pure_branch_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BRANCH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"left_value\", \"value\": { \"integer\": \"9\" } },\n\
+    \    { \"compactName\": \"right_value\", \"value\": { \"integer\": \"4\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let read_only_ledger_program =
     parse_source ~filename:"read_only_ledger_official.cabol"
       {|
@@ -2788,6 +2831,22 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     \  ],\n\
     \  \"witnessReturns\": []\n\
     }\n"
+  in
+  let pure_branch_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"choose\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
   in
   let read_only_ledger_runner_script =
     "#!/bin/sh\n\
@@ -3305,6 +3364,99 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"officialZkir": true|} verified_replay_artifact;
   assert_contains "verified standalone replay artifact marks raw zkir"
     {|"rawZkirEmitted": true|} verified_replay_artifact;
+  let pure_branch_dir, pure_branch_manifest, pure_branch_proof_index =
+    compile_with_scripts ~program_override:pure_branch_program
+      ~proof_runner_script:pure_branch_runner_script
+      ~replay_input_text:pure_branch_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_branch_success" success_proof_script
+  in
+  assert_contains "verified pure branch replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_branch_manifest;
+  assert_contains "verified pure branch replay records left argument"
+    {|"compactName": "left_value"|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records right argument"
+    {|"compactName": "right_value"|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_branch_manifest;
+  assert_contains "verified pure branch proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_branch_manifest;
+  assert_contains "verified pure branch replay records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records success gate"
+    {|"officialSuccessGateStatus": "proof-runner-success-trusted"|}
+    pure_branch_manifest;
+  assert_contains "verified pure branch replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_branch_manifest;
+  assert_contains "verified pure branch replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_branch_manifest;
+  assert_contains "verified pure branch replay marks official zkir true"
+    {|"officialZkir": true|} pure_branch_manifest;
+  assert_contains "verified pure branch replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records AST circuit"
+    {|"officialTextAstCircuits": [ "choose" ]|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose" ]|}
+    pure_branch_manifest;
+  assert_contains "verified pure branch replay records promoted text"
+    {|"direct-zkir/official/choose.zkir"|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records generated binary"
+    {|"direct-zkir/official/choose.bzkir"|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records generated prover"
+    {|"direct-zkir/official/choose.prover"|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records generated verifier"
+    {|"direct-zkir/official/choose.verifier"|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records proof output"
+    {|"direct-zkir/official/choose.proof.json"|} pure_branch_manifest;
+  assert_contains "verified pure branch replay records verification output"
+    {|"direct-zkir/official/choose.verification.json"|}
+    pure_branch_manifest;
+  assert_contains "verified pure branch proof index marks official zkir true"
+    {|"officialZkir": true|} pure_branch_proof_index;
+  assert_contains "verified pure branch proof index records circuit"
+    {|"choose"|} pure_branch_proof_index;
+  let pure_branch_official_text =
+    read_file
+      (Filename.concat pure_branch_dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure branch official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} pure_branch_official_text;
+  assert_contains "pure branch official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} pure_branch_official_text;
+  assert_contains "pure branch irsource records comparison opcode"
+    {|"op": "less_than"|} pure_branch_official_text;
+  assert_contains "pure branch irsource records conditional select opcode"
+    {|"op": "cond_select"|} pure_branch_official_text;
+  let pure_branch_replay_artifact =
+    read_file
+      (Filename.concat pure_branch_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified pure branch replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_branch_replay_artifact;
+  assert_contains "verified pure branch replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_branch_replay_artifact;
+  assert_contains "verified pure branch replay artifact records machine status"
+    {|"machineStatus": {|} pure_branch_replay_artifact;
+  assert_contains "verified pure branch replay artifact records phase"
+    {|"phase": "verification"|} pure_branch_replay_artifact;
+  assert_contains "verified pure branch replay artifact records code"
+    {|"code": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_branch_replay_artifact;
+  assert_contains "verified pure branch replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_branch_replay_artifact;
+  assert_bool "verified pure branch replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_branch_dir "direct-zkir/official/choose.bzkir"));
+  assert_bool "verified pure branch replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_branch_dir
+          "direct-zkir/official/choose.proof.json"));
   let ledger_dir, ledger_manifest, ledger_proof_index =
     compile_with_scripts ~program_override:read_only_ledger_program
       ~proof_runner_script:read_only_ledger_runner_script
