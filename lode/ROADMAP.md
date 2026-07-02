@@ -2824,18 +2824,21 @@ dependencies.
   generated theorem, but warmed `CabolBlaster.Theorems` still times out
   after 300s.
   Bank 02 now keeps exact account input and account output counts while
-  using lower-bound account-output datum-field hypotheses (`COUNT AT
-  LEAST 1`). The exact account-output count is intentional because
+  using lower-bound account datum-field and whole-datum hypotheses
+  (`COUNT AT LEAST 1`). The exact account-output count is intentional
+  because
   `read-output-datum-field-*` reads the first matching script output;
   allowing extra account outputs can make the source theorem weaker
   than the validator path. The whole-datum continuation, bank total,
   and attacker-payment witnesses remain present. It builds `Prepared`,
   `Obligations`, and `Diagnostics`, but `CabolBlaster.Theorems` still
   times out. After the later payout lower-bound pass,
-  `/tmp/cabol-bank02-lower-bound` builds `Prepared`, `Obligations`, and
-  `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
-  159-builtin profile, but warmed `CabolBlaster.Theorems` still times
-  out after 300s. A scratch generated theorem probe that cleared
+  `/tmp/cabol-bank02-lower-bound-input-field` builds `Prepared`,
+  `Obligations`, and `Diagnostics` for a nonrecursive 83,895-byte /
+  1,030-line / 159-builtin profile, with a 9-source-hypothesis /
+  32-valid-context-hypothesis / 271-line generated theorem, but warmed
+  `CabolBlaster.Theorems` still times out after 300s. A scratch
+  generated theorem probe that cleared
   non-runtime branch/input/bank/payout facts before `blaster` also
   timed out after 300s. A fresh `/tmp/cabol-bank02-exact-output` run
   with the exact account-output count builds the same nonrecursive

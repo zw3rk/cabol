@@ -292,8 +292,9 @@ out after 300s, so Bank-08 remains theorem-side proof-search work.
 
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
-account continuation datum-field predicates stay lower-bound
-(`COUNT AT LEAST 1`). The exact account-output count is deliberate:
+account datum-field predicates and continuation whole-datum predicate
+stay lower-bound (`COUNT AT LEAST 1`). The exact account-output count is
+deliberate:
 `read-output-datum-field-*` reads the first matching script output, so
 allowing extra account outputs can make the theorem source predicate
 weaker than the validator path being proved. The whole-datum
@@ -302,12 +303,13 @@ present. With that witness shape, bank-02 builds `Prepared`,
 `Obligations`, and `Diagnostics`; `CabolBlaster.Theorems` still times
 out.
 
-2026-07-02 bank-02 lower-bound follow-up: after the payout witness was
-relaxed to `COUNT AT LEAST 1`, a fresh `/tmp/cabol-bank02-lower-bound`
+2026-07-02 bank-02 lower-bound follow-up: after the payout witness and
+the remaining input-owner datum-field witness were relaxed to
+`COUNT AT LEAST 1`, a fresh `/tmp/cabol-bank02-lower-bound-input-field`
 run rebuilds `Prepared`, `Obligations`, and `Diagnostics` for a
 nonrecursive 83,895-byte / 1,030-line / 159-builtin profile. The
-generated theorem has 9 source hypotheses and 32 valid-context
-hypotheses and already performs context, input-list, and output-list
+generated theorem has 9 source hypotheses, 32 valid-context hypotheses,
+and 271 lines, and already performs context, input-list, and output-list
 splits before `blaster`. Warmed `CabolBlaster.Theorems` still times out
 after 300s; a scratch generated theorem probe that cleared the
 non-runtime branch/input/bank/payout facts before `blaster` also timed

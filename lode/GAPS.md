@@ -32,7 +32,10 @@
 > while warmed `Theorems` still times out after 300s.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
-> 159-builtin profile, but warmed `Theorems` still times out after 300s.
+> 159-builtin profile. A later input-field pass kept exact account
+> input/output counts but lowered the remaining input-owner datum-field
+> witness to `COUNT AT LEAST 1`; warmed `Theorems` still times out after
+> 300s.
 > A scratch generated Bank-02 theorem probe that cleared non-runtime
 > branch/input/bank/payout facts before `blaster` also timed out after
 > 300s.
@@ -46,8 +49,8 @@
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
 > timeout. A Bank-02 exact datum-field/whole-datum `COUNT 1` source
-> probe also still timed out after 300s, so the datum witnesses remain
-> lower-bound.
+> probe also still timed out after 300s, so the datum and whole-datum
+> witnesses remain lower-bound.
 > A bank-01 guard-aligned source theorem probe now carries
 > the validator's balance-transition witnesses. A later pass kept its
 > exact account input/output counts but lowered the four account
