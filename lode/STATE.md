@@ -1690,6 +1690,20 @@ current implementation: `invoked: false`, `officialZkir: false`, and
 `rawZkirEmitted: false` remain mandatory, and a pinned serializer
 contract still reports `not-invoked-serializer-unimplemented` until the
 real official serializer writer exists.
+A follow-up MZK-F.1 hardening pass centralizes serializer-pin source
+selection in `Direct_zkir_emit`: blank
+`CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN` values are ignored, environment
+paths are selected when no explicit CLI path is supplied, and an
+explicit `--midnight-official-serializer-pin` path wins over the
+environment path. Focused Midnight tests now cover malformed pin JSON,
+wrong schema `format` / `version` / `target`, missing required fields,
+unknown pin kinds, verified pins without official source URI or content
+digest, non-official verified source URIs, missing validation commands,
+and bad env-selected files. The stale official serializer-artifact test
+now also covers both `direct-zkir/official/<circuit>.zkir` and
+`.zkir.map.json`, proving the serializer preflight contract lists them
+as stale, marks them untrusted, and keeps `invoked: false`,
+`officialZkir: false`, and `rawZkirEmitted: false`.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is

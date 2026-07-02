@@ -1229,39 +1229,32 @@ the full historical mapping from MZK-A through MZK-R.
 
 #### MZK-F.1: Finish Serializer Pin Intake Hardening
 
-Status: partially implemented. The typed pin record, strict JSON file
-loader, CLI/env plumbing, manifest/proof-index mirroring, verified
-linter-only handling, and fail-closed readiness gate are shipped.
+Status: closed for the current in-tree harness. The typed pin record,
+strict JSON file loader, centralized CLI/env source-selection policy,
+manifest/proof-index mirroring, verified linter-only handling,
+fail-closed readiness gate, malformed pin coverage, env-selected bad
+file coverage, CLI-over-env precedence coverage, and stale official
+text/map artifact coverage are shipped.
 
-Next actions:
+Acceptance evidence:
 
-1. Add focused CLI negative coverage for malformed
-   `--midnight-official-serializer-pin` files, including invalid JSON,
-   wrong `format`, wrong `version`, wrong `target`, unknown `pinKind`,
-   missing `contractName`, missing `contractVersion`, missing
-   `authority`, `verifiedOfficial: true` without official source URI,
-   and `verifiedOfficial: true` without content digest.
-2. Add an explicit env-fallback test for
-   `CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN` that proves CLI input wins
-   when both are set and that a bad env file fails before artifact
-   generation.
-3. Add stale text-artifact tests for
-   `officialDirectSerializerToolContract`: pre-existing
-   `direct-zkir/official/<circuit>.zkir` and
-   `<circuit>.zkir.map.json` files must be listed as stale, marked
-   untrusted, and never upgraded to current official output.
-4. Keep linter-only official pins distinct from serializer pins:
-   `officialLinterContractPinned: true` may become true, but
-   `pinnedOfficialSerializerContract` and `officialGrammarPinned` stay
-   unset until an actual serializer grammar/tool/library contract is
-   pinned.
-
-Done when:
-
-- all pin-source paths produce the same validation JSON;
-- bad pin input reports `MIDNIGHT-SERIALIZER-PIN-001` or the matching
-  machine validation failures before official artifacts are written;
-- stale official text files are reported but never trusted;
+- pin-source selection is tested through
+  `official_serializer_pin_path_from_sources`: blank env values are
+  ignored, non-blank env values are selected, and explicit CLI paths win
+  over env paths;
+- malformed JSON and schema errors cover wrong `format`, wrong
+  `version`, wrong `target`, missing required fields, and bad env file
+  loading;
+- semantic pin validation covers unknown pin kinds, missing official
+  source URI, missing content digest, non-official verified source URI,
+  and missing validation command;
+- stale `direct-zkir/official/<circuit>.zkir` and
+  `<circuit>.zkir.map.json` files are listed as stale by
+  `officialDirectSerializerToolContract`, marked untrusted, and never
+  promoted to current official output;
+- linter-only official pins remain distinct from serializer pins:
+  `officialLinterContractPinned: true` does not set
+  `pinnedOfficialSerializerContract` or `officialGrammarPinned`;
 - the official direct backend remains unavailable with
   `official-zkir-serializer-unimplemented` until MZK-G.
 
@@ -2862,6 +2855,34 @@ Sixteenth implementation slice (2026-07-02):
   gives tooling a stable place to inspect the future serializer inputs,
   planned outputs, validation command, and blockers before CABOL is
   allowed to write official `.zkir`.
+
+Seventeenth implementation slice (2026-07-02):
+
+- Serializer-pin source selection is now centralized in
+  `Direct_zkir_emit`. Blank
+  `CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN` values are ignored, a
+  non-blank environment path is used as the default, and an explicit
+  `--midnight-official-serializer-pin` path overrides the environment.
+  An explicit blank CLI path is still treated as explicit input so it
+  fails as a bad file path instead of silently falling back.
+- Focused tests now cover malformed pin JSON, wrong schema `format`,
+  wrong schema `version`, wrong target, missing required fields,
+  env-selected bad files, unknown pin kinds, verified pins without
+  official source URI, verified pins without content digest, verified
+  pins with non-official source URI, and serializer-command pins without
+  validation commands.
+- The stale official serializer-artifact test now covers both planned
+  text outputs:
+  `direct-zkir/official/<circuit>.zkir` and
+  `direct-zkir/official/<circuit>.zkir.map.json`. The manifest and proof
+  index must list them as stale, keep them untrusted for the current
+  compile, report
+  `status: "stale-official-serializer-artifacts-present"`, and keep
+  `invocationStatus: "not-invoked-stale-artifacts-present"`.
+- This still does not close MZK-F. CABOL has stronger intake and stale
+  artifact evidence, but a real official grammar, command contract, or
+  library interface is still required before MZK-G can write official
+  text `.zkir`.
 
 Still open in this phase:
 

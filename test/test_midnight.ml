@@ -1718,6 +1718,8 @@ let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
   Unix.mkdir official_dir 0o755;
   write_text_file (Filename.concat official_dir "commit.zkir")
     "stale official zkir";
+  write_text_file (Filename.concat official_dir "commit.zkir.map.json")
+    {|{"stale":true}|};
   let result =
     Cabol_midnight.Backend.compile_to_directory
       ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
@@ -1732,11 +1734,12 @@ let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
     {|"status": "stale-official-artifacts-present"|} manifest;
   assert_contains "stale official proof artifacts keep lifecycle phase"
     {|"failurePhase": "official-proof-artifact-lifecycle"|} manifest;
-  assert_contains "stale official proof artifacts count stale file"
-    {|"staleArtifactCount": 1|} manifest;
+  assert_contains "stale official proof artifacts count stale files"
+    {|"staleArtifactCount": 2|} manifest;
   assert_contains "stale official proof artifacts list stale file"
-    {|"staleArtifacts": [ "direct-zkir/official/commit.zkir" ]|}
-    manifest;
+    {|"direct-zkir/official/commit.zkir"|} manifest;
+  assert_contains "stale official proof artifacts list stale map file"
+    {|"direct-zkir/official/commit.zkir.map.json"|} manifest;
   assert_contains "stale official proof artifacts mark planned file present"
     {|"path": "direct-zkir/official/commit.zkir"|} manifest;
   assert_contains "stale official proof artifacts mark stale file present"
@@ -1747,13 +1750,28 @@ let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
     {|"stale": true|} manifest;
   assert_contains "stale official proof artifacts add blocker"
     {|"stale-official-artifacts-present"|} manifest;
+  assert_contains "stale official serializer tool contract is present"
+    {|"officialDirectSerializerToolContract": {|} manifest;
+  assert_contains "stale official serializer tool contract reports stale"
+    {|"status": "stale-official-serializer-artifacts-present"|} manifest;
+  assert_contains "stale official serializer tool contract records phase"
+    {|"invocationStatus": "not-invoked-stale-artifacts-present"|} manifest;
+  assert_contains "stale official serializer tool contract records blocker"
+    {|"stale-official-serializer-artifacts-present"|} manifest;
   let proof_index =
     read_file (Filename.concat dir "contract.proof-artifacts.json")
   in
   assert_contains "proof index reports stale official proof artifacts"
     {|"status": "stale-official-artifacts-present"|} proof_index;
   assert_contains "proof index lists stale official proof artifact"
-    {|"staleArtifacts": [ "direct-zkir/official/commit.zkir" ]|}
+    {|"direct-zkir/official/commit.zkir"|} proof_index;
+  assert_contains "proof index lists stale official source map"
+    {|"direct-zkir/official/commit.zkir.map.json"|} proof_index;
+  assert_contains "proof index reports stale serializer artifacts"
+    {|"status": "stale-official-serializer-artifacts-present"|}
+    proof_index;
+  assert_contains "proof index records stale serializer invocation"
+    {|"invocationStatus": "not-invoked-stale-artifacts-present"|}
     proof_index
 
 let test_midnight_official_direct_proof_tool_contract_metadata _ =
@@ -2356,6 +2374,216 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
 
 let test_midnight_official_serializer_pin_validation _ =
   let program = parse_pure_hash_commitment () in
+  let string_of_path = function None -> "None" | Some value -> "Some " ^ value in
+  let assert_selected_pin_path label expected actual =
+    assert_equal ~printer:string_of_path ~msg:label expected actual
+  in
+  assert_selected_pin_path "no serializer pin source selected by default" None
+    (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_sources
+       ());
+  assert_selected_pin_path "blank env serializer pin source is ignored" None
+    (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_sources
+       ~env_path:"  " ());
+  assert_selected_pin_path "env serializer pin source is selected"
+    (Some "env-pin.json")
+    (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_sources
+       ~env_path:"env-pin.json" ());
+  assert_selected_pin_path "explicit CLI serializer pin source wins over env"
+    (Some "cli-pin.json")
+    (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_sources
+       ~cli_path:"cli-pin.json" ~env_path:"bad-env-pin.json" ());
+  assert_selected_pin_path "explicit blank CLI serializer pin still wins"
+    (Some "")
+    (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_sources
+       ~cli_path:"" ~env_path:"env-pin.json" ());
+  let assert_pin_parse_error label expected text =
+    match
+      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_of_string text
+    with
+    | Ok _ -> assert_failure (label ^ " should fail")
+    | Error msg -> assert_contains label expected msg
+  in
+  let valid_serializer_pin_json =
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-serializer",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "instructionSetVersion": "future-zkir-v1",
+  "validationCommand": "midnight-zkir-serializer --validate <candidate>",
+  "verifiedOfficial": true
+}
+|}
+  in
+  assert_pin_parse_error "invalid serializer pin JSON reports parse error"
+    "json-parse-error:" "{not-json";
+  assert_pin_parse_error "wrong serializer pin format is rejected"
+    "format-must-be-cabol-official-zkir-serializer-pin"
+    {|
+{
+  "format": "not-cabol-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1"
+}
+|};
+  assert_pin_parse_error "wrong serializer pin schema version is rejected"
+    "version-must-be-1"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 2,
+  "target": "MIDNIGHT-ZKIR-V1"
+}
+|};
+  assert_pin_parse_error "wrong serializer pin target is rejected"
+    "target-must-be-MIDNIGHT-ZKIR-V1"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "CARDANO-UPLC-V3"
+}
+|};
+  assert_pin_parse_error "missing serializer pin contract name is rejected"
+    "contractName-missing"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_parse_error "missing serializer pin verified flag is rejected"
+    "verifiedOfficial-missing"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-serializer",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official"
+}
+|};
+  let bad_env_dir = make_temp_dir "cabol_midnight_bad_env_serializer_pin" in
+  let bad_env_pin_file = Filename.concat bad_env_dir "bad-env-pin.json" in
+  write_text_file bad_env_pin_file "{bad-env-pin";
+  assert_selected_pin_path "bad env pin file path is still selected"
+    (Some bad_env_pin_file)
+    (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_sources
+       ~env_path:bad_env_pin_file ());
+  (match
+     Cabol_midnight.Direct_zkir_emit.official_serializer_pin_from_file
+       bad_env_pin_file
+   with
+  | Ok _ -> assert_failure "bad env serializer pin file should fail to load"
+  | Error msg -> assert_contains "bad env pin file fails before compile"
+                   "json-parse-error:" msg);
+  let assert_pin_validation_failure label expected text =
+    match
+      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_of_string text
+    with
+    | Error msg -> assert_failure (label ^ " parse failed: " ^ msg)
+    | Ok pin ->
+        let _, _, status, failures, _ =
+          Cabol_midnight.Direct_zkir_emit.official_serializer_pin_validation_json
+            (Some pin)
+        in
+        assert_equal ~msg:(label ^ " status") "invalid-pin" status;
+        assert_bool label (List.mem expected failures)
+  in
+  assert_pin_validation_failure "unknown serializer pin kind is invalid"
+    "pin-kind-not-accepted"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "not-an-official-pin-kind",
+  "contractName": "midnight-zkir-serializer",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure "verified serializer pin requires source URI"
+    "verified-pin-source-uri-required"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-serializer",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "contentDigest": "sha256:future-official-digest",
+  "validationCommand": "midnight-zkir-serializer --validate <candidate>",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure "verified serializer pin requires digest"
+    "verified-pin-content-digest-required"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-serializer",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "validationCommand": "midnight-zkir-serializer --validate <candidate>",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure "verified serializer pin requires official URI"
+    "verified-pin-source-not-official"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-serializer",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://example.invalid/midnight/serializer",
+  "contentDigest": "sha256:future-official-digest",
+  "validationCommand": "midnight-zkir-serializer --validate <candidate>",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure "serializer command pin requires validation command"
+    "validation-command-required"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-serializer",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "verifiedOfficial": true
+}
+|};
   let invalid_pin =
     Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
       ~pin_kind:"unsupported-pin-kind" ~contract_name:""
@@ -2558,28 +2786,10 @@ let test_midnight_official_serializer_pin_validation _ =
   assert_contains "verified linter pin keeps serializer blocker"
     {|"official-zkir-serializer-contract-unpinned"|}
     verified_linter_manifest;
-  let verified_serializer_pin_json =
-    {|
-{
-  "format": "cabol-official-zkir-serializer-pin",
-  "version": 1,
-  "target": "MIDNIGHT-ZKIR-V1",
-  "pinKind": "official-serializer-command-contract",
-  "contractName": "midnight-zkir-serializer",
-  "contractVersion": "future-official-version",
-  "authority": "midnight-official",
-  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
-  "contentDigest": "sha256:future-official-digest",
-  "instructionSetVersion": "future-zkir-v1",
-  "validationCommand": "midnight-zkir-serializer --validate <candidate>",
-  "verifiedOfficial": true
-}
-|}
-  in
   let verified_serializer_pin =
     match
       Cabol_midnight.Direct_zkir_emit.official_serializer_pin_of_string
-        verified_serializer_pin_json
+        valid_serializer_pin_json
     with
     | Ok pin -> pin
     | Error msg -> assert_failure ("serializer pin JSON parse failed: " ^ msg)
@@ -2588,7 +2798,7 @@ let test_midnight_official_serializer_pin_validation _ =
     verified_serializer_pin.pin_kind;
   let pin_dir = make_temp_dir "cabol_midnight_serializer_pin_file" in
   let pin_file = Filename.concat pin_dir "serializer-pin.json" in
-  write_text_file pin_file verified_serializer_pin_json;
+  write_text_file pin_file valid_serializer_pin_json;
   let loaded_serializer_pin =
     match
       Cabol_midnight.Direct_zkir_emit.official_serializer_pin_from_file

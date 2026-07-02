@@ -116,9 +116,8 @@ let parse_args () =
   let midnight_backend = ref Cabol_midnight.Backend.default_backend_mode in
   let midnight_official_serializer_pin =
     ref
-      (match Sys.getenv_opt "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN" with
-      | Some path when String.trim path <> "" -> Some path
-      | _ -> None)
+      (Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_env
+         ())
   in
 
   let midnight_backend_of_string value =
@@ -202,7 +201,13 @@ let parse_args () =
        midnight_backend := midnight_backend_of_string s),
      "MODE Midnight backend mode: compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir");
     ( "--midnight-official-serializer-pin",
-      Arg.String (fun s -> midnight_official_serializer_pin := Some s),
+      Arg.String
+        (fun s ->
+          let path =
+            Cabol_midnight.Direct_zkir_emit.official_serializer_pin_path_from_sources
+              ~cli_path:s ()
+          in
+          midnight_official_serializer_pin := path),
       "FILE Load an official Midnight ZKIR serializer pin JSON file" );
   ] in
   

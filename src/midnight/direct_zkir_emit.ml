@@ -270,6 +270,19 @@ let official_serializer_pin_from_file path =
   | Sys_error msg -> Error ("serializer-pin-file-error: " ^ msg)
   | Yojson.Json_error msg -> Error ("json-parse-error: " ^ msg)
 
+let official_serializer_pin_path_from_sources ?cli_path ?env_path () =
+  match cli_path with
+  | Some path -> Some path
+  | None -> (
+      match env_path with
+      | Some path when String.trim path <> "" -> Some path
+      | _ -> None)
+
+let official_serializer_pin_path_from_env () =
+  official_serializer_pin_path_from_sources
+    ?env_path:(Sys.getenv_opt "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN")
+    ()
+
 let official_serializer_pin_failures pin =
   let failures = ref [] in
   let require_nonempty field value =
