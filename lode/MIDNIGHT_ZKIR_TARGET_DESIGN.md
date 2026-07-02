@@ -4756,6 +4756,17 @@ source-reference artifacts only: they still record `officialZkir:
 false`, `rawZkirEmitted: false`, `officialEmitterAvailable: false`, and
 `officialEmissionReady: false`.
 
+The official-emitter validator is fail-closed on instruction input
+bindings before any serializer invocation. A known input wire is accepted
+only if it is initially bound by the circuit boundary/value model or was
+produced by an earlier instruction in deterministic instruction order.
+Initially bound wires are public inputs, public arguments, constants,
+ledger/ledger-read inputs, linkage values, witness values, and CABOL
+working-storage value wires. Expression wires and ledger-write output
+wires are not initially bound; consuming one before its producer emits
+`official-input-wire-unbound` and blocks the typed model. Unknown wire IDs
+remain reported separately as `official-wire-reference-unresolved`.
+
 `contract.direct-zkir-official-text.json` is the first
 validator-gated official-text candidate artifact. It consumes the typed
 official-emitter model, builds an explicit deterministic

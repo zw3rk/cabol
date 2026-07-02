@@ -831,6 +831,41 @@ let instruction_outputs_wire instructions wire_id =
   |> List.filter (fun (instruction : instruction) ->
          List.mem wire_id instruction.output_wire_ids)
 
+let initially_bound_wire (wire : wire) =
+  match wire.role with
+  | Some
+      ( Public_input | Public_argument | Constant | Ledger | Ledger_read
+      | Linkage | Witness | Working ) ->
+      true
+  | Some (Ledger_write | Unknown_role _) | None -> false
+
+let input_binding_issues (wires : wire list) (instructions : instruction list) =
+  let bound = Hashtbl.create 32 in
+  wires
+  |> List.filter initially_bound_wire
+  |> List.iter (fun (wire : wire) -> Hashtbl.replace bound wire.wire_id ());
+  instructions
+  |> List.concat_map (fun (instruction : instruction) ->
+         let issues =
+           instruction.input_wire_ids
+           |> List.filter_map (fun id ->
+                  match wire_by_id wires id with
+                  | None -> None
+                  | Some _ when Hashtbl.mem bound id -> None
+                  | Some _ ->
+                      Some
+                        (issue ~wire_id:id
+                           ~instruction_id:instruction.instruction_id
+                           ~field:"instructions[].inputWireIds"
+                           ~category:"malformed-typed-model"
+                           "official-input-wire-unbound"))
+         in
+         List.iter
+           (fun id ->
+             if wire_id_known wires id then Hashtbl.replace bound id ())
+           instruction.output_wire_ids;
+         issues)
+
 let branch_arm_ids instruction =
   match (instruction.opcode, instruction.encoder_payload) with
   | Wire_branch, Some payload ->
@@ -954,6 +989,9 @@ let typed_model_validation_issues (circuit : circuit) =
              ~category:"malformed-typed-model"
              "official-wire-reference-unresolved")
   in
+  let unbound_input_issues =
+    input_binding_issues circuit.wires circuit.instructions
+  in
   let missing_payload_issues =
     missing_payload_instruction_ids circuit.instructions
     |> List.map (fun id ->
@@ -1015,7 +1053,8 @@ let typed_model_validation_issues (circuit : circuit) =
                     "official-source-instruction-ref-missing"))
   in
   duplicate_wire_issues @ duplicate_instruction_issues
-  @ duplicate_output_issues @ unresolved_wire_issues @ missing_payload_issues
+  @ duplicate_output_issues @ unresolved_wire_issues @ unbound_input_issues
+  @ missing_payload_issues
   @ unknown_source_kind_issues @ unknown_role_issues @ unknown_opcode_issues
   @ missing_source_ref_issues
   @ boundary_wire_reference_issues ~field:"publicInputWireIds"

@@ -3419,6 +3419,13 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
                             ("role", `String "witness");
                             ("type", `String "Bytes<32>");
                           ];
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-late");
+                            ("sourceKind", `String "expression");
+                            ("type", `String "Bytes<32>");
+                            ("expressionId", `String "expr-late");
+                          ];
                       ] );
                   ( "instructions",
                     `List
@@ -3427,14 +3434,41 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
                           [
                             ("instructionId", `String "instr-dup");
                             ("wireOpcode", `String "wire.expr.future-unknown");
-                            ("inputWireIds", `List [ `String "wire-missing" ]);
+                            ( "inputWireIds",
+                              `List
+                                [
+                                  `String "wire-missing";
+                                  `String "wire-late";
+                                ] );
                             ("outputWireIds", `List [ `String "wire-out" ]);
+                          ];
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-produce-late");
+                            ("phase", `String "expression");
+                            ("wireOpcode", `String "wire.expr.bytes-literal");
+                            ("inputWireIds", `List []);
+                            ("outputWireIds", `List [ `String "wire-late" ]);
+                            ("expressionId", `String "expr-late");
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ( "literalValue",
+                                    `String "00000000000000000000000000000000" );
+                                  ("expressionType", `String "Bytes<32>");
+                                  ( "outputExpressionWireId",
+                                    `String "wire-late" );
+                                ] );
+                            ("sourceInstructionRef", source_ref);
                           ];
                         `Assoc
                           [
                             ("instructionId", `String "instr-dup");
                             ("wireOpcode", `String "wire.return");
-                            ("inputWireIds", `List [ `String "wire-secret" ]);
+                            ( "inputWireIds",
+                              `List
+                                [ `String "wire-secret"; `String "wire-late" ]
+                            );
                             ("outputWireIds", `List [ `String "wire-out" ]);
                             ("encoderPayload", `Assoc []);
                             ("sourceInstructionRef", source_ref);
@@ -3469,6 +3503,25 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
                   ( "instructions",
                     `List
                       [
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-produce-ret");
+                            ("phase", `String "expression");
+                            ("wireOpcode", `String "wire.expr.bytes-literal");
+                            ("inputWireIds", `List []);
+                            ("outputWireIds", `List [ `String "wire-ret" ]);
+                            ("expressionId", `String "expr-ret");
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ( "literalValue",
+                                    `String "00000000000000000000000000000000" );
+                                  ("expressionType", `String "Bytes<32>");
+                                  ( "outputExpressionWireId",
+                                    `String "wire-ret" );
+                                ] );
+                            ("sourceInstructionRef", source_ref);
+                          ];
                         `Assoc
                           [
                             ("instructionId", `String "instr-return");
@@ -3515,6 +3568,8 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
     {|"official-duplicate-output-wire"|} emitter;
   assert_contains "unresolved instruction wire is a blocker"
     {|"official-wire-reference-unresolved"|} emitter;
+  assert_contains "unbound input wire is a blocker"
+    {|"official-input-wire-unbound"|} emitter;
   assert_contains "unresolved public input boundary is a blocker"
     {|"official-public-input-wire-unresolved"|} emitter;
   assert_contains "unresolved return boundary is a blocker"

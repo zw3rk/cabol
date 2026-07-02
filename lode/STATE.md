@@ -1549,11 +1549,16 @@ The typed model and summary also embed an
 per-circuit validation rows. Direct malformed-row tests now feed
 synthetic encoder-input JSON into the official-emitter model and verify
 that duplicate wire IDs, duplicate instruction IDs, duplicate output
-wires, unresolved instruction and boundary wires, unknown source kinds,
-unknown roles, unknown opcodes, missing payloads, missing
-`sourceInstructionRef` rows, and private witness return wires all block
-with `blocked-by-malformed-typed-model` before any future official
-`.zkir` text can be written.
+wires, unresolved instruction and boundary wires, known instruction-input
+wires used before they are bound, unknown source kinds, unknown roles,
+unknown opcodes, missing payloads, missing `sourceInstructionRef` rows,
+and private witness return wires all block with
+`blocked-by-malformed-typed-model` before any future official `.zkir`
+text can be written. The input-binding check treats public inputs,
+public arguments, constants, ledger/ledger-read inputs, linkage values,
+witness values, and CABOL working-storage value wires as initially bound;
+expression wires and ledger-write output wires must be produced by an
+earlier instruction in deterministic instruction order.
 Each typed instruction also carries `payloadKind`,
 `typedPayloadReady`, `typedPayloadValidation`, and an
 `officialEmitterPayload` object with a payload digest and the normalized
