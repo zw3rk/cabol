@@ -1294,6 +1294,8 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     experimental_manifest;
   assert_contains "experimental manifest records backend policy"
     {|"backendModePolicy": {|} experimental_manifest;
+  assert_contains "experimental manifest records official readiness"
+    {|"officialDirectBackendReadiness": {|} experimental_manifest;
   assert_contains "experimental manifest records supported modes"
     {|"supportedModes": [|} experimental_manifest;
   assert_contains "experimental manifest records supported compact mode"
@@ -1340,12 +1342,35 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"effectiveBackendMode": null|} official_manifest;
   assert_contains "official manifest records official direct unavailable"
     {|"officialDirectAvailable": false|} official_manifest;
+  assert_contains "official manifest records official readiness"
+    {|"officialDirectBackendReadiness": {|} official_manifest;
+  assert_contains "official readiness blocks after candidate gate"
+    {|"status": "blocked-after-official-text-candidate"|} official_manifest;
+  assert_contains "official readiness records text candidate readiness"
+    {|"officialTextStatus": "official-text-candidate-ready"|}
+    official_manifest;
+  assert_contains "official readiness records AST count"
+    {|"officialTextAstBuiltCount": 1|} official_manifest;
+  assert_contains "official readiness records AST circuit"
+    {|"officialTextAstCircuits": [ "commit" ]|} official_manifest;
+  assert_contains "official readiness records serializer blocker"
+    {|"official-zkir-serializer-unimplemented"|} official_manifest;
+  assert_contains "official readiness records binary key blocker"
+    {|"binary-zkir-key-lifecycle-unimplemented"|} official_manifest;
   assert_contains "official manifest does not claim official zkir"
     {|"officialZkir": false|} official_manifest;
   assert_contains "official manifest does not claim raw zkir"
     {|"rawZkirEmitted": false|} official_manifest;
   assert_contains "official manifest records toolchain skipped by mode"
     {|"status": "skipped-backend-mode"|} official_manifest;
+  let official_proof_index =
+    read_file (Filename.concat official_dir "contract.proof-artifacts.json")
+  in
+  assert_contains "official proof index records official readiness"
+    {|"officialDirectBackendReadiness": {|} official_proof_index;
+  assert_contains "official proof index records same readiness status"
+    {|"status": "blocked-after-official-text-candidate"|}
+    official_proof_index;
   let diagnostics =
     read_file (Filename.concat official_dir "diagnostics.json")
   in

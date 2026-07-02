@@ -2422,6 +2422,73 @@ let backend_mode_to_yojson = function
               "CABOL does not yet support the official-direct-zkir backend. This mode fails closed and emits no official ZKIR artifacts." );
         ]
 
+let official_direct_backend_readiness_json ~backend_mode official_text =
+  let official_text_status = field_or_null "status" official_text in
+  let official_format_finalized =
+    match field_or_null "officialFormatFinalized" official_text with
+    | `Bool value -> value
+    | _ -> false
+  in
+  let ast_built_count =
+    match field_or_null "officialTextAstBuiltCount" official_text with
+    | `Int value -> value
+    | _ -> 0
+  in
+  let candidate_emitted =
+    match field_or_null "officialTextCandidateEmitted" official_text with
+    | `Bool value -> value
+    | _ -> false
+  in
+  let requested_official =
+    match backend_mode with Official_direct_zkir -> true | _ -> false
+  in
+  let blockers =
+    if not requested_official then []
+    else
+      (if candidate_emitted then []
+       else [ "official-text-candidate-not-ready" ])
+      @
+      (if ast_built_count > 0 then []
+       else [ "official-text-ast-not-ready" ])
+      @
+      (if official_format_finalized then []
+       else [ "official-zkir-serializer-unimplemented" ])
+      @ [ "binary-zkir-key-lifecycle-unimplemented" ]
+  in
+  let status =
+    if not requested_official then "not-requested"
+    else if candidate_emitted && ast_built_count > 0 then
+      "blocked-after-official-text-candidate"
+    else "blocked-before-official-text-candidate"
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-zkir-backend-readiness");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("requestedMode", `String (backend_mode_name backend_mode));
+      ("status", `String status);
+      ("validatorGated", `Bool true);
+      ("officialDirectAvailable", `Bool false);
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("officialFormatFinalized", `Bool official_format_finalized);
+      ("officialTextStatus", official_text_status);
+      ("officialTextAstBuiltCount", `Int ast_built_count);
+      ( "officialTextAstCircuits",
+        field_or_null "officialTextAstCircuits" official_text );
+      ("officialTextCandidateEmitted", `Bool candidate_emitted);
+      ( "officialTextCandidateCircuits",
+        field_or_null "officialTextCandidateCircuits" official_text );
+      ("blockers", string_list_json blockers);
+      ( "message",
+        `String
+          (if requested_official then
+             "official-direct-zkir is still fail-closed. CABOL records the AST-backed official-text candidate readiness, but official .zkir serialization plus .bzkir/prover/verifier key lifecycle are not implemented."
+           else
+             "official-direct-zkir was not requested for this compile.") );
+    ]
+
 let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   let artifact name = `String name in
@@ -2465,6 +2532,9 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         proof_surface_summary_json proof_plan_circuit_rows );
       ("backendModePolicy", backend_mode_policy_json backend_mode);
       ("backend", backend_mode_to_yojson backend_mode);
+      ( "officialDirectBackendReadiness",
+        official_direct_backend_readiness_json ~backend_mode
+          direct_zkir_official_text );
       ( "contractInterface",
         contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
       ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
@@ -2608,6 +2678,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
     proof_plan_json_of_rows ~proof_circuit_names proof_plan_circuit_rows
   in
   let proof_surface = aggregate_proof_surface proof_plan_circuit_rows in
+  let official_text = Direct_zkir_emit.official_text_json ir in
   `Assoc
     [
       ("format", `String "cabol-midnight-proof-artifacts");
@@ -2629,6 +2700,8 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
         proof_surface_summary_json proof_plan_circuit_rows );
       ("backendModePolicy", backend_mode_policy_json backend_mode);
       ("backend", backend_mode_to_yojson backend_mode);
+      ( "officialDirectBackendReadiness",
+        official_direct_backend_readiness_json ~backend_mode official_text );
       ( "contractInterface",
         contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
       ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
@@ -2649,8 +2722,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
       ( "officialDirectTextArtifact",
         `String "contract.direct-zkir-official-text.json" );
       ( "officialDirectText",
-        Direct_zkir_emit.official_text_json ir
-        |> Direct_zkir_emit.official_text_summary_json );
+        official_text |> Direct_zkir_emit.official_text_summary_json );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
       ( "generatedArtifacts",

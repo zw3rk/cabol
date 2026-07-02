@@ -1316,6 +1316,26 @@ Second implementation slice (2026-07-02):
   LSP exposes CABOL-owned direct handoff artifacts without invoking
   Compact or writing official proof artifacts.
 
+Third implementation slice (2026-07-02):
+
+- `contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+  now include `officialDirectBackendReadiness`, a fail-closed readiness
+  object for the selected backend mode. For non-official modes it records
+  `status: "not-requested"`.
+- When `official-direct-zkir` is requested, the readiness object is
+  derived from the AST-backed official-text candidate artifact. A pure
+  hash fixture that reaches `official-text-candidate-ready` now reports
+  `status: "blocked-after-official-text-candidate"` plus the concrete
+  blockers `official-zkir-serializer-unimplemented` and
+  `binary-zkir-key-lifecycle-unimplemented`.
+- This does not make `official-direct-zkir` successful. It still emits
+  `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`, keeps
+  `officialDirectAvailable: false`, `officialZkir: false`, and
+  `rawZkirEmitted: false`, and produces no official proof artifacts.
+  The improvement is that build tools can distinguish "candidate AST is
+  ready, official serializer/key lifecycle missing" from "candidate did
+  not pass validation" without scraping sidecar files.
+
 Required work:
 
 - keep `compact-managed-zkir` for the current production-like path:
@@ -2426,6 +2446,13 @@ the Compact toolchain owns `.bzkir` plus key generation for
 ledger-touching circuits when invoked.
 Future direct raw-ZKIR emission must become a separate manifest mode
 rather than silently changing the meaning of the Compact-backed mode.
+The manifest and proof artifact index also expose
+`officialDirectBackendReadiness`, which reports whether official direct
+mode was requested and which validator gate blocks it. In the current
+implementation, `official-direct-zkir` remains fail-closed even when an
+AST-backed official-text candidate is ready, because official `.zkir`
+serialization plus `.bzkir`/prover/verifier key lifecycle are still
+unimplemented.
 The toolchain state must distinguish
 `not-requested`, `skipped-env`, `skipped-ir-errors`, `missing`,
 `success`, and `failed` so downstream tools can tell the difference

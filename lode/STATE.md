@@ -1522,6 +1522,15 @@ summary, proof-index summary, and LSP preview expose
 staging artifact: the top-level JSON, text sidecars, map sidecars,
 manifest summary, and proof-index summary keep `officialZkir: false`,
 `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+The manifest and proof artifact index now also expose
+`officialDirectBackendReadiness`. For ordinary
+`compact-managed-zkir` / `experimental-direct-handoff` compiles this is
+`not-requested`; when `official-direct-zkir` is selected it is derived
+from the AST-backed official-text candidate artifact. The pure hash
+fixture now reports `blocked-after-official-text-candidate` with
+`official-zkir-serializer-unimplemented` and
+`binary-zkir-key-lifecycle-unimplemented` blockers while still failing
+closed with `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`.
 The model can classify pure public circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
