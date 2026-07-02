@@ -3060,7 +3060,16 @@ dependencies.
   profile. A later source pass kept the exact fake-account input/output
   counts but lowered both fake-account datum-field witnesses to
   `COUNT AT LEAST 1`; warmed `CabolBlaster.Theorems` still times out
-  after 300s. A later bank-11 source-pruning pass removed proof-only
+  after 300s. A 2026-07-03 Bank-05 optimizer RCA rebuilt fresh
+  non-theorem targets, showed warmed raw `CabolBlaster.Optimize` timing
+  out under 120s, and traced a fresh optimize run to fallback event
+  1,590,000 with samples concentrated in `List.cons`, `Data.Constr`,
+  `Environment.NonEmptyEnvironment`, and the internal V2
+  `txInfoOutputsToListData.go` mapper. A trace-instrumented theorem
+  scratch reached about 16.95M optimizer steps before a 300s cap, mostly
+  broad application traversal with `opaqueFallback=0`; do not spend the
+  next Bank-05 pass on another source-pruning or plain theorem replay.
+  A later bank-11 source-pruning pass removed proof-only
   config-reference, victim-owner mirror, attacker-key mirror, and
   bank-continuation-lovelace assumptions plus matching unused metadata,
   while keeping the runtime cheque amount/key/signature, bank input

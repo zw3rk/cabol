@@ -288,6 +288,25 @@ profile with 12 source hypotheses and a 254-line theorem. Warmed
 `CabolBlaster.Theorems` still times out after 300s, so Bank-05 remains
 theorem-side proof-search work, not missing Blasterization.
 
+2026-07-03 bank-05 optimizer RCA: a fresh
+`/tmp/cabol-bank05-proof-scratch` run rebuilt Bank-05 `Spec`,
+`Prepared`, `Obligations`, and `Diagnostics`; warmed `Prepared` replay
+completed in 990ms for the nonrecursive 131,429-byte / 1,596-line /
+234-builtin profile. Warmed `CabolBlaster.Optimize` timed out under a
+120s shell cap. A separate fresh `/tmp/cabol-bank05-opt-trace` run with
+`BLASTER_LAKE_OPT_TRACE=1` targeted `CabolBlaster.Optimize` and hit a
+360s shell cap after the actual optimizer phase started; its
+`cabol-opaque-fallback.log` recorded 359 samples through event
+1,590,000, dominated by `List.cons` (84), `<fvar>` (42), `Data.Constr`
+(19), `Environment.NonEmptyEnvironment` (18), and the internal V2
+`txInfoOutputsToListData.go` mapper. A trace-instrumented theorem
+scratch in `/tmp/cabol-bank05-proof-scratch` also timed out under a 300s
+cap after reaching about 16.95M optimizer steps, mostly broad
+Init/implicit/explicit application traversal with `opaqueFallback=0`.
+Keep Bank-05 classified as optimizer/proof-shape scale over full
+TxInfo/data/CEK-environment traversal, not source Blasterization or
+another plain theorem replay.
+
 2026-07-01 bank-00/bank-01/bank-05/bank-07/bank-08/bank-09 follow-up:
 reusing the same residualized prep profile, bank-00, bank-01, bank-05,
 bank-07, bank-08, and bank-09 now build `Prepared`, `Obligations`, and

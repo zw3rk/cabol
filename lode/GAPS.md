@@ -212,6 +212,19 @@
 > fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
 > nonrecursive profile, while warmed `Theorems` still times out after
 > 300s.
+> A 2026-07-03 Bank-05 optimizer RCA rebuilt fresh non-theorem targets in
+> `/tmp/cabol-bank05-proof-scratch`; warmed `Prepared` replay completed
+> in 990ms, but warmed raw `CabolBlaster.Optimize` timed out under 120s.
+> A fresh traced `/tmp/cabol-bank05-opt-trace` optimize run hit a 360s
+> shell cap after starting the actual optimizer phase; fallback samples
+> reached event 1,590,000 and were dominated by `List.cons`, `<fvar>`,
+> `Data.Constr`, `Environment.NonEmptyEnvironment`, and the internal V2
+> `txInfoOutputsToListData.go` mapper. A trace-instrumented theorem
+> scratch reached about 16.95M optimizer steps before a 300s cap, mostly
+> broad Init/implicit/explicit application traversal with
+> `opaqueFallback=0`. Treat Bank-05 like Bank-01/07 optimizer/proof-shape
+> scale, not missing source Blasterization or a candidate for another
+> plain theorem replay.
 > Bank-08 now carries the same account-balance transition
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-08 source-pruning pass removed proof-only config,
