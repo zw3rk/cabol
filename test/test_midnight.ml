@@ -2593,10 +2593,48 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
      \  exit 0\n\
      fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
   in
-  let compile_with_scripts ?proof_runner_script label proof_script =
+  let valid_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"commit\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let overwide_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"commit\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let compile_with_scripts ?proof_runner_script ?replay_input_text label
+      proof_script =
     let dir =
       make_temp_dir ("cabol_midnight_external_proof_tool_" ^ label)
     in
@@ -2606,14 +2644,30 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     let proof_tool = Filename.concat dir "fake-midnight-proof-tool" in
     write_executable serializer serializer_script;
     write_executable proof_tool proof_script;
+    let replay_input_path =
+      match replay_input_text with
+      | None -> None
+      | Some text ->
+          let path = Filename.concat dir "contract.midnight-replay-input.json" in
+          write_text_file path text;
+          Some path
+    in
     let runner_config =
+      let make_config ?command ?version_arg () =
+        match replay_input_path with
+        | None ->
+            Cabol_midnight.Backend.make_official_proof_runner_config ?command
+              ?version_arg ()
+        | Some replay_input_path ->
+            Cabol_midnight.Backend.make_official_proof_runner_config ?command
+              ?version_arg ~replay_input_path ()
+      in
       match proof_runner_script with
-      | None -> Cabol_midnight.Backend.make_official_proof_runner_config ()
+      | None -> make_config ()
       | Some script ->
           let runner = Filename.concat dir "fake-midnight-proof-runner" in
           write_executable runner script;
-          Cabol_midnight.Backend.make_official_proof_runner_config
-            ~command:runner ~version_arg:"--fake-version" ()
+          make_config ~command:runner ~version_arg:"--fake-version" ()
     in
     let serializer_config =
       Cabol_midnight.Backend.make_official_serializer_tool_config
@@ -2762,6 +2816,119 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   assert_bool "external proof lifecycle writes verifier key"
     (Sys.file_exists
        (Filename.concat success_dir "direct-zkir/official/commit.verifier"));
+  let replay_dir, replay_manifest, replay_proof_index =
+    compile_with_scripts ~proof_runner_script:runner_script
+      ~replay_input_text:valid_replay_input "runner_replay_success"
+      success_proof_script
+  in
+  assert_contains "proof runner replay records success status"
+    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    replay_manifest;
+  assert_contains "proof artifacts record runner replay success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-untrusted"|}
+    replay_manifest;
+  assert_contains "proof runner replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    replay_manifest;
+  assert_contains "proof runner replay records validated inputs"
+    {|"runtimeInputValueStatus": "validated"|} replay_manifest;
+  assert_contains "proof runner replay invokes proof generation"
+    {|"proofGenerationInvoked": true|} replay_manifest;
+  assert_contains "proof runner replay invokes verification"
+    {|"verificationInvoked": true|} replay_manifest;
+  assert_contains "proof runner replay records success boolean"
+    {|"proofRunnerSucceeded": true|} replay_manifest;
+  assert_contains "proof runner replay records output validation"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    replay_manifest;
+  assert_contains "proof runner replay records proof output"
+    {|"direct-zkir/official/commit.proof.json"|} replay_manifest;
+  assert_contains "proof runner replay records verification output"
+    {|"direct-zkir/official/commit.verification.json"|} replay_manifest;
+  assert_contains "proof runner replay keeps official success blocked"
+    {|"official-success-disabled-unverified-proof-runner-contract"|}
+    replay_manifest;
+  assert_contains "proof index records runner replay success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    replay_proof_index;
+  assert_bool "proof runner replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat replay_dir "direct-zkir/official/commit.proof.json"));
+  assert_bool "proof runner replay writes verification output"
+    (Sys.file_exists
+       (Filename.concat replay_dir
+          "direct-zkir/official/commit.verification.json"));
+  let _overwide_dir, overwide_manifest, _overwide_proof_index =
+    compile_with_scripts ~proof_runner_script:runner_script
+      ~replay_input_text:overwide_replay_input
+      "runner_replay_overwide_input" success_proof_script
+  in
+  assert_contains "proof runner overwide input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    overwide_manifest;
+  assert_contains "proof runner overwide input records validation status"
+    {|"replayInputValidationStatus": "replay-input-validation-failed"|}
+    overwide_manifest;
+  assert_contains "proof runner overwide input records width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width" overwide_manifest;
+  assert_contains "proof runner overwide input does not invoke generation"
+    {|"proofGenerationInvoked": false|} overwide_manifest;
+  assert_not_contains "proof runner overwide input writes no proof output"
+    "commit.proof.json" overwide_manifest;
+  let invocation_failure_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ]; then\n\
+     \  printf 'prove failed\\n' >&2\n\
+     \  exit 44\n\
+     fi\n\
+     exit 41\n"
+  in
+  let _invocation_failure_dir, invocation_failure_manifest, _ =
+    compile_with_scripts
+      ~proof_runner_script:invocation_failure_runner_script
+      ~replay_input_text:valid_replay_input
+      "runner_replay_invocation_failure" success_proof_script
+  in
+  assert_contains "proof runner invocation failure records status"
+    {|"status": "proof-runner-invocation-failed"|}
+    invocation_failure_manifest;
+  assert_contains "proof runner invocation failure records exit"
+    {|"exitCode": 44|} invocation_failure_manifest;
+  assert_contains "proof runner invocation failure records generation attempted"
+    {|"proofGenerationInvoked": true|} invocation_failure_manifest;
+  assert_contains "proof runner invocation failure skips verification"
+    {|"verificationInvoked": false|} invocation_failure_manifest;
+  let verifier_reject_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":false}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  let _verifier_reject_dir, verifier_reject_manifest, _ =
+    compile_with_scripts ~proof_runner_script:verifier_reject_runner_script
+      ~replay_input_text:valid_replay_input "runner_replay_verifier_reject"
+      success_proof_script
+  in
+  assert_contains "proof runner verifier reject records status"
+    {|"status": "proof-runner-verifier-rejected"|}
+    verifier_reject_manifest;
+  assert_contains "proof runner verifier reject records failure"
+    {|"official-proof-runner-verifier-rejected"|}
+    verifier_reject_manifest;
+  assert_contains "proof runner verifier reject invokes verification"
+    {|"verificationInvoked": true|} verifier_reject_manifest;
   let _no_runner_dir, no_runner_manifest, _no_runner_proof_index =
     compile_with_scripts "runner_not_configured" success_proof_script
   in

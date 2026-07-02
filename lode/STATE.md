@@ -1829,31 +1829,49 @@ verifier-key rows only when every delegated output is present and
 non-empty. Version-probe failures, nonzero generation commands, missing
 outputs, empty outputs, and pre-existing stale files all remain
 fail-closed with stable `official-proof-tool-*` failure codes. This is
-now followed by a proof-runner contract/readiness layer, but not by
-proof generation. Once text/map/binary/key artifacts are trusted for
-the current compile, the manifest and proof index record
+now followed by a proof-runner contract/readiness and opt-in replay
+layer. Once text/map/binary/key artifacts are trusted for the current
+compile, the manifest and proof index record
 `officialDirectProofRunner`: the configured runner command source
 (`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER`), version argument source
-(`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG`), command discovery
-status, version-probe result, optional tool version, artifact readiness,
-the future `prove-and-verify` invocation contract, and a
+(`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG`), optional replay
+input source (`CABOL_MIDNIGHT_OFFICIAL_REPLAY_INPUT` or embedding
+configuration), command discovery status, version-probe result, optional
+tool version, artifact readiness, the `prove-and-verify` invocation
+contract, replay validation/invocation/output-validation metadata, and a
 `proofRunnerInputContract` derived from the ABI
 `inputAdapterContract`. That input contract records circuit rows, entry
 argument counts, ledger snapshot counts, required witness-return counts,
 required replay input counts, and `runtimeInputValueStatus:
-not-supplied-by-compile`. The status vocabulary now distinguishes
+not-supplied-by-compile` when no replay file is present. The status
+vocabulary now distinguishes
 `blocked-before-proof-artifacts`, `proof-runner-tool-not-configured`,
 `proof-runner-tool-missing`, `proof-runner-version-probe-failed`, and
-`proof-runner-contract-ready-runtime-inputs-required`. A successful
-version probe sets `readyForReplay: true` only for static replay
-readiness: `proofGenerationInvoked` and `verificationInvoked` remain
-false, runtime public/ledger/witness values are still absent, and the
-remaining blocker is `official-proof-runner-replay-inputs-not-supplied`.
+`proof-runner-contract-ready-runtime-inputs-required` when replay inputs
+are absent; with a replay file it additionally distinguishes
+`proof-runner-replay-input-validation-failed`,
+`proof-runner-invocation-failed`,
+`proof-runner-output-validation-failed`,
+`proof-runner-verifier-rejected`, and
+`proof-runner-prove-and-verify-succeeded-untrusted`. Replay input
+validation reads `contract.midnight-replay-input.json`-style data,
+checks target/contract/backend/circuit identity, optional ABI/proof-index
+digests, required/extra/duplicate entry arguments, ledger snapshots,
+required witness returns, exact byte widths, integer range shape, and
+boolean shape, and redacts payloads in manifest reports. CABOL writes a
+provisional `contract.proof-artifacts.json` before invoking the runner
+so the configured command receives the documented artifact-index input,
+then overwrites the final manifest/index with the completed replay
+evidence. Successful fake-runner replay sets `proofGenerationInvoked:
+true`, `verificationInvoked: true`, `proofRunnerSucceeded: true`,
+`runtimeInputValueStatus: validated`, and validates non-empty proof
+output plus explicit verifier success.
 This is still not full official ZKIR success: even with current
-text/map/binary/key artifacts and proof-runner readiness, manifests keep
-`officialZkir: false` and `rawZkirEmitted: false` because no proof
-runner has been invoked and no verifier result has been checked. With no
-explicit pin,
+text/map/binary/key artifacts and a successful local
+`prove-and-verify`, manifests keep `officialZkir: false` and
+`rawZkirEmitted: false` until the proof runner/tool contract is verified
+for official success and the broader official backend gate is opened.
+With no explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
 `pinDecisionStatus:
@@ -1984,9 +2002,12 @@ runner version probe fails it records `proof-runner-version-probe-failed`;
 and if the configured runner is available, artifacts are trusted, and
 the version probe succeeds, it records
 `proof-runner-contract-ready-runtime-inputs-required` plus
-`official-proof-runner-replay-inputs-not-supplied`. In all three cases
-compile-time manifests still keep proof generation and verifier
-invocation false.
+`official-proof-runner-replay-inputs-not-supplied` until an explicit
+replay input file is configured. With a replay input, readiness can
+advance to input-adapter/proof-setup validation failure, invocation
+failure, output-validation failure, verifier rejection, or
+`proof-runner-prove-and-verify-succeeded-untrusted`; official success
+still remains false in every case.
 The official-text AST candidate gate now accepts the broader pure
 deterministic expression surface already present in encoder input:
 references, persistent hash, boolean/bytes/uint literals, padded bytes,
