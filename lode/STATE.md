@@ -42,12 +42,12 @@ drops proof-only config-reference, victim-owner mirror, attacker-key
 mirror, and bank-continuation-lovelace assumptions plus matching unused
 metadata. It keeps the runtime cheque amount/key/signature, bank input
 presence, account balance transition, owner preservation, and attacker
-payout shape. A fresh `/tmp/cabol-bank11-pruned` run rebuilds
+payout shape. A fresh `/tmp/cabol-bank11-lower-bound-fields` run rebuilds
 `Prepared`, `Obligations`, and `Diagnostics` for a nonrecursive
-94,262-byte / 1,152-line / 181-builtin profile; the generated theorem
-has 12 source hypotheses and 30 valid-context hypotheses. Warmed
-`CabolBlaster.Theorems` still times out after 300s, so Bank-11 remains
-theorem-side proof-search work.
+94,262-byte / 1,152-line / 181-builtin profile after the account datum
+witnesses were lowered to `COUNT AT LEAST 1`; the generated theorem has
+12 source hypotheses and 250 lines. Warmed `CabolBlaster.Theorems` still
+times out after 300s, so Bank-11 remains theorem-side proof-search work.
 
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
