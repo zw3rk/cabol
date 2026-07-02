@@ -3055,7 +3055,12 @@ dependencies.
   zero-mint assumptions; fresh `Prepared`, `Obligations`, and
   `Diagnostics` still build. A later source pass lowered the
   negative-balance output datum witness to `COUNT AT LEAST 1`; warmed
-  `CabolBlaster.Theorems` still times out after 300s. A later bank-04
+  `CabolBlaster.Theorems` still times out after 300s. A later
+  current-HEAD Bank-10 optimizer check rebuilt `Spec`, `Prepared`, and
+  `Obligations`; the warm rerun replayed `Prepared` quickly, but
+  `CabolBlaster.Optimize` timed out under 180s, so keep Bank-10 on the
+  optimizer/proof-shape track rather than only final SMT search. A later
+  bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged

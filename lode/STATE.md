@@ -289,6 +289,15 @@ probe with `simp_all` before a forced failure timed out after 60s. Keep
 bank-10 classified as theorem/simplification scale over the finite
 profile, not missing source Blasterization.
 
+2026-07-03 bank-10 optimizer check: a fresh current-HEAD
+`/tmp/cabol-bank10-next-proof` regeneration records the same
+nonrecursive 116,917-byte / 1,424-line / 197-builtin profile and a
+236-line theorem. The cold run reached `CabolBlaster.Optimize` after
+building `Spec`, `Prepared`, and `Obligations`; the warmed rerun replayed
+`Prepared` quickly but `CabolBlaster.Optimize` timed out under a 180s
+shell cap. Keep Bank-10 grouped with optimizer/proof-shape work, not
+just final theorem SMT search.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus
