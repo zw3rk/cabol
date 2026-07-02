@@ -2320,6 +2320,25 @@ First implementation slice (2026-07-02):
   masquerading as Compact-managed `zkir/` or `keys/` outputs. It does
   not generate `.zkir`, `.bzkir`, prover keys, or verifier keys yet.
 
+Second implementation slice (2026-07-02):
+
+- The official-direct lifecycle object now detects stale or user-created
+  files under the reserved `direct-zkir/official/` root before CABOL has
+  a trusted official generation path.
+- When such files are present, the lifecycle reports
+  `status: "stale-official-artifacts-present"`, lists them in
+  `staleArtifacts`, records `staleArtifactCount`, and marks matching
+  per-file rows with `trustedForCurrentCompile: false` and
+  `stale: true`.
+- The stale state is surfaced in both the manifest and proof artifact
+  index. A regression fixture pre-creates
+  `direct-zkir/official/commit.zkir` before an
+  `official-direct-zkir` compile and verifies that the artifact is
+  reported as present but untrusted, not as official output.
+- This is still a fail-closed lifecycle hardening slice: stale files are
+  detected and classified, but CABOL still does not generate or accept
+  official `.zkir`, `.bzkir`, prover-key, or verifier-key artifacts.
+
 Exit criteria:
 
 - official direct mode can produce or delegate a complete proof artifact

@@ -1280,14 +1280,25 @@ let official_direct_artifact_circuits ~proof_circuits official_text =
 let official_direct_artifact_path circuit suffix =
   Printf.sprintf "direct-zkir/official/%s.%s" circuit suffix
 
+let official_direct_existing_artifacts ~output_dir =
+  files_under ~root:output_dir "direct-zkir/official"
+
 let official_direct_artifact_status_json ~output_dir ~artifact_kind
-    ~failure_phase ~generation_status path =
+    ~failure_phase ~generation_status ~trusted_for_current_compile path =
   match artifact_status_json ~output_dir path with
   | `Assoc fields ->
+      let present =
+        match List.assoc_opt "present" fields with
+        | Some (`Bool value) -> value
+        | _ -> false
+      in
       `Assoc
         ([
            ("artifactKind", `String artifact_kind);
            ("generationStatus", `String generation_status);
+           ("trustedForCurrentCompile", `Bool trusted_for_current_compile);
+           ( "stale",
+             `Bool (present && not trusted_for_current_compile) );
            ( "failurePhase",
              match failure_phase with
              | Some phase -> `String phase
@@ -1297,10 +1308,10 @@ let official_direct_artifact_status_json ~output_dir ~artifact_kind
   | status -> status
 
 let official_direct_circuit_proof_artifacts_json ~output_dir ~failure_phase
-    ~generation_status circuit =
+    ~generation_status ~trusted_for_current_compile circuit =
   let status artifact_kind suffix =
     official_direct_artifact_status_json ~output_dir ~artifact_kind
-      ~failure_phase ~generation_status
+      ~failure_phase ~generation_status ~trusted_for_current_compile
       (official_direct_artifact_path circuit suffix)
   in
   `Assoc
@@ -1325,8 +1336,11 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
   let circuits =
     official_direct_artifact_circuits ~proof_circuits official_text
   in
+  let existing_artifacts = official_direct_existing_artifacts ~output_dir in
+  let stale_artifacts_present = existing_artifacts <> [] in
   let status =
-    if not requested_official then "not-requested"
+    if stale_artifacts_present then "stale-official-artifacts-present"
+    else if not requested_official then "not-requested"
     else if not official_serializer_ready then
       "blocked-before-artifact-generation"
     else "missing-official-proof-artifacts"
@@ -1337,8 +1351,10 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
   in
   let failure_phase =
     if requested_official then Some "official-proof-artifact-lifecycle"
+    else if stale_artifacts_present then Some "official-proof-artifact-lifecycle"
     else None
   in
+  let trusted_for_current_compile = false in
   `Assoc
     [
       ("format", `String "cabol-official-direct-proof-artifacts");
@@ -1358,6 +1374,9 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
       ("toolDelegationConfigured", `Bool false);
       ("toolName", `Null);
       ("toolVersion", `Null);
+      ("staleArtifactCount", `Int (List.length existing_artifacts));
+      ("staleArtifacts", string_list_json existing_artifacts);
+      ("staleArtifactsPresent", `Bool stale_artifacts_present);
       ( "officialSerializerContractStatus",
         field_or_null "officialSerializerContractStatus" official_text );
       ( "officialSerializerBlockers",
@@ -1371,15 +1390,21 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
         `List
           (List.map
              (official_direct_circuit_proof_artifacts_json ~output_dir
-                ~failure_phase ~generation_status)
+                ~failure_phase ~generation_status
+                ~trusted_for_current_compile)
              circuits) );
       ( "blockers",
-        if requested_official then
+        if stale_artifacts_present then
+          string_list_json
+            ("stale-official-artifacts-present" :: existing_artifacts)
+        else if requested_official then
           field_or_null "officialSerializerBlockers" official_text
         else `List [] );
       ( "message",
         `String
-          (if requested_official then
+          (if stale_artifacts_present then
+             "Official direct proof artifacts already exist under direct-zkir/official/, but CABOL did not generate trusted official artifacts for this compile."
+           else if requested_official then
              "Official direct proof artifacts are not generated because official .zkir serialization and binary/key lifecycle are not implemented."
            else
              "Official direct proof artifact generation was not requested for this backend mode.") );

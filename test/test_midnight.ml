@@ -674,6 +674,8 @@ let test_midnight_artifacts_are_written _ =
     {|"status": "not-requested"|} manifest;
   assert_contains "manifest records official proof artifact root"
     {|"artifactRoot": "direct-zkir/official/"|} manifest;
+  assert_contains "manifest records no stale official proof artifacts"
+    {|"staleArtifactsPresent": false|} manifest;
   assert_contains "manifest official emitter summary stays unavailable"
     {|"officialEmitterAvailable": false|} manifest;
   assert_contains "manifest official emitter summary records model status"
@@ -1333,6 +1335,8 @@ let test_midnight_artifacts_are_written _ =
     {|"status": "not-requested"|} proof_index;
   assert_contains "proof artifact index records official proof artifact root"
     {|"artifactRoot": "direct-zkir/official/"|} proof_index;
+  assert_contains "proof artifact index records no stale official proof artifacts"
+    {|"staleArtifactsPresent": false|} proof_index;
   assert_contains "proof artifact index records interface circuits"
     {|"circuits": [|} proof_index;
   assert_contains "proof artifact index records interface rejection phase"
@@ -1529,6 +1533,8 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"present": false|} official_manifest;
   assert_contains "official proof artifacts are not generated"
     {|"generationStatus": "not-generated"|} official_manifest;
+  assert_contains "official proof artifacts record no stale files"
+    {|"staleArtifactsPresent": false|} official_manifest;
   assert_contains "official manifest does not claim official zkir"
     {|"officialZkir": false|} official_manifest;
   assert_contains "official manifest does not claim raw zkir"
@@ -1561,6 +1567,53 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   in
   assert_contains "official diagnostics persist unavailable code"
     {|"code": "MIDNIGHT-BACKEND-MODE-UNAVAILABLE"|} diagnostics
+
+let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
+  let program = parse_pure_hash_commitment () in
+  let dir = make_temp_dir "cabol_midnight_official_stale_artifacts" in
+  let direct_dir = Filename.concat dir "direct-zkir" in
+  let official_dir = Filename.concat direct_dir "official" in
+  Unix.mkdir direct_dir 0o755;
+  Unix.mkdir official_dir 0o755;
+  write_text_file (Filename.concat official_dir "commit.zkir")
+    "stale official zkir";
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~output_dir:dir program
+  in
+  assert_bool "official direct backend still fails closed"
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file (Filename.concat dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "stale official proof artifacts are reported"
+    {|"status": "stale-official-artifacts-present"|} manifest;
+  assert_contains "stale official proof artifacts keep lifecycle phase"
+    {|"failurePhase": "official-proof-artifact-lifecycle"|} manifest;
+  assert_contains "stale official proof artifacts count stale file"
+    {|"staleArtifactCount": 1|} manifest;
+  assert_contains "stale official proof artifacts list stale file"
+    {|"staleArtifacts": [ "direct-zkir/official/commit.zkir" ]|}
+    manifest;
+  assert_contains "stale official proof artifacts mark planned file present"
+    {|"path": "direct-zkir/official/commit.zkir"|} manifest;
+  assert_contains "stale official proof artifacts mark stale file present"
+    {|"present": true|} manifest;
+  assert_contains "stale official proof artifacts are untrusted"
+    {|"trustedForCurrentCompile": false|} manifest;
+  assert_contains "stale official proof artifacts mark stale status"
+    {|"stale": true|} manifest;
+  assert_contains "stale official proof artifacts add blocker"
+    {|"stale-official-artifacts-present"|} manifest;
+  let proof_index =
+    read_file (Filename.concat dir "contract.proof-artifacts.json")
+  in
+  assert_contains "proof index reports stale official proof artifacts"
+    {|"status": "stale-official-artifacts-present"|} proof_index;
+  assert_contains "proof index lists stale official proof artifact"
+    {|"staleArtifacts": [ "direct-zkir/official/commit.zkir" ]|}
+    proof_index
 
 let test_midnight_official_direct_emitter_model_for_pure_public _ =
   let program = parse_pure_hash_commitment () in
@@ -25368,6 +25421,8 @@ let suite =
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "backend mode selection is explicit"
          >:: test_midnight_backend_mode_selection_is_explicit;
+         "official direct artifact lifecycle flags stale outputs"
+         >:: test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs;
          "official direct emitter model handles pure public circuit"
          >:: test_midnight_official_direct_emitter_model_for_pure_public;
          "official direct emitter rejects malformed typed rows"

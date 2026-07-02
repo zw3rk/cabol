@@ -1561,7 +1561,12 @@ It records planned per-circuit `textZkir`, `binaryZkir`, `proverKey`,
 `generationStatus: not-generated`. This intentionally keeps official
 direct proof artifacts out of the Compact-managed `zkir/` and `keys/`
 directories until the official serializer and binary/key lifecycle are
-implemented.
+implemented. If stale or user-created files already exist under
+`direct-zkir/official/`, the lifecycle status becomes
+`stale-official-artifacts-present`; the files are listed in
+`staleArtifacts`, the per-file rows keep `trustedForCurrentCompile:
+false`, and the planned artifact row is marked `stale: true` instead of
+being treated as an official output of the current compile.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is
@@ -1716,8 +1721,9 @@ ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
 ledger snapshots and disclosed `MAP-OF` output metadata.
 `dune exec test/test_midnight.exe` compares those full
 `contract.midnight-abi.json.golden` files against the backend renderer;
-the focused Midnight suite contains 388 tests after this ABI-golden
-slice. The sidecar is still ABI metadata only: it keeps
+the focused Midnight suite contains 389 tests after the official
+artifact stale-lifecycle slice. The sidecar is still ABI metadata only:
+it keeps
 `officialZkir: false` and `rawZkirEmitted: false`. The manifest also
 records expected Compact-managed `compiler/`, `contract/`, `keys/`, and
 `zkir/` directories plus the CABOL-owned `direct-zkir/` directory,
