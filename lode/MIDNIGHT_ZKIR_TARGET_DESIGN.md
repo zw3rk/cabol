@@ -1436,6 +1436,26 @@ Second implementation slice (2026-07-02):
   every blocker as structured validation metadata without claiming
   official or raw ZKIR emission.
 
+Third implementation slice (2026-07-02):
+
+- Typed official-emitter instructions now retain an
+  `officialEmitterPayload` object plus `typedPayloadValidation` metadata.
+  The model records the normalized payload kind, payload digest, digest
+  algorithm, payload readiness, required payload fields, and missing
+  payload fields.
+- The first payload validation table covers the pure-public serializer
+  prerequisites already exercised by the pure hash fixture:
+  `reference`, `persistent-hash`, `assign`, and `return`, plus the
+  broader direct-handoff opcode families whose payload fields are already
+  represented by encoder-input rows. This gives the future serializer a
+  typed payload surface instead of a boolean `encoderPayloadPresent`
+  check.
+- Missing opcode-specific payload fields now block as
+  `official-payload-field-missing` before any future official `.zkir`
+  text can be emitted. The malformed-row regression test covers this
+  failure alongside missing whole payloads and missing source-reference
+  metadata.
+
 Still open in this phase:
 
 - implement the official textual `.zkir` serializer;

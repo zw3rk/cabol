@@ -1490,6 +1490,16 @@ unknown roles, unknown opcodes, missing payloads, missing
 `sourceInstructionRef` rows, and private witness return wires all block
 with `blocked-by-malformed-typed-model` before any future official
 `.zkir` text can be written.
+Each typed instruction also carries `payloadKind`,
+`typedPayloadReady`, `typedPayloadValidation`, and an
+`officialEmitterPayload` object with a payload digest and the normalized
+encoder payload needed by a future official serializer. Payload
+validation records required and missing fields for the supported
+payload kinds; missing opcode-specific fields block as
+`official-payload-field-missing`. Pure public hash-commitment rows now
+validate `reference`, `persistent-hash`, `assign`, and `return` payloads
+as typed and digest-stable while still reporting the official text
+format as unimplemented.
 The model can classify pure public circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,

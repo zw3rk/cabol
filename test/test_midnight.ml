@@ -1380,6 +1380,22 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"wireOpcode": "wire.assign"|} emitter;
   assert_contains "official emitter preserves return opcode"
     {|"wireOpcode": "wire.return"|} emitter;
+  assert_contains "official emitter records typed payload validation"
+    {|"typedPayloadValidation": {|} emitter;
+  assert_contains "official emitter records payload surface"
+    {|"officialEmitterPayload": {|} emitter;
+  assert_contains "official emitter records reference payload kind"
+    {|"payloadKind": "reference"|} emitter;
+  assert_contains "official emitter records hash payload kind"
+    {|"payloadKind": "persistent-hash"|} emitter;
+  assert_contains "official emitter records assign payload kind"
+    {|"payloadKind": "assign"|} emitter;
+  assert_contains "official emitter records return payload kind"
+    {|"payloadKind": "return"|} emitter;
+  assert_contains "official emitter validates typed payloads"
+    {|"typedPayloadReady": true|} emitter;
+  assert_contains "official emitter records payload digests"
+    {|"payloadDigestAlgorithm": "md5"|} emitter;
   assert_not_contains "pure public model does not defer ledger reads"
     "official-ledger-read-deferred" emitter;
   assert_not_contains "pure public model does not defer witness inputs"
@@ -1518,6 +1534,47 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
                           ];
                       ] );
                 ];
+              `Assoc
+                [
+                  ("sourceName", `String "PAYLOAD-BAD");
+                  ("compactName", `String "payload_bad");
+                  ("returnType", `String "Bytes<32>");
+                  ( "encoderInputValidation",
+                    `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                  ("publicInputWireIds", `List []);
+                  ("ledgerReadWireIds", `List []);
+                  ("ledgerWriteWireIds", `List []);
+                  ("witnessCallbackArgumentWireIds", `List []);
+                  ("witnessCallbackReturnWireIds", `List []);
+                  ("witnessStorageWires", `List []);
+                  ("returnWireIds", `List [ `String "wire-ret" ]);
+                  ( "wires",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-ret");
+                            ("sourceKind", `String "expression");
+                            ("type", `String "Bytes<32>");
+                            ("expressionId", `String "expr-ret");
+                          ];
+                      ] );
+                  ( "instructions",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-return");
+                            ("phase", `String "operation");
+                            ("wireOpcode", `String "wire.return");
+                            ("inputWireIds", `List [ `String "wire-ret" ]);
+                            ("outputWireIds", `List []);
+                            ("expressionId", `String "expr-ret");
+                            ("encoderPayload", `Assoc []);
+                            ("sourceInstructionRef", source_ref);
+                          ];
+                      ] );
+                ];
             ] );
       ]
   in
@@ -1537,6 +1594,8 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
     {|"typedModelValid": false|} emitter;
   assert_contains "malformed typed model has no phase candidate"
     {|"phaseScopeCandidateCircuitCount": 0|} emitter;
+  assert_contains "payload-only malformed circuit is scope blocked"
+    {|"scopeBlockedCircuits": [ "bad", "payload_bad" ]|} emitter;
   assert_contains "malformed typed model stays non-official"
     {|"officialZkir": false|} emitter;
   assert_contains "malformed typed model does not emit raw zkir"
@@ -1561,6 +1620,8 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
     {|"official-wire-opcode-unknown"|} emitter;
   assert_contains "missing payload is a blocker"
     {|"official-encoder-payload-missing"|} emitter;
+  assert_contains "missing payload field is a blocker"
+    {|"official-payload-field-missing"|} emitter;
   assert_contains "missing source instruction ref is a blocker"
     {|"official-source-instruction-ref-missing"|} emitter;
   assert_contains "private return wire is a blocker"

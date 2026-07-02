@@ -559,6 +559,11 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "official emitter records pure validation status"
       (contains direct_zkir_official_emitter
          {|"officialEmitterValidationStatus": "typed-model-valid-official-format-unimplemented"|});
+    assert_bool "official emitter records pure typed payloads"
+      (contains direct_zkir_official_emitter {|"typedPayloadReady": true|});
+    assert_bool "official emitter records hash payload kind"
+      (contains direct_zkir_official_emitter
+         {|"payloadKind": "persistent-hash"|});
     assert_bool "official emitter records pure candidate circuit"
       (contains direct_zkir_official_emitter
          {|"phaseScopeCandidateCircuits": [ "commit" ]|});

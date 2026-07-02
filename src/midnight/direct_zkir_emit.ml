@@ -64,6 +64,7 @@ type instruction = {
   expression_id : string option;
   expression_kind : string option;
   payload_present : bool;
+  encoder_payload : Yojson.Safe.t option;
   source_instruction_ref : Yojson.Safe.t option;
 }
 
@@ -135,6 +136,10 @@ let opt_string_json = function
 let opt_json = function
   | None -> `Null
   | Some value -> value
+
+let digest_json json =
+  let text = Yojson.Safe.to_string json in
+  (`String (Digest.string text |> Digest.to_hex), `String "md5")
 
 let unique_strings values =
   let seen = Hashtbl.create 16 in
@@ -287,6 +292,214 @@ let opcode_scope_blocker = function
   | Unsupported_opcode value ->
       Some ("unsupported-wire-opcode:" ^ value)
 
+let payload_kind = function
+  | Wire_assign -> "assign"
+  | Wire_branch -> "branch"
+  | Wire_return -> "return"
+  | Wire_return_unit -> "return-unit"
+  | Wire_map_insert -> "map-insert"
+  | Wire_host_call -> "host-call"
+  | Wire_reject -> "reject"
+  | Wire_display -> "display"
+  | Expr_reference -> "reference"
+  | Expr_persistent_hash -> "persistent-hash"
+  | Expr_map_lookup -> "map-lookup"
+  | Expr_length_property -> "length-property"
+  | Expr_includes_call -> "includes-call"
+  | Expr_index_access -> "index-access"
+  | Expr_function_call -> "function-call"
+  | Expr_data_constr_call -> "data-constr-call"
+  | Expr_unary_op -> "unary-op"
+  | Expr_conditional -> "conditional"
+  | Expr_slice -> "slice"
+  | Expr_bytes_concat -> "bytes-concat"
+  | Expr_binary_op -> "binary-op"
+  | Expr_boolean_literal -> "boolean-literal"
+  | Expr_bytes_literal -> "bytes-literal"
+  | Expr_pad_bytes_literal -> "pad-bytes-literal"
+  | Expr_uint_literal -> "uint-literal"
+  | Unsupported_opcode value -> "unsupported:" ^ value
+
+let required_payload_fields = function
+  | Expr_reference ->
+      [
+        "sourceValueWireId";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_persistent_hash ->
+      [
+        "typeArguments";
+        "argumentExpressionInputWireIds";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_length_property ->
+      [
+        "receiverExpressionInputWireId";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_includes_call ->
+      [
+        "receiverExpressionInputWireId";
+        "needleExpressionInputWireId";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_index_access ->
+      [
+        "receiverExpressionInputWireId";
+        "indexExpressionInputWireId";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_function_call ->
+      [
+        "functionName";
+        "argumentExpressionInputWireIds";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_data_constr_call ->
+      [
+        "functionName";
+        "argumentExpressionInputWireIds";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_unary_op ->
+      [
+        "operator";
+        "operandExpressionInputWireId";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_conditional ->
+      [
+        "conditionExpressionInputWireId";
+        "thenExpressionInputWireId";
+        "elseExpressionInputWireId";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_slice ->
+      [
+        "sourceExpressionInputWireId";
+        "offset";
+        "length";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_bytes_concat ->
+      [
+        "componentExpressionInputWireIds";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_binary_op ->
+      [
+        "operator";
+        "leftExpressionInputWireId";
+        "rightExpressionInputWireId";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Expr_boolean_literal | Expr_bytes_literal | Expr_pad_bytes_literal
+  | Expr_uint_literal ->
+      [ "literal"; "expressionType"; "outputExpressionWireId" ]
+  | Wire_assign ->
+      [
+        "target";
+        "targetType";
+        "sourceExpressionInputWireId";
+        "targetValueOutputWireId";
+        "disclosure";
+      ]
+  | Wire_branch ->
+      [ "conditionExpressionInputWireId"; "thenOperationIds"; "elseOperationIds" ]
+  | Wire_return -> [ "returnExpressionInputWireId"; "returnType" ]
+  | Wire_return_unit -> []
+  | Wire_map_insert ->
+      [
+        "mapName";
+        "keyExpressionInputWireId";
+        "valueExpressionInputWireId";
+        "keyType";
+        "valueType";
+      ]
+  | Wire_host_call -> [ "callbackName"; "returningValueOutputWireId" ]
+  | Wire_reject -> [ "code" ]
+  | Wire_display -> [ "messageExpressionInputWireId" ]
+  | Expr_map_lookup ->
+      [
+        "mapName";
+        "keyExpressionInputWireId";
+        "expressionType";
+        "valueDependencyWireIds";
+        "outputExpressionWireId";
+      ]
+  | Unsupported_opcode _ -> []
+
+let payload_missing_fields instruction =
+  match instruction.encoder_payload with
+  | None -> required_payload_fields instruction.opcode
+  | Some (`Assoc fields) ->
+      required_payload_fields instruction.opcode
+      |> List.filter (fun field -> not (List.mem_assoc field fields))
+  | Some _ -> required_payload_fields instruction.opcode
+
+let payload_ready instruction =
+  instruction.payload_present && payload_missing_fields instruction = []
+
+let payload_validation_json instruction =
+  let required_fields = required_payload_fields instruction.opcode in
+  let missing_fields = payload_missing_fields instruction in
+  let digest, digest_algorithm =
+    match instruction.encoder_payload with
+    | None -> (`Null, `Null)
+    | Some payload -> digest_json payload
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-emitter-payload-validation");
+      ("version", `Int 1);
+      ("payloadKind", `String (payload_kind instruction.opcode));
+      ("payloadPresent", `Bool instruction.payload_present);
+      ("typedPayloadReady", `Bool (payload_ready instruction));
+      ("requiredPayloadFields", string_list_json required_fields);
+      ("missingPayloadFields", string_list_json missing_fields);
+      ("payloadDigest", digest);
+      ("payloadDigestAlgorithm", digest_algorithm);
+    ]
+
+let official_emitter_payload_json instruction =
+  let digest, digest_algorithm =
+    match instruction.encoder_payload with
+    | None -> (`Null, `Null)
+    | Some payload -> digest_json payload
+  in
+  `Assoc
+    [
+      ("payloadKind", `String (payload_kind instruction.opcode));
+      ("typedPayloadReady", `Bool (payload_ready instruction));
+      ("payloadDigest", digest);
+      ("payloadDigestAlgorithm", digest_algorithm);
+      ("encoderPayload", opt_json instruction.encoder_payload);
+    ]
+
 let wire_of_yojson json =
   {
     wire_id =
@@ -307,6 +520,7 @@ let instruction_of_yojson json =
     Option.value (assoc_string "wireOpcode" json)
       ~default:"<missing-wire-opcode>"
   in
+  let encoder_payload = assoc "encoderPayload" json in
   {
     instruction_id =
       Option.value (assoc_string "instructionId" json)
@@ -318,7 +532,8 @@ let instruction_of_yojson json =
     output_wire_ids = assoc_string_list "outputWireIds" json;
     expression_id = assoc_string "expressionId" json;
     expression_kind = assoc_string "expressionKind" json;
-    payload_present = assoc "encoderPayload" json <> None;
+    payload_present = encoder_payload <> None;
+    encoder_payload;
     source_instruction_ref = assoc "sourceInstructionRef" json;
   }
 
@@ -389,6 +604,21 @@ let private_return_wire_issues wires ids =
                   ~category:"malformed-typed-model"
                   "official-private-return-wire")
          | _ -> None)
+
+let typed_payload_validation_issues (circuit : circuit) =
+  circuit.instructions
+  |> List.concat_map (fun (instruction : instruction) ->
+         payload_missing_fields instruction
+         |> List.map (fun field ->
+                issue ~instruction_id:instruction.instruction_id
+                  ~field:("encoderPayload." ^ field)
+                  ~category:"malformed-typed-model"
+                  "official-payload-field-missing"))
+
+let typed_payload_validation_reasons circuit =
+  typed_payload_validation_issues circuit
+  |> List.map (fun (issue : validation_issue) -> issue.reason)
+  |> unique_strings
 
 let typed_model_validation_issues (circuit : circuit) =
   let duplicate_wire_issues =
@@ -556,7 +786,7 @@ let structural_blockers row wires instructions =
   in
   let missing_wires = missing_wire_ids wires instructions in
   let missing_payloads = missing_payload_instruction_ids instructions in
-  let base =
+  let non_payload_base =
     typed_model_validation_reasons partial_circuit
     @
     (if ready_for_raw_encoder row then [] else [ "encoder-input-not-ready" ])
@@ -586,6 +816,12 @@ let structural_blockers row wires instructions =
        else [])
     @ opcode_blockers instructions
   in
+  let payload_base =
+    if non_payload_base = [] then
+      typed_payload_validation_reasons partial_circuit
+    else []
+  in
+  let base = non_payload_base @ payload_base in
   unique_strings base
 
 let circuit_of_yojson row =
@@ -647,6 +883,12 @@ let instruction_to_yojson (instruction : instruction) =
       ("expressionId", opt_string_json instruction.expression_id);
       ("expressionKind", opt_string_json instruction.expression_kind);
       ("encoderPayloadPresent", `Bool instruction.payload_present);
+      ("payloadKind", `String (payload_kind instruction.opcode));
+      ("typedPayloadReady", `Bool (payload_ready instruction));
+      ( "typedPayloadValidation",
+        payload_validation_json instruction );
+      ( "officialEmitterPayload",
+        official_emitter_payload_json instruction );
       ("sourceInstructionRef", opt_json instruction.source_instruction_ref);
       ( "officialScopeBlocker",
         match opcode_scope_blocker instruction.opcode with
@@ -659,7 +901,16 @@ let circuit_official_blockers (circuit : circuit) =
   else circuit.structural_blockers
 
 let circuit_validation_issues (circuit : circuit) =
-  typed_model_validation_issues circuit
+  let base = typed_model_validation_issues circuit in
+  let payload =
+    if
+      List.exists
+        (( = ) "official-payload-field-missing")
+        circuit.structural_blockers
+    then typed_payload_validation_issues circuit
+    else []
+  in
+  base @ payload
 
 let circuit_validation_json (circuit : circuit) =
   let issues = circuit_validation_issues circuit in
