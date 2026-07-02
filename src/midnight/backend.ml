@@ -26,6 +26,13 @@ let midnight_abi_schema_version = 3
 
 let midnight_abi_artifact_name = "contract.midnight-abi.json"
 
+let official_proof_tool_env_var = "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL"
+
+let official_proof_tool_version_arg_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_VERSION_ARG"
+
+let official_proof_tool_default_version_arg = "--version"
+
 let backend_mode_name = function
   | Compact_managed_zkir -> "compact-managed-zkir"
   | Experimental_direct_handoff -> "experimental-direct-handoff"
@@ -135,6 +142,99 @@ let backend_mode_opt_json = function
   | None -> `Null
   | Some mode -> `String (backend_mode_name mode)
 
+let official_direct_generation_decision_json =
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-generation-decision");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("decisionStatus", `String "decided");
+      ( "decision",
+        `String "hybrid-cabol-text-serializer-delegated-proof-artifacts" );
+      ( "primaryTextZkirPath",
+        `String "cabol-owned-official-zkir-text-serializer" );
+      ( "primaryBinaryAndKeyPath",
+        `String "delegated-official-midnight-zkir-tool" );
+      ( "compactToolchainRole",
+        `String "reference-and-current-production-default" );
+      ( "fallbackPolicy",
+        `String "compact-managed-zkir-reference-only-no-official-success" );
+      ( "libraryBindingPolicy",
+        `String
+          "allowed-only-if-it-implements-the-same-versioned-tool-contract" );
+      ( "officialTextGate",
+        `String "official-zkir-grammar-or-serializer-contract-pinned" );
+      ( "proofToolGate",
+        `String
+          "official-tool-version-probed-and-required-outputs-validated" );
+      ( "versionProbePolicy",
+        `String "probe-before-invocation-after-official-serializer-ready" );
+      ( "commandContract",
+        `Assoc
+          [
+            ("kind", `String "external-command-or-library-binding");
+            ("commandEnvVar", `String official_proof_tool_env_var);
+            ( "versionArgEnvVar",
+              `String official_proof_tool_version_arg_env_var );
+            ( "defaultVersionArgument",
+              `String official_proof_tool_default_version_arg );
+            ( "configuredCommandMeaning",
+              `String
+                "official Midnight ZKIR proof artifact generator consuming CABOL official .zkir text and ABI metadata" );
+          ] );
+      ( "requiredInputs",
+        string_list_json
+          [
+            "official-zkir-text";
+            "official-zkir-source-map";
+            "midnight-abi";
+            "proof-plan";
+          ] );
+      ( "requiredOutputs",
+        string_list_json [ "binary-zkir"; "prover-key"; "verifier-key" ] );
+      ( "artifactSuffixes",
+        `Assoc
+          [
+            ("textZkir", `String ".zkir");
+            ("binaryZkir", `String ".bzkir");
+            ("proverKey", `String ".prover");
+            ("verifierKey", `String ".verifier");
+            ("sourceMap", `String ".zkir.map.json");
+          ] );
+      ( "determinismExpectations",
+        string_list_json
+          [
+            "same official text zkir and abi inputs produce byte-stable proof artifacts for a pinned tool version";
+            "all output files are written under direct-zkir/official/";
+            "CABOL records byte length and digest before trusting any official output";
+            "stale or pre-existing official outputs are never trusted for the current compile";
+          ] );
+      ( "errorClassification",
+        `Assoc
+          [
+            ("sourceAndLowering", `String "compile");
+            ("adapterInputs", `String "input-adapter");
+            ("witnessReturns", `String "proof-setup");
+            ("officialTextSerialization", `String "official-zkir-serializer");
+            ("toolDiscovery", `String "official-proof-tool-discovery");
+            ("toolVersionProbe", `String "official-proof-tool-version");
+            ( "proofArtifactLifecycle",
+              `String "official-proof-artifact-lifecycle" );
+            ("proofGeneration", `String "proof-generation");
+            ("verification", `String "verifier-reject");
+          ] );
+      ( "publicDocsEvidence",
+        `Assoc
+          [
+            ( "compactCompileArtifacts",
+              `String
+                "Midnight docs describe compact compile as producing zkir/, keys/, contract/, and compiler/ artifacts." );
+            ( "proofServerRole",
+              `String
+                "Midnight docs describe the local proof server as required for local transaction proof generation." );
+          ] );
+    ]
+
 let backend_mode_policy_json requested_mode =
   `Assoc
     [
@@ -151,6 +251,7 @@ let backend_mode_policy_json requested_mode =
       ("officialDirectAvailable", `Bool false);
       ("compactManagedAvailable", `Bool true);
       ("experimentalDirectHandoffAvailable", `Bool true);
+      ("officialDirectGenerationDecision", official_direct_generation_decision_json);
       ("selectionSource", `String "compiler-api");
       ( "message",
         `String
@@ -1287,13 +1388,6 @@ let official_direct_artifact_path circuit suffix =
 let official_direct_existing_artifacts ~output_dir =
   files_under ~root:output_dir "direct-zkir/official"
 
-let official_proof_tool_env_var = "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL"
-
-let official_proof_tool_version_arg_env_var =
-  "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_VERSION_ARG"
-
-let official_proof_tool_default_version_arg = "--version"
-
 type official_proof_tool_config = {
   command : string option;
   version_arg : string option;
@@ -1398,6 +1492,8 @@ let official_direct_proof_tool_contract_json ~requested_official
         ("target", `String "MIDNIGHT-ZKIR-V1");
         ("requestedOfficial", `Bool requested_official);
         ("status", `String status);
+        ( "officialDirectGenerationDecision",
+          official_direct_generation_decision_json );
         ("toolKind", `String "external-command");
         ("toolDelegationConfigured", `Bool tool_configured);
         ("toolDiscoveryStatus", `String discovery_status);
@@ -1566,6 +1662,8 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("artifactRoot", `String "direct-zkir/official/");
+      ( "officialDirectGenerationDecision",
+        official_direct_generation_decision_json );
       ("generationStrategy", `String generation_strategy);
       ("toolDelegationConfigured", `Bool tool_contract.tool_configured);
       ("toolName", option_string_json tool_contract.tool_command);
@@ -2980,6 +3078,8 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
       ("officialDirectAvailable", `Bool false);
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
+      ( "officialDirectGenerationDecision",
+        official_direct_generation_decision_json );
       ("officialFormatFinalized", `Bool official_format_finalized);
       ( "officialSerializerContractStatus",
         field_or_null "officialSerializerContractStatus" official_text );

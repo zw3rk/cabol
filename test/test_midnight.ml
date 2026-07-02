@@ -1499,6 +1499,23 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     experimental_manifest;
   assert_contains "experimental manifest records backend policy"
     {|"backendModePolicy": {|} experimental_manifest;
+  assert_contains "experimental manifest records official decision"
+    {|"officialDirectGenerationDecision": {|} experimental_manifest;
+  assert_contains "experimental manifest records decision format"
+    {|"format": "cabol-official-direct-generation-decision"|}
+    experimental_manifest;
+  assert_contains "experimental manifest records hybrid decision"
+    {|"decision": "hybrid-cabol-text-serializer-delegated-proof-artifacts"|}
+    experimental_manifest;
+  assert_contains "experimental manifest records CABOL text path"
+    {|"primaryTextZkirPath": "cabol-owned-official-zkir-text-serializer"|}
+    experimental_manifest;
+  assert_contains "experimental manifest records delegated proof path"
+    {|"primaryBinaryAndKeyPath": "delegated-official-midnight-zkir-tool"|}
+    experimental_manifest;
+  assert_contains "experimental manifest records compact fallback policy"
+    {|"fallbackPolicy": "compact-managed-zkir-reference-only-no-official-success"|}
+    experimental_manifest;
   assert_contains "experimental manifest records backend consistency"
     {|"backendModeConsistency": {|} experimental_manifest;
   assert_contains "experimental manifest records consistency format"
@@ -1568,6 +1585,11 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"officialDirectAvailable": false|} official_manifest;
   assert_contains "official manifest records official readiness"
     {|"officialDirectBackendReadiness": {|} official_manifest;
+  assert_contains "official readiness carries generation decision"
+    {|"officialDirectGenerationDecision": {|} official_manifest;
+  assert_contains "official readiness records proof tool gate"
+    {|"proofToolGate": "official-tool-version-probed-and-required-outputs-validated"|}
+    official_manifest;
   assert_contains "official manifest records backend consistency"
     {|"backendModeConsistency": {|} official_manifest;
   assert_contains "official manifest records consistency success"
@@ -1603,6 +1625,13 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     official_manifest;
   assert_contains "official proof artifacts record tool contract"
     {|"officialProofToolContract": {|} official_manifest;
+  assert_contains "official proof artifacts carry generation decision"
+    {|"officialDirectGenerationDecision": {|} official_manifest;
+  assert_contains "official proof artifacts record command contract"
+    {|"commandContract": {|} official_manifest;
+  assert_contains "official proof artifacts record command env var"
+    {|"commandEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL"|}
+    official_manifest;
   assert_contains "official proof artifacts record unconfigured tool"
     {|"toolContractStatus": "not-configured"|} official_manifest;
   assert_contains "official proof artifacts record tool env var"
@@ -1767,6 +1796,20 @@ let test_midnight_official_direct_proof_tool_contract_metadata _ =
     {|"invoked": false|} manifest;
   assert_contains "configured proof tool records delegated strategy"
     {|"generationStrategy": "delegated-official-proof-tool-pending-serializer"|}
+    manifest;
+  assert_contains "configured proof tool records generation decision"
+    {|"officialDirectGenerationDecision": {|} manifest;
+  assert_contains "configured proof tool records library binding policy"
+    {|"libraryBindingPolicy": "allowed-only-if-it-implements-the-same-versioned-tool-contract"|}
+    manifest;
+  assert_contains "configured proof tool records version probe policy"
+    {|"versionProbePolicy": "probe-before-invocation-after-official-serializer-ready"|}
+    manifest;
+  assert_contains "configured proof tool records output determinism"
+    "same official text zkir and abi inputs produce byte-stable proof artifacts"
+    manifest;
+  assert_contains "configured proof tool records lifecycle classification"
+    {|"proofArtifactLifecycle": "official-proof-artifact-lifecycle"|}
     manifest;
   assert_contains "configured proof tool records required inputs"
     {|"requiredInputs": [|} manifest;

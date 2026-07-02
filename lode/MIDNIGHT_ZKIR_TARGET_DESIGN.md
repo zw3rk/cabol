@@ -1218,10 +1218,12 @@ artifacts. MZK-B has also gained per-entry `MAP-OF` ledger snapshot
 negative coverage and proof-setup range-value redaction for private
 witness returns. The ABI-only adapter validator now consumes
 `contract.midnight-abi.json` / `inputAdapterContract` directly, so MZK-B
-is closed for ABI negative fixture closure. MZK-D is the next
-official-direct lifecycle/design decision. MZK-E and later remain
-blocked until their predecessors supply the machine contract they depend
-on.
+is closed for ABI negative fixture closure. MZK-D is also closed: the
+official-direct generation decision is now machine-readable and selects
+CABOL-owned official text serialization plus delegated official Midnight
+binary/key generation. MZK-E is the next fake-tool lifecycle test slice;
+later items remain blocked until their predecessors supply the machine
+contract they depend on.
 
 | Order | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -2506,6 +2508,49 @@ Third implementation slice (2026-07-02):
   It sets up MZK-D/MZK-E by making the tool contract and fake-tool
   failure states machine-checkable before any real invocation is
   enabled.
+
+Fourth implementation slice (2026-07-02):
+
+- MZK-D now has an explicit decision object:
+  `cabol-official-direct-generation-decision`. It is embedded in
+  backend mode policy, `officialDirectBackendReadiness`,
+  `officialDirectProofArtifacts`, and `officialProofToolContract` so
+  build tools and future fake-tool tests can consume the decision
+  without opening this design document.
+- The selected path is hybrid, not ambiguous:
+  `primaryTextZkirPath: "cabol-owned-official-zkir-text-serializer"`
+  and
+  `primaryBinaryAndKeyPath: "delegated-official-midnight-zkir-tool"`.
+  CABOL owns official textual `.zkir` emission only after MZK-F pins the
+  official grammar or serializer contract. Binary `.bzkir`, prover-key,
+  and verifier-key generation are delegated to an official Midnight tool
+  or library implementing the same versioned command contract.
+- The fallback policy is
+  `compact-managed-zkir-reference-only-no-official-success`. The current
+  Compact-managed backend remains the production-like reference and
+  comparison path, but it is not allowed to make `official-direct-zkir`
+  report success or set `officialZkir: true`.
+- Current public Midnight documentation supports this split. The
+  official docs for `compact compile` describe generation of `zkir/`,
+  `keys/`, `contract/`, and `compiler/` artifacts, and the Compact
+  reference says the compiler produces ZKIR circuits and uses a ZKIR
+  compiler to produce proving keys. The install docs also treat the
+  proof server as the supported local proof-generation service. CABOL
+  therefore records Compact/toolchain output as the reference while
+  keeping direct official success blocked until the serializer and
+  delegated proof artifact lifecycle are actually implemented.
+- The decision object records required inputs
+  (`official-zkir-text`, `official-zkir-source-map`, `midnight-abi`,
+  `proof-plan`), required outputs (`binary-zkir`, `prover-key`,
+  `verifier-key`), artifact suffixes, version-probe policy, determinism
+  expectations, library-binding policy, and error classification for
+  compile, input-adapter, proof-setup, official serializer, tool
+  discovery, version probing, artifact lifecycle, proof generation, and
+  verifier rejection.
+- This closes MZK-D. MZK-E remains the next step: fake-tool tests must
+  exercise version probe success/failure, missing output, empty
+  `.bzkir`, empty prover/verifier keys, stale outputs, incompatible
+  version, and nonzero exit before any real invocation path is enabled.
 
 Exit criteria:
 

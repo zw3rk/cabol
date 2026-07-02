@@ -1583,6 +1583,16 @@ environment. This is still fail-closed metadata only: configured tools
 are not invoked, versions are not probed, official proof outputs are not
 trusted, and the manifest/proof index keep `officialZkir: false` and
 `rawZkirEmitted: false`.
+MZK-D is now decided and encoded as
+`officialDirectGenerationDecision` in backend policy, readiness,
+`officialDirectProofArtifacts`, and `officialProofToolContract`. The
+selected path is hybrid: CABOL owns official textual `.zkir`
+serialization only after the official grammar or serializer contract is
+pinned, while binary `.bzkir`, prover-key, and verifier-key generation
+are delegated to an official Midnight tool or library implementing the
+same versioned contract. Compact-managed output remains the
+production-like reference/fallback only; it cannot make
+`official-direct-zkir` successful or set `officialZkir: true`.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is
