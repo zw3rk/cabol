@@ -93,7 +93,13 @@
 > `Obligations`, and `Diagnostics` still build for the nonrecursive
 > profile, while warmed `CabolBlaster.Theorems` still times out after
 > 300s even after scratch generated-theorem simplification/owner-fact
-> clearing probes. A bank-07 guard-aligned
+> clearing probes. A later current-HEAD residual-list reducer rerun at
+> `/tmp/cabol-bank01-current-residual-list` rebuilt `Prepared`,
+> `Obligations`, and `Diagnostics` for the same nonrecursive
+> 83,567-byte / 1,027-line / 151-builtin profile, but
+> `CabolBlaster.Optimize` timed out after 1200s before theorem replay.
+> Treat the next Bank-01 pass as optimizer/proof-shape scale under the
+> current reducer, not source Blasterization. A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-07 source-pruning pass removed proof-only config,

@@ -277,9 +277,13 @@ hypotheses and 29 valid-context hypotheses. Warmed
 `CabolBlaster.Theorems` still times out after 300s. Scratch
 generated-theorem probes that simplified the arithmetic facts and
 cleared the owner-change witness facts before final `blaster` also timed
-out after 300s. Keep bank-01 on the strict proof-closure list; the next
-step is stronger theorem-side bridging for the bounded datum/value reads,
-not missing source Blasterization.
+out after 300s. A later current-HEAD residual-list reducer rerun at
+`/tmp/cabol-bank01-current-residual-list` rebuilt `Prepared`,
+`Obligations`, and `Diagnostics` for the same nonrecursive profile, but
+`CabolBlaster.Optimize` timed out after 1200s before theorem replay.
+Keep bank-01 on the strict proof-closure list; the next step is
+optimizer/proof-shape diagnostics for the bounded datum/value reads under
+the current reducer, not missing source Blasterization.
 
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output

@@ -2801,7 +2801,12 @@ dependencies.
   arithmetic facts and cleared owner-change witness facts before final
   `blaster` also timed out after 300s, so keep bank 01 classified as
   theorem-side proof-search/bridge work rather than missing
-  Blasterization.
+  Blasterization. A later current-HEAD residual-list reducer rerun at
+  `/tmp/cabol-bank01-current-residual-list` rebuilt `Prepared`,
+  `Obligations`, and `Diagnostics` for the same nonrecursive profile,
+  but `CabolBlaster.Optimize` timed out after 1200s before theorem
+  replay. The next Bank 01 pass should start with optimizer/proof-shape
+  diagnostics under the current reducer.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative
