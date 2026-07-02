@@ -2257,6 +2257,14 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   assert_contains "configured serializer tool records expected candidate map path"
     {|"direct-zkir/official-text/commit.zkir.candidate.map.json"|}
     manifest;
+  assert_contains "configured serializer tool records expected irsource path"
+    {|"candidateIrSourceJson": "direct-zkir/official-text/commit.ir-source-v2.zkir"|}
+    manifest;
+  assert_contains "configured serializer tool records expected irsource map path"
+    {|"candidateIrSourceMap": "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json"|}
+    manifest;
+  assert_contains "configured serializer tool requires irsource candidate"
+    {|"official-ir-source-json-candidate"|} manifest;
   assert_contains "configured serializer tool records source emitter"
     {|"sourceOfficialEmitter": "contract.direct-zkir-official-emitter.json"|}
     manifest;
@@ -2376,6 +2384,22 @@ let test_midnight_official_serializer_candidate_input_abi_preflight _ =
     {|"computedCandidateLineCount":|} rendered;
   assert_contains "ABI preflight records candidate digest match"
     {|"candidateDigestMatchesText": true|} rendered;
+  assert_contains "ABI preflight records expected irsource candidate files"
+    {|"expectedIrSourceCandidateFiles": [|} rendered;
+  assert_contains "ABI preflight records actual irsource candidate files"
+    {|"actualIrSourceCandidateFiles": [|} rendered;
+  assert_contains "ABI preflight records irsource candidate path"
+    "direct-zkir/official-text/commit.ir-source-v2.zkir" rendered;
+  assert_contains "ABI preflight records irsource candidate map path"
+    "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json" rendered;
+  assert_contains "ABI preflight records irsource candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "commit" ]|} rendered;
+  assert_contains "ABI preflight records irsource digest match"
+    {|"irSourceCandidateDigestMatchesText": true|} rendered;
+  assert_contains "ABI preflight records irsource validation"
+    {|"irSourceCandidateValidation": {|} rendered;
+  assert_contains "ABI preflight records irsource memory layout"
+    {|"irSourceMapMemoryLayoutCount":|} rendered;
   assert_contains "ABI preflight records source map line sequence"
     {|"sourceReferenceMapLineNumbersConsecutive": true|} rendered;
   let bad_length_official_text =
@@ -2440,6 +2464,73 @@ let test_midnight_official_serializer_candidate_input_abi_preflight _ =
   in
   assert_contains "source-map line-count mismatch has stable failure"
     "candidate-input-source-map-line-count-mismatch:commit" rendered;
+  let bad_ir_source_digest_official_text =
+    map_first_circuit_row
+      (replace_json_field "officialIrSourceJsonCandidateDigest"
+         (`String "bogus-irsource-digest"))
+      official_text
+  in
+  let bad_ir_source_digest_report =
+    candidate_report bad_ir_source_digest_official_text
+  in
+  assert_bool "irsource digest mismatch fails serializer inputs"
+    (not bad_ir_source_digest_report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal "candidate-inputs-invalid"
+    bad_ir_source_digest_report.Cabol_midnight.Backend.candidate_input_status;
+  let rendered =
+    Cabol_midnight.Midnight_ir.pp_json
+      bad_ir_source_digest_report.candidate_input_json
+  in
+  assert_contains "irsource digest mismatch has stable failure"
+    "candidate-input-irsource-digest-mismatch:commit" rendered;
+  let bad_ir_source_validation_official_text =
+    map_first_circuit_row
+      (fun row ->
+        let validation =
+          json_field "officialIrSourceJsonCandidateValidation" row
+          |> replace_json_field "readyForExternalValidation" (`Bool false)
+        in
+        replace_json_field "officialIrSourceJsonCandidateValidation"
+          validation row)
+      official_text
+  in
+  let bad_ir_source_validation_report =
+    candidate_report bad_ir_source_validation_official_text
+  in
+  assert_bool "irsource validation mismatch fails serializer inputs"
+    (not bad_ir_source_validation_report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal "candidate-inputs-invalid"
+    bad_ir_source_validation_report.Cabol_midnight.Backend.candidate_input_status;
+  let rendered =
+    Cabol_midnight.Midnight_ir.pp_json
+      bad_ir_source_validation_report.candidate_input_json
+  in
+  assert_contains "irsource validation mismatch has stable failure"
+    "candidate-input-irsource-validation-not-ready:commit" rendered;
+  let bad_ir_source_map_official_text =
+    map_first_circuit_row
+      (fun row ->
+        let candidate_map =
+          json_field "officialIrSourceJsonCandidateMap" row
+          |> replace_json_field "irSourceCandidatePath"
+               (`String "direct-zkir/official-text/bogus.ir-source-v2.zkir")
+        in
+        replace_json_field "officialIrSourceJsonCandidateMap" candidate_map row)
+      official_text
+  in
+  let bad_ir_source_map_report =
+    candidate_report bad_ir_source_map_official_text
+  in
+  assert_bool "irsource map mismatch fails serializer inputs"
+    (not bad_ir_source_map_report.Cabol_midnight.Backend.candidate_inputs_ready);
+  assert_equal "candidate-inputs-invalid"
+    bad_ir_source_map_report.Cabol_midnight.Backend.candidate_input_status;
+  let rendered =
+    Cabol_midnight.Midnight_ir.pp_json
+      bad_ir_source_map_report.candidate_input_json
+  in
+  assert_contains "irsource map mismatch has stable failure"
+    "candidate-input-irsource-map-invalid:commit" rendered;
   let bad_contract_interface =
     json_field "contractInterface" midnight_abi
     |> replace_json_field "circuits" (`List [])
@@ -2552,6 +2643,12 @@ let run_fake_official_serializer_lifecycle_case label lifecycle needles =
   assert_contains
     ("fake serializer lifecycle records source reference map for " ^ label)
     {|"sourceReferenceMapLineCount":|} manifest;
+  assert_contains
+    ("fake serializer lifecycle records irsource preflight for " ^ label)
+    {|"irSourceCandidateDigestMatchesText": true|} manifest;
+  assert_contains
+    ("fake serializer lifecycle records irsource candidate path for " ^ label)
+    {|"direct-zkir/official-text/commit.ir-source-v2.zkir"|} manifest;
   List.iter
     (fun needle ->
       assert_contains ("fake serializer lifecycle " ^ label) needle manifest)

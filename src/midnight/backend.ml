@@ -1563,6 +1563,12 @@ let official_text_candidate_path circuit =
 let official_text_candidate_map_path circuit =
   official_text_candidate_path circuit ^ ".map.json"
 
+let official_ir_source_candidate_path circuit =
+  Printf.sprintf "direct-zkir/official-text/%s.ir-source-v2.zkir" circuit
+
+let official_ir_source_candidate_map_path circuit =
+  official_ir_source_candidate_path circuit ^ ".map.json"
+
 let fake_serializer_artifact_status_json ~path ~artifact_kind state =
   let content =
     match state with
@@ -1678,6 +1684,12 @@ let official_serializer_candidate_input_report_json ~requested_official
   let expected_candidate_map_files =
     List.map official_text_candidate_map_path planned_circuits
   in
+  let expected_ir_source_candidate_files =
+    List.map official_ir_source_candidate_path planned_circuits
+  in
+  let expected_ir_source_candidate_map_files =
+    List.map official_ir_source_candidate_map_path planned_circuits
+  in
   let actual_target = json_string_opt "target" official_text in
   let actual_format = json_string_opt "format" official_text in
   let actual_contract = json_string_opt "contract" official_text in
@@ -1699,6 +1711,15 @@ let official_serializer_candidate_input_report_json ~requested_official
   in
   let candidate_map_files =
     string_list_field "officialTextCandidateMapFiles" official_text
+  in
+  let ir_source_candidate_circuits =
+    string_list_field "officialIrSourceJsonCandidateCircuits" official_text
+  in
+  let ir_source_candidate_files =
+    string_list_field "officialIrSourceJsonCandidateFiles" official_text
+  in
+  let ir_source_candidate_map_files =
+    string_list_field "officialIrSourceJsonCandidateMapFiles" official_text
   in
   let circuit_rows = assoc_list "circuits" official_text in
   let abi_contract_interface =
@@ -1763,6 +1784,15 @@ let official_serializer_candidate_input_report_json ~requested_official
                let candidate_map =
                  field_or_null "officialTextCandidateMap" row
                in
+               let ir_source_validation =
+                 field_or_null "officialIrSourceJsonCandidateValidation" row
+               in
+               let ir_source_candidate =
+                 field_or_null "officialIrSourceJsonCandidate" row
+               in
+               let ir_source_candidate_map =
+                 field_or_null "officialIrSourceJsonCandidateMap" row
+               in
                let ast_digest = field_or_null "officialTextAstDigest" row in
                let candidate_digest =
                  field_or_null "officialTextCandidateDigest" row
@@ -1782,6 +1812,19 @@ let official_serializer_candidate_input_report_json ~requested_official
                let candidate_digest_algorithm =
                  json_string_opt "digestAlgorithm" row
                in
+               let ir_source_candidate_text =
+                 json_string_opt "officialIrSourceJsonCandidateText" row
+               in
+               let ir_source_candidate_digest =
+                 field_or_null "officialIrSourceJsonCandidateDigest" row
+               in
+               let ir_source_candidate_digest_value =
+                 json_string_opt "officialIrSourceJsonCandidateDigest" row
+               in
+               let ir_source_candidate_digest_algorithm =
+                 json_string_opt "officialIrSourceJsonCandidateDigestAlgorithm"
+                   row
+               in
                let computed_candidate_byte_length =
                  Option.map String.length candidate_text
                in
@@ -1790,6 +1833,13 @@ let official_serializer_candidate_input_report_json ~requested_official
                in
                let computed_candidate_digest =
                  Option.map official_candidate_text_digest candidate_text
+               in
+               let computed_ir_source_candidate_byte_length =
+                 Option.map String.length ir_source_candidate_text
+               in
+               let computed_ir_source_candidate_digest =
+                 Option.map official_candidate_text_digest
+                   ir_source_candidate_text
                in
                let candidate_byte_length_matches_text =
                  match candidate_byte_length, computed_candidate_byte_length with
@@ -1805,6 +1855,30 @@ let official_serializer_candidate_input_report_json ~requested_official
                  match candidate_digest_value, computed_candidate_digest with
                  | Some actual, Some expected -> String.equal actual expected
                  | _ -> false
+               in
+               let ir_source_candidate_digest_matches_text =
+                 match
+                   ( ir_source_candidate_digest_value,
+                     computed_ir_source_candidate_digest )
+                 with
+                 | Some actual, Some expected -> String.equal actual expected
+                 | _ -> false
+               in
+               let ir_source_version =
+                 field_or_null "version" ir_source_candidate
+               in
+               let ir_source_instructions =
+                 assoc_list "instructions" ir_source_candidate
+               in
+               let ir_source_map_memory_layout =
+                 assoc_list "memoryLayout" ir_source_candidate_map
+               in
+               let ir_source_map_instruction_mappings =
+                 assoc_list "instructionMappings" ir_source_candidate_map
+               in
+               let ir_source_map_digest =
+                 field_or_null "irSourceCandidateDigest"
+                   ir_source_candidate_map
                in
                let map_ast_digest =
                  field_or_null "officialTextAstDigest" candidate_map
@@ -1921,6 +1995,83 @@ let official_serializer_candidate_input_report_json ~requested_official
                        ^ circuit );
                      ( json_is_present "officialTextCandidateDigest" row,
                        "candidate-input-source-digest-missing:" ^ circuit );
+                     ( json_bool_equals "officialIrSourceJsonCandidateReady"
+                         true row,
+                       "candidate-input-irsource-not-ready:" ^ circuit );
+                     ( json_string_equals "officialIrSourceJsonVersion" "2.1"
+                         row,
+                       "candidate-input-irsource-version-mismatch:" ^ circuit
+                     );
+                     ( json_string_equals "officialIrSourceJsonFormat"
+                         "midnight-zkir-ir-source-json-v2" row,
+                       "candidate-input-irsource-format-mismatch:" ^ circuit
+                     );
+                     ( json_string_equals "officialIrSourceJsonCandidatePath"
+                         (official_ir_source_candidate_path circuit) row,
+                       "candidate-input-irsource-path-mismatch:" ^ circuit );
+                     ( json_string_equals "officialIrSourceJsonCandidateMapPath"
+                         (official_ir_source_candidate_map_path circuit) row,
+                       "candidate-input-irsource-map-path-mismatch:" ^ circuit
+                     );
+                     ( json_is_present "officialIrSourceJsonCandidateText" row,
+                       "candidate-input-irsource-text-missing:" ^ circuit );
+                     ( (match computed_ir_source_candidate_byte_length with
+                       | Some value -> value > 0
+                       | None -> false),
+                       "candidate-input-irsource-text-empty:" ^ circuit );
+                     ( json_is_present "officialIrSourceJsonCandidateDigest"
+                         row,
+                       "candidate-input-irsource-digest-missing:" ^ circuit );
+                     ( ir_source_candidate_digest_algorithm = Some "md5",
+                       "candidate-input-irsource-digest-algorithm-mismatch:"
+                       ^ circuit );
+                     ( ir_source_candidate_digest_matches_text,
+                       "candidate-input-irsource-digest-mismatch:" ^ circuit
+                     );
+                     ( json_string_equals "format"
+                         "cabol-official-irsource-json-v2-candidate-validation"
+                         ir_source_validation
+                       && json_bool_equals "internalShapeReady" true
+                            ir_source_validation
+                       && json_bool_equals "readyForExternalValidation" true
+                            ir_source_validation
+                       && json_bool_equals "externalValidationImplemented"
+                            false ir_source_validation
+                       && json_bool_equals "readyForOfficialZkir" false
+                            ir_source_validation,
+                       "candidate-input-irsource-validation-not-ready:"
+                       ^ circuit );
+                     ( (match field_or_null "major" ir_source_version,
+                              field_or_null "minor" ir_source_version with
+                       | `Int 2, `Int 1 -> true
+                       | _ -> false)
+                       && json_int_opt "num_inputs" ir_source_candidate
+                          <> None
+                       && json_bool_equals "do_communications_commitment" true
+                            ir_source_candidate
+                       && ir_source_instructions <> [],
+                       "candidate-input-irsource-json-shape-invalid:"
+                       ^ circuit );
+                     ( json_string_equals "format"
+                         "cabol-official-irsource-json-v2-candidate-map"
+                         ir_source_candidate_map
+                       && json_string_equals "target" "MIDNIGHT-ZKIR-V1"
+                            ir_source_candidate_map
+                       && json_string_equals "circuit" circuit
+                            ir_source_candidate_map
+                       && json_string_equals "sourceOfficialTextAstFormat"
+                            "cabol-official-direct-zkir-text-ast"
+                            ir_source_candidate_map
+                       && json_string_equals "irSourceCandidatePath"
+                            (official_ir_source_candidate_path circuit)
+                            ir_source_candidate_map
+                       && json_string_equals "irSourceCandidateMapPath"
+                            (official_ir_source_candidate_map_path circuit)
+                            ir_source_candidate_map
+                       && ir_source_map_digest = ir_source_candidate_digest
+                       && ir_source_map_memory_layout <> []
+                       && ir_source_map_instruction_mappings <> [],
+                       "candidate-input-irsource-map-invalid:" ^ circuit );
                    ]
                in
                ( failures,
@@ -1959,6 +2110,33 @@ let official_serializer_candidate_input_report_json ~requested_official
                        `Bool candidate_digest_matches_text );
                      ("astDigest", ast_digest);
                      ("sourceMapAstDigest", map_ast_digest);
+                     ("irSourceCandidatePath",
+                      field_or_null "officialIrSourceJsonCandidatePath" row);
+                     ("irSourceCandidateMapPath",
+                      field_or_null "officialIrSourceJsonCandidateMapPath" row);
+                     ( "irSourceCandidateByteLength",
+                       option_int_json
+                         computed_ir_source_candidate_byte_length );
+                     ( "irSourceCandidateDigest",
+                       ir_source_candidate_digest );
+                     ( "irSourceCandidateDigestAlgorithm",
+                       option_string_json
+                         ir_source_candidate_digest_algorithm );
+                     ( "computedIrSourceCandidateDigest",
+                       option_string_json computed_ir_source_candidate_digest );
+                     ( "irSourceCandidateDigestMatchesText",
+                       `Bool ir_source_candidate_digest_matches_text );
+                     ( "irSourceCandidateInstructionCount",
+                       field_or_null
+                         "officialIrSourceJsonCandidateInstructionCount" row );
+                     ( "irSourceCandidateNumInputs",
+                       field_or_null
+                         "officialIrSourceJsonCandidateNumInputs" row );
+                     ( "irSourceMapMemoryLayoutCount",
+                       `Int (List.length ir_source_map_memory_layout) );
+                     ( "irSourceMapInstructionMappingCount",
+                       `Int (List.length ir_source_map_instruction_mappings) );
+                     ("irSourceCandidateValidation", ir_source_validation);
                      ( "sourceReferenceMapLineCount",
                        `Int source_reference_map_line_count );
                      ( "sourceReferenceMapExpectedLineCount",
@@ -2041,6 +2219,16 @@ let official_serializer_candidate_input_report_json ~requested_official
             "candidate-input-candidate-file-list-mismatch" );
           ( candidate_map_files = expected_candidate_map_files,
             "candidate-input-candidate-map-file-list-mismatch" );
+          ( bool_field_or_default "officialIrSourceJsonCandidateEmitted"
+              ~default:false official_text,
+            "candidate-input-irsource-files-not-emitted" );
+          ( ir_source_candidate_circuits = planned_circuits,
+            "candidate-input-irsource-circuit-list-mismatch" );
+          ( ir_source_candidate_files = expected_ir_source_candidate_files,
+            "candidate-input-irsource-file-list-mismatch" );
+          ( ir_source_candidate_map_files
+            = expected_ir_source_candidate_map_files,
+            "candidate-input-irsource-map-file-list-mismatch" );
           ( List.length circuit_rows = List.length planned_circuits,
             "candidate-input-circuit-row-count-mismatch" );
           ( source_encoder_input = Some "contract.direct-zkir-encoder-input.json",
@@ -2120,6 +2308,16 @@ let official_serializer_candidate_input_report_json ~requested_official
           ( "expectedCandidateMapFiles",
             string_list_json expected_candidate_map_files );
           ("actualCandidateMapFiles", string_list_json candidate_map_files);
+          ( "expectedIrSourceCandidateFiles",
+            string_list_json expected_ir_source_candidate_files );
+          ( "actualIrSourceCandidateFiles",
+            string_list_json ir_source_candidate_files );
+          ( "expectedIrSourceCandidateMapFiles",
+            string_list_json expected_ir_source_candidate_map_files );
+          ( "actualIrSourceCandidateMapFiles",
+            string_list_json ir_source_candidate_map_files );
+          ( "officialIrSourceJsonCandidateCircuits",
+            string_list_json ir_source_candidate_circuits );
           ("circuitInputChecks", `List circuit_reports);
           ("failures", string_list_json failures);
         ];
@@ -2441,6 +2639,10 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
                    (Printf.sprintf
                       "direct-zkir/official-text/%s.zkir.candidate.map.json"
                       circuit) );
+               ( "candidateIrSourceJson",
+                 `String (official_ir_source_candidate_path circuit) );
+               ( "candidateIrSourceMap",
+                 `String (official_ir_source_candidate_map_path circuit) );
                ( "officialTextZkir",
                  `String (official_direct_artifact_path circuit "zkir") );
                ( "officialSourceMap",
@@ -2660,6 +2862,8 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
           [
             "official-text-candidate-ast";
             "official-text-candidate-map";
+            "official-ir-source-json-candidate";
+            "official-ir-source-json-candidate-map";
             "midnight-abi";
             "source-reference-map";
           ] );
@@ -2673,6 +2877,9 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
             ("officialSourceMap", `String ".zkir.map.json");
             ("candidateText", `String ".zkir.candidate");
             ("candidateMap", `String ".zkir.candidate.map.json");
+            ("candidateIrSourceJson", `String ".ir-source-v2.zkir");
+            ( "candidateIrSourceMap",
+              `String ".ir-source-v2.zkir.map.json" );
           ] );
       ("plannedCircuitCount", `Int (List.length planned_circuits));
       ("plannedCircuits", string_list_json planned_circuits);

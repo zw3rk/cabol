@@ -1711,7 +1711,14 @@ public evidence from the `midnightntwrk/midnight-ledger` `zkir` crate:
 `midnight-zkir` 2.1.0 exposes an `IrSource` JSON loader for version
 2.0/2.1 input, tagged binary serialization for `.bzkir`, and `zkir`
 CLI subcommands `mock-compile`, `mock-compile-many`, `compile`, and
-`compile-many`. CABOL mirrors this evidence as
+`compile-many`. A 2026-07-03 external ref check observed that
+`ledger-8` still points at
+`b3551952593f44e82308ca4802bfb849453ea199`, `main` points at
+`730dba0875e75bb317e3ac81200326ef634249be`, and a newer public
+`zkir-2.2.0` tag exists at
+`b49ab46392ba1ad2d1b9625cde293c17747e9b67`; CABOL has not retargeted
+to that tag in this slice, so the verified serializer pin remains the
+ledger-8 / v2.1 contract. CABOL mirrors this evidence as
 `publicZkirCrate`, `publicZkirCrateVersion`, `publicIrSourceTag`,
 `publicInstructionTag`, `publicJsonVersionRange`,
 `serializerCliSubcommands`, accepted input extensions `.zkir` /
@@ -1730,8 +1737,19 @@ returns to `output`. This remains candidate output only:
 `officialIrSourceJsonWriterImplemented: true`,
 `officialIrSourceJsonExternalValidationImplemented: false`,
 `candidateIsOfficialZkir: false`, `officialZkir: false`, and
-`rawZkirEmitted: false`. With no explicit pin, the serializer contract
-still records the exact missing pin:
+`rawZkirEmitted: false`. The official serializer candidate-input
+preflight now validates this `IrSource` candidate as a required input:
+per circuit it checks the expected `.ir-source-v2.zkir` path, map path,
+JSON version, non-empty text, digest match, validation-readiness object,
+`num_inputs` / instruction shape, map digest, memory layout, and
+instruction mappings. The fake serializer lifecycle and
+`officialDirectSerializerToolContract` report these checks as
+`candidateInputReadiness`, with stable failures such as
+`candidate-input-irsource-digest-mismatch:<circuit>` and
+`candidate-input-irsource-map-invalid:<circuit>`. This is still local
+preflight only: CABOL has not invoked `zkir mock-compile` and does not
+write trusted `direct-zkir/official/*` outputs. With no explicit pin,
+the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
 `pinDecisionStatus:
 awaiting-official-grammar-or-serializer-interface`, null pinned contract
