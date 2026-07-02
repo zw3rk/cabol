@@ -403,11 +403,55 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest target" {|"target": "MIDNIGHT-ZKIR-V1"|} manifest;
   assert_contains "manifest contract"
     {|"contract": "PRIVACY-BULLETIN-BOARD"|} manifest;
+  assert_contains "manifest pins ABI version"
+    {|"abiVersion": "cabol-midnight-abi-v1"|} manifest;
+  assert_contains "manifest pins ABI schema version"
+    {|"abiSchemaVersion": 3|} manifest;
+  assert_contains "manifest pins backend mode"
+    {|"backendMode": "compact-managed-zkir"|} manifest;
+  assert_contains "manifest pins experimental direct backend mode"
+    {|"directBackendMode": "experimental-direct-handoff"|} manifest;
+  assert_contains "manifest does not claim official ZKIR"
+    {|"officialZkir": false|} manifest;
+  assert_contains "manifest does not claim raw ZKIR emission"
+    {|"rawZkirEmitted": false|} manifest;
+  assert_contains "manifest pins direct emitter availability"
+    {|"directEmitterAvailable": false|} manifest;
+  assert_contains "manifest pins aggregate proof surface"
+    {|"proofSurface": "provable-zkir"|} manifest;
+  assert_contains "manifest records top-level proof surface summary"
+    {|"proofSurfaceSummary": {|} manifest;
   assert_contains "manifest backend mode"
     {|"mode": "compact-managed-zkir"|} manifest;
   assert_contains "manifest does not claim direct ZKIR"
     {|"directZkir": false|} manifest;
+  assert_contains "manifest records contract interface"
+    {|"contractInterface": {|} manifest;
+  assert_contains "manifest records contract interface format"
+    {|"format": "cabol-midnight-contract-interface"|} manifest;
+  assert_contains "manifest interface records contract id"
+    {|"contractId": "PRIVACY-BULLETIN-BOARD"|} manifest;
+  assert_contains "manifest interface records exported visibility"
+    {|"visibility": "exported"|} manifest;
+  assert_contains "manifest interface records public inputs"
+    {|"publicInputs": [|} manifest;
+  assert_contains "manifest interface records ledger reads"
+    {|"ledgerReads": [|} manifest;
+  assert_contains "manifest interface records ledger writes"
+    {|"ledgerWrites": [|} manifest;
+  assert_contains "manifest interface records witness returns"
+    {|"witnessReturns": [|} manifest;
+  assert_contains "manifest interface records return convention"
+    {|"returnConvention": "unit-return"|} manifest;
+  assert_contains "manifest interface records contract rejection phase"
+    {|"failurePhase": "contract-reject"|} manifest;
+  assert_contains "manifest interface records rejection code"
+    {|"code": "BB-AUTH-001"|} manifest;
+  assert_contains "manifest interface records source map spans"
+    {|"sourceMapSpans": [|} manifest;
   assert_contains "manifest records ABI version" {|"abi": {|} manifest;
+  assert_contains "manifest ABI carries version identity"
+    {|"abiVersion": "cabol-midnight-abi-v1"|} manifest;
   assert_contains "manifest records ABI schema version" {|"version": 3|}
     manifest;
   assert_contains "manifest records public argument source"
@@ -1121,6 +1165,26 @@ let test_midnight_artifacts_are_written _ =
     {|"format": "cabol-midnight-proof-artifacts"|} proof_index;
   assert_contains "proof artifact index records target"
     {|"target": "MIDNIGHT-ZKIR-V1"|} proof_index;
+  assert_contains "proof artifact index pins ABI version"
+    {|"abiVersion": "cabol-midnight-abi-v1"|} proof_index;
+  assert_contains "proof artifact index pins ABI schema version"
+    {|"abiSchemaVersion": 3|} proof_index;
+  assert_contains "proof artifact index pins backend mode"
+    {|"backendMode": "compact-managed-zkir"|} proof_index;
+  assert_contains "proof artifact index pins experimental direct backend mode"
+    {|"directBackendMode": "experimental-direct-handoff"|} proof_index;
+  assert_contains "proof artifact index does not claim official ZKIR"
+    {|"officialZkir": false|} proof_index;
+  assert_contains "proof artifact index does not claim raw ZKIR emission"
+    {|"rawZkirEmitted": false|} proof_index;
+  assert_contains "proof artifact index pins aggregate proof surface"
+    {|"proofSurface": "provable-zkir"|} proof_index;
+  assert_contains "proof artifact index records contract interface"
+    {|"contractInterface": {|} proof_index;
+  assert_contains "proof artifact index records interface circuits"
+    {|"circuits": [|} proof_index;
+  assert_contains "proof artifact index records interface rejection phase"
+    {|"failurePhase": "contract-reject"|} proof_index;
   assert_contains "proof artifact index records proof circuits"
     {|"proofCircuits": [ "post_message", "clear_message" ]|} proof_index;
   assert_contains "proof artifact index records proof plan"

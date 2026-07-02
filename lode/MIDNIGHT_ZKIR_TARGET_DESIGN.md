@@ -1192,6 +1192,25 @@ First implementation slice (2026-07-01):
   Midnight spellings remain invalid-profile tests, not compatibility
   aliases.
 
+Second implementation slice (2026-07-02):
+
+- `contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+  now pin `abiVersion: cabol-midnight-abi-v1`, `abiSchemaVersion: 3`,
+  `backendMode: compact-managed-zkir`,
+  `directBackendMode: experimental-direct-handoff`,
+  `officialZkir: false`, `rawZkirEmitted: false`,
+  `directEmitterAvailable: false`, aggregate `proofSurface`, and
+  `proofSurfaceSummary` at top level.
+- Both artifacts carry a versioned `contractInterface` object derived
+  from the same direct-boundary/proof-plan rows as the experimental
+  handoff. Each exported circuit row records public inputs, ledger
+  reads/writes, witness callbacks and witness returns, return
+  convention, return boundary, contract-reject rows, and source-map span
+  rows.
+- The older nested `abi` object remains for declaration-level storage,
+  entry, and witness callback metadata, and now also carries the same
+  stable `abiVersion` identity alongside schema version `3`.
+
 Required work:
 
 - define the exported contract unit:

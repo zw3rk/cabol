@@ -1441,7 +1441,16 @@ proof-runner view of `proofCircuits`, `proofPlan`,
 `directZkirBoundaryArtifact`, embedded `directZkirBoundary`,
 `proofArtifactStatus`, generated artifacts, and toolchain status, while
 the manifest records fixed
-artifact filenames, the current backend mode (`compact-managed-zkir`),
+artifact filenames, top-level ABI identity fields
+(`abiVersion: cabol-midnight-abi-v1`, `abiSchemaVersion: 3`), the
+current backend mode (`compact-managed-zkir`), the current direct backend
+mode (`experimental-direct-handoff`), non-official direct-output flags
+(`officialZkir: false`, `rawZkirEmitted: false`,
+`directEmitterAvailable: false`), aggregate `proofSurface` /
+`proofSurfaceSummary` fields, a versioned `contractInterface` object
+with exported circuits, public inputs, ledger reads/writes, witness
+callbacks/returns, return conventions, contract-reject rows, and
+source-map span rows,
 whether proof artifacts are required, the exact proof-requiring Compact
 circuit names in `proofCircuits`, a CABOL-owned per-circuit `proofPlan`
 for public arguments, witness callbacks, ledger reads/writes, return

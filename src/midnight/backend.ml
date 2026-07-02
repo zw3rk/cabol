@@ -17,6 +17,15 @@ type toolchain_report = {
 
 type backend_mode = Compact_managed_zkir
 
+let midnight_abi_version = "cabol-midnight-abi-v1"
+
+let midnight_abi_schema_version = 3
+
+let backend_mode_name = function
+  | Compact_managed_zkir -> "compact-managed-zkir"
+
+let direct_backend_mode_name = "experimental-direct-handoff"
+
 type generated_artifacts = {
   compiler_files : string list;
   contract_files : string list;
@@ -1541,20 +1550,20 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
       ("localProofOutputs", local_proof_outputs);
     ]
 
-let proof_plan_json (ir : Midnight_ir.t) =
+let proof_plan_circuit_rows (ir : Midnight_ir.t) =
   let ledger_names = names_for_storage Midnight_ir.Ledger ir in
   let proof_circuit_names = proof_circuits ir in
   let boundary_rows =
     Direct_zkir_boundary.to_yojson ir |> assoc_list "circuits"
   in
-  let circuit_rows =
-    List.map
-      (fun (circuit : Midnight_ir.circuit) ->
-        proof_plan_circuit_json ledger_names proof_circuit_names
-          (find_compact_row boundary_rows circuit.compact_name)
-          circuit)
-      ir.circuits
-  in
+  List.map
+    (fun (circuit : Midnight_ir.circuit) ->
+      proof_plan_circuit_json ledger_names proof_circuit_names
+        (find_compact_row boundary_rows circuit.compact_name)
+        circuit)
+    ir.circuits
+
+let proof_surface_summary_json circuit_rows =
   let names_with_surface surface =
     circuit_rows
     |> List.filter_map (fun row ->
@@ -1566,20 +1575,154 @@ let proof_plan_json (ir : Midnight_ir.t) =
   in
   `Assoc
     [
+      ( "provableZkirCircuits",
+        string_list_json (names_with_surface "provable-zkir") );
+      ( "impureWitnessRuntimeCircuits",
+        string_list_json (names_with_surface "impure-witness-runtime") );
+      ( "pureRuntimeCircuits",
+        string_list_json (names_with_surface "pure-runtime") );
+    ]
+
+let aggregate_proof_surface circuit_rows =
+  let surfaces =
+    circuit_rows
+    |> List.filter_map (fun row -> assoc_string "proofSurface" row)
+    |> unique_strings
+  in
+  match surfaces with
+  | [] -> "none"
+  | [ surface ] -> surface
+  | _ -> "mixed"
+
+let proof_plan_json_of_rows ~proof_circuit_names circuit_rows =
+  `Assoc
+    [
       ("version", `Int 1);
       ("proofCircuits", string_list_json proof_circuit_names);
-      ( "proofSurfaceSummary",
+      ("proofSurfaceSummary", proof_surface_summary_json circuit_rows);
+      ("circuits", `List circuit_rows);
+    ]
+
+let proof_plan_json (ir : Midnight_ir.t) =
+  let proof_circuit_names = proof_circuits ir in
+  proof_plan_json_of_rows ~proof_circuit_names (proof_plan_circuit_rows ir)
+
+let source_span_json kind loc =
+  `Assoc [ ("kind", `String kind); ("location", Midnight_ir.loc_to_yojson loc) ]
+
+let rec statement_source_spans = function
+  | Midnight_ir.Assign { loc; _ } -> [ source_span_json "assign" loc ]
+  | Midnight_ir.MapInsert { loc; _ } -> [ source_span_json "map-insert" loc ]
+  | Midnight_ir.If { then_body; else_body; loc; _ } ->
+      source_span_json "if" loc
+      :: (List.concat_map statement_source_spans then_body
+         @ List.concat_map statement_source_spans else_body)
+  | Midnight_ir.Reject { loc; _ } -> [ source_span_json "reject" loc ]
+  | Midnight_ir.HostCall { loc; _ } -> [ source_span_json "host-call" loc ]
+  | Midnight_ir.Display { loc; _ } -> [ source_span_json "display" loc ]
+  | Midnight_ir.Return { loc; _ } -> [ source_span_json "return" loc ]
+  | Midnight_ir.ExitCircuit loc -> [ source_span_json "exit-circuit" loc ]
+
+let rec rejection_interface_rows = function
+  | Midnight_ir.Reject { code; reason; loc } ->
+      [
         `Assoc
           [
-            ( "provableZkirCircuits",
-              string_list_json (names_with_surface "provable-zkir") );
-            ( "impureWitnessRuntimeCircuits",
-              string_list_json
-                (names_with_surface "impure-witness-runtime") );
-            ( "pureRuntimeCircuits",
-              string_list_json (names_with_surface "pure-runtime") );
-          ] );
-      ("circuits", `List circuit_rows);
+            ("code", `String code);
+            ("reason", (match reason with None -> `Null | Some r -> `String r));
+            ("failurePhase", `String "contract-reject");
+            ("location", Midnight_ir.loc_to_yojson loc);
+          ];
+      ]
+  | Midnight_ir.If { then_body; else_body; _ } ->
+      List.concat_map rejection_interface_rows then_body
+      @ List.concat_map rejection_interface_rows else_body
+  | Midnight_ir.Assign _ | Midnight_ir.MapInsert _ | Midnight_ir.HostCall _
+  | Midnight_ir.Display _ | Midnight_ir.Return _ | Midnight_ir.ExitCircuit _ ->
+      []
+
+let rec return_statement_interface_rows = function
+  | Midnight_ir.Return { value; value_type; loc } ->
+      [
+        `Assoc
+          [
+            ("value", Midnight_ir.expression_to_yojson value);
+            ("returnType", `String value_type);
+            ("location", Midnight_ir.loc_to_yojson loc);
+          ];
+      ]
+  | Midnight_ir.If { then_body; else_body; _ } ->
+      List.concat_map return_statement_interface_rows then_body
+      @ List.concat_map return_statement_interface_rows else_body
+  | Midnight_ir.Assign _ | Midnight_ir.MapInsert _ | Midnight_ir.Reject _
+  | Midnight_ir.HostCall _ | Midnight_ir.Display _ | Midnight_ir.ExitCircuit _ ->
+      []
+
+let return_convention return_type =
+  if String.equal return_type "[]" then "unit-return" else "value-return"
+
+let return_interface_json (circuit : Midnight_ir.circuit) plan_row =
+  `Assoc
+    [
+      ("returnType", field_or_null "returnType" plan_row);
+      ("returnConvention", `String (return_convention circuit.return_type));
+      ("returnBoundary", field_or_null "returnBoundary" plan_row);
+      ( "returnStatements",
+        `List (List.concat_map return_statement_interface_rows circuit.body) );
+    ]
+
+let contract_interface_circuit_json (circuit : Midnight_ir.circuit) plan_row =
+  let witness_callback_boundaries =
+    assoc_list "witnessCallbackBoundaries" plan_row
+  in
+  `Assoc
+    [
+      ("sourceName", `String circuit.source_name);
+      ("compactName", `String circuit.compact_name);
+      ("visibility", `String "exported");
+      ("sourceLocation", Midnight_ir.loc_to_yojson circuit.loc);
+      ("proofRequired", field_or_null "proofRequired" plan_row);
+      ("proofSurface", field_or_null "proofSurface" plan_row);
+      ("proofArtifactPolicy", field_or_null "proofArtifactPolicy" plan_row);
+      ("returnConvention", `String (return_convention circuit.return_type));
+      ("publicInputs", field_or_null "publicArgBoundaries" plan_row);
+      ("ledgerReads", field_or_null "ledgerReadBoundaries" plan_row);
+      ("ledgerWrites", field_or_null "ledgerWriteBoundaries" plan_row);
+      ("witnessCallbacks", field_or_null "witnessCallbackBoundaries" plan_row);
+      ( "witnessReturns",
+        `List (List.map local_proof_witness_return_row witness_callback_boundaries)
+      );
+      ("returns", return_interface_json circuit plan_row);
+      ( "rejections",
+        `List (List.concat_map rejection_interface_rows circuit.body) );
+      ( "sourceMapSpans",
+        `List (List.concat_map statement_source_spans circuit.body) );
+    ]
+
+let contract_interface_json ~backend_mode (ir : Midnight_ir.t) circuit_rows =
+  let interface_circuits =
+    ir.circuits
+    |> List.map (fun (circuit : Midnight_ir.circuit) ->
+           contract_interface_circuit_json circuit
+             (Option.value
+                (find_compact_row circuit_rows circuit.compact_name)
+                ~default:(`Assoc [])))
+  in
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-contract-interface");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("contractId", `String ir.contract_name);
+      ("compactContract", `String ir.compact_name);
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("directBackendMode", `String direct_backend_mode_name);
+      ("abiVersion", `String midnight_abi_version);
+      ("abiSchemaVersion", `Int midnight_abi_schema_version);
+      ("officialZkir", `Bool false);
+      ("proofSurface", `String (aggregate_proof_surface circuit_rows));
+      ("proofSurfaceSummary", proof_surface_summary_json circuit_rows);
+      ("circuits", `List interface_circuits);
     ]
 
 let declaration_abi_json (decl : Midnight_ir.declaration) =
@@ -1736,7 +1879,8 @@ let abi_manifest_json (ir : Midnight_ir.t) =
   in
   `Assoc
     [
-      ("version", `Int 3);
+      ("version", `Int midnight_abi_schema_version);
+      ("abiVersion", `String midnight_abi_version);
       ("entries", `List (List.map entry_abi_json ir.circuits));
       ( "witnessCallbacks",
         `List (List.map (witness_callback_abi_json ir) witness_calls) );
@@ -2121,7 +2265,7 @@ let backend_mode_to_yojson = function
   | Compact_managed_zkir ->
       `Assoc
         [
-          ("mode", `String "compact-managed-zkir");
+          ("mode", `String (backend_mode_name Compact_managed_zkir));
           ("compactSource", `String "contract.compact");
           ("directZkir", `Bool false);
           ( "message",
@@ -2143,15 +2287,32 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain
   let direct_zkir_expected_contents =
     direct_zkir_artifact_expected_contents direct_zkir_rendered_artifacts
   in
+  let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
+  let proof_plan =
+    proof_plan_json_of_rows ~proof_circuit_names proof_plan_circuit_rows
+  in
+  let proof_surface = aggregate_proof_surface proof_plan_circuit_rows in
   `Assoc
     [
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("contract", `String ir.Midnight_ir.contract_name);
+      ("abiVersion", `String midnight_abi_version);
+      ("abiSchemaVersion", `Int midnight_abi_schema_version);
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("directBackendMode", `String direct_backend_mode_name);
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", field_or_null "rawZkirEmitted" direct_zkir_comparison);
+      ("directEmitterAvailable", `Bool false);
+      ("proofSurface", `String proof_surface);
+      ( "proofSurfaceSummary",
+        proof_surface_summary_json proof_plan_circuit_rows );
       ("backend", backend_mode_to_yojson backend_mode);
+      ( "contractInterface",
+        contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
       ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
       ("proofCircuits", string_list_json proof_circuit_names);
       ("compactSource", compact_source_contract_json);
-      ("proofPlan", proof_plan_json ir);
+      ("proofPlan", proof_plan);
       ( "directZkirBoundaryArtifact",
         `String "contract.direct-zkir-boundary.json" );
       ( "directZkirBoundary",
@@ -2260,17 +2421,35 @@ let artifact_manifest ~ir ~output_dir ~toolchain ~direct_zkir_rendered_artifacts
 
 let proof_artifact_index_json ~ir ~output_dir ~toolchain =
   let proof_circuit_names = proof_circuits ir in
+  let backend_mode = Compact_managed_zkir in
+  let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
+  let proof_plan =
+    proof_plan_json_of_rows ~proof_circuit_names proof_plan_circuit_rows
+  in
+  let proof_surface = aggregate_proof_surface proof_plan_circuit_rows in
   `Assoc
     [
       ("format", `String "cabol-midnight-proof-artifacts");
       ("version", `Int 1);
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("contract", `String ir.Midnight_ir.contract_name);
-      ("backend", backend_mode_to_yojson Compact_managed_zkir);
+      ("abiVersion", `String midnight_abi_version);
+      ("abiSchemaVersion", `Int midnight_abi_schema_version);
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("directBackendMode", `String direct_backend_mode_name);
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("directEmitterAvailable", `Bool false);
+      ("proofSurface", `String proof_surface);
+      ( "proofSurfaceSummary",
+        proof_surface_summary_json proof_plan_circuit_rows );
+      ("backend", backend_mode_to_yojson backend_mode);
+      ( "contractInterface",
+        contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
       ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
       ("proofCircuits", string_list_json proof_circuit_names);
       ("compactSource", compact_source_contract_json);
-      ("proofPlan", proof_plan_json ir);
+      ("proofPlan", proof_plan);
       ( "directZkirBoundaryArtifact",
         `String "contract.direct-zkir-boundary.json" );
       ( "directZkirBoundary",
