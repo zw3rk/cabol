@@ -1,0 +1,357 @@
+(* Positive CABOL source renderer for generated-property models.
+ *
+ * The typed model remains source-free. This module is the first narrow
+ * PBT-E renderer layer: it turns validated positive models into complete
+ * .cabol contracts that the real parser must accept.
+ *)
+
+module Model = Generated_model
+
+type render_error = {
+  renderer_id : string;
+  model_id : Model.model_id;
+  diagnostic_code : string;
+  message : string;
+}
+
+type rendered_source = {
+  renderer_id : string;
+  program_id : Model.model_id;
+  contract_name : string;
+  target : Model.compiler_target;
+  source : string;
+  source_model_ids : Model.model_id list;
+}
+
+let renderer_id = "generated-positive-renderer-v1"
+
+let render_error ~model_id ~code ~message =
+  { renderer_id; model_id; diagnostic_code = code; message }
+
+let concat_lines lines = String.concat "\n" lines ^ "\n"
+
+let hex_nibble = function
+  | '0' .. '9' as c -> Some (Char.code c - Char.code '0')
+  | 'a' .. 'f' as c -> Some (10 + Char.code c - Char.code 'a')
+  | 'A' .. 'F' as c -> Some (10 + Char.code c - Char.code 'A')
+  | _ -> None
+
+let ascii_string_of_hex hex =
+  let length = String.length hex in
+  if length mod 2 <> 0 then None
+  else
+    let bytes = Bytes.create (length / 2) in
+    let rec loop offset =
+      if offset >= length then Some (Bytes.to_string bytes)
+      else
+        match (hex_nibble hex.[offset], hex_nibble hex.[offset + 1]) with
+        | Some high, Some low ->
+            let value = (high lsl 4) + low in
+            if value < 32 || value > 126 || value = Char.code '"' then None
+            else (
+              Bytes.set bytes (offset / 2) (Char.chr value);
+              loop (offset + 2))
+        | _ -> None
+    in
+    loop 0
+
+let pic_x_width canonical_pic = Model.parse_pic_x_width canonical_pic
+
+let render_usage_suffix = function
+  | Model.Usage_display -> ""
+  | Model.Usage_octet_vector -> " USAGE IS OCTET-VECTOR"
+  | Model.Usage_computational_x -> " USAGE IS COMPUTATIONAL-X"
+  | Model.Usage_zk_field_element -> " USAGE IS ZK-FIELD-ELEMENT"
+  | Model.Usage_data -> " USAGE IS DATA"
+
+let render_declaration ?(level = "01") declaration =
+  match (declaration.Model.canonical_usage, declaration.canonical_pic) with
+  | Model.Usage_octet_vector, canonical_pic -> (
+      match pic_x_width canonical_pic with
+      | Some width ->
+          Ok
+            (Printf.sprintf "%s  %s OCTET-VECTOR LENGTH %d." level
+               declaration.source_name width)
+      | None ->
+          Error
+            (render_error ~model_id:declaration.declaration_id
+               ~code:"CABOL-RENDER-PIC-USAGE"
+               ~message:"OCTET-VECTOR declaration is missing PIC X(N) width"))
+  | _, Some pic ->
+      Ok
+        (Printf.sprintf "%s  %s %s%s." level declaration.source_name pic
+           (render_usage_suffix declaration.canonical_usage))
+  | _, None ->
+      Error
+        (render_error ~model_id:declaration.declaration_id
+           ~code:"CABOL-RENDER-MISSING-PIC"
+           ~message:"declaration has no canonical PIC to render")
+
+let expect_success program =
+  match program.Model.expected_outcome with
+  | Model.Expect_success _ -> Ok ()
+  | Model.Expect_failure failure ->
+      Error
+        [
+          render_error ~model_id:program.program_id
+            ~code:"CABOL-RENDER-NOT-POSITIVE"
+            ~message:
+              (Printf.sprintf
+                 "positive renderer cannot render expected failure %s"
+                 failure.diagnostic_code);
+        ]
+
+let validate_before_render program =
+  let violations = Model.validate_program program in
+  if violations = [] then expect_success program
+  else
+    Error
+      (List.map
+         (fun violation ->
+           render_error ~model_id:violation.Model.model_id
+             ~code:violation.diagnostic_code ~message:violation.message)
+         violations)
+
+let all_ids program = Model.all_model_ids program
+
+let find_declaration compact_name program =
+  List.find_opt
+    (fun (declaration : Model.declaration) ->
+      declaration.Model.compact_name = compact_name)
+    (Model.program_declarations program)
+
+let find_declaration_by_source source_name program =
+  List.find_opt
+    (fun (declaration : Model.declaration) ->
+      declaration.Model.source_name = source_name)
+    (Model.program_declarations program)
+
+let render_cardano_scalar_program program =
+  match program.Model.declarations with
+  | [ declaration ] -> (
+      match render_declaration ~level:"    05" declaration with
+      | Error error -> Error [ error ]
+      | Ok rendered_declaration ->
+          let source =
+            concat_lines
+              [
+                "IDENTIFICATION DIVISION.";
+                Printf.sprintf "CONTRACT-ID. %s." program.contract_name;
+                "";
+                "ENVIRONMENT DIVISION.";
+                "CONFIGURATION SECTION.";
+                "       COMPILER-TARGET. CARDANO-UPLC-V3.";
+                "";
+                "DATA DIVISION.";
+                "LINKAGE SECTION.";
+                "01  CONTRACT-INPUTS.";
+                rendered_declaration;
+                "";
+                "PROCEDURE DIVISION.";
+                "MAIN-LOGIC.";
+                "    ACCEPT.";
+                "";
+                Printf.sprintf "END CONTRACT %s." program.contract_name;
+              ]
+          in
+          Ok
+            {
+              renderer_id;
+              program_id = program.program_id;
+              contract_name = program.contract_name;
+              target = program.target;
+              source;
+              source_model_ids = all_ids program;
+            })
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id
+            ~code:"CABOL-RENDER-SHAPE"
+            ~message:"Cardano scalar renderer expects exactly one declaration";
+        ]
+
+let expression_variable_source program compact_name =
+  match find_declaration compact_name program with
+  | Some declaration -> Ok declaration.Model.source_name
+  | None ->
+      Error
+        (render_error ~model_id:program.Model.program_id
+           ~code:"CABOL-RENDER-UNBOUND-VARIABLE"
+           ~message:
+             (Printf.sprintf "no declaration found for variable %s"
+                compact_name))
+
+let render_domain_separator expression =
+  match expression with
+  | Model.Expr_bytes_hex { expression_id; bytes_hex; _ } -> (
+      match ascii_string_of_hex bytes_hex with
+      | Some text ->
+          Ok
+            (Printf.sprintf "01  DOMAIN-SEPARATOR OCTET-VECTOR LENGTH %d"
+               (String.length text),
+             Printf.sprintf "                         VALUE \"%s\"." text)
+      | None ->
+          Error
+            (render_error ~model_id:expression_id
+               ~code:"CABOL-RENDER-DOMAIN-SEPARATOR"
+               ~message:"domain separator must be printable hex bytes"))
+  | _ ->
+      Error
+        (render_error ~model_id:(Model.id_of_expression expression)
+           ~code:"CABOL-RENDER-DOMAIN-SEPARATOR"
+           ~message:"first persistent-hash argument must be bytes")
+
+let render_persistent_hash_statement program = function
+  | Model.Stmt_disclose
+      {
+        source =
+          Model.Expr_intrinsic_call
+            {
+              intrinsic_name = "PERSISTENT-HASH";
+              arguments = [ domain; Model.Expr_variable secret ];
+              _;
+            };
+        target = Model.Expr_variable target;
+        _;
+      } -> (
+      match
+        ( render_domain_separator domain,
+          expression_variable_source program secret.compact_name,
+          expression_variable_source program target.compact_name )
+      with
+      | Ok domain_lines, Ok secret_name, Ok target_name ->
+          Ok
+            (domain_lines, target_name,
+             [
+               Printf.sprintf
+                 "    MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, %s)"
+                 secret_name;
+               Printf.sprintf "        TO %s WITH DISCLOSURE." target_name;
+               "    EXIT-CIRCUIT.";
+             ])
+      | Error error, _, _ | _, Error error, _ | _, _, Error error ->
+          Error [ error ])
+  | Model.Stmt_disclose { statement_id; _ } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:
+              "Midnight pure-hash renderer expects disclosed PERSISTENT-HASH";
+        ]
+  | Model.Stmt_assign { statement_id; _ }
+  | Model.Stmt_reject { statement_id; _ }
+  | Model.Stmt_exit_circuit { statement_id } ->
+      Error
+        [
+          render_error ~model_id:statement_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:"Midnight pure-hash renderer expected disclosure first";
+        ]
+
+let render_midnight_pure_hash_program program =
+  match program.Model.entry_points with
+  | [ entry ] -> (
+      match entry.statements with
+      | disclosure :: _ -> (
+          match render_persistent_hash_statement program disclosure with
+          | Error errors -> Error errors
+          | Ok ((domain_header, domain_value), ledger_output, statements) -> (
+              match
+                ( find_declaration_by_source ledger_output program,
+                  entry.public_arguments )
+              with
+              | Some ledger_declaration, [ argument ] -> (
+                  match
+                    ( render_declaration ledger_declaration,
+                      render_declaration ~level:"    05" argument )
+                  with
+                  | Ok ledger_line, Ok argument_line ->
+                      let source =
+                        concat_lines
+                          ([
+                             "IDENTIFICATION DIVISION.";
+                             Printf.sprintf "CONTRACT-ID. %s."
+                               program.contract_name;
+                             "";
+                             "ENVIRONMENT DIVISION.";
+                             "CONFIGURATION SECTION.";
+                             "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+                             "";
+                             "DATA DIVISION.";
+                             "WORKING-STORAGE SECTION.";
+                             domain_header;
+                             domain_value;
+                             "";
+                             "LEDGER-STORAGE SECTION.";
+                             ledger_line;
+                             "";
+                             "LINKAGE SECTION.";
+                             Printf.sprintf "01  %s-INPUTS." entry.source_name;
+                             argument_line;
+                             "";
+                             "PROCEDURE DIVISION.";
+                             "";
+                             Printf.sprintf "ENTRY-POINT %s USING %s."
+                               entry.source_name argument.source_name;
+                           ]
+                          @ statements
+                          @ [
+                              "";
+                              Printf.sprintf "END CONTRACT %s."
+                                program.contract_name;
+                            ])
+                      in
+                      Ok
+                        {
+                          renderer_id;
+                          program_id = program.program_id;
+                          contract_name = program.contract_name;
+                          target = program.target;
+                          source;
+                          source_model_ids = all_ids program;
+                        }
+                  | Error error, _ | _, Error error -> Error [ error ])
+              | _ ->
+                  Error
+                    [
+                      render_error ~model_id:program.program_id
+                        ~code:"CABOL-RENDER-SHAPE"
+                        ~message:
+                          "Midnight pure-hash renderer expects one ledger \
+                           output and one public argument";
+                    ]))
+      | [] ->
+          Error
+            [
+              render_error ~model_id:entry.entry_id ~code:"CABOL-RENDER-SHAPE"
+                ~message:"Midnight entry point has no statements";
+            ])
+  | _ ->
+      Error
+        [
+          render_error ~model_id:program.program_id ~code:"CABOL-RENDER-SHAPE"
+            ~message:"Midnight pure-hash renderer expects one entry point";
+        ]
+
+let render_positive_program program =
+  match validate_before_render program with
+  | Error errors -> Error errors
+  | Ok () -> (
+      match program.Model.target with
+      | Model.Cardano_uplc_v3 -> render_cardano_scalar_program program
+      | Model.Midnight_zkir_v1 -> render_midnight_pure_hash_program program
+      | Model.Unsupported_target { spelling; _ } ->
+          Error
+            [
+              render_error ~model_id:program.program_id
+                ~code:"CABOL-RENDER-TARGET"
+                ~message:
+                  (Printf.sprintf "cannot render unsupported target %s"
+                     spelling);
+            ])
+
+let format_render_error error =
+  Printf.sprintf "%s:%s:%s" error.model_id error.diagnostic_code error.message
+
+let format_render_errors errors =
+  String.concat "; " (List.map format_render_error errors)

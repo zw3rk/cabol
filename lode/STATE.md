@@ -1619,6 +1619,16 @@ This closes PBT-D for the shipped model fields: renderers,
 invalid-profile generators, scenario/ABI generators, shrinkers, replay
 files, oracles, and source-level `PROPERTY-TESTING SECTION` syntax remain
 open.
+The first positive renderer layer now exists in
+`test/property/generated_renderer.ml`. It validates a positive model
+before rendering, emits complete `.cabol` contracts for the Cardano
+scalar and Midnight pure-hash models, uses the v1 Midnight hash and
+disclosure forms, and the `generated-model-positive-renderers` property
+parses the rendered source through the real parser while checking the
+parsed compiler target. This closes only the first PBT-E renderer slice:
+invalid-profile renderers, broader positive shapes, scenario/ABI
+generation, shrinkers, replay files, oracles, and source-level
+`PROPERTY-TESTING SECTION` syntax remain open.
 The latest lode clarification turns those choices into normalized
 compiler records: `PERSISTENT-HASH` is a pure intrinsic expression,
 `OCTET-VECTOR LENGTH N` is exact byte-vector metadata, `ZK-FIELD-ELEMENT`
@@ -2472,8 +2482,10 @@ MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract under the generated
 property harness. The typed generated model skeleton also exists for
 PBT-C, and canonical model invariants exist for PBT-D; MZK-P is still
-blocked on renderers, scenario/ABI generation, shrinkers, and versioned
-replay files.
+blocked on invalid-profile renderers, broader positive renderers,
+scenario/ABI generation, shrinkers, and versioned replay files. The
+first PBT-E positive renderer/parser-roundtrip slice is in place for the
+Cardano scalar and Midnight pure-hash generated models.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:

@@ -35,6 +35,9 @@ let property_generated_model_skeleton = "generated-model-skeleton"
 
 let property_generated_model_invariants = "generated-model-invariants"
 
+let property_generated_model_positive_renderers =
+  "generated-model-positive-renderers"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -58,7 +61,8 @@ let usage () =
     ^ "properties:\n  "
     ^ property_midnight_replay_schema ^ "\n  "
     ^ property_generated_model_skeleton ^ "\n  "
-    ^ property_generated_model_invariants ^ "\n"
+    ^ property_generated_model_invariants ^ "\n  "
+    ^ property_generated_model_positive_renderers ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -285,6 +289,8 @@ let scenario_for_iteration seed iteration =
 
 module Model = Generated_model
 
+module Renderer = Generated_renderer
+
 let assoc name = function
   | `Assoc fields -> List.assoc_opt name fields
   | _ -> None
@@ -387,6 +393,67 @@ let assert_scenario_violation label expected_code scenario =
     failwith
       (Printf.sprintf "%s expected invariant violation %s, got %s" label
          expected_code (Model.format_invariant_violations violations))
+
+let assert_contains_text label needle haystack =
+  let needle_length = String.length needle in
+  let haystack_length = String.length haystack in
+  let rec loop index =
+    index + needle_length <= haystack_length
+    && (String.sub haystack index needle_length = needle || loop (index + 1))
+  in
+  if needle_length > 0 && not (loop 0) then
+    failwith (Printf.sprintf "%s expected rendered source to contain %S" label needle)
+
+let parse_rendered_source label rendered =
+  match
+    Cabol_parser.Parse.parse_string
+      ~filename:(rendered.Renderer.contract_name ^ ".generated.cabol")
+      rendered.Renderer.source
+  with
+  | Cabol_parser.Parse.Ok program -> program
+  | Cabol_parser.Parse.Error error ->
+      failwith
+        (Printf.sprintf "%s rendered source did not parse: %s\n%s" label
+           (Cabol_parser.Parse.format_error error)
+           rendered.Renderer.source)
+
+let parsed_target_name program =
+  Cabol_common.Ast.string_of_compiler_target
+    program.Cabol_common.Ast.environment.node.compiler_target
+
+let assert_rendered_target label expected rendered =
+  let parsed = parse_rendered_source label rendered in
+  let actual = parsed_target_name parsed in
+  if not (String.equal actual expected) then
+    failwith
+      (Printf.sprintf "%s parsed target expected %s, got %s" label expected
+         actual)
+
+let render_positive_or_fail label program =
+  match Renderer.render_positive_program program with
+  | Ok rendered -> rendered
+  | Error errors ->
+      failwith
+        (Printf.sprintf "%s failed to render: %s" label
+           (Renderer.format_render_errors errors))
+
+let assert_render_error label expected_code program =
+  match Renderer.render_positive_program program with
+  | Ok rendered ->
+      failwith
+        (Printf.sprintf "%s unexpectedly rendered source:\n%s" label
+           rendered.Renderer.source)
+  | Error errors ->
+      if
+        not
+          (List.exists
+             (fun error ->
+               String.equal error.Renderer.diagnostic_code expected_code)
+             errors)
+      then
+        failwith
+          (Printf.sprintf "%s expected render error %s, got %s" label
+             expected_code (Renderer.format_render_errors errors))
 
 let assert_target label expected program =
   let actual = Model.target_name program.Model.target in
@@ -503,6 +570,35 @@ let assert_generated_model_invariants () =
   assert_scenario_violation "overwide boundary success scenario"
     "CABOL-MODEL-SIZE-DIAGNOSTIC"
     (Model.overwide_boundary_success_scenario ())
+
+let assert_generated_model_positive_renderers () =
+  let cardano =
+    render_positive_or_fail "cardano scalar model"
+      (Model.cardano_scalar_program ())
+  in
+  assert_contains_text "cardano scalar renderer"
+    "COMPILER-TARGET. CARDANO-UPLC-V3." cardano.source;
+  assert_contains_text "cardano scalar renderer" "05  AMOUNT PIC 9(10)."
+    cardano.source;
+  assert_rendered_target "cardano scalar renderer" "CARDANO-UPLC-V3" cardano;
+  let midnight =
+    render_positive_or_fail "midnight pure-hash model"
+      (Model.midnight_pure_hash_program ())
+  in
+  assert_contains_text "midnight pure-hash renderer"
+    "COMPILER-TARGET. MIDNIGHT-ZKIR-V1." midnight.source;
+  assert_contains_text "midnight pure-hash renderer"
+    "MOVE FUNCTION PERSISTENT-HASH(DOMAIN-SEPARATOR, PASSING-SECRET)"
+    midnight.source;
+  assert_contains_text "midnight pure-hash renderer"
+    "TO COMMITMENT WITH DISCLOSURE." midnight.source;
+  assert_rendered_target "midnight pure-hash renderer" "MIDNIGHT-ZKIR-V1"
+    midnight;
+  assert_render_error "invalid target renderer" "CABOL-RENDER-NOT-POSITIVE"
+    (Model.invalid_target_program ());
+  assert_render_error "invalid octet-vector-as-field renderer"
+    "CABOL-MODEL-SUGAR-CANONICALIZATION"
+    (Model.invalid_octet_vector_reinterpreted_as_field_program ())
 
 let compile_midnight_replay_scenario scenario iteration =
   let dir =
@@ -747,12 +843,29 @@ let run_generated_model_invariants_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_model_positive_renderers_property cfg =
+  try
+    assert_generated_model_positive_renderers ();
+    Printf.printf
+      "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_positive_renderers cfg.seed;
+    Printf.printf
+      "scenario=typed-model-positive-renderers target=mixed backend=mixed shrinkLimit=%d\n%!"
+      cfg.shrink_limit
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_model_positive_renderers
+      ~code:"generated-model-positive-renderer-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
       [
         property_generated_model_skeleton;
         property_generated_model_invariants;
+        property_generated_model_positive_renderers;
         property_midnight_replay_schema;
       ]
   | Some name when String.equal name property_midnight_replay_schema ->
@@ -761,6 +874,9 @@ let selected_properties cfg =
       [ property_generated_model_skeleton ]
   | Some name when String.equal name property_generated_model_invariants ->
       [ property_generated_model_invariants ]
+  | Some name
+    when String.equal name property_generated_model_positive_renderers ->
+      [ property_generated_model_positive_renderers ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -774,4 +890,8 @@ let () =
            run_generated_model_skeleton_property cfg
        | property when String.equal property property_generated_model_invariants ->
            run_generated_model_invariants_property cfg
+       | property
+         when String.equal property property_generated_model_positive_renderers
+         ->
+           run_generated_model_positive_renderers_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))

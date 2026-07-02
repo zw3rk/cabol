@@ -23,7 +23,8 @@
  (name test_generated_properties)
  (libraries
    cabol.parser
+   cabol.common
    cabol.midnight
    yojson
    unix)
- (modules generated_model test_generated_properties))
+ (modules generated_model generated_renderer test_generated_properties))
