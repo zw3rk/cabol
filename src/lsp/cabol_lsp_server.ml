@@ -1078,6 +1078,7 @@ class cabol_lsp_server =
                   direct_zkir_draft;
                   direct_zkir_wire_program;
                   direct_zkir_encoder_input;
+                  direct_zkir_official_emitter;
                   direct_zkir_raw_preview;
                   direct_zkir_raw_preview_maps;
                   direct_zkir_raw_preview_programs;
@@ -1104,6 +1105,8 @@ class cabol_lsp_server =
                 "directZkirDraft", `String direct_zkir_draft;
                 "directZkirWireProgram", `String direct_zkir_wire_program;
                 "directZkirEncoderInput", `String direct_zkir_encoder_input;
+                "directZkirOfficialEmitter",
+                `String direct_zkir_official_emitter;
                 "directZkirRawPreview", `String direct_zkir_raw_preview;
                 "directZkirRawPreviewMaps",
                 `List
@@ -1193,6 +1196,7 @@ class cabol_lsp_server =
                 "directZkirDraft", `String "";
                 "directZkirWireProgram", `String "";
                 "directZkirEncoderInput", `String "";
+                "directZkirOfficialEmitter", `String "";
                 "directZkirRawPreview", `String "";
                 "directZkirRawPreviewMaps", `List [];
                 "directZkirRawPreviewPrograms", `List [];

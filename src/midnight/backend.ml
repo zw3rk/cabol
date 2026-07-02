@@ -321,6 +321,7 @@ type direct_zkir_rendered_artifacts = {
   draft : string;
   wire_program : string;
   encoder_input : string;
+  official_emitter : string;
   raw_preview : string;
   raw_encoder : string;
   raw_text : string;
@@ -346,6 +347,8 @@ let direct_zkir_artifact_expected_contents rendered =
     ("contract.direct-zkir-draft.json", rendered.draft);
     ("contract.direct-zkir-wire-program.json", rendered.wire_program);
     ("contract.direct-zkir-encoder-input.json", rendered.encoder_input);
+    ( "contract.direct-zkir-official-emitter.json",
+      rendered.official_emitter );
     ("contract.direct-zkir-raw-preview.json", rendered.raw_preview);
     ("contract.direct-zkir-raw-encoder.json", rendered.raw_encoder);
     ("contract.direct-zkir-raw-text.json", rendered.raw_text);
@@ -2389,6 +2392,9 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
   let direct_zkir_raw_artifact =
     parse_artifact_json direct_zkir_rendered_artifacts.raw_artifact
   in
+  let direct_zkir_official_emitter =
+    parse_artifact_json direct_zkir_rendered_artifacts.official_emitter
+  in
   let direct_zkir_expected_contents =
     direct_zkir_artifact_expected_contents direct_zkir_rendered_artifacts
   in
@@ -2447,6 +2453,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
       ( "directZkirHandoffStatus",
         direct_zkir_handoff_manifest_summary_json
           ~raw_artifact:direct_zkir_raw_artifact direct_zkir_comparison );
+      ( "officialDirectEmitterArtifact",
+        `String "contract.direct-zkir-official-emitter.json" );
+      ( "officialDirectEmitter",
+        Direct_zkir_emit.summary_json direct_zkir_official_emitter );
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
       ( "directZkirRawPreviewFileStatus",
@@ -2484,6 +2494,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
               artifact "contract.direct-zkir-wire-program.json" );
             ( "directZkirEncoderInput",
               artifact "contract.direct-zkir-encoder-input.json" );
+            ( "officialDirectEmitter",
+              artifact "contract.direct-zkir-official-emitter.json" );
             ( "directZkirRawPreview",
               artifact "contract.direct-zkir-raw-preview.json" );
             ( "directZkirRawEncoder",
@@ -2567,6 +2579,10 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
       ( "directZkirBoundary",
         Direct_zkir_boundary.to_yojson
           ~source_plan:"contract.direct-zkir-plan.json" ir );
+      ( "officialDirectEmitterArtifact",
+        `String "contract.direct-zkir-official-emitter.json" );
+      ( "officialDirectEmitter",
+        Direct_zkir_emit.to_yojson ir |> Direct_zkir_emit.summary_json );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
       ( "generatedArtifacts",
@@ -2612,6 +2628,9 @@ let compile_to_directory ?(invoke_toolchain = true)
   let direct_zkir_raw_preview_file =
     Filename.concat output_dir "contract.direct-zkir-raw-preview.json"
   in
+  let direct_zkir_official_emitter_file =
+    Filename.concat output_dir "contract.direct-zkir-official-emitter.json"
+  in
   let direct_zkir_raw_encoder_file =
     Filename.concat output_dir "contract.direct-zkir-raw-encoder.json"
   in
@@ -2636,6 +2655,7 @@ let compile_to_directory ?(invoke_toolchain = true)
   let direct_zkir_draft = Direct_zkir_draft.render ir in
   let direct_zkir_wire_program = Direct_zkir_wire_program.render ir in
   let direct_zkir_encoder_input = Direct_zkir_encoder_input.render ir in
+  let direct_zkir_official_emitter = Direct_zkir_emit.render ir in
   let direct_zkir_raw_preview = Direct_zkir_raw_preview.render ir in
   let direct_zkir_raw_encoder = Direct_zkir_raw_encoder.render ir in
   let direct_zkir_raw_text = Direct_zkir_raw_text.render ir in
@@ -2648,6 +2668,9 @@ let compile_to_directory ?(invoke_toolchain = true)
   in
   let direct_zkir_encoder_input_json =
     parse_artifact_json direct_zkir_encoder_input
+  in
+  let _direct_zkir_official_emitter_json =
+    parse_artifact_json direct_zkir_official_emitter
   in
   let direct_zkir_raw_preview_json =
     parse_artifact_json direct_zkir_raw_preview
@@ -2674,6 +2697,7 @@ let compile_to_directory ?(invoke_toolchain = true)
   write_file direct_zkir_draft_file direct_zkir_draft;
   write_file direct_zkir_wire_program_file direct_zkir_wire_program;
   write_file direct_zkir_encoder_input_file direct_zkir_encoder_input;
+  write_file direct_zkir_official_emitter_file direct_zkir_official_emitter;
   write_file direct_zkir_raw_preview_file direct_zkir_raw_preview;
   write_file direct_zkir_raw_encoder_file direct_zkir_raw_encoder;
   write_file direct_zkir_raw_text_file direct_zkir_raw_text;
@@ -2760,6 +2784,7 @@ let compile_to_directory ?(invoke_toolchain = true)
       draft = direct_zkir_draft;
       wire_program = direct_zkir_wire_program;
       encoder_input = direct_zkir_encoder_input;
+      official_emitter = direct_zkir_official_emitter;
       raw_preview = direct_zkir_raw_preview;
       raw_encoder = direct_zkir_raw_encoder;
       raw_text = direct_zkir_raw_text;

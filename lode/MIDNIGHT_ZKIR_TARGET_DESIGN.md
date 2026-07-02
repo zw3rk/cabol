@@ -1377,6 +1377,41 @@ Step-by-step execution order:
 6. Add negative tests before positive expansion so unsupported handoff
    rows cannot accidentally become partial official ZKIR.
 
+First implementation slice (2026-07-02):
+
+- Added `src/midnight/direct_zkir_emit.ml`, a typed official-direct
+  emitter model derived from the validated encoder-input handoff. The
+  model has typed wires, typed instructions, opcode variants, role
+  classification, structural blockers, and official-emission blockers.
+- `cabol compile` now writes
+  `contract.direct-zkir-official-emitter.json` for every Midnight
+  compile. The artifact records `officialZkir: false`,
+  `rawZkirEmitted: false`, `officialEmitterAvailable: false`, and
+  `officialEmissionReady: false`.
+- Pure public circuits that pass encoder-input validation are classified
+  as `phaseScopeCandidateCircuits`; for example, the pure hash
+  commitment `commit` circuit reaches
+  `typed-model-ready-official-format-unimplemented` and is blocked only
+  by `official-zkir-format-unimplemented`.
+- Ledger, disclosure, witness, map, rejection, display, unsupported
+  opcode, missing payload, and unresolved-wire cases are classified as
+  structural blockers before any future official `.zkir` text emission.
+- `contract.midnight-artifacts.json` and
+  `contract.proof-artifacts.json` now include
+  `officialDirectEmitterArtifact` and an `officialDirectEmitter` summary
+  so build tools can see whether a typed official-emitter model exists
+  without confusing it with official ZKIR.
+
+Still open in this phase:
+
+- implement the official textual `.zkir` serializer;
+- emit official source-map rows from source instruction/expression/wire
+  IDs;
+- replace the hard fail-closed `official-direct-zkir` backend with a
+  validator-gated path for the first pure public scope;
+- add negative tests that feed malformed typed emitter rows directly,
+  not only through encoder-input artifacts.
+
 Required work:
 
 - define a typed internal direct-emitter AST separate from JSON handoff

@@ -380,6 +380,9 @@ let test_midnight_artifacts_are_written _ =
   assert_bool "direct ZKIR encoder input artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-encoder-input.json"));
+  assert_bool "official direct emitter model artifact exists"
+    (Sys.file_exists
+       (Filename.concat dir "contract.direct-zkir-official-emitter.json"));
   assert_bool "direct ZKIR raw preview artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-raw-preview.json"));
@@ -562,6 +565,15 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest direct ZKIR encoder input artifact"
     {|"directZkirEncoderInput": "contract.direct-zkir-encoder-input.json"|}
     manifest;
+  assert_contains "manifest official direct emitter artifact"
+    {|"officialDirectEmitter": "contract.direct-zkir-official-emitter.json"|}
+    manifest;
+  assert_contains "manifest records official direct emitter summary"
+    {|"officialDirectEmitter": {|} manifest;
+  assert_contains "manifest official emitter summary stays unavailable"
+    {|"officialEmitterAvailable": false|} manifest;
+  assert_contains "manifest official emitter summary records model status"
+    {|"status": "blocked-by-official-scope"|} manifest;
   assert_contains "manifest direct ZKIR raw preview artifact"
     {|"directZkirRawPreview": "contract.direct-zkir-raw-preview.json"|}
     manifest;
@@ -606,6 +618,8 @@ let test_midnight_artifacts_are_written _ =
     {|"path": "contract.direct-zkir-wire-program.json"|} manifest;
   assert_contains "manifest records direct encoder-input status path"
     {|"path": "contract.direct-zkir-encoder-input.json"|} manifest;
+  assert_contains "manifest records official emitter status path"
+    {|"path": "contract.direct-zkir-official-emitter.json"|} manifest;
   assert_contains "manifest records direct raw-preview status path"
     {|"path": "contract.direct-zkir-raw-preview.json"|} manifest;
   assert_contains "manifest records direct raw-encoder status path"
@@ -1316,6 +1330,73 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   in
   assert_contains "official diagnostics persist unavailable code"
     {|"code": "MIDNIGHT-BACKEND-MODE-UNAVAILABLE"|} diagnostics
+
+let test_midnight_official_direct_emitter_model_for_pure_public _ =
+  let program = parse_pure_hash_commitment () in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  let emitter = Cabol_midnight.Direct_zkir_emit.render ir in
+  assert_contains "official emitter has expected format"
+    {|"format": "cabol-direct-zkir-official-emitter"|} emitter;
+  assert_contains "official emitter records pure public scope"
+    {|"officialScope": "pure-public-circuit-v1"|} emitter;
+  assert_contains "official emitter builds typed model"
+    {|"typedModelBuilt": true|} emitter;
+  assert_contains "official emitter records pure hash candidate status"
+    {|"status": "typed-model-ready-official-format-unimplemented"|}
+    emitter;
+  assert_contains "official emitter keeps official ZKIR disabled"
+    {|"officialZkir": false|} emitter;
+  assert_contains "official emitter keeps raw emission disabled"
+    {|"rawZkirEmitted": false|} emitter;
+  assert_contains "official emitter records emission unavailable"
+    {|"officialEmitterAvailable": false|} emitter;
+  assert_contains "official emitter records no emission readiness"
+    {|"officialEmissionReady": false|} emitter;
+  assert_contains "official emitter blocks on missing official format"
+    {|"officialEmissionBlockers": [ "official-zkir-format-unimplemented" ]|}
+    emitter;
+  assert_contains "official emitter records candidate circuit"
+    {|"phaseScopeCandidateCircuits": [ "commit" ]|} emitter;
+  assert_contains "official emitter records no scope blockers"
+    {|"scopeBlockedCircuits": []|} emitter;
+  assert_contains "official emitter preserves public input wire"
+    {|"publicInputWireIds": [ "wire-0001" ]|} emitter;
+  assert_contains "official emitter preserves persistent hash opcode"
+    {|"wireOpcode": "wire.expr.persistent-hash"|} emitter;
+  assert_contains "official emitter preserves assign opcode"
+    {|"wireOpcode": "wire.assign"|} emitter;
+  assert_contains "official emitter preserves return opcode"
+    {|"wireOpcode": "wire.return"|} emitter;
+  assert_not_contains "pure public model does not defer ledger reads"
+    "official-ledger-read-deferred" emitter;
+  assert_not_contains "pure public model does not defer witness inputs"
+    "official-witness" emitter;
+  let dir = make_temp_dir "cabol_midnight_official_emitter" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Experimental_direct_handoff
+      ~output_dir:dir program
+  in
+  assert_bool "experimental handoff remains successful"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let emitted =
+    read_file
+      (Filename.concat dir "contract.direct-zkir-official-emitter.json")
+  in
+  assert_contains "filesystem official emitter records candidate"
+    {|"phaseScopeCandidateCircuits": [ "commit" ]|} emitted;
+  let manifest =
+    read_file (Filename.concat dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "manifest records official emitter artifact"
+    {|"officialDirectEmitterArtifact": "contract.direct-zkir-official-emitter.json"|}
+    manifest;
+  assert_contains "manifest embeds official emitter summary"
+    {|"officialDirectEmitter": {|} manifest;
+  assert_contains "manifest summary records pure candidate count"
+    {|"phaseScopeCandidateCircuitCount": 1|} manifest;
+  assert_contains "manifest summary records format blocker"
+    {|"official-zkir-format-unimplemented"|} manifest
 
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
@@ -24237,6 +24318,8 @@ let suite =
          "artifacts are written" >:: test_midnight_artifacts_are_written;
          "backend mode selection is explicit"
          >:: test_midnight_backend_mode_selection_is_explicit;
+         "official direct emitter model handles pure public circuit"
+         >:: test_midnight_official_direct_emitter_model_for_pure_public;
          "manifest records map boundary metadata"
          >:: test_midnight_manifest_records_map_boundary_metadata;
          "direct handoff allows disclosed map insert"
