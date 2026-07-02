@@ -1550,6 +1550,18 @@ cases. The design docs also now require AST, ABI manifest, source-map,
 diagnostic, property replay, and direct-ZKIR plan metadata to preserve
 those distinctions instead of inferring byte/scalar intent from names or
 backend-sized representations.
+The generated-property harness has now started as a separate executable:
+`test/property/test_generated_properties.ml` accepts deterministic
+`--seed`, `--count`, `--shrink-limit`, `--target`, `--backend-mode`,
+`--property`, and `--replay-output` flags. Its first concrete property,
+`midnight-proof-runner-replay-schema`, compiles the pure-hash
+official-direct fake-runner path for static readiness, successful replay,
+and overwide public input rejection, then asserts the stable
+`contract.midnight-proof-runner-replay.json` schema, machine
+phase/code/outcome fields, digest fields, command summaries, and
+redaction policy. This is PBT-B harness work only: typed generated
+models, shrinkers, replay files, oracles, and source-level
+`PROPERTY-TESTING SECTION` syntax remain open.
 The latest lode clarification turns those choices into normalized
 compiler records: `PERSISTENT-HASH` is a pure intrinsic expression,
 `OCTET-VECTOR LENGTH N` is exact byte-vector metadata, `ZK-FIELD-ELEMENT`
@@ -2399,7 +2411,9 @@ with phase-aware diagnostics. This closes the MZK-B ABI negative
 fixture gate: replay/proof tooling no longer needs Compact source text
 or lowered IR to validate the local boundary contract. Generated
 property replay files and randomized replay scenarios remain future
-MZK-P work.
+MZK-P work, but the first generated Midnight replay-schema property now
+keeps the proof-runner replay artifact contract under the generated
+property harness.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:

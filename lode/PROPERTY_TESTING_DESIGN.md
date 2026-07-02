@@ -321,7 +321,7 @@ oracles or backend artifacts where available.
 The checklist is ordered. Work may be prototyped out of order, but a
 phase should not be marked done until its exit criteria are met.
 
-### Current Critical Path TODO (2026-07-02)
+### Current Critical Path TODO (2026-07-03)
 
 This is the concrete implementation order for the remaining property
 framework work. The phase sections below remain the full specification.
@@ -330,12 +330,15 @@ framework work. The phase sections below remain the full specification.
    keep `test/property/test_compiler_properties.ml` green and keep it
    separate from generated-source failures. This is the always-on smoke
    layer, not the new generator.
-2. Execute PBT-B first:
-   add a second generated-property executable under `test/property/`
-   with deterministic seed/count flags, named properties, optional
-   replay-output directory, and failure headers that include property
-   name, seed, target, backend mode, phase, and replay path when one
-   exists. It may initially run a placeholder property.
+2. PBT-B is now implemented:
+   `test/property/test_generated_properties.ml` is the second
+   generated-property executable. It accepts deterministic seed/count,
+   shrink-limit, target, backend-mode, property-name, and replay-output
+   flags, and its failure header includes property name, seed, target,
+   backend mode, phase, diagnostic code, and replay path when one is
+   written. Its first real property is
+   `midnight-proof-runner-replay-schema`, which checks the stable
+   Midnight proof-runner replay artifact schema.
 3. Execute PBT-C:
    create model types for target, backend mode, divisions, declarations,
    storage section, statements, expressions, entry points, scenarios,
@@ -411,9 +414,13 @@ Current status:
 
 - Implemented: corpus-level QCheck properties for determinism, O1/O2/O3
   optimizer idempotence, and corpus totality.
+- Implemented: generated-property harness executable with seed/count,
+  shrink-limit, target/backend filter, property filter, optional
+  replay-output, generated failure headers, and the first concrete
+  Midnight replay-artifact schema property.
 - Not implemented yet: generated typed models, source renderers,
   invalid-profile generators, scenario/ABI generators, shrinkers,
-  replay files, pure oracles, backend property commands, and
+  full replay files, pure oracles, backend property commands, and
   source-level property declarations.
 
 ### Open-Only Step-by-Step TODO
@@ -428,35 +435,37 @@ runner, not define it.
 
 #### PBT-B.1: Add The Generated-Property Harness Executable
 
-Status: first open implementation slice.
+Status: shipped for the harness executable and first concrete Midnight
+replay-artifact property.
 
 Next actions:
 
-1. Add a second executable under `test/property/`, leaving
-   `test_compiler_properties.exe` as the corpus smoke suite.
-2. Add deterministic flags for seed, generated case count,
-   shrink limit, target filter, backend-mode filter, and optional replay
-   output directory.
-3. Name every property explicitly in output, using stable identifiers
-   such as `generated_model_placeholder` rather than human-only
-   sentences.
-4. Define a failure header that always includes property name, seed,
-   target, backend mode, phase, diagnostic code when available, and
-   replay path when available.
-5. Start with a placeholder property that exercises the harness
-   reporting path without touching production compiler output.
+1. Keep `test_generated_properties.exe` separate from
+   `test_compiler_properties.exe`.
+2. Keep the deterministic flags stable:
+   `--seed`, `--count`, `--shrink-limit`, `--target`,
+   `--backend-mode`, `--property`, and `--replay-output`.
+3. Keep property output machine-readable enough for CI logs:
+   `generated-property-ok`, `generated-property-skip`, and
+   `GENERATED-PROPERTY-FAILED` lines must continue to include property,
+   seed, target, backend mode, and scenario/failure metadata.
+4. Extend the existing `midnight-proof-runner-replay-schema` property
+   only through stable replay artifact fields, not by scraping human
+   diagnostics.
+5. Add typed generated models in PBT-C instead of expanding this harness
+   with ad hoc string generators.
 
 Done when:
 
-- the generated executable runs independently from the corpus
-  executable;
-- `dune exec test/property/test_compiler_properties.exe` still passes;
-- a synthetic failure report has enough information to rerun the same
-  seed and find the replay file once replay exists.
+- `dune exec test/property/test_generated_properties.exe` passes;
+- `dune exec test/property/test_generated_properties.exe -- --seed 7 --count 2 --shrink-limit 4 --target MIDNIGHT-ZKIR-V1 --backend-mode official-direct-zkir --property midnight-proof-runner-replay-schema` passes;
+- `dune exec test/property/test_compiler_properties.exe` still passes.
 
 #### PBT-B.2: Separate Corpus And Generated Failure Reporting
 
-Status: open, should land with or immediately after PBT-B.1.
+Status: partially shipped. The generated property harness is a separate
+executable with generated-specific output and failure headers. Broader
+command wrappers and CI grouping remain PBT-M work.
 
 Next actions:
 
@@ -477,7 +486,7 @@ Done when:
 
 #### PBT-C: Build The Typed Model Skeleton
 
-Status: blocked on PBT-B harness.
+Status: first open implementation slice after PBT-B.
 
 Next actions:
 
@@ -807,16 +816,18 @@ item's acceptance evidence still remains separately visible in tests or
 docs.
 
 Current disposition at HEAD: PBT-A exists as the ongoing guard because
-the corpus QCheck executable is implemented and passing. PBT-B is the
-first open implementation slice. PBT-C through PBT-N are intentionally
-open and should remain blocked on their listed predecessors, except for
-small design spikes that do not claim implementation status.
+the corpus QCheck executable is implemented and passing. PBT-B is
+implemented as the generated-property harness plus the first concrete
+Midnight proof-runner replay-schema property. PBT-C is the first open
+implementation slice. PBT-D through PBT-N are intentionally open and
+should remain blocked on their listed predecessors, except for small
+design spikes that do not claim implementation status.
 
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
 | PBT-A | Ongoing guard, implemented | preserve corpus smoke | Keep the existing corpus property executable untouched except for harness plumbing needed to coexist with generated tests. | `dune exec test/property/test_compiler_properties.exe` passes before and after every property-framework slice. |
-| PBT-B | First open slice | generated harness executable | Add a second executable under `test/property/` with deterministic seed/count flags, named properties, optional replay-output directory, and clear failure headers. It may initially run a placeholder property. | The new executable can run independently from the corpus executable, and a failure report names property, seed, target, backend mode, phase, and replay path if one exists. |
-| PBT-C | Blocked on PBT-B | typed model skeleton | Define model types for target, backend mode, program, divisions, declarations, sections, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node gets a stable model ID. | Unit tests construct one Cardano scalar program, one Midnight pure-hash program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
+| PBT-B | Shipped | generated harness executable | Keep `test/property/test_generated_properties.ml` as the generated-property executable with deterministic seed/count/shrink-limit/target/backend/property/replay-output flags, generated-specific output, and the `midnight-proof-runner-replay-schema` property. | `dune exec test/property/test_generated_properties.exe` and the explicit seed/filter command above pass independently from the corpus executable. |
+| PBT-C | First open slice | typed model skeleton | Define model types for target, backend mode, program, divisions, declarations, sections, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node gets a stable model ID. | Unit tests construct one Cardano scalar program, one Midnight pure-hash program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
 | PBT-D | Blocked on PBT-C | canonical declaration intent | Add invariant checks for `(source spelling, canonical PIC, canonical USAGE, semantic domain, privacy role, boundary phase, expected diagnostic)`. Encode the `OCTET-VECTOR` byte-domain and `ZK-FIELD-ELEMENT` scalar-domain decisions here, not in renderers. | Tests reject `PLUTUS-UPLC-V3`, byte/scalar mixed declarations, width-based reinterpretation of 32-byte values as field scalars, and missing expected diagnostics for invalid-profile nodes. |
 | PBT-E | Blocked on PBT-C/PBT-D | positive renderers | Render valid `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL from typed models. Midnight output must use only the v1 forms: intrinsic `FUNCTION PERSISTENT-HASH`, explicit `CALL ... RETURNING`, byte-vector declarations, scalar declarations, and source-to-target disclosure. | Rendered positive sources parse through the real parser. Snapshot tests cover at least pure Cardano scalar, Midnight pure hash, Midnight ledger read, and Midnight disclosed write shapes. |
 | PBT-F | Blocked on PBT-E | invalid-profile renderers | Render negative sources/scenarios only when the model carries a matching expected diagnostic: missing/unknown target, `PLUTUS-UPLC-V3`, old hash `CALL`, implicit-output witness `USING`, reversed disclosure, byte/scalar mix, malformed direct-emitter row, overwide public input, and overwide witness return. | Each invalid-profile fixture fails at the expected parser, target, type, privacy, adapter, proof-setup, or emitter phase. No invalid renderer is callable from a positive generator path. |

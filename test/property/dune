@@ -15,3 +15,15 @@
    unix
    str)
  (modules test_compiler_properties))
+
+; Deterministic generated-property harness. This is separate from the
+; corpus property executable so generated model/replay failures can grow
+; their own command surface without changing corpus determinism checks.
+(test
+ (name test_generated_properties)
+ (libraries
+   cabol.parser
+   cabol.midnight
+   yojson
+   unix)
+ (modules test_generated_properties))

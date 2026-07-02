@@ -1,0 +1,527 @@
+(* Deterministic generated-property harness.
+ *
+ * This executable is intentionally separate from the corpus QCheck
+ * properties. It gives future generated CABOL models a stable command
+ * surface for seed/count/property selection and replay-file emission.
+ *
+ * The first concrete generated property targets the Midnight
+ * proof-runner replay artifact. It compiles a small official-direct
+ * pure-hash fixture through fake official serializer/proof/runner tools
+ * and checks the replay artifact fields that later minimized property
+ * replay will consume.
+ *
+ * Copyright (c) Moritz Angermann <moritz@zw3rk.com>, zw3rk pte. ltd.
+ * Licensed under Apache 2.0 *)
+
+type config = {
+  seed : int;
+  count : int;
+  shrink_limit : int;
+  target_filter : string option;
+  backend_mode_filter : string option;
+  property_filter : string option;
+  replay_output_dir : string option;
+}
+
+type scenario =
+  | Static_readiness
+  | Successful_replay
+  | Overwide_public_input
+
+let property_midnight_replay_schema =
+  "midnight-proof-runner-replay-schema"
+
+let target_name = "MIDNIGHT-ZKIR-V1"
+
+let backend_mode_name = "official-direct-zkir"
+
+let default_config =
+  {
+    seed = 0xCAB0;
+    count = 3;
+    shrink_limit = 0;
+    target_filter = None;
+    backend_mode_filter = None;
+    property_filter = None;
+    replay_output_dir = None;
+  }
+
+let usage () =
+  let text =
+    "usage: test_generated_properties.exe [--seed N] [--count N] "
+    ^ "[--shrink-limit N] [--target NAME] [--backend-mode NAME] "
+    ^ "[--property NAME] [--replay-output DIR]\n"
+    ^ "properties:\n  "
+    ^ property_midnight_replay_schema ^ "\n"
+  in
+  Printf.eprintf "%s" text
+
+let parse_args argv =
+  let rec loop cfg i =
+    if i >= Array.length argv then cfg
+    else
+      match argv.(i) with
+      | "--seed" when i + 1 < Array.length argv ->
+          loop { cfg with seed = int_of_string argv.(i + 1) } (i + 2)
+      | "--count" when i + 1 < Array.length argv ->
+          loop { cfg with count = int_of_string argv.(i + 1) } (i + 2)
+      | "--shrink-limit" when i + 1 < Array.length argv ->
+          loop { cfg with shrink_limit = int_of_string argv.(i + 1) } (i + 2)
+      | "--target" when i + 1 < Array.length argv ->
+          loop { cfg with target_filter = Some argv.(i + 1) } (i + 2)
+      | "--backend-mode" when i + 1 < Array.length argv ->
+          loop { cfg with backend_mode_filter = Some argv.(i + 1) } (i + 2)
+      | "--property" when i + 1 < Array.length argv ->
+          loop { cfg with property_filter = Some argv.(i + 1) } (i + 2)
+      | "--replay-output" when i + 1 < Array.length argv ->
+          loop { cfg with replay_output_dir = Some argv.(i + 1) } (i + 2)
+      | "--help" | "-h" ->
+          usage ();
+          exit 0
+      | arg ->
+          usage ();
+          failwith ("unknown or incomplete generated-property argument: " ^ arg)
+  in
+  let cfg = loop default_config 1 in
+  if cfg.count < 1 then failwith "--count must be positive";
+  if cfg.shrink_limit < 0 then failwith "--shrink-limit must be non-negative";
+  cfg
+
+let find_project_root () =
+  let rec search dir =
+    if Sys.file_exists (Filename.concat dir "dune-project") then dir
+    else
+      let parent = Filename.dirname dir in
+      if parent = dir then failwith "Cannot find project root"
+      else search parent
+  in
+  search (Filename.dirname Sys.executable_name)
+
+let project_root = find_project_root ()
+
+let () = Sys.chdir project_root
+
+let ensure_dir path =
+  let rec loop dir =
+    if dir = "" || dir = Filename.dirname dir then ()
+    else if Sys.file_exists dir then ()
+    else (
+      loop (Filename.dirname dir);
+      Unix.mkdir dir 0o755)
+  in
+  loop path
+
+let read_file path =
+  let ic = open_in_bin path in
+  Fun.protect
+    ~finally:(fun () -> close_in_noerr ic)
+    (fun () -> really_input_string ic (in_channel_length ic))
+
+let write_text_file path content =
+  ensure_dir (Filename.dirname path);
+  let oc = open_out path in
+  Fun.protect
+    ~finally:(fun () -> close_out_noerr oc)
+    (fun () -> output_string oc content)
+
+let write_executable path content =
+  write_text_file path content;
+  Unix.chmod path 0o755
+
+let make_temp_dir prefix =
+  let base = Filename.get_temp_dir_name () in
+  let rec loop attempts =
+    let path =
+      Filename.concat base
+        (Printf.sprintf "%s_%d_%d" prefix (Unix.getpid ()) attempts)
+    in
+    try
+      Unix.mkdir path 0o755;
+      path
+    with Unix.Unix_error (Unix.EEXIST, _, _) -> loop (attempts + 1)
+  in
+  loop 0
+
+let parse_source ~filename source =
+  match Cabol_parser.Parse.parse_string ~filename source with
+  | Ok program -> program
+  | Error err -> failwith (Cabol_parser.Parse.format_error err)
+
+let parse_pure_hash_commitment () =
+  let path =
+    Filename.concat project_root
+      "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol"
+  in
+  parse_source ~filename:path (read_file path)
+
+let verified_official_serializer_pin () =
+  Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
+    ~pin_kind:"official-serializer-command-contract"
+    ~contract_name:"midnight-zkir-ir-json-v2"
+    ~contract_version:"midnight-zkir-2.1.0-ledger-8-b355195"
+    ~authority:"midnight-official"
+    ~source_uri:
+      ("https://github.com/midnightntwrk/midnight-ledger/tree/"
+     ^ "b3551952593f44e82308ca4802bfb849453ea199/zkir")
+    ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+    ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+    ~crate_name:"midnight-zkir" ~crate_version:"2.1.0"
+    ~ir_format:"serde-json-ir-source-v2-generic"
+    ~instruction_set_version:"ir-source-v2.1" ~binary_tool_name:"zkir"
+    ~validation_command:"zkir mock-compile <candidate>"
+    ~supported_cli_subcommands:
+      [ "mock-compile"; "mock-compile-many"; "compile"; "compile-many" ]
+    ~accepted_input_extensions:[ ".zkir"; ".bzkir" ]
+    ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+    ~verified_official:true ()
+
+let serializer_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-zkir-serializer 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"mock-compile\" ] && [ -s \"$2\" ]; then\n\
+   \  printf 'validated %s\\n' \"$2\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'unexpected serializer arguments: %s %s\\n' \"$1\" \"$2\" >&2\n\
+   exit 23\n"
+
+let proof_tool_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-tool 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
+   \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
+   \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
+   \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+   \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'unexpected proof arguments\\n' >&2\n\
+   exit 31\n"
+
+let proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
+let base_secret_hex =
+  "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+
+let overwide_public_input_code =
+  "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:"
+  ^ "entryArguments:passing_secret"
+
+let replay_input ~overwide =
+  let suffix = if overwide then "20" else "" in
+  Printf.sprintf
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"commit\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \"%s%s\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+    base_secret_hex suffix
+
+let scenario_name = function
+  | Static_readiness -> "static-readiness"
+  | Successful_replay -> "successful-replay"
+  | Overwide_public_input -> "overwide-public-input"
+
+let scenario_expectation = function
+  | Static_readiness ->
+      ( "proof-runner-contract-ready-runtime-inputs-required",
+        "input-adapter",
+        "official-proof-runner-replay-inputs-not-supplied",
+        "blocked-before-runner-invocation",
+        false )
+  | Successful_replay ->
+      ( "proof-runner-prove-and-verify-succeeded-untrusted",
+        "verification",
+        "proof-runner-prove-and-verify-succeeded-untrusted",
+        "success-untrusted",
+        true )
+  | Overwide_public_input ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        overwide_public_input_code,
+        "blocked-before-runner-invocation",
+        false )
+
+let scenario_for_iteration seed iteration =
+  match (seed + iteration) mod 3 with
+  | 0 -> Static_readiness
+  | 1 -> Successful_replay
+  | _ -> Overwide_public_input
+
+let assoc name = function
+  | `Assoc fields -> List.assoc_opt name fields
+  | _ -> None
+
+let rec json_path json = function
+  | [] -> Some json
+  | name :: rest -> (
+      match assoc name json with
+      | None -> None
+      | Some child -> json_path child rest)
+
+let json_string_path json path =
+  match json_path json path with Some (`String value) -> Some value | _ -> None
+
+let json_bool_path json path =
+  match json_path json path with Some (`Bool value) -> Some value | _ -> None
+
+let json_int_path json path =
+  match json_path json path with Some (`Int value) -> Some value | _ -> None
+
+let json_is_non_null_path json path =
+  match json_path json path with Some `Null | None -> false | Some _ -> true
+
+let assert_string path expected json =
+  match json_string_path json path with
+  | Some actual when String.equal actual expected -> ()
+  | Some actual ->
+      failwith
+        (Printf.sprintf "%s expected %S, got %S"
+           (String.concat "." path) expected actual)
+  | None ->
+      failwith (Printf.sprintf "%s expected string %S" (String.concat "." path) expected)
+
+let assert_bool path expected json =
+  match json_bool_path json path with
+  | Some actual when Bool.equal actual expected -> ()
+  | Some actual ->
+      failwith
+        (Printf.sprintf "%s expected %b, got %b"
+           (String.concat "." path) expected actual)
+  | None ->
+      failwith (Printf.sprintf "%s expected bool %b" (String.concat "." path) expected)
+
+let assert_int path expected json =
+  match json_int_path json path with
+  | Some actual when actual = expected -> ()
+  | Some actual ->
+      failwith
+        (Printf.sprintf "%s expected %d, got %d"
+           (String.concat "." path) expected actual)
+  | None ->
+      failwith (Printf.sprintf "%s expected int %d" (String.concat "." path) expected)
+
+let assert_non_null path json =
+  if not (json_is_non_null_path json path) then
+    failwith (Printf.sprintf "%s expected non-null" (String.concat "." path))
+
+let compile_midnight_replay_scenario scenario iteration =
+  let dir =
+    make_temp_dir
+      (Printf.sprintf "cabol_generated_property_%s_%d"
+         (scenario_name scenario) iteration)
+  in
+  let serializer = Filename.concat dir "fake-midnight-zkir-serializer" in
+  let proof_tool = Filename.concat dir "fake-midnight-proof-tool" in
+  let proof_runner = Filename.concat dir "fake-midnight-proof-runner" in
+  write_executable serializer serializer_script;
+  write_executable proof_tool proof_tool_script;
+  write_executable proof_runner proof_runner_script;
+  let replay_input_path =
+    match scenario with
+    | Static_readiness -> None
+    | Successful_replay | Overwide_public_input ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path
+          (replay_input
+             ~overwide:
+               (match scenario with Overwide_public_input -> true | _ -> false));
+        Some path
+  in
+  let serializer_config =
+    Cabol_midnight.Backend.make_official_serializer_tool_config
+      ~command:serializer ~version_arg:"--fake-version" ()
+  in
+  let proof_config =
+    Cabol_midnight.Backend.make_official_proof_tool_config
+      ~command:proof_tool ~version_arg:"--fake-version" ()
+  in
+  let runner_config =
+    match replay_input_path with
+    | None ->
+        Cabol_midnight.Backend.make_official_proof_runner_config
+          ~command:proof_runner ~version_arg:"--fake-version" ()
+    | Some replay_input_path ->
+        Cabol_midnight.Backend.make_official_proof_runner_config
+          ~command:proof_runner ~version_arg:"--fake-version" ~replay_input_path
+          ()
+  in
+  let _result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:(verified_official_serializer_pin ())
+      ~official_serializer_tool_config:serializer_config
+      ~official_proof_tool_config:proof_config
+      ~official_proof_runner_config:runner_config
+      ~output_dir:dir (parse_pure_hash_commitment ())
+  in
+  let artifact_path =
+    Filename.concat dir "contract.midnight-proof-runner-replay.json"
+  in
+  (dir, artifact_path, Yojson.Safe.from_file artifact_path)
+
+let assert_replay_artifact scenario json =
+  let status, phase, code, outcome, proof_outputs_expected =
+    scenario_expectation scenario
+  in
+  assert_string [ "format" ] "cabol-official-proof-runner-replay-artifact" json;
+  assert_int [ "version" ] 1 json;
+  assert_string [ "target" ] target_name json;
+  assert_string [ "contract" ] "PURE-HASH-COMMITMENT" json;
+  assert_string [ "backendMode" ] backend_mode_name json;
+  assert_string [ "schemaContract"; "stability" ] "stable-for-property-replay-v1" json;
+  assert_string [ "status" ] status json;
+  assert_string [ "machineStatus"; "phase" ] phase json;
+  assert_string [ "machineStatus"; "code" ] code json;
+  assert_string [ "machineStatus"; "status" ] status json;
+  assert_string [ "machineStatus"; "outcome" ] outcome json;
+  assert_bool [ "machineStatus"; "officialSuccessAllowed" ] false json;
+  assert_string [ "propertyReplay"; "assertPhase" ] phase json;
+  assert_string [ "propertyReplay"; "assertCode" ] code json;
+  assert_string [ "propertyReplay"; "assertStatus" ] status json;
+  assert_string [ "propertyReplay"; "assertOutcome" ] outcome json;
+  assert_bool [ "propertyReplay"; "requiresRandomGenerator" ] false json;
+  assert_bool [ "propertyReplay"; "privatePayloadsRedacted" ] true json;
+  assert_non_null [ "artifactDigests"; "midnightAbi" ] json;
+  assert_non_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
+  (match scenario with
+  | Static_readiness ->
+      assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
+  | Successful_replay | Overwide_public_input ->
+      assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
+      assert_non_null [ "artifactDigests"; "replayInput" ] json);
+  if proof_outputs_expected then (
+    assert_bool [ "machineStatus"; "proofRunnerSucceeded" ] true json;
+    assert_non_null [ "artifactDigests"; "proofOutput" ] json;
+    assert_non_null [ "artifactDigests"; "verificationOutput" ] json)
+  else assert_bool [ "machineStatus"; "proofRunnerSucceeded" ] false json
+
+let write_failure_replay cfg ~property ~iteration ~scenario ~phase ~code
+    ~artifact_path ~message =
+  match cfg.replay_output_dir with
+  | None -> None
+  | Some dir ->
+      ensure_dir dir;
+      let path =
+        Filename.concat dir
+          (Printf.sprintf "%s-seed-%d-iteration-%d.json" property cfg.seed
+             iteration)
+      in
+      let json =
+        `Assoc
+          [
+            ("format", `String "cabol-generated-property-failure-replay");
+            ("version", `Int 1);
+            ("property", `String property);
+            ("seed", `Int cfg.seed);
+            ("iteration", `Int iteration);
+            ("shrinkLimit", `Int cfg.shrink_limit);
+            ("scenario", `String (scenario_name scenario));
+            ("target", `String target_name);
+            ("backendMode", `String backend_mode_name);
+            ("phase", `String phase);
+            ("code", `String code);
+            ("artifactPath", `String artifact_path);
+            ("message", `String message);
+          ]
+      in
+      write_text_file path (Yojson.Safe.pretty_to_string json ^ "\n");
+      Some path
+
+let report_failure cfg ~property ~iteration ~scenario ~artifact_path ~message =
+  let _status, phase, code, _outcome, _proof_outputs_expected =
+    scenario_expectation scenario
+  in
+  let replay_path =
+    write_failure_replay cfg ~property ~iteration ~scenario ~phase ~code
+      ~artifact_path ~message
+  in
+  Printf.eprintf
+    "GENERATED-PROPERTY-FAILED property=%s seed=%d iteration=%d " property
+    cfg.seed iteration;
+  Printf.eprintf "target=%s backend=%s phase=%s code=%s replay=%s\n"
+    target_name backend_mode_name phase code
+    (Option.value replay_path ~default:"<none>");
+  Printf.eprintf "%s\n" message
+
+let run_midnight_replay_schema_property cfg =
+  let target_matches =
+    match cfg.target_filter with
+    | None -> true
+    | Some value -> String.equal value target_name
+  in
+  let backend_matches =
+    match cfg.backend_mode_filter with
+    | None -> true
+    | Some value -> String.equal value backend_mode_name
+  in
+  if (not target_matches) || not backend_matches then
+    Printf.printf
+      "generated-property-skip property=%s seed=%d target=%s backend=%s reason=filter-mismatch\n%!"
+      property_midnight_replay_schema cfg.seed target_name backend_mode_name
+  else
+    for iteration = 0 to cfg.count - 1 do
+      let scenario = scenario_for_iteration cfg.seed iteration in
+      let artifact_path = ref "<not-written>" in
+      try
+        let _dir, path, json =
+          compile_midnight_replay_scenario scenario iteration
+        in
+        artifact_path := path;
+        assert_replay_artifact scenario json;
+        Printf.printf
+          "generated-property-ok property=%s seed=%d iteration=%d "
+          property_midnight_replay_schema cfg.seed iteration;
+        Printf.printf "scenario=%s target=%s backend=%s shrinkLimit=%d\n%!"
+          (scenario_name scenario) target_name backend_mode_name cfg.shrink_limit
+      with exn ->
+        let message = Printexc.to_string exn in
+        report_failure cfg ~property:property_midnight_replay_schema ~iteration
+          ~scenario ~artifact_path:!artifact_path ~message;
+        exit 1
+    done
+
+let selected_properties cfg =
+  match cfg.property_filter with
+  | None | Some "all" -> [ property_midnight_replay_schema ]
+  | Some name when String.equal name property_midnight_replay_schema ->
+      [ property_midnight_replay_schema ]
+  | Some name ->
+      failwith ("unknown generated property: " ^ name)
+
+let () =
+  let cfg = parse_args Sys.argv in
+  selected_properties cfg
+  |> List.iter (function
+       | property when String.equal property property_midnight_replay_schema ->
+           run_midnight_replay_schema_property cfg
+       | property -> failwith ("unhandled generated property: " ^ property))
