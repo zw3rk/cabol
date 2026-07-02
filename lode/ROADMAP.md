@@ -2957,9 +2957,13 @@ dependencies.
   metadata, while keeping the runtime cheque amount/key/signature,
   owner-hash binding, account balance transition, owner preservation,
   valid-cheque-id before/after witnesses, and attacker payout shape.
-  Fresh non-theorem targets build for its nonrecursive 136,161-byte /
-  1,654-line / 245-builtin profile, but warmed
-  `CabolBlaster.Theorems` still times out after 300s. Treat
+  A later source pass kept exact account input/output counts but lowered
+  all five account datum-field witnesses to `COUNT AT LEAST 1`; fresh
+  `/tmp/cabol-bank13-lower-bound-fields` non-theorem targets build for
+  its nonrecursive 136,161-byte / 1,654-line / 245-builtin profile, with
+  a 16-source-hypothesis / 33-valid-context-hypothesis / 278-line
+  generated theorem, but warmed `CabolBlaster.Theorems` still times out
+  after 300s. Treat
   bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.

@@ -128,10 +128,12 @@
 > 300s.
 > A later bank-13 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
-> metadata while preserving the valid-cheque-id before/after witnesses;
+> metadata while preserving the valid-cheque-id before/after witnesses.
+> A later source pass kept the exact account input/output counts but
+> lowered all five account datum-field witnesses to `COUNT AT LEAST 1`;
 > fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
-> nonrecursive profile, while warmed `Theorems` still times out after
-> 300s.
+> nonrecursive 136,161-byte / 1,654-line / 245-builtin profile, while
+> warmed `Theorems` still times out after 300s.
 > That is not a known CABOL UPLC correctness gap.
 >
 > Previous

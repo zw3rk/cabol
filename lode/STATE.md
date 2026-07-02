@@ -68,12 +68,15 @@ now drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It
 keeps the runtime cheque amount/key/signature, owner-hash binding,
 account balance transition, owner preservation, valid-cheque-id
-before/after datum witnesses, and attacker payout shape. A fresh
-`/tmp/cabol-bank13-pruned` run rebuilds `Prepared`, `Obligations`, and
-`Diagnostics` for a nonrecursive 136,161-byte / 1,654-line /
-245-builtin profile; the generated theorem has 16 source hypotheses and
-33 valid-context hypotheses. Warmed `CabolBlaster.Theorems` still times
-out after 300s, so Bank-13 remains theorem-side proof-search work.
+before/after datum witnesses, and attacker payout shape. The exact
+account input/output counts stay exact, while the five account
+datum-field witnesses now use `COUNT AT LEAST 1`. A fresh
+`/tmp/cabol-bank13-lower-bound-fields` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` for a nonrecursive 136,161-byte /
+1,654-line / 245-builtin profile; the generated theorem has 16 source
+hypotheses, 33 valid-context hypotheses, and 278 lines. Warmed
+`CabolBlaster.Theorems` still times out after 300s, so Bank-13 remains
+theorem-side proof-search work.
 
 2026-07-02 bank payout lower-bound follow-up: bank-00, bank-02,
 bank-04, bank-05, and bank-11 through bank-13 now state attacker/cheque
