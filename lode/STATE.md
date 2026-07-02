@@ -96,8 +96,13 @@ negative-balance account output datum witness to `COUNT AT LEAST 1`. A
 fresh `/tmp/cabol-bank00-lower-bound-field` run rebuilds `Prepared`,
 `Obligations`, and `Diagnostics` for the same nonrecursive profile; the
 generated theorem still has 6 source hypotheses and now spans 179 lines.
-Warmed `CabolBlaster.Theorems` still times out after 300s. The strict
-bank proof matrix is unchanged.
+Warmed `CabolBlaster.Theorems` still times out after 300s. A later
+`/tmp/cabol-bank00-current` probe rebuilt `Prepared`, `Obligations`, and
+`Diagnostics` from current HEAD, then confirmed that scratch output-only
+txInfo output/address splitting, reduced-hypothesis clearing
+(`hValidContext6`, `hValidContext13`, `hValidContext14`, and the
+negative-balance datum witness), and `CabolBlaster.Optimize` each still
+time out after 300s. The strict bank proof matrix is unchanged.
 
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
@@ -224,7 +229,10 @@ fresh `/tmp/cabol-bank00-lower-bound-field` run rebuilds `Prepared`,
 763-line / 99-builtin profile after the negative-balance datum witness
 was lowered to `COUNT AT LEAST 1`; the generated theorem has 6 source
 hypotheses and 179 lines. Warmed `CabolBlaster.Theorems` still times out
-after 300s, so Bank-00 remains theorem-side proof-search work.
+after 300s. A later current-HEAD probe also showed that output-only
+structural splitting, reduced-hypothesis clearing, and optimize-only
+inspection all still time out after 300s, so Bank-00 remains
+theorem-optimizer/proof-search work.
 
 2026-07-02 bank-01 follow-up: the source theorem now carries the
 validator's actual balance-transition witnesses: account input balance,

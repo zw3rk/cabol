@@ -30,6 +30,10 @@
 > lowered that negative-balance datum witness to `COUNT AT LEAST 1`;
 > fresh non-theorem targets still build for the nonrecursive profile,
 > while warmed `Theorems` still times out after 300s.
+> A later current-HEAD Bank-00 probe rebuilt `Prepared`, `Obligations`,
+> and `Diagnostics`, then confirmed that scratch output-only output/address
+> splitting, reduced-hypothesis clearing, and `CabolBlaster.Optimize` all
+> still time out after 300s.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
