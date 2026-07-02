@@ -322,6 +322,7 @@ type direct_zkir_rendered_artifacts = {
   wire_program : string;
   encoder_input : string;
   official_emitter : string;
+  official_emitter_map : string;
   raw_preview : string;
   raw_encoder : string;
   raw_text : string;
@@ -349,6 +350,8 @@ let direct_zkir_artifact_expected_contents rendered =
     ("contract.direct-zkir-encoder-input.json", rendered.encoder_input);
     ( "contract.direct-zkir-official-emitter.json",
       rendered.official_emitter );
+    ( "contract.direct-zkir-official-emitter.map.json",
+      rendered.official_emitter_map );
     ("contract.direct-zkir-raw-preview.json", rendered.raw_preview);
     ("contract.direct-zkir-raw-encoder.json", rendered.raw_encoder);
     ("contract.direct-zkir-raw-text.json", rendered.raw_text);
@@ -2455,6 +2458,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
           ~raw_artifact:direct_zkir_raw_artifact direct_zkir_comparison );
       ( "officialDirectEmitterArtifact",
         `String "contract.direct-zkir-official-emitter.json" );
+      ( "officialDirectEmitterMapArtifact",
+        `String "contract.direct-zkir-official-emitter.map.json" );
       ( "officialDirectEmitter",
         Direct_zkir_emit.summary_json direct_zkir_official_emitter );
       ( "directZkirComparisonStatus",
@@ -2496,6 +2501,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
               artifact "contract.direct-zkir-encoder-input.json" );
             ( "officialDirectEmitter",
               artifact "contract.direct-zkir-official-emitter.json" );
+            ( "officialDirectEmitterMap",
+              artifact "contract.direct-zkir-official-emitter.map.json" );
             ( "directZkirRawPreview",
               artifact "contract.direct-zkir-raw-preview.json" );
             ( "directZkirRawEncoder",
@@ -2581,6 +2588,8 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
           ~source_plan:"contract.direct-zkir-plan.json" ir );
       ( "officialDirectEmitterArtifact",
         `String "contract.direct-zkir-official-emitter.json" );
+      ( "officialDirectEmitterMapArtifact",
+        `String "contract.direct-zkir-official-emitter.map.json" );
       ( "officialDirectEmitter",
         Direct_zkir_emit.to_yojson ir |> Direct_zkir_emit.summary_json );
       ( "proofArtifactStatus",
@@ -2631,6 +2640,9 @@ let compile_to_directory ?(invoke_toolchain = true)
   let direct_zkir_official_emitter_file =
     Filename.concat output_dir "contract.direct-zkir-official-emitter.json"
   in
+  let direct_zkir_official_emitter_map_file =
+    Filename.concat output_dir "contract.direct-zkir-official-emitter.map.json"
+  in
   let direct_zkir_raw_encoder_file =
     Filename.concat output_dir "contract.direct-zkir-raw-encoder.json"
   in
@@ -2656,6 +2668,7 @@ let compile_to_directory ?(invoke_toolchain = true)
   let direct_zkir_wire_program = Direct_zkir_wire_program.render ir in
   let direct_zkir_encoder_input = Direct_zkir_encoder_input.render ir in
   let direct_zkir_official_emitter = Direct_zkir_emit.render ir in
+  let direct_zkir_official_emitter_map = Direct_zkir_emit.render_map ir in
   let direct_zkir_raw_preview = Direct_zkir_raw_preview.render ir in
   let direct_zkir_raw_encoder = Direct_zkir_raw_encoder.render ir in
   let direct_zkir_raw_text = Direct_zkir_raw_text.render ir in
@@ -2671,6 +2684,9 @@ let compile_to_directory ?(invoke_toolchain = true)
   in
   let _direct_zkir_official_emitter_json =
     parse_artifact_json direct_zkir_official_emitter
+  in
+  let _direct_zkir_official_emitter_map_json =
+    parse_artifact_json direct_zkir_official_emitter_map
   in
   let direct_zkir_raw_preview_json =
     parse_artifact_json direct_zkir_raw_preview
@@ -2698,6 +2714,8 @@ let compile_to_directory ?(invoke_toolchain = true)
   write_file direct_zkir_wire_program_file direct_zkir_wire_program;
   write_file direct_zkir_encoder_input_file direct_zkir_encoder_input;
   write_file direct_zkir_official_emitter_file direct_zkir_official_emitter;
+  write_file direct_zkir_official_emitter_map_file
+    direct_zkir_official_emitter_map;
   write_file direct_zkir_raw_preview_file direct_zkir_raw_preview;
   write_file direct_zkir_raw_encoder_file direct_zkir_raw_encoder;
   write_file direct_zkir_raw_text_file direct_zkir_raw_text;
@@ -2785,6 +2803,7 @@ let compile_to_directory ?(invoke_toolchain = true)
       wire_program = direct_zkir_wire_program;
       encoder_input = direct_zkir_encoder_input;
       official_emitter = direct_zkir_official_emitter;
+      official_emitter_map = direct_zkir_official_emitter_map;
       raw_preview = direct_zkir_raw_preview;
       raw_encoder = direct_zkir_raw_encoder;
       raw_text = direct_zkir_raw_text;

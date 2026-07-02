@@ -1388,6 +1388,12 @@ First implementation slice (2026-07-02):
   compile. The artifact records `officialZkir: false`,
   `rawZkirEmitted: false`, `officialEmitterAvailable: false`, and
   `officialEmissionReady: false`.
+- `cabol compile` also writes
+  `contract.direct-zkir-official-emitter.map.json`, a source-reference
+  sidecar for the typed official-emitter model. It preserves typed
+  circuit, wire, instruction, expression, source instruction reference,
+  and future `.zkir` line placeholders without claiming that official
+  `.zkir` text exists yet.
 - Pure public circuits that pass encoder-input validation are classified
   as `phaseScopeCandidateCircuits`; for example, the pure hash
   commitment `commit` circuit reaches
@@ -1398,15 +1404,16 @@ First implementation slice (2026-07-02):
   structural blockers before any future official `.zkir` text emission.
 - `contract.midnight-artifacts.json` and
   `contract.proof-artifacts.json` now include
-  `officialDirectEmitterArtifact` and an `officialDirectEmitter` summary
-  so build tools can see whether a typed official-emitter model exists
-  without confusing it with official ZKIR.
+  `officialDirectEmitterArtifact`, `officialDirectEmitterMapArtifact`,
+  and an `officialDirectEmitter` summary so build tools can see whether
+  a typed official-emitter model and reference map exist without
+  confusing them with official ZKIR.
 
 Still open in this phase:
 
 - implement the official textual `.zkir` serializer;
-- emit official source-map rows from source instruction/expression/wire
-  IDs;
+- replace the current typed-model source-reference sidecar with a real
+  official `.zkir` source map once textual `.zkir` emission exists;
 - replace the hard fail-closed `official-direct-zkir` backend with a
   validator-gated path for the first pure public scope;
 - add negative tests that feed malformed typed emitter rows directly,
@@ -2266,6 +2273,8 @@ out/
   contract.direct-zkir-draft.json
   contract.direct-zkir-wire-program.json
   contract.direct-zkir-encoder-input.json
+  contract.direct-zkir-official-emitter.json
+  contract.direct-zkir-official-emitter.map.json
   contract.direct-zkir-raw-preview.json
   contract.direct-zkir-raw-encoder.json
   contract.direct-zkir-raw-text.json
@@ -2990,7 +2999,7 @@ encoding work, but it is still not official Midnight ZKIR and must not
 be submitted or used in place of Compact-generated
 `.zkir` / `.bzkir` files.
 
-`contract.direct-zkir-encoder-input.json` is the fifth
+`contract.direct-zkir-encoder-input.json` is the encoder-facing
 direct-ZKIR-owned artifact. It is derived from the validated internal
 wire program and strips the debug-heavy source draft instruction bodies
 down to an encoder-facing handoff while preserving compact
@@ -3042,8 +3051,20 @@ readiness state and optional blocked handoff. This artifact is the intended inpu
 future raw-ZKIR encoder, but it still records `officialZkir: false` and
 `rawZkirEmitted: false`.
 
-`contract.direct-zkir-raw-preview.json` is the sixth
-direct-ZKIR-owned artifact. It is derived from
+`contract.direct-zkir-official-emitter.json` is the typed
+official-direct emitter model artifact. It is derived from
+`contract.direct-zkir-encoder-input.json` and records typed wires, typed
+instructions, opcode variants, roles, structural blockers, and
+official-emission blockers for the future official serializer. The
+companion `contract.direct-zkir-official-emitter.map.json` records typed
+circuit, wire, instruction, expression, and `sourceInstructionRef` rows
+plus future `.zkir` line placeholders. These files are validation and
+source-reference artifacts only: they still record `officialZkir:
+false`, `rawZkirEmitted: false`, `officialEmitterAvailable: false`, and
+`officialEmissionReady: false`.
+
+`contract.direct-zkir-raw-preview.json` is the experimental raw-preview
+artifact. It is derived from
 `contract.direct-zkir-encoder-input.json` and emits deterministic
 preview text for circuits whose encoder input reports
 `readyForRawEncoder: true`. Skipped proof-boundary circuits may also
@@ -3104,11 +3125,11 @@ Midnight ZKIR artifact. It keeps `officialZkir: false` and
 it byte-for-byte against Compact-managed `.zkir` output as if the schema
 were official.
 
-`contract.direct-zkir-raw-encoder.json` is the seventh direct-ZKIR-owned
-artifact. It is derived from the validated structured preview program,
-not from the human preview text. Its purpose is to give the future raw
-encoder a machine-facing handoff that is stricter than the preview stream
-but still explicitly non-official. It records `format:
+`contract.direct-zkir-raw-encoder.json` is the structured raw-encoder
+payload artifact. It is derived from the validated structured preview
+program, not from the human preview text. Its purpose is to give the
+future raw encoder a machine-facing handoff that is stricter than the
+preview stream but still explicitly non-official. It records `format:
 cabol-direct-zkir-raw-encoder`, `artifactKind:
 cabol-experimental-raw-zkir-encoder`, `officialZkir: false`,
 `rawZkirEmitted: false`, `rawEncoderEmitted`,
@@ -3150,8 +3171,8 @@ machine-oriented encoder boundary after the preview program, so it can
 be compared, replayed, and extended without implying that CABOL has
 matched Midnight's private binary/text ZKIR schema.
 
-`contract.direct-zkir-raw-text.json` is the eighth direct-ZKIR-owned
-artifact. It is derived from `rawEncoderProgram` rows and emits a
+`contract.direct-zkir-raw-text.json` is the raw text candidate artifact.
+It is derived from `rawEncoderProgram` rows and emits a
 deterministic text candidate for ready direct circuits. Ready circuits get
 `direct-zkir/raw-text/<circuit>.zkir.candidate` sidecars and
 `direct-zkir/raw-text/<circuit>.zkir.candidate.map.json` line-map
@@ -3191,7 +3212,7 @@ This is the closest current CABOL-owned text handoff before a real raw
 emitter, but it is still not official Midnight ZKIR and still does not
 set `rawZkirEmitted`.
 
-`contract.direct-zkir-raw-artifact.json` is the ninth direct-ZKIR-owned
+`contract.direct-zkir-raw-artifact.json` is the experimental direct raw
 artifact. It packages validated raw text candidates for ready direct
 circuits into a final experimental direct raw-artifact path under
 `direct-zkir/raw-artifact/<circuit>.zkir.experimental`, with companion
@@ -3350,8 +3371,8 @@ handoff structure. It still keeps `directRawArtifactPath` and
 `directRawArtifactCircuits`, and writes no raw-artifact or raw-artifact
 map sidecar for skipped proof-boundary circuits.
 
-`contract.direct-zkir-comparison.json` is the tenth direct-ZKIR-owned
-artifact and the first reference-comparison handoff. It ties the direct
+`contract.direct-zkir-comparison.json` is the direct-ZKIR comparison
+artifact and reference-comparison handoff. It ties the direct
 plan/boundary/draft/wire-program/encoder-input/raw-preview/raw-encoder/
 raw-text-candidate/raw-artifact family for each circuit to the managed Compact
 reference artifacts produced by the current Compact-backed pipeline. The
@@ -3638,25 +3659,31 @@ Editor tooling uses a lighter in-memory path. The LSP command
 `cabol.compileToMidnight` parses and lowers a `MIDNIGHT-ZKIR-V1`
 document, then returns rendered Compact, Midnight IR JSON, the
 proof plan JSON, direct plan, proof-boundary JSON, draft instruction
-JSON, wire-program JSON, encoder-input JSON, raw-preview JSON,
-in-memory raw-preview map sidecars as path/content pairs plus in-memory
-raw-preview program sidecars as path/content pairs, raw-encoder JSON and
-sidecars, raw-text-candidate JSON and text/map sidecars, direct
-raw-artifact JSON and artifact/map sidecars, direct-ZKIR comparison
-JSON, and diagnostics without invoking Compact and without writing
+JSON, wire-program JSON, encoder-input JSON, typed official-direct
+emitter model JSON, typed official-direct emitter map JSON,
+raw-preview JSON, in-memory raw-preview map sidecars as path/content
+pairs plus in-memory raw-preview program sidecars as path/content pairs,
+raw-encoder JSON and sidecars, raw-text-candidate JSON and text/map
+sidecars, direct raw-artifact JSON and artifact/map sidecars,
+direct-ZKIR comparison JSON, and diagnostics without invoking Compact
+and without writing
 `zkir/` or `keys/` artifacts. The success and error response objects
 both include the same direct-ZKIR keys, including `proofPlan` and
-`directZkirBoundary`, so editor clients can preserve a stable schema
-while reporting parse or target errors. The proof plan returned by the
-LSP carries the same `localProofInputs` / `localProofOutputs` templates
-as the filesystem manifest. The direct plan, boundary, draft, wire
-program, encoder input, raw preview, raw-preview maps/programs, raw
-encoder, raw-text candidate text/maps, raw-artifact files/maps, and
-comparison returned by the LSP are the same JSON shapes as
+`directZkirBoundary`, `directZkirOfficialEmitter`, and
+`directZkirOfficialEmitterMap`, so editor clients can preserve a stable
+schema while reporting parse or target errors. The proof plan returned
+by the LSP carries the same `localProofInputs` / `localProofOutputs`
+templates as the filesystem manifest. The direct plan, boundary, draft,
+wire program, encoder input, official emitter model/map, raw preview,
+raw-preview maps/programs, raw encoder, raw-text candidate text/maps,
+raw-artifact files/maps, and comparison returned by the LSP are the same
+JSON shapes as
 `contract.direct-zkir-plan.json`, `contract.direct-zkir-boundary.json`,
 `contract.direct-zkir-draft.json`,
 `contract.direct-zkir-wire-program.json`,
-`contract.direct-zkir-encoder-input.json`, and
+`contract.direct-zkir-encoder-input.json`,
+`contract.direct-zkir-official-emitter.json`,
+`contract.direct-zkir-official-emitter.map.json`, and
 `contract.direct-zkir-raw-preview.json`, the
 `direct-zkir/raw-preview/*.zkir.preview.map.json` and
 `direct-zkir/raw-preview/*.zkir.preview.program.json` sidecars,

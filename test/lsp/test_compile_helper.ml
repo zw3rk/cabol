@@ -104,6 +104,7 @@ let midnight_preview_compiles _ =
         direct_zkir_wire_program;
         direct_zkir_encoder_input;
         direct_zkir_official_emitter;
+        direct_zkir_official_emitter_map;
         direct_zkir_raw_preview;
         direct_zkir_raw_preview_maps;
         direct_zkir_raw_preview_programs;
@@ -147,6 +148,8 @@ let midnight_preview_compiles _ =
       (String.length direct_zkir_encoder_input > 0);
     assert_bool "direct ZKIR official emitter non-empty"
       (String.length direct_zkir_official_emitter > 0);
+    assert_bool "direct ZKIR official emitter map non-empty"
+      (String.length direct_zkir_official_emitter_map > 0);
     assert_bool "direct ZKIR raw preview non-empty"
       (String.length direct_zkir_raw_preview > 0);
     assert_bool "ledger preview returns raw-preview map sidecars"
@@ -236,6 +239,9 @@ let midnight_preview_compiles _ =
     assert_bool "ledger preview blocks official scope"
       (contains direct_zkir_official_emitter
          {|"status": "blocked-by-official-scope"|});
+    assert_bool "official emitter map has expected format"
+      (contains direct_zkir_official_emitter_map
+         {|"format": "cabol-direct-zkir-official-emitter-map"|});
     assert_bool "raw preview has expected format"
       (contains direct_zkir_raw_preview
          {|"format": "cabol-direct-zkir-raw-preview"|});
@@ -337,6 +343,7 @@ let midnight_preview_includes_direct_zkir_plan _ =
         direct_zkir_wire_program;
         direct_zkir_encoder_input;
         direct_zkir_official_emitter;
+        direct_zkir_official_emitter_map;
         direct_zkir_raw_preview;
         direct_zkir_raw_preview_maps;
         direct_zkir_raw_preview_programs;
@@ -549,6 +556,9 @@ let midnight_preview_includes_direct_zkir_plan _ =
     assert_bool "official emitter records pure candidate circuit"
       (contains direct_zkir_official_emitter
          {|"phaseScopeCandidateCircuits": [ "commit" ]|});
+    assert_bool "official emitter map preserves instruction refs"
+      (contains direct_zkir_official_emitter_map
+         {|"sourceInstructionRef": {|});
     assert_bool "raw preview has expected format"
       (contains direct_zkir_raw_preview
          {|"format": "cabol-direct-zkir-raw-preview"|});

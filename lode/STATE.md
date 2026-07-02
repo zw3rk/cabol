@@ -1424,6 +1424,7 @@ local `input-adapter` / `proof-setup` diagnostic:
 `contract.direct-zkir-wire-program.json`,
 `contract.direct-zkir-encoder-input.json`,
 `contract.direct-zkir-official-emitter.json`,
+`contract.direct-zkir-official-emitter.map.json`,
 `contract.direct-zkir-raw-preview.json`,
 raw-preview sidecars under
 `direct-zkir/raw-preview/<circuit>.zkir.preview` plus line-map sidecars
@@ -1447,9 +1448,9 @@ sidecars under
 `diagnostics.json`; the proof artifact index records the compact
 proof-runner view of `proofCircuits`, `proofPlan`,
 `directZkirBoundaryArtifact`, embedded `directZkirBoundary`,
-`officialDirectEmitterArtifact`, `officialDirectEmitter`,
-`proofArtifactStatus`, generated artifacts, and toolchain status, while
-the manifest records fixed
+`officialDirectEmitterArtifact`, `officialDirectEmitterMapArtifact`,
+`officialDirectEmitter`, `proofArtifactStatus`, generated artifacts, and
+toolchain status, while the manifest records fixed
 artifact filenames, top-level ABI identity fields
 (`abiVersion: cabol-midnight-abi-v1`, `abiSchemaVersion: 3`), the
 current backend mode (`compact-managed-zkir`), the current direct backend
@@ -1459,9 +1460,13 @@ mode (`experimental-direct-handoff`), non-official direct-output flags
 `proofSurfaceSummary` fields, `backendModeStatus`,
 `effectiveBackendMode`, a versioned `backendModePolicy` object, and an
 `officialDirectEmitter` summary. The official emitter summary points to
-`contract.direct-zkir-official-emitter.json`; this artifact is a typed
-model and validation surface only. It can classify pure public circuits
-such as the pure hash `commit` circuit as
+`contract.direct-zkir-official-emitter.json` and its source-reference
+sidecar `contract.direct-zkir-official-emitter.map.json`; these artifacts
+are a typed model and validation/source-map surface only. The sidecar
+preserves typed circuit, wire, instruction, expression, and
+source-instruction reference rows with future `.zkir` line placeholders.
+The model can classify pure public circuits such as the pure hash
+`commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
 witness, disclosure, map, rejection, display, unsupported opcode,
 missing-payload, and unresolved-wire cases remain structural blockers.
@@ -1709,7 +1714,8 @@ experimental-direct-handoff`, the versioned `backendModePolicy` JSON,
 rendered Compact, Midnight IR JSON, proof-plan JSON, the direct-ZKIR
 plan JSON, proof-boundary JSON, draft instruction JSON, wire-program
 JSON, encoder-input JSON, the typed official-direct emitter model JSON,
-raw-preview JSON, in-memory raw-preview map/program sidecars,
+the typed official-direct emitter map JSON, raw-preview JSON,
+in-memory raw-preview map/program sidecars,
 raw-encoder JSON and sidecars, raw-text-candidate JSON and text/map
 sidecars, direct raw-artifact JSON and artifact/map sidecars, the
 direct-ZKIR comparison JSON, and Midnight diagnostics without invoking
@@ -1717,8 +1723,9 @@ Compact or writing ZKIR/key artifacts. The proof-plan preview contains
 the same `localProofInputs` / `localProofOutputs` templates as the
 filesystem manifest. The success and error response objects both include
 the same direct-ZKIR keys, including `proofPlan`, `directZkirBoundary`,
-and `directZkirOfficialEmitter`, so editor clients can keep a stable
-preview schema while surfacing parse or target errors. The direct-ZKIR
+`directZkirOfficialEmitter`, and `directZkirOfficialEmitterMap`, so
+editor clients can keep a stable preview schema while surfacing parse or
+target errors. The direct-ZKIR
 comparison preview now treats generated
 sidecars as in-memory artifacts, records `source: "in-memory"` sidecar
 status rows, verifies their digests without touching the filesystem, and

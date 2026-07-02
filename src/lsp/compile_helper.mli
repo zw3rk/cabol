@@ -18,6 +18,7 @@ type midnight_ok = {
   direct_zkir_wire_program : string;
   direct_zkir_encoder_input : string;
   direct_zkir_official_emitter : string;
+  direct_zkir_official_emitter_map : string;
   direct_zkir_raw_preview : string;
   direct_zkir_raw_preview_maps : (string * string) list;
   direct_zkir_raw_preview_programs : (string * string) list;
@@ -54,8 +55,8 @@ val compile_to_uplc :
     the CABOL-owned proof-plan JSON, the CABOL-owned direct-ZKIR plan
     JSON, the CABOL-owned proof-boundary JSON, the CABOL-owned direct-ZKIR
     draft instruction JSON, the CABOL-owned direct-ZKIR wire-program JSON,
-    the CABOL-owned typed official-direct emitter model JSON, the
-    CABOL-owned direct-ZKIR raw-preview JSON, the in-memory raw-preview map/program
+    the CABOL-owned typed official-direct emitter model JSON, its
+    source-map/reference JSON, the CABOL-owned direct-ZKIR raw-preview JSON, the in-memory raw-preview map/program
     sidecars, the CABOL-owned experimental raw-encoder JSON and sidecars,
     the CABOL-owned experimental raw text candidate JSON and text/map
     sidecars, the CABOL-owned experimental direct raw-artifact JSON and

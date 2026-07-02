@@ -60,6 +60,7 @@ type instruction = {
   expression_id : string option;
   expression_kind : string option;
   payload_present : bool;
+  source_instruction_ref : Yojson.Safe.t option;
 }
 
 type circuit = {
@@ -259,6 +260,7 @@ let instruction_of_yojson json =
     expression_id = assoc_string "expressionId" json;
     expression_kind = assoc_string "expressionKind" json;
     payload_present = assoc "encoderPayload" json <> None;
+    source_instruction_ref = assoc "sourceInstructionRef" json;
   }
 
 let wire_ids wires = List.map (fun wire -> wire.wire_id) wires
@@ -387,6 +389,7 @@ let instruction_to_yojson instruction =
       ("expressionId", opt_string_json instruction.expression_id);
       ("expressionKind", opt_string_json instruction.expression_kind);
       ("encoderPayloadPresent", `Bool instruction.payload_present);
+      ("sourceInstructionRef", opt_json instruction.source_instruction_ref);
       ( "officialScopeBlocker",
         match opcode_scope_blocker instruction.opcode with
         | None -> `Null
@@ -497,12 +500,13 @@ let to_yojson ?(source_encoder_input =
     ]
 
 let summary_json ?(artifact = "contract.direct-zkir-official-emitter.json")
-    emitter =
+    ?(map_artifact = "contract.direct-zkir-official-emitter.map.json") emitter =
   `Assoc
     [
       ("format", `String "cabol-direct-zkir-official-emitter-summary");
       ("version", `Int 1);
       ("artifact", `String artifact);
+      ("mapArtifact", `String map_artifact);
       ("status", field_or_null "status" emitter);
       ("officialScope", field_or_null "officialScope" emitter);
       ("officialZkir", field_or_null "officialZkir" emitter);
@@ -522,3 +526,116 @@ let summary_json ?(artifact = "contract.direct-zkir-official-emitter.json")
 
 let render ?source_encoder_input ir =
   to_yojson ?source_encoder_input ir |> Midnight_ir.pp_json
+
+let source_ref_field instruction =
+  match instruction.source_instruction_ref with
+  | None -> `Null
+  | Some value -> value
+
+let wire_map_row ~circuit_name row_index wire =
+  `Assoc
+    [
+      ("row", `Int row_index);
+      ("kind", `String "typed-wire");
+      ("circuit", `String circuit_name);
+      ("wireId", `String wire.wire_id);
+      ("sourceKind", `String (source_kind_to_string wire.source_kind));
+      ("role", opt_string_json (Option.map role_to_string wire.role));
+      ("type", opt_string_json wire.typ);
+      ("valueName", opt_string_json wire.value_name);
+      ("sourceName", opt_string_json wire.source_name);
+      ("expressionId", opt_string_json wire.expression_id);
+    ]
+
+let instruction_map_row ~circuit_name row_index instruction =
+  `Assoc
+    [
+      ("row", `Int row_index);
+      ("kind", `String "typed-instruction");
+      ("circuit", `String circuit_name);
+      ("instructionId", `String instruction.instruction_id);
+      ("phase", opt_string_json instruction.phase);
+      ("wireOpcode", `String (opcode_to_string instruction.opcode));
+      ("rawWireOpcode", `String instruction.raw_opcode);
+      ("expressionId", opt_string_json instruction.expression_id);
+      ("expressionKind", opt_string_json instruction.expression_kind);
+      ("inputWireIds", string_list_json instruction.input_wire_ids);
+      ("outputWireIds", string_list_json instruction.output_wire_ids);
+      ("encoderPayloadPresent", `Bool instruction.payload_present);
+      ("sourceInstructionRef", source_ref_field instruction);
+      ("futureZkirLine", `Null);
+      ("futureZkirColumn", `Null);
+    ]
+
+let circuit_map_rows row_start circuit =
+  let name = circuit_name circuit in
+  let header =
+    `Assoc
+      [
+        ("row", `Int row_start);
+        ("kind", `String "typed-circuit");
+        ("circuit", `String name);
+        ("sourceName", opt_string_json circuit.source_name);
+        ("compactName", opt_string_json circuit.compact_name);
+        ("returnType", opt_string_json circuit.return_type);
+        ("purePublicCandidate", `Bool (circuit.structural_blockers = []));
+        ("structuralBlockers", string_list_json circuit.structural_blockers);
+        ( "officialEmissionBlockers",
+          string_list_json (circuit_official_blockers circuit) );
+      ]
+  in
+  let wire_start = row_start + 1 in
+  let wire_rows =
+    circuit.wires
+    |> List.mapi (fun index wire ->
+           wire_map_row ~circuit_name:name (wire_start + index) wire)
+  in
+  let instruction_start = wire_start + List.length circuit.wires in
+  let instruction_rows =
+    circuit.instructions
+    |> List.mapi (fun index instruction ->
+           instruction_map_row ~circuit_name:name
+             (instruction_start + index) instruction)
+  in
+  header :: wire_rows @ instruction_rows
+
+let map_rows model =
+  let _next_row, rows =
+    List.fold_left
+      (fun (row, acc) circuit ->
+        let circuit_rows = circuit_map_rows row circuit in
+        (row + List.length circuit_rows, acc @ circuit_rows))
+      (1, []) model.circuits
+  in
+  rows
+
+let map_json ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
+    ?(source_emitter_model = "contract.direct-zkir-official-emitter.json") ir =
+  let encoder_input = Direct_zkir_encoder_input.to_yojson ir in
+  let model = model_of_encoder_input ~source_encoder_input encoder_input in
+  let rows = map_rows model in
+  `Assoc
+    [
+      ("format", `String "cabol-direct-zkir-official-emitter-map");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ( "artifactKind",
+        `String "cabol-official-direct-emitter-source-map" );
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("officialEmitterAvailable", `Bool false);
+      ("officialEmissionReady", `Bool false);
+      ("sourceEncoderInput", `String source_encoder_input);
+      ("sourceEmitterModel", `String source_emitter_model);
+      ("futureZkirArtifact", `Null);
+      ("contract", opt_string_json model.contract);
+      ("mappedCircuitCount", `Int (List.length model.circuits));
+      ("mappedRowCount", `Int (List.length rows));
+      ("lineMappings", `List rows);
+      ( "message",
+        `String
+          "CABOL preserved typed official-direct emitter source references for future official .zkir emission. No official ZKIR text has been emitted yet." );
+    ]
+
+let render_map ?source_encoder_input ?source_emitter_model ir =
+  map_json ?source_encoder_input ?source_emitter_model ir |> Midnight_ir.pp_json
