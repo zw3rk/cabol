@@ -267,6 +267,13 @@
 > still build for the nonrecursive 194,591-byte / 2,348-line /
 > 335-builtin profile, while warmed `Theorems` still times out after
 > 300s.
+> A later current-HEAD Bank-08 optimizer check rebuilt `Spec`,
+> `Prepared`, and `Obligations`; the warm rerun replayed `Prepared`
+> quickly but `CabolBlaster.Optimize` timed out under 180s. A source
+> variant that lowered the exact account-input datum-field witness to
+> `COUNT AT LEAST 1` rebuilt `Obligations` but still timed out in warm
+> `Optimize`, so do not promote that input-datum lower-bound as a
+> standalone fix.
 > Bank-09, bank-10, and the bank-11..13 cheque fixtures now carry their
 > remaining obvious runtime-guard witnesses in source; bank-12
 > `Spec`/`Obligations` verifies the new owner-hash witness, but a

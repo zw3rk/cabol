@@ -2894,6 +2894,13 @@ dependencies.
   a 13-source-hypothesis / 28-valid-context-hypothesis / 257-line
   generated theorem, but warmed `CabolBlaster.Theorems` still times out
   after 300s.
+  A later current-HEAD Bank-08 optimizer check rebuilt `Spec`,
+  `Prepared`, and `Obligations`; the warm rerun replayed `Prepared`
+  quickly, but `CabolBlaster.Optimize` timed out under 180s. A source
+  variant that lowered the exact account-input datum-field witness to
+  `COUNT AT LEAST 1` rebuilt `Obligations` but still timed out in warm
+  `Optimize`, so keep Bank-08 on optimizer/proof-shape work rather than
+  promoting that input-datum lower-bound as a standalone fix.
   Bank 02 now keeps exact account input and account output counts while
   using lower-bound account datum-field hypotheses (`COUNT AT LEAST 1`).
   The exact account-output count is intentional because

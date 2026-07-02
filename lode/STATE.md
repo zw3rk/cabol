@@ -577,6 +577,19 @@ generated theorem has 13 source hypotheses, 28 valid-context
 hypotheses, and 257 lines. Warmed `CabolBlaster.Theorems` still times
 out after 300s, so Bank-08 remains theorem-side proof-search work.
 
+2026-07-03 bank-08 optimizer/source-shape probe: a fresh current-HEAD
+`/tmp/cabol-bank08-next-proof` regeneration records the same
+nonrecursive 194,591-byte / 2,348-line / 335-builtin profile and a
+258-line theorem. The cold run reached `CabolBlaster.Optimize` after
+building `Spec`, `Prepared`, and `Obligations`; the warmed rerun replayed
+`Prepared` quickly but `CabolBlaster.Optimize` timed out under a 180s
+shell cap. A source variant that lowered the exact
+account-input datum-field witness from `COUNT 1` to `COUNT AT LEAST 1`
+generated the same profile and rebuilt `Obligations`, but warm
+`CabolBlaster.Optimize` still timed out under 180s, so the variant was
+not promoted. Keep Bank-08 on optimizer/proof-shape work rather than
+exact input-datum witness pruning.
+
 2026-07-02 bank-02 follow-up: the source theorem keeps exact
 account-script input and account-script output counts, while the
 account datum-field predicates stay lower-bound (`COUNT AT LEAST 1`).
