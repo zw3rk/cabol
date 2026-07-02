@@ -1772,9 +1772,15 @@ the generated replay-schema property: ABI/proof-boundary rows expose
 `mapBoundary.key` / `mapBoundary.value`, replay rows use
 `value.mapEntries`, key and value payloads are recursively validated,
 duplicate normalized keys fail in `input-adapter`, and raw map payloads
-stay redacted. This is not yet a generated official-direct map scenario
-because CABOL cannot honestly emit official map lookup proof artifacts
-until map-root/membership semantics exist in the ZKIR lowering.
+stay redacted. Ledger map lookup circuits now also emit a
+`mapLookupEvidence` contract in the direct boundary, proof plan,
+input-adapter contract, and proof-runner input contract. That row binds
+the selected map name, selected key expression, key/value boundary
+domains, and the still-required map-root/snapshot commitment,
+membership evidence, non-membership policy, duplicate-key rejection, and
+value-domain checks. This is not yet a generated official-direct map
+scenario because CABOL cannot honestly emit official map lookup proof
+artifacts until those semantics exist in the ZKIR lowering.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2217,11 +2223,14 @@ with `MIDNIGHT-GROUP-001` instead of silently becoming a scalar proof
 output. For future map lookup paths, replay validation already checks
 `mapBoundary` metadata, requires `value.mapEntries`, validates each
 key/value payload, rejects duplicate normalized keys, and redacts the
-supplied entries, but that validation is not an official map lookup
-promotion. Map lookup still needs IrSource/proof semantics for map-root
-binding, membership or non-membership evidence, selected-key binding,
-and duplicate-key semantics before generated proof-runner artifacts can
-cover it. Unverified runner success, verifier rejection, other bad
+supplied entries. The ABI/proof boundary now also exposes
+`mapLookupEvidence` rows for ledger lookup expressions, including the
+selected key expression and required evidence vocabulary, but that
+metadata is not an official map lookup promotion. Map lookup still needs
+IrSource/proof semantics for map-root binding, membership or
+non-membership evidence, selected-value binding, and duplicate-key
+semantics before generated proof-runner artifacts can cover it.
+Unverified runner success, verifier rejection, other bad
 replay inputs, stale artifacts, disclosed writes, whole-group ledger
 returns, actual map lookup ledger reads, witnesses, and the
 bulletin-board flows still remain blocked or candidate-only.
@@ -2443,6 +2452,11 @@ The pure linkage-map lookup fixture now reaches
 candidate text row and map sidecar, and still keeps
 `officialZkir: false`, `rawZkirEmitted: false`, and
 `officialFormatFinalized: false`.
+Ledger map lookup circuits additionally record `mapLookupEvidence`
+metadata in the proof boundary and ABI/proof-runner contracts. The row
+is intentionally marked `blocked-map-lookup-evidence-not-lowered` until
+the IrSource writer can bind the selected key/value to committed
+map-snapshot membership evidence.
 Non-disclosed `wire.map-insert` rows now reach the AST-backed
 official-text candidate gate when the map is local to the circuit. The
 payload validator uses the concrete encoder-input map insert fields

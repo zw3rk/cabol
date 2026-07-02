@@ -5070,21 +5070,34 @@ let official_proof_runner_input_contract_json midnight_abi =
     |> List.map (fun row ->
            let entry_arguments = assoc_list "entryArguments" row in
            let ledger_snapshots = assoc_list "ledgerSnapshots" row in
+           let map_lookup_evidence = assoc_list "mapLookupEvidence" row in
            let witness_returns = assoc_list "witnessReturns" row in
+           let map_lookup_fields =
+             if map_lookup_evidence = [] then []
+             else
+               [
+                 ("mapLookupEvidence", `List map_lookup_evidence);
+                 ( "mapLookupEvidenceCount",
+                   `Int (List.length map_lookup_evidence) );
+               ]
+           in
            `Assoc
-             [
-               ("compactName", field_or_null "compactName" row);
-               ("proofSurface", field_or_null "proofSurface" row);
-               ("proofRequired", field_or_null "proofRequired" row);
-               ("entryArguments", `List entry_arguments);
-               ("ledgerSnapshots", `List ledger_snapshots);
-               ("witnessReturns", `List witness_returns);
-               ("entryArgumentCount", `Int (List.length entry_arguments));
-               ("ledgerSnapshotCount", `Int (List.length ledger_snapshots));
-               ("witnessReturnCount", `Int (List.length witness_returns));
-               ( "requiredWitnessReturnCount",
-                 `Int (required_json_count witness_returns) );
-             ])
+             ([
+                ("compactName", field_or_null "compactName" row);
+                ("proofSurface", field_or_null "proofSurface" row);
+                ("proofRequired", field_or_null "proofRequired" row);
+                ("entryArguments", `List entry_arguments);
+                ("ledgerSnapshots", `List ledger_snapshots);
+              ]
+             @ map_lookup_fields
+             @ [
+                 ("witnessReturns", `List witness_returns);
+                 ("entryArgumentCount", `Int (List.length entry_arguments));
+                 ("ledgerSnapshotCount", `Int (List.length ledger_snapshots));
+                 ("witnessReturnCount", `Int (List.length witness_returns));
+                 ( "requiredWitnessReturnCount",
+                   `Int (required_json_count witness_returns) );
+               ]))
   in
   let sum_field name =
     circuit_rows
@@ -6891,27 +6904,35 @@ let local_proof_return_output_json return_type return_boundary =
       ("boundary", return_boundary);
     ]
 
-let local_proof_inputs_json public_arg_boundaries ledger_read_boundaries
-    witness_callback_boundaries =
+let local_proof_inputs_json ?(map_lookup_evidence = []) public_arg_boundaries
+    ledger_read_boundaries witness_callback_boundaries =
+  let map_lookup_fields =
+    if map_lookup_evidence = [] then []
+    else [ ("mapLookupEvidence", `List map_lookup_evidence) ]
+  in
   `Assoc
-    [
-      ("version", `Int 1);
-      ( "entryArguments",
-        `List
-          (List.map
-             (local_proof_input_row ~input_kind:"entry-argument"
-                ~failure_phase:"input-adapter")
-             public_arg_boundaries) );
-      ( "ledgerSnapshots",
-        `List
-          (List.map
-             (local_proof_input_row ~input_kind:"ledger-snapshot"
-                ~failure_phase:"input-adapter")
-             ledger_read_boundaries) );
-      ( "witnessReturns",
-        `List (List.map local_proof_witness_return_row witness_callback_boundaries)
-      );
-    ]
+    ([
+       ("version", `Int 1);
+       ( "entryArguments",
+         `List
+           (List.map
+              (local_proof_input_row ~input_kind:"entry-argument"
+                 ~failure_phase:"input-adapter")
+              public_arg_boundaries) );
+       ( "ledgerSnapshots",
+         `List
+           (List.map
+              (local_proof_input_row ~input_kind:"ledger-snapshot"
+                 ~failure_phase:"input-adapter")
+              ledger_read_boundaries) );
+     ]
+    @ map_lookup_fields
+    @ [
+        ( "witnessReturns",
+          `List
+            (List.map local_proof_witness_return_row witness_callback_boundaries)
+        );
+      ])
 
 let local_proof_outputs_json return_type return_boundary ledger_write_boundaries =
   `Assoc
@@ -6966,6 +6987,13 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
   let ledger_write_boundaries =
     boundary_list_field boundary "ledgerWriteBoundaries"
   in
+  let map_lookup_evidence =
+    boundary_list_field boundary "mapLookupEvidence"
+  in
+  let map_lookup_fields =
+    if map_lookup_evidence = [] then []
+    else [ ("mapLookupEvidence", `List map_lookup_evidence) ]
+  in
   let return_boundary = proof_return_boundary_json circuit.return_type in
   let local_proof_inputs =
     match boundary with
@@ -6974,10 +7002,11 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
         | Some value -> value
         | None ->
             local_proof_inputs_json public_arg_boundaries
-              ledger_read_boundaries witness_callback_boundaries)
+              ledger_read_boundaries witness_callback_boundaries
+              ~map_lookup_evidence)
     | None ->
-        local_proof_inputs_json public_arg_boundaries ledger_read_boundaries
-          witness_callback_boundaries
+      local_proof_inputs_json public_arg_boundaries ledger_read_boundaries
+          witness_callback_boundaries ~map_lookup_evidence
   in
   let local_proof_outputs =
     match boundary with
@@ -6992,30 +7021,33 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
           ledger_write_boundaries
   in
   `Assoc
-    [
-      ("sourceName", `String circuit.source_name);
-      ("compactName", `String circuit.compact_name);
-      ("proofRequired", `Bool proof_required);
-      ("proofSurface", `String proof_surface);
-      ("proofArtifactPolicy", `String proof_artifact_policy);
-      ( "publicArgs",
-        string_list_json
-          (List.map
-             (fun (decl : Midnight_ir.declaration) -> decl.compact_name)
-             circuit.public_args) );
-      ("publicArgBoundaries", `List public_arg_boundaries);
-      ("witnessCallbacks", string_list_json io.witness_callbacks);
-      ("witnessCallbackBoundaries", `List witness_callback_boundaries);
-      ("ledgerReads", string_list_json io.ledger_reads);
-      ("ledgerReadBoundaries", `List ledger_read_boundaries);
-      ("ledgerWrites", string_list_json io.ledger_writes);
-      ("ledgerWriteBoundaries", `List ledger_write_boundaries);
-      ("returnType", `String circuit.return_type);
-      ("returnExactByteLength", exact_byte_length_json circuit.return_type);
-      ("returnBoundary", return_boundary);
-      ("localProofInputs", local_proof_inputs);
-      ("localProofOutputs", local_proof_outputs);
-    ]
+    ([
+       ("sourceName", `String circuit.source_name);
+       ("compactName", `String circuit.compact_name);
+       ("proofRequired", `Bool proof_required);
+       ("proofSurface", `String proof_surface);
+       ("proofArtifactPolicy", `String proof_artifact_policy);
+       ( "publicArgs",
+         string_list_json
+           (List.map
+              (fun (decl : Midnight_ir.declaration) -> decl.compact_name)
+              circuit.public_args) );
+       ("publicArgBoundaries", `List public_arg_boundaries);
+       ("witnessCallbacks", string_list_json io.witness_callbacks);
+       ("witnessCallbackBoundaries", `List witness_callback_boundaries);
+       ("ledgerReads", string_list_json io.ledger_reads);
+       ("ledgerReadBoundaries", `List ledger_read_boundaries);
+     ]
+    @ map_lookup_fields
+    @ [
+        ("ledgerWrites", string_list_json io.ledger_writes);
+        ("ledgerWriteBoundaries", `List ledger_write_boundaries);
+        ("returnType", `String circuit.return_type);
+        ("returnExactByteLength", exact_byte_length_json circuit.return_type);
+        ("returnBoundary", return_boundary);
+        ("localProofInputs", local_proof_inputs);
+        ("localProofOutputs", local_proof_outputs);
+      ])
 
 let proof_plan_circuit_rows (ir : Midnight_ir.t) =
   let ledger_names = names_for_storage Midnight_ir.Ledger ir in
@@ -7076,15 +7108,21 @@ let proof_plan_json (ir : Midnight_ir.t) =
 
 let input_adapter_contract_circuit_json row =
   let local_inputs = field_or_null "localProofInputs" row in
+  let map_lookup_fields =
+    match field_or_null "mapLookupEvidence" local_inputs with
+    | `List (_ :: _) as value -> [ ("mapLookupEvidence", value) ]
+    | _ -> []
+  in
   `Assoc
-    [
-      ("compactName", field_or_null "compactName" row);
-      ("proofSurface", field_or_null "proofSurface" row);
-      ("proofRequired", field_or_null "proofRequired" row);
-      ("entryArguments", field_or_null "entryArguments" local_inputs);
-      ("ledgerSnapshots", field_or_null "ledgerSnapshots" local_inputs);
-      ("witnessReturns", field_or_null "witnessReturns" local_inputs);
-    ]
+    ([
+       ("compactName", field_or_null "compactName" row);
+       ("proofSurface", field_or_null "proofSurface" row);
+       ("proofRequired", field_or_null "proofRequired" row);
+       ("entryArguments", field_or_null "entryArguments" local_inputs);
+       ("ledgerSnapshots", field_or_null "ledgerSnapshots" local_inputs);
+     ]
+    @ map_lookup_fields
+    @ [ ("witnessReturns", field_or_null "witnessReturns" local_inputs) ])
 
 let input_adapter_contract_json circuit_rows =
   `Assoc

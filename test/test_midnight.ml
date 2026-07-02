@@ -17667,6 +17667,63 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
           key_hex duplicate_key)
        "official-proof-runner-replay-duplicate-map-key:input-adapter:ledgerSnapshots:balances")
 
+let test_midnight_map_lookup_boundary_records_selected_evidence _ =
+  let ir =
+    parse_ledger_map_lookup_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal [] ir.diagnostics;
+  let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
+  assert_contains "map lookup boundary records evidence section"
+    {|"mapLookupEvidence": [|} direct_boundary;
+  assert_contains "map lookup boundary records evidence kind"
+    {|"evidenceKind": "ledger-map-lookup"|} direct_boundary;
+  assert_contains "map lookup boundary records selected map"
+    {|"mapName": "balances"|} direct_boundary;
+  assert_contains "map lookup boundary records selected key"
+    {|"selectedKey": {|} direct_boundary;
+  assert_contains "map lookup boundary records key expression"
+    {|"compact": "account_key"|} direct_boundary;
+  assert_contains "map lookup boundary records selected value boundary"
+    {|"selectedValueBoundary": {|} direct_boundary;
+  assert_contains "map lookup boundary records map commitment requirement"
+    {|"map-root-or-snapshot-commitment"|} direct_boundary;
+  assert_contains "map lookup boundary records membership requirement"
+    {|"membership-evidence"|} direct_boundary;
+  assert_contains "map lookup boundary records duplicate key requirement"
+    {|"duplicate-key-rejection"|} direct_boundary;
+  assert_contains "map lookup boundary keeps promotion blocked"
+    {|"promotionStatus": "blocked-map-lookup-evidence-not-lowered"|}
+    direct_boundary;
+  assert_contains "map lookup boundary records current validation limit"
+    {|"currentReplayValidation": "map-shape-domain-and-duplicate-key-only"|}
+    direct_boundary;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  assert_contains "map lookup ABI proof plan records evidence"
+    {|"mapLookupEvidence": [|} midnight_abi;
+  assert_contains "map lookup ABI input adapter records evidence"
+    {|"inputKind": "map-lookup-evidence"|} midnight_abi;
+  assert_contains "map lookup ABI records selected key type"
+    {|"keyType": "Bytes<32>"|} midnight_abi;
+  assert_contains "map lookup ABI records selected value type"
+    {|"valueType": "Uint<64>"|} midnight_abi;
+  let _required_count, proof_runner_input_contract =
+    Cabol_midnight.Backend.official_proof_runner_input_contract_json
+      (Yojson.Safe.from_string midnight_abi)
+  in
+  let proof_runner_input_contract_text =
+    Cabol_midnight.Midnight_ir.pp_json proof_runner_input_contract
+  in
+  assert_contains "proof runner input contract carries map evidence"
+    {|"mapLookupEvidence": [|} proof_runner_input_contract_text;
+  assert_contains "proof runner input contract counts map evidence"
+    {|"mapLookupEvidenceCount": 1|} proof_runner_input_contract_text;
+  assert_contains "proof runner input contract keeps replay input count"
+    {|"requiredReplayInputCount": 2|} proof_runner_input_contract_text
+
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
   let root = make_temp_dir "cabol_midnight_toolchain_pure_missing" in
@@ -18311,7 +18368,14 @@ END CONTRACT MAP-LOOKUP-OCCURS-KEY.
   assert_contains "map lookup uses guarded key expression"
     "out_value = disclose(balances.lookup((pos == 1 ?" compact;
   assert_not_contains "map lookup OCCURS key avoids raw array access" "keys["
-    compact
+    compact;
+  let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
+  assert_contains "map lookup OCCURS boundary records evidence"
+    {|"mapLookupEvidence": [|} direct_boundary;
+  assert_contains "map lookup OCCURS boundary records guarded selected key"
+    {|"compact": "(pos == 1 ?|} direct_boundary;
+  assert_contains "map lookup OCCURS boundary records materialized key arm"
+    "pos == 2 ? passing_key" direct_boundary
 
 let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   let ir =
@@ -30621,6 +30685,8 @@ let suite =
          >:: test_midnight_input_adapter_checks_entry_map_ledger_snapshots;
          "official replay validates map ledger snapshots"
          >:: test_midnight_official_replay_validates_map_ledger_snapshots;
+         "map lookup proof boundary records selected evidence"
+         >:: test_midnight_map_lookup_boundary_records_selected_evidence;
          "pure compact toolchain requires managed artifacts"
          >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"

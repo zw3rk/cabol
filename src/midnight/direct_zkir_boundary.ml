@@ -277,6 +277,7 @@ let ledger_write_for_expr ledger_names expr =
 type boundary_acc = {
   ledger_reads : string list;
   ledger_writes : string list;
+  map_lookup_evidence : Yojson.Safe.t list;
   witness_callbacks : Yojson.Safe.t list;
   disclosure_moves : Yojson.Safe.t list;
   rejection_points : Yojson.Safe.t list;
@@ -287,6 +288,7 @@ let empty_acc =
   {
     ledger_reads = [];
     ledger_writes = [];
+    map_lookup_evidence = [];
     witness_callbacks = [];
     disclosure_moves = [];
     rejection_points = [];
@@ -297,14 +299,69 @@ let merge_acc left right =
   {
     ledger_reads = unique_strings (left.ledger_reads @ right.ledger_reads);
     ledger_writes = unique_strings (left.ledger_writes @ right.ledger_writes);
+    map_lookup_evidence =
+      left.map_lookup_evidence @ right.map_lookup_evidence;
     witness_callbacks = left.witness_callbacks @ right.witness_callbacks;
     disclosure_moves = left.disclosure_moves @ right.disclosure_moves;
     rejection_points = left.rejection_points @ right.rejection_points;
     display_diagnostics = left.display_diagnostics @ right.display_diagnostics;
   }
 
-let acc_of_expr ledger_names expr =
-  { empty_acc with ledger_reads = ledger_references ledger_names expr }
+let map_lookup_evidence_json ir map_name key_compact loc =
+  match find_decl_by_compact ir map_name with
+  | Some { map_of = Some map_decl; _ } ->
+      let key_type = compact_type_of_map_type map_decl.key_type in
+      let value_type = compact_type_of_map_type map_decl.value_type in
+      let key_expr = expression key_compact key_compact in
+      Some
+        (`Assoc
+          [
+            ("inputKind", `String "map-lookup-evidence");
+            ("evidenceKind", `String "ledger-map-lookup");
+            ("failurePhase", `String "input-adapter");
+            ("required", `Bool true);
+            ("mapName", `String map_name);
+            ("ledgerSnapshotCompactName", `String map_name);
+            ("mapBoundary", map_boundary_json map_decl);
+            ("keyType", `String key_type);
+            ("valueType", `String value_type);
+            ( "selectedKey",
+              expression_boundary_json ~compact_type:key_type ir key_expr );
+            ("selectedValueBoundary", map_component_boundary_json map_decl.value_type);
+            ("selectedValueVisibility", `String "public-proof-input");
+            ("mapPayloadVisibility", `String "redacted-replay-payload");
+            ( "requiredEvidence",
+              string_list_json
+                [
+                  "selected-key-binding";
+                  "selected-value-binding";
+                  "map-root-or-snapshot-commitment";
+                  "membership-evidence";
+                  "non-membership-policy";
+                  "duplicate-key-rejection";
+                  "value-domain-check";
+                ] );
+            ( "currentReplayValidation",
+              `String "map-shape-domain-and-duplicate-key-only" );
+            ( "promotionStatus",
+              `String "blocked-map-lookup-evidence-not-lowered" );
+            ("location", loc_to_yojson loc);
+          ])
+  | _ -> None
+
+let map_lookup_evidence_of_expr ir ledger_names loc expr =
+  match Direct_zkir_plan.parse_map_lookup expr.compact with
+  | Some (map_name, key_compact) when Hashtbl.mem ledger_names map_name ->
+      map_lookup_evidence_json ir map_name key_compact loc
+      |> Option.to_list
+  | _ -> []
+
+let acc_of_expr ir ledger_names loc expr =
+  {
+    empty_acc with
+    ledger_reads = ledger_references ledger_names expr;
+    map_lookup_evidence = map_lookup_evidence_of_expr ir ledger_names loc expr;
+  }
 
 let host_call_json ir target compact_target args arg_types returning loc =
   let arguments =
@@ -384,7 +441,7 @@ let rec boundary_of_statement ir ledger_names = function
   | Assign { target; source; disclosure; loc } ->
       merge_acc
         { empty_acc with ledger_writes = ledger_write_for_expr ledger_names target }
-        (acc_of_expr ledger_names source)
+        (acc_of_expr ir ledger_names loc source)
       |> fun acc ->
       if disclosure then
         {
@@ -396,7 +453,7 @@ let rec boundary_of_statement ir ledger_names = function
   | MapInsert { map_name; key; value; disclosure; loc } ->
       let writes = if Hashtbl.mem ledger_names map_name then [ map_name ] else [] in
       let acc =
-        [ acc_of_expr ledger_names key; acc_of_expr ledger_names value ]
+        [ acc_of_expr ir ledger_names loc key; acc_of_expr ir ledger_names loc value ]
         |> List.fold_left merge_acc { empty_acc with ledger_writes = writes }
       in
       if disclosure then
@@ -406,16 +463,16 @@ let rec boundary_of_statement ir ledger_names = function
             acc.disclosure_moves @ [ map_disclosure_json ir map_name key value loc ];
         }
       else acc
-  | If { condition; then_body; else_body; _ } ->
+  | If { condition; then_body; else_body; loc } ->
       List.concat
         [
-          [ acc_of_expr ledger_names condition ];
+          [ acc_of_expr ir ledger_names loc condition ];
           List.map (boundary_of_statement ir ledger_names) then_body;
           List.map (boundary_of_statement ir ledger_names) else_body;
         ]
       |> List.fold_left merge_acc empty_acc
   | HostCall { target; compact_target; args; arg_types; returning; loc } ->
-      let arg_accs = List.map (acc_of_expr ledger_names) args in
+      let arg_accs = List.map (acc_of_expr ir ledger_names loc) args in
       let return_writes =
         match returning with
         | None -> []
@@ -430,9 +487,9 @@ let rec boundary_of_statement ir ledger_names = function
                [ host_call_json ir target compact_target args arg_types returning loc ];
            }
   | Display { message; loc } ->
-      let acc = acc_of_expr ledger_names message in
+      let acc = acc_of_expr ir ledger_names loc message in
       { acc with display_diagnostics = [ display_json ir message loc ] }
-  | Return { value; _ } -> acc_of_expr ledger_names value
+  | Return { value; loc; _ } -> acc_of_expr ir ledger_names loc value
   | Reject { code; reason; loc } ->
       { empty_acc with rejection_points = [ rejection_json code reason loc ] }
   | ExitCircuit _ -> empty_acc
@@ -542,27 +599,35 @@ let local_proof_return_output_json return_type return_boundary =
       ("boundary", return_boundary);
     ]
 
-let local_proof_inputs_json public_arg_boundaries ledger_read_boundaries
-    witness_callback_boundaries =
+let local_proof_inputs_json ?(map_lookup_evidence = []) public_arg_boundaries
+    ledger_read_boundaries witness_callback_boundaries =
+  let map_lookup_fields =
+    if map_lookup_evidence = [] then []
+    else [ ("mapLookupEvidence", `List map_lookup_evidence) ]
+  in
   `Assoc
-    [
-      ("version", `Int 1);
-      ( "entryArguments",
-        `List
-          (List.map
-             (local_proof_input_row ~input_kind:"entry-argument"
-                ~failure_phase:"input-adapter")
-             public_arg_boundaries) );
-      ( "ledgerSnapshots",
-        `List
-          (List.map
-             (local_proof_input_row ~input_kind:"ledger-snapshot"
-                ~failure_phase:"input-adapter")
-             ledger_read_boundaries) );
-      ( "witnessReturns",
-        `List (List.map local_proof_witness_return_row witness_callback_boundaries)
-      );
-    ]
+    ([
+       ("version", `Int 1);
+       ( "entryArguments",
+         `List
+           (List.map
+              (local_proof_input_row ~input_kind:"entry-argument"
+                 ~failure_phase:"input-adapter")
+              public_arg_boundaries) );
+       ( "ledgerSnapshots",
+         `List
+           (List.map
+              (local_proof_input_row ~input_kind:"ledger-snapshot"
+                 ~failure_phase:"input-adapter")
+              ledger_read_boundaries) );
+     ]
+    @ map_lookup_fields
+    @ [
+        ( "witnessReturns",
+          `List
+            (List.map local_proof_witness_return_row witness_callback_boundaries)
+        );
+      ])
 
 let local_proof_outputs_json return_type return_boundary ledger_write_boundaries =
   `Assoc
@@ -616,36 +681,44 @@ let circuit_boundary_json ir ledger_names witness_names circuit =
     proof_surface ~proof_required ~witness_callbacks:witness_callback_boundaries
   in
   let return_boundary = proof_return_boundary_json circuit.return_type in
+  let map_lookup_fields =
+    if boundary.map_lookup_evidence = [] then []
+    else [ ("mapLookupEvidence", `List boundary.map_lookup_evidence) ]
+  in
   `Assoc
-    [
-      ("sourceName", `String circuit.source_name);
-      ("compactName", `String circuit.compact_name);
-      ("returnType", `String circuit.return_type);
-      ("returnExactByteLength", exact_byte_length_json circuit.return_type);
-      ("proofRequired", `Bool proof_required);
-      ("proofSurface", `String proof_surface);
-      ("proofArtifactPolicy", `String (proof_artifact_policy proof_surface));
-      ("directEligibleForRawTextCandidate", `Bool (direct_reasons = []));
-      ("directIneligibilityReasons", string_list_json direct_reasons);
-      ( "publicInputs",
-        `List public_arg_boundaries );
-      ("ledgerReads", string_list_json boundary.ledger_reads);
-      ("ledgerReadBoundaries", `List ledger_read_boundaries);
-      ("ledgerWrites", string_list_json boundary.ledger_writes);
-      ("ledgerWriteBoundaries", `List ledger_write_boundaries);
-      ("witnessCallbacks", `List witness_callback_boundaries);
-      ("disclosureMoves", `List boundary.disclosure_moves);
-      ("rejectionPoints", `List boundary.rejection_points);
-      ("displayDiagnostics", `List boundary.display_diagnostics);
-      ("returnBoundary", return_boundary);
-      ( "localProofInputs",
-        local_proof_inputs_json public_arg_boundaries ledger_read_boundaries
-          witness_callback_boundaries );
-      ( "localProofOutputs",
-        local_proof_outputs_json circuit.return_type return_boundary
-          ledger_write_boundaries );
-      ("location", loc_to_yojson circuit.loc);
-    ]
+    ([
+       ("sourceName", `String circuit.source_name);
+       ("compactName", `String circuit.compact_name);
+       ("returnType", `String circuit.return_type);
+       ("returnExactByteLength", exact_byte_length_json circuit.return_type);
+       ("proofRequired", `Bool proof_required);
+       ("proofSurface", `String proof_surface);
+       ("proofArtifactPolicy", `String (proof_artifact_policy proof_surface));
+       ("directEligibleForRawTextCandidate", `Bool (direct_reasons = []));
+       ("directIneligibilityReasons", string_list_json direct_reasons);
+       ("publicInputs", `List public_arg_boundaries);
+       ("ledgerReads", string_list_json boundary.ledger_reads);
+       ("ledgerReadBoundaries", `List ledger_read_boundaries);
+     ]
+    @ map_lookup_fields
+    @ [
+        ("ledgerWrites", string_list_json boundary.ledger_writes);
+        ("ledgerWriteBoundaries", `List ledger_write_boundaries);
+        ("witnessCallbacks", `List witness_callback_boundaries);
+        ("disclosureMoves", `List boundary.disclosure_moves);
+        ("rejectionPoints", `List boundary.rejection_points);
+        ("displayDiagnostics", `List boundary.display_diagnostics);
+        ("returnBoundary", return_boundary);
+        ( "localProofInputs",
+          local_proof_inputs_json
+            ~map_lookup_evidence:boundary.map_lookup_evidence
+            public_arg_boundaries ledger_read_boundaries
+            witness_callback_boundaries );
+        ( "localProofOutputs",
+          local_proof_outputs_json circuit.return_type return_boundary
+            ledger_write_boundaries );
+        ("location", loc_to_yojson circuit.loc);
+      ])
 
 let circuit_compact_name = function
   | `Assoc fields -> (
