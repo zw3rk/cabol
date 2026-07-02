@@ -2897,6 +2897,24 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"officialTextAstDigestAlgorithm": "md5"|} official_text;
   assert_contains "official text candidate records emitted file"
     {|"direct-zkir/official-text/commit.zkir.candidate"|} official_text;
+  assert_contains "official text records irsource writer"
+    {|"officialIrSourceJsonWriterImplemented": true|} official_text;
+  assert_contains "official text records irsource validation deferred"
+    {|"officialIrSourceJsonExternalValidationImplemented": false|}
+    official_text;
+  assert_contains "official text records irsource ready count"
+    {|"officialIrSourceJsonCandidateReadyCircuitCount": 1|} official_text;
+  assert_contains "official text records irsource contract"
+    {|"officialIrSourceJsonCandidateContract": "midnight-zkir-ir-source-json-v2.1"|}
+    official_text;
+  assert_contains "official text records irsource candidate emitted"
+    {|"officialIrSourceJsonCandidateEmitted": true|} official_text;
+  assert_contains "official text records irsource candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "commit" ]|} official_text;
+  assert_contains "official text records irsource candidate file"
+    {|"direct-zkir/official-text/commit.ir-source-v2.zkir"|} official_text;
+  assert_contains "official text records output validation blocker"
+    {|"official-zkir-output-validation-unimplemented"|} official_text;
   assert_contains "official text candidate embeds hash instruction"
     {|persistent-hash|} official_text;
   assert_bool "official text candidate sidecar exists"
@@ -2914,6 +2932,59 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     "cabol-official-direct-zkir-text-candidate" official_text_sidecar;
   assert_contains "official text sidecar preserves hash payload line"
     "persistent-hash" official_text_sidecar;
+  assert_bool "official irsource candidate sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/commit.ir-source-v2.zkir"));
+  assert_bool "official irsource candidate map sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json"));
+  let official_ir_source =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/commit.ir-source-v2.zkir")
+  in
+  assert_contains "irsource candidate uses v2.1 JSON"
+    {|"version": { "major": 2, "minor": 1 }|} official_ir_source;
+  assert_contains "irsource candidate scalarizes bytes32 input"
+    {|"num_inputs": 2|} official_ir_source;
+  assert_contains "irsource candidate constrains byte remainder"
+    {|"op": "constrain_bits", "var": 0, "bits": 8|}
+    official_ir_source;
+  assert_contains "irsource candidate constrains full byte chunk"
+    {|"op": "constrain_bits", "var": 1, "bits": 248|}
+    official_ir_source;
+  assert_contains "irsource candidate declares public input"
+    {|"op": "declare_pub_input", "var": 0|} official_ir_source;
+  assert_contains "irsource candidate groups public inputs"
+    {|"op": "pi_skip", "guard": 2, "count": 2|} official_ir_source;
+  assert_contains "irsource candidate loads domain separator"
+    {|"imm": "6361626F6C3A7A6B3A76"|} official_ir_source;
+  assert_contains "irsource candidate emits persistent hash"
+    {|"op": "persistent_hash"|} official_ir_source;
+  assert_contains "irsource candidate records hash alignment"
+    {|"length": 10|} official_ir_source;
+  assert_contains "irsource candidate records bytes32 alignment"
+    {|"length": 32|} official_ir_source;
+  assert_contains "irsource candidate outputs return chunk"
+    {|"op": "output", "var": 11|} official_ir_source;
+  let official_ir_source_map =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "irsource map has expected format"
+    {|"format": "cabol-official-irsource-json-v2-candidate-map"|}
+    official_ir_source_map;
+  assert_contains "irsource map remains non-official"
+    {|"candidateIsOfficialZkir": false|} official_ir_source_map;
+  assert_contains "irsource map records public input split"
+    {|"fieldByteWidths": [ 1, 31 ]|} official_ir_source_map;
+  assert_contains "irsource map records hash output binding"
+    {|"bindingKind": "persistent-hash-output"|} official_ir_source_map;
+  assert_contains "irsource map preserves source refs"
+    {|"sourceInstructionRef": {|} official_ir_source_map;
   let official_text_map =
     read_file
       (Filename.concat dir
@@ -2949,6 +3020,16 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"officialDirectText": {|} manifest;
   assert_contains "manifest summary records AST count"
     {|"officialTextAstBuiltCount": 1|} manifest;
+  assert_contains "manifest summary records irsource writer"
+    {|"officialIrSourceJsonWriterImplemented": true|} manifest;
+  assert_contains "manifest summary records irsource validation deferred"
+    {|"officialIrSourceJsonExternalValidationImplemented": false|}
+    manifest;
+  assert_contains "manifest summary records irsource candidate file"
+    {|"direct-zkir/official-text/commit.ir-source-v2.zkir"|} manifest;
+  assert_contains "manifest records irsource candidate file status"
+    {|"directZkirOfficialIrSourceCandidateFileStatus": [|}
+    manifest;
   assert_contains "manifest summary records serializer contract"
     {|"officialSerializerContract": {|} manifest;
   assert_contains "manifest summary records serializer contract status"

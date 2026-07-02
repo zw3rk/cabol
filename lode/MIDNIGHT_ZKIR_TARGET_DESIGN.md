@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-07-02
+> Last updated: 2026-07-03
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -1124,7 +1124,7 @@ ledger, witness, proof, or key conventions.
 The checklist is ordered. Later phases may be prototyped early, but a
 phase should not be called done until its exit criteria are met.
 
-### Current Critical Path TODO (2026-07-02)
+### Current Critical Path TODO (2026-07-03)
 
 This is the short execution order for the remaining work. The detailed
 phase sections below define the full deliverables and exit criteria.
@@ -1216,9 +1216,11 @@ Current implementation status against that path:
   crate contract: `midnight-zkir` 2.1.0, `IrSource` JSON version
   2.0/2.1, `ir-source[v2-generic]`, `ir-instruction[v2]`, the `zkir`
   CLI subcommands, and `.zkir` / `.bzkir` / key artifact suffixes. It
-  still keeps official emission blocked because CABOL has not yet
-  implemented and validated a writer from the typed official-text AST to
-  that public IR.
+  also has a first untrusted `IrSource` JSON candidate writer for the
+  pure hash scalarization shape. It still keeps official emission
+  blocked because CABOL has not yet validated generated JSON with
+  `zkir mock-compile`, promoted it into `direct-zkir/official/`, or
+  completed the binary/key lifecycle.
 - Still not done: official `.zkir` serialization, binary `.bzkir`,
   prover/verifier keys, proof runner integration, official success
   manifests, witness/private input promotion, full ABI input adapters,
@@ -1280,8 +1282,10 @@ Status: partially advanced. The public `midnightntwrk/midnight-ledger`
 record: `midnight-zkir` 2.1.0 accepts `IrSource` JSON version 2.0/2.1,
 serializes tagged `.bzkir`, and exposes `zkir` CLI validation/keygen
 entry points. CABOL can ingest that contract through a verified
-serializer-command pin, but it does not yet ship a default pinned writer
-or validate generated output against the crate.
+serializer-command pin and can emit a first untrusted v2 JSON candidate
+for the pure hash shape, but it does not yet ship a default
+validator-gated promotion path or validate generated output against the
+crate.
 
 Next actions:
 
@@ -1297,12 +1301,12 @@ Next actions:
    batch, watch, and embedding callers.
 5. Update golden manifests/proof indexes so `pinStatus` moves to the
    verified official state while official emission still stays blocked
-   until the serializer writer and output checks are implemented.
+   until output checks and artifact promotion are implemented.
 
 Done when:
 
-- CABOL can distinguish "official contract pinned but writer missing"
-  from "official contract unpinned";
+- CABOL can distinguish "official contract pinned but output validation
+  and promotion missing" from "official contract unpinned";
 - the pin record is enough for a reviewer to reproduce the official
   source and digest;
 - no success manifest is possible from pinning alone.
@@ -1347,7 +1351,12 @@ Acceptance evidence:
 
 #### MZK-G.2: Implement Official Text Serialization For The First Pure Subset
 
-Status: blocked on MZK-F.2 and the serializer/output-validation contract.
+Status: partially advanced. CABOL now emits an untrusted v2 `IrSource`
+JSON candidate for the pure hash scalarization shape under
+`direct-zkir/official-text/<circuit>.ir-source-v2.zkir`, with a map
+sidecar that records memory slots, source instruction references, and
+byte-vector field chunking. It is still blocked on validator-gated
+promotion to `direct-zkir/official/` and external output validation.
 
 Next actions:
 
@@ -1355,8 +1364,8 @@ Next actions:
    AST: deterministic public inputs, deterministic expressions, public
    returns, no ledger state, no witness callbacks, no disclosure writes,
    no map writes, and no private-tainted control flow.
-2. Map each typed AST opcode in that subset to the pinned official
-   textual `.zkir` grammar or library serializer call.
+2. Extend the current v2 JSON writer beyond the pure hash shape, or
+   deliberately reject unsupported opcodes before emission.
 3. Emit one deterministic `.zkir` file and one `.zkir.map.json` per
    supported circuit under `direct-zkir/official/`.
 4. Reject unsupported opcodes with stable emitter diagnostics before any
@@ -1682,10 +1691,11 @@ v2 JSON/CLI evidence, the exact missing official pin, and the result of
 any explicit serializer-pin record supplied by an embedding caller.
 Invalid and unverified pins are machine-visible but remain fail-closed;
 verified command pins can identify the public crate, Git ref, IR format,
-instruction-set version, CLI subcommands, and artifact suffixes. Later
-items remain blocked until CABOL implements and validates the writer
-that targets that machine contract. MZK-N has one direct-emitter slice
-shipped:
+instruction-set version, CLI subcommands, and artifact suffixes. CABOL
+also has a first untrusted `IrSource` JSON candidate writer for the pure
+hash scalarization shape, but later items remain blocked until CABOL
+validates and promotes that output through the pinned tool contract.
+MZK-N has one direct-emitter slice shipped:
 unsupported expression/operation rows now carry machine failure phase,
 stable diagnostic codes, redaction status, source locations, and
 target/backend/circuit/artifact context through the direct plan and
@@ -1698,8 +1708,8 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-C | Closed | official proof tool contract metadata | Record the future official proof tool/library contract in manifests and proof indexes without invoking it yet: configured command or library name, discovery source, version-probe policy, required inputs, required outputs, expected artifact suffixes, and fail-closed status. | `officialDirectProofArtifacts` distinguishes unconfigured, configured-but-not-run, missing-tool, and serializer-blocked states while keeping `officialZkir: false` and `rawZkirEmitted: false`. |
 | MZK-D | Closed | direct writer versus delegated tool decision | Make the explicit engineering decision for official text/binary/key generation: CABOL-owned serializer/writer, official Midnight tool delegation, or official library binding. Document inputs, outputs, determinism expectations, versioning, and error classification. | The design names one primary path, fallback policy if any, and the exact command/library contract. There is no ambiguous "maybe direct, maybe tool" wording in the active acceptance gate. |
 | MZK-E | Closed | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
-| MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, writer still absent | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, and validation command. | Verified pins can identify the public ZKIR contract while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL implements and validates output against that contract. |
-| MZK-G | Blocked on MZK-F | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written. | Pure hash and the other phase-4 pure fixtures produce deterministic official `.zkir` plus source map without Compact. Unsupported rows fail with structured emitter diagnostics before writing official text. |
+| MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, first untrusted pure-hash `IrSource` JSON candidate writer shipped | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, and validation command. | Verified pins can identify the public ZKIR contract while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL validates and promotes output against that contract. |
+| MZK-G | In progress; untrusted pure-hash v2 JSON candidate emitted, validator promotion still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written. | Pure hash and the other phase-4 pure fixtures produce deterministic official `.zkir` plus source map without Compact. Unsupported rows fail with structured emitter diagnostics before writing official text. |
 | MZK-H | Blocked on MZK-G | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map checks pass. Do not claim proof artifacts if `.bzkir`/keys are not requested or not yet part of the selected gate. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
 | MZK-I | Blocked on MZK-H and delegated tool lifecycle | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, and generation statuses for the pure milestone. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts. Any missing/empty/stale/incompatible output makes the official compile fail. |
 | MZK-J | Blocked on MZK-I | proof runner integration | Add the local proof-generation invocation or library call using the ABI sidecar and artifact index. Classify proof setup, witness validation, proof generation, and verifier failures separately. | A pure official fixture can run through proof generation and verification locally, and bad inputs fail with machine phases rather than message matching. |
@@ -3044,18 +3054,56 @@ Twentieth implementation slice (2026-07-03):
   `officialSerializerImplemented: false`, `officialZkir: false`, and
   `rawZkirEmitted: false`.
 
+Twenty-first implementation slice (2026-07-03):
+
+- CABOL now emits a first untrusted official-IR-shape sidecar for the
+  pure hash fixture:
+  `direct-zkir/official-text/<circuit>.ir-source-v2.zkir` plus
+  `<circuit>.ir-source-v2.zkir.map.json`.
+- The emitted JSON targets the public `midnight-zkir` v2 serde shape:
+  `version: { major: 2, minor: 1 }`, `num_inputs`,
+  `do_communications_commitment`, and snake-case instruction rows. The
+  map sidecar records `ir-source[v2-generic]`,
+  `ir-instruction[v2]`, memory slots, source instruction references, and
+  per-wire field chunk widths.
+- The first supported lowering is deliberately small:
+  public `Bytes<N>` inputs scalarize into v2 field chunks using the
+  observed Midnight rule of a leading remainder chunk followed by
+  31-byte chunks; `Bytes<32>` therefore records `[1, 31]` /
+  `[8, 248]`. The writer emits `constrain_bits`, `load_imm`,
+  `declare_pub_input`, `pi_skip`, `copy`, `persistent_hash`, and
+  `output` for the pure hash commitment shape. Exact `pad(N, "...")`
+  byte constants lower to `load_imm` only when the literal is not
+  overwide. References to working values are lowered with a deterministic
+  deferred pass so assignment rows can bind the value before return
+  references are emitted.
+- `contract.direct-zkir-official-text.json`,
+  `officialDirectText` summaries, and
+  `contract.midnight-artifacts.json` now report
+  `officialIrSourceJsonWriterImplemented: true`,
+  `officialIrSourceJsonExternalValidationImplemented: false`,
+  `officialIrSourceJsonCandidateReadyCircuitCount`, the candidate file
+  paths, and `directZkirOfficialIrSourceCandidateFileStatus`.
+- This still does not close MZK-G. The files live under
+  `direct-zkir/official-text/`, not `direct-zkir/official/`; they are
+  not passed to `zkir mock-compile`; `officialSerializerImplemented`
+  remains false; `official-zkir-output-validation-unimplemented`,
+  `officialZkir: false`, and `rawZkirEmitted: false` remain mandatory.
+
 Required work:
 
-- define a typed internal direct-emitter AST separate from JSON handoff
-  rows and separate from pretty-printed Compact text;
-- map existing ready expression rows into emitter nodes:
+- keep hardening the typed internal direct-emitter AST and v2
+  `IrSource` JSON writer separately from JSON handoff rows and
+  pretty-printed Compact text;
+- broaden existing ready expression rows beyond the first pure hash
+  candidate:
   references, booleans, unsigned integers, fixed bytes, padded bytes,
   byte concat, bounded byte slice, conditionals, unary boolean not,
   binary arithmetic/comparison/boolean ops, `persistentHash`, known
   crypto helpers, verifier helpers, `identity<T>(x)`, data-constr helper
   calls, length, includes, indexed reads, and map lookup where permitted
   by phase scope;
-- map supported operation rows into emitter nodes:
+- broaden supported operation rows beyond assignment and return:
   assignment, branch, rejection/assertion, return, unit return, display
   metadata, host-call metadata where still boundary-only, and map insert
   where permitted by phase scope;
@@ -3083,8 +3131,8 @@ Deliverables:
 
 Exit criteria:
 
-- the official emitter can emit a complete ZKIR unit for at least one
-  trivial pure circuit without Compact;
+- the official emitter can emit and externally validate a complete ZKIR
+  unit for at least one trivial pure circuit without Compact;
 - emitted output is deterministic across repeated runs;
 - official mode fails closed when any unsupported operation or expression
   remains.

@@ -1,6 +1,6 @@
 # CABOL Implementation State
 
-> Last updated: 2026-07-02. CABOL is a mature Cardano UPLC compiler with
+> Last updated: 2026-07-03. CABOL is a mature Cardano UPLC compiler with
 > parser, CPS/desugaring, UPLC/source-map, LSP, Blaster proof-generation,
 > and experimental Midnight/ZKIR paths. All six Cardano V3 script purposes
 > are wired end-to-end. The active high-leverage proof status is now:
@@ -1698,8 +1698,22 @@ CLI subcommands `mock-compile`, `mock-compile-many`, `compile`, and
 `publicInstructionTag`, `publicJsonVersionRange`,
 `serializerCliSubcommands`, accepted input extensions `.zkir` /
 `.bzkir`, and generated output extensions `.bzkir`, `.prover`, and
-`.verifier`. With no explicit pin, the serializer contract still
-records the exact missing pin:
+`.verifier`. CABOL now also emits an untrusted
+`officialIrSourceJsonCandidate` for the first pure hash shape under
+`direct-zkir/official-text/<circuit>.ir-source-v2.zkir`, with a
+`cabol-official-irsource-json-v2-candidate-map` sidecar recording
+field-memory scalarization. The current supported scalarization maps a
+public `Bytes<32>` argument to two v2 field inputs with byte widths
+`[1, 31]`, emits `constrain_bits`, `declare_pub_input`, and `pi_skip`,
+lowers exact byte constants to `load_imm`, lowers references and
+assignment to `copy`, lowers `PERSISTENT-HASH` to the public
+`persistent_hash` opcode with `Bytes<N>` alignment atoms, and lowers
+returns to `output`. This remains candidate output only:
+`officialIrSourceJsonWriterImplemented: true`,
+`officialIrSourceJsonExternalValidationImplemented: false`,
+`candidateIsOfficialZkir: false`, `officialZkir: false`, and
+`rawZkirEmitted: false`. With no explicit pin, the serializer contract
+still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
 `pinDecisionStatus:
 awaiting-official-grammar-or-serializer-interface`, null pinned contract
@@ -1749,9 +1763,11 @@ the same versioned `cabol-official-zkir-serializer-pin` object. Invalid
 pin files fail before artifact generation with
 `MIDNIGHT-SERIALIZER-PIN-001`. A verified serializer-command pin is
 mirrored as `pinned-official-zkir-contract`, but readiness still keeps
-`official-zkir-serializer-unimplemented`, `officialZkir: false`, and
-`rawZkirEmitted: false` because pinning the contract is not the same as
-implementing the serializer.
+`official-zkir-serializer-unimplemented`,
+`official-zkir-output-validation-unimplemented`, `officialZkir: false`,
+and `rawZkirEmitted: false` because pinning the contract plus emitting
+an unvalidated candidate is not the same as validating and promoting an
+official `.zkir` artifact.
 The manifest and proof artifact index also expose
 `officialDirectSerializerToolContract`, a fail-closed MZK-G/MZK-I
 preflight object derived from the official-text candidate and serializer

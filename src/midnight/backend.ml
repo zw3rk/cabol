@@ -455,6 +455,8 @@ type direct_zkir_sidecar_files = {
   raw_encoder_files : (string * string * string) list;
   official_text_candidate_files : (string * string * string) list;
   official_text_candidate_map_files : (string * string * string) list;
+  official_ir_source_candidate_files : (string * string * string) list;
+  official_ir_source_candidate_map_files : (string * string * string) list;
   raw_text_candidate_files : (string * string * string) list;
   raw_text_candidate_map_files : (string * string * string) list;
   raw_artifact_files : (string * string * string) list;
@@ -549,6 +551,13 @@ let direct_zkir_sidecar_files_from_json ~encoder_input_json
   let official_text_candidate_map_files =
     Direct_zkir_emit.official_text_candidate_map_file_rows official_text_rows
   in
+  let official_ir_source_candidate_files =
+    Direct_zkir_emit.official_ir_source_candidate_file_rows official_text_rows
+  in
+  let official_ir_source_candidate_map_files =
+    Direct_zkir_emit.official_ir_source_candidate_map_file_rows
+      official_text_rows
+  in
   let raw_text_candidate_files =
     Direct_zkir_raw_text.raw_text_candidate_file_rows raw_text_rows
   in
@@ -572,6 +581,8 @@ let direct_zkir_sidecar_files_from_json ~encoder_input_json
     raw_encoder_files;
     official_text_candidate_files;
     official_text_candidate_map_files;
+    official_ir_source_candidate_files;
+    official_ir_source_candidate_map_files;
     raw_text_candidate_files;
     raw_text_candidate_map_files;
     raw_artifact_files;
@@ -1089,6 +1100,29 @@ let direct_zkir_raw_encoder_file_statuses_json ~output_dir ~encoder_files =
              ]))
 
 let direct_zkir_official_text_candidate_file_statuses_json ~output_dir
+    ~candidate_files ~candidate_map_files =
+  `List
+    (candidate_files
+    |> List.map (fun (circuit, path, content) ->
+           let map_status =
+             candidate_map_files
+             |> List.find_opt (fun (map_circuit, _path, _content) ->
+                    String.equal circuit map_circuit)
+             |> Option.map (fun (_circuit, map_path, map_content) ->
+                    artifact_status_with_expected_json ~output_dir
+                      ~content:map_content map_path)
+             |> Option.value ~default:`Null
+           in
+           `Assoc
+             [
+               ("circuit", `String circuit);
+               ( "candidate",
+                 artifact_status_with_expected_json ~output_dir ~content path
+               );
+               ("map", map_status);
+             ]))
+
+let direct_zkir_official_ir_source_candidate_file_statuses_json ~output_dir
     ~candidate_files ~candidate_map_files =
   `List
     (candidate_files
@@ -4811,6 +4845,13 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
             direct_zkir_sidecar_files.official_text_candidate_files
           ~candidate_map_files:
             direct_zkir_sidecar_files.official_text_candidate_map_files );
+      ( "directZkirOfficialIrSourceCandidateFileStatus",
+        direct_zkir_official_ir_source_candidate_file_statuses_json ~output_dir
+          ~candidate_files:
+            direct_zkir_sidecar_files.official_ir_source_candidate_files
+          ~candidate_map_files:
+            direct_zkir_sidecar_files.official_ir_source_candidate_map_files
+      );
       ( "directZkirRawTextCandidateFileStatus",
         direct_zkir_raw_text_candidate_file_statuses_json ~output_dir
           ~candidate_files:direct_zkir_sidecar_files.raw_text_candidate_files
@@ -5132,6 +5173,12 @@ let compile_to_directory ?(invoke_toolchain = true)
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
   direct_zkir_sidecar_files.official_text_candidate_map_files
+  |> List.iter (fun (_circuit, path, content) ->
+         write_file (Filename.concat output_dir path) content);
+  direct_zkir_sidecar_files.official_ir_source_candidate_files
+  |> List.iter (fun (_circuit, path, content) ->
+         write_file (Filename.concat output_dir path) content);
+  direct_zkir_sidecar_files.official_ir_source_candidate_map_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
   direct_zkir_sidecar_files.raw_text_candidate_files

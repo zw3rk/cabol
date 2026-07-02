@@ -2027,6 +2027,661 @@ let official_text_candidate_map_json ~source_official_emitter ast ast_digest =
       ("lineMappings", `List (official_text_candidate_line_mappings ast));
     ]
 
+let official_ir_source_candidate_path compact_name =
+  Printf.sprintf "direct-zkir/official-text/%s.ir-source-v2.zkir" compact_name
+
+let official_ir_source_candidate_map_path compact_name =
+  official_ir_source_candidate_path compact_name ^ ".map.json"
+
+let string_has_suffix ~suffix value =
+  let suffix_len = String.length suffix in
+  let value_len = String.length value in
+  value_len >= suffix_len
+  && String.sub value (value_len - suffix_len) suffix_len = suffix
+
+let parse_int_opt text =
+  try Some (int_of_string (String.trim text)) with Failure _ -> None
+
+let bytes_width_of_type = function
+  | Some typ when string_has_prefix ~prefix:"Bytes<" typ
+                  && string_has_suffix ~suffix:">" typ -> (
+      let prefix_len = String.length "Bytes<" in
+      let width_text =
+        String.sub typ prefix_len (String.length typ - prefix_len - 1)
+      in
+      match parse_int_opt width_text with
+      | Some width when width > 0 -> Some width
+      | _ -> None)
+  | _ -> None
+
+let rec repeat_value count value =
+  if count <= 0 then [] else value :: repeat_value (count - 1) value
+
+let field_byte_widths_for_bytes width =
+  if width <= 0 then Error "official-irsource-byte-width-invalid"
+  else if width <= 31 then Ok [ width ]
+  else
+    let full_chunks = width / 31 in
+    let remainder = width mod 31 in
+    Ok
+      ((if remainder = 0 then [] else [ remainder ])
+      @ repeat_value full_chunks 31)
+
+let field_byte_widths_for_type typ =
+  match bytes_width_of_type typ with
+  | Some width -> field_byte_widths_for_bytes width
+  | None -> Error "official-irsource-type-unsupported"
+
+let json_int_list values = `List (List.map (fun value -> `Int value) values)
+
+let json_string_value name json =
+  match assoc name json with Some (`String value) -> Some value | _ -> None
+
+let trim_ascii text = String.trim text
+
+let parse_simple_quoted_literal text =
+  let text = trim_ascii text in
+  let len = String.length text in
+  if len >= 2 && text.[0] = '"' && text.[len - 1] = '"' then
+    Ok (String.sub text 1 (len - 2))
+  else Error "official-irsource-constant-literal-unsupported"
+
+let parse_pad_literal ~expected_width text =
+  let text = trim_ascii text in
+  let len = String.length text in
+  if
+    not
+      (string_has_prefix ~prefix:"pad(" text
+      && string_has_suffix ~suffix:")" text)
+  then Error "official-irsource-constant-literal-unsupported"
+  else
+    let inner = String.sub text 4 (len - 5) in
+    match String.index_opt inner ',' with
+    | None -> Error "official-irsource-pad-literal-malformed"
+    | Some comma -> (
+        let width_text = String.sub inner 0 comma in
+        let literal_text =
+          String.sub inner (comma + 1) (String.length inner - comma - 1)
+        in
+        match parse_int_opt width_text with
+        | None -> Error "official-irsource-pad-width-malformed"
+        | Some declared_width when declared_width <> expected_width ->
+            Error "official-irsource-pad-width-mismatch"
+        | Some _ -> (
+            match parse_simple_quoted_literal literal_text with
+            | Error _ as err -> err
+            | Ok literal ->
+                let literal_len = String.length literal in
+                if literal_len > expected_width then
+                  Error "official-irsource-constant-overwide"
+                else
+                  Ok
+                    (literal
+                    ^ String.make (expected_width - literal_len) (Char.chr 0))
+            ))
+
+let parse_byte_constant ~expected_width = function
+  | Some (`String text) when string_has_prefix ~prefix:"pad(" (trim_ascii text)
+    -> parse_pad_literal ~expected_width text
+  | Some (`String text) -> (
+      match parse_simple_quoted_literal text with
+      | Error _ as err -> err
+      | Ok literal ->
+          if String.length literal = expected_width then Ok literal
+          else if String.length literal > expected_width then
+            Error "official-irsource-constant-overwide"
+          else Error "official-irsource-constant-width-mismatch")
+  | Some _ -> Error "official-irsource-constant-json-unsupported"
+  | None -> Error "official-irsource-constant-missing"
+
+let hex_of_bytes bytes =
+  let buf = Buffer.create (String.length bytes * 2) in
+  String.iter
+    (fun ch -> Buffer.add_string buf (Printf.sprintf "%02X" (Char.code ch)))
+    bytes;
+  Buffer.contents buf
+
+let split_bytes_by_widths widths bytes =
+  let total = List.fold_left ( + ) 0 widths in
+  if total <> String.length bytes then
+    Error "official-irsource-byte-scalarization-width-mismatch"
+  else
+    let _offset, chunks =
+      List.fold_left
+        (fun (offset, acc) width ->
+          let chunk = String.sub bytes offset width in
+          (offset + width, acc @ [ chunk ]))
+        (0, []) widths
+    in
+    Ok chunks
+
+type official_ir_source_candidate = {
+  ir_source_ready : bool;
+  ir_source_blockers : string list;
+  ir_source_json : Yojson.Safe.t option;
+  ir_source_text : string;
+  ir_source_map : Yojson.Safe.t option;
+  ir_source_path : string option;
+  ir_source_map_path : string option;
+  ir_source_instruction_count : int;
+  ir_source_num_inputs : int;
+}
+
+type ir_source_emit_context = {
+  mutable next_index : int;
+  mutable instructions_rev : Yojson.Safe.t list;
+  mutable instruction_mappings_rev : Yojson.Safe.t list;
+  mutable memory_layout_rev : Yojson.Safe.t list;
+  mutable sequence : int;
+  wire_indices : (string, int list) Hashtbl.t;
+  wire_widths : (string, int list) Hashtbl.t;
+  mutable blockers : string list;
+}
+
+exception Ir_source_deferred
+
+let make_ir_source_context ~num_inputs =
+  {
+    next_index = num_inputs;
+    instructions_rev = [];
+    instruction_mappings_rev = [];
+    memory_layout_rev = [];
+    sequence = 0;
+    wire_indices = Hashtbl.create 32;
+    wire_widths = Hashtbl.create 32;
+    blockers = [];
+  }
+
+let add_ir_source_blocker ctx reason =
+  if not (List.mem reason ctx.blockers) then
+    ctx.blockers <- ctx.blockers @ [ reason ]
+
+let add_ir_source_blocker_or_defer ctx = function
+  | "official-irsource-wire-memory-unbound" -> raise Ir_source_deferred
+  | reason -> add_ir_source_blocker ctx reason
+
+let reserve_memory_indices ctx count =
+  let start = ctx.next_index in
+  ctx.next_index <- ctx.next_index + count;
+  List.init count (fun offset -> start + offset)
+
+let wire_layout_json ~binding_kind (wire : wire) widths indices =
+  `Assoc
+    [
+      ("bindingKind", `String binding_kind);
+      ("wireId", `String wire.wire_id);
+      ("sourceKind", `String (source_kind_to_string wire.source_kind));
+      ("role", opt_string_json (Option.map role_to_string wire.role));
+      ("type", opt_string_json wire.typ);
+      ("valueName", opt_string_json wire.value_name);
+      ("sourceName", opt_string_json wire.source_name);
+      ("expressionId", opt_string_json wire.expression_id);
+      ("fieldIndices", json_int_list indices);
+      ("fieldByteWidths", json_int_list widths);
+      ("fieldBitWidths", json_int_list (List.map (( * ) 8) widths));
+    ]
+
+let set_wire_memory ctx ~binding_kind circuit wire_id widths indices =
+  Hashtbl.replace ctx.wire_indices wire_id indices;
+  Hashtbl.replace ctx.wire_widths wire_id widths;
+  match wire_by_id circuit.wires wire_id with
+  | None -> add_ir_source_blocker ctx "official-irsource-wire-unresolved"
+  | Some wire ->
+      ctx.memory_layout_rev <-
+        wire_layout_json ~binding_kind wire widths indices
+        :: ctx.memory_layout_rev
+
+let wire_memory ctx wire_id =
+  match Hashtbl.find_opt ctx.wire_indices wire_id with
+  | Some indices -> Ok indices
+  | None -> Error "official-irsource-wire-memory-unbound"
+
+let wire_widths ctx circuit wire_id =
+  match Hashtbl.find_opt ctx.wire_widths wire_id with
+  | Some widths -> Ok widths
+  | None -> (
+      match wire_by_id circuit.wires wire_id with
+      | None -> Error "official-irsource-wire-unresolved"
+      | Some wire -> field_byte_widths_for_type wire.typ)
+
+let add_ir_source_instruction ?source_instruction ctx instruction =
+  ctx.sequence <- ctx.sequence + 1;
+  ctx.instructions_rev <- instruction :: ctx.instructions_rev;
+  let source_instruction_id, wire_opcode, source_ref =
+    match source_instruction with
+    | None -> (`Null, `Null, `Null)
+    | Some (source : instruction) ->
+        ( opt_string_json (Some source.instruction_id),
+          `String (opcode_to_string source.opcode),
+          source_ref_field source )
+  in
+  ctx.instruction_mappings_rev <-
+    `Assoc
+      [
+        ("sequence", `Int ctx.sequence);
+        ("irSourceInstructionIndex", `Int ctx.sequence);
+        ("op", opt_string_json (json_string_value "op" instruction));
+        ("sourceInstructionId", source_instruction_id);
+        ("wireOpcode", wire_opcode);
+        ("sourceInstructionRef", source_ref);
+        ("irSourceInstruction", instruction);
+      ]
+    :: ctx.instruction_mappings_rev
+
+let emit_load_imm ?source_instruction ctx imm =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "load_imm"); ("imm", `String imm) ]);
+  index
+
+let emit_copy ?source_instruction ctx var =
+  let index = reserve_memory_indices ctx 1 |> List.hd in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "copy"); ("var", `Int var) ]);
+  index
+
+let emit_constrain_bits ctx var bits =
+  add_ir_source_instruction ctx
+    (`Assoc
+      [ ("op", `String "constrain_bits"); ("var", `Int var); ("bits", `Int bits) ])
+
+let emit_declare_pub_input ctx var =
+  add_ir_source_instruction ctx
+    (`Assoc [ ("op", `String "declare_pub_input"); ("var", `Int var) ])
+
+let emit_pi_skip ctx guard count =
+  add_ir_source_instruction ctx
+    (`Assoc
+      [
+        ("op", `String "pi_skip");
+        ("guard", `Int guard);
+        ("count", `Int count);
+      ])
+
+let emit_persistent_hash ?source_instruction ctx ~alignment ~inputs
+    ~output_count =
+  let outputs = reserve_memory_indices ctx output_count in
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc
+      [
+        ("op", `String "persistent_hash");
+        ("alignment", `List alignment);
+        ("inputs", json_int_list inputs);
+      ]);
+  outputs
+
+let emit_output ?source_instruction ctx var =
+  add_ir_source_instruction ?source_instruction ctx
+    (`Assoc [ ("op", `String "output"); ("var", `Int var) ])
+
+let alignment_json_for_type typ =
+  match bytes_width_of_type (Some typ) with
+  | Some width ->
+      Ok
+        (`Assoc
+          [
+            ("tag", `String "atom");
+            ( "value",
+              `Assoc
+                [ ("tag", `String "bytes"); ("length", `Int width) ] );
+          ])
+  | None -> Error "official-irsource-alignment-type-unsupported"
+
+let initialize_public_inputs ctx circuit =
+  let next_input_index = ref 0 in
+  List.iter
+    (fun wire_id ->
+      match wire_by_id circuit.wires wire_id with
+      | None -> add_ir_source_blocker ctx "official-irsource-public-input-unresolved"
+      | Some wire -> (
+          match field_byte_widths_for_type wire.typ with
+          | Error reason -> add_ir_source_blocker ctx reason
+          | Ok widths ->
+              let indices =
+                List.map
+                  (fun _ ->
+                    let index = !next_input_index in
+                    incr next_input_index;
+                    index)
+                  widths
+              in
+              set_wire_memory ctx ~binding_kind:"public-input" circuit wire_id
+                widths indices;
+              List.iter2
+                (fun index width -> emit_constrain_bits ctx index (width * 8))
+                indices widths))
+    circuit.public_input_wire_ids;
+  if !next_input_index > 0 then (
+    let guard = emit_load_imm ctx "01" in
+    List.iter
+      (fun index -> emit_declare_pub_input ctx index)
+      (List.init !next_input_index (fun index -> index));
+    emit_pi_skip ctx guard !next_input_index);
+  !next_input_index
+
+let initialize_constant_wire ctx circuit (wire : wire) =
+  match wire.role with
+  | Some Constant -> (
+      match bytes_width_of_type wire.typ with
+      | None -> add_ir_source_blocker ctx "official-irsource-constant-type-unsupported"
+      | Some width -> (
+          match field_byte_widths_for_bytes width with
+          | Error reason -> add_ir_source_blocker ctx reason
+          | Ok widths -> (
+              match parse_byte_constant ~expected_width:width wire.constant_value with
+              | Error reason -> add_ir_source_blocker ctx reason
+              | Ok bytes -> (
+                  match split_bytes_by_widths widths bytes with
+                  | Error reason -> add_ir_source_blocker ctx reason
+                  | Ok chunks ->
+                      let indices =
+                        List.map
+                          (fun chunk -> emit_load_imm ctx (hex_of_bytes chunk))
+                          chunks
+                      in
+                      set_wire_memory ctx ~binding_kind:"constant" circuit
+                        wire.wire_id widths indices)))
+      )
+  | _ -> ()
+
+let initialize_constants ctx circuit =
+  List.iter (initialize_constant_wire ctx circuit) circuit.wires
+
+let lower_reference_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | Some payload -> (
+      let source_wire_id =
+        match json_string_value "sourceValueWireId" payload with
+        | Some id -> Some id
+        | None -> List.nth_opt instruction.input_wire_ids 0
+      in
+      let output_wire_id =
+        match json_string_value "outputExpressionWireId" payload with
+        | Some id -> Some id
+        | None -> List.nth_opt instruction.output_wire_ids 0
+      in
+      match (source_wire_id, output_wire_id) with
+      | Some source_wire_id, Some output_wire_id -> (
+          match
+            ( wire_memory ctx source_wire_id,
+              wire_widths ctx circuit source_wire_id )
+          with
+          | Ok source_indices, Ok widths ->
+              let output_indices =
+                List.map
+                  (fun source_index ->
+                    emit_copy ~source_instruction:instruction ctx source_index)
+                  source_indices
+              in
+              set_wire_memory ctx ~binding_kind:"expression-reference" circuit
+                output_wire_id widths output_indices
+          | Error reason, _ | _, Error reason ->
+              add_ir_source_blocker_or_defer ctx reason)
+      | _ -> add_ir_source_blocker ctx "official-irsource-reference-payload-missing")
+  | None -> add_ir_source_blocker ctx "official-irsource-reference-payload-missing"
+
+let lower_persistent_hash_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | Some payload -> (
+      let type_arguments = assoc_string_list "typeArguments" payload in
+      let input_wire_ids =
+        assoc_string_list "argumentExpressionInputWireIds" payload
+      in
+      let output_wire_id =
+        json_string_value "outputExpressionWireId" payload
+      in
+      let expression_type = json_string_value "expressionType" payload in
+      match output_wire_id with
+      | None ->
+          add_ir_source_blocker ctx
+            "official-irsource-persistent-hash-output-missing"
+      | Some output_wire_id -> (
+          let alignment_results = List.map alignment_json_for_type type_arguments in
+          let alignment_blockers =
+            alignment_results
+            |> List.filter_map (function Error reason -> Some reason | _ -> None)
+            |> unique_strings
+          in
+          List.iter (add_ir_source_blocker ctx) alignment_blockers;
+          let alignment =
+            alignment_results
+            |> List.filter_map (function Ok json -> Some json | _ -> None)
+          in
+          let input_indices_results =
+            List.map (wire_memory ctx) input_wire_ids
+          in
+          let input_blockers =
+            input_indices_results
+            |> List.filter_map (function Error reason -> Some reason | _ -> None)
+            |> unique_strings
+          in
+          if List.mem "official-irsource-wire-memory-unbound" input_blockers
+          then raise Ir_source_deferred;
+          List.iter (add_ir_source_blocker ctx) input_blockers;
+          match field_byte_widths_for_type expression_type with
+          | Error reason -> add_ir_source_blocker ctx reason
+          | Ok output_widths ->
+              if alignment_blockers <> [] || input_blockers <> [] then ()
+              else
+                let input_indices =
+                  input_indices_results
+                  |> List.concat_map (function Ok indices -> indices | Error _ -> [])
+                in
+                let output_indices =
+                  emit_persistent_hash ~source_instruction:instruction ctx
+                    ~alignment ~inputs:input_indices
+                    ~output_count:(List.length output_widths)
+                in
+                set_wire_memory ctx ~binding_kind:"persistent-hash-output"
+                  circuit output_wire_id output_widths output_indices))
+  | None ->
+      add_ir_source_blocker ctx "official-irsource-persistent-hash-payload-missing"
+
+let lower_assign_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | Some payload -> (
+      match
+        ( json_string_value "sourceExpressionInputWireId" payload,
+          json_string_value "targetValueOutputWireId" payload )
+      with
+      | Some source_wire_id, Some output_wire_id -> (
+          match
+            ( wire_memory ctx source_wire_id,
+              wire_widths ctx circuit source_wire_id )
+          with
+          | Ok source_indices, Ok widths ->
+              let output_indices =
+                List.map
+                  (fun source_index ->
+                    emit_copy ~source_instruction:instruction ctx source_index)
+                  source_indices
+              in
+              set_wire_memory ctx ~binding_kind:"assignment-output" circuit
+                output_wire_id widths output_indices
+          | Error reason, _ | _, Error reason ->
+              add_ir_source_blocker_or_defer ctx reason)
+      | _ -> add_ir_source_blocker ctx "official-irsource-assign-payload-missing")
+  | None -> add_ir_source_blocker ctx "official-irsource-assign-payload-missing"
+
+let lower_return_instruction ctx instruction =
+  match instruction.encoder_payload with
+  | Some payload -> (
+      match json_string_value "returnExpressionInputWireId" payload with
+      | None -> add_ir_source_blocker ctx "official-irsource-return-payload-missing"
+      | Some source_wire_id -> (
+          match wire_memory ctx source_wire_id with
+          | Error reason -> add_ir_source_blocker_or_defer ctx reason
+          | Ok source_indices ->
+              List.iter
+                (fun source_index ->
+                  emit_output ~source_instruction:instruction ctx source_index)
+                source_indices))
+  | None -> add_ir_source_blocker ctx "official-irsource-return-payload-missing"
+
+let lower_ir_source_instruction ctx circuit instruction =
+  match instruction.opcode with
+  | Expr_reference -> lower_reference_instruction ctx circuit instruction
+  | Expr_persistent_hash -> lower_persistent_hash_instruction ctx circuit instruction
+  | Wire_assign -> lower_assign_instruction ctx circuit instruction
+  | Wire_return -> lower_return_instruction ctx instruction
+  | Wire_return_unit -> ()
+  | opcode ->
+      add_ir_source_blocker ctx
+        ("official-irsource-opcode-unsupported:" ^ opcode_to_string opcode)
+
+let lower_ir_source_instructions ctx circuit instructions =
+  let rec loop remaining =
+    match remaining with
+    | [] -> ()
+    | _ ->
+        let before_sequence = ctx.sequence in
+        let deferred =
+          remaining
+          |> List.filter (fun instruction ->
+                 try
+                   lower_ir_source_instruction ctx circuit instruction;
+                   false
+                 with Ir_source_deferred -> true)
+        in
+        if deferred = [] then ()
+        else if ctx.sequence > before_sequence then loop deferred
+        else
+          List.iter
+            (fun (_instruction : instruction) ->
+              add_ir_source_blocker ctx
+                "official-irsource-wire-memory-unbound")
+            deferred
+  in
+  loop instructions
+
+let official_ir_source_candidate_json ~contract circuit =
+  let name = circuit_name circuit in
+  let initial_blockers =
+    circuit.structural_blockers
+    @
+    (circuit_validation_issues circuit
+    |> List.map (fun issue -> issue.reason))
+  in
+  if initial_blockers <> [] then
+    {
+      ir_source_ready = false;
+      ir_source_blockers = unique_strings initial_blockers;
+      ir_source_json = None;
+      ir_source_text = "";
+      ir_source_map = None;
+      ir_source_path = None;
+      ir_source_map_path = None;
+      ir_source_instruction_count = 0;
+      ir_source_num_inputs = 0;
+    }
+  else
+    let public_input_widths =
+      circuit.public_input_wire_ids
+      |> List.filter_map (fun wire_id ->
+             match wire_by_id circuit.wires wire_id with
+             | None -> None
+             | Some wire -> (
+                 match field_byte_widths_for_type wire.typ with
+                 | Ok widths -> Some widths
+                 | Error _ -> None))
+    in
+    let num_inputs =
+      public_input_widths |> List.concat |> List.length
+    in
+    let ctx = make_ir_source_context ~num_inputs in
+    ignore (initialize_public_inputs ctx circuit : int);
+    initialize_constants ctx circuit;
+    lower_ir_source_instructions ctx circuit circuit.instructions;
+    let blockers = unique_strings ctx.blockers in
+    if blockers <> [] then
+      {
+        ir_source_ready = false;
+        ir_source_blockers = blockers;
+        ir_source_json = None;
+        ir_source_text = "";
+        ir_source_map = None;
+        ir_source_path = None;
+        ir_source_map_path = None;
+        ir_source_instruction_count = List.length ctx.instructions_rev;
+        ir_source_num_inputs = num_inputs;
+      }
+    else
+      let instructions = List.rev ctx.instructions_rev in
+      let ir_json =
+        `Assoc
+          [
+            ( "version",
+              `Assoc [ ("major", `Int 2); ("minor", `Int 1) ] );
+            ("do_communications_commitment", `Bool true);
+            ("num_inputs", `Int num_inputs);
+            ("instructions", `List instructions);
+          ]
+      in
+      let ir_text = Midnight_ir.pp_json ir_json in
+      let ir_digest, ir_digest_algorithm = digest_json (`String ir_text) in
+      let path = official_ir_source_candidate_path name in
+      let map_path = official_ir_source_candidate_map_path name in
+      let ir_map =
+        `Assoc
+          [
+            ( "format",
+              `String "cabol-official-irsource-json-v2-candidate-map" );
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ( "artifactKind",
+              `String "cabol-official-irsource-json-v2-candidate-map" );
+            ("officialZkir", `Bool false);
+            ("rawZkirEmitted", `Bool false);
+            ("candidateIsOfficialZkir", `Bool false);
+            ("contract", `String contract);
+            ("circuit", `String name);
+            ("sourceOfficialTextAstFormat", `String "cabol-official-direct-zkir-text-ast");
+            ("irSourceVersion", `String "2.1");
+            ("irSourceTag", `String "ir-source[v2-generic]");
+            ("instructionTag", `String "ir-instruction[v2]");
+            ("irSourceCandidatePath", `String path);
+            ("irSourceCandidateMapPath", `String map_path);
+            ("irSourceCandidateDigest", ir_digest);
+            ("irSourceCandidateDigestAlgorithm", ir_digest_algorithm);
+            ("numInputs", `Int num_inputs);
+            ("instructionCount", `Int (List.length instructions));
+            ("memorySlotCount", `Int ctx.next_index);
+            ("memoryLayout", `List (List.rev ctx.memory_layout_rev));
+            ( "instructionMappings",
+              `List (List.rev ctx.instruction_mappings_rev) );
+          ]
+      in
+      {
+        ir_source_ready = true;
+        ir_source_blockers = [];
+        ir_source_json = Some ir_json;
+        ir_source_text = ir_text;
+        ir_source_map = Some ir_map;
+        ir_source_path = Some path;
+        ir_source_map_path = Some map_path;
+        ir_source_instruction_count = List.length instructions;
+        ir_source_num_inputs = num_inputs;
+      }
+
+let official_ir_source_candidate_validation_json result =
+  `Assoc
+    [
+      ("format", `String "cabol-official-irsource-json-v2-candidate-validation");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("validatorGated", `Bool true);
+      ("irSourceJsonVersion", `String "2.1");
+      ("irSourceTag", `String "ir-source[v2-generic]");
+      ("instructionTag", `String "ir-instruction[v2]");
+      ("internalShapeReady", `Bool result.ir_source_ready);
+      ("externalValidationImplemented", `Bool false);
+      ("readyForExternalValidation", `Bool result.ir_source_ready);
+      ("readyForOfficialZkir", `Bool false);
+      ("numInputs", `Int result.ir_source_num_inputs);
+      ("instructionCount", `Int result.ir_source_instruction_count);
+      ("blockers", string_list_json result.ir_source_blockers);
+    ]
+
 let circuit_official_text_candidate_json ~contract ~source_official_emitter
     circuit =
   let ast =
@@ -2048,6 +2703,12 @@ let circuit_official_text_candidate_json ~contract ~source_official_emitter
   let compact_name = circuit_name circuit in
   let digest, digest_algorithm =
     if ready then digest_json (`String text) else (`Null, `Null)
+  in
+  let ir_source_candidate = official_ir_source_candidate_json ~contract circuit in
+  let ir_source_digest, ir_source_digest_algorithm =
+    if ir_source_candidate.ir_source_ready then
+      digest_json (`String ir_source_candidate.ir_source_text)
+    else (`Null, `Null)
   in
   `Assoc
     [
@@ -2078,6 +2739,33 @@ let circuit_official_text_candidate_json ~contract ~source_official_emitter
       ("officialTextCandidateDigest", digest);
       ("digestAlgorithm", digest_algorithm);
       ("officialTextCandidateText", if ready then `String text else `Null);
+      ( "officialIrSourceJsonCandidateReady",
+        `Bool ir_source_candidate.ir_source_ready );
+      ("officialIrSourceJsonVersion", `String "2.1");
+      ("officialIrSourceJsonFormat", `String "midnight-zkir-ir-source-json-v2");
+      ( "officialIrSourceJsonCandidatePath",
+        opt_string_json ir_source_candidate.ir_source_path );
+      ( "officialIrSourceJsonCandidateMapPath",
+        opt_string_json ir_source_candidate.ir_source_map_path );
+      ( "officialIrSourceJsonCandidateValidation",
+        official_ir_source_candidate_validation_json ir_source_candidate );
+      ( "officialIrSourceJsonCandidateBlockers",
+        string_list_json ir_source_candidate.ir_source_blockers );
+      ( "officialIrSourceJsonCandidateInstructionCount",
+        `Int ir_source_candidate.ir_source_instruction_count );
+      ( "officialIrSourceJsonCandidateNumInputs",
+        `Int ir_source_candidate.ir_source_num_inputs );
+      ("officialIrSourceJsonCandidateDigest", ir_source_digest);
+      ( "officialIrSourceJsonCandidateDigestAlgorithm",
+        ir_source_digest_algorithm );
+      ( "officialIrSourceJsonCandidate",
+        opt_json ir_source_candidate.ir_source_json );
+      ( "officialIrSourceJsonCandidateText",
+        if ir_source_candidate.ir_source_ready then
+          `String ir_source_candidate.ir_source_text
+        else `Null );
+      ( "officialIrSourceJsonCandidateMap",
+        opt_json ir_source_candidate.ir_source_map );
       ( "officialTextCandidateMap",
         match ast with
         | Some ast when ready ->
@@ -2135,6 +2823,32 @@ let official_text_candidate_map_file_rows rows =
              Some (circuit, path, Midnight_ir.pp_json content)
          | _ -> None)
 
+let official_ir_source_candidate_file_rows rows =
+  rows
+  |> List.filter_map (fun row ->
+         match
+           ( assoc_bool "officialIrSourceJsonCandidateReady" row,
+             assoc_string "compactName" row,
+             assoc_string "officialIrSourceJsonCandidatePath" row,
+             assoc_string "officialIrSourceJsonCandidateText" row )
+         with
+         | Some true, Some circuit, Some path, Some content ->
+             Some (circuit, path, content)
+         | _ -> None)
+
+let official_ir_source_candidate_map_file_rows rows =
+  rows
+  |> List.filter_map (fun row ->
+         match
+           ( assoc_bool "officialIrSourceJsonCandidateReady" row,
+             assoc_string "compactName" row,
+             assoc_string "officialIrSourceJsonCandidateMapPath" row,
+             assoc "officialIrSourceJsonCandidateMap" row )
+         with
+         | Some true, Some circuit, Some path, Some (`Assoc _ as content) ->
+             Some (circuit, path, Midnight_ir.pp_json content)
+         | _ -> None)
+
 let official_serializer_contract_json ?official_serializer_pin rows =
   let ready_count =
     rows
@@ -2145,6 +2859,14 @@ let official_serializer_contract_json ?official_serializer_pin rows =
     |> List.length
   in
   let ast_count = List.length (official_text_ast_circuits rows) in
+  let ir_source_ready_count =
+    rows
+    |> List.filter (fun row ->
+           match assoc_bool "officialIrSourceJsonCandidateReady" row with
+           | Some true -> true
+           | _ -> false)
+    |> List.length
+  in
   let pin_valid_shape, pin_verified_official, pin_validation_status,
       pin_validation_failures, pin_validation =
     official_serializer_pin_validation_json official_serializer_pin
@@ -2296,7 +3018,7 @@ let official_serializer_contract_json ?official_serializer_pin rows =
                 "Current tutorials expose compact-zkir-lint as an optional inspection tool over generated zkir/ directories." );
             ( "textGrammarAvailability",
               `String
-                "The public midnight-ledger zkir crate defines a serde JSON IR and zkir CLI contract, but CABOL has not implemented a writer from its typed official-text AST into that IR yet." );
+                "The public midnight-ledger zkir crate defines a serde JSON IR and zkir CLI contract. CABOL emits a first untrusted IrSource JSON candidate for the pure hash shape, but has not validated or promoted it as official ZKIR yet." );
           ] );
       ( "observedOfficialArtifactContract",
         `Assoc
@@ -2338,6 +3060,13 @@ let official_serializer_contract_json ?official_serializer_pin rows =
       ("officialGrammarPinned", `Bool official_grammar_pinned);
       ("officialSerializerImplemented", `Bool false);
       ("officialTextEmissionImplemented", `Bool false);
+      ("officialIrSourceJsonWriterImplemented", `Bool true);
+      ( "officialIrSourceJsonExternalValidationImplemented",
+        `Bool false );
+      ( "officialIrSourceJsonCandidateReadyCircuitCount",
+        `Int ir_source_ready_count );
+      ( "officialIrSourceJsonCandidateContract",
+        `String "midnight-zkir-ir-source-json-v2.1" );
       ("readyForOfficialTextEmission", `Bool false);
       ("readyForOfficialZkir", `Bool false);
       ("sourceAstRequired", `Bool true);
@@ -2355,6 +3084,7 @@ let official_serializer_contract_json ?official_serializer_pin rows =
           ([
              "official-zkir-format-unimplemented";
              "official-zkir-serializer-unimplemented";
+             "official-zkir-output-validation-unimplemented";
            ]
           @ pin_blockers) );
       ( "requiredBeforeOfficialEmission",
@@ -2369,7 +3099,7 @@ let official_serializer_contract_json ?official_serializer_pin rows =
           ] );
       ( "message",
         `String
-          "CABOL has a deterministic official-text candidate AST and source-map contract, but it has not pinned or implemented the official Midnight .zkir serializer. Candidate .zkir.candidate files are staging artifacts only." );
+          "CABOL has a deterministic official-text candidate AST and a first untrusted Midnight IrSource JSON candidate for the pure hash shape, but it has not validated or promoted official .zkir artifacts. Candidate files under direct-zkir/official-text/ are staging artifacts only." );
     ]
 
 let official_text_json
@@ -2389,6 +3119,8 @@ let official_text_json
   let ast_circuits = official_text_ast_circuits rows in
   let files = official_text_candidate_file_rows rows in
   let map_files = official_text_candidate_map_file_rows rows in
+  let ir_source_files = official_ir_source_candidate_file_rows rows in
+  let ir_source_map_files = official_ir_source_candidate_map_file_rows rows in
   let serializer_contract =
     official_serializer_contract_json ?official_serializer_pin rows
   in
@@ -2464,9 +3196,23 @@ let official_text_json
         field_or_null "officialGrammarPinned" serializer_contract );
       ( "officialSerializerImplemented",
         field_or_null "officialSerializerImplemented" serializer_contract );
+      ( "officialIrSourceJsonWriterImplemented",
+        field_or_null "officialIrSourceJsonWriterImplemented"
+          serializer_contract );
+      ( "officialIrSourceJsonExternalValidationImplemented",
+        field_or_null "officialIrSourceJsonExternalValidationImplemented"
+          serializer_contract );
+      ( "officialIrSourceJsonCandidateReadyCircuitCount",
+        field_or_null "officialIrSourceJsonCandidateReadyCircuitCount"
+          serializer_contract );
+      ( "officialIrSourceJsonCandidateContract",
+        field_or_null "officialIrSourceJsonCandidateContract"
+          serializer_contract );
       ("officialTextAstBuiltCount", `Int (List.length ast_circuits));
       ("officialTextAstCircuits", string_list_json ast_circuits);
       ("officialTextCandidateEmitted", `Bool (files <> []));
+      ( "officialIrSourceJsonCandidateEmitted",
+        `Bool (ir_source_files <> []) );
       ("sourceEncoderInput", `String source_encoder_input);
       ("sourceOfficialEmitter", `String source_official_emitter);
       ("sourceOfficialEmitterMap", `String source_official_emitter_map);
@@ -2481,6 +3227,21 @@ let official_text_json
       ( "officialTextCandidateCircuits",
         string_list_json (List.map (fun (circuit, _path, _content) -> circuit) files)
       );
+      ( "officialIrSourceJsonCandidateFiles",
+        `List
+          (List.map
+             (fun (_circuit, path, _content) -> `String path)
+             ir_source_files) );
+      ( "officialIrSourceJsonCandidateMapFiles",
+        `List
+          (List.map
+             (fun (_circuit, path, _content) -> `String path)
+             ir_source_map_files) );
+      ( "officialIrSourceJsonCandidateCircuits",
+        string_list_json
+          (List.map
+             (fun (circuit, _path, _content) -> circuit)
+             ir_source_files) );
       ("circuits", `List rows);
       ( "message",
         `String
@@ -2556,17 +3317,33 @@ let official_text_summary_json
       ("officialGrammarPinned", field_or_null "officialGrammarPinned" text);
       ( "officialSerializerImplemented",
         field_or_null "officialSerializerImplemented" text );
+      ( "officialIrSourceJsonWriterImplemented",
+        field_or_null "officialIrSourceJsonWriterImplemented" text );
+      ( "officialIrSourceJsonExternalValidationImplemented",
+        field_or_null "officialIrSourceJsonExternalValidationImplemented" text );
+      ( "officialIrSourceJsonCandidateReadyCircuitCount",
+        field_or_null "officialIrSourceJsonCandidateReadyCircuitCount" text );
+      ( "officialIrSourceJsonCandidateContract",
+        field_or_null "officialIrSourceJsonCandidateContract" text );
       ( "officialTextAstBuiltCount",
         field_or_null "officialTextAstBuiltCount" text );
       ("officialTextAstCircuits", field_or_null "officialTextAstCircuits" text);
       ( "officialTextCandidateEmitted",
         field_or_null "officialTextCandidateEmitted" text );
+      ( "officialIrSourceJsonCandidateEmitted",
+        field_or_null "officialIrSourceJsonCandidateEmitted" text );
       ( "officialTextCandidateCircuits",
         field_or_null "officialTextCandidateCircuits" text );
+      ( "officialIrSourceJsonCandidateCircuits",
+        field_or_null "officialIrSourceJsonCandidateCircuits" text );
       ( "officialTextCandidateFiles",
         field_or_null "officialTextCandidateFiles" text );
       ( "officialTextCandidateMapFiles",
         field_or_null "officialTextCandidateMapFiles" text );
+      ( "officialIrSourceJsonCandidateFiles",
+        field_or_null "officialIrSourceJsonCandidateFiles" text );
+      ( "officialIrSourceJsonCandidateMapFiles",
+        field_or_null "officialIrSourceJsonCandidateMapFiles" text );
     ]
 
 let official_text_candidate_files ir =
@@ -2576,6 +3353,14 @@ let official_text_candidate_files ir =
 let official_text_candidate_map_files ir =
   official_text_json ir |> assoc_list "circuits"
   |> official_text_candidate_map_file_rows
+
+let official_ir_source_candidate_files ir =
+  official_text_json ir |> assoc_list "circuits"
+  |> official_ir_source_candidate_file_rows
+
+let official_ir_source_candidate_map_files ir =
+  official_text_json ir |> assoc_list "circuits"
+  |> official_ir_source_candidate_map_file_rows
 
 let render_official_text ?official_serializer_pin ?source_encoder_input
     ?source_official_emitter ?source_official_emitter_map ir =
