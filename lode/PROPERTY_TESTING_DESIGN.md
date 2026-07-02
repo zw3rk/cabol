@@ -1,6 +1,6 @@
 # CABOL Property-Based Testing Design
 
-> Last updated: 2026-07-02
+> Last updated: 2026-07-03
 
 This document specifies the intended property-based testing framework
 for CABOL. It extends the existing QCheck corpus properties into a
@@ -491,6 +491,102 @@ HEAD, new implementation work should start with the remaining PBT-F work:
 randomized invalid-profile model families, shrinker locks for the
 invalid classes, and replay file emission for minimized invalid cases.
 PBT-G through PBT-N remain blocked in order after that.
+
+#### Recommended Next Slices From HEAD
+
+Use this as the concrete commit sequence for the property framework.
+Each slice should add executable evidence or a replayable failure format.
+The generated framework must continue to preserve the Midnight v1 source
+rules: no `PLUTUS-UPLC-V3` alias, no hash `CALL`, no implicit-output
+witness `USING`, no reversed disclosure, no byte/scalar conflation, and
+no truncating an overwide boundary value into success.
+
+1. **PBT-F.1: randomized invalid-profile model families.**
+   Extend the deterministic invalid fixtures into model generators for
+   target errors, old hash-call syntax, implicit witness-output syntax,
+   reversed disclosure, byte/scalar mixed declarations, overwide public
+   entry arguments, overwide ledger snapshots, overwide witness returns,
+   and malformed direct-emitter artifact rows. Acceptance:
+   `generated-model-invalid-renderers` can run multiple seeds/counts and
+   every generated invalid case carries an expected phase/code before
+   rendering or validation.
+2. **PBT-F.2: invalid shrinker locks.**
+   Add shrinkers for the invalid-profile families that delete unrelated
+   code and minimize payload sizes while preserving the construct under
+   test. Acceptance: shrinker tests prove a failing case cannot turn
+   `CALL "PERSISTENT-HASH"` into `FUNCTION PERSISTENT-HASH`, cannot
+   reinterpret `OCTET-VECTOR` as a scalar field, cannot swap disclosure
+   operands, cannot accept `PLUTUS-UPLC-V3`, and cannot shrink a
+   65-byte `PIC X(64)` boundary failure to a 64-byte success.
+3. **PBT-F.3: replay files for minimized invalid cases.**
+   Persist source, model IDs, seed, shrink path, target, backend mode,
+   expected phase/code, source spans, canonical PIC/USAGE/domain records,
+   boundary payload lengths, and redaction status for each minimized
+   invalid failure. Acceptance: a replay command can reproduce parser,
+   target, type, adapter, proof-setup, and artifact-lifecycle failures
+   without rerunning the generator.
+4. **PBT-G.1: parser and intent roundtrip for positive renderers.**
+   Compare real parser output and lowered intent back to the model:
+   target directive, divisions, storage section, entry boundary, storage
+   domain, intrinsic-expression nodes, disclosure direction, privacy
+   role, and expected public boundary names. Acceptance: renderer bugs
+   fail with model ID and source span before backend compilation.
+5. **PBT-G.2: invalid diagnostic roundtrip.**
+   Extend invalid-profile checks so parser/lowerer/adapter/proof-setup
+   failures compare machine phase/code and source location, not human
+   diagnostic strings. Acceptance: expected diagnostic changes require a
+   model update rather than brittle text edits.
+6. **PBT-H.1: ABI-driven scenario generators.**
+   Generate entry arguments, ledger snapshots, witness returns, expected
+   returns, expected ledger writes, and local failure phases from
+   `contract.midnight-abi.json` / `inputAdapterContract`, not from source
+   names. For maps, consume `mapBoundary` and emit `value.mapEntries`,
+   but keep map lookup official-direct success blocked until MZK-K has
+   real map proof semantics. Acceptance: pure, scalar ledger, byte
+   ledger, group-leaf ledger, map-boundary-negative, witness, and
+   bulletin-board scenario models can replay from ABI metadata alone.
+7. **PBT-I.1: full intent-preserving shrinkers.**
+   Shrink model nodes, declarations, expressions, statements, scenarios,
+   and outcomes while holding target, spelling class, canonical type
+   record, semantic domain, privacy role, disclosure order, boundary
+   phase, and diagnostic code fixed. Acceptance: shrink traces are
+   stored in replay files and every minimized case still validates
+   against `Generated_model.validate_program` / `validate_scenario`.
+8. **PBT-J.1: versioned replay runner.**
+   Implement a replay runner for persisted generated failures. It should
+   reload the source/model/scenario metadata, rerun only the relevant
+   compiler or backend phase, and compare machine phase/code, artifact
+   digests, and redaction policy. Acceptance: parser, validation,
+   lowering, ABI adapter, proof-setup, direct-emitter, proof-runner, and
+   comparison failures can all be reproduced from disk.
+9. **PBT-K.1: pure semantic oracle.**
+   Add an independent evaluator for the first deterministic subset:
+   integers, booleans, fixed bytes, byte vectors, scalar fields, simple
+   maps/vectors, conditionals, bounded loops, deterministic intrinsics,
+   rejection codes, and boundary width checks. Acceptance: generated
+   pure Cardano and Midnight cases can be checked before invoking
+   `pluc`, Compact, or official Midnight tools.
+10. **PBT-L.1: backend property layers in strict order.**
+    Add backend checks only after replay exists: parser/validation/
+    lowering first, Cardano `pluc` when available, Midnight privacy and
+    artifact determinism, Compact-managed comparison, and official-direct
+    comparison only after the ZKIR target has real official artifacts for
+    that subset. Acceptance: optional tools skip cleanly in default runs
+    and tool-required runs fail with actionable missing-tool diagnostics.
+11. **PBT-M.1: command and CI surface.**
+    Add `make test-property`, `make test-property-pluc`,
+    `make test-property-midnight`, and `make test-property-long` only
+    after replay files are stable. Acceptance: fast deterministic runs
+    are CI-safe, long runs retain artifacts, and logs point to replay
+    paths rather than dumping large generated sources.
+12. **PBT-N.1: source-level property declarations.**
+    Parse and typecheck `VERIFICATION DIVISION` /
+    `PROPERTY-TESTING SECTION` only after generated replay and command
+    surfaces are mature. Normal compilation must ignore these
+    declarations for production artifacts. Acceptance: a contract with
+    property declarations compiles to the same UPLC/Midnight artifacts as
+    the same contract without them, while property commands execute the
+    declarations through the replay runner.
 
 #### PBT-B.1: Add The Generated-Property Harness Executable
 

@@ -27,10 +27,12 @@ Midnight/ZKIR" and in `PROPERTY_TESTING_DESIGN.md` under "Remaining
 Implementation Checklist"; this roadmap intentionally points to those
 checklists instead of duplicating them. Each document now has an
 "Open-Only Step-by-Step TODO" for the filtered remaining work, followed
-by an "Immediate Atomic Work Queue" and execution board that preserve the
-closed/open status of the whole plan. Use the open-only TODOs to choose
-the next slice, the atomic queues to keep review scope small, and the
-longer phase sections as the acceptance specification.
+by "Recommended Next Slices From HEAD", an "Immediate Atomic Work
+Queue", and an execution board that preserve the closed/open status of
+the whole plan. Use the recommended next-slice lists to choose the next
+commit, the open-only TODOs to confirm dependencies, the atomic queues to
+keep review scope small, and the longer phase sections as the acceptance
+specification.
 Those documents record the breaking decision to require
 `COMPILER-TARGET`, use `CARDANO-UPLC-V3` for the current Cardano backend
 and `MIDNIGHT-ZKIR-V1` for the planned Midnight path, treat

@@ -1265,6 +1265,122 @@ ABI/replay boundary guard, so the remaining map work is not "parse a
 lookup evidence in the official IrSource/proof boundary without
 pretending a whole `MAP-OF` declaration is a scalar public input.
 
+#### Recommended Next Slices From HEAD
+
+Use this list as the concrete commit sequence. Each slice should be
+small enough to review independently, should include focused tests, and
+should finish by running the baseline guard unless the slice explicitly
+records a narrower verification reason.
+
+1. **MZK-K.1: harden grouped ledger reads before map promotion.**
+   Build a verified official-direct fixture for a qualified group leaf
+   read such as `ACCOUNT-NONCE OF ACCOUNT-STATE`, using only ABI
+   `ledgerSnapshots` as the replay contract. The official IrSource
+   input row must keep the leaf's compact name, source location, type,
+   and group path. Add a negative diagnostic for treating a whole group
+   item as a scalar return or proof input; whole-group ABI return
+   encoding is not specified yet and must not silently drop ledger
+   reads. Acceptance: scalar and byte-vector ledger-read fixtures still
+   pass, the new group-leaf fixture reaches verified proof-runner
+   success, bad group-leaf snapshots fail in `input-adapter`, and a
+   whole-group `GOBACK RETURNING GROUP-NAME` fails with a stable
+   diagnostic before official emission.
+2. **MZK-F/I/J.1: pin the real external contract decision.**
+   Decide whether CABOL keeps the current ledger-8 / `midnight-zkir`
+   2.1 contract for now or retargets to the newer public `zkir-2.2.0`
+   tag. Record authority, URI, Git ref, digest, CLI/library entry
+   points, expected suffixes, version probe, and validator/proof-runner
+   output schemas. Acceptance: manifests distinguish unpinned,
+   unverified, verified-but-tool-missing, validation-failed, and
+   verified-current states without allowing a success manifest from
+   pinning alone.
+3. **MZK-G.2: broaden the pure-public IrSource writer.**
+   Extend the current pure-hash writer to the next deliberately small
+   pure subset: public scalar inputs, byte-vector inputs, constants,
+   deterministic arithmetic/comparison/boolean operations, deterministic
+   intrinsic calls already modeled by the typed AST, public returns, and
+   straight-line or clearly supported conditional control flow. Unsupported
+   operations must fail before writing official text. Acceptance:
+   additional pure fixtures promote through external validation and the
+   verified proof-runner gate; every unsupported pure row has a named
+   emitter diagnostic with source span and artifact context.
+4. **MZK-J.1: harden replay and verifier schemas before adding private
+   data.**
+   Freeze the replay-input JSON shape, optional ABI/proof-index digest
+   checks, proof-output schema, verifier-output schema, command-summary
+   fields, and digest binding between replay input, `.bzkir`, keys, and
+   proof output. Acceptance: malformed replay JSON, extra public input,
+   missing ledger snapshot, missing proof output, empty verifier output,
+   invalid verifier JSON, digest mismatch, runner nonzero exit, and
+   verifier rejection all fail with machine phases rather than human
+   message matching.
+5. **MZK-K.2: design-lock true map lookup semantics before coding
+   promotion.**
+   Specify how a `MAP-OF` ledger lookup is represented in IrSource:
+   selected key binding, map root or snapshot commitment, membership and
+   non-membership evidence, duplicate-key rejection, value domain checks,
+   and public/private visibility. Acceptance: the design states exactly
+   which replay fields are public, which are proof inputs, which are
+   redacted, and why parsing `value.mapEntries` alone is insufficient.
+6. **MZK-K.3: implement map lookup promotion only after MZK-K.2.**
+   Lower a simple read-only map lookup to official proof inputs using
+   the locked semantics. Add positive, missing key, duplicate key,
+   wrong-key-domain, wrong-value-domain, and map-root/digest mismatch
+   fixtures. Acceptance: the map fixture reaches verified official-direct
+   success, bad replay rows fail in `input-adapter`, and no whole-map
+   scalarization path exists.
+7. **MZK-L.1: promote disclosed scalar and byte-vector ledger writes.**
+   Lower `MOVE source TO ledger-target WITH DISCLOSURE` and
+   `DISCLOSE source TO ledger-target` to official public output metadata.
+   Keep return outputs distinct from ledger-write outputs. Acceptance:
+   simple scalar and byte-vector write fixtures compare against the
+   Compact-managed path and proof outputs name the ledger targets
+   precisely.
+8. **MZK-L.2: add group disclosure and map output writes.**
+   Expand group disclosure in deterministic field order and specify
+   repeated writes to the same field or map key. Add map insert/update
+   proof-output rows. Acceptance: manifests, source maps, proof outputs,
+   and replay files preserve write order and distinguish scalar, group,
+   and map outputs.
+9. **MZK-M.1: promote witness/private inputs.**
+   Lower `CALL "GET-LOCAL-WITNESS" RETURNING target` to private proof
+   input wires, validate witness payloads in `proof-setup`, and keep all
+   private values redacted or digested in artifacts. Acceptance: bad
+   witness values never reach proof generation, witness-tainted public
+   return/display/control-flow cases get privacy diagnostics, and the
+   bulletin-board `post_message` and `clear_message` flows compare
+   against Compact-managed output.
+10. **MZK-N.1: make every failure layer machine-classified.**
+    Apply the same phase/code/source-span/redaction schema to compile,
+    input-adapter, proof-setup, contract-reject, proof-generation,
+    verifier-reject, emitter-unsupported, external-tool, and
+    artifact-lifecycle failures. Acceptance: CLI, LSP, replay artifacts,
+    manifests, and property tests can assert phase/code without matching
+    human diagnostic text.
+11. **MZK-O.1: inventory and close remaining lowerer gaps.**
+    Enumerate maps, bounded dynamic loops, dynamic string/table/search
+    operations, branch/state merge semantics, private loop control,
+    nested exits, intrinsic gaps, and malformed direct-emitter rows.
+    Classify each as implemented, v1 rejected, or deferred with a named
+    diagnostic. Acceptance: official emission cannot encounter a generic
+    fallback for any inventoried source shape.
+12. **MZK-P.1: connect generated property replay.**
+    Feed ABI sidecars, input-adapter contracts, proof-plan rows, direct
+    artifact digests, source-reference maps, failure phases, and replay
+    output digests into the generated property framework. Acceptance:
+    minimized Midnight failures replay from disk and preserve redaction.
+13. **MZK-Q.1: finish user-facing workflow.**
+    Add CLI and LSP summaries for official text, binary, keys, source
+    map, ABI, manifest, proof index, replay file, stale artifacts, and
+    backend readiness. Acceptance: users can locate every required proof
+    artifact from the manifest or LSP preview alone.
+14. **MZK-R.1: close the release gate.**
+    Run the full guard plus official Midnight tool-required suites,
+    record the exact supported subset and tool versions in `STATE.md`,
+    and replace this checklist with a maintenance checklist only after
+    every official success claim has proof artifacts and replayable
+    validation evidence.
+
 #### MZK-F.1: Finish Serializer Pin Intake Hardening
 
 Status: closed for the current in-tree harness. The typed pin record,
