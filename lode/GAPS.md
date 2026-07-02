@@ -265,6 +265,13 @@
 > `opaqueFallback=0`. Treat Bank-05 like Bank-01/07 optimizer/proof-shape
 > scale, not missing source Blasterization or a candidate for another
 > plain theorem replay.
+> A later V3 mapper bridge added local Blaster proof-fastpath recognition
+> for V3 `txInfoReferenceInputsToListData` and `txInfoOutputsToListData`
+> mapper families. A fresh `/tmp/cabol-bank05-v3-output-mapper`
+> preserved-workspace run confirmed the patch applies and rebuilds
+> `Spec`, `Prepared`, and `Obligations`, but generated
+> `CabolBlaster.Optimize` still timed out after 1200s. Do not promote the
+> V3 mapper-name bridge as a standalone Bank-05 closure.
 > A later `/tmp/cabol-bank05-ref-split` probe found a Lean-valid
 > linear split for `txInfoReferenceInputs`: unfold
 > `cabolReferenceInputUtxoCount`/`utxoConsumed`, close the empty branch by

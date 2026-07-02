@@ -450,6 +450,16 @@ Keep Bank-05 classified as optimizer/proof-shape scale over full
 TxInfo/data/CEK-environment traversal, not source Blasterization or
 another plain theorem replay.
 
+2026-07-03 bank-05 V3 mapper bridge follow-up: the local Blaster
+proof-fastpath patch now recognizes V3 `txInfoReferenceInputsToListData`
+and `txInfoOutputsToListData` mapper families in addition to the earlier
+V2 output / V3 input mapper names. A fresh
+`/tmp/cabol-bank05-v3-output-mapper` run confirmed the patch applies and
+rebuilds the generated project; after dependency warm-up,
+`CabolBlaster.Spec`, `Prepared`, and `Obligations` built, but generated
+`CabolBlaster.Optimize` still timed out after 1200s. Do not promote the
+V3 mapper-name bridge as a standalone Bank-05 closure.
+
 2026-07-03 bank-05 reference-input split probe: a fresh
 `/tmp/cabol-bank05-ref-split` scratch regenerated Bank-05 and tested a
 linear structural split for `txInfoReferenceInputs` that unfolds

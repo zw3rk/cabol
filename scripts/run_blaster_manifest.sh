@@ -1262,6 +1262,12 @@ private def cabolV2TxInfoOutputsToListDataName : Name :=
 private def cabolV3TxInfoInputsToListDataName : Name :=
   cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoInputsToListData"]
 
+private def cabolV3TxInfoReferenceInputsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoReferenceInputsToListData"]
+
+private def cabolV3TxInfoOutputsToListDataName : Name :=
+  cabolName ["CardanoLedgerApi", "V3", "Contexts", "txInfoOutputsToListData"]
+
 private def cabolIntegerTypeName : Name :=
   cabolName ["PlutusCore", "Integer", "Integer"]
 
@@ -1450,7 +1456,9 @@ private def cabolIsKnownTxInfoDataListMapper (f : Expr) : Bool :=
   match cabolExprHead? f with
   | some n =>
       cabolNameHasPrefix n cabolV2TxInfoOutputsToListDataName ||
-      cabolNameHasPrefix n cabolV3TxInfoInputsToListDataName
+      cabolNameHasPrefix n cabolV3TxInfoInputsToListDataName ||
+      cabolNameHasPrefix n cabolV3TxInfoReferenceInputsToListDataName ||
+      cabolNameHasPrefix n cabolV3TxInfoOutputsToListDataName
   | none => false
 
 private partial def cabolKnownTxInfoDataList?

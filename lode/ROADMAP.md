@@ -3133,6 +3133,13 @@ dependencies.
   scratch reached about 16.95M optimizer steps before a 300s cap, mostly
   broad application traversal with `opaqueFallback=0`; do not spend the
   next Bank-05 pass on another source-pruning or plain theorem replay.
+  A later local Blaster proof-fastpath pass added recognition for the V3
+  `txInfoReferenceInputsToListData` and `txInfoOutputsToListData` mapper
+  families. A fresh `/tmp/cabol-bank05-v3-output-mapper` run confirmed
+  the patch applies and rebuilds `Spec`, `Prepared`, and `Obligations`,
+  but generated `CabolBlaster.Optimize` still timed out after 1200s.
+  Do not promote the V3 mapper-name bridge as a standalone Bank-05
+  closure.
   A later reference-input structural split probe in
   `/tmp/cabol-bank05-ref-split` found a Lean-valid linear split that
   unfolds `cabolReferenceInputUtxoCount`/`utxoConsumed`, closes the empty
