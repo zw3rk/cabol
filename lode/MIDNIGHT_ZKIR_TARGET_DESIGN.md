@@ -1306,6 +1306,28 @@ Third implementation slice (2026-07-02):
   `official-direct-zkir` available and does not emit `.zkir`, `.bzkir`,
   or keys.
 
+Fourth implementation slice (2026-07-02):
+
+- `contract.midnight-abi.json` now includes a runner-facing
+  `inputAdapterContract` section derived from the same per-circuit
+  proof-plan rows. This avoids requiring local proof runners, property
+  replay, or future witness servers to scrape nested manifest/proof-plan
+  fields to know which boundary values must be supplied.
+- Each adapter-contract circuit row carries the circuit name, proof
+  surface, proof-required flag, entry argument inputs, ledger snapshot
+  inputs, and witness-return proof-setup inputs. The row payloads are
+  the same typed local-proof input rows used elsewhere, including
+  source/Compact names, expected ABI type, byte policy, and failure
+  phase.
+- The adapter contract records the machine failure phases and stable
+  diagnostic codes used by the existing input-adapter API:
+  `MIDNIGHT-SIZE-001`, `MIDNIGHT-INPUT-001`,
+  `MIDNIGHT-INPUT-002`, `MIDNIGHT-INPUT-003`, and
+  `MIDNIGHT-INPUT-004`, plus the case-insensitive COBOL/Compact name
+  normalization policy.
+- This still does not execute a proof. It is the ABI contract that local
+  adapters and future property replay consume before proof construction.
+
 Required work:
 
 - define the exported contract unit:

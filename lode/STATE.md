@@ -1666,7 +1666,13 @@ field/data payload flags, plus `MAP-OF` key/value boundary metadata,
 and a standalone `contract.midnight-abi.json` sidecar with the same
 `cabol-midnight-abi-v1` / schema-version-3 boundary contract,
 `sourceArtifacts`, `adapterFailurePhases`, `contractInterface`,
-declaration ABI, and proof-plan rows for replay/proof tooling. The
+declaration ABI, proof-plan rows, and a runner-facing
+`inputAdapterContract` for replay/proof tooling. The adapter contract
+lists per-circuit entry arguments, ledger snapshots, and witness-return
+proof-setup inputs derived from `proofPlan.localProofInputs`, plus the
+stable failure phases, diagnostic codes (`MIDNIGHT-SIZE-001` and
+`MIDNIGHT-INPUT-001` through `MIDNIGHT-INPUT-004`), and the
+case-insensitive COBOL/Compact name normalization policy. The
 manifest and proof index reference this sidecar through
 `midnightAbiArtifact` and `midnightAbiArtifactStatus`, including
 presence, byte length, and MD5 digest metadata, and the manifest

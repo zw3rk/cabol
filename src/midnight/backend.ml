@@ -1708,6 +1708,47 @@ let proof_plan_json (ir : Midnight_ir.t) =
   let proof_circuit_names = proof_circuits ir in
   proof_plan_json_of_rows ~proof_circuit_names (proof_plan_circuit_rows ir)
 
+let input_adapter_contract_circuit_json row =
+  let local_inputs = field_or_null "localProofInputs" row in
+  `Assoc
+    [
+      ("compactName", field_or_null "compactName" row);
+      ("proofSurface", field_or_null "proofSurface" row);
+      ("proofRequired", field_or_null "proofRequired" row);
+      ("entryArguments", field_or_null "entryArguments" local_inputs);
+      ("ledgerSnapshots", field_or_null "ledgerSnapshots" local_inputs);
+      ("witnessReturns", field_or_null "witnessReturns" local_inputs);
+    ]
+
+let input_adapter_contract_json circuit_rows =
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-input-adapter-contract");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("abiVersion", `String midnight_abi_version);
+      ("abiSchemaVersion", `Int midnight_abi_schema_version);
+      ( "failurePhases",
+        `Assoc
+          [
+            ("entryArguments", `String "input-adapter");
+            ("ledgerSnapshots", `String "input-adapter");
+            ("witnessReturns", `String "proof-setup");
+          ] );
+      ( "diagnosticCodes",
+        `Assoc
+          [
+            ("size", `String "MIDNIGHT-SIZE-001");
+            ("missingOrUnexpectedBoundary", `String "MIDNIGHT-INPUT-001");
+            ("type", `String "MIDNIGHT-INPUT-002");
+            ("rangeOrVectorCount", `String "MIDNIGHT-INPUT-003");
+            ("duplicateBoundary", `String "MIDNIGHT-INPUT-004");
+          ] );
+      ("normalization", `String "cobol-and-compact-names-case-insensitive");
+      ( "circuits",
+        `List (List.map input_adapter_contract_circuit_json circuit_rows) );
+    ]
+
 let source_span_json kind loc =
   `Assoc [ ("kind", `String kind); ("location", Midnight_ir.loc_to_yojson loc) ]
 
@@ -2031,6 +2072,7 @@ let midnight_abi_json ~backend_mode (ir : Midnight_ir.t) =
           ] );
       ( "contractInterface",
         contract_interface_json ~backend_mode ir circuit_rows );
+      ("inputAdapterContract", input_adapter_contract_json circuit_rows);
       ("declarationAbi", abi_manifest_json ir);
       ( "proofPlan",
         proof_plan_json_of_rows ~proof_circuit_names circuit_rows );

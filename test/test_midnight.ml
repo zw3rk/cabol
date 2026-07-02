@@ -425,12 +425,37 @@ let test_midnight_artifacts_are_written _ =
     {|"proofPlan": {|} midnight_abi;
   assert_contains "Midnight ABI artifact records adapter phases"
     {|"adapterFailurePhases": {|} midnight_abi;
+  assert_contains "Midnight ABI artifact records input adapter contract"
+    {|"inputAdapterContract": {|} midnight_abi;
+  assert_contains "Midnight ABI input adapter contract has expected format"
+    {|"format": "cabol-midnight-input-adapter-contract"|} midnight_abi;
   assert_contains "Midnight ABI artifact records entry adapter phase"
     {|"entryArgument": "input-adapter"|} midnight_abi;
+  assert_contains "Midnight ABI input adapter records entry phase"
+    {|"entryArguments": "input-adapter"|} midnight_abi;
   assert_contains "Midnight ABI artifact records ledger adapter phase"
     {|"ledgerSnapshot": "input-adapter"|} midnight_abi;
+  assert_contains "Midnight ABI input adapter records ledger phase"
+    {|"ledgerSnapshots": "input-adapter"|} midnight_abi;
   assert_contains "Midnight ABI artifact records witness proof setup phase"
     {|"witnessReturn": "proof-setup"|} midnight_abi;
+  assert_contains "Midnight ABI input adapter records witness phase"
+    {|"witnessReturns": "proof-setup"|} midnight_abi;
+  assert_contains "Midnight ABI input adapter records size diagnostic"
+    {|"size": "MIDNIGHT-SIZE-001"|} midnight_abi;
+  assert_contains "Midnight ABI input adapter records missing diagnostic"
+    {|"missingOrUnexpectedBoundary": "MIDNIGHT-INPUT-001"|} midnight_abi;
+  assert_contains "Midnight ABI input adapter records type diagnostic"
+    {|"type": "MIDNIGHT-INPUT-002"|} midnight_abi;
+  assert_contains "Midnight ABI input adapter records range diagnostic"
+    {|"rangeOrVectorCount": "MIDNIGHT-INPUT-003"|} midnight_abi;
+  assert_contains "Midnight ABI input adapter records duplicate diagnostic"
+    {|"duplicateBoundary": "MIDNIGHT-INPUT-004"|} midnight_abi;
+  assert_contains "Midnight ABI input adapter records name normalization"
+    {|"normalization": "cobol-and-compact-names-case-insensitive"|}
+    midnight_abi;
+  assert_contains "Midnight ABI input adapter records per-circuit rows"
+    {|"circuits": [|} midnight_abi;
   assert_contains "Midnight ABI artifact records contract reject phase"
     {|"contractReject": "contract-reject"|} midnight_abi;
   assert_contains "Midnight ABI artifact records verifier reject phase"
