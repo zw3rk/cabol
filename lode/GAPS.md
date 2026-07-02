@@ -111,7 +111,16 @@
 > generated Blaster checkout compiled, but it slowed the same Bank-01
 > optimize path: after 128s of Lean time it had reached only
 > `progress@1636000`, so the run was terminated and the cache should not
-> be promoted.
+> be promoted. A follow-up head-sampler patch to `BLASTER_LAKE_OPT_TRACE`
+> now writes `cabol-opaque-fallback.log`; a 240s Bank-01 scratch run
+> reached `progress@14722000` with 1.35M opaque-fallback visits. The
+> 335 sampled fallback events were mixed rather than dominated by one
+> CABOL helper: top sampled heads were `List.cons` (53), `<fvar>` (41),
+> `Data.Constr` (19), `Nat.add` / `Environment.NonEmptyEnvironment`
+> / `Not` (16 each), `Data.List` (14), and `Eq` / `Nat.sub` (13 each).
+> The next Bank-01 proof-speed pass should target structural CEK/data
+> constructor traversal or memoization at that level, not a single custom
+> CABOL theorem helper.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.

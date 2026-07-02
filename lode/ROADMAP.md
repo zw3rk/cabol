@@ -2819,7 +2819,15 @@ dependencies.
   Expr-key `funPropagation?` result cache: a scratch generated-checkout
   prototype compiled, but after 128s of Lean time it reached only
   `progress@1636000` on the same Bank 01 optimize path and was slower
-  than the uncached baseline.
+  than the uncached baseline. A follow-up head-sampler patch to
+  `BLASTER_LAKE_OPT_TRACE` writes `cabol-opaque-fallback.log`; a 240s
+  Bank 01 scratch run reached `progress@14722000` with 1.35M
+  opaque-fallback visits. The 335 sampled fallback events were mixed:
+  `List.cons` (53), `<fvar>` (41), `Data.Constr` (19), `Nat.add` /
+  `Environment.NonEmptyEnvironment` / `Not` (16 each), `Data.List`
+  (14), and `Eq` / `Nat.sub` (13 each). Treat the next pass as
+  structural CEK/data constructor traversal work, not a one-head
+  CABOL-helper fast path.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative

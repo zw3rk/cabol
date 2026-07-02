@@ -293,7 +293,15 @@ reads under the current reducer, not missing source Blasterization. A
 scratch global Expr-key `funPropagation?` result cache in the generated
 Blaster checkout compiled but slowed Bank-01: after 128s of Lean time it
 had reached only `progress@1636000`, so the run was terminated and the
-cache should not be promoted.
+cache should not be promoted. A follow-up head-sampler patch to
+`BLASTER_LAKE_OPT_TRACE` now writes `cabol-opaque-fallback.log`; a 240s
+Bank-01 scratch run reached `progress@14722000` with 1.35M
+opaque-fallback visits. The 335 sampled fallback events were mixed rather
+than dominated by a single CABOL helper: `List.cons` (53), `<fvar>` (41),
+`Data.Constr` (19), `Nat.add` / `Environment.NonEmptyEnvironment` /
+`Not` (16 each), `Data.List` (14), and `Eq` / `Nat.sub` (13 each). The
+next Bank-01 proof-speed pass should target structural CEK/data
+constructor traversal, not a one-head CABOL-helper fast path.
 
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output
