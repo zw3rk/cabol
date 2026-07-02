@@ -102,6 +102,23 @@ open added in scratch, warmed `CabolBlaster.Theorems` gets past Lean name
 resolution and still times out under a 180s cap, so Bank-12 remains
 proof-search work after the generator well-formedness fix.
 
+2026-07-03 bank-12 current-HEAD optimizer/proof-shape recheck: a fresh
+`/tmp/cabol-bank12-next-proof` project rebuilds `Spec`, `Prepared`, and
+`Obligations` for the same nonrecursive 95,551-byte / 1,167-line /
+185-builtin profile; the generated theorem now has 13 source
+hypotheses, 30 valid-context hypotheses, and 255 lines. Warmed
+`CabolBlaster.Optimize` times out under a 180s shell cap after
+`Prepared` replays in 982ms and `Obligations` builds in 1.1s, so the
+current blocker is optimizer/proof-shape scale, not theorem-module
+well-formedness. Scratch generated-theorem edits that unfold script
+address helpers and split input/output datum cases elaborate and prune
+earlier trivial branches, exposing a single-input branch where the same
+input is forced to match both the bank and account script hashes. Further
+unfolding turns those into concrete unequal hash equalities, but a
+localized `simp_all` probe hits Lean's 200k-heartbeat `whnf` limit
+before Blaster; do not promote that scratch simplification as a
+standalone Bank-12 fix.
+
 2026-07-02 bank-13 pruning follow-up: the almost-there cheque-id theorem
 now drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

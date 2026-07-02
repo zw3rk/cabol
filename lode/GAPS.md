@@ -357,6 +357,15 @@
 > confirms the open, and scratch theorem replay gets past name resolution
 > but still times out under a 180s cap. Treat the remaining Bank-12 work
 > as proof-search/optimizer shape, not theorem-module well-formedness.
+> A later current-HEAD Bank-12 recheck in
+> `/tmp/cabol-bank12-next-proof` rebuilds `Spec`, `Prepared`, and
+> `Obligations` for the same nonrecursive profile, but warmed
+> `CabolBlaster.Optimize` times out under 180s. Scratch theorem edits
+> that unfold script-address helpers and split datum cases expose
+> concrete unequal bank/account script-hash equalities, but localized
+> `simp_all` hits Lean's 200k-heartbeat `whnf` limit before Blaster.
+> Keep Bank-12 as optimizer/proof-shape scale work; do not reopen it as
+> a missing ByteString open or source Blasterization issue.
 > A later bank-13 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata while preserving the valid-cheque-id before/after witnesses.
