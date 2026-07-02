@@ -92,6 +92,10 @@ let env_is_set name =
   | Some "" | None -> false
   | Some _ -> true
 
+let option_string_json = function Some value -> `String value | None -> `Null
+
+let option_bool_json = function Some value -> `Bool value | None -> `Null
+
 let directory_exists path = Sys.file_exists path && Sys.is_directory path
 
 let relative_path ~root path =
@@ -1283,6 +1287,187 @@ let official_direct_artifact_path circuit suffix =
 let official_direct_existing_artifacts ~output_dir =
   files_under ~root:output_dir "direct-zkir/official"
 
+let official_proof_tool_env_var = "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL"
+
+let official_proof_tool_version_arg_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_VERSION_ARG"
+
+let official_proof_tool_default_version_arg = "--version"
+
+type official_proof_tool_config = {
+  command : string option;
+  version_arg : string option;
+}
+
+let make_official_proof_tool_config ?command ?version_arg () =
+  { command; version_arg }
+
+let official_proof_tool_config_from_env () =
+  {
+    command = configured_command official_proof_tool_env_var;
+    version_arg = configured_command official_proof_tool_version_arg_env_var;
+  }
+
+let string_list_field name json =
+  assoc_list name json
+  |> List.filter_map (function `String value -> Some value | _ -> None)
+
+type official_proof_tool_contract = {
+  tool_configured : bool;
+  tool_available : bool option;
+  tool_command : string option;
+  version_arg : string;
+  status : string;
+  discovery_status : string;
+  version_probe_status : string;
+  invocation_status : string;
+  blockers : string list;
+  json : Yojson.Safe.t;
+}
+
+let official_direct_proof_tool_contract_json ~requested_official
+    ~official_serializer_ready ~official_proof_tool_config official_text =
+  let tool_command = official_proof_tool_config.command in
+  let version_arg =
+    official_proof_tool_config.version_arg
+    |> Option.value ~default:official_proof_tool_default_version_arg
+  in
+  let tool_configured = Option.is_some tool_command in
+  let tool_available =
+    Option.map (fun command -> command_exists command) tool_command
+  in
+  let serializer_blockers =
+    string_list_field "officialSerializerBlockers" official_text
+  in
+  let discovery_status =
+    match tool_command, tool_available with
+    | None, _ -> "not-configured"
+    | Some _, Some true -> "configured-tool-available"
+    | Some _, Some false -> "configured-tool-missing"
+    | Some _, None -> "configured-tool-unknown"
+  in
+  let status =
+    if not requested_official then "not-requested"
+    else
+      match tool_command, tool_available with
+      | None, _ -> "not-configured"
+      | Some _, Some false -> "configured-tool-missing"
+      | Some _, _ when not official_serializer_ready ->
+          "configured-not-invoked-serializer-blocked"
+      | Some _, _ -> "configured-not-invoked-artifact-generation-blocked"
+  in
+  let version_probe_status =
+    if not requested_official then "not-run-not-requested"
+    else
+      match tool_command, tool_available with
+      | None, _ -> "not-run-tool-not-configured"
+      | Some _, Some false -> "not-run-tool-missing"
+      | Some _, _ when not official_serializer_ready ->
+          "not-run-serializer-blocked"
+      | Some _, _ -> "not-run-proof-artifact-generation-unimplemented"
+  in
+  let invocation_status =
+    if not requested_official then "not-invoked-not-requested"
+    else
+      match tool_command, tool_available with
+      | None, _ -> "not-invoked-tool-not-configured"
+      | Some _, Some false -> "not-invoked-tool-missing"
+      | Some _, _ when not official_serializer_ready ->
+          "not-invoked-serializer-blocked"
+      | Some _, _ -> "not-invoked-proof-artifact-generation-unimplemented"
+  in
+  let tool_blockers =
+    if not requested_official then []
+    else
+      match tool_command, tool_available with
+      | None, _ -> [ "official-proof-tool-not-configured" ]
+      | Some _, Some false -> [ "official-proof-tool-unavailable" ]
+      | Some _, _ -> []
+  in
+  let blockers = tool_blockers @ serializer_blockers in
+  let version_probe_command =
+    match tool_command with
+    | None -> `Null
+    | Some command -> string_list_json [ command; version_arg ]
+  in
+  let json =
+    `Assoc
+      [
+        ("format", `String "cabol-official-direct-proof-tool-contract");
+        ("version", `Int 1);
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("requestedOfficial", `Bool requested_official);
+        ("status", `String status);
+        ("toolKind", `String "external-command");
+        ("toolDelegationConfigured", `Bool tool_configured);
+        ("toolDiscoveryStatus", `String discovery_status);
+        ("toolEnvVar", `String official_proof_tool_env_var);
+        ( "toolVersionArgEnvVar",
+          `String official_proof_tool_version_arg_env_var );
+        ("toolCommand", option_string_json tool_command);
+        ("toolName", option_string_json tool_command);
+        ("toolAvailable", option_bool_json tool_available);
+        ("versionProbeArgument", `String version_arg);
+        ("versionProbeCommand", version_probe_command);
+        ( "versionProbePolicy",
+          `String "deferred-until-official-serializer-ready" );
+        ("versionProbeStatus", `String version_probe_status);
+        ("toolVersion", `Null);
+        ("invoked", `Bool false);
+        ("toolInvocationStatus", `String invocation_status);
+        ( "requiredInputs",
+          string_list_json
+            [
+              "official-zkir-text";
+              "official-zkir-source-map";
+              "midnight-abi";
+              "proof-plan";
+            ] );
+        ( "requiredOutputs",
+          string_list_json [ "binary-zkir"; "prover-key"; "verifier-key" ]
+        );
+        ( "artifactSuffixes",
+          `Assoc
+            [
+              ("textZkir", `String ".zkir");
+              ("binaryZkir", `String ".bzkir");
+              ("proverKey", `String ".prover");
+              ("verifierKey", `String ".verifier");
+              ("sourceMap", `String ".zkir.map.json");
+            ] );
+        ("serializerReady", `Bool official_serializer_ready);
+        ( "officialSerializerContractStatus",
+          field_or_null "officialSerializerContractStatus" official_text );
+        ( "officialSerializerBlockers",
+          field_or_null "officialSerializerBlockers" official_text );
+        ("blockers", string_list_json blockers);
+        ( "message",
+          `String
+            (if not requested_official then
+               "Official proof tool delegation was not requested for this backend mode."
+             else if not tool_configured then
+               "Official proof tool delegation is not configured. Set CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL once the official Midnight proof tool contract is pinned."
+             else if tool_available = Some false then
+               "The configured official proof tool command was not found or is not executable. CABOL has not invoked it."
+             else if not official_serializer_ready then
+               "The configured official proof tool was discovered but not invoked because official .zkir serialization is still blocked."
+             else
+               "The configured official proof tool was discovered but not invoked because official proof artifact generation is still disabled.") );
+      ]
+  in
+  {
+    tool_configured;
+    tool_available;
+    tool_command;
+    version_arg;
+    status;
+    discovery_status;
+    version_probe_status;
+    invocation_status;
+    blockers;
+    json;
+  }
+
 let official_direct_artifact_status_json ~output_dir ~artifact_kind
     ~failure_phase ~generation_status ~trusted_for_current_compile path =
   match artifact_status_json ~output_dir path with
@@ -1325,13 +1510,17 @@ let official_direct_circuit_proof_artifacts_json ~output_dir ~failure_phase
     ]
 
 let official_direct_proof_artifacts_json ~output_dir ~backend_mode
-    ~proof_circuits official_text =
+    ~official_proof_tool_config ~proof_circuits official_text =
   let requested_official =
     match backend_mode with Official_direct_zkir -> true | _ -> false
   in
   let official_serializer_ready =
     bool_field_or_default "readyForOfficialZkir" ~default:false
       (field_or_null "officialSerializerContract" official_text)
+  in
+  let tool_contract =
+    official_direct_proof_tool_contract_json ~requested_official
+      ~official_serializer_ready ~official_proof_tool_config official_text
   in
   let circuits =
     official_direct_artifact_circuits ~proof_circuits official_text
@@ -1355,6 +1544,16 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
     else None
   in
   let trusted_for_current_compile = false in
+  let generation_strategy =
+    if not requested_official then "not-requested"
+    else if not tool_contract.tool_configured then
+      "pending-official-tool-contract"
+    else if tool_contract.tool_available = Some false then
+      "delegated-official-proof-tool-unavailable"
+    else if not official_serializer_ready then
+      "delegated-official-proof-tool-pending-serializer"
+    else "delegated-official-proof-tool-pending-artifact-generation"
+  in
   `Assoc
     [
       ("format", `String "cabol-official-direct-proof-artifacts");
@@ -1367,13 +1566,19 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("artifactRoot", `String "direct-zkir/official/");
-      ( "generationStrategy",
-        `String
-          (if requested_official then "pending-official-tool-contract"
-           else "not-requested") );
-      ("toolDelegationConfigured", `Bool false);
-      ("toolName", `Null);
+      ("generationStrategy", `String generation_strategy);
+      ("toolDelegationConfigured", `Bool tool_contract.tool_configured);
+      ("toolName", option_string_json tool_contract.tool_command);
+      ("toolCommand", option_string_json tool_contract.tool_command);
+      ("toolAvailable", option_bool_json tool_contract.tool_available);
+      ("toolDiscoveryStatus", `String tool_contract.discovery_status);
+      ("toolContractStatus", `String tool_contract.status);
+      ("toolVersionProbeArgument", `String tool_contract.version_arg);
+      ( "toolVersionProbeStatus",
+        `String tool_contract.version_probe_status );
+      ("toolInvocationStatus", `String tool_contract.invocation_status);
       ("toolVersion", `Null);
+      ("officialProofToolContract", tool_contract.json);
       ("staleArtifactCount", `Int (List.length existing_artifacts));
       ("staleArtifacts", string_list_json existing_artifacts);
       ("staleArtifactsPresent", `Bool stale_artifacts_present);
@@ -1398,7 +1603,7 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
           string_list_json
             ("stale-official-artifacts-present" :: existing_artifacts)
         else if requested_official then
-          field_or_null "officialSerializerBlockers" official_text
+          string_list_json tool_contract.blockers
         else `List [] );
       ( "message",
         `String
@@ -2801,7 +3006,8 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
     ]
 
 let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
-    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
+    ~official_proof_tool_config ~direct_zkir_rendered_artifacts
+    ~direct_zkir_sidecar_files diagnostics =
   let artifact name = `String name in
   let proof_circuit_names = proof_circuits ir in
   let direct_zkir_comparison =
@@ -2898,6 +3104,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         Direct_zkir_emit.official_text_summary_json direct_zkir_official_text );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
+          ~official_proof_tool_config
           ~proof_circuits:proof_circuit_names direct_zkir_official_text );
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
@@ -2992,12 +3199,15 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ]
 
 let artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
-    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
+    ~official_proof_tool_config ~direct_zkir_rendered_artifacts
+    ~direct_zkir_sidecar_files diagnostics =
   artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
-    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
+    ~official_proof_tool_config ~direct_zkir_rendered_artifacts
+    ~direct_zkir_sidecar_files diagnostics
   |> Midnight_ir.pp_json
 
-let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
+let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
+    ~official_proof_tool_config =
   let proof_circuit_names = proof_circuits ir in
   let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
   let proof_plan =
@@ -3056,6 +3266,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
         official_text |> Direct_zkir_emit.official_text_summary_json );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
+          ~official_proof_tool_config
           ~proof_circuits:proof_circuit_names official_text );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
@@ -3064,12 +3275,15 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
       ("toolchain", toolchain.manifest);
     ]
 
-let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode =
+let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
+    ~official_proof_tool_config =
   proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
+    ~official_proof_tool_config
   |> Midnight_ir.pp_json
 
 let compile_to_directory ?(invoke_toolchain = true)
     ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
+    ?(official_proof_tool_config = official_proof_tool_config_from_env ())
     ~output_dir program =
   ensure_dir output_dir;
   let frontend_diagnostics = frontend_validation_diagnostics program in
@@ -3297,10 +3511,12 @@ let compile_to_directory ?(invoke_toolchain = true)
   in
   let artifact_manifest =
     artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
-      ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
+      ~official_proof_tool_config ~direct_zkir_rendered_artifacts
+      ~direct_zkir_sidecar_files diagnostics
   in
   let proof_artifact_index_text =
     proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
+      ~official_proof_tool_config
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;

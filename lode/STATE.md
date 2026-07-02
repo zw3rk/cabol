@@ -1567,6 +1567,18 @@ implemented. If stale or user-created files already exist under
 `staleArtifacts`, the per-file rows keep `trustedForCurrentCompile:
 false`, and the planned artifact row is marked `stale: true` instead of
 being treated as an official output of the current compile.
+The lifecycle now also exposes an `officialProofToolContract` object for
+the future official proof tool/library integration. It records
+`CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL`, optional
+`CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_VERSION_ARG`, command availability,
+version-probe policy, invocation status, required inputs/outputs,
+artifact suffixes, and blockers. Embedding callers can pass an explicit
+`official_proof_tool_config` so tests and future integrations can model
+configured, missing, or unconfigured tools without mutating process
+environment. This is still fail-closed metadata only: configured tools
+are not invoked, versions are not probed, official proof outputs are not
+trusted, and the manifest/proof index keep `officialZkir: false` and
+`rawZkirEmitted: false`.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is

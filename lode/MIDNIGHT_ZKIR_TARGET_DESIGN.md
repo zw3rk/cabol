@@ -1210,10 +1210,14 @@ Current disposition at HEAD: MZK-A is the permanent guard and is green
 for the latest committed slice. ABI identity, positive ABI sidecars,
 backend-mode policy, official-emitter candidate models, official-text
 candidate sidecars, official serializer blocking metadata, and stale
-official-artifact detection are already shipped. MZK-B is still open
-because the ABI negative fixture set is not complete. MZK-C is the next
-official-direct lifecycle slice. MZK-D and later remain blocked until
-their predecessors supply the machine contract they depend on.
+official-artifact detection are already shipped. The MZK-C proof-tool
+contract metadata is also shipped: manifests and proof indexes can now
+report unconfigured, configured-but-not-invoked, missing-tool, and
+serializer-blocked states without invoking a tool or claiming official
+artifacts. MZK-B is still open because the ABI negative fixture set is
+not complete. MZK-D is the next official-direct lifecycle/design
+decision. MZK-E and later remain blocked until their predecessors supply
+the machine contract they depend on.
 
 | Order | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -2396,6 +2400,35 @@ Second implementation slice (2026-07-02):
 - This is still a fail-closed lifecycle hardening slice: stale files are
   detected and classified, but CABOL still does not generate or accept
   official `.zkir`, `.bzkir`, prover-key, or verifier-key artifacts.
+
+Third implementation slice (2026-07-02):
+
+- `officialDirectProofArtifacts` now carries an
+  `officialProofToolContract` object for the future official proof
+  tool/library integration. The contract records the current external
+  command configuration surface, discovery status, version-probe policy,
+  required inputs, required outputs, artifact suffixes, invocation
+  status, and blockers without invoking any external proof tool.
+- The default command discovery reads
+  `CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL`; the version-probe argument
+  defaults to `--version` and can be configured through
+  `CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_VERSION_ARG`. Embedding callers
+  can pass an explicit `official_proof_tool_config`, which lets tests
+  cover configured and missing tools without mutating process
+  environment.
+- The top-level lifecycle mirrors the key machine fields:
+  `toolDelegationConfigured`, `toolCommand`, `toolAvailable`,
+  `toolDiscoveryStatus`, `toolContractStatus`,
+  `toolVersionProbeStatus`, and `toolInvocationStatus`. When a usable
+  fake command is configured, the lifecycle reports
+  `configured-not-invoked-serializer-blocked`; when the configured
+  command is missing, it reports `configured-tool-missing`.
+- This slice is metadata-only. CABOL still does not run the configured
+  tool, does not probe its version, does not write official proof
+  outputs, and keeps `officialZkir: false` and `rawZkirEmitted: false`.
+  It sets up MZK-D/MZK-E by making the tool contract and fake-tool
+  failure states machine-checkable before any real invocation is
+  enabled.
 
 Exit criteria:
 

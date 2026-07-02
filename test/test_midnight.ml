@@ -1392,6 +1392,9 @@ let test_midnight_artifacts_are_written _ =
 
 let test_midnight_backend_mode_selection_is_explicit _ =
   let program = parse_pure_hash_commitment () in
+  let empty_proof_tool_config =
+    Cabol_midnight.Backend.make_official_proof_tool_config ()
+  in
   let experimental_dir =
     make_temp_dir "cabol_midnight_experimental_backend"
   in
@@ -1464,6 +1467,7 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   let official =
     Cabol_midnight.Backend.compile_to_directory
       ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_proof_tool_config:empty_proof_tool_config
       ~output_dir:official_dir program
   in
   assert_bool "official direct backend should fail closed"
@@ -1516,6 +1520,25 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   assert_contains "official proof artifacts record lifecycle phase"
     {|"failurePhase": "official-proof-artifact-lifecycle"|}
     official_manifest;
+  assert_contains "official proof artifacts record tool contract"
+    {|"officialProofToolContract": {|} official_manifest;
+  assert_contains "official proof artifacts record unconfigured tool"
+    {|"toolContractStatus": "not-configured"|} official_manifest;
+  assert_contains "official proof artifacts record tool env var"
+    {|"toolEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL"|}
+    official_manifest;
+  assert_contains "official proof artifacts record tool version env var"
+    {|"toolVersionArgEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_VERSION_ARG"|}
+    official_manifest;
+  assert_contains "official proof artifacts record no tool delegation"
+    {|"toolDelegationConfigured": false|} official_manifest;
+  assert_contains "official proof artifacts record no tool availability"
+    {|"toolAvailable": null|} official_manifest;
+  assert_contains "official proof artifacts record no version probe"
+    {|"toolVersionProbeStatus": "not-run-tool-not-configured"|}
+    official_manifest;
+  assert_contains "official proof artifacts record unconfigured tool blocker"
+    {|"official-proof-tool-not-configured"|} official_manifest;
   assert_contains "official proof artifacts record root"
     {|"artifactRoot": "direct-zkir/official/"|} official_manifest;
   assert_contains "official proof artifacts record planned text zkir"
@@ -1614,6 +1637,118 @@ let test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs _ =
   assert_contains "proof index lists stale official proof artifact"
     {|"staleArtifacts": [ "direct-zkir/official/commit.zkir" ]|}
     proof_index
+
+let test_midnight_official_direct_proof_tool_contract_metadata _ =
+  let program = parse_pure_hash_commitment () in
+  let configured_dir = make_temp_dir "cabol_midnight_official_tool_configured" in
+  let fake_tool = Filename.concat configured_dir "fake-midnight-proof-tool" in
+  write_executable fake_tool "#!/bin/sh\nprintf 'fake-midnight-proof-tool 1.0\\n'\n";
+  let configured_tool_config =
+    Cabol_midnight.Backend.make_official_proof_tool_config
+      ~command:fake_tool ~version_arg:"--fake-version" ()
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_proof_tool_config:configured_tool_config
+      ~output_dir:configured_dir program
+  in
+  assert_bool "official direct backend remains fail closed"
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file
+      (Filename.concat configured_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "configured proof tool keeps official proof artifact block"
+    {|"status": "blocked-before-artifact-generation"|} manifest;
+  assert_contains "configured proof tool records delegation"
+    {|"toolDelegationConfigured": true|} manifest;
+  assert_contains "configured proof tool records command"
+    {|"toolCommand": "|} manifest;
+  assert_contains "configured proof tool records configured path" fake_tool
+    manifest;
+  assert_contains "configured proof tool records availability"
+    {|"toolAvailable": true|} manifest;
+  assert_contains "configured proof tool records discovery status"
+    {|"toolDiscoveryStatus": "configured-tool-available"|} manifest;
+  assert_contains "configured proof tool records contract status"
+    {|"toolContractStatus": "configured-not-invoked-serializer-blocked"|}
+    manifest;
+  assert_contains "configured proof tool records version arg"
+    {|"toolVersionProbeArgument": "--fake-version"|} manifest;
+  assert_contains "configured proof tool records version command"
+    {|"versionProbeCommand": [|} manifest;
+  assert_contains "configured proof tool records version probe deferred"
+    {|"toolVersionProbeStatus": "not-run-serializer-blocked"|} manifest;
+  assert_contains "configured proof tool records invocation deferred"
+    {|"toolInvocationStatus": "not-invoked-serializer-blocked"|} manifest;
+  assert_contains "configured proof tool records no invocation"
+    {|"invoked": false|} manifest;
+  assert_contains "configured proof tool records delegated strategy"
+    {|"generationStrategy": "delegated-official-proof-tool-pending-serializer"|}
+    manifest;
+  assert_contains "configured proof tool records required inputs"
+    {|"requiredInputs": [|} manifest;
+  assert_contains "configured proof tool records official text input"
+    {|"official-zkir-text"|} manifest;
+  assert_contains "configured proof tool records required outputs"
+    {|"requiredOutputs": [|} manifest;
+  assert_contains "configured proof tool records binary output"
+    {|"binary-zkir"|} manifest;
+  assert_contains "configured proof tool keeps serializer blocker"
+    {|"official-zkir-serializer-unimplemented"|} manifest;
+  assert_contains "configured proof tool keeps official zkir false"
+    {|"officialZkir": false|} manifest;
+  assert_contains "configured proof tool keeps raw zkir false"
+    {|"rawZkirEmitted": false|} manifest;
+  let proof_index =
+    read_file
+      (Filename.concat configured_dir "contract.proof-artifacts.json")
+  in
+  assert_contains "proof index records configured proof tool"
+    {|"toolDelegationConfigured": true|} proof_index;
+  assert_contains "proof index records configured proof tool status"
+    {|"toolContractStatus": "configured-not-invoked-serializer-blocked"|}
+    proof_index;
+  let missing_dir = make_temp_dir "cabol_midnight_official_tool_missing" in
+  let missing_tool = Filename.concat missing_dir "missing-midnight-proof-tool" in
+  let missing_tool_config =
+    Cabol_midnight.Backend.make_official_proof_tool_config
+      ~command:missing_tool ()
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_proof_tool_config:missing_tool_config
+      ~output_dir:missing_dir program
+  in
+  assert_bool "official direct backend remains fail closed with missing tool"
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file
+      (Filename.concat missing_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "missing proof tool records delegation"
+    {|"toolDelegationConfigured": true|} manifest;
+  assert_contains "missing proof tool records unavailable"
+    {|"toolAvailable": false|} manifest;
+  assert_contains "missing proof tool records discovery status"
+    {|"toolDiscoveryStatus": "configured-tool-missing"|} manifest;
+  assert_contains "missing proof tool records contract status"
+    {|"toolContractStatus": "configured-tool-missing"|} manifest;
+  assert_contains "missing proof tool records version probe skipped"
+    {|"toolVersionProbeStatus": "not-run-tool-missing"|} manifest;
+  assert_contains "missing proof tool records invocation skipped"
+    {|"toolInvocationStatus": "not-invoked-tool-missing"|} manifest;
+  assert_contains "missing proof tool records unavailable strategy"
+    {|"generationStrategy": "delegated-official-proof-tool-unavailable"|}
+    manifest;
+  assert_contains "missing proof tool records blocker"
+    {|"official-proof-tool-unavailable"|} manifest;
+  assert_contains "missing proof tool keeps official zkir false"
+    {|"officialZkir": false|} manifest;
+  assert_contains "missing proof tool keeps raw zkir false"
+    {|"rawZkirEmitted": false|} manifest
 
 let test_midnight_official_direct_emitter_model_for_pure_public _ =
   let program = parse_pure_hash_commitment () in
@@ -25423,6 +25558,8 @@ let suite =
          >:: test_midnight_backend_mode_selection_is_explicit;
          "official direct artifact lifecycle flags stale outputs"
          >:: test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs;
+         "official direct proof tool contract metadata"
+         >:: test_midnight_official_direct_proof_tool_contract_metadata;
          "official direct emitter model handles pure public circuit"
          >:: test_midnight_official_direct_emitter_model_for_pure_public;
          "official direct emitter rejects malformed typed rows"
