@@ -2705,6 +2705,49 @@ END CONTRACT PURE-BRANCH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_unary_program =
+    parse_source ~filename:"pure_unary_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-UNARY-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 LEFT-VALUE  PIC 9.
+   05 RIGHT-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHOOSE-DIFFERENT USING LEFT-VALUE RIGHT-VALUE.
+    IF NOT (LEFT-VALUE EQUAL RIGHT-VALUE)
+        GOBACK RETURNING LEFT-VALUE
+    ELSE
+        GOBACK RETURNING RIGHT-VALUE
+    END-IF.
+
+END CONTRACT PURE-UNARY-OFFICIAL.
+|}
+  in
+  let pure_unary_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-UNARY-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_different\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"left_value\", \"value\": { \"integer\": \"9\" } },\n\
+    \    { \"compactName\": \"right_value\", \"value\": { \"integer\": \"4\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let read_only_ledger_program =
     parse_source ~filename:"read_only_ledger_official.cabol"
       {|
@@ -2842,6 +2885,22 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"choose\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"choose\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_unary_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"choose_different\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose_different\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -3457,6 +3516,90 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     (Sys.file_exists
        (Filename.concat pure_branch_dir
           "direct-zkir/official/choose.proof.json"));
+  let pure_unary_dir, pure_unary_manifest, pure_unary_proof_index =
+    compile_with_scripts ~program_override:pure_unary_program
+      ~proof_runner_script:pure_unary_runner_script
+      ~replay_input_text:pure_unary_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_unary_success" success_proof_script
+  in
+  assert_contains "verified pure unary replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_unary_manifest;
+  assert_contains "verified pure unary replay records left argument"
+    {|"compactName": "left_value"|} pure_unary_manifest;
+  assert_contains "verified pure unary replay records right argument"
+    {|"compactName": "right_value"|} pure_unary_manifest;
+  assert_contains "verified pure unary replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_unary_manifest;
+  assert_contains "verified pure unary proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_unary_manifest;
+  assert_contains "verified pure unary replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_unary_manifest;
+  assert_contains "verified pure unary replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_unary_manifest;
+  assert_contains "verified pure unary replay marks official zkir true"
+    {|"officialZkir": true|} pure_unary_manifest;
+  assert_contains "verified pure unary replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_unary_manifest;
+  assert_contains "verified pure unary replay records AST circuit"
+    {|"officialTextAstCircuits": [ "choose_different" ]|}
+    pure_unary_manifest;
+  assert_contains "verified pure unary replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_different" ]|}
+    pure_unary_manifest;
+  assert_contains "verified pure unary replay records promoted text"
+    {|"direct-zkir/official/choose_different.zkir"|} pure_unary_manifest;
+  assert_contains "verified pure unary replay records generated binary"
+    {|"direct-zkir/official/choose_different.bzkir"|}
+    pure_unary_manifest;
+  assert_contains "verified pure unary replay records proof output"
+    {|"direct-zkir/official/choose_different.proof.json"|}
+    pure_unary_manifest;
+  assert_contains "verified pure unary proof index marks official zkir true"
+    {|"officialZkir": true|} pure_unary_proof_index;
+  assert_contains "verified pure unary proof index records circuit"
+    {|"choose_different"|} pure_unary_proof_index;
+  let pure_unary_official_text =
+    read_file
+      (Filename.concat pure_unary_dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure unary official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|} pure_unary_official_text;
+  assert_contains "pure unary official text records unary opcode"
+    {|"wireOpcode": "wire.expr.unary-op"|} pure_unary_official_text;
+  assert_contains "pure unary official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} pure_unary_official_text;
+  assert_contains "pure unary irsource records equality opcode"
+    {|"op": "test_eq"|} pure_unary_official_text;
+  assert_contains "pure unary irsource records not opcode"
+    {|"op": "not"|} pure_unary_official_text;
+  assert_contains "pure unary irsource records conditional select opcode"
+    {|"op": "cond_select"|} pure_unary_official_text;
+  let pure_unary_replay_artifact =
+    read_file
+      (Filename.concat pure_unary_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified pure unary replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_unary_replay_artifact;
+  assert_contains "verified pure unary replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_unary_replay_artifact;
+  assert_contains "verified pure unary replay artifact records phase"
+    {|"phase": "verification"|} pure_unary_replay_artifact;
+  assert_contains "verified pure unary replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_unary_replay_artifact;
+  assert_bool "verified pure unary replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_unary_dir
+          "direct-zkir/official/choose_different.bzkir"));
+  assert_bool "verified pure unary replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_unary_dir
+          "direct-zkir/official/choose_different.proof.json"));
   let ledger_dir, ledger_manifest, ledger_proof_index =
     compile_with_scripts ~program_override:read_only_ledger_program
       ~proof_runner_script:read_only_ledger_runner_script

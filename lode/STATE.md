@@ -2019,8 +2019,9 @@ public `Bytes<32>` argument to two v2 field inputs with byte widths
 lowers exact byte constants to `load_imm`, lowers references and
 assignment to `copy`, lowers `PERSISTENT-HASH` to the public
 `persistent_hash` opcode with `Bytes<N>` alignment atoms, lowers public
-scalar comparison to `less_than`, lowers the first branch-return shape
-to `cond_select` plus `output`, and lowers ordinary returns to `output`.
+scalar equality/comparison to `test_eq` / `less_than`, lowers boolean
+unary `NOT` to `not`, lowers the first branch-return shapes to
+`cond_select` plus `output`, and lowers ordinary returns to `output`.
 At the `contract.direct-zkir-official-text.json`
 layer this remains candidate output only:
 `officialIrSourceJsonWriterImplemented: true`,
@@ -2162,9 +2163,10 @@ wrong circuit, and missing success flag all remain
 `proof-runner-verifier-rejected`.
 This is still not full official ZKIR support. Verified official-direct
 success is now real only for the first pure-hash path, the first scalar
-pure branch-return path, the first scalar read-only ledger return path,
-the first byte-vector read-only ledger return path, and the first
-qualified group-leaf ledger return path:
+pure branch-return path, the first boolean-unary scalar pure
+branch-return path, the first scalar read-only ledger return path, the
+first byte-vector read-only ledger return path, and the first qualified
+group-leaf ledger return path:
 each requires validated/promoted official text/source-map artifacts,
 delegated `.bzkir` / prover-key / verifier-key artifacts, replay input
 validation, proof generation, verifier acceptance, and explicitly
@@ -2333,7 +2335,8 @@ successful replay records
 `officialSuccessPromotionStatus: promoted-official-direct-zkir`; the
 final manifest/proof index mark the backend selected and set
 `officialZkir` / `rawZkirEmitted` true for the supported pure hash path
-and for the first scalar pure branch-return path.
+and for the first scalar pure branch-return paths, including the
+boolean-unary `IF NOT (...)` guard shape.
 Unverified replay success, bad replay inputs, verifier rejection,
 proof-runner output schema failures, missing tools, stale outputs, and
 non-promoted shapes still remain fail-closed.
@@ -2361,17 +2364,19 @@ spanning unrelated branch groups still block as
 `official-text-candidate-ready`, emits `wire.branch` candidate text and
 map rows, and still keeps `officialZkir: false`,
 `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
-The v2 `IrSource` writer now supports the first branch lowering shape:
+The v2 `IrSource` writer now supports the first branch lowering shapes:
 public `Uint<64>` scalar inputs, reference expressions, scalar
-comparison (`>` lowered through upstream `less_than` with reversed
-operands), and an `IF` whose `then` and `else` arms both
-`GOBACK RETURNING` compatible public values. That shape lowers
-`wire.branch` to `cond_select` plus `output`, promotes through external
-validation, delegated proof artifact generation, verified proof-runner
-replay, and sets `officialZkir` / `rawZkirEmitted` true in the final
-manifest. Mutable state merge across branch arms, branch-local
-assignments followed by a post-branch return, private-tainted
-conditions, and non-return branch arms remain outside the supported
+equality/comparison (`==` lowered through upstream `test_eq`, `>`
+lowered through upstream `less_than` with reversed operands), boolean
+unary `NOT` over a Boolean expression (`not`), and an `IF` whose `then`
+and `else` arms both `GOBACK RETURNING` compatible public values. Those
+shapes lower `wire.branch` to `cond_select` plus `output`, promote
+through external validation, delegated proof artifact generation,
+verified proof-runner replay, and set `officialZkir` /
+`rawZkirEmitted` true in the final manifest. Mutable state merge across
+branch arms, branch-local assignments followed by a post-branch return,
+private-tainted conditions, non-return branch arms, arithmetic
+expressions, and non-Boolean unary operands remain outside the supported
 official IrSource subset.
 Pure public `REJECT-TRANSACTION` and public `DISPLAY` operation rows now
 also reach the AST-backed official-text candidate gate when the enclosing
@@ -2424,9 +2429,10 @@ remains candidate text only: `officialZkir: false`,
 `rawZkirEmitted: false`, and `officialFormatFinalized: false` are still
 required. The later verified official-direct gate can now promote only
 the first pure-hash circuit, the first scalar pure branch-return circuit,
-the first scalar read-only ledger return circuit, the first byte-vector
-read-only ledger return circuit, and the first qualified group-leaf
-ledger return circuit after official
+the first boolean-unary scalar pure branch-return circuit, the first
+scalar read-only ledger return circuit, the first byte-vector read-only
+ledger return circuit, and the first qualified group-leaf ledger return
+circuit after official
 text/map, delegated proof artifacts, replay validation, verifier
 acceptance, and verified proof-runner contract metadata all succeed.
 The model can classify deterministic boundary circuits such as the pure hash

@@ -2650,6 +2650,85 @@ let lower_binary_op_instruction ctx circuit instruction =
                     output_wire_id output_widths [ output_index ]))
   | None -> add_ir_source_blocker ctx "official-irsource-binary-op-payload-missing"
 
+let wire_type circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | None -> None
+  | Some wire -> wire.typ
+
+let payload_type_or_wire_type payload field_name circuit wire_id =
+  match json_string_value field_name payload with
+  | Some typ -> Some typ
+  | None -> wire_type circuit wire_id
+
+let lower_unary_op_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | Some payload -> (
+      match
+        ( json_string_value "operatorKind" payload,
+          json_string_value "operator" payload,
+          json_string_value "operandInputWireId" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | _, _, _, None ->
+          add_ir_source_blocker ctx "official-irsource-unary-op-output-missing"
+      | _, _, None, _ ->
+          add_ir_source_blocker ctx "official-irsource-unary-op-input-missing"
+      | operator_kind, operator, Some operand_wire_id, Some output_wire_id -> (
+          let op =
+            match operator_kind with
+            | Some value -> value
+            | None -> Option.value operator ~default:""
+          in
+          match op with
+          | "not" | "!" -> (
+              let operand_type =
+                payload_type_or_wire_type payload "operandType" circuit
+                  operand_wire_id
+              in
+              let result_type =
+                payload_type_or_wire_type payload "expressionType" circuit
+                  output_wire_id
+              in
+              match (operand_type, result_type) with
+              | Some "Boolean", Some "Boolean" -> (
+                  match
+                    ( scalar_wire_memory ctx operand_wire_id,
+                      wire_widths ctx circuit output_wire_id )
+                  with
+                  | Error reason, _ | _, Error reason ->
+                      add_ir_source_blocker_or_defer ctx reason
+                  | Ok operand_index, Ok output_widths ->
+                      if output_widths <> [ 1 ] then
+                        add_ir_source_blocker ctx
+                          "official-irsource-unary-op-output-width-unsupported"
+                      else
+                        let output_index =
+                          emit_not ~source_instruction:instruction ctx
+                            ~a:operand_index
+                        in
+                        set_wire_memory ctx
+                          ~binding_kind:"unary-op-output" circuit
+                          output_wire_id output_widths [ output_index ])
+              | Some _, Some "Boolean" ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-unary-op-operand-type-unsupported"
+              | Some "Boolean", Some _ ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-unary-op-result-type-unsupported"
+              | Some _, Some _ ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-unary-op-operand-type-unsupported"
+              | None, _ ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-unary-op-operand-type-missing"
+              | _, None ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-unary-op-result-type-missing")
+          | unsupported ->
+              add_ir_source_blocker ctx
+                ("official-irsource-unary-op-unsupported:" ^ unsupported)))
+  | None -> add_ir_source_blocker ctx "official-irsource-unary-op-payload-missing"
+
 let lower_assign_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -2780,6 +2859,7 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_reference -> lower_reference_instruction ctx circuit instruction
   | Expr_persistent_hash -> lower_persistent_hash_instruction ctx circuit instruction
   | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
+  | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
   | Wire_branch -> lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_return -> lower_return_instruction ctx instruction
