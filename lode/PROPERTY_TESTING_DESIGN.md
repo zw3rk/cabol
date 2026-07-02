@@ -404,6 +404,249 @@ Current status:
   replay files, pure oracles, backend property commands, and
   source-level property declarations.
 
+### Execution Board
+
+Use this board as the day-to-day TODO list. The longer phase sections
+below remain the specification; this board says what to do next, what it
+depends on, and how to prove that the slice is finished.
+
+PBT-00: Baseline guard.
+
+- Depends on: nothing.
+- Touchpoints: `test/property/test_compiler_properties.ml`,
+  `test/property/dune`, `STATE.md` when status changes.
+- Work:
+  keep the current corpus property executable independent from every new
+  generated-source executable; keep deterministic seeds for the existing
+  compile determinism, optimizer idempotence, and corpus totality
+  checks.
+- Done when:
+  `dune exec test/property/test_compiler_properties.exe` still passes,
+  a generated-model failure cannot hide a corpus-smoke failure, and no
+  normal compile artifact changes.
+
+PBT-01: Generated-property harness skeleton.
+
+- Depends on: PBT-00.
+- Touchpoints: new modules under `test/property/` initially; promote to
+  `src/property/` only when CLI commands need a reusable library.
+- Work:
+  add a second property executable with fixed seed/count flags, property
+  names, failure-preservation directory, and an output convention that
+  always prints property name, seed, target, backend mode, phase, and
+  replay path when available.
+- Done when:
+  the harness can run zero or one placeholder generated property without
+  touching production compiler output, and CI/test output distinguishes
+  `corpus` from `generated-model`.
+
+PBT-02: Typed model core.
+
+- Depends on: PBT-01.
+- Touchpoints: generated model modules; parser AST comparison helpers if
+  needed.
+- Work:
+  define typed records for program, target, backend mode, divisions,
+  storage sections, declarations, entry points, statements, expressions,
+  scenarios, and expected outcomes. Every node gets a stable model ID.
+  Declaration records must store source spelling, canonical `PIC`,
+  canonical `USAGE`, semantic domain, privacy role, boundary phase, and
+  expected diagnostic metadata.
+- Done when:
+  unit tests can construct at least one Cardano scalar program, one
+  Midnight pure hash program, one invalid target case, and one overwide
+  boundary scenario without rendering strings.
+
+PBT-03: Canonical type/domain invariants.
+
+- Depends on: PBT-02.
+- Touchpoints: generated model modules and helpers mirroring
+  `src/common/type_expansion.ml` / parser type metadata.
+- Work:
+  encode the v1 rules as model invariants:
+  `OCTET-VECTOR LENGTH N` is byte-vector storage
+  `PIC X(N) USAGE IS OCTET-VECTOR`; `ZK-FIELD-ELEMENT` is scalar-field
+  storage `PIC 9(78) USAGE IS COMPUTATIONAL-X`; ordinary `PIC X(N)` is
+  fixed byte/text storage; target names are part of source, not runner
+  options.
+- Done when:
+  property-model unit tests reject byte/scalar mixed declarations,
+  rejected aliases such as `PLUTUS-UPLC-V3`, and attempts to interpret a
+  32-byte vector as a field scalar by width alone.
+
+PBT-04: Positive source renderers.
+
+- Depends on: PBT-02 and PBT-03.
+- Touchpoints: renderer modules under the generated-property harness.
+- Work:
+  render valid `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` source from the
+  typed model. The Midnight renderer must use only v1 forms:
+  `FUNCTION PERSISTENT-HASH(...)`,
+  `CALL "GET-LOCAL-WITNESS" RETURNING target`,
+  `OCTET-VECTOR LENGTH N` or `PIC X(N) USAGE IS OCTET-VECTOR`,
+  scalar-field spellings only for scalar-field values, and
+  source-to-target disclosure.
+- Done when:
+  rendered positive programs parse with the real parser and no
+  generator-only syntax exists.
+
+PBT-05: Invalid-profile renderers.
+
+- Depends on: PBT-02 through PBT-04.
+- Touchpoints: renderer modules, expected-diagnostic model, parser and
+  Midnight validation tests.
+- Work:
+  render negative source/scenario cases only when the model's expected
+  outcome is a diagnostic: missing target, unknown target,
+  `PLUTUS-UPLC-V3`, old hash `CALL`, implicit-output witness `USING`,
+  reversed `DISCLOSE target FROM source`, byte/scalar mixed storage,
+  duplicate boundaries, malformed direct-emitter rows, overwide public
+  inputs, and overwide witness returns.
+- Done when:
+  every invalid-profile generator carries a stable expected phase/code,
+  and no invalid-profile renderer is used for positive source.
+
+PBT-06: Parser and intent roundtrip.
+
+- Depends on: PBT-04 and PBT-05.
+- Touchpoints: `Cabol_parser.Parse.parse_string`, AST/type comparison
+  helpers, Midnight lowering comparison helpers.
+- Work:
+  parse every positive rendered source with the real parser and compare
+  target, storage domains, canonical type metadata, intrinsic function
+  expressions, disclosure direction, entry points, and scenario-facing
+  boundary names back to the model. Run invalid-profile sources through
+  the parser/validator path and check the expected failure phase/code.
+- Done when:
+  renderer bugs are caught before codegen, and a parser regression
+  produces a model-ID/source-span failure rather than a generic string
+  mismatch.
+
+PBT-07: Scenario and ABI generators.
+
+- Depends on: PBT-06 and the current Midnight ABI sidecar shape.
+- Touchpoints: `src/midnight/input_adapter.ml`,
+  `src/midnight/backend.ml`, `contract.midnight-abi.json`,
+  `inputAdapterContract`, and generated scenario modules.
+- Work:
+  generate entry arguments, ledger snapshots, maps, witness returns,
+  expected ledger outputs, expected returns, and local failure phases.
+  Public entry and ledger snapshot width/domain errors are
+  `input-adapter`; witness return width/domain errors are `proof-setup`.
+  The generator must consume ABI metadata rather than re-inferring
+  boundary rules from names.
+- Done when:
+  pure, ledger-read, ledger-write, map, witness, and bulletin-board
+  scenario fixtures can be replayed without rerunning the generator, and
+  private witness values are redacted or digested in failure output.
+
+PBT-08: Intent-preserving shrinkers.
+
+- Depends on: PBT-02 through PBT-07.
+- Touchpoints: generated model shrinker modules and replay metadata.
+- Work:
+  shrink model nodes, declarations, expressions, statements, scenarios,
+  and expected outcomes while holding fixed target, spelling class,
+  canonical `PIC`/`USAGE`, semantic domain, privacy role, disclosure
+  direction, boundary phase, and diagnostic code. Overwide payloads may
+  shrink only to the shortest still-overwide value.
+- Done when:
+  tests prove the shrinker cannot repair old hash `CALL` into
+  `FUNCTION`, cannot rewrite `OCTET-VECTOR` into a field scalar, cannot
+  swap disclosure operands, and cannot truncate a failing adapter value
+  into a successful one.
+
+PBT-09: Versioned replay files.
+
+- Depends on: PBT-07 and PBT-08.
+- Touchpoints: replay schema, replay runner, failure-preservation
+  directory.
+- Work:
+  persist source, model IDs, seed, shrink path, target, backend mode,
+  scenario data, expected outcome, normalized type/domain metadata,
+  diagnostic phase/code, source spans, artifact digests, and external
+  tool versions when tools participate. Redact or digest private witness
+  values.
+- Done when:
+  every generated failure writes a replay file by default, and the
+  replay runner can reproduce parser, validation, lowering, adapter,
+  proof-setup, artifact, and execution failures without invoking the
+  random generator.
+
+PBT-10: Pure semantic oracle.
+
+- Depends on: PBT-06 and PBT-09.
+- Touchpoints: oracle modules in the generated-property harness.
+- Work:
+  implement an independent evaluator for the first deterministic subset:
+  integers, booleans, fixed bytes, byte vectors, field values, simple
+  maps/vectors, conditionals, bounded loops, deterministic intrinsics,
+  explicit rejection codes, and local boundary width/range checks.
+- Done when:
+  pure generated Cardano and Midnight programs can be checked against
+  oracle results before backend execution, and oracle disagreements name
+  model IDs and source spans.
+
+PBT-11: Backend property layers.
+
+- Depends on: PBT-09 and PBT-10.
+- Touchpoints: `pluc` integration paths, Midnight artifact generation,
+  direct-ZKIR artifact modules, Compact toolchain discovery.
+- Work:
+  add backend checks in strict order:
+  parser/validation/lowering; Cardano `pluc` where available; Midnight
+  privacy and artifact determinism; Compact-managed comparisons when
+  the toolchain is present; official-direct comparisons only after real
+  official artifacts exist.
+- Done when:
+  optional external tools skip cleanly in default runs, strict
+  tool-required runs fail when the tool is unavailable, and every backend
+  mismatch preserves replay, source, artifact, and diagnostic context.
+
+PBT-12: Source-level property declarations.
+
+- Depends on: PBT-09 through PBT-11.
+- Touchpoints: parser grammar, AST, validation, property command runner.
+- Work:
+  parse and typecheck `VERIFICATION DIVISION` /
+  `PROPERTY-TESTING SECTION` forms for `PROPERTY`, `GENERATE`,
+  `INITIAL LEDGER`, `WITNESS`, `RUN ENTRY-POINT`, `EXPECT ACCEPTS`,
+  `EXPECT REJECTS`, `EXPECT INPUT-ERROR`, and `EXPECT LEDGER`.
+  Normal `cabol compile` must ignore these declarations for production
+  artifact generation.
+- Done when:
+  compiling a contract with property declarations produces the same
+  production artifacts as the same contract without them, while property
+  commands can execute those declarations through the same replay runner
+  used by generated cases.
+
+PBT-13: Commands, CI, and reporting.
+
+- Depends on: PBT-09 and at least one real generated-property layer.
+- Touchpoints: `Makefile`, dune aliases/executables, CI profile docs.
+- Work:
+  add `make test-property`, `make test-property-pluc`,
+  `make test-property-midnight`, and `make test-property-long`; add seed,
+  count, target, backend mode, artifact-retention, replay-path, and
+  shrink-limit flags.
+- Done when:
+  CI has a fast deterministic generated-property profile, local
+  developers can rerun one minimized failure, and long source/artifact
+  bodies stay on disk instead of flooding logs.
+
+PBT-14: Release-quality gate.
+
+- Depends on: PBT-00 through PBT-13.
+- Touchpoints: `STATE.md`, `ROADMAP.md`, this design document.
+- Work:
+  close the documented acceptance gate: corpus, generated-model,
+  shrink/replay, oracle, Cardano, Midnight, and source-level property
+  layers all exist with documented commands and known unsupported cases.
+- Done when:
+  `STATE.md` records implemented command names, known gaps, and the
+  supported generated subset; this checklist can be marked complete or
+  replaced by a smaller maintenance checklist.
+
 ### Phase 0: Preserve Existing Corpus Properties
 
 Goal: keep today's QCheck smoke suite useful while the generated-source

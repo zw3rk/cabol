@@ -1197,6 +1197,276 @@ Current implementation status against that path:
   manifests, witness/private input promotion, full ABI input adapters,
   Compact/direct semantic comparison, and generated property replay.
 
+### Execution Board
+
+Use this board as the step-by-step TODO list for the remaining
+Midnight/ZKIR work. The phase sections below are the full specification;
+this board is the execution plan with dependencies, concrete
+touchpoints, and acceptance checks.
+
+MZK-00: Baseline guard for every slice.
+
+- Depends on: nothing.
+- Touchpoints: `src/midnight/*`, `test/test_midnight.exe`,
+  `test/lsp/test_compile_helper.ml`, `test/property/test_compiler_properties.ml`.
+- Work:
+  keep the existing Compact-managed Midnight backend, experimental
+  direct handoff files, Cardano backend, source maps, and LSP previews
+  green after each change. Do not let experimental direct artifacts
+  claim official status.
+- Done when:
+  `dune exec test/test_midnight.exe`,
+  `dune exec test/lsp/test_compile_helper.exe`,
+  `dune exec test/property/test_compiler_properties.exe`,
+  `dune build @all`, and `git diff --check` pass for the slice, or the
+  slice explicitly records why a broader test is deferred.
+
+MZK-01: Surface the standalone ABI everywhere tooling needs it.
+
+- Depends on: MZK-00 and the existing `contract.midnight-abi.json`
+  writer.
+- Touchpoints: `src/midnight/backend.ml`,
+  `src/lsp/compile_helper.ml`, `src/lsp/compile_helper.mli`,
+  `src/lsp/cabol_lsp_server.ml`, `src/lsp/README.md`,
+  `test/lsp/test_compile_helper.ml`.
+- Work:
+  keep writing `contract.midnight-abi.json` on filesystem compiles and
+  expose the same ABI JSON as a `midnightAbi` field in
+  `cabol.compileToMidnight` success and error-shaped responses. The LSP
+  preview must not make clients scrape `midnightIr` or `proofPlan` to
+  reconstruct the adapter contract.
+- Done when:
+  LSP tests assert `midnightAbi` includes
+  `format: "cabol-midnight-abi"`, `inputAdapterContract`,
+  `contractInterface`, `declarationAbi`, `proofPlan`,
+  `officialZkir: false`, and `rawZkirEmitted: false`; docs list the
+  field in the preview schema.
+
+MZK-02: Freeze ABI v1 with golden and negative fixtures.
+
+- Depends on: MZK-01.
+- Touchpoints: `src/midnight/backend.ml`,
+  `src/midnight/input_adapter.ml`, golden fixture directories under
+  `test/golden/midnight/`, focused Midnight tests.
+- Work:
+  add ABI JSON goldens for pure public input/output, read-only ledger,
+  disclosed ledger write, disclosed map insert, witness callback, and
+  bulletin-board `post_message` / `clear_message`. Add negative adapter
+  fixtures for duplicate boundary names, missing ledger snapshots,
+  overwide entry inputs, overwide witness returns, wrong map key/value
+  domains, and private data in public diagnostic text.
+- Done when:
+  the ABI sidecar is sufficient for a local input adapter or property
+  replay runner to validate public inputs and witness returns without
+  reading Compact source or inferring boundary rules from names.
+
+MZK-03: Keep backend modes machine-checkable.
+
+- Depends on: MZK-00.
+- Touchpoints: backend mode enum/policy in `src/midnight/backend.ml`,
+  CLI option handling, manifests, proof index, LSP helper.
+- Work:
+  preserve the three-mode contract:
+  `compact-managed-zkir` is the default production-like path;
+  `experimental-direct-handoff` is analysis-only and non-official;
+  `official-direct-zkir` is fail-closed until MZK-05 and MZK-06
+  provide real official artifacts. Ensure manifest booleans cannot
+  contradict the selected/effective backend mode.
+- Done when:
+  tests prove experimental output keeps `officialZkir: false` and
+  `rawZkirEmitted: false`, unavailable official mode reports
+  `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`, and manifests carry enough
+  policy metadata for build tools to decide what happened without
+  reading sidecars.
+
+MZK-04: Pin the official direct serializer contract.
+
+- Depends on: MZK-02 and MZK-03.
+- Touchpoints: `src/midnight/direct_zkir_emit.ml`, official-text
+  candidate artifact, source-map sidecars, malformed-row tests.
+- Work:
+  decide the exact official textual `.zkir` grammar or tool/library
+  contract CABOL will target, then replace the candidate-text renderer
+  with a validator-gated serializer path. Keep the AST-backed candidate
+  as the serializer input and require deterministic traversal,
+  source-reference preservation, payload validation, and fail-closed
+  unsupported reasons.
+- Done when:
+  the official serializer can emit one complete textual unit for the
+  first supported pure circuit without Compact, and every unsupported
+  row fails before any official `.zkir` text is written.
+
+MZK-05: First official direct milestone, pure public circuits only.
+
+- Depends on: MZK-04.
+- Touchpoints: `direct_zkir_emit`, manifest/proof index summaries,
+  pure golden fixtures, comparison artifacts.
+- Work:
+  enable `official-direct-zkir` success only for the closed pure-public
+  subset: no ledger storage, no witnesses, no disclosure, no map writes,
+  deterministic public inputs, public returns, and settled rejection
+  encoding if included. Cover pure hash, arithmetic, byte concat/slice,
+  `LENGTH OF`, vector length/includes/index, branch return,
+  data-constr extraction, and `identity<T>`.
+- Done when:
+  manifests may truthfully record `officialZkir: true` and
+  `rawZkirEmitted: true` for that subset only; non-pure fixtures still
+  fail before official emission; Compact comparison records either
+  byte identity or documented semantic equivalence.
+
+MZK-06: Binary ZKIR and key lifecycle.
+
+- Depends on: MZK-05.
+- Touchpoints: proof artifact index, manifest artifact status,
+  external Midnight tool/library integration if delegated, fake-tool
+  tests.
+- Work:
+  decide direct binary/key writing versus official tool delegation.
+  Record text `.zkir`, binary `.bzkir`, prover key, verifier key,
+  source map, digest, size, generation status, tool version, and stale
+  artifact status. Missing, empty, stale, or incompatible binary/key
+  outputs are compile failures in official mode.
+- Done when:
+  official direct mode can produce or delegate a complete proof artifact
+  family for the pure milestone, and no success manifest is written when
+  any required proof artifact is absent or invalid.
+
+MZK-07: Official read-only ledger circuits.
+
+- Depends on: MZK-02, MZK-05, and MZK-06.
+- Touchpoints: ABI ledger snapshot rows, `direct_zkir_boundary`,
+  `direct_zkir_encoder_input`, `direct_zkir_emit`, input adapter tests.
+- Work:
+  lower supported `LEDGER-STORAGE` reads to explicit public boundary
+  wires using only ABI ledger snapshot rows. Validate missing, extra,
+  duplicate, wrong-width, wrong-domain, bad map key, and bad map value
+  inputs before procedure execution.
+- Done when:
+  read-only scalar, bytes, and map lookup fixtures compile through the
+  official path; bad snapshots fail in `input-adapter`; Compact-managed
+  comparison confirms matching public behavior.
+
+MZK-08: Official disclosed ledger writes and map inserts.
+
+- Depends on: MZK-07.
+- Touchpoints: ledger output ABI rows, boundary/proof-plan rows, map
+  insert/update lowering, source maps.
+- Work:
+  promote `MOVE source TO ledger-target WITH DISCLOSURE` and
+  `DISCLOSE source TO ledger-target` to official public output wires;
+  expand group `MOVE CORRESPONDING ... WITH DISCLOSURE`; support map
+  inserts and integer map read-modify-write updates with explicit
+  key/value domains; define duplicate-write ordering before allowing
+  repeated writes.
+- Done when:
+  official direct circuits produce ledger-write output metadata matching
+  the manifest proof outputs, local proof tooling distinguishes return
+  values from ledger writes, and Compact comparison passes for simple
+  write/map fixtures.
+
+MZK-09: Witness and private input circuits.
+
+- Depends on: MZK-02, MZK-06, MZK-08.
+- Touchpoints: witness callback ABI, privacy-flow validation,
+  `input_adapter`, direct emitter private wires, bulletin-board goldens,
+  replay redaction.
+- Work:
+  map `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callbacks
+  to private proof input wires; validate witness returns in
+  `proof-setup`; permit witness-derived deterministic computations only
+  when privacy analysis keeps them local or explicitly disclosed; audit
+  manifests/source maps/diagnostics/replay for secret leakage.
+- Done when:
+  bad witness shape is `proof-setup`, not `contract-reject`;
+  witness-tainted display/public return/private-control public-write
+  cases are rejected; `post_message` and `clear_message` bulletin-board
+  circuits have direct-mode comparison evidence.
+
+MZK-10: Machine-classified failure semantics.
+
+- Depends on: MZK-02 and MZK-05; witness-specific cases depend on
+  MZK-09.
+- Touchpoints: rejection lowering, diagnostic JSON, property
+  expectation schema, manifest/proof index failure rows.
+- Work:
+  encode and test the full failure vocabulary:
+  `compile`, `input-adapter`, `proof-setup`, `contract-reject`,
+  `verifier-reject`, `emitter-unsupported`, and external tool errors.
+  Preserve rejection codes, `BECAUSE` text, source spans, and redaction
+  rules without relying on human message strings.
+- Done when:
+  property replay and local proof tooling can classify every failure by
+  machine fields; adapter/proof-setup failures produce no proof or
+  transaction artifacts; contract rejection cannot mask boundary
+  validation failures.
+
+MZK-11: Close or precisely diagnose remaining Midnight lowerer gaps.
+
+- Depends on: MZK-05 for pure gaps, MZK-07/MZK-08 for ledger/map gaps,
+  and MZK-09 for private gaps.
+- Touchpoints: `src/midnight/midnight_ir.ml`, Compact generation,
+  direct plan/boundary/wire/encoder modules, parser diagnostics.
+- Work:
+  classify maps, bounded dynamic loops, dynamic string/table/search
+  shapes, branch/state merge cases, private runtime loop control, and
+  nested `EXIT PERFORM` behavior as implement-now, v1-reject, or
+  deferred with a stable code. Replace generic unsupported messages with
+  named diagnostics before expanding official source coverage.
+- Done when:
+  every unsupported lowerer case has either implemented semantics and
+  tests or a stable diagnostic that fires before official emission.
+
+MZK-12: Property replay and generated tests for Midnight.
+
+- Depends on: MZK-01 and the property framework PBT-02 through PBT-09;
+  backend comparison properties depend on MZK-05 onward.
+- Touchpoints: `PROPERTY_TESTING_DESIGN.md`, property replay schema,
+  ABI sidecar, direct-ZKIR artifact digests.
+- Work:
+  feed `contract.midnight-abi.json`, `inputAdapterContract`, proof-plan
+  rows, direct artifacts, source-reference maps, and failure phases into
+  generated scenarios and replay files. Add properties for no silent
+  truncation, byte/scalar preservation, disclosure direction,
+  local-failure phase preservation, artifact determinism, and
+  Compact/direct equivalence where supported.
+- Done when:
+  minimized Midnight failures replay from disk and report target,
+  backend mode, phase, diagnostic code, source span, ABI artifact, and
+  direct artifact digest.
+
+MZK-13: CLI, LSP, and developer workflow.
+
+- Depends on: MZK-01 for ABI previews; MZK-05/MZK-06 for official
+  artifact summaries.
+- Touchpoints: CLI compile/batch/watch, `src/lsp/compile_helper*`,
+  `src/lsp/cabol_lsp_server.ml`, `src/lsp/README.md`, user-facing docs.
+- Work:
+  keep target/backend gating strict, reject `--stdout` for Midnight,
+  show artifact summaries, detect stale official artifacts, expose
+  stable LSP preview fields, and document minimum external tool versions
+  if official direct mode delegates binary/key generation.
+- Done when:
+  a user can locate every required proof artifact from the manifest
+  alone, and editor clients can preview the same ABI/boundary/diagnostic
+  data without writing official proof artifacts.
+
+MZK-14: Full-support acceptance gate.
+
+- Depends on: MZK-00 through MZK-13.
+- Touchpoints: `STATE.md`, `ROADMAP.md`, this design document,
+  release checklist.
+- Work:
+  close the formal definition of full support: official `.zkir`,
+  `.bzkir`, keys, source map, manifest, proof index, ABI validation,
+  local proof input validation, unsupported-shape diagnostics, private
+  redaction, Compact comparison, property replay, and focused fixtures
+  all passing.
+- Done when:
+  `STATE.md` records the official support status with command names,
+  artifact names, supported source subset, known gaps, and verification
+  commands; this checklist is complete or replaced by a narrower
+  maintenance checklist.
+
 ### Phase 0: Preserve the Current Baseline
 
 Goal: keep the existing Cardano backend, Compact-managed Midnight path,
