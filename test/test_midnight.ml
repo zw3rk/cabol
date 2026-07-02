@@ -2229,20 +2229,22 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
     {|"toolAvailable": true|} manifest;
   assert_contains "configured serializer tool records discovery"
     {|"toolDiscoveryStatus": "configured-tool-available"|} manifest;
-  assert_contains "configured serializer validates candidate but does not promote"
-    {|"status": "candidate-validated-not-promoted"|}
+  assert_contains "configured serializer promotes validated text artifacts"
+    {|"status": "official-text-promoted-binary-key-lifecycle-blocked"|}
     manifest;
   assert_contains "configured serializer tool version probe runs"
     {|"toolVersionProbeStatus": "version-probe-succeeded"|}
     manifest;
-  assert_contains "configured serializer tool invocation is promotion-blocked"
-    {|"invocationStatus": "not-invoked-candidate-validated-no-promotion"|}
+  assert_contains "configured serializer records promotion lifecycle"
+    {|"invocationStatus": "official-text-promoted-binary-key-lifecycle-blocked"|}
     manifest;
-  assert_contains "configured serializer tool records validator invocation"
-    {|"toolInvocationStatus": "validator-invoked-artifact-generation-disabled"|}
+  assert_contains "configured serializer tool records promotion success"
+    {|"toolInvocationStatus": "validator-invoked-artifact-promotion-succeeded"|}
     manifest;
-  assert_contains "configured serializer records artifact generation off"
-    {|"artifactGenerationInvoked": false|} manifest;
+  assert_contains "configured serializer records artifact generation"
+    {|"artifactGenerationInvoked": true|} manifest;
+  assert_contains "configured serializer records artifact promotion"
+    {|"artifactPromotionInvoked": true|} manifest;
   assert_contains "configured serializer records validator invocation"
     {|"validatorInvoked": true|} manifest;
   assert_contains "configured serializer records external validation report"
@@ -2274,10 +2276,28 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
     {|"candidateFullPath":|} manifest;
   assert_contains "configured serializer records validated circuit count"
     {|"validatedCircuitCount": 1|} manifest;
-  assert_contains "configured serializer records ready for promotion"
+  assert_contains "configured serializer validation remains ready for promotion"
     {|"readyForPromotion": true|} manifest;
-  assert_contains "configured serializer records promotion disabled"
-    {|"promoted": false|} manifest;
+  assert_contains "configured serializer records promotion report"
+    {|"officialTextPromotion": {|} manifest;
+  assert_contains "configured serializer records promotion status"
+    {|"officialTextPromotionStatus": "promotion-succeeded"|} manifest;
+  assert_contains "configured serializer records promotion invoked"
+    {|"officialTextPromotionInvoked": true|} manifest;
+  assert_contains "configured serializer records promotion success"
+    {|"officialTextPromotionSucceeded": true|} manifest;
+  assert_contains "configured serializer records promoted official zkir"
+    {|"direct-zkir/official/commit.zkir"|} manifest;
+  assert_contains "configured serializer records promoted source map"
+    {|"direct-zkir/official/commit.zkir.map.json"|} manifest;
+  assert_contains "configured serializer records promoted circuit"
+    {|"promotedCircuitCount": 1|} manifest;
+  assert_contains "configured serializer records promotion row"
+    {|"status": "promoted"|} manifest;
+  assert_contains "configured serializer records binary lifecycle readiness"
+    {|"readyForBinaryKeyLifecycle": true|} manifest;
+  assert_contains "configured serializer blocks on binary lifecycle"
+    {|"binary-zkir-key-lifecycle-unimplemented"|} manifest;
   assert_contains "configured serializer tool validates candidate inputs"
     {|"candidateInputValidationStatus": "candidate-inputs-ready"|}
     manifest;
@@ -2329,6 +2349,29 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
     {|"officialZkir": false|} manifest;
   assert_contains "configured serializer tool keeps raw zkir false"
     {|"rawZkirEmitted": false|} manifest;
+  let promoted_zkir =
+    Filename.concat configured_dir "direct-zkir/official/commit.zkir"
+  in
+  let promoted_map =
+    Filename.concat configured_dir
+      "direct-zkir/official/commit.zkir.map.json"
+  in
+  let candidate_ir_source =
+    Filename.concat configured_dir
+      "direct-zkir/official-text/commit.ir-source-v2.zkir"
+  in
+  let candidate_ir_source_map =
+    Filename.concat configured_dir
+      "direct-zkir/official-text/commit.ir-source-v2.zkir.map.json"
+  in
+  assert_bool "configured serializer writes promoted official zkir"
+    (Sys.file_exists promoted_zkir);
+  assert_bool "configured serializer writes promoted official source map"
+    (Sys.file_exists promoted_map);
+  assert_equal ~msg:"promoted zkir matches validated irsource candidate"
+    (read_file candidate_ir_source) (read_file promoted_zkir);
+  assert_equal ~msg:"promoted map matches validated irsource map"
+    (read_file candidate_ir_source_map) (read_file promoted_map);
   let proof_index =
     read_file
       (Filename.concat configured_dir "contract.proof-artifacts.json")
@@ -2336,11 +2379,24 @@ let test_midnight_official_direct_serializer_tool_contract_metadata _ =
   assert_contains "proof index records configured serializer tool"
     {|"toolDelegationConfigured": true|} proof_index;
   assert_contains "proof index records configured serializer status"
-    {|"status": "candidate-validated-not-promoted"|}
+    {|"status": "official-text-promoted-binary-key-lifecycle-blocked"|}
     proof_index;
   assert_contains "proof index records external validation success"
     {|"externalIrSourceValidationStatus": "external-validation-succeeded"|}
     proof_index;
+  assert_contains "proof index records promotion success"
+    {|"officialTextPromotionStatus": "promotion-succeeded"|} proof_index;
+  assert_contains "proof index records promoted official artifacts"
+    {|"promotedOfficialArtifacts": [|} proof_index;
+  assert_contains "proof index records promoted current artifact"
+    {|"generationStatus": "promoted-current"|} proof_index;
+  assert_contains "proof index records promoted trust"
+    {|"trustedForCurrentCompile": true|} proof_index;
+  assert_contains "proof index records binary lifecycle missing"
+    {|"generationStatus": "not-generated-binary-key-lifecycle"|}
+    proof_index;
+  assert_contains "proof index records binary lifecycle blocker"
+    {|"binary-zkir-key-lifecycle-unimplemented"|} proof_index;
   let validation_failure_dir =
     make_temp_dir "cabol_midnight_official_serializer_validator_failure"
   in

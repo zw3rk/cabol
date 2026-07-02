@@ -2587,6 +2587,25 @@ let official_serializer_validation_command ~tool_command ~candidate_path =
   Printf.sprintf "%s mock-compile %s" (Filename.quote tool_command)
     (Filename.quote candidate_path)
 
+let write_file_atomically path content =
+  ensure_dir (Filename.dirname path);
+  let tmp_path =
+    Printf.sprintf "%s.tmp.%d.%d" path (Unix.getpid ()) (Random.bits ())
+  in
+  try
+    write_file tmp_path content;
+    Sys.rename tmp_path path
+  with exn ->
+    remove_file_if_exists tmp_path;
+    raise exn
+
+let copy_file_atomically ~source ~destination =
+  if not (Sys.file_exists source) then
+    invalid_arg ("missing source file for atomic copy: " ^ source);
+  let content = read_file_if_exists source in
+  write_file_atomically destination content;
+  content
+
 let official_serializer_external_validation_json ~requested_official
     ~output_dir ~official_serializer_tool_config ~candidate_input_report
     official_text =
@@ -2829,9 +2848,259 @@ let official_serializer_external_validation_json ~requested_official
                        "At least one generated IrSource candidate failed the configured external validator.") );
               ]
 
+type official_serializer_promotion_result = {
+  promotion_status : string;
+  promotion_invoked : bool;
+  promotion_succeeded : bool;
+  promotion_promoted_paths : string list;
+  promotion_failures : string list;
+  promotion_json : Yojson.Safe.t;
+}
+
+let official_serializer_no_promotion status failures message
+    ~requested_official ~external_validation official_text =
+  let planned_circuits =
+    string_list_field "officialIrSourceJsonCandidateCircuits" official_text
+  in
+  let external_validation_status =
+    match json_string_opt "status" external_validation with
+    | Some value -> value
+    | None -> "unknown"
+  in
+  let json =
+    `Assoc
+      [
+        ("format", `String "cabol-official-irsource-promotion");
+        ("version", `Int 1);
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("requestedOfficial", `Bool requested_official);
+        ("status", `String status);
+        ("invoked", `Bool false);
+        ("promoted", `Bool false);
+        ("officialZkir", `Bool false);
+        ("rawZkirEmitted", `Bool false);
+        ("externalValidationStatus", `String external_validation_status);
+        ( "externalValidationSucceeded",
+          field_or_null "externalValidationSucceeded" external_validation );
+        ("plannedCircuits", string_list_json planned_circuits);
+        ("promotedCircuitCount", `Int 0);
+        ("promotedOfficialArtifacts", `List []);
+        ("promotedTextZkirFiles", `List []);
+        ("promotedSourceMapFiles", `List []);
+        ("promotionRows", `List []);
+        ("readyForBinaryKeyLifecycle", `Bool false);
+        ("failures", string_list_json failures);
+        ("message", `String message);
+      ]
+  in
+  {
+    promotion_status = status;
+    promotion_invoked = false;
+    promotion_succeeded = false;
+    promotion_promoted_paths = [];
+    promotion_failures = failures;
+    promotion_json = json;
+  }
+
+let official_serializer_promote_validated_ir_source ~requested_official
+    ~output_dir ~external_validation official_text =
+  let external_validation_succeeded =
+    match json_bool_opt "externalValidationSucceeded" external_validation with
+    | Some value -> value
+    | None -> false
+  in
+  let external_validation_failures =
+    string_list_field "failures" external_validation
+  in
+  let no_promotion status failures message =
+    official_serializer_no_promotion status failures message
+      ~requested_official ~external_validation official_text
+  in
+  if not requested_official then
+    no_promotion "not-requested" []
+      "Official IrSource promotion was not requested for this backend mode."
+  else if not external_validation_succeeded then
+    no_promotion "external-validation-not-succeeded"
+      ("official-irsource-promotion-external-validation-not-succeeded"
+      :: external_validation_failures)
+      "CABOL did not promote official artifacts because external IrSource validation did not succeed."
+  else
+    let planned_circuits =
+      string_list_field "officialIrSourceJsonCandidateCircuits" official_text
+    in
+    let promotion_plan =
+      planned_circuits
+      |> List.map (fun circuit ->
+             let source_candidate = official_ir_source_candidate_path circuit in
+             let source_map = official_ir_source_candidate_map_path circuit in
+             let text_zkir = official_direct_artifact_path circuit "zkir" in
+             let source_map_output =
+               official_direct_artifact_path circuit "zkir.map.json"
+             in
+             let full_source = Filename.concat output_dir source_candidate in
+             let full_source_map = Filename.concat output_dir source_map in
+             let full_text_zkir = Filename.concat output_dir text_zkir in
+             let full_source_map_output =
+               Filename.concat output_dir source_map_output
+             in
+             ( circuit,
+               source_candidate,
+               source_map,
+               text_zkir,
+               source_map_output,
+               full_source,
+               full_source_map,
+               full_text_zkir,
+               full_source_map_output ))
+    in
+    let preflight_failures =
+      promotion_plan
+      |> List.concat_map
+           (fun
+             ( circuit,
+               _source_candidate,
+               _source_map,
+               _text_zkir,
+               _source_map_output,
+               full_source,
+               full_source_map,
+               full_text_zkir,
+               full_source_map_output )
+           ->
+             (if Sys.file_exists full_source then []
+              else
+                [
+                  "official-irsource-promotion-missing-candidate:" ^ circuit;
+                ])
+             @
+             (if Sys.file_exists full_source_map then []
+              else
+                [
+                  "official-irsource-promotion-missing-candidate-map:"
+                  ^ circuit;
+                ])
+             @
+             (if Sys.file_exists full_text_zkir then
+                [
+                  "official-irsource-promotion-destination-exists:"
+                  ^ circuit ^ ":zkir";
+                ]
+              else [])
+             @
+             (if Sys.file_exists full_source_map_output then
+                [
+                  "official-irsource-promotion-destination-exists:"
+                  ^ circuit ^ ":source-map";
+                ]
+              else []))
+    in
+    if planned_circuits = [] then
+      no_promotion "promotion-failed"
+        [ "official-irsource-promotion-no-candidate-circuits" ]
+        "CABOL could not promote official IrSource artifacts because no candidate circuits were planned."
+    else if preflight_failures <> [] then
+      no_promotion "promotion-failed" preflight_failures
+        "CABOL could not promote official IrSource artifacts because promotion preflight failed."
+    else
+      let promote_one
+          ( circuit,
+            source_candidate,
+            source_map,
+            text_zkir,
+            source_map_output,
+            full_source,
+            full_source_map,
+            full_text_zkir,
+            full_source_map_output ) =
+        let text_content =
+          copy_file_atomically ~source:full_source ~destination:full_text_zkir
+        in
+        let map_content =
+          try
+            copy_file_atomically ~source:full_source_map
+              ~destination:full_source_map_output
+          with exn ->
+            remove_file_if_exists full_text_zkir;
+            raise exn
+        in
+        let text_digest = Digest.string text_content |> Digest.to_hex in
+        let map_digest = Digest.string map_content |> Digest.to_hex in
+        `Assoc
+          [
+            ("circuit", `String circuit);
+            ("status", `String "promoted");
+            ("sourceCandidate", `String source_candidate);
+            ("sourceCandidateMap", `String source_map);
+            ("textZkir", `String text_zkir);
+            ("sourceMap", `String source_map_output);
+            ("textZkirByteLength", `Int (String.length text_content));
+            ("sourceMapByteLength", `Int (String.length map_content));
+            ("textZkirDigest", `String text_digest);
+            ("sourceMapDigest", `String map_digest);
+            ("digestAlgorithm", `String "md5");
+            ("trustedForCurrentCompile", `Bool true);
+          ]
+      in
+      try
+        let promotion_rows = List.map promote_one promotion_plan in
+        let promoted_text_files =
+          List.map
+            (fun (_, _, _, text_zkir, _, _, _, _, _) -> text_zkir)
+            promotion_plan
+        in
+        let promoted_map_files =
+          List.map
+            (fun (_, _, _, _, source_map_output, _, _, _, _) ->
+              source_map_output)
+            promotion_plan
+        in
+        let promoted_paths = promoted_text_files @ promoted_map_files in
+        let json =
+          `Assoc
+            [
+              ("format", `String "cabol-official-irsource-promotion");
+              ("version", `Int 1);
+              ("target", `String "MIDNIGHT-ZKIR-V1");
+              ("requestedOfficial", `Bool true);
+              ("status", `String "promotion-succeeded");
+              ("invoked", `Bool true);
+              ("promoted", `Bool true);
+              ("officialZkir", `Bool false);
+              ("rawZkirEmitted", `Bool false);
+              ( "externalValidationStatus",
+                field_or_null "status" external_validation );
+              ( "externalValidationSucceeded",
+                field_or_null "externalValidationSucceeded"
+                  external_validation );
+              ("plannedCircuits", string_list_json planned_circuits);
+              ("promotedCircuitCount", `Int (List.length planned_circuits));
+              ("promotedOfficialArtifacts", string_list_json promoted_paths);
+              ("promotedTextZkirFiles", string_list_json promoted_text_files);
+              ("promotedSourceMapFiles", string_list_json promoted_map_files);
+              ("promotionRows", `List promotion_rows);
+              ("readyForBinaryKeyLifecycle", `Bool true);
+              ("failures", `List []);
+              ( "message",
+                `String
+                  "Externally validated IrSource candidates were promoted to official text/source-map artifact paths for this compile, but binary ZKIR and key generation are still blocked." );
+            ]
+        in
+        {
+          promotion_status = "promotion-succeeded";
+          promotion_invoked = true;
+          promotion_succeeded = true;
+          promotion_promoted_paths = promoted_paths;
+          promotion_failures = [];
+          promotion_json = json;
+        }
+      with exn ->
+        no_promotion "promotion-failed"
+          [ "official-irsource-promotion-write-failed:" ^ Printexc.to_string exn ]
+          "CABOL could not promote official IrSource artifacts because writing an official artifact failed."
+
 let official_serializer_tool_contract_json ~requested_official ~backend_mode
     ~expected_contract ~output_dir ~official_serializer_tool_config
-    ~midnight_abi ~external_validation official_text =
+    ~midnight_abi ~external_validation ~promotion official_text =
   let serializer_contract =
     field_or_null "officialSerializerContract" official_text
   in
@@ -2952,10 +3221,15 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
     value_len >= suffix_len
     && String.sub value (value_len - suffix_len) suffix_len = suffix
   in
+  let promoted_paths = promotion.promotion_promoted_paths in
+  let path_is_promoted path =
+    List.exists (fun promoted -> String.equal promoted path) promoted_paths
+  in
   let stale_artifacts =
     official_direct_existing_artifacts ~output_dir
     |> List.filter (fun path ->
-           has_suffix ".zkir" path || has_suffix ".zkir.map.json" path)
+           (has_suffix ".zkir" path || has_suffix ".zkir.map.json" path)
+           && not (path_is_promoted path))
   in
   let stale_present = stale_artifacts <> [] in
   let serializer_contract_pinned =
@@ -3017,6 +3291,10 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
     | Some value -> value
     | None -> "unknown"
   in
+  let promotion_status = promotion.promotion_status in
+  let promotion_invoked = promotion.promotion_invoked in
+  let promotion_succeeded = promotion.promotion_succeeded in
+  let promotion_failures = promotion.promotion_failures in
   let status =
     if not requested_official then "not-requested"
     else if stale_present then "stale-official-serializer-artifacts-present"
@@ -3032,6 +3310,9 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
                 "blocked-serializer-pin-not-verified"
               else if not serializer_contract_pinned then
                 "blocked-official-serializer-contract-unpinned"
+              else if promotion_succeeded then
+                "official-text-promoted-binary-key-lifecycle-blocked"
+              else if promotion_invoked then "official-text-promotion-failed"
               else if external_validation_succeeded then
                 "candidate-validated-not-promoted"
               else if external_validation_invoked
@@ -3055,6 +3336,9 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
           if not serializer_pin_verified then "not-invoked-pin-not-verified"
           else if not serializer_contract_pinned then
             "not-invoked-serializer-contract-unpinned"
+          else if promotion_succeeded then
+            "official-text-promoted-binary-key-lifecycle-blocked"
+          else if promotion_invoked then "official-text-promotion-failed"
           else if external_validation_invoked then
             "not-invoked-candidate-validated-no-promotion"
           else if String.equal external_validation_status "version-probe-failed"
@@ -3073,7 +3357,11 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
     match fake_lifecycle_result with
     | Some result -> result.fake_serializer_invocation_status
     | None ->
-        if external_validation_invoked then
+        if promotion_succeeded then
+          "validator-invoked-artifact-promotion-succeeded"
+        else if promotion_invoked then
+          "validator-invoked-artifact-promotion-failed"
+        else if external_validation_invoked then
           "validator-invoked-artifact-generation-disabled"
         else invocation_status
   in
@@ -3118,9 +3406,14 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
       (if serializer_contract_pinned then []
        else [ "official-zkir-serializer-contract-unpinned" ])
       @
-      (if serializer_implemented then []
+      (if serializer_implemented || promotion_succeeded then []
        else [ "official-zkir-serializer-unimplemented" ])
+      @
+      (if promotion_succeeded then
+         [ "binary-zkir-key-lifecycle-unimplemented" ]
+       else [])
       @ fake_lifecycle_failures @ external_validation_failures
+      @ promotion_failures
   in
   `Assoc
     [
@@ -3132,7 +3425,8 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
       ("invoked", `Bool false);
-      ("artifactGenerationInvoked", `Bool false);
+      ("artifactGenerationInvoked", `Bool promotion_invoked);
+      ("artifactPromotionInvoked", `Bool promotion_invoked);
       ("validatorInvoked", `Bool external_validation_invoked);
       ("invocationStatus", `String invocation_status);
       ( "failurePhase",
@@ -3239,6 +3533,14 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
       ( "externalIrSourceValidationCommandStatus",
         `String external_validation_command_status );
       ("externalIrSourceValidation", external_validation);
+      ("officialTextPromotionImplemented", `Bool true);
+      ("officialTextPromotionStatus", `String promotion_status);
+      ("officialTextPromotionInvoked", `Bool promotion_invoked);
+      ("officialTextPromotionSucceeded", `Bool promotion_succeeded);
+      ( "officialTextPromotedArtifacts",
+        string_list_json promotion.promotion_promoted_paths );
+      ("readyForBinaryKeyLifecycle", `Bool promotion_succeeded);
+      ("officialTextPromotion", promotion.promotion_json);
       ("staleArtifactsPresent", `Bool stale_present);
       ("staleArtifacts", string_list_json stale_artifacts);
       ("blockers", string_list_json blockers);
@@ -3254,6 +3556,10 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
              "Official serializer pin evidence is not sufficient to invoke or trust an official .zkir serializer."
            else if tool_available = Some false then
              "The configured official serializer command was not found or is not executable. CABOL has not invoked it."
+           else if promotion_succeeded then
+             "Generated IrSource candidates passed external validation and were promoted to official text/source-map artifact paths, but binary ZKIR and key generation are still blocked."
+           else if promotion_invoked then
+             "Generated IrSource candidates passed external validation, but CABOL failed while promoting official text/source-map artifacts."
            else if external_validation_succeeded then
              "Generated IrSource candidates passed external validation, but CABOL has not promoted official .zkir artifacts yet."
            else if external_validation_invoked
@@ -3326,7 +3632,10 @@ let official_direct_proof_tool_contract_json ~requested_official
       | Some _, Some false -> [ "official-proof-tool-unavailable" ]
       | Some _, _ -> []
   in
-  let blockers = tool_blockers @ serializer_blockers in
+  let blockers =
+    tool_blockers
+    @ (if official_serializer_ready then [] else serializer_blockers)
+  in
   let version_probe_command =
     match tool_command with
     | None -> `Null
@@ -3437,11 +3746,23 @@ let official_direct_artifact_status_json ~output_dir ~artifact_kind
   | status -> status
 
 let official_direct_circuit_proof_artifacts_json ~output_dir ~failure_phase
-    ~generation_status ~trusted_for_current_compile circuit =
+    ~generation_status ~promoted_paths ~promotion_succeeded circuit =
   let status artifact_kind suffix =
+    let path = official_direct_artifact_path circuit suffix in
+    let trusted_for_current_compile =
+      List.exists (fun promoted -> String.equal promoted path) promoted_paths
+    in
+    let generation_status =
+      if trusted_for_current_compile then "promoted-current"
+      else if promotion_succeeded then "not-generated-binary-key-lifecycle"
+      else generation_status
+    in
+    let failure_phase =
+      if trusted_for_current_compile then None else failure_phase
+    in
     official_direct_artifact_status_json ~output_dir ~artifact_kind
       ~failure_phase ~generation_status ~trusted_for_current_compile
-      (official_direct_artifact_path circuit suffix)
+      path
   in
   `Assoc
     [
@@ -3665,13 +3986,21 @@ let official_fake_tool_lifecycle_disabled_json =
     ]
 
 let official_direct_proof_artifacts_json ~output_dir ~backend_mode
-    ~official_proof_tool_config ~proof_circuits official_text =
+    ~official_proof_tool_config ~official_serializer_promotion
+    ~proof_circuits official_text =
   let requested_official =
     match backend_mode with Official_direct_zkir -> true | _ -> false
   in
+  let promotion_succeeded =
+    official_serializer_promotion.promotion_succeeded
+  in
+  let promoted_paths =
+    official_serializer_promotion.promotion_promoted_paths
+  in
   let official_serializer_ready =
-    bool_field_or_default "readyForOfficialZkir" ~default:false
-      (field_or_null "officialSerializerContract" official_text)
+    promotion_succeeded
+    || bool_field_or_default "readyForOfficialZkir" ~default:false
+         (field_or_null "officialSerializerContract" official_text)
   in
   let tool_contract =
     official_direct_proof_tool_contract_json ~requested_official
@@ -3687,7 +4016,15 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
       official_proof_tool_config.fake_lifecycle
   in
   let existing_artifacts = official_direct_existing_artifacts ~output_dir in
-  let stale_artifacts_present = existing_artifacts <> [] in
+  let stale_artifacts =
+    existing_artifacts
+    |> List.filter (fun path ->
+           not
+             (List.exists
+                (fun promoted -> String.equal promoted path)
+                promoted_paths))
+  in
+  let stale_artifacts_present = stale_artifacts <> [] in
   let status =
     if stale_artifacts_present then "stale-official-artifacts-present"
     else
@@ -3695,12 +4032,15 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
       | Some result -> result.fake_status
       | None ->
           if not requested_official then "not-requested"
+          else if promotion_succeeded then
+            "official-text-promoted-binary-key-lifecycle-blocked"
           else if not official_serializer_ready then
             "blocked-before-artifact-generation"
           else "missing-official-proof-artifacts"
   in
   let generation_status =
     if Option.is_some fake_lifecycle_result then "fake-lifecycle"
+    else if promotion_succeeded then "not-generated-binary-key-lifecycle"
     else if requested_official && official_serializer_ready then "missing"
     else "not-generated"
   in
@@ -3709,12 +4049,17 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
     else if stale_artifacts_present then Some "official-proof-artifact-lifecycle"
     else None
   in
-  let trusted_for_current_compile = false in
   let generation_strategy =
     match fake_lifecycle_result with
     | Some _ -> "fake-official-proof-tool-lifecycle-test"
     | None ->
         if not requested_official then "not-requested"
+        else if promotion_succeeded && not tool_contract.tool_configured then
+          "pending-official-proof-tool-contract-after-text-promotion"
+        else if promotion_succeeded && tool_contract.tool_available = Some false
+        then "delegated-official-proof-tool-unavailable-after-text-promotion"
+        else if promotion_succeeded then
+          "delegated-official-proof-tool-pending-binary-key-generation"
         else if not tool_contract.tool_configured then
           "pending-official-tool-contract"
         else if tool_contract.tool_available = Some false then
@@ -3755,9 +4100,13 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
   in
   let blockers =
     if stale_artifacts_present then
-      "stale-official-artifacts-present" :: existing_artifacts
+      "stale-official-artifacts-present" :: stale_artifacts
     else if requested_official then
       tool_contract.blockers @ fake_lifecycle_failures
+      @
+      (if promotion_succeeded then
+         [ "binary-zkir-key-lifecycle-unimplemented" ]
+       else [])
     else []
   in
   let message =
@@ -3769,6 +4118,8 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
           "Fake official proof-tool lifecycle completed, but CABOL keeps official-direct-zkir fail-closed and does not trust fake outputs."
       | Some _ ->
           "Fake official proof-tool lifecycle failed closed. CABOL did not write an official success manifest."
+      | None when promotion_succeeded ->
+          "Official text and source-map artifacts were promoted for this compile, but binary ZKIR and proof keys are not generated yet."
       | None when requested_official ->
           "Official direct proof artifacts are not generated because official .zkir serialization and binary/key lifecycle are not implemented."
       | None ->
@@ -3800,13 +4151,21 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
       ("toolInvocationStatus", `String tool_invocation_status);
       ("toolVersion", option_string_json tool_version);
       ("officialProofToolContract", tool_contract.json);
+      ( "officialTextPromotionStatus",
+        `String official_serializer_promotion.promotion_status );
+      ( "officialTextPromotionSucceeded",
+        `Bool official_serializer_promotion.promotion_succeeded );
+      ( "promotedOfficialArtifacts",
+        string_list_json
+          official_serializer_promotion.promotion_promoted_paths );
+      ("officialTextPromotion", official_serializer_promotion.promotion_json);
       ( "fakeProofToolLifecycleConfigured",
         `Bool (Option.is_some fake_lifecycle_result) );
       ( "fakeProofToolArtifactValidationStatus",
         `String fake_artifact_validation_status );
       ("fakeProofToolLifecycle", fake_lifecycle_json);
-      ("staleArtifactCount", `Int (List.length existing_artifacts));
-      ("staleArtifacts", string_list_json existing_artifacts);
+      ("staleArtifactCount", `Int (List.length stale_artifacts));
+      ("staleArtifacts", string_list_json stale_artifacts);
       ("staleArtifactsPresent", `Bool stale_artifacts_present);
       ( "officialSerializerContractStatus",
         field_or_null "officialSerializerContractStatus" official_text );
@@ -3822,7 +4181,7 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
           (List.map
              (official_direct_circuit_proof_artifacts_json ~output_dir
                 ~failure_phase ~generation_status
-                ~trusted_for_current_compile)
+                ~promoted_paths ~promotion_succeeded)
              circuits) );
       ("blockers", string_list_json blockers);
       ("message", `String message);
@@ -5275,8 +5634,8 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
 
 let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
-    ~official_serializer_external_validation ~direct_zkir_rendered_artifacts
-    ~direct_zkir_sidecar_files diagnostics =
+    ~official_serializer_external_validation ~official_serializer_promotion
+    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   let artifact name = `String name in
   let proof_circuit_names = proof_circuits ir in
   let direct_zkir_comparison =
@@ -5379,10 +5738,12 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
           ~output_dir ~midnight_abi:midnight_abi_sidecar
           ~official_serializer_tool_config
           ~external_validation:official_serializer_external_validation
+          ~promotion:official_serializer_promotion
           direct_zkir_official_text );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
           ~official_proof_tool_config
+          ~official_serializer_promotion
           ~proof_circuits:proof_circuit_names direct_zkir_official_text );
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
@@ -5485,17 +5846,18 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
 
 let artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
-    ~official_serializer_external_validation
+    ~official_serializer_external_validation ~official_serializer_promotion
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
-    ~official_serializer_external_validation
+    ~official_serializer_external_validation ~official_serializer_promotion
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   |> Midnight_ir.pp_json
 
 let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
-    ~official_serializer_pin ~official_serializer_external_validation =
+    ~official_serializer_pin ~official_serializer_external_validation
+    ~official_serializer_promotion =
   let proof_circuit_names = proof_circuits ir in
   let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
   let proof_plan =
@@ -5562,10 +5924,12 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
           ~output_dir ~midnight_abi:midnight_abi_sidecar
           ~official_serializer_tool_config
           ~external_validation:official_serializer_external_validation
+          ~promotion:official_serializer_promotion
           official_text );
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
           ~official_proof_tool_config
+          ~official_serializer_promotion
           ~proof_circuits:proof_circuit_names official_text );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
@@ -5576,10 +5940,12 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
 
 let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
-    ~official_serializer_pin ~official_serializer_external_validation =
+    ~official_serializer_pin ~official_serializer_external_validation
+    ~official_serializer_promotion =
   proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
+    ~official_serializer_promotion
   |> Midnight_ir.pp_json
 
 let compile_to_directory ?(invoke_toolchain = true)
@@ -5844,6 +6210,13 @@ let compile_to_directory ?(invoke_toolchain = true)
       ~candidate_input_report:serializer_candidate_input_report
       official_text_for_validation
   in
+  let official_serializer_promotion =
+    official_serializer_promote_validated_ir_source
+      ~requested_official:(backend_mode = Official_direct_zkir)
+      ~output_dir
+      ~external_validation:official_serializer_external_validation
+      official_text_for_validation
+  in
   let direct_zkir_rendered_artifacts =
     {
       plan = direct_zkir_plan;
@@ -5864,13 +6237,14 @@ let compile_to_directory ?(invoke_toolchain = true)
   let artifact_manifest =
     artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
       ~official_proof_tool_config ~official_serializer_tool_config
-      ~official_serializer_external_validation
+      ~official_serializer_external_validation ~official_serializer_promotion
       ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   in
   let proof_artifact_index_text =
     proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
       ~official_proof_tool_config ~official_serializer_tool_config
       ~official_serializer_pin ~official_serializer_external_validation
+      ~official_serializer_promotion
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;

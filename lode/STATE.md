@@ -1747,7 +1747,8 @@ public `Bytes<32>` argument to two v2 field inputs with byte widths
 lowers exact byte constants to `load_imm`, lowers references and
 assignment to `copy`, lowers `PERSISTENT-HASH` to the public
 `persistent_hash` opcode with `Bytes<N>` alignment atoms, and lowers
-returns to `output`. This remains candidate output only:
+returns to `output`. At the `contract.direct-zkir-official-text.json`
+layer this remains candidate output only:
 `officialIrSourceJsonWriterImplemented: true`,
 `officialIrSourceJsonExternalValidationImplemented: false`,
 `candidateIsOfficialZkir: false`, `officialZkir: false`, and
@@ -1776,10 +1777,21 @@ candidate. The manifest and proof index record the nested
 codes, per-circuit validation runs, and stable failure codes such as
 `official-irsource-validator-version-probe-failed` and
 `official-irsource-validator-command-failed`. A successful external
-validation is not promotion: CABOL reports
-`candidate-validated-not-promoted`, keeps `promoted: false`, does not
-write trusted `direct-zkir/official/*` outputs, and still keeps
-`officialZkir: false` and `rawZkirEmitted: false`. With no explicit pin,
+validation now triggers a conservative promotion step for the current
+pure hash subset: CABOL copies the validated
+`direct-zkir/official-text/<circuit>.ir-source-v2.zkir` plus map into
+`direct-zkir/official/<circuit>.zkir` and
+`direct-zkir/official/<circuit>.zkir.map.json` using current-compile
+promotion metadata, refuses to overwrite pre-existing official files,
+and records `officialTextPromotionStatus: promotion-succeeded`,
+`promotedOfficialArtifacts`, byte lengths, file MD5 digests, and
+`trustedForCurrentCompile: true` for the promoted text/map rows. This is
+still not full official ZKIR success: manifests and proof indexes report
+`official-text-promoted-binary-key-lifecycle-blocked`, keep
+`officialZkir: false` and `rawZkirEmitted: false`, and leave `.bzkir`,
+prover key, and verifier key rows at
+`not-generated-binary-key-lifecycle` with
+`binary-zkir-key-lifecycle-unimplemented`. With no explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
 `pinDecisionStatus:

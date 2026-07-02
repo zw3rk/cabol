@@ -1220,15 +1220,17 @@ Current implementation status against that path:
   pure hash scalarization shape. It can now validate those candidates
   through an explicitly configured external serializer command by
   probing the version and running `mock-compile` against each generated
-  IrSource JSON file, but successful validation is only recorded as
-  `candidate-validated-not-promoted`. CABOL still keeps official
-  emission blocked because it has not promoted validated candidates into
-  `direct-zkir/official/`, selected a default official tool discovery
-  policy, or completed the binary/key lifecycle.
-- Still not done: official `.zkir` serialization, binary `.bzkir`,
-  prover/verifier keys, proof runner integration, official success
-  manifests, witness/private input promotion, full ABI input adapters,
-  Compact/direct semantic comparison, and generated property replay.
+  IrSource JSON file. Successful validation now promotes the current
+  pure hash candidate into `direct-zkir/official/<circuit>.zkir` and
+  `.zkir.map.json`, records current-compile trust for those text/map
+  artifacts, and then stops at
+  `official-text-promoted-binary-key-lifecycle-blocked`. CABOL still
+  keeps official success blocked because it has not selected a default
+  official tool discovery policy or completed the binary/key lifecycle.
+- Still not done: binary `.bzkir`, prover/verifier keys, proof runner
+  integration, official success manifests, witness/private input
+  promotion, full ABI input adapters, Compact/direct semantic
+  comparison, and generated property replay.
 
 ### Open-Only Step-by-Step TODO
 
@@ -1367,11 +1369,14 @@ Acceptance evidence:
   `rawZkirEmitted: false`, `invoked: false`, and untrusted fake output
   digests;
 - real external validation success records
-  `candidate-validated-not-promoted`,
   `externalIrSourceValidationStatus:
-  external-validation-succeeded`, `readyForPromotion: true`, and
-  `promoted: false`; it never writes trusted official artifacts and does
-  not set `officialZkir` or `rawZkirEmitted`;
+  external-validation-succeeded`, `readyForPromotion: true`, promotes
+  the validated IrSource candidate and source map into
+  `direct-zkir/official/<circuit>.zkir` and `.zkir.map.json`, and then
+  reports `official-text-promoted-binary-key-lifecycle-blocked`;
+  promoted text/map rows are `trustedForCurrentCompile: true`, while
+  `officialZkir` and `rawZkirEmitted` remain false until the binary/key
+  lifecycle is implemented;
 - the manifest and proof index can distinguish no official contract,
   missing serializer implementation, missing serializer command, version
   probe failure, external validator failure, fake serializer validation
@@ -1390,10 +1395,11 @@ and reports stable failures for malformed paths, digests, validation
 readiness, JSON shape, or map shape. The backend can invoke an
 explicitly configured external validator with
 `mock-compile <candidate-irsource-json>` and records success/failure in
-`officialDirectSerializerToolContract`. It is still blocked on
-validator-gated promotion to `direct-zkir/official/`, default official
-tool discovery/selection, and trusted external output validation for
-promoted artifacts.
+`officialDirectSerializerToolContract`. For the current pure hash
+subset, successful validation now promotes the candidate and map into
+`direct-zkir/official/` with current-compile trust metadata. It is still
+blocked on default official tool discovery/selection, broader pure
+subset coverage, and the delegated binary/key lifecycle.
 
 Next actions:
 
@@ -1403,16 +1409,13 @@ Next actions:
    no map writes, and no private-tainted control flow.
 2. Extend the current v2 JSON writer beyond the pure hash shape, or
    deliberately reject unsupported opcodes before emission.
-3. Promote externally validated candidate output into one deterministic
-   official `.zkir` file and one `.zkir.map.json` per supported circuit
-   under `direct-zkir/official/`, with a two-phase write so partial
-   promotion cannot leave trusted stale files.
+3. Broaden promotion beyond the first pure hash candidate only after the
+   corresponding v2 JSON writer rows are externally validated.
 4. Reject unsupported opcodes with stable emitter diagnostics before any
    official text file is written.
-5. Validate generated output using the pinned validation command or
-   library hook in a tool-required environment, and treat validation
-   success as a precondition for promotion rather than a success manifest
-   by itself.
+5. Select the default official validator discovery/tool-required policy;
+   validation success remains a precondition for promotion rather than a
+   success manifest by itself.
 6. Keep candidate artifacts under `direct-zkir/official-text/` separate
    from official artifacts under `direct-zkir/official/`.
 
@@ -1738,8 +1741,10 @@ hash scalarization shape, but later items remain blocked until CABOL
 validates and promotes that output through the pinned tool contract.
 The serializer preflight now validates the `IrSource` JSON candidate as
 a required tool input, and an explicitly configured available validator
-can run `mock-compile` against that candidate. This still does not
-promote output or make an official success manifest.
+can run `mock-compile` against that candidate. For the first pure hash
+shape, successful validation now promotes text/map artifacts into
+`direct-zkir/official/`. This still does not make an official success
+manifest because binary ZKIR and keys are not generated.
 MZK-N has one direct-emitter slice shipped:
 unsupported expression/operation rows now carry machine failure phase,
 stable diagnostic codes, redaction status, source locations, and
@@ -1753,9 +1758,9 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-C | Closed | official proof tool contract metadata | Record the future official proof tool/library contract in manifests and proof indexes without invoking it yet: configured command or library name, discovery source, version-probe policy, required inputs, required outputs, expected artifact suffixes, and fail-closed status. | `officialDirectProofArtifacts` distinguishes unconfigured, configured-but-not-run, missing-tool, and serializer-blocked states while keeping `officialZkir: false` and `rawZkirEmitted: false`. |
 | MZK-D | Closed | direct writer versus delegated tool decision | Make the explicit engineering decision for official text/binary/key generation: CABOL-owned serializer/writer, official Midnight tool delegation, or official library binding. Document inputs, outputs, determinism expectations, versioning, and error classification. | The design names one primary path, fallback policy if any, and the exact command/library contract. There is no ambiguous "maybe direct, maybe tool" wording in the active acceptance gate. |
 | MZK-E | Closed | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
-| MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, first untrusted pure-hash `IrSource` JSON candidate writer shipped, configured external validator path available | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, validation command, version probe, and external validation result. | Verified pins can identify the public ZKIR contract and configured validators can validate generated candidates while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL promotes output against that contract. |
-| MZK-G | In progress; untrusted pure-hash v2 JSON candidate emitted, local IrSource preflighted, and configured `mock-compile` validation recorded; promotion still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written and never treat validation-only output as promoted official output. | Pure hash and the other phase-4 pure fixtures produce deterministic official `.zkir` plus source map without Compact. Unsupported rows fail with structured emitter diagnostics before writing official text. |
-| MZK-H | Blocked on MZK-G | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map checks pass. Do not claim proof artifacts if `.bzkir`/keys are not requested or not yet part of the selected gate. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
+| MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, first pure-hash `IrSource` JSON writer shipped, configured external validator path available, validated text/map promotion shipped for that first shape | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, validation command, version probe, external validation result, and promotion result. | Verified pins can identify the public ZKIR contract and configured validators can validate/promote generated candidates while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL produces binary/key artifacts. |
+| MZK-G | In progress; pure-hash v2 JSON candidate emitted, local IrSource preflighted, configured `mock-compile` validation recorded, and validated text/map artifacts promoted; broader subset and default validator policy still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written and never treat text/map promotion alone as official success. | Pure hash and the other phase-4 pure fixtures produce deterministic official `.zkir` plus source map without Compact. Unsupported rows fail with structured emitter diagnostics before writing official text. |
+| MZK-H | Blocked on MZK-I for full success; text/map promotion evidence now exists for first pure hash | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key checks pass. Do not claim proof artifacts if `.bzkir`/keys are not requested or not yet part of the selected gate. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
 | MZK-I | Blocked on MZK-H and delegated tool lifecycle | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, and generation statuses for the pure milestone. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts. Any missing/empty/stale/incompatible output makes the official compile fail. |
 | MZK-J | Blocked on MZK-I | proof runner integration | Add the local proof-generation invocation or library call using the ABI sidecar and artifact index. Classify proof setup, witness validation, proof generation, and verifier failures separately. | A pure official fixture can run through proof generation and verification locally, and bad inputs fail with machine phases rather than message matching. |
 | MZK-K | Blocked on MZK-J | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. | Scalar, bytes, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
@@ -3129,11 +3134,12 @@ Twenty-first implementation slice (2026-07-03):
   `officialIrSourceJsonExternalValidationImplemented: false`,
   `officialIrSourceJsonCandidateReadyCircuitCount`, the candidate file
   paths, and `directZkirOfficialIrSourceCandidateFileStatus`.
-- This still does not close MZK-G. The files live under
-  `direct-zkir/official-text/`, not `direct-zkir/official/`; they are
+- At this slice boundary MZK-G remained open. The files lived under
+  `direct-zkir/official-text/`, not `direct-zkir/official/`; they were
   not passed to `zkir mock-compile`; `officialSerializerImplemented`
-  remains false; `official-zkir-output-validation-unimplemented`,
-  `officialZkir: false`, and `rawZkirEmitted: false` remain mandatory.
+  remained false; `official-zkir-output-validation-unimplemented`,
+  `officialZkir: false`, and `rawZkirEmitted: false` remained
+  mandatory.
 
 Twenty-second implementation slice (2026-07-03):
 
@@ -3181,19 +3187,48 @@ Twenty-third implementation slice (2026-07-03):
   validation-command evidence, missing candidate files, failed version
   probe, failed `mock-compile`, and successful validation without
   promotion.
-- The focused Midnight test suite covers three real-command paths:
+- At this slice boundary the focused Midnight test suite covered three
+  real-command paths:
   version probe plus successful `mock-compile`,
   version probe success plus failed `mock-compile`, and version probe
   failure. The success case reports
   `candidate-validated-not-promoted`, `readyForPromotion: true`, and
   `promoted: false`; it still keeps `officialZkir: false` and
   `rawZkirEmitted: false`.
-- This still does not close MZK-G. CABOL has not selected a default
-  official validator discovery policy, has not promoted validated
-  candidate output into `direct-zkir/official/`, has not made
-  `direct-zkir/official/*.zkir` trusted for the current compile, and
-  has not implemented the `.bzkir` / prover-key / verifier-key
-  lifecycle.
+- At this slice boundary MZK-G remained open. CABOL had not selected a
+  default official validator discovery policy, had not promoted
+  validated candidate output into `direct-zkir/official/`, had not made
+  `direct-zkir/official/*.zkir` trusted for the current compile, and had
+  not implemented the `.bzkir` / prover-key / verifier-key lifecycle.
+
+Twenty-fourth implementation slice (2026-07-03):
+
+- Successful configured external IrSource validation now triggers a
+  conservative current-compile promotion step for the first pure hash
+  shape. CABOL copies
+  `direct-zkir/official-text/<circuit>.ir-source-v2.zkir` and its map to
+  `direct-zkir/official/<circuit>.zkir` and
+  `direct-zkir/official/<circuit>.zkir.map.json` only after version
+  probing and `mock-compile` succeed.
+- Promotion refuses to overwrite pre-existing official files, writes via
+  temporary files before rename, records
+  `officialTextPromotionStatus: promotion-succeeded`,
+  `officialTextPromotionSucceeded: true`, `promotedOfficialArtifacts`,
+  byte lengths, file MD5 digests, and per-circuit promotion rows.
+- `officialDirectProofArtifacts` now treats promoted text/map files as
+  `trustedForCurrentCompile: true` with
+  `generationStatus: promoted-current`, while `.bzkir`, prover, and
+  verifier rows remain absent with
+  `generationStatus: not-generated-binary-key-lifecycle`.
+- The official backend still fails closed:
+  `officialZkir: false`, `rawZkirEmitted: false`,
+  `officialDirectProofArtifacts.status:
+  official-text-promoted-binary-key-lifecycle-blocked`, and
+  `binary-zkir-key-lifecycle-unimplemented` remain mandatory.
+- This advances MZK-G for the first pure hash text/map artifact only.
+  MZK-G remains open for broader pure subset coverage and default
+  official validator selection; MZK-H/MZK-I remain blocked until binary
+  ZKIR and key generation are real.
 
 Required work:
 
