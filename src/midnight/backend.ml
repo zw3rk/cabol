@@ -6221,31 +6221,42 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                           let verification_json =
                             Yojson.Safe.from_file verification_output
                           in
-                          let verified =
+                          let success_flag =
                             match
                               ( json_bool_opt "verified" verification_json,
                                 json_bool_opt "success" verification_json )
                             with
-                            | Some value, _ -> value
-                            | None, Some value -> value
-                            | None, None -> false
+                            | Some value, _ -> Some value
+                            | None, Some value -> Some value
+                            | None, None -> None
                           in
-                          let circuit_ok =
+                          let circuit_failures =
                             match json_string_opt "circuit" verification_json with
-                            | None -> true
+                            | None ->
+                                [
+                                  "official-proof-runner-verification-circuit-missing";
+                                ]
                             | Some actual ->
-                                String.equal
-                                  (normalized_replay_name actual)
-                                  (normalized_replay_name circuit)
+                                if
+                                  String.equal
+                                    (normalized_replay_name actual)
+                                    (normalized_replay_name circuit)
+                                then []
+                                else
+                                  [
+                                    "official-proof-runner-verification-circuit-mismatch";
+                                  ]
                           in
-                          (if verified then []
-                           else [ "official-proof-runner-verifier-rejected" ])
+                          circuit_failures
                           @
-                          if circuit_ok then []
-                          else
-                            [
-                              "official-proof-runner-verification-circuit-mismatch";
-                            ]
+                          match success_flag with
+                          | None ->
+                              [
+                                "official-proof-runner-verification-success-flag-missing";
+                              ]
+                          | Some true -> []
+                          | Some false ->
+                              [ "official-proof-runner-verifier-rejected" ]
                         with _ ->
                           [
                             "official-proof-runner-verification-output-invalid-json";
@@ -6254,8 +6265,8 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                     let failures = output_failures @ verification_failures in
                     if failures <> [] then
                       let status =
-                        if List.mem "official-proof-runner-verifier-rejected"
-                             failures
+                        if
+                          failures = [ "official-proof-runner-verifier-rejected" ]
                         then "proof-runner-verifier-rejected"
                         else "proof-runner-output-validation-failed"
                       in

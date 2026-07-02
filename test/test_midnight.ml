@@ -3789,6 +3789,163 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"proofGenerationInvoked": true|} invocation_failure_manifest;
   assert_contains "proof runner invocation failure skips verification"
     {|"verificationInvoked": false|} invocation_failure_manifest;
+  let assert_runner_output_validation_failure label runner_script
+      expected_failure =
+    let dir, manifest, proof_index =
+      compile_with_scripts ~proof_runner_script:runner_script
+        ~replay_input_text:valid_replay_input
+        ("runner_replay_output_validation_" ^ label) success_proof_script
+    in
+    assert_contains
+      ("proof runner output validation " ^ label ^ " records status")
+      {|"status": "proof-runner-output-validation-failed"|}
+      manifest;
+    assert_contains
+      ("proof runner output validation " ^ label
+     ^ " records output validation failure")
+      {|"proofRunnerOutputValidationStatus": "proof-runner-output-validation-failed"|}
+      manifest;
+    assert_contains
+      ("proof runner output validation " ^ label ^ " records failure")
+      expected_failure manifest;
+    assert_contains
+      ("proof runner output validation " ^ label
+     ^ " invoked proof generation")
+      {|"proofGenerationInvoked": true|} manifest;
+    assert_contains
+      ("proof runner output validation " ^ label ^ " invoked verification")
+      {|"verificationInvoked": true|} manifest;
+    assert_contains
+      ("proof runner output validation " ^ label
+     ^ " keeps official zkir false")
+      {|"officialZkir": false|} manifest;
+    assert_contains
+      ("proof runner output validation " ^ label ^ " keeps raw zkir false")
+      {|"rawZkirEmitted": false|} manifest;
+    assert_contains
+      ("proof runner output validation " ^ label
+     ^ " proof index keeps official false")
+      {|"officialZkir": false|} proof_index;
+    let replay_artifact =
+      read_file
+        (Filename.concat dir "contract.midnight-proof-runner-replay.json")
+    in
+    assert_contains
+      ("proof runner output validation artifact " ^ label ^ " records phase")
+      {|"phase": "proof-output"|} replay_artifact;
+    assert_contains
+      ("proof runner output validation artifact " ^ label ^ " records code")
+      expected_failure replay_artifact;
+    assert_contains
+      ("proof runner output validation artifact " ^ label
+     ^ " blocks official success")
+      {|"officialSuccessAllowed": false|} replay_artifact;
+    assert_contains
+      ("proof runner output validation artifact " ^ label
+     ^ " records runner failed outcome")
+      {|"outcome": "runner-failed"|} replay_artifact
+  in
+  let missing_proof_output_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure "missing_proof_output"
+    missing_proof_output_runner_script
+    "official-proof-runner-missing-proof-output:direct-zkir/official/commit.proof.json";
+  let empty_verification_output_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  : > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure "empty_verification_output"
+    empty_verification_output_runner_script
+    "official-proof-runner-empty-verification-output:direct-zkir/official/commit.verification.json";
+  let invalid_verification_json_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf 'not-json\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure "invalid_verification_json"
+    invalid_verification_json_runner_script
+    "official-proof-runner-verification-output-invalid-json";
+  let missing_verification_circuit_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure "missing_verification_circuit"
+    missing_verification_circuit_runner_script
+    "official-proof-runner-verification-circuit-missing";
+  let missing_verification_success_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\"}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure "missing_verification_success"
+    missing_verification_success_runner_script
+    "official-proof-runner-verification-success-flag-missing";
+  let verification_circuit_mismatch_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"wrong_circuit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure "verification_circuit_mismatch"
+    verification_circuit_mismatch_runner_script
+    "official-proof-runner-verification-circuit-mismatch";
   let verifier_reject_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\

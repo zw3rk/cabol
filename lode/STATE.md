@@ -2127,7 +2127,15 @@ Successful fake-runner replay sets `proofGenerationInvoked:
 true`, `verificationInvoked: true`, `proofRunnerSucceeded: true`,
 `runtimeInputValueStatus: validated`, and validates non-empty proof
 output plus explicit verifier success in both the inline manifest data
-and the standalone replay artifact.
+and the standalone replay artifact. The verifier output schema is now
+strict enough for replay hardening: the verification JSON must be
+well-formed, must name the replayed circuit, and must contain an
+explicit Boolean `verified` or `success` field. Missing proof output,
+empty verification output, invalid verification JSON, missing circuit,
+wrong circuit, and missing success flag all remain
+`proof-runner-output-validation-failed`; only a schema-valid
+`verified: false` / `success: false` result is classified as
+`proof-runner-verifier-rejected`.
 This is still not full official ZKIR support. Verified official-direct
 success is now real only for the first pure-hash path, the first scalar
 read-only ledger return path, the first byte-vector read-only ledger
@@ -2300,8 +2308,9 @@ successful replay records
 `officialSuccessPromotionStatus: promoted-official-direct-zkir`; the
 final manifest/proof index mark the backend selected and set
 `officialZkir` / `rawZkirEmitted` true for the supported pure hash path.
-Unverified replay success, bad replay inputs, verifier rejection, missing
-tools, stale outputs, and non-promoted shapes still remain fail-closed.
+Unverified replay success, bad replay inputs, verifier rejection,
+proof-runner output schema failures, missing tools, stale outputs, and
+non-promoted shapes still remain fail-closed.
 The official-text AST candidate gate now accepts the broader pure
 deterministic expression surface already present in encoder input:
 references, persistent hash, boolean/bytes/uint literals, padded bytes,

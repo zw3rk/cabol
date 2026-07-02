@@ -1305,14 +1305,14 @@ records a narrower verification reason.
    emitter diagnostic with source span and artifact context.
 4. **MZK-J.1: harden replay and verifier schemas before adding private
    data.**
-   Freeze the replay-input JSON shape, optional ABI/proof-index digest
-   checks, proof-output schema, verifier-output schema, command-summary
-   fields, and digest binding between replay input, `.bzkir`, keys, and
-   proof output. Acceptance: malformed replay JSON, extra public input,
-   missing ledger snapshot, missing proof output, empty verifier output,
-   invalid verifier JSON, digest mismatch, runner nonzero exit, and
-   verifier rejection all fail with machine phases rather than human
-   message matching.
+   Partially shipped for verifier-output schema hardening: missing proof
+   output, empty verifier output, invalid verifier JSON, missing circuit,
+   circuit mismatch, missing success flag, runner nonzero exit, and
+   schema-valid verifier rejection now fail with machine phases rather
+   than human message matching. Remaining work is to freeze the
+   replay-input JSON shape, optional ABI/proof-index digest checks,
+   command-summary fields, and final digest binding between replay input,
+   `.bzkir`, keys, proof output, and the real runner format.
 5. **MZK-K.2: design-lock true map lookup semantics before coding
    promotion.**
    Specify how a `MAP-OF` ledger lookup is represented in IrSource:
@@ -1690,10 +1690,13 @@ embedding configuration or `CABOL_MIDNIGHT_OFFICIAL_REPLAY_INPUT`, write a
 provisional proof artifact index for the runner input, validate the
 replay file against `inputAdapterContract`, invoke
 `<runner> prove-and-verify ...`, and verify non-empty proof output plus
-explicit verifier success. For the first pure-hash circuit, explicit
-verified runner-contract metadata now promotes the final compile result
-to `officialZkir: true` and `rawZkirEmitted: true`; untrusted runner
-success remains blocked.
+an explicit verifier-output schema. The verifier JSON must parse, must
+name the replayed circuit, and must contain Boolean `verified` or
+`success`; schema defects are output-validation failures, while a valid
+false verifier result is a verifier rejection. For the first pure-hash
+circuit, explicit verified runner-contract metadata now promotes the
+final compile result to `officialZkir: true` and `rawZkirEmitted: true`;
+untrusted runner success remains blocked.
 
 Next actions:
 
@@ -1706,9 +1709,10 @@ Next actions:
    required presence; it still needs richer typed witness-value checks
    once witness-private circuits are promoted.
 3. Broaden output validation. The current runner output gate requires
-   non-empty proof output and JSON verifier output with `verified` or
-   `success` true; it still needs final official proof-output schema,
-   circuit/artifact digest binding, and verifier-output format pinning.
+   non-empty proof output and JSON verifier output with matching
+   `circuit` plus Boolean `verified` or `success` true; it still needs
+   final official proof-output schema and circuit/artifact digest binding
+   once the real runner format is pinned.
 4. Split and normalize failure phases across every runner branch:
    `contract.midnight-proof-runner-replay.json` now exposes a stable v1
    `machineStatus` object with phase/code/status/outcome, but the final
@@ -1730,11 +1734,12 @@ Next actions:
    circuits must each earn it through their own replay fixtures.
 7. Add the remaining fake-runner negatives before any real official
    runner is required: malformed replay JSON, extra public input, missing
-   ledger snapshot, missing witness, bad witness shape, missing proof
-   output, empty verification output, invalid verification JSON, and
-   digest mismatch. Current coverage includes no replay file, overwide
-   bytes, runner nonzero exit, verifier reject, and successful pure hash
-   prove-and-verify.
+   ledger snapshot, missing witness, bad witness shape, and digest
+   mismatch. Current coverage includes no replay file, overwide bytes,
+   runner nonzero exit, missing proof output, empty verification output,
+   invalid verification JSON, missing verifier circuit, verifier circuit
+   mismatch, missing verifier success flag, schema-valid verifier reject,
+   and successful pure hash prove-and-verify.
 
 Done when:
 
@@ -3932,6 +3937,26 @@ Thirty-sixth implementation slice (2026-07-03):
   instead of silently treating the group name as an unbound scalar
   `Field`. Structured whole-group ABI returns remain a future design
   item; group disclosure writes remain MZK-L work.
+
+Thirty-seventh implementation slice (2026-07-03):
+
+- Proof-runner verifier output validation is now schema-sensitive. A
+  successful `prove-and-verify` invocation must produce a non-empty proof
+  output plus well-formed verification JSON with a `circuit` equal to the
+  replayed circuit and a Boolean `verified` or `success` field. Missing
+  proof output, empty verification output, invalid verification JSON,
+  missing circuit, circuit mismatch, and missing success flag are all
+  classified as `proof-runner-output-validation-failed` with stable
+  `official-proof-runner-*` failure codes.
+- A schema-valid verifier result with `verified: false` or
+  `success: false` remains a distinct
+  `proof-runner-verifier-rejected` machine state, so local output schema
+  failures do not get confused with verifier rejection.
+- Focused fake-runner coverage now proves those output-schema failures
+  invoke proof generation and verification, keep `officialZkir: false`
+  and `rawZkirEmitted: false`, record `proof-output` machine phase in
+  `contract.midnight-proof-runner-replay.json`, and block official
+  success promotion.
 
 Required work:
 
