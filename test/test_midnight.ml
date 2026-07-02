@@ -2821,14 +2821,43 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   assert_contains "standalone replay artifact records format"
     {|"format": "cabol-official-proof-runner-replay-artifact"|}
     success_replay_artifact;
+  assert_contains "standalone replay artifact records schema contract"
+    {|"schemaContract": {|} success_replay_artifact;
+  assert_contains "standalone replay artifact records schema version"
+    {|"schemaVersion": 1|} success_replay_artifact;
+  assert_contains "standalone replay artifact records stable replay schema"
+    {|"stability": "stable-for-property-replay-v1"|}
+    success_replay_artifact;
   assert_contains "standalone replay artifact records readiness status"
     {|"status": "proof-runner-contract-ready-runtime-inputs-required"|}
+    success_replay_artifact;
+  assert_contains "standalone replay artifact records readiness phase"
+    {|"phase": "input-adapter"|} success_replay_artifact;
+  assert_contains "standalone replay artifact records readiness code"
+    {|"code": "official-proof-runner-replay-inputs-not-supplied"|}
+    success_replay_artifact;
+  assert_contains "standalone replay artifact records blocked outcome"
+    {|"outcome": "blocked-before-runner-invocation"|}
     success_replay_artifact;
   assert_contains "standalone replay artifact records source proof index"
     {|"proofArtifactIndex": "contract.proof-artifacts.json"|}
     success_replay_artifact;
+  assert_contains "standalone replay artifact records source statuses"
+    {|"sourceArtifactStatuses": {|} success_replay_artifact;
+  assert_contains "standalone replay artifact records digest evidence"
+    {|"artifactDigests": {|} success_replay_artifact;
+  assert_contains "standalone replay artifact records command summaries"
+    {|"commandSummaries": {|} success_replay_artifact;
+  assert_contains "standalone replay artifact records stdout lengths"
+    {|"stdoutByteLength": |} success_replay_artifact;
+  assert_contains "standalone replay artifact records property replay fields"
+    {|"propertyReplay": {|} success_replay_artifact;
+  assert_contains "standalone replay artifact records property replay phase"
+    {|"assertPhase": "input-adapter"|} success_replay_artifact;
   assert_contains "standalone replay artifact records redaction policy"
     {|"privateWitnessPayloads": "redacted"|} success_replay_artifact;
+  assert_contains "standalone replay artifact records property redaction"
+    {|"privatePayloadsRedacted": true|} success_replay_artifact;
   assert_contains "standalone replay artifact records no invocation"
     {|"proofGenerationInvoked": false|} success_replay_artifact;
   assert_contains "proof index records generated-current delegated outputs"
@@ -2884,6 +2913,13 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   assert_contains "standalone replay artifact records replay success"
     {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
     replay_artifact;
+  assert_contains "standalone replay artifact records success phase"
+    {|"phase": "verification"|} replay_artifact;
+  assert_contains "standalone replay artifact records success code"
+    {|"code": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    replay_artifact;
+  assert_contains "standalone replay artifact records success outcome"
+    {|"outcome": "success-untrusted"|} replay_artifact;
   assert_contains "standalone replay artifact records replay invocation"
     {|"proofGenerationInvoked": true|} replay_artifact;
   assert_contains "standalone replay artifact records verifier invocation"
@@ -2895,6 +2931,14 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     replay_artifact;
   assert_contains "standalone replay artifact records redacted replay payload"
     {|"payloadRedacted": true|} replay_artifact;
+  assert_contains "standalone replay artifact records replay input file status"
+    {|"replayInputFile": {|} replay_artifact;
+  assert_contains "standalone replay artifact records replay input digest"
+    {|"replayInput": "|} replay_artifact;
+  assert_contains "standalone replay artifact records proof output digest"
+    {|"proofOutput": "|} replay_artifact;
+  assert_contains "standalone replay artifact records property replay outcome"
+    {|"assertOutcome": "success-untrusted"|} replay_artifact;
   assert_contains "standalone replay artifact records deterministic replay inputs"
     {|"deterministicReplayInputs": {|} replay_artifact;
   assert_bool "proof runner replay writes proof output"
@@ -2904,7 +2948,7 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     (Sys.file_exists
        (Filename.concat replay_dir
           "direct-zkir/official/commit.verification.json"));
-  let _overwide_dir, overwide_manifest, _overwide_proof_index =
+  let overwide_dir, overwide_manifest, _overwide_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script
       ~replay_input_text:overwide_replay_input
       "runner_replay_overwide_input" success_proof_script
@@ -2921,6 +2965,21 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     {|"proofGenerationInvoked": false|} overwide_manifest;
   assert_not_contains "proof runner overwide input writes no proof output"
     "commit.proof.json" overwide_manifest;
+  let overwide_replay_artifact =
+    read_file
+      (Filename.concat overwide_dir "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "standalone replay artifact records overwide phase"
+    {|"phase": "input-adapter"|} overwide_replay_artifact;
+  assert_contains "standalone replay artifact records overwide code"
+    {|"code": "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"|}
+    overwide_replay_artifact;
+  assert_contains "standalone replay artifact records overwide outcome"
+    {|"outcome": "blocked-before-runner-invocation"|}
+    overwide_replay_artifact;
+  assert_contains "standalone replay artifact records overwide property code"
+    {|"assertCode": "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:passing_secret"|}
+    overwide_replay_artifact;
   let invocation_failure_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\

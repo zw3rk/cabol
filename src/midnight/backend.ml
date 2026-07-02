@@ -5927,14 +5927,108 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                           "The configured proof runner produced non-empty proof and verifier-success outputs. CABOL still keeps official success disabled until the runner/tool contract is verified for the official backend."
                         ()
 
+let json_string_byte_length name json =
+  match json_string_opt name json with
+  | Some value -> `Int (String.length value)
+  | None -> `Null
+
+let command_summary_json json =
+  match json with
+  | `Assoc _ ->
+      `Assoc
+        [
+          ("command", field_or_null "command" json);
+          ("status", field_or_null "status" json);
+          ("exitCode", field_or_null "exitCode" json);
+          ("stdoutByteLength", json_string_byte_length "stdout" json);
+          ("stderrByteLength", json_string_byte_length "stderr" json);
+        ]
+  | _ -> `Null
+
+let absolute_file_status_from_json_path name json =
+  match json_string_opt name json with
+  | Some path -> absolute_file_status_json path
+  | None -> `Null
+
+let proof_runner_phase_from_failure failure =
+  match String.split_on_char ':' failure with
+  | _code :: ("input-adapter" as phase) :: _ -> Some phase
+  | _code :: ("proof-setup" as phase) :: _ -> Some phase
+  | _ -> None
+
+let official_proof_runner_machine_phase ~status ~failures =
+  match failures |> List.find_map proof_runner_phase_from_failure with
+  | Some phase -> phase
+  | None -> (
+      match status with
+      | "not-requested" -> "configuration"
+      | "blocked-before-proof-artifacts"
+      | "proof-runner-output-stale"
+      | "proof-runner-contract-ready-proof-index-required" ->
+          "artifact"
+      | "proof-runner-tool-not-configured" | "proof-runner-tool-missing" ->
+          "tool-discovery"
+      | "proof-runner-version-probe-failed" -> "tool-version"
+      | "proof-runner-contract-ready-runtime-inputs-required"
+      | "proof-runner-replay-input-validation-failed" ->
+          "input-adapter"
+      | "proof-runner-invocation-failed" -> "proof-generation"
+      | "proof-runner-output-validation-failed" -> "proof-output"
+      | "proof-runner-verifier-rejected" -> "verifier-reject"
+      | "proof-runner-prove-and-verify-succeeded-untrusted" -> "verification"
+      | _ -> "proof-runner")
+
+let official_proof_runner_machine_code ~status ~succeeded ~failures =
+  if succeeded then status
+  else match failures with first :: _ -> first | [] -> status
+
+let official_proof_runner_replay_outcome ~status ~invoked ~succeeded =
+  if String.equal status "not-requested" then "not-requested"
+  else if succeeded then "success-untrusted"
+  else if invoked then "runner-failed"
+  else "blocked-before-runner-invocation"
+
 let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
-    official_proof_runner_contract =
+    ~output_dir official_proof_runner_contract =
   let runner_json = official_proof_runner_contract.proof_runner_json in
+  let status = official_proof_runner_contract.proof_runner_status in
+  let failures = official_proof_runner_contract.proof_runner_failures in
+  let invoked = official_proof_runner_contract.proof_runner_invoked in
+  let succeeded = official_proof_runner_contract.proof_runner_succeeded in
+  let phase = official_proof_runner_machine_phase ~status ~failures in
+  let code = official_proof_runner_machine_code ~status ~succeeded ~failures in
+  let version_probe = field_or_null "versionProbe" runner_json in
+  let invocation = field_or_null "proofRunnerInvocation" runner_json in
+  let proof_output = field_or_null "proofOutput" runner_json in
+  let verification_output = field_or_null "verificationOutput" runner_json in
   `Assoc
     [
       ("format", `String "cabol-official-proof-runner-replay-artifact");
       ("version", `Int 1);
       ("target", `String "MIDNIGHT-ZKIR-V1");
+      ( "schemaContract",
+        `Assoc
+          [
+            ( "schemaName",
+              `String "cabol-official-proof-runner-replay-artifact" );
+            ("schemaVersion", `Int 1);
+            ("stability", `String "stable-for-property-replay-v1");
+            ("digestAlgorithm", `String "md5");
+            ( "requiredTopLevelFields",
+              string_list_json
+                [
+                  "format";
+                  "version";
+                  "target";
+                  "contract";
+                  "backendMode";
+                  "machineStatus";
+                  "artifactDigests";
+                  "redactionPolicy";
+                  "deterministicReplayInputs";
+                  "officialDirectProofRunner";
+                ] );
+          ] );
       ("contract", `String contract_name);
       ("backendMode", `String (backend_mode_name backend_mode));
       ("backendModeStatus", `String (backend_mode_status backend_mode));
@@ -5951,8 +6045,26 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
             ("proofArtifactIndex", `String "contract.proof-artifacts.json");
             ("manifest", `String "contract.midnight-artifacts.json");
           ] );
-      ( "status",
-        `String official_proof_runner_contract.proof_runner_status );
+      ("status", `String status);
+      ( "machineStatus",
+        `Assoc
+          [
+            ("phase", `String phase);
+            ("code", `String code);
+            ("status", `String status);
+            ( "outcome",
+              `String
+                (official_proof_runner_replay_outcome ~status ~invoked
+                   ~succeeded) );
+            ( "readyForReplay",
+              `Bool
+                official_proof_runner_contract.proof_runner_ready_for_replay );
+            ("proofGenerationInvoked", `Bool invoked);
+            ( "verificationInvoked",
+              field_or_null "verificationInvoked" runner_json );
+            ("proofRunnerSucceeded", `Bool succeeded);
+            ("officialSuccessAllowed", `Bool false);
+          ] );
       ( "versionProbeStatus",
         `String
           official_proof_runner_contract.proof_runner_version_probe_status );
@@ -5966,17 +6078,53 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
       ( "verificationInvoked",
         field_or_null "verificationInvoked" runner_json );
       ( "proofRunnerSucceeded",
-        `Bool official_proof_runner_contract.proof_runner_succeeded );
+        `Bool succeeded );
       ( "replayInputPath",
         field_or_null "replayInputPath" runner_json );
+      ( "replayInputFile",
+        absolute_file_status_from_json_path "replayInputPath" runner_json );
       ( "replayInputValidationStatus",
         field_or_null "replayInputValidationStatus" runner_json );
       ( "runtimeInputValueStatus",
         field_or_null "runtimeInputValueStatus" runner_json );
       ( "proofRunnerOutputValidationStatus",
         field_or_null "proofRunnerOutputValidationStatus" runner_json );
-      ("proofOutput", field_or_null "proofOutput" runner_json);
-      ("verificationOutput", field_or_null "verificationOutput" runner_json);
+      ("proofOutput", proof_output);
+      ("verificationOutput", verification_output);
+      ( "sourceArtifactStatuses",
+        `Assoc
+          [
+            ( "midnightAbi",
+              artifact_status_json ~output_dir midnight_abi_artifact_name );
+            ( "preReplayProofArtifactIndex",
+              artifact_status_json ~output_dir "contract.proof-artifacts.json" );
+            ( "manifestFinalizedAfterReplayArtifact",
+              `String "contract.midnight-artifacts.json" );
+          ] );
+      ( "artifactDigests",
+        `Assoc
+          [
+            ( "midnightAbi",
+              option_string_json
+                (artifact_digest ~output_dir midnight_abi_artifact_name) );
+            ( "preReplayProofArtifactIndex",
+              option_string_json
+                (artifact_digest ~output_dir "contract.proof-artifacts.json") );
+            ( "replayInput",
+              option_string_json
+                (Option.bind
+                   (json_string_opt "replayInputPath" runner_json)
+                   absolute_file_digest) );
+            ("proofOutput", field_or_null "contentDigest" proof_output);
+            ( "verificationOutput",
+              field_or_null "contentDigest" verification_output );
+          ] );
+      ( "commandSummaries",
+        `Assoc
+          [
+            ("versionProbe", command_summary_json version_probe);
+            ("proofRunnerInvocation", command_summary_json invocation);
+          ] );
       ( "redactionPolicy",
         `Assoc
           [
@@ -5984,11 +6132,38 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
             ("replayInputPayloads", `String "redacted");
             ("stdoutStderr", `String "captured-verbatim");
           ] );
+      ( "propertyReplay",
+        `Assoc
+          [
+            ("requiresRandomGenerator", `Bool false);
+            ("assertPhase", `String phase);
+            ("assertCode", `String code);
+            ("assertStatus", `String status);
+            ( "assertOutcome",
+              `String
+                (official_proof_runner_replay_outcome ~status ~invoked
+                   ~succeeded) );
+            ("privatePayloadsRedacted", `Bool true);
+            ( "stableFields",
+              string_list_json
+                [
+                  "target";
+                  "contract";
+                  "backendMode";
+                  "machineStatus.phase";
+                  "machineStatus.code";
+                  "machineStatus.outcome";
+                  "artifactDigests.midnightAbi";
+                  "artifactDigests.preReplayProofArtifactIndex";
+                  "artifactDigests.replayInput";
+                ] );
+          ] );
       ( "deterministicReplayInputs",
         `Assoc
           [
             ("runnerCommand", field_or_null "toolCommand" runner_json);
-            ("versionProbeCommand", field_or_null "versionProbeCommand" runner_json);
+            ( "versionProbeCommand",
+              field_or_null "versionProbeCommand" runner_json );
             ( "plannedInvocationContract",
               field_or_null "plannedInvocationContract" runner_json );
             ( "proofRunnerInputContract",
@@ -5997,14 +6172,14 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
       ( "officialDirectProofRunner",
         official_proof_runner_contract.proof_runner_json );
       ( "failures",
-        string_list_json official_proof_runner_contract.proof_runner_failures
-      );
+        string_list_json official_proof_runner_contract.proof_runner_failures );
     ]
 
 let official_proof_runner_replay_artifact ~contract_name ~backend_mode
+    ~output_dir
     official_proof_runner_contract =
   official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
-    official_proof_runner_contract
+    ~output_dir official_proof_runner_contract
   |> Midnight_ir.pp_json
 
 let contract_info_metadata_mismatches ~output_dir ~expected_names artifacts =
@@ -8186,7 +8361,7 @@ let compile_to_directory ?(invoke_toolchain = true)
   let official_proof_runner_replay_artifact_text =
     official_proof_runner_replay_artifact
       ~contract_name:ir.Midnight_ir.contract_name ~backend_mode
-      official_proof_runner_contract
+      ~output_dir official_proof_runner_contract
   in
   write_file proof_runner_replay_artifact_file
     official_proof_runner_replay_artifact_text;

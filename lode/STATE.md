@@ -1882,9 +1882,13 @@ evidence. CABOL also writes the standalone replay artifact
 manifest and proof index expose `officialDirectProofRunnerReplayArtifact`
 and its file status, while the artifact itself records the runner status,
 version-probe status, tool version, replay input path, redacted replay
-input validation summary, proof/verification output status, deterministic
-runner inputs, redaction policy, and the full `officialDirectProofRunner`
-object. Successful fake-runner replay sets `proofGenerationInvoked:
+input validation summary, proof/verification output status, a stable v1
+`schemaContract`, top-level `machineStatus` phase/code/outcome,
+source-artifact statuses, ABI/provisional-proof-index/replay-input/proof
+output digests, command stdout/stderr byte-length summaries,
+`propertyReplay` assertion fields, deterministic runner inputs,
+redaction policy, and the full `officialDirectProofRunner` object.
+Successful fake-runner replay sets `proofGenerationInvoked:
 true`, `verificationInvoked: true`, `proofRunnerSucceeded: true`,
 `runtimeInputValueStatus: validated`, and validates non-empty proof
 output plus explicit verifier success in both the inline manifest data
