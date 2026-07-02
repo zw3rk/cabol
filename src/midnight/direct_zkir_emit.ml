@@ -2635,6 +2635,17 @@ let uint_binary_bits payload =
   | Some _, Some _ -> Error "official-irsource-binary-op-width-mismatch"
   | _ -> Error "official-irsource-binary-op-uint-width-missing"
 
+let boolean_binary_types payload =
+  match
+    ( json_string_value "leftType" payload,
+      json_string_value "rightType" payload,
+      json_string_value "expressionType" payload )
+  with
+  | Some "Boolean", Some "Boolean", Some "Boolean" -> Ok ()
+  | None, _, _ | _, None, _ | _, _, None ->
+      Error "official-irsource-binary-op-boolean-type-missing"
+  | _ -> Error "official-irsource-binary-op-boolean-type-unsupported"
+
 let lower_binary_op_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -2674,8 +2685,35 @@ let lower_binary_op_instruction ctx circuit instruction =
                       (emit_less_than ~source_instruction:instruction ctx
                          ~a:less_a ~b:less_b ~bits)
               in
+              let emit_boolean_select_lazy select_a select_b =
+                match boolean_binary_types payload with
+                | Error reason ->
+                    add_ir_source_blocker ctx reason;
+                    None
+                | Ok () ->
+                    if output_widths <> [ 1 ] then (
+                      add_ir_source_blocker ctx
+                        "official-irsource-binary-op-boolean-width-unsupported";
+                      None)
+                    else
+                      let select_a = select_a () in
+                      let select_b = select_b () in
+                      Some
+                        (emit_cond_select ~source_instruction:instruction ctx
+                           ~bit:left_index ~a:select_a ~b:select_b)
+              in
               let output_index =
                 match op with
+                | "and" | "&&" ->
+                    emit_boolean_select_lazy
+                      (fun () -> right_index)
+                      (fun () ->
+                        emit_load_imm ~source_instruction:instruction ctx "00")
+                | "or" | "||" ->
+                    emit_boolean_select_lazy
+                      (fun () ->
+                        emit_load_imm ~source_instruction:instruction ctx "01")
+                      (fun () -> right_index)
                 | "equal" | "==" ->
                     Some
                       (emit_test_eq ~source_instruction:instruction ctx

@@ -2791,6 +2791,59 @@ END CONTRACT PURE-LITERAL-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_boolean_binary_program =
+    parse_source ~filename:"pure_boolean_binary_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BOOLEAN-BINARY-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 LEFT-VALUE   PIC 9.
+   05 RIGHT-VALUE  PIC 9.
+   05 CHECK-VALUE  PIC 9.
+   05 FLOOR-VALUE  PIC 9.
+   05 BACKUP-VALUE PIC 9.
+   05 BACKUP-MATCH PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHOOSE-LOGIC USING LEFT-VALUE RIGHT-VALUE CHECK-VALUE FLOOR-VALUE BACKUP-VALUE BACKUP-MATCH.
+    IF ((LEFT-VALUE EQUAL RIGHT-VALUE)
+       AND ((CHECK-VALUE IS GREATER THAN FLOOR-VALUE)
+       OR (BACKUP-VALUE EQUAL BACKUP-MATCH)))
+        GOBACK RETURNING LEFT-VALUE
+    ELSE
+        GOBACK RETURNING FLOOR-VALUE
+    END-IF.
+
+END CONTRACT PURE-BOOLEAN-BINARY-OFFICIAL.
+|}
+  in
+  let pure_boolean_binary_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BOOLEAN-BINARY-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_logic\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"left_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"right_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"check_value\", \"value\": { \"integer\": \"1\" } },\n\
+    \    { \"compactName\": \"floor_value\", \"value\": { \"integer\": \"4\" } },\n\
+    \    { \"compactName\": \"backup_value\", \"value\": { \"integer\": \"9\" } },\n\
+    \    { \"compactName\": \"backup_match\", \"value\": { \"integer\": \"9\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let read_only_ledger_program =
     parse_source ~filename:"read_only_ledger_official.cabol"
       {|
@@ -2960,6 +3013,22 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"zero_or_value\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"zero_or_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_boolean_binary_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"choose_logic\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose_logic\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -3748,6 +3817,105 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     (Sys.file_exists
        (Filename.concat pure_literal_dir
           "direct-zkir/official/zero_or_value.proof.json"));
+  let ( pure_boolean_binary_dir,
+        pure_boolean_binary_manifest,
+        pure_boolean_binary_proof_index ) =
+    compile_with_scripts ~program_override:pure_boolean_binary_program
+      ~proof_runner_script:pure_boolean_binary_runner_script
+      ~replay_input_text:pure_boolean_binary_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_boolean_binary_success" success_proof_script
+  in
+  assert_contains "verified pure boolean binary replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay records left argument"
+    {|"compactName": "left_value"|} pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay records backup argument"
+    {|"compactName": "backup_match"|} pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_boolean_binary_manifest;
+  assert_contains
+    "verified pure boolean binary proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay marks official zkir true"
+    {|"officialZkir": true|} pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay records AST circuit"
+    {|"officialTextAstCircuits": [ "choose_logic" ]|}
+    pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_logic" ]|}
+    pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay records promoted text"
+    {|"direct-zkir/official/choose_logic.zkir"|}
+    pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay records generated binary"
+    {|"direct-zkir/official/choose_logic.bzkir"|}
+    pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary replay records proof output"
+    {|"direct-zkir/official/choose_logic.proof.json"|}
+    pure_boolean_binary_manifest;
+  assert_contains "verified pure boolean binary proof index marks official zkir true"
+    {|"officialZkir": true|} pure_boolean_binary_proof_index;
+  assert_contains "verified pure boolean binary proof index records circuit"
+    {|"choose_logic"|} pure_boolean_binary_proof_index;
+  let pure_boolean_binary_official_text =
+    read_file
+      (Filename.concat pure_boolean_binary_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure boolean binary official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_boolean_binary_official_text;
+  assert_contains "pure boolean binary official text records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|}
+    pure_boolean_binary_official_text;
+  assert_contains "pure boolean binary official text records and operator"
+    {|"operatorKind": "and"|} pure_boolean_binary_official_text;
+  assert_contains "pure boolean binary official text records or operator"
+    {|"operatorKind": "or"|} pure_boolean_binary_official_text;
+  assert_contains "pure boolean binary irsource records equality opcode"
+    {|"op": "test_eq"|} pure_boolean_binary_official_text;
+  assert_contains "pure boolean binary irsource records comparison opcode"
+    {|"op": "less_than"|} pure_boolean_binary_official_text;
+  assert_contains "pure boolean binary irsource records false literal"
+    {|"imm": "00"|} pure_boolean_binary_official_text;
+  assert_contains "pure boolean binary irsource records true literal"
+    {|"imm": "01"|} pure_boolean_binary_official_text;
+  assert_contains "pure boolean binary irsource records conditional select"
+    {|"op": "cond_select"|} pure_boolean_binary_official_text;
+  let pure_boolean_binary_replay_artifact =
+    read_file
+      (Filename.concat pure_boolean_binary_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure boolean binary replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_boolean_binary_replay_artifact;
+  assert_contains
+    "verified pure boolean binary replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_boolean_binary_replay_artifact;
+  assert_contains "verified pure boolean binary replay artifact records phase"
+    {|"phase": "verification"|} pure_boolean_binary_replay_artifact;
+  assert_contains "verified pure boolean binary replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_boolean_binary_replay_artifact;
+  assert_bool "verified pure boolean binary replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_boolean_binary_dir
+          "direct-zkir/official/choose_logic.bzkir"));
+  assert_bool "verified pure boolean binary replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_boolean_binary_dir
+          "direct-zkir/official/choose_logic.proof.json"));
   let ledger_dir, ledger_manifest, ledger_proof_index =
     compile_with_scripts ~program_override:read_only_ledger_program
       ~proof_runner_script:read_only_ledger_runner_script
