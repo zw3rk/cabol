@@ -2634,7 +2634,8 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     }\n"
   in
   let compile_with_scripts ?proof_runner_script ?replay_input_text
-      ?(runner_contract_verified = false) label proof_script =
+      ?(runner_contract_verified = false) ?(expect_official_success = false)
+      label proof_script =
     let dir =
       make_temp_dir ("cabol_midnight_external_proof_tool_" ^ label)
     in
@@ -2699,8 +2700,12 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
         ~official_proof_tool_config:proof_config ~output_dir:dir program
         ~official_proof_runner_config:runner_config
     in
-    assert_bool ("official direct backend remains fail closed for " ^ label)
-      (Cabol_midnight.Backend.has_errors result);
+    if expect_official_success then
+      assert_bool ("official direct backend succeeds for " ^ label)
+        (not (Cabol_midnight.Backend.has_errors result))
+    else
+      assert_bool ("official direct backend remains fail closed for " ^ label)
+        (Cabol_midnight.Backend.has_errors result);
     ( dir,
       read_file (Filename.concat dir "contract.midnight-artifacts.json"),
       read_file (Filename.concat dir "contract.proof-artifacts.json") )
@@ -2984,7 +2989,8 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
       =
     compile_with_scripts ~proof_runner_script:runner_script
       ~replay_input_text:valid_replay_input ~runner_contract_verified:true
-      "runner_replay_verified_success" success_proof_script
+      ~expect_official_success:true "runner_replay_verified_success"
+      success_proof_script
   in
   assert_contains "verified proof runner replay records verified success"
     {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
@@ -3011,27 +3017,44 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     verified_replay_manifest;
   assert_contains "verified proof runner summary records trusted success"
     {|"officialProofRunnerSuccessTrusted": true|} verified_replay_manifest;
-  assert_contains "verified readiness blocks on backend promotion"
-    {|"status": "blocked-before-official-backend-promotion"|}
+  assert_contains "verified readiness records official success"
+    {|"status": "official-direct-zkir-ready"|}
     verified_replay_manifest;
   assert_contains "verified readiness records promotion status"
-    {|"officialSuccessPromotionStatus": "blocked-before-official-backend-promotion"|}
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
     verified_replay_manifest;
-  assert_contains "verified readiness records promotion blocker"
-    {|"official-direct-backend-availability-not-promoted"|}
+  assert_contains "verified readiness clears promotion blocked bool"
+    {|"officialSuccessPromotionBlocked": false|} verified_replay_manifest;
+  assert_contains "verified replay marks selected backend status"
+    {|"backendModeStatus": "selected"|} verified_replay_manifest;
+  assert_contains "verified replay records effective official backend"
+    {|"effectiveBackendMode": "official-direct-zkir"|}
     verified_replay_manifest;
-  assert_contains "verified readiness records promotion blocked bool"
-    {|"officialSuccessPromotionBlocked": true|} verified_replay_manifest;
-  assert_contains "verified replay keeps official zkir false"
-    {|"officialZkir": false|} verified_replay_manifest;
-  assert_contains "verified replay keeps raw zkir false"
-    {|"rawZkirEmitted": false|} verified_replay_manifest;
+  assert_contains "verified replay marks official direct available"
+    {|"officialDirectAvailable": true|} verified_replay_manifest;
+  assert_contains "verified replay marks official zkir true"
+    {|"officialZkir": true|} verified_replay_manifest;
+  assert_contains "verified replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} verified_replay_manifest;
+  assert_contains "verified replay records successful toolchain"
+    {|"tool": "official-direct-zkir"|} verified_replay_manifest;
+  assert_contains "verified replay records successful toolchain status"
+    {|"status": "success"|} verified_replay_manifest;
+  assert_not_contains "verified replay clears backend promotion blocker"
+    "official-direct-backend-availability-not-promoted"
+    verified_replay_manifest;
   assert_not_contains "verified replay clears unverified success blocker"
     "official-success-disabled-unverified-proof-runner-contract"
     verified_replay_manifest;
+  assert_not_contains "verified replay clears unavailable diagnostic"
+    "MIDNIGHT-BACKEND-MODE-UNAVAILABLE" verified_replay_manifest;
   assert_contains "verified proof index records trusted success"
     {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
     verified_replay_proof_index;
+  assert_contains "verified proof index marks official zkir true"
+    {|"officialZkir": true|} verified_replay_proof_index;
+  assert_contains "verified proof index marks raw zkir true"
+    {|"rawZkirEmitted": true|} verified_replay_proof_index;
   let verified_replay_artifact =
     read_file
       (Filename.concat verified_replay_dir
@@ -3053,10 +3076,14 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
     {|"officialSuccessGateStatus": "proof-runner-success-trusted"|}
     verified_replay_artifact;
   assert_contains "verified standalone replay artifact records promotion gate"
-    {|"officialSuccessPromotionStatus": "blocked-before-official-backend-promotion"|}
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
     verified_replay_artifact;
-  assert_contains "verified standalone replay artifact keeps official success disabled"
-    {|"officialSuccessAllowed": false|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact marks official zkir"
+    {|"officialZkir": true|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact marks raw zkir"
+    {|"rawZkirEmitted": true|} verified_replay_artifact;
   let overwide_dir, overwide_manifest, _overwide_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script
       ~replay_input_text:overwide_replay_input

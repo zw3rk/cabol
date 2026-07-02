@@ -296,8 +296,12 @@ let scenario_gate_status = function
   | Static_readiness | Overwide_public_input -> "proof-runner-not-successful"
 
 let scenario_promotion_status = function
-  | Verified_success -> "blocked-before-official-backend-promotion"
+  | Verified_success -> "promoted-official-direct-zkir"
   | scenario -> scenario_gate_status scenario
+
+let scenario_official_success = function
+  | Verified_success -> true
+  | Static_readiness | Successful_replay | Overwide_public_input -> false
 
 let scenario_expectation = function
   | Static_readiness ->
@@ -1255,7 +1259,7 @@ let compile_midnight_replay_scenario scenario iteration =
           ~contract_verified ?contract_name ?contract_version
           ?contract_authority ()
   in
-  let _result =
+  let result =
     Cabol_midnight.Backend.compile_to_directory
       ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
       ~official_serializer_pin:(verified_official_serializer_pin ())
@@ -1264,6 +1268,13 @@ let compile_midnight_replay_scenario scenario iteration =
       ~official_proof_runner_config:runner_config
       ~output_dir:dir (parse_pure_hash_commitment ())
   in
+  let has_errors = Cabol_midnight.Backend.has_errors result in
+  if has_errors = scenario_official_success scenario then
+    failwith
+      (Printf.sprintf
+         "compileResult.hasErrors expected %b for scenario %s but got %b"
+         (not (scenario_official_success scenario))
+         (scenario_name scenario) has_errors);
   let artifact_path =
     Filename.concat dir "contract.midnight-proof-runner-replay.json"
   in
@@ -1278,6 +1289,8 @@ let assert_replay_artifact scenario json =
   assert_string [ "target" ] target_name json;
   assert_string [ "contract" ] "PURE-HASH-COMMITMENT" json;
   assert_string [ "backendMode" ] backend_mode_name json;
+  assert_bool [ "officialZkir" ] (scenario_official_success scenario) json;
+  assert_bool [ "rawZkirEmitted" ] (scenario_official_success scenario) json;
   assert_string [ "schemaContract"; "stability" ] "stable-for-property-replay-v1" json;
   assert_string [ "status" ] status json;
   assert_string [ "machineStatus"; "phase" ] phase json;
@@ -1290,7 +1303,8 @@ let assert_replay_artifact scenario json =
     (scenario_gate_status scenario) json;
   assert_string [ "machineStatus"; "officialSuccessPromotionStatus" ]
     (scenario_promotion_status scenario) json;
-  assert_bool [ "machineStatus"; "officialSuccessAllowed" ] false json;
+  assert_bool [ "machineStatus"; "officialSuccessAllowed" ]
+    (scenario_official_success scenario) json;
   assert_bool [ "proofRunnerSuccessTrusted" ]
     (scenario_trusted_success scenario) json;
   assert_string [ "officialSuccessGateStatus" ] (scenario_gate_status scenario)

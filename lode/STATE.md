@@ -2013,10 +2013,14 @@ successful replay advances to
 `proof-runner-prove-and-verify-succeeded-verified` and records
 `proofRunnerSuccessTrusted: true`,
 `runnerContractStatus: verified-official-proof-runner-contract`, and
-`officialSuccessGateStatus: proof-runner-success-trusted`; the remaining
-readiness blocker becomes
-`official-direct-backend-availability-not-promoted`, so top-level
-official success still remains false. Replay input
+`officialSuccessGateStatus: proof-runner-success-trusted`. For the first
+pure hash shape, the verified replay now promotes final official-direct
+success: the compile result drops the unavailable-backend error, records
+`MIDNIGHT-BACKEND-OFFICIAL-DIRECT-ZKIR` as an info diagnostic, and the
+manifest/proof index/replay artifact report `backendModeStatus:
+selected`, `effectiveBackendMode: official-direct-zkir`,
+`officialDirectAvailable: true`, `officialZkir: true`,
+`rawZkirEmitted: true`, and `officialSuccessAllowed: true`. Replay input
 validation reads `contract.midnight-replay-input.json`-style data,
 checks target/contract/backend/circuit identity, optional ABI/proof-index
 digests, required/extra/duplicate entry arguments, ledger snapshots,
@@ -2186,8 +2190,11 @@ configuration also marks the runner contract verified, the same
 successful replay records
 `proof-runner-prove-and-verify-succeeded-verified`,
 `proofRunnerSuccessTrusted: true`, `outcome: success-verified`, and
-the remaining `official-direct-backend-availability-not-promoted`
-promotion blocker. Official success still remains false in every case.
+`officialSuccessPromotionStatus: promoted-official-direct-zkir`; the
+final manifest/proof index mark the backend selected and set
+`officialZkir` / `rawZkirEmitted` true for the supported pure hash path.
+Unverified replay success, bad replay inputs, verifier rejection, missing
+tools, stale outputs, and non-promoted shapes still remain fail-closed.
 The official-text AST candidate gate now accepts the broader pure
 deterministic expression surface already present in encoder input:
 references, persistent hash, boolean/bytes/uint literals, padded bytes,

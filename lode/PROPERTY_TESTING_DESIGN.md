@@ -339,8 +339,8 @@ framework work. The phase sections below remain the full specification.
    written. Its first real property is
    `midnight-proof-runner-replay-schema`, which checks the stable
    Midnight proof-runner replay artifact schema across static readiness,
-   untrusted successful replay, verified successful replay, and overwide
-   public-input rejection.
+   untrusted successful replay, verified successful replay with promoted
+   official-direct success, and overwide public-input rejection.
 3. PBT-C is now implemented:
    `test/property/generated_model.ml` defines model types for target,
    backend mode, divisions, sections, declarations, statements,
@@ -877,8 +877,9 @@ Current disposition at HEAD: PBT-A exists as the ongoing guard because
 the corpus QCheck executable is implemented and passing. PBT-B is
 implemented as the generated-property harness plus the first concrete
 Midnight proof-runner replay-schema property, now covering static
-readiness, untrusted success, verified success, and overwide input
-failure. PBT-C is implemented as the
+readiness, untrusted success, verified success with `officialZkir: true`
+and `officialSuccessAllowed: true`, and overwide input failure. PBT-C is
+implemented as the
 typed generated model skeleton plus construction property. PBT-D is
 implemented as the generated-model invariant validator plus property.
 PBT-E is implemented for the first positive renderer/parser-roundtrip

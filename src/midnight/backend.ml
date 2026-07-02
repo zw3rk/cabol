@@ -89,6 +89,27 @@ let effective_backend_mode = function
   | Experimental_direct_handoff -> Some Experimental_direct_handoff
   | Official_direct_zkir -> None
 
+let backend_mode_status_for_compile ~official_direct_success = function
+  | Official_direct_zkir when official_direct_success -> "selected"
+  | backend_mode -> backend_mode_status backend_mode
+
+let effective_backend_mode_for_compile ~official_direct_success = function
+  | Official_direct_zkir when official_direct_success ->
+      Some Official_direct_zkir
+  | backend_mode -> effective_backend_mode backend_mode
+
+let supported_backend_modes_for_compile ~official_direct_success =
+  if official_direct_success then
+    supported_backend_modes @ [ Official_direct_zkir ]
+  else supported_backend_modes
+
+let unavailable_backend_modes_for_compile ~official_direct_success =
+  if official_direct_success then [] else unavailable_backend_modes
+
+let official_direct_available_for_compile ~backend_mode
+    ~official_direct_success =
+  backend_mode = Official_direct_zkir && official_direct_success
+
 type generated_artifacts = {
   compiler_files : string list;
   contract_files : string list;
@@ -305,20 +326,33 @@ let official_direct_generation_decision_json =
           ] );
     ]
 
-let backend_mode_policy_json requested_mode =
+let backend_mode_policy_json ?(official_direct_success = false) requested_mode =
+  let official_direct_available =
+    official_direct_available_for_compile ~backend_mode:requested_mode
+      ~official_direct_success
+  in
   `Assoc
     [
       ("format", `String "cabol-midnight-backend-mode-policy");
       ("version", `Int 1);
       ("target", `String "MIDNIGHT-ZKIR-V1");
       ("requestedMode", `String (backend_mode_name requested_mode));
-      ("status", `String (backend_mode_status requested_mode));
+      ( "status",
+        `String
+          (backend_mode_status_for_compile ~official_direct_success
+             requested_mode) );
       ( "effectiveMode",
-        backend_mode_opt_json (effective_backend_mode requested_mode) );
+        backend_mode_opt_json
+          (effective_backend_mode_for_compile ~official_direct_success
+             requested_mode) );
       ("defaultMode", `String (backend_mode_name default_backend_mode));
-      ("supportedModes", backend_mode_list_json supported_backend_modes);
-      ("unavailableModes", backend_mode_list_json unavailable_backend_modes);
-      ("officialDirectAvailable", `Bool false);
+      ( "supportedModes",
+        backend_mode_list_json
+          (supported_backend_modes_for_compile ~official_direct_success) );
+      ( "unavailableModes",
+        backend_mode_list_json
+          (unavailable_backend_modes_for_compile ~official_direct_success) );
+      ("officialDirectAvailable", `Bool official_direct_available);
       ("compactManagedAvailable", `Bool true);
       ("experimentalDirectHandoffAvailable", `Bool true);
       ("officialDirectGenerationDecision", official_direct_generation_decision_json);
@@ -331,7 +365,10 @@ let backend_mode_policy_json requested_mode =
           | Experimental_direct_handoff ->
               "CABOL emits experimental direct-ZKIR handoff artifacts for analysis; they are not official Midnight ZKIR and rawZkirEmitted remains false."
           | Official_direct_zkir ->
-              "official-direct-zkir is declared as a future backend mode but is unavailable until CABOL owns official ZKIR emission, binary/key generation, and ABI validation end to end.") );
+              if official_direct_success then
+                "official-direct-zkir is selected for this compile because official text/source-map, binary ZKIR, keys, replay input validation, proof generation, and verifier acceptance all passed under verified contracts."
+              else
+                "official-direct-zkir is declared as a future backend mode but is unavailable until CABOL owns official ZKIR emission, binary/key generation, and ABI validation end to end.") );
     ]
 
 let bytes_length_of_compact_type compact_type =
@@ -4680,7 +4717,7 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
     ?official_proof_runner_status
     ?(official_proof_runner_ready_for_replay = false)
     ?(official_proof_runner_failures = []) ~output_dir ~backend_mode
-    ~official_proof_tool_config
+    ?(official_direct_success = false) ~official_proof_tool_config
     ~official_serializer_promotion ~proof_circuits official_text =
   let requested_official =
     match backend_mode with Official_direct_zkir -> true | _ -> false
@@ -4895,7 +4932,8 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
         @ external_lifecycle_failures
         @
         (if external_lifecycle_succeeded then
-          if proof_runner_verified_success then
+          if proof_runner_verified_success && official_direct_success then []
+          else if proof_runner_verified_success then
             [ "official-direct-backend-availability-not-promoted" ]
           else if official_proof_runner_failures = [] then
             [ "official-proof-runner-replay-not-run" ]
@@ -4914,6 +4952,10 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
           "Fake official proof-tool lifecycle completed, but CABOL keeps official-direct-zkir fail-closed and does not trust fake outputs."
       | Some _ ->
           "Fake official proof-tool lifecycle failed closed. CABOL did not write an official success manifest."
+      | None
+        when external_lifecycle_succeeded && proof_runner_verified_success
+             && official_direct_success ->
+          "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile; CABOL promoted official-direct-zkir for the supported pure subset."
       | None when external_lifecycle_succeeded && proof_runner_verified_success
         ->
           "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile. CABOL still keeps official-direct-zkir fail-closed until backend availability is explicitly promoted."
@@ -4938,8 +4980,9 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       ("status", `String status);
       ( "failurePhase",
         match failure_phase with Some phase -> `String phase | None -> `Null );
-      ("officialZkir", `Bool false);
-      ("rawZkirEmitted", `Bool false);
+      ("officialZkir", `Bool official_direct_success);
+      ("rawZkirEmitted", `Bool official_direct_success);
+      ("officialDirectSuccessPromoted", `Bool official_direct_success);
       ("artifactRoot", `String "direct-zkir/official/");
       ( "officialDirectGenerationDecision",
         official_direct_generation_decision_json );
@@ -6108,7 +6151,8 @@ let official_proof_runner_replay_outcome ~status ~invoked ~succeeded =
   else "blocked-before-runner-invocation"
 
 let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
-    ~output_dir official_proof_runner_contract =
+    ~output_dir ?(official_direct_success = false)
+    official_proof_runner_contract =
   let runner_json = official_proof_runner_contract.proof_runner_json in
   let status = official_proof_runner_contract.proof_runner_status in
   let failures = official_proof_runner_contract.proof_runner_failures in
@@ -6131,7 +6175,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
     | None -> "proof-runner-not-successful"
   in
   let official_success_promotion_status =
-    if proof_runner_success_trusted then
+    if official_direct_success then "promoted-official-direct-zkir"
+    else if proof_runner_success_trusted then
       "blocked-before-official-backend-promotion"
     else official_success_gate_status
   in
@@ -6165,11 +6210,16 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
           ] );
       ("contract", `String contract_name);
       ("backendMode", `String (backend_mode_name backend_mode));
-      ("backendModeStatus", `String (backend_mode_status backend_mode));
+      ( "backendModeStatus",
+        `String
+          (backend_mode_status_for_compile ~official_direct_success
+             backend_mode) );
       ( "effectiveBackendMode",
-        backend_mode_opt_json (effective_backend_mode backend_mode) );
-      ("officialZkir", `Bool false);
-      ("rawZkirEmitted", `Bool false);
+        backend_mode_opt_json
+          (effective_backend_mode_for_compile ~official_direct_success
+             backend_mode) );
+      ("officialZkir", `Bool official_direct_success);
+      ("rawZkirEmitted", `Bool official_direct_success);
       ( "artifactName",
         `String official_proof_runner_replay_artifact_name );
       ( "sourceArtifacts",
@@ -6201,7 +6251,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
             ("officialSuccessGateStatus", `String official_success_gate_status);
             ( "officialSuccessPromotionStatus",
               `String official_success_promotion_status );
-            ("officialSuccessAllowed", `Bool false);
+            ("officialSuccessAllowed", `Bool official_direct_success);
           ] );
       ( "versionProbeStatus",
         `String
@@ -6318,10 +6368,10 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
     ]
 
 let official_proof_runner_replay_artifact ~contract_name ~backend_mode
-    ~output_dir
+    ~output_dir ?(official_direct_success = false)
     official_proof_runner_contract =
   official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
-    ~output_dir official_proof_runner_contract
+    ~output_dir ~official_direct_success official_proof_runner_contract
   |> Midnight_ir.pp_json
 
 let contract_info_metadata_mismatches ~output_dir ~expected_names artifacts =
@@ -7505,6 +7555,18 @@ let official_direct_toolchain_report =
   toolchain_report ~status:"skipped-backend-mode"
     "Skipped Compact toolchain because official-direct-zkir was requested but is unavailable."
 
+let official_direct_success_message =
+  "Generated official direct Midnight ZKIR artifacts and verified local proof replay for the supported pure subset."
+
+let official_direct_success_diagnostic =
+  Midnight_ir.diagnostic Midnight_ir.Info dummy_loc
+    "MIDNIGHT-BACKEND-OFFICIAL-DIRECT-ZKIR" official_direct_success_message
+
+let official_direct_success_toolchain_report =
+  toolchain_report ~status:"success" ~tool:"official-direct-zkir"
+    official_direct_success_message
+    ~diagnostic:official_direct_success_diagnostic
+
 let backend_mode_diagnostics = function
   | Compact_managed_zkir | Experimental_direct_handoff -> []
   | Official_direct_zkir -> [ official_direct_unavailable_diagnostic ]
@@ -7530,7 +7592,7 @@ let count_diagnostics severity diagnostics =
       if diagnostic.Midnight_ir.severity = severity then count + 1 else count)
     0 diagnostics
 
-let backend_mode_to_yojson = function
+let backend_mode_to_yojson ?(official_direct_success = false) = function
   | Compact_managed_zkir ->
       `Assoc
         [
@@ -7560,42 +7622,73 @@ let backend_mode_to_yojson = function
               "CABOL selected the experimental direct-ZKIR handoff backend. It emits analysis and handoff artifacts only; it does not emit official Midnight ZKIR." );
         ]
   | Official_direct_zkir ->
+      let status =
+        backend_mode_status_for_compile ~official_direct_success
+          Official_direct_zkir
+      in
       `Assoc
         [
           ("mode", `String (backend_mode_name Official_direct_zkir));
-          ("status", `String (backend_mode_status Official_direct_zkir));
-          ("officialZkir", `Bool false);
-          ("rawZkirEmitted", `Bool false);
+          ("status", `String status);
+          ("officialZkir", `Bool official_direct_success);
+          ("rawZkirEmitted", `Bool official_direct_success);
           ("compactSource", `String "contract.compact");
-          ("directZkir", `Bool false);
+          ("directZkir", `Bool official_direct_success);
           ( "message",
             `String
-              "CABOL does not yet support the official-direct-zkir backend. This mode fails closed and emits no official ZKIR artifacts." );
+              (if official_direct_success then
+                 "CABOL selected official-direct-zkir for this compile after official artifacts and verified proof-runner replay passed."
+               else
+                 "CABOL does not yet support the official-direct-zkir backend. This mode fails closed and emits no official ZKIR artifacts.") );
         ]
 
-let backend_mode_consistency_json ~backend_mode ~raw_zkir_emitted =
-  let backend_mode_status = backend_mode_status backend_mode in
-  let effective_backend_mode = effective_backend_mode backend_mode in
-  let official_direct_available = false in
-  let official_zkir = false in
-  let direct_emitter_available = false in
-  let direct_handoff_stage = "experimental-raw-artifact" in
+let backend_mode_consistency_json ~official_direct_success ~backend_mode
+    ~raw_zkir_emitted =
+  let backend_mode_status =
+    backend_mode_status_for_compile ~official_direct_success backend_mode
+  in
+  let effective_backend_mode =
+    effective_backend_mode_for_compile ~official_direct_success backend_mode
+  in
+  let official_direct_available =
+    official_direct_available_for_compile ~backend_mode
+      ~official_direct_success
+  in
+  let official_zkir = official_direct_available in
+  let raw_zkir_emitted = raw_zkir_emitted || official_direct_available in
+  let direct_emitter_available = official_direct_available in
+  let direct_handoff_stage =
+    if official_direct_available then "official-direct-zkir"
+    else "experimental-raw-artifact"
+  in
   let direct_handoff_stage_available = true in
   let add_if condition code acc = if condition then code :: acc else acc in
   let contradictions =
     []
     |> add_if
          (backend_mode = Official_direct_zkir
+         && (not official_direct_success)
          && Option.is_some effective_backend_mode)
          "official-mode-has-effective-backend"
+    |> add_if
+         (backend_mode = Official_direct_zkir
+         && official_direct_success
+         && Option.is_none effective_backend_mode)
+         "official-success-has-no-effective-backend"
     |> add_if
          (backend_mode <> Official_direct_zkir
          && Option.is_none effective_backend_mode)
          "selected-mode-has-no-effective-backend"
     |> add_if
          (backend_mode = Official_direct_zkir
+         && (not official_direct_success)
          && not (String.equal backend_mode_status "unavailable"))
          "official-mode-not-marked-unavailable"
+    |> add_if
+         (backend_mode = Official_direct_zkir
+         && official_direct_success
+         && not (String.equal backend_mode_status "selected"))
+         "official-success-not-marked-selected"
     |> add_if
          (backend_mode <> Official_direct_zkir
          && not (String.equal backend_mode_status "selected"))
@@ -7641,7 +7734,7 @@ let backend_mode_consistency_json ~backend_mode ~raw_zkir_emitted =
 
 let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
     ?official_proof_runner_status ?(official_proof_runner_failures = [])
-    ~backend_mode official_text =
+    ?(official_direct_success = false) ~backend_mode official_text =
   let official_text_status = field_or_null "status" official_text in
   let official_format_finalized =
     match field_or_null "officialFormatFinalized" official_text with
@@ -7678,6 +7771,7 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
   in
   let blockers =
     if not requested_official then []
+    else if official_direct_success then []
     else
       (if candidate_emitted then []
        else [ "official-text-candidate-not-ready" ])
@@ -7698,6 +7792,7 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
   in
   let status =
     if not requested_official then "not-requested"
+    else if official_direct_success then "official-direct-zkir-ready"
     else if candidate_emitted && ast_built_count > 0
             && binary_key_lifecycle_succeeded
     then
@@ -7735,9 +7830,9 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
       ("requestedMode", `String (backend_mode_name backend_mode));
       ("status", `String status);
       ("validatorGated", `Bool true);
-      ("officialDirectAvailable", `Bool false);
-      ("officialZkir", `Bool false);
-      ("rawZkirEmitted", `Bool false);
+      ("officialDirectAvailable", `Bool official_direct_success);
+      ("officialZkir", `Bool official_direct_success);
+      ("rawZkirEmitted", `Bool official_direct_success);
       ( "proofRunnerStatus",
         match official_proof_runner_status with
         | Some status -> `String status
@@ -7746,12 +7841,15 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
       ( "officialSuccessPromotionStatus",
         `String
           (if proof_runner_verified_success then
-             "blocked-before-official-backend-promotion"
+             if official_direct_success then "promoted-official-direct-zkir"
+             else "blocked-before-official-backend-promotion"
            else if binary_key_lifecycle_succeeded then
              "blocked-before-proof-runner-trusted-success"
            else "blocked-before-binary-key-lifecycle") );
       ( "officialSuccessPromotionBlocked",
-        `Bool (requested_official && proof_runner_verified_success) );
+        `Bool
+          (requested_official && proof_runner_verified_success
+         && not official_direct_success) );
       ("proofRunnerBlockers", string_list_json official_proof_runner_failures);
       ( "officialDirectGenerationDecision",
         official_direct_generation_decision_json );
@@ -7823,7 +7921,9 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
       ( "message",
         `String
           (if requested_official then
-             if proof_runner_verified_success then
+             if official_direct_success then
+               "official-direct-zkir is selected for this compile. CABOL has current official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts."
+             else if proof_runner_verified_success then
                "official-direct-zkir is still fail-closed. CABOL has current official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts; official success still requires a separate backend-availability promotion gate."
              else if binary_key_lifecycle_succeeded then
                "official-direct-zkir is still fail-closed. CABOL has current official text/source-map, binary ZKIR, prover-key, and verifier-key artifacts; proof-runner replay must succeed under a verified official runner contract before official success can be claimed."
@@ -7837,6 +7937,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_external_validation ~official_serializer_promotion
     ~official_proof_tool_lifecycle ~official_proof_runner_contract
+    ~official_direct_success
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   let artifact name = `String name in
   let proof_circuit_names = proof_circuits ir in
@@ -7862,8 +7963,9 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
   let proof_surface = aggregate_proof_surface proof_plan_circuit_rows in
   let midnight_abi_sidecar = midnight_abi_json ~backend_mode ir in
   let raw_zkir_emitted =
-    bool_field_or_default "rawZkirEmitted" ~default:false
-      direct_zkir_comparison
+    official_direct_success
+    || bool_field_or_default "rawZkirEmitted" ~default:false
+         direct_zkir_comparison
   in
   `Assoc
     [
@@ -7872,27 +7974,34 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
       ("abiVersion", `String midnight_abi_version);
       ("abiSchemaVersion", `Int midnight_abi_schema_version);
       ("backendMode", `String (backend_mode_name backend_mode));
-      ("backendModeStatus", `String (backend_mode_status backend_mode));
+      ( "backendModeStatus",
+        `String
+          (backend_mode_status_for_compile ~official_direct_success
+             backend_mode) );
       ( "effectiveBackendMode",
-        backend_mode_opt_json (effective_backend_mode backend_mode) );
+        backend_mode_opt_json
+          (effective_backend_mode_for_compile ~official_direct_success
+             backend_mode) );
       ("directBackendMode", `String direct_backend_mode_name);
-      ("officialZkir", `Bool false);
+      ("officialZkir", `Bool official_direct_success);
       ("rawZkirEmitted", `Bool raw_zkir_emitted);
-      ("directEmitterAvailable", `Bool false);
+      ("directEmitterAvailable", `Bool official_direct_success);
       ("proofSurface", `String proof_surface);
       ( "proofSurfaceSummary",
         proof_surface_summary_json proof_plan_circuit_rows );
-      ("backendModePolicy", backend_mode_policy_json backend_mode);
+      ( "backendModePolicy",
+        backend_mode_policy_json ~official_direct_success backend_mode );
       ( "backendModeConsistency",
-        backend_mode_consistency_json ~backend_mode ~raw_zkir_emitted );
-      ("backend", backend_mode_to_yojson backend_mode);
+        backend_mode_consistency_json ~official_direct_success ~backend_mode
+          ~raw_zkir_emitted );
+      ("backend", backend_mode_to_yojson ~official_direct_success backend_mode);
       ( "officialDirectBackendReadiness",
         official_direct_backend_readiness_json ?official_proof_tool_lifecycle
           ~official_proof_runner_status:
             official_proof_runner_contract.proof_runner_status
           ~official_proof_runner_failures:
             official_proof_runner_contract.proof_runner_failures
-          ~backend_mode
+          ~official_direct_success ~backend_mode
           direct_zkir_official_text );
       ( "contractInterface",
         contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
@@ -7951,6 +8060,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
           ~official_proof_tool_config
+          ~official_direct_success
           ~official_proof_runner_status:
             official_proof_runner_contract.proof_runner_status
           ~official_proof_runner_ready_for_replay:
@@ -8072,19 +8182,21 @@ let artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_external_validation ~official_serializer_promotion
     ~official_proof_tool_lifecycle ~official_proof_runner_contract
+    ~official_direct_success
     ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics =
   artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_external_validation ~official_serializer_promotion
     ~official_proof_tool_lifecycle ~official_proof_runner_contract
-    ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
+    ~official_direct_success ~direct_zkir_rendered_artifacts
+    ~direct_zkir_sidecar_files diagnostics
   |> Midnight_ir.pp_json
 
 let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
     ~official_serializer_promotion ~official_proof_tool_lifecycle
-    ~official_proof_runner_contract =
+    ~official_proof_runner_contract ~official_direct_success =
   let proof_circuit_names = proof_circuits ir in
   let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
   let proof_plan =
@@ -8104,27 +8216,34 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
       ("abiVersion", `String midnight_abi_version);
       ("abiSchemaVersion", `Int midnight_abi_schema_version);
       ("backendMode", `String (backend_mode_name backend_mode));
-      ("backendModeStatus", `String (backend_mode_status backend_mode));
+      ( "backendModeStatus",
+        `String
+          (backend_mode_status_for_compile ~official_direct_success
+             backend_mode) );
       ( "effectiveBackendMode",
-        backend_mode_opt_json (effective_backend_mode backend_mode) );
+        backend_mode_opt_json
+          (effective_backend_mode_for_compile ~official_direct_success
+             backend_mode) );
       ("directBackendMode", `String direct_backend_mode_name);
-      ("officialZkir", `Bool false);
-      ("rawZkirEmitted", `Bool false);
-      ("directEmitterAvailable", `Bool false);
+      ("officialZkir", `Bool official_direct_success);
+      ("rawZkirEmitted", `Bool official_direct_success);
+      ("directEmitterAvailable", `Bool official_direct_success);
       ("proofSurface", `String proof_surface);
       ( "proofSurfaceSummary",
         proof_surface_summary_json proof_plan_circuit_rows );
-      ("backendModePolicy", backend_mode_policy_json backend_mode);
+      ( "backendModePolicy",
+        backend_mode_policy_json ~official_direct_success backend_mode );
       ( "backendModeConsistency",
-        backend_mode_consistency_json ~backend_mode ~raw_zkir_emitted:false );
-      ("backend", backend_mode_to_yojson backend_mode);
+        backend_mode_consistency_json ~official_direct_success ~backend_mode
+          ~raw_zkir_emitted:official_direct_success );
+      ("backend", backend_mode_to_yojson ~official_direct_success backend_mode);
       ( "officialDirectBackendReadiness",
         official_direct_backend_readiness_json ?official_proof_tool_lifecycle
           ~official_proof_runner_status:
             official_proof_runner_contract.proof_runner_status
           ~official_proof_runner_failures:
             official_proof_runner_contract.proof_runner_failures
-          ~backend_mode official_text );
+          ~official_direct_success ~backend_mode official_text );
       ( "contractInterface",
         contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
       ("midnightAbiArtifact", `String midnight_abi_artifact_name);
@@ -8162,6 +8281,7 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
       ( "officialDirectProofArtifacts",
         official_direct_proof_artifacts_json ~output_dir ~backend_mode
           ~official_proof_tool_config
+          ~official_direct_success
           ~official_proof_runner_status:
             official_proof_runner_contract.proof_runner_status
           ~official_proof_runner_ready_for_replay:
@@ -8189,12 +8309,12 @@ let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
     ~official_serializer_promotion ~official_proof_tool_lifecycle
-    ~official_proof_runner_contract =
+    ~official_proof_runner_contract ~official_direct_success =
   proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ~official_proof_tool_config ~official_serializer_tool_config
     ~official_serializer_pin ~official_serializer_external_validation
     ~official_serializer_promotion ~official_proof_tool_lifecycle
-    ~official_proof_runner_contract
+    ~official_proof_runner_contract ~official_direct_success
   |> Midnight_ir.pp_json
 
 let compile_to_directory ?(invoke_toolchain = true)
@@ -8207,12 +8327,14 @@ let compile_to_directory ?(invoke_toolchain = true)
   ensure_dir output_dir;
   let frontend_diagnostics = frontend_validation_diagnostics program in
   let lowered_ir = Midnight_ir.lower_program program in
+  let base_ir =
+    { lowered_ir with
+      diagnostics = frontend_diagnostics @ lowered_ir.diagnostics
+    }
+  in
   let mode_diagnostics = backend_mode_diagnostics backend_mode in
   let ir =
-    { lowered_ir with
-      diagnostics =
-        frontend_diagnostics @ lowered_ir.diagnostics @ mode_diagnostics
-    }
+    { base_ir with diagnostics = base_ir.diagnostics @ mode_diagnostics }
   in
   let compact_source = Compact_gen.render ir in
   let midnight_abi = midnight_abi ~backend_mode ir in
@@ -8383,15 +8505,15 @@ let compile_to_directory ?(invoke_toolchain = true)
         else run_toolchain ~compact_tool ~compactc_tool ~compact_file ~output_dir
             ~proof_circuits ~contract_info_names
   in
-  let diagnostics =
+  let initial_diagnostics =
     ir.diagnostics
     @
     match toolchain.diagnostic with
     | None -> []
     | Some d -> [ d ]
   in
-  write_file diagnostics_file (diagnostics_json diagnostics);
-  let direct_zkir_comparison =
+  write_file diagnostics_file (diagnostics_json initial_diagnostics);
+  let render_direct_zkir_comparison toolchain =
     Direct_zkir_comparison.to_yojson_from_artifacts
       ~source_plan:"contract.direct-zkir-plan.json"
       ~source_boundary:"contract.direct-zkir-boundary.json"
@@ -8421,7 +8543,6 @@ let compile_to_directory ?(invoke_toolchain = true)
       ()
     |> Midnight_ir.pp_json
   in
-  write_file direct_zkir_comparison_file direct_zkir_comparison;
   let midnight_abi_sidecar_json = midnight_abi_json ~backend_mode ir in
   let official_text_for_validation = direct_zkir_official_text_json in
   let official_serializer_contract_for_validation =
@@ -8506,6 +8627,7 @@ let compile_to_directory ?(invoke_toolchain = true)
          ~official_serializer_promotion ~official_proof_tool_lifecycle
          ~official_proof_runner_contract:
            official_proof_runner_preflight_contract
+         ~official_direct_success:false
      in
      write_file proof_artifacts_file provisional_proof_artifact_index_text
    else ());
@@ -8521,13 +8643,45 @@ let compile_to_directory ?(invoke_toolchain = true)
         ()
     else official_proof_runner_preflight_contract
   in
+  let official_direct_success =
+    let proof_tool_succeeded =
+      match official_proof_tool_lifecycle with
+      | Some result -> result.proof_lifecycle_succeeded
+      | None -> false
+    in
+    backend_mode = Official_direct_zkir
+    && official_serializer_promotion.promotion_succeeded
+    && proof_tool_succeeded
+    && official_proof_runner_contract.proof_runner_succeeded
+    && official_proof_runner_contract.proof_runner_failures = []
+    && String.equal official_proof_runner_contract.proof_runner_status
+         "proof-runner-prove-and-verify-succeeded-verified"
+  in
+  let final_ir = if official_direct_success then base_ir else ir in
+  let final_toolchain =
+    if official_direct_success then official_direct_success_toolchain_report
+    else toolchain
+  in
+  let diagnostics =
+    final_ir.diagnostics
+    @
+    match final_toolchain.diagnostic with
+    | None -> []
+    | Some d -> [ d ]
+  in
+  write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson final_ir));
+  write_file diagnostics_file (diagnostics_json diagnostics);
   let official_proof_runner_replay_artifact_text =
     official_proof_runner_replay_artifact
       ~contract_name:ir.Midnight_ir.contract_name ~backend_mode
-      ~output_dir official_proof_runner_contract
+      ~output_dir ~official_direct_success official_proof_runner_contract
   in
   write_file proof_runner_replay_artifact_file
     official_proof_runner_replay_artifact_text;
+  let direct_zkir_comparison =
+    render_direct_zkir_comparison final_toolchain
+  in
+  write_file direct_zkir_comparison_file direct_zkir_comparison;
   let direct_zkir_rendered_artifacts =
     {
       plan = direct_zkir_plan;
@@ -8546,22 +8700,26 @@ let compile_to_directory ?(invoke_toolchain = true)
     }
   in
   let artifact_manifest =
-    artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
+    artifact_manifest ~ir:final_ir ~output_dir ~toolchain:final_toolchain
+      ~backend_mode
       ~official_proof_tool_config ~official_serializer_tool_config
       ~official_serializer_external_validation ~official_serializer_promotion
       ~official_proof_tool_lifecycle ~official_proof_runner_contract
+      ~official_direct_success
       ~direct_zkir_rendered_artifacts ~direct_zkir_sidecar_files diagnostics
   in
   let proof_artifact_index_text =
-    proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
+    proof_artifact_index ~ir:final_ir ~output_dir ~toolchain:final_toolchain
+      ~backend_mode
       ~official_proof_tool_config ~official_serializer_tool_config
       ~official_serializer_pin ~official_serializer_external_validation
       ~official_serializer_promotion ~official_proof_tool_lifecycle
       ~official_proof_runner_contract
+      ~official_direct_success
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;
-  { ir; compact_source; diagnostics; artifact_manifest; output_dir }
+  { ir = final_ir; compact_source; diagnostics; artifact_manifest; output_dir }
 
 let has_errors result =
   diagnostics_have_errors result.diagnostics
