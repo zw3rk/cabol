@@ -3344,6 +3344,11 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
     | `Bool value -> value
     | _ -> false
   in
+  let official_serializer_implemented =
+    match field_or_null "officialSerializerImplemented" official_text with
+    | `Bool value -> value
+    | _ -> false
+  in
   let ast_built_count =
     match field_or_null "officialTextAstBuiltCount" official_text with
     | `Int value -> value
@@ -3366,7 +3371,7 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
       (if ast_built_count > 0 then []
        else [ "official-text-ast-not-ready" ])
       @
-      (if official_format_finalized then []
+      (if official_serializer_implemented then []
        else [ "official-zkir-serializer-unimplemented" ])
       @ [ "binary-zkir-key-lifecycle-unimplemented" ]
   in

@@ -48,6 +48,12 @@ let print_midnight_diagnostic (diag : Cabol_midnight.Midnight_ir.diagnostic) =
   else
     Printf.eprintf "%s: [%s] %s\n" severity diag.code diag.message
 
+let load_midnight_official_serializer_pin = function
+  | None -> Ok None
+  | Some path ->
+      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_from_file path
+      |> Result.map Option.some
+
 let validate_for_batch file program =
   match Cabol_validation.Validator.validate_program program with
   | Cabol_validation.Validator.Valid ->
@@ -139,8 +145,19 @@ let compile_midnight_file (opts : compile_options) output_file program =
     Printf.eprintf
       "warning: [MIDNIGHT-SOURCEMAP-SKIP] --source-map is Cardano UPLC-only; Midnight artifacts carry source spans in contract.midnight-ir.json.\n";
   let result =
-    Cabol_midnight.Backend.compile_to_directory
-      ~backend_mode:opts.midnight_backend ~output_dir program
+    match
+      load_midnight_official_serializer_pin
+        opts.midnight_official_serializer_pin
+    with
+    | Error msg ->
+        raise
+          (Failure
+             (Printf.sprintf
+                "MIDNIGHT-SERIALIZER-PIN-001: %s" msg))
+    | Ok official_serializer_pin ->
+        Cabol_midnight.Backend.compile_to_directory
+          ?official_serializer_pin ~backend_mode:opts.midnight_backend
+          ~output_dir program
   in
   List.iter print_midnight_diagnostic result.diagnostics;
   if opts.verbose then Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
@@ -228,6 +245,7 @@ let run_batch opts =
     validate = opts.validate;
     verbose = opts.verbose;
     midnight_backend = opts.midnight_backend;
+    midnight_official_serializer_pin = opts.midnight_official_serializer_pin;
     blaster_dir = None;
     blaster_prep_fuel = 10000;
     blaster_solver_timeout = 10;

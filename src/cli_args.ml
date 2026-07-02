@@ -16,6 +16,7 @@ type compile_options = {
   validate : bool;
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_official_serializer_pin : string option;
   blaster_dir : string option;
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
@@ -31,6 +32,7 @@ type batch_options = {
   verbose : bool;
   parallel : bool;         (* Run compilations in parallel *)
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_official_serializer_pin : string option;
 }
 
 type watch_options = {
@@ -42,6 +44,7 @@ type watch_options = {
   validate : bool;
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_official_serializer_pin : string option;
 }
 
 type run_options = {
@@ -111,6 +114,12 @@ let parse_args () =
   let blaster_prep_fuel = ref 10000 in
   let blaster_solver_timeout = ref 10 in
   let midnight_backend = ref Cabol_midnight.Backend.default_backend_mode in
+  let midnight_official_serializer_pin =
+    ref
+      (match Sys.getenv_opt "CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN" with
+      | Some path when String.trim path <> "" -> Some path
+      | _ -> None)
+  in
 
   let midnight_backend_of_string value =
     match String.trim value with
@@ -192,6 +201,9 @@ let parse_args () =
     ("--midnight-backend", Arg.String (fun s ->
        midnight_backend := midnight_backend_of_string s),
      "MODE Midnight backend mode: compact-managed-zkir, experimental-direct-handoff, or official-direct-zkir");
+    ( "--midnight-official-serializer-pin",
+      Arg.String (fun s -> midnight_official_serializer_pin := Some s),
+      "FILE Load an official Midnight ZKIR serializer pin JSON file" );
   ] in
   
   let usage_msg =
@@ -303,6 +315,7 @@ let parse_args () =
         validate = !validate;
         verbose = !verbose;
         midnight_backend = !midnight_backend;
+        midnight_official_serializer_pin = !midnight_official_serializer_pin;
         blaster_dir = !blaster_dir;
         blaster_prep_fuel = !blaster_prep_fuel;
         blaster_solver_timeout = !blaster_solver_timeout;
@@ -327,6 +340,7 @@ let parse_args () =
         verbose = !verbose;
         parallel = !parallel;
         midnight_backend = !midnight_backend;
+        midnight_official_serializer_pin = !midnight_official_serializer_pin;
       } in
       Batch opts
   | "watch" ->
@@ -347,6 +361,7 @@ let parse_args () =
         validate = !validate;
         verbose = !verbose;
         midnight_backend = !midnight_backend;
+        midnight_official_serializer_pin = !midnight_official_serializer_pin;
       } in
       Watch opts
   | "run" ->

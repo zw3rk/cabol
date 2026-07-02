@@ -161,6 +161,12 @@ let print_midnight_diagnostic (diag : Cabol_midnight.Midnight_ir.diagnostic) =
   else
     Printf.eprintf "%s: [%s] %s\n" severity diag.code diag.message
 
+let load_midnight_official_serializer_pin = function
+  | None -> Ok None
+  | Some path ->
+      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_from_file path
+      |> Result.map Option.some
+
 let compile_midnight_command (opts : Cli_args.compile_options) program =
   (match opts.blaster_dir with
   | None -> ()
@@ -173,9 +179,20 @@ let compile_midnight_command (opts : Cli_args.compile_options) program =
       Printf.eprintf "error: [MIDNIGHT-OUTPUT-001] %s\n" msg;
       exit 1
   | Ok output_dir ->
+      let official_serializer_pin =
+        match
+          load_midnight_official_serializer_pin
+            opts.midnight_official_serializer_pin
+        with
+        | Ok pin -> pin
+        | Error msg ->
+            Printf.eprintf "error: [MIDNIGHT-SERIALIZER-PIN-001] %s\n" msg;
+            exit 1
+      in
       let result =
         Cabol_midnight.Backend.compile_to_directory
-          ~backend_mode:opts.midnight_backend ~output_dir program
+          ?official_serializer_pin ~backend_mode:opts.midnight_backend
+          ~output_dir program
       in
       List.iter print_midnight_diagnostic result.diagnostics;
       Printf.eprintf "Wrote Midnight artifacts %s\n" output_dir;
@@ -466,6 +483,11 @@ let watch_command (opts : Cli_args.watch_options) =
   Buffer.add_string batch_args
     (Filename.quote
        (Cabol_midnight.Backend.backend_mode_name opts.midnight_backend));
+  (match opts.midnight_official_serializer_pin with
+  | None -> ()
+  | Some path ->
+      Buffer.add_string batch_args " --midnight-official-serializer-pin ";
+      Buffer.add_string batch_args (Filename.quote path));
   List.iter (fun dir ->
     Buffer.add_string batch_args " --copy-dir ";
     Buffer.add_string batch_args (Filename.quote dir)

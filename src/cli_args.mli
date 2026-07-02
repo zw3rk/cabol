@@ -16,6 +16,7 @@ type compile_options = {
   validate : bool;
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_official_serializer_pin : string option;
   blaster_dir : string option;
   blaster_prep_fuel : int;
   blaster_solver_timeout : int;
@@ -31,6 +32,7 @@ type batch_options = {
   verbose : bool;
   parallel : bool;         (* Run compilations in parallel *)
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_official_serializer_pin : string option;
 }
 
 type watch_options = {
@@ -42,6 +44,7 @@ type watch_options = {
   validate : bool;
   verbose : bool;
   midnight_backend : Cabol_midnight.Backend.backend_mode;
+  midnight_official_serializer_pin : string option;
 }
 
 type run_options = {

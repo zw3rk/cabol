@@ -1386,9 +1386,9 @@ MZK-04: Pin the official direct serializer contract.
 
 - Depends on: MZK-02 and MZK-03.
 - Touchpoints: `src/midnight/direct_zkir_emit.ml`, official-text
-  candidate artifact, `src/midnight/backend.ml`, manifest/proof-index
-  readiness summaries, source-map sidecars, malformed-row and
-  serializer-pin tests.
+  candidate artifact, `src/midnight/backend.ml`, CLI/batch/watch option
+  plumbing, manifest/proof-index readiness summaries, source-map
+  sidecars, malformed-row and serializer-pin tests.
 - Work:
   keep the shipped optional `official_serializer_pin` record
   fail-closed while deciding the exact official textual `.zkir` grammar
@@ -1398,7 +1398,10 @@ MZK-04: Pin the official direct serializer contract.
   before treating a pin as verified. Mirror no-pin, invalid-pin,
   shape-valid-unverified, and verified-official states into the
   official-text artifact, manifest summary, backend readiness object,
-  and proof index. Do not emit official `.zkir` from this slice.
+  and proof index. Provide a strict JSON file intake path for the same
+  pin schema through `--midnight-official-serializer-pin` and
+  `CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN`. Do not emit official
+  `.zkir` from this slice.
 - Done when:
   the serializer contract has moved from "grammar/tool unpinned" to a
   verified pinned grammar/tool interface with version, digest, authority,
@@ -2387,6 +2390,36 @@ Fourteenth implementation slice (2026-07-02):
   a deterministic intake and validation surface. The remaining MZK-F
   work is to identify and pin the actual official grammar/tool contract
   with digest/version evidence.
+
+Fifteenth implementation slice (2026-07-02):
+
+- The serializer-pin contract is now loadable from strict JSON through
+  `Cabol_midnight.Direct_zkir_emit.official_serializer_pin_of_string`
+  and `official_serializer_pin_from_file`. The file schema is the same
+  versioned object emitted by `official_serializer_pin_to_json`:
+  `format: "cabol-official-zkir-serializer-pin"`, `version: 1`,
+  `target: "MIDNIGHT-ZKIR-V1"`, `pinKind`, `contractName`,
+  `contractVersion`, `authority`, optional source/digest/version/
+  command fields, and explicit `verifiedOfficial`.
+- `cabol compile`, `cabol batch`, and `cabol watch` now carry
+  `--midnight-official-serializer-pin FILE`. The default may also come
+  from `CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN`. Bad JSON, a missing
+  file, a wrong format/version/target, or a missing required field fails
+  the compile before artifact generation with
+  `MIDNIGHT-SERIALIZER-PIN-001`.
+- The focused tests now round-trip a verified serializer-command pin
+  through the strict JSON loader and prove that it reaches the manifest
+  as `pinned-official-zkir-contract` with
+  `officialSerializerToolContractPinned: true` and
+  `officialFormatFinalized: true`.
+- Readiness was tightened: pinning the official serializer contract does
+  not imply CABOL has implemented the serializer. Until MZK-G lands the
+  actual writer, `officialSerializerImplemented: false`,
+  `official-zkir-serializer-unimplemented`, `officialZkir: false`, and
+  `rawZkirEmitted: false` remain mandatory.
+- This still does not close MZK-F. The compiler can now ingest the real
+  official pin as soon as it exists, but the actual official
+  grammar/tool contract still has not been identified in public docs.
 
 Still open in this phase:
 

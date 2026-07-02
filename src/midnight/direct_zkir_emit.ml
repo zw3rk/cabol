@@ -201,6 +201,75 @@ let official_serializer_pin_to_json pin =
       ("verifiedOfficial", `Bool pin.verified_official);
     ]
 
+let required_string_field field json =
+  match assoc field json with
+  | Some (`String value) -> Ok value
+  | Some _ -> Error (field ^ "-must-be-string")
+  | None -> Error (field ^ "-missing")
+
+let required_int_field field json =
+  match assoc field json with
+  | Some (`Int value) -> Ok value
+  | Some _ -> Error (field ^ "-must-be-integer")
+  | None -> Error (field ^ "-missing")
+
+let required_bool_field field json =
+  match assoc field json with
+  | Some (`Bool value) -> Ok value
+  | Some _ -> Error (field ^ "-must-be-boolean")
+  | None -> Error (field ^ "-missing")
+
+let optional_string_field field json =
+  match assoc field json with
+  | None | Some `Null -> Ok None
+  | Some (`String value) -> Ok (Some value)
+  | Some _ -> Error (field ^ "-must-be-string-or-null")
+
+let bind_result result f = match result with Ok value -> f value | Error _ as e -> e
+
+let official_serializer_pin_of_json json =
+  let ( let* ) = bind_result in
+  match json with
+  | `Assoc _ ->
+      let* format = required_string_field "format" json in
+      let* version = required_int_field "version" json in
+      let* target = required_string_field "target" json in
+      if not (String.equal format "cabol-official-zkir-serializer-pin") then
+        Error "format-must-be-cabol-official-zkir-serializer-pin"
+      else if version <> 1 then Error "version-must-be-1"
+      else if not (String.equal target "MIDNIGHT-ZKIR-V1") then
+        Error "target-must-be-MIDNIGHT-ZKIR-V1"
+      else
+        let* pin_kind = required_string_field "pinKind" json in
+        let* contract_name = required_string_field "contractName" json in
+        let* contract_version = required_string_field "contractVersion" json in
+        let* authority = required_string_field "authority" json in
+        let* source_uri = optional_string_field "sourceUri" json in
+        let* content_digest = optional_string_field "contentDigest" json in
+        let* text_grammar_version =
+          optional_string_field "textGrammarVersion" json
+        in
+        let* instruction_set_version =
+          optional_string_field "instructionSetVersion" json
+        in
+        let* validation_command = optional_string_field "validationCommand" json in
+        let* verified_official = required_bool_field "verifiedOfficial" json in
+        Ok
+          (make_official_serializer_pin ?source_uri ?content_digest
+             ?text_grammar_version ?instruction_set_version
+             ?validation_command ~verified_official ~pin_kind ~contract_name
+             ~contract_version ~authority ())
+  | _ -> Error "serializer-pin-json-must-be-object"
+
+let official_serializer_pin_of_string text =
+  try Yojson.Safe.from_string text |> official_serializer_pin_of_json with
+  | Yojson.Json_error msg -> Error ("json-parse-error: " ^ msg)
+
+let official_serializer_pin_from_file path =
+  try Yojson.Safe.from_file path |> official_serializer_pin_of_json with
+  | Sys_error msg -> Error ("serializer-pin-file-error: " ^ msg)
+  | Yojson.Json_error msg -> Error ("json-parse-error: " ^ msg)
+
 let official_serializer_pin_failures pin =
   let failures = ref [] in
   let require_nonempty field value =

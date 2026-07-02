@@ -1668,6 +1668,17 @@ contract: `officialLinterContractPinned` may be true while
 `pinnedOfficialSerializerContract` stays null,
 `officialGrammarPinned` stays false, and
 `official-zkir-serializer-contract-unpinned` remains a blocker.
+The pin schema now also has strict JSON intake:
+`official_serializer_pin_of_string`, `official_serializer_pin_from_file`,
+`--midnight-official-serializer-pin FILE`, and the
+`CABOL_MIDNIGHT_OFFICIAL_SERIALIZER_PIN` environment fallback all load
+the same versioned `cabol-official-zkir-serializer-pin` object. Invalid
+pin files fail before artifact generation with
+`MIDNIGHT-SERIALIZER-PIN-001`. A verified serializer-command pin is
+mirrored as `pinned-official-zkir-contract`, but readiness still keeps
+`official-zkir-serializer-unimplemented`, `officialZkir: false`, and
+`rawZkirEmitted: false` because pinning the contract is not the same as
+implementing the serializer.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is

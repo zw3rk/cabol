@@ -2557,7 +2557,96 @@ let test_midnight_official_serializer_pin_validation _ =
     {|"officialFormatFinalized": false|} verified_linter_manifest;
   assert_contains "verified linter pin keeps serializer blocker"
     {|"official-zkir-serializer-contract-unpinned"|}
-    verified_linter_manifest
+    verified_linter_manifest;
+  let verified_serializer_pin_json =
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-serializer",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "instructionSetVersion": "future-zkir-v1",
+  "validationCommand": "midnight-zkir-serializer --validate <candidate>",
+  "verifiedOfficial": true
+}
+|}
+  in
+  let verified_serializer_pin =
+    match
+      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_of_string
+        verified_serializer_pin_json
+    with
+    | Ok pin -> pin
+    | Error msg -> assert_failure ("serializer pin JSON parse failed: " ^ msg)
+  in
+  assert_equal "official-serializer-command-contract"
+    verified_serializer_pin.pin_kind;
+  let pin_dir = make_temp_dir "cabol_midnight_serializer_pin_file" in
+  let pin_file = Filename.concat pin_dir "serializer-pin.json" in
+  write_text_file pin_file verified_serializer_pin_json;
+  let loaded_serializer_pin =
+    match
+      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_from_file
+        pin_file
+    with
+    | Ok pin -> pin
+    | Error msg -> assert_failure ("serializer pin file load failed: " ^ msg)
+  in
+  assert_equal "midnight-zkir-serializer"
+    loaded_serializer_pin.contract_name;
+  (match
+     Cabol_midnight.Direct_zkir_emit.official_serializer_pin_of_string
+       {|{"format":"cabol-official-zkir-serializer-pin"}|}
+   with
+  | Ok _ -> assert_failure "incomplete serializer pin JSON should fail"
+  | Error msg -> assert_equal "version-missing" msg);
+  let verified_serializer_dir =
+    make_temp_dir "cabol_midnight_verified_serializer_pin"
+  in
+  let verified_serializer =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:loaded_serializer_pin
+      ~output_dir:verified_serializer_dir program
+  in
+  assert_bool "verified serializer pin still remains fail closed"
+    (Cabol_midnight.Backend.has_errors verified_serializer);
+  let verified_serializer_manifest =
+    read_file
+      (Filename.concat verified_serializer_dir
+         "contract.midnight-artifacts.json")
+  in
+  assert_contains "verified serializer pin validates as official"
+    {|"serializerPinValidationStatus": "valid-official-pin"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin is accepted"
+    {|"officialSerializerPinStatus": "pinned-official-zkir-contract"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records accepted decision"
+    {|"officialSerializerPinDecisionStatus": "official-serializer-pin-accepted"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records pinned contract"
+    {|"pinnedOfficialSerializerContract": "midnight-zkir-serializer"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records tool contract"
+    {|"officialSerializerToolContractPinned": true|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin finalizes format contract"
+    {|"officialFormatFinalized": true|} verified_serializer_manifest;
+  assert_contains "verified serializer pin does not implement serializer"
+    {|"officialSerializerImplemented": false|} verified_serializer_manifest;
+  assert_contains "readiness still blocks missing serializer implementation"
+    {|"official-zkir-serializer-unimplemented"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin keeps official zkir false"
+    {|"officialZkir": false|} verified_serializer_manifest;
+  assert_contains "verified serializer pin keeps raw zkir false"
+    {|"rawZkirEmitted": false|} verified_serializer_manifest
 
 let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
   let source_ref =
