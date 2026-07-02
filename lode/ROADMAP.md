@@ -2908,10 +2908,13 @@ dependencies.
   `CabolBlaster.Optimize` from a 300s timeout to a 3.5s
   `Undetermined` diagnostic. The warmed theorem target still times out
   after 300s, and a branch-local generated-theorem output split under
-  the same reducer also timed out after 300s. Treat the next Bank-00
-  step as the remaining `cabolContinueValue` / `State.Return`
-  continuation bridge or solver-side branch proof, not another source
-  pruning, residual-list reducer, or generated structural split pass.
+  the same reducer also timed out after 300s. Adding an explicit
+  signatory-list split from the `cabolTxSignedByBounded 1` source
+  hypothesis before that output split also timed out after 300s. Treat
+  the next Bank-00 step as the remaining `cabolContinueValue` /
+  `State.Return` continuation bridge or solver-side branch proof, not
+  another source pruning, residual-list reducer, signatory emptiness
+  split, or generated structural split pass.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling

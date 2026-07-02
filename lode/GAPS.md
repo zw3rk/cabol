@@ -49,10 +49,12 @@
 > `Undetermined` instead of timing out, but warmed
 > `CabolBlaster.Theorems` still times out after 300s. A branch-local
 > generated-theorem output split under the same reducer also timed out
-> after 300s. The next Bank-00 work should target the remaining
-> `cabolContinueValue` / `State.Return` continuation bridge or
+> after 300s; adding an explicit signatory-list split from the
+> `cabolTxSignedByBounded 1` source hypothesis before that output split
+> also timed out after 300s. The next Bank-00 work should target the
+> remaining `cabolContinueValue` / `State.Return` continuation bridge or
 > solver-side branch proof, not another source theorem, residual-list
-> reducer, or generated structural split pass.
+> reducer, signatory emptiness split, or generated structural split pass.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account
