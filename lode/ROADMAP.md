@@ -2815,7 +2815,11 @@ dependencies.
   visits, 5.96M function-propagation calls / 5.43M misses, and 2.97M
   opaque-recursive fallback visits. The next implementation pass should
   target optimizer cache behavior or repeated opaque-fallback traversal
-  for this bounded datum/value-read shape.
+  for this bounded datum/value-read shape. Do not promote a naive global
+  Expr-key `funPropagation?` result cache: a scratch generated-checkout
+  prototype compiled, but after 128s of Lean time it reached only
+  `progress@1636000` on the same Bank 01 optimize path and was slower
+  than the uncached baseline.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative

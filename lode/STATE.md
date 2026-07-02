@@ -289,7 +289,11 @@ implicit-argument app visits, 9.58M explicit-argument app visits, 5.96M
 function-propagation calls / 5.43M misses, and 2.97M opaque-recursive
 fallback visits. Keep bank-01 on the strict proof-closure list; the next
 step is optimizer cache/opaque-fallback work for the bounded datum/value
-reads under the current reducer, not missing source Blasterization.
+reads under the current reducer, not missing source Blasterization. A
+scratch global Expr-key `funPropagation?` result cache in the generated
+Blaster checkout compiled but slowed Bank-01: after 128s of Lean time it
+had reached only `progress@1636000`, so the run was terminated and the
+cache should not be promoted.
 
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output

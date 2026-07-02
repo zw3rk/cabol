@@ -107,6 +107,11 @@
 > / 5.43M misses, and 2.97M opaque-recursive fallback visits. Treat the
 > next Bank-01 pass as optimizer cache/opaque-fallback scale under the
 > current reducer, not source Blasterization or another theorem replay.
+> A scratch global Expr-key `funPropagation?` result cache in the
+> generated Blaster checkout compiled, but it slowed the same Bank-01
+> optimize path: after 128s of Lean time it had reached only
+> `progress@1636000`, so the run was terminated and the cache should not
+> be promoted.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
