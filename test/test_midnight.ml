@@ -2164,14 +2164,21 @@ let test_midnight_official_direct_fake_proof_tool_lifecycle _ =
 let verified_official_serializer_pin () =
   Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
     ~pin_kind:"official-serializer-command-contract"
-    ~contract_name:"midnight-zkir-serializer"
-    ~contract_version:"future-official-version"
+    ~contract_name:"midnight-zkir-ir-json-v2"
+    ~contract_version:"midnight-zkir-2.1.0-ledger-8-b355195"
     ~authority:"midnight-official"
     ~source_uri:
-      "https://docs.midnight.network/compact/reference/compact-reference"
-    ~content_digest:"sha256:future-official-digest"
-    ~instruction_set_version:"future-zkir-v1"
-    ~validation_command:"midnight-zkir-serializer --validate <candidate>"
+      "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+    ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+    ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+    ~crate_name:"midnight-zkir" ~crate_version:"2.1.0"
+    ~ir_format:"serde-json-ir-source-v2-generic"
+    ~instruction_set_version:"ir-source-v2.1" ~binary_tool_name:"zkir"
+    ~validation_command:"zkir mock-compile <candidate>"
+    ~supported_cli_subcommands:
+      [ "mock-compile"; "mock-compile-many"; "compile"; "compile-many" ]
+    ~accepted_input_extensions:[ ".zkir"; ".bzkir" ]
+    ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
     ~verified_official:true ()
 
 let test_midnight_official_direct_serializer_tool_contract_metadata _ =
@@ -2838,8 +2845,15 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     "Compact produces proving circuits in ZKIR" official_text;
   assert_contains "official text candidate records linter surface evidence"
     {|"zkirLinterSurface":|} official_text;
-  assert_contains "official text candidate records no public grammar evidence"
-    "No public Midnight textual ZKIR grammar was found" official_text;
+  assert_contains "official text candidate records public zkir crate evidence"
+    {|"publicZkirCrate": "midnightntwrk/midnight-ledger/zkir"|}
+    official_text;
+  assert_contains "official text candidate records public zkir crate version"
+    {|"publicZkirCrateVersion": "midnight-zkir 2.1.0"|} official_text;
+  assert_contains "official text candidate records public ir source tag"
+    {|"publicIrSourceTag": "ir-source[v2-generic]"|} official_text;
+  assert_contains "official text candidate records public cli subcommands"
+    {|"serializerCliSubcommands": [|} official_text;
   assert_contains "official text candidate records observed artifact contract"
     {|"observedOfficialArtifactContract": {|} official_text;
   assert_contains "official text candidate records observed linter command"
@@ -3002,13 +3016,26 @@ let test_midnight_official_serializer_pin_validation _ =
   "version": 1,
   "target": "MIDNIGHT-ZKIR-V1",
   "pinKind": "official-serializer-command-contract",
-  "contractName": "midnight-zkir-serializer",
-  "contractVersion": "future-official-version",
+  "contractName": "midnight-zkir-ir-json-v2",
+  "contractVersion": "midnight-zkir-2.1.0-ledger-8-b355195",
   "authority": "midnight-official",
-  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
-  "contentDigest": "sha256:future-official-digest",
-  "instructionSetVersion": "future-zkir-v1",
-  "validationCommand": "midnight-zkir-serializer --validate <candidate>",
+  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
+  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
+  "sourceRepositoryRef": "ledger-8:b3551952593f44e82308ca4802bfb849453ea199",
+  "crateName": "midnight-zkir",
+  "crateVersion": "2.1.0",
+  "irFormat": "serde-json-ir-source-v2-generic",
+  "instructionSetVersion": "ir-source-v2.1",
+  "binaryToolName": "zkir",
+  "validationCommand": "zkir mock-compile <candidate>",
+  "supportedCliSubcommands": [
+    "mock-compile",
+    "mock-compile-many",
+    "compile",
+    "compile-many"
+  ],
+  "acceptedInputExtensions": [ ".zkir", ".bzkir" ],
+  "generatedOutputExtensions": [ ".bzkir", ".prover", ".verifier" ],
   "verifiedOfficial": true
 }
 |}
@@ -3399,7 +3426,7 @@ let test_midnight_official_serializer_pin_validation _ =
     | Ok pin -> pin
     | Error msg -> assert_failure ("serializer pin file load failed: " ^ msg)
   in
-  assert_equal "midnight-zkir-serializer"
+  assert_equal "midnight-zkir-ir-json-v2"
     loaded_serializer_pin.contract_name;
   (match
      Cabol_midnight.Direct_zkir_emit.official_serializer_pin_of_string
@@ -3433,8 +3460,36 @@ let test_midnight_official_serializer_pin_validation _ =
     {|"officialSerializerPinDecisionStatus": "official-serializer-pin-accepted"|}
     verified_serializer_manifest;
   assert_contains "verified serializer pin records pinned contract"
-    {|"pinnedOfficialSerializerContract": "midnight-zkir-serializer"|}
+    {|"pinnedOfficialSerializerContract": "midnight-zkir-ir-json-v2"|}
     verified_serializer_manifest;
+  assert_contains "verified serializer pin records source uri"
+    {|"pinnedOfficialSourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records git digest"
+    {|"pinnedOfficialContentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records repository ref"
+    {|"pinnedOfficialSourceRepositoryRef": "ledger-8:b3551952593f44e82308ca4802bfb849453ea199"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records zkir crate"
+    {|"pinnedOfficialCrateName": "midnight-zkir"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records zkir crate version"
+    {|"pinnedOfficialCrateVersion": "2.1.0"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records ir format"
+    {|"pinnedOfficialIrFormat": "serde-json-ir-source-v2-generic"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records instruction set"
+    {|"officialZkirInstructionSetVersion": "ir-source-v2.1"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records binary tool"
+    {|"pinnedOfficialBinaryToolName": "zkir"|}
+    verified_serializer_manifest;
+  assert_contains "verified serializer pin records mock compile command"
+    {|"mock-compile"|} verified_serializer_manifest;
+  assert_contains "verified serializer pin records bzkir input"
+    {|".bzkir"|} verified_serializer_manifest;
   assert_contains "verified serializer pin records tool contract"
     {|"officialSerializerToolContractPinned": true|}
     verified_serializer_manifest;
@@ -3461,7 +3516,7 @@ let test_midnight_official_serializer_pin_validation _ =
     {|"invocationStatus": "not-invoked-serializer-unimplemented"|}
     verified_serializer_manifest;
   assert_contains "serializer tool contract records validation command"
-    {|"validationCommand": "midnight-zkir-serializer --validate <candidate>"|}
+    {|"validationCommand": "zkir mock-compile <candidate>"|}
     verified_serializer_manifest;
   assert_contains "serializer tool contract records planned outputs"
     {|"plannedOutputs": [|} verified_serializer_manifest;

@@ -121,16 +121,27 @@ type official_serializer_pin = {
   authority : string;
   source_uri : string option;
   content_digest : string option;
+  source_repository_ref : string option;
+  crate_name : string option;
+  crate_version : string option;
+  ir_format : string option;
   text_grammar_version : string option;
   instruction_set_version : string option;
+  binary_tool_name : string option;
   validation_command : string option;
+  supported_cli_subcommands : string list;
+  accepted_input_extensions : string list;
+  generated_output_extensions : string list;
   verified_official : bool;
 }
 
 let make_official_serializer_pin ?source_uri ?content_digest
-    ?text_grammar_version ?instruction_set_version ?validation_command
-    ?(verified_official = false) ~pin_kind ~contract_name ~contract_version
-    ~authority () =
+    ?source_repository_ref ?crate_name ?crate_version ?ir_format
+    ?text_grammar_version ?instruction_set_version ?binary_tool_name
+    ?validation_command ?(supported_cli_subcommands = [])
+    ?(accepted_input_extensions = []) ?(generated_output_extensions = [])
+    ?(verified_official = false) ~pin_kind ~contract_name
+    ~contract_version ~authority () =
   {
     pin_kind;
     contract_name;
@@ -138,9 +149,17 @@ let make_official_serializer_pin ?source_uri ?content_digest
     authority;
     source_uri;
     content_digest;
+    source_repository_ref;
+    crate_name;
+    crate_version;
+    ir_format;
     text_grammar_version;
     instruction_set_version;
+    binary_tool_name;
     validation_command;
+    supported_cli_subcommands;
+    accepted_input_extensions;
+    generated_output_extensions;
     verified_official;
   }
 
@@ -195,9 +214,20 @@ let official_serializer_pin_to_json pin =
       ("authority", `String pin.authority);
       ("sourceUri", opt_string_json pin.source_uri);
       ("contentDigest", opt_string_json pin.content_digest);
+      ("sourceRepositoryRef", opt_string_json pin.source_repository_ref);
+      ("crateName", opt_string_json pin.crate_name);
+      ("crateVersion", opt_string_json pin.crate_version);
+      ("irFormat", opt_string_json pin.ir_format);
       ("textGrammarVersion", opt_string_json pin.text_grammar_version);
       ("instructionSetVersion", opt_string_json pin.instruction_set_version);
+      ("binaryToolName", opt_string_json pin.binary_tool_name);
       ("validationCommand", opt_string_json pin.validation_command);
+      ( "supportedCliSubcommands",
+        string_list_json pin.supported_cli_subcommands );
+      ( "acceptedInputExtensions",
+        string_list_json pin.accepted_input_extensions );
+      ( "generatedOutputExtensions",
+        string_list_json pin.generated_output_extensions );
       ("verifiedOfficial", `Bool pin.verified_official);
     ]
 
@@ -225,6 +255,18 @@ let optional_string_field field json =
   | Some (`String value) -> Ok (Some value)
   | Some _ -> Error (field ^ "-must-be-string-or-null")
 
+let optional_string_list_field field json =
+  match assoc field json with
+  | None | Some `Null -> Ok []
+  | Some (`List values) ->
+      let rec loop acc = function
+        | [] -> Ok (List.rev acc)
+        | `String value :: rest -> loop (value :: acc) rest
+        | _ -> Error (field ^ "-must-be-list-of-strings")
+      in
+      loop [] values
+  | Some _ -> Error (field ^ "-must-be-list-of-strings")
+
 let bind_result result f = match result with Ok value -> f value | Error _ as e -> e
 
 let official_serializer_pin_of_json json =
@@ -246,19 +288,38 @@ let official_serializer_pin_of_json json =
         let* authority = required_string_field "authority" json in
         let* source_uri = optional_string_field "sourceUri" json in
         let* content_digest = optional_string_field "contentDigest" json in
+        let* source_repository_ref =
+          optional_string_field "sourceRepositoryRef" json
+        in
+        let* crate_name = optional_string_field "crateName" json in
+        let* crate_version = optional_string_field "crateVersion" json in
+        let* ir_format = optional_string_field "irFormat" json in
         let* text_grammar_version =
           optional_string_field "textGrammarVersion" json
         in
         let* instruction_set_version =
           optional_string_field "instructionSetVersion" json
         in
+        let* binary_tool_name = optional_string_field "binaryToolName" json in
         let* validation_command = optional_string_field "validationCommand" json in
+        let* supported_cli_subcommands =
+          optional_string_list_field "supportedCliSubcommands" json
+        in
+        let* accepted_input_extensions =
+          optional_string_list_field "acceptedInputExtensions" json
+        in
+        let* generated_output_extensions =
+          optional_string_list_field "generatedOutputExtensions" json
+        in
         let* verified_official = required_bool_field "verifiedOfficial" json in
         Ok
           (make_official_serializer_pin ?source_uri ?content_digest
-             ?text_grammar_version ?instruction_set_version
-             ?validation_command ~verified_official ~pin_kind ~contract_name
-             ~contract_version ~authority ())
+             ?source_repository_ref ?crate_name ?crate_version ?ir_format
+             ?text_grammar_version ?instruction_set_version ?binary_tool_name
+             ?validation_command ~supported_cli_subcommands
+             ~accepted_input_extensions ~generated_output_extensions
+             ~verified_official ~pin_kind ~contract_name ~contract_version
+             ~authority ())
   | _ -> Error "serializer-pin-json-must-be-object"
 
 let official_serializer_pin_of_string text =
@@ -302,7 +363,13 @@ let official_serializer_pin_failures pin =
       if Option.is_none pin.text_grammar_version then
         failures := "text-grammar-version-required" :: !failures
   | "official-serializer-command-contract"
-  | "official-serializer-library-interface"
+  | "official-serializer-library-interface" ->
+      if Option.is_none pin.instruction_set_version then
+        failures := "instruction-set-version-required" :: !failures;
+      if Option.is_none pin.binary_tool_name then
+        failures := "binary-tool-name-required" :: !failures;
+      if Option.is_none pin.validation_command then
+        failures := "validation-command-required" :: !failures
   | "official-zkir-linter-validation-contract" ->
       if Option.is_none pin.validation_command then
         failures := "validation-command-required" :: !failures
@@ -2131,6 +2198,11 @@ let official_serializer_contract_json ?official_serializer_pin rows =
     | Some pin when serializer_contract_pinned -> field pin
     | _ -> `Null
   in
+  let pinned_list field =
+    match official_serializer_pin with
+    | Some pin when serializer_contract_pinned -> string_list_json (field pin)
+    | _ -> `List []
+  in
   let official_format_finalized = serializer_contract_pinned in
   let pin_blockers =
     match official_serializer_pin, pin_valid_shape, pin_verified_official with
@@ -2170,10 +2242,30 @@ let official_serializer_contract_json ?official_serializer_pin rows =
       ("pinnedOfficialContract", pinned (fun pin -> `String pin.contract_name));
       ( "pinnedOfficialContractVersion",
         pinned (fun pin -> `String pin.contract_version) );
+      ( "pinnedOfficialSourceUri",
+        pinned (fun pin -> opt_string_json pin.source_uri) );
+      ( "pinnedOfficialContentDigest",
+        pinned (fun pin -> opt_string_json pin.content_digest) );
+      ( "pinnedOfficialSourceRepositoryRef",
+        pinned (fun pin -> opt_string_json pin.source_repository_ref) );
+      ( "pinnedOfficialCrateName",
+        pinned (fun pin -> opt_string_json pin.crate_name) );
+      ( "pinnedOfficialCrateVersion",
+        pinned (fun pin -> opt_string_json pin.crate_version) );
+      ( "pinnedOfficialIrFormat",
+        pinned (fun pin -> opt_string_json pin.ir_format) );
       ( "officialTextGrammarVersion",
         pinned (fun pin -> opt_string_json pin.text_grammar_version) );
       ( "officialZkirInstructionSetVersion",
         pinned (fun pin -> opt_string_json pin.instruction_set_version) );
+      ( "pinnedOfficialBinaryToolName",
+        pinned (fun pin -> opt_string_json pin.binary_tool_name) );
+      ( "pinnedOfficialSupportedCliSubcommands",
+        pinned_list (fun pin -> pin.supported_cli_subcommands) );
+      ( "pinnedOfficialAcceptedInputExtensions",
+        pinned_list (fun pin -> pin.accepted_input_extensions) );
+      ( "pinnedOfficialGeneratedOutputExtensions",
+        pinned_list (fun pin -> pin.generated_output_extensions) );
       ("officialLinterContractPinned", `Bool official_linter_contract_pinned);
       ( "officialSerializerToolContractPinned",
         `Bool official_serializer_tool_contract_pinned );
@@ -2204,15 +2296,28 @@ let official_serializer_contract_json ?official_serializer_pin rows =
                 "Current tutorials expose compact-zkir-lint as an optional inspection tool over generated zkir/ directories." );
             ( "textGrammarAvailability",
               `String
-                "No public Midnight textual ZKIR grammar was found in the current docs pass; CABOL must keep candidate text non-official until one is pinned." );
+                "The public midnight-ledger zkir crate defines a serde JSON IR and zkir CLI contract, but CABOL has not implemented a writer from its typed official-text AST into that IR yet." );
           ] );
       ( "observedOfficialArtifactContract",
         `Assoc
           [
+            ( "publicZkirCrate",
+              `String "midnightntwrk/midnight-ledger/zkir" );
+            ("publicZkirCrateVersion", `String "midnight-zkir 2.1.0");
+            ("publicIrSourceTag", `String "ir-source[v2-generic]");
+            ("publicInstructionTag", `String "ir-instruction[v2]");
+            ("publicJsonVersionRange", `String "2.0..2.1");
             ("textZkirSuffix", `String ".zkir");
             ("binaryZkirSuffix", `String ".bzkir");
             ("proverKeySuffix", `String ".prover");
             ("verifierKeySuffix", `String ".verifier");
+            ("acceptedInputExtensions", string_list_json [ ".zkir"; ".bzkir" ]);
+            ( "generatedOutputExtensions",
+              string_list_json [ ".bzkir"; ".prover"; ".verifier" ] );
+            ( "serializerCliSubcommands",
+              string_list_json
+                [ "mock-compile"; "mock-compile-many"; "compile"; "compile-many" ]
+            );
             ( "managedArtifactDirectories",
               string_list_json [ "compiler"; "contract"; "keys"; "zkir" ] );
             ( "optionalLinterCommand",
@@ -2326,8 +2431,33 @@ let official_text_json
         field_or_null "pinnedOfficialContract" serializer_contract );
       ( "pinnedOfficialSerializerContractVersion",
         field_or_null "pinnedOfficialContractVersion" serializer_contract );
+      ( "pinnedOfficialSourceUri",
+        field_or_null "pinnedOfficialSourceUri" serializer_contract );
+      ( "pinnedOfficialContentDigest",
+        field_or_null "pinnedOfficialContentDigest" serializer_contract );
+      ( "pinnedOfficialSourceRepositoryRef",
+        field_or_null "pinnedOfficialSourceRepositoryRef" serializer_contract );
+      ( "pinnedOfficialCrateName",
+        field_or_null "pinnedOfficialCrateName" serializer_contract );
+      ( "pinnedOfficialCrateVersion",
+        field_or_null "pinnedOfficialCrateVersion" serializer_contract );
+      ( "pinnedOfficialIrFormat",
+        field_or_null "pinnedOfficialIrFormat" serializer_contract );
       ( "officialTextGrammarVersion",
         field_or_null "officialTextGrammarVersion" serializer_contract );
+      ( "officialZkirInstructionSetVersion",
+        field_or_null "officialZkirInstructionSetVersion" serializer_contract );
+      ( "pinnedOfficialBinaryToolName",
+        field_or_null "pinnedOfficialBinaryToolName" serializer_contract );
+      ( "pinnedOfficialSupportedCliSubcommands",
+        field_or_null "pinnedOfficialSupportedCliSubcommands"
+          serializer_contract );
+      ( "pinnedOfficialAcceptedInputExtensions",
+        field_or_null "pinnedOfficialAcceptedInputExtensions"
+          serializer_contract );
+      ( "pinnedOfficialGeneratedOutputExtensions",
+        field_or_null "pinnedOfficialGeneratedOutputExtensions"
+          serializer_contract );
       ( "candidateIsOfficialZkir",
         field_or_null "candidateIsOfficialZkir" serializer_contract );
       ( "officialGrammarPinned",
@@ -2398,8 +2528,30 @@ let official_text_summary_json
         field_or_null "pinnedOfficialSerializerContract" text );
       ( "pinnedOfficialSerializerContractVersion",
         field_or_null "pinnedOfficialSerializerContractVersion" text );
+      ( "pinnedOfficialSourceUri",
+        field_or_null "pinnedOfficialSourceUri" text );
+      ( "pinnedOfficialContentDigest",
+        field_or_null "pinnedOfficialContentDigest" text );
+      ( "pinnedOfficialSourceRepositoryRef",
+        field_or_null "pinnedOfficialSourceRepositoryRef" text );
+      ( "pinnedOfficialCrateName",
+        field_or_null "pinnedOfficialCrateName" text );
+      ( "pinnedOfficialCrateVersion",
+        field_or_null "pinnedOfficialCrateVersion" text );
+      ( "pinnedOfficialIrFormat",
+        field_or_null "pinnedOfficialIrFormat" text );
       ( "officialTextGrammarVersion",
         field_or_null "officialTextGrammarVersion" text );
+      ( "officialZkirInstructionSetVersion",
+        field_or_null "officialZkirInstructionSetVersion" text );
+      ( "pinnedOfficialBinaryToolName",
+        field_or_null "pinnedOfficialBinaryToolName" text );
+      ( "pinnedOfficialSupportedCliSubcommands",
+        field_or_null "pinnedOfficialSupportedCliSubcommands" text );
+      ( "pinnedOfficialAcceptedInputExtensions",
+        field_or_null "pinnedOfficialAcceptedInputExtensions" text );
+      ( "pinnedOfficialGeneratedOutputExtensions",
+        field_or_null "pinnedOfficialGeneratedOutputExtensions" text );
       ("candidateIsOfficialZkir", field_or_null "candidateIsOfficialZkir" text);
       ("officialGrammarPinned", field_or_null "officialGrammarPinned" text);
       ( "officialSerializerImplemented",

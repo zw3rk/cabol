@@ -1211,9 +1211,14 @@ Current implementation status against that path:
 - In progress: MZK-F serializer-pin validation. Embedding callers may
   pass an optional versioned serializer pin. The current validator
   distinguishes no pin, invalid pin shape, shape-valid but unverified
-  pin, and verified-official pin metadata, but it still keeps official
-  emission blocked because no public official grammar/tool contract is
-  pinned or implemented yet.
+  pin, and verified-official pin metadata. Verified serializer command
+  pins can now carry the public `midnightntwrk/midnight-ledger` `zkir`
+  crate contract: `midnight-zkir` 2.1.0, `IrSource` JSON version
+  2.0/2.1, `ir-source[v2-generic]`, `ir-instruction[v2]`, the `zkir`
+  CLI subcommands, and `.zkir` / `.bzkir` / key artifact suffixes. It
+  still keeps official emission blocked because CABOL has not yet
+  implemented and validated a writer from the typed official-text AST to
+  that public IR.
 - Still not done: official `.zkir` serialization, binary `.bzkir`,
   prover/verifier keys, proof runner integration, official success
   manifests, witness/private input promotion, full ABI input adapters,
@@ -1270,18 +1275,24 @@ git diff --check
 
 #### MZK-F.2: Pin The Real Official Serializer Contract
 
-Status: blocked on an official public grammar, command contract, or
-library interface CABOL can validate. The compiler has the intake and
-manifest surfaces, but the actual contract is still absent.
+Status: partially advanced. The public `midnightntwrk/midnight-ledger`
+`zkir` crate now provides a concrete command/library contract CABOL can
+record: `midnight-zkir` 2.1.0 accepts `IrSource` JSON version 2.0/2.1,
+serializes tagged `.bzkir`, and exposes `zkir` CLI validation/keygen
+entry points. CABOL can ingest that contract through a verified
+serializer-command pin, but it does not yet ship a default pinned writer
+or validate generated output against the crate.
 
-Next actions once the official contract exists:
+Next actions:
 
 1. Record the exact authority, source URI, content digest, contract
    name, contract version, target, and pin kind.
-2. Record whether the pinned contract is a textual grammar, command
-   contract, library interface, or validation/linter contract.
-3. Record the serializer validation command or library entry point when
-   the contract defines one.
+2. Record whether the pinned contract is the public ZKIR JSON IR command
+   contract, a future textual grammar, a library interface, or a
+   validation/linter contract.
+3. Record the validation command or library entry point. For the public
+   CLI contract this is `zkir mock-compile <candidate>` for JSON IR
+   validation before key generation.
 4. Validate the pin using the same strict loader available to CLI,
    batch, watch, and embedding callers.
 5. Update golden manifests/proof indexes so `pinStatus` moves to the
@@ -1666,13 +1677,15 @@ binary/key generation. MZK-E is also closed: the fake proof-tool
 lifecycle harness exercises version probing, invocation, missing/empty/
 stale delegated outputs, and incompatible versions without invoking a
 real official tool or claiming official success. MZK-F is now in
-progress: the serializer contract records the current public evidence,
-the exact missing official pin, and the result of any explicit
-serializer-pin record supplied by an embedding caller. Invalid and
-unverified pins are machine-visible but remain fail-closed; the official
-textual grammar or serializer/tool interface is still not pinned. Later
-items remain blocked until their predecessors supply the machine
-contract they depend on. MZK-N has one direct-emitter slice shipped:
+progress: the serializer contract records the public `midnight-zkir`
+v2 JSON/CLI evidence, the exact missing official pin, and the result of
+any explicit serializer-pin record supplied by an embedding caller.
+Invalid and unverified pins are machine-visible but remain fail-closed;
+verified command pins can identify the public crate, Git ref, IR format,
+instruction-set version, CLI subcommands, and artifact suffixes. Later
+items remain blocked until CABOL implements and validates the writer
+that targets that machine contract. MZK-N has one direct-emitter slice
+shipped:
 unsupported expression/operation rows now carry machine failure phase,
 stable diagnostic codes, redaction status, source locations, and
 target/backend/circuit/artifact context through the direct plan and
@@ -1685,7 +1698,7 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-C | Closed | official proof tool contract metadata | Record the future official proof tool/library contract in manifests and proof indexes without invoking it yet: configured command or library name, discovery source, version-probe policy, required inputs, required outputs, expected artifact suffixes, and fail-closed status. | `officialDirectProofArtifacts` distinguishes unconfigured, configured-but-not-run, missing-tool, and serializer-blocked states while keeping `officialZkir: false` and `rawZkirEmitted: false`. |
 | MZK-D | Closed | direct writer versus delegated tool decision | Make the explicit engineering decision for official text/binary/key generation: CABOL-owned serializer/writer, official Midnight tool delegation, or official library binding. Document inputs, outputs, determinism expectations, versioning, and error classification. | The design names one primary path, fallback policy if any, and the exact command/library contract. There is no ambiguous "maybe direct, maybe tool" wording in the active acceptance gate. |
 | MZK-E | Closed | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
-| MZK-F | In progress; pin validator shipped, still blocked on official grammar/tool contract | official grammar or serializer contract pin | Pin the actual official `.zkir` grammar or official tool/library serializer interface. Replace the current staging-candidate contract with a versioned contract CABOL can validate. | The serializer contract moves from "grammar/tool unpinned" or "pin invalid/unverified" to a verified pinned version while still blocking emission until validator and output checks are implemented. |
+| MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, writer still absent | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, and validation command. | Verified pins can identify the public ZKIR contract while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL implements and validates output against that contract. |
 | MZK-G | Blocked on MZK-F | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written. | Pure hash and the other phase-4 pure fixtures produce deterministic official `.zkir` plus source map without Compact. Unsupported rows fail with structured emitter diagnostics before writing official text. |
 | MZK-H | Blocked on MZK-G | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map checks pass. Do not claim proof artifacts if `.bzkir`/keys are not requested or not yet part of the selected gate. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
 | MZK-I | Blocked on MZK-H and delegated tool lifecycle | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, and generation statuses for the pure milestone. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts. Any missing/empty/stale/incompatible output makes the official compile fail. |
@@ -2841,8 +2854,9 @@ Fifteenth implementation slice (2026-07-02):
   `official-zkir-serializer-unimplemented`, `officialZkir: false`, and
   `rawZkirEmitted: false` remain mandatory.
 - This still does not close MZK-F. The compiler can now ingest the real
-  official pin as soon as it exists, but the actual official
-  grammar/tool contract still has not been identified in public docs.
+  official pin once one is selected, but at that point the concrete
+  public ZKIR command/library contract had not yet been recorded in
+  CABOL's pin metadata.
 
 Sixteenth implementation slice (2026-07-02):
 
@@ -2998,6 +3012,37 @@ Nineteenth implementation slice (2026-07-02):
 - This does not close MZK-N or MZK-O. Non-emitter failure layers, the
   full lowerer-gap inventory, and property expectation forms remain
   open.
+
+Twentieth implementation slice (2026-07-03):
+
+- CABOL's official serializer pin schema now records the public
+  `midnightntwrk/midnight-ledger` ZKIR v2 command/library contract:
+  source repository ref, crate name/version, IR format, instruction-set
+  version, binary tool name, supported CLI subcommands, accepted input
+  suffixes, and generated output suffixes.
+- The in-tree verified serializer-command pin used by tests now points
+  at `midnight-zkir` 2.1.0 on the public `ledger-8` source ref
+  `b3551952593f44e82308ca4802bfb849453ea199`, with
+  `ir-source-v2.1`, `serde-json-ir-source-v2-generic`, `zkir
+  mock-compile <candidate>`, `.zkir`/`.bzkir` inputs, and `.bzkir` /
+  `.prover` / `.verifier` outputs.
+- `contract.direct-zkir-official-text.json`,
+  `officialDirectText` summaries,
+  `officialDirectSerializerToolContract`, and
+  `officialDirectBackendReadiness` now surface the pinned source URI,
+  digest/ref, crate metadata, IR format, instruction-set version, tool
+  name, CLI subcommands, and artifact suffix lists when a verified
+  serializer-command pin is supplied.
+- Verified serializer command/library pins now require both
+  `instructionSetVersion` and `binaryToolName` in addition to the
+  validation command. Linter-only pins remain separate and do not pin a
+  serializer contract.
+- This still does not close MZK-F or MZK-G. CABOL can record the public
+  ZKIR contract precisely, but it still has not implemented a writer
+  from the typed official-text AST to official `IrSource` JSON, has not
+  invoked `zkir mock-compile` on generated output, and still keeps
+  `officialSerializerImplemented: false`, `officialZkir: false`, and
+  `rawZkirEmitted: false`.
 
 Required work:
 

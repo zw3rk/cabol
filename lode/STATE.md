@@ -1688,8 +1688,18 @@ key, empty verifier key, and stale output under
 `official-proof-artifact-lifecycle`. Even a complete fake lifecycle
 remains untrusted: `officialZkir` and `rawZkirEmitted` stay false, and
 the fake harness writes no official artifact files.
-MZK-F is in progress but not closed. The serializer contract now records
-the current public evidence and exact missing pin:
+MZK-F is in progress but not closed. The serializer contract records
+public evidence from the `midnightntwrk/midnight-ledger` `zkir` crate:
+`midnight-zkir` 2.1.0 exposes an `IrSource` JSON loader for version
+2.0/2.1 input, tagged binary serialization for `.bzkir`, and `zkir`
+CLI subcommands `mock-compile`, `mock-compile-many`, `compile`, and
+`compile-many`. CABOL mirrors this evidence as
+`publicZkirCrate`, `publicZkirCrateVersion`, `publicIrSourceTag`,
+`publicInstructionTag`, `publicJsonVersionRange`,
+`serializerCliSubcommands`, accepted input extensions `.zkir` /
+`.bzkir`, and generated output extensions `.bzkir`, `.prover`, and
+`.verifier`. With no explicit pin, the serializer contract still
+records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
 `pinDecisionStatus:
 awaiting-official-grammar-or-serializer-interface`, null pinned contract
@@ -1726,6 +1736,11 @@ contract: `officialLinterContractPinned` may be true while
 `pinnedOfficialSerializerContract` stays null,
 `officialGrammarPinned` stays false, and
 `official-zkir-serializer-contract-unpinned` remains a blocker.
+Verified serializer-command pins can now also record
+`sourceRepositoryRef`, `crateName`, `crateVersion`, `irFormat`,
+`binaryToolName`, `supportedCliSubcommands`, `acceptedInputExtensions`,
+and `generatedOutputExtensions`; verified command/library pins must name
+both an instruction-set version and a binary/tool name.
 The pin schema now also has strict JSON intake:
 `official_serializer_pin_of_string`, `official_serializer_pin_from_file`,
 `--midnight-official-serializer-pin FILE`, and the

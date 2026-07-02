@@ -2357,6 +2357,37 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
     | `String value -> Some value
     | _ -> None
   in
+  let pinned_source_uri = field_or_null "pinnedOfficialSourceUri" official_text in
+  let pinned_content_digest =
+    field_or_null "pinnedOfficialContentDigest" official_text
+  in
+  let pinned_source_repository_ref =
+    field_or_null "pinnedOfficialSourceRepositoryRef" official_text
+  in
+  let pinned_crate_name =
+    field_or_null "pinnedOfficialCrateName" official_text
+  in
+  let pinned_crate_version =
+    field_or_null "pinnedOfficialCrateVersion" official_text
+  in
+  let pinned_ir_format =
+    field_or_null "pinnedOfficialIrFormat" official_text
+  in
+  let pinned_instruction_set_version =
+    field_or_null "officialZkirInstructionSetVersion" official_text
+  in
+  let pinned_binary_tool_name =
+    field_or_null "pinnedOfficialBinaryToolName" official_text
+  in
+  let pinned_cli_subcommands =
+    field_or_null "pinnedOfficialSupportedCliSubcommands" official_text
+  in
+  let pinned_input_extensions =
+    field_or_null "pinnedOfficialAcceptedInputExtensions" official_text
+  in
+  let pinned_output_extensions =
+    field_or_null "pinnedOfficialGeneratedOutputExtensions" official_text
+  in
   let planned_circuits =
     string_list_field "officialTextCandidateCircuits" official_text
   in
@@ -2576,6 +2607,17 @@ let official_serializer_tool_contract_json ~requested_official ~backend_mode
       ("pinnedOfficialSerializerContract", option_string_json pinned_contract);
       ( "pinnedOfficialSerializerContractVersion",
         option_string_json pinned_contract_version );
+      ("pinnedOfficialSourceUri", pinned_source_uri);
+      ("pinnedOfficialContentDigest", pinned_content_digest);
+      ("pinnedOfficialSourceRepositoryRef", pinned_source_repository_ref);
+      ("pinnedOfficialCrateName", pinned_crate_name);
+      ("pinnedOfficialCrateVersion", pinned_crate_version);
+      ("pinnedOfficialIrFormat", pinned_ir_format);
+      ("officialZkirInstructionSetVersion", pinned_instruction_set_version);
+      ("pinnedOfficialBinaryToolName", pinned_binary_tool_name);
+      ("pinnedOfficialSupportedCliSubcommands", pinned_cli_subcommands);
+      ("pinnedOfficialAcceptedInputExtensions", pinned_input_extensions);
+      ("pinnedOfficialGeneratedOutputExtensions", pinned_output_extensions);
       ("validationCommand", option_string_json validation_command);
       ( "validationCommandConfigured",
         `Bool (Option.is_some validation_command) );
@@ -4599,8 +4641,30 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
         field_or_null "pinnedOfficialSerializerContract" official_text );
       ( "pinnedOfficialSerializerContractVersion",
         field_or_null "pinnedOfficialSerializerContractVersion" official_text );
+      ( "pinnedOfficialSourceUri",
+        field_or_null "pinnedOfficialSourceUri" official_text );
+      ( "pinnedOfficialContentDigest",
+        field_or_null "pinnedOfficialContentDigest" official_text );
+      ( "pinnedOfficialSourceRepositoryRef",
+        field_or_null "pinnedOfficialSourceRepositoryRef" official_text );
+      ( "pinnedOfficialCrateName",
+        field_or_null "pinnedOfficialCrateName" official_text );
+      ( "pinnedOfficialCrateVersion",
+        field_or_null "pinnedOfficialCrateVersion" official_text );
+      ( "pinnedOfficialIrFormat",
+        field_or_null "pinnedOfficialIrFormat" official_text );
       ( "officialTextGrammarVersion",
         field_or_null "officialTextGrammarVersion" official_text );
+      ( "officialZkirInstructionSetVersion",
+        field_or_null "officialZkirInstructionSetVersion" official_text );
+      ( "pinnedOfficialBinaryToolName",
+        field_or_null "pinnedOfficialBinaryToolName" official_text );
+      ( "pinnedOfficialSupportedCliSubcommands",
+        field_or_null "pinnedOfficialSupportedCliSubcommands" official_text );
+      ( "pinnedOfficialAcceptedInputExtensions",
+        field_or_null "pinnedOfficialAcceptedInputExtensions" official_text );
+      ( "pinnedOfficialGeneratedOutputExtensions",
+        field_or_null "pinnedOfficialGeneratedOutputExtensions" official_text );
       ( "officialGrammarPinned",
         field_or_null "officialGrammarPinned" official_text );
       ( "officialSerializerImplemented",
