@@ -743,6 +743,49 @@ let decl_of_operand declarations = function
       | None -> find_decl declarations field)
   | OpLiteral _ | OpInteger _ | OpBool _ | OpFunctionCall _ -> None
 
+let group_path_contains_records group_path records =
+  let expected = List.map normalized_name records in
+  let path = List.map normalized_name group_path in
+  let rec starts_with haystack needle =
+    match (haystack, needle) with
+    | _, [] -> true
+    | head :: rest, wanted :: wanted_rest ->
+        String.equal head wanted && starts_with rest wanted_rest
+    | [], _ :: _ -> false
+  in
+  let rec contains = function
+    | [] -> expected = []
+    | _ :: rest as current -> starts_with current expected || contains rest
+  in
+  expected <> [] && contains path
+
+let declarations_under_group_operand declarations = function
+  | OpIdentifier id -> (
+      match find_decl declarations id with
+      | Some _ -> []
+      | None ->
+          declarations
+          |> List.filter (fun (d : declaration) ->
+                 group_path_contains_records d.group_path [ id ]))
+  | OpQualified (field, record) -> (
+      match find_decl_in_group declarations field [ record ] with
+      | Some _ -> []
+      | None ->
+          declarations
+          |> List.filter (fun (d : declaration) ->
+                 group_path_contains_records d.group_path [ record; field ]))
+  | OpQualifiedMulti (field, records) -> (
+      match find_decl_in_group declarations field records with
+      | Some _ -> []
+      | None ->
+          let path = List.rev records @ [ field ] in
+          declarations
+          |> List.filter (fun (d : declaration) ->
+                 group_path_contains_records d.group_path path))
+  | OpArrayAccess _ | OpQualifiedArray _ | OpLiteral _ | OpInteger _ | OpBool _
+  | OpFunctionCall _ ->
+      []
+
 let bytes_width compact_type =
   if String.length compact_type >= 7 && String.sub compact_type 0 6 = "Bytes<" then
     try
@@ -1814,6 +1857,23 @@ let goback_empty_exit_diagnostic loc expected =
     (Printf.sprintf
        "This entry circuit returns %s through GOBACK RETURNING, so bare GOBACK, ACCEPT, and EXIT-CIRCUIT cannot be used on another path."
        expected)
+
+let goback_returning_group_diagnostic loc op fields =
+  let show_decl_operand (decl : declaration) =
+    match decl.group_path with
+    | [] -> decl.source_name
+    | path -> String.concat " OF " (decl.source_name :: List.rev path)
+  in
+  let example =
+    match fields with
+    | first :: _ -> show_decl_operand first
+    | [] -> "<group leaf>"
+  in
+  diagnostic Error loc "MIDNIGHT-GROUP-001"
+    (Printf.sprintf
+       "GOBACK RETURNING group item %s is not a scalar Midnight proof output. Return a leaf field such as %s, or use MOVE CORRESPONDING for group copies. Whole-group returns are not yet part of the MIDNIGHT-ZKIR-V1 ABI."
+       (Cabol_common.Ast_pp.show_operand op)
+       example)
 
 let perform_missing_paragraph_diagnostic loc name =
   diagnostic Error loc "MIDNIGHT-PERFORM-001"
@@ -11650,6 +11710,11 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
           [ returning_privacy_diagnostic stmt.loc value ]
         else []
       in
+      let group_diags =
+        match declarations_under_group_operand declarations value with
+        | [] -> []
+        | fields -> [ goback_returning_group_diagnostic stmt.loc value fields ]
+      in
       ( value_expr.guards
         @ [
             Return
@@ -11661,7 +11726,7 @@ let rec lower_statement env declarations conditions paragraphs active stmt =
           ],
         validate_operand_intrinsics declarations stmt.loc value
         @ validate_operand_maps declarations stmt.loc value
-        @ value_expr.diagnostics @ privacy_diags )
+        @ value_expr.diagnostics @ privacy_diags @ group_diags )
   | StringStmt string_stmt ->
       lower_string_statement env declarations stmt.loc string_stmt
   | UnstringStmt unstring_stmt ->

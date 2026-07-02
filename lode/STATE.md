@@ -2130,28 +2130,33 @@ output plus explicit verifier success in both the inline manifest data
 and the standalone replay artifact.
 This is still not full official ZKIR support. Verified official-direct
 success is now real only for the first pure-hash path, the first scalar
-read-only ledger return path, and the first byte-vector read-only ledger
-return path: each requires validated/promoted official text/source-map
-artifacts, delegated `.bzkir` / prover-key / verifier-key artifacts,
-replay input validation, proof generation, verifier acceptance, and
-explicitly verified proof-runner contract metadata before
-`officialZkir: true` and `rawZkirEmitted: true` appear. For the scalar
-ledger path, replay rejects missing, extra, duplicate, wrong-domain,
-negative, and overflow `ledgerSnapshots` rows as local `input-adapter`
-failures before proof-runner invocation. For the byte-vector ledger
-path, replay rejects short, long, and wrong-domain `Bytes<32>`
-`ledgerSnapshots` rows before proof-runner invocation. For future map
-lookup paths, replay validation already checks `mapBoundary` metadata,
-requires `value.mapEntries`, validates each key/value payload, rejects
-duplicate normalized keys, and redacts the supplied entries, but that
-validation is not an official map lookup promotion. Map lookup still needs
-IrSource/proof semantics for map-root binding, membership or
-non-membership evidence, selected-key binding, and duplicate-key
-semantics before generated proof-runner artifacts can cover it.
-Unverified runner success, verifier rejection, other bad replay inputs,
-stale artifacts, disclosed writes, group ledger reads, actual map lookup
-ledger reads, witnesses, and the bulletin-board flows still remain
-blocked or candidate-only.
+read-only ledger return path, the first byte-vector read-only ledger
+return path, and the first qualified group-leaf ledger return path:
+each requires validated/promoted official text/source-map artifacts,
+delegated `.bzkir` / prover-key / verifier-key artifacts, replay input
+validation, proof generation, verifier acceptance, and explicitly
+verified proof-runner contract metadata before `officialZkir: true` and
+`rawZkirEmitted: true` appear. For the scalar ledger path, replay
+rejects missing, extra, duplicate, wrong-domain, negative, and overflow
+`ledgerSnapshots` rows as local `input-adapter` failures before
+proof-runner invocation. For the byte-vector ledger path, replay rejects
+short, long, and wrong-domain `Bytes<32>` `ledgerSnapshots` rows before
+proof-runner invocation. For the group-leaf path, a qualified elementary
+ledger field such as `ACCOUNT-NONCE OF ACCOUNT-STATE` is promoted as the
+leaf's compact ledger-snapshot input while preserving the ABI
+`groupPath`; a whole-group `GOBACK RETURNING ACCOUNT-STATE` now fails
+with `MIDNIGHT-GROUP-001` instead of silently becoming a scalar proof
+output. For future map lookup paths, replay validation already checks
+`mapBoundary` metadata, requires `value.mapEntries`, validates each
+key/value payload, rejects duplicate normalized keys, and redacts the
+supplied entries, but that validation is not an official map lookup
+promotion. Map lookup still needs IrSource/proof semantics for map-root
+binding, membership or non-membership evidence, selected-key binding,
+and duplicate-key semantics before generated proof-runner artifacts can
+cover it. Unverified runner success, verifier rejection, other bad
+replay inputs, stale artifacts, disclosed writes, whole-group ledger
+returns, actual map lookup ledger reads, witnesses, and the
+bulletin-board flows still remain blocked or candidate-only.
 With no explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
@@ -2372,10 +2377,10 @@ remains candidate text only: `officialZkir: false`,
 `rawZkirEmitted: false`, and `officialFormatFinalized: false` are still
 required. The later verified official-direct gate can now promote only
 the first pure-hash circuit, the first scalar read-only ledger return
-circuit, and the first byte-vector read-only ledger return circuit after
-official text/map, delegated proof artifacts, replay validation,
-verifier acceptance, and verified proof-runner contract metadata all
-succeed.
+circuit, the first byte-vector read-only ledger return circuit, and the
+first qualified group-leaf ledger return circuit after official
+text/map, delegated proof artifacts, replay validation, verifier
+acceptance, and verified proof-runner contract metadata all succeed.
 The model can classify deterministic boundary circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
@@ -2394,8 +2399,9 @@ The backend policy lists `compact-managed-zkir` and
 currently promoted subset and the official text/map, delegated proof
 artifacts, replay input, verifier result, and verified proof-runner
 contract all pass. Only the pure-hash, scalar read-only ledger return,
-and byte-vector read-only ledger return fixtures currently satisfy that
-full gate. The CLI exposes this policy through
+byte-vector read-only ledger return, and qualified group-leaf ledger
+return fixtures currently satisfy that full gate. The CLI exposes this
+policy through
 `--midnight-backend MODE` on `compile`, `batch`, and `watch`; valid
 modes are `compact-managed-zkir`, `experimental-direct-handoff`, and
 `official-direct-zkir`, with the last mode intentionally limited to the
@@ -2451,8 +2457,8 @@ ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
 ledger snapshots and disclosed `MAP-OF` output metadata.
 `dune exec test/test_midnight.exe` compares those full
 `contract.midnight-abi.json.golden` files against the backend renderer;
-the focused Midnight suite contains 400 tests after the map-shaped replay
-validation slice. The sidecar is still ABI
+the focused Midnight suite contains 401 tests after the qualified
+group-leaf ledger-read promotion slice. The sidecar is still ABI
 metadata only:
 it keeps
 `officialZkir: false` and `rawZkirEmitted: false`. The manifest also

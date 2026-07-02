@@ -2722,6 +2722,44 @@ END CONTRACT READ-ONLY-LEDGER-BYTES.
          \  ]"
          ledger_key_hex_32)
   in
+  let read_only_ledger_group_leaf_program =
+    parse_source ~filename:"read_only_ledger_group_leaf_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. READ-ONLY-LEDGER-GROUP-LEAF.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 ACCOUNT-STATE.
+   05 ACCOUNT-NONCE PIC 9 VALUE 0.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT READ-NONCE.
+    GOBACK RETURNING ACCOUNT-NONCE OF ACCOUNT-STATE.
+
+END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
+|}
+  in
+  let read_only_ledger_group_leaf_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"READ-ONLY-LEDGER-GROUP-LEAF\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"read_nonce\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [\n\
+    \    { \"compactName\": \"account_nonce\", \"value\": { \"integer\": \"42\" } }\n\
+    \  ],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let read_only_ledger_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -2748,6 +2786,22 @@ END CONTRACT READ-ONLY-LEDGER-BYTES.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"read_key\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"read_key\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let read_only_ledger_group_leaf_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"read_nonce\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"read_nonce\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -3388,6 +3442,93 @@ END CONTRACT READ-ONLY-LEDGER-BYTES.
     (Sys.file_exists
        (Filename.concat bytes_ledger_dir
           "direct-zkir/official/read_key.proof.json"));
+  let group_leaf_dir, group_leaf_manifest, group_leaf_proof_index =
+    compile_with_scripts ~program_override:read_only_ledger_group_leaf_program
+      ~proof_runner_script:read_only_ledger_group_leaf_runner_script
+      ~replay_input_text:read_only_ledger_group_leaf_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_read_only_ledger_group_leaf_success" success_proof_script
+  in
+  assert_contains "verified group leaf ledger replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records snapshot"
+    {|"section": "ledgerSnapshots"|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records compact name"
+    {|"compactName": "account_nonce"|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records source name"
+    {|"sourceName": "ACCOUNT-NONCE"|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records group path"
+    {|"groupPath": [ "ACCOUNT-STATE" ]|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records promoted text"
+    {|"direct-zkir/official/read_nonce.zkir"|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records generated binary"
+    {|"direct-zkir/official/read_nonce.bzkir"|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records generated prover"
+    {|"direct-zkir/official/read_nonce.prover"|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records generated verifier"
+    {|"direct-zkir/official/read_nonce.verifier"|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records proof output"
+    {|"direct-zkir/official/read_nonce.proof.json"|} group_leaf_manifest;
+  assert_contains
+    "verified group leaf ledger replay records verification output"
+    {|"direct-zkir/official/read_nonce.verification.json"|}
+    group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay records success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay marks selected backend"
+    {|"backendModeStatus": "selected"|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay marks official zkir true"
+    {|"officialZkir": true|} group_leaf_manifest;
+  assert_contains "verified group leaf ledger replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} group_leaf_manifest;
+  assert_contains "verified group leaf proof index marks official true"
+    {|"officialZkir": true|} group_leaf_proof_index;
+  assert_contains "verified group leaf proof index records circuit"
+    {|"read_nonce"|} group_leaf_proof_index;
+  let group_leaf_official_text =
+    read_file
+      (Filename.concat group_leaf_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "group leaf official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    group_leaf_official_text;
+  assert_contains "group leaf official text counts one irsource input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+    group_leaf_official_text;
+  let group_leaf_ir_source_map =
+    read_file
+      (Filename.concat group_leaf_dir
+         "direct-zkir/official-text/read_nonce.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "group leaf irsource map records ledger binding"
+    {|"bindingKind": "ledger-snapshot"|} group_leaf_ir_source_map;
+  assert_contains "group leaf irsource map records source name"
+    {|"sourceName": "ACCOUNT-NONCE"|} group_leaf_ir_source_map;
+  assert_contains "group leaf irsource map records uint width"
+    {|"fieldBitWidths": [ 64 ]|} group_leaf_ir_source_map;
+  let group_leaf_replay_artifact =
+    read_file
+      (Filename.concat group_leaf_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified group leaf replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} group_leaf_replay_artifact;
+  assert_contains
+    "verified group leaf replay artifact records replay validation"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    group_leaf_replay_artifact;
+  assert_bool "verified group leaf replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat group_leaf_dir
+          "direct-zkir/official/read_nonce.bzkir"));
+  assert_bool "verified group leaf replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat group_leaf_dir
+          "direct-zkir/official/read_nonce.proof.json"));
   let assert_ledger_replay_validation_failure label ledger_snapshots
       expected_failure =
     let replay_input = read_only_ledger_replay_input_for ledger_snapshots in
@@ -17062,6 +17203,35 @@ END CONTRACT GOBACK-RETURNING-WITNESS.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-PRIVACY-003" ir.diagnostics
 
+let test_midnight_goback_returning_group_is_diagnostic _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GOBACK-RETURNING-GROUP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 ACCOUNT-STATE.
+   05 ACCOUNT-NONCE PIC 9 VALUE 0.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING ACCOUNT-STATE.
+
+END CONTRACT GOBACK-RETURNING-GROUP.
+|}
+  in
+  let program =
+    parse_source ~filename:"goback_returning_group.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-GROUP-001" ir.diagnostics
+
 let test_midnight_private_condition_goback_returning_is_diagnostic _ =
   let source =
     {|
@@ -29584,6 +29754,8 @@ let suite =
          >:: test_midnight_goback_returning_type_mismatch_is_diagnostic;
          "goback returning witness is diagnostic"
          >:: test_midnight_goback_returning_witness_is_diagnostic;
+         "goback returning group is diagnostic"
+         >:: test_midnight_goback_returning_group_is_diagnostic;
          "private condition goback returning is diagnostic"
          >:: test_midnight_private_condition_goback_returning_is_diagnostic;
          "map lookup lowers" >:: test_midnight_map_lookup_lowers;

@@ -68,12 +68,13 @@ target alias: UPLC already names the Plutus core artifact, while
 backend selection is explicit: `--midnight-backend` accepts
 `compact-managed-zkir`, `experimental-direct-handoff`, and gated
 `official-direct-zkir`. Official-direct remains fail-closed by default,
-but the first verified pure-hash path and first verified scalar
-read-only ledger return path plus the first verified byte-vector
-read-only ledger return path can now promote after official text/map
-validation, delegated proof artifact generation, replay input
-validation, verifier success, and verified proof-runner contract
-metadata all succeed. Map-shaped ledger snapshot replay validation now
+but the first verified pure-hash path, first verified scalar read-only
+ledger return path, first verified byte-vector read-only ledger return
+path, and first verified qualified group-leaf ledger return path can now
+promote after official text/map validation, delegated proof artifact
+generation, replay input validation, verifier success, and verified
+proof-runner contract metadata all succeed. Map-shaped ledger snapshot
+replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection, but it
 is not official map lookup promotion; map lookup still needs IrSource
