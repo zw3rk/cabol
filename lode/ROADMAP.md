@@ -3159,7 +3159,13 @@ dependencies.
   input premise from exact `COUNT 1` to `COUNT AT LEAST 1`, matching the
   runtime `WS-BANK-INPUTS < 1` guard; fresh non-theorem targets still
   build for the same profile and 16-source-hypothesis / 278-line theorem,
-  while warmed `CabolBlaster.Theorems` still times out after 300s. Treat
+  while warmed `CabolBlaster.Theorems` still times out after 300s. A
+  later Bank-13 regeneration confirmed the theorem-module ByteString
+  comparison open is now present next to the `equalsByteString`
+  owner-hash hypothesis; a warm 180s theorem rerun built `Spec` and
+  `Obligations`, then timed out in `Theorems`. Bank-13 is also past the
+  theorem-module well-formedness issue and remains proof-search/optimizer
+  shape work. Treat
   bank-00..02, bank-04..05, and
   bank-07..13 as strict proof-closure work over nonrecursive generated
   profiles, not missing in-source Blaster sections.

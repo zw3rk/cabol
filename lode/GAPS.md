@@ -343,6 +343,12 @@
 > `Diagnostics` still build with the same nonrecursive profile and
 > 16-source-hypothesis / 278-line theorem, while warmed `Theorems` still
 > times out after 300s.
+> A later Bank-13 regeneration confirmed the theorem-module ByteString
+> comparison open is now present next to the `equalsByteString`
+> owner-hash hypothesis. A warm 180s theorem rerun built `Spec` and
+> `Obligations`, then timed out in `Theorems`; the remaining Bank-13
+> blocker is proof-search/optimizer shape, not theorem-module
+> well-formedness.
 > That is not a known CABOL UPLC correctness gap.
 >
 > Previous

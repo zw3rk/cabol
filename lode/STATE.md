@@ -123,6 +123,16 @@ nonrecursive profile and 16-source-hypothesis / 278-line theorem; warmed
 `CabolBlaster.Theorems` still times out after 300s, so Bank-13 remains
 theorem-side proof-search work.
 
+2026-07-03 bank-13 hash-binding generator follow-up: a fresh
+`/tmp/cabol-bank13-byte-open-regression` dry-run regeneration confirms
+`Theorems.lean` now opens `PlutusCore.ByteString` before the
+`equalsByteString` owner-hash binding hypothesis. A first 180s Lake run
+spent its budget building the fresh dependency closure; a warm rerun
+built `CabolBlaster.Spec` and `CabolBlaster.Obligations`, then timed out
+in `CabolBlaster.Theorems` after 180s. Bank-13 is therefore also past the
+theorem-module ByteString well-formedness issue and remains theorem-side
+proof-search work.
+
 2026-07-02 bank payout lower-bound follow-up: bank-00, bank-02,
 bank-04, bank-05, and bank-11 through bank-13 now state attacker/cheque
 payout witnesses as `COUNT AT LEAST 1` instead of exact `COUNT 1` when
