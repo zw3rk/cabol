@@ -40,9 +40,12 @@
 > `Theorems` still times out after 300s. Generated-theorem scratch
 > variants that added explicit bounded-count/payment facts, unfolded
 > residual list-operation helpers, or retained all valid-context facts
-> also timed out. The next Bank-00 work should target a stronger
-> prepared-evaluator decomposition rather than another source theorem
-> pruning pass.
+> also timed out. A later bounded structural-split probe that destructured
+> `ctx`, `txInfo`, `scriptInfo`, signatories, and the `OUTPUTS OCCURS 3`
+> spine before `simp_all; blaster` still timed out after 300s. The next
+> Bank-00 work should target success-state/residual CEK continuation
+> reduction rather than another source theorem or generated structural
+> split pass.
 > A fresh Bank-02 lower-bound run now builds `Prepared`, `Obligations`,
 > and `Diagnostics` for a nonrecursive 83,895-byte / 1,030-line /
 > 159-builtin profile. A later input-field pass kept exact account

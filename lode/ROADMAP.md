@@ -2898,9 +2898,12 @@ dependencies.
   out after 300s. Generated-theorem scratch variants that added explicit
   bank/account output-count equalities plus an attacker-payment lower
   bound, unfolded residual list-operation helpers before `blaster`, or
-  retained all valid-context facts also timed out. Treat the next
-  Bank-00 step as prepared-evaluator/proof decomposition work, not
-  another source pruning pass.
+  retained all valid-context facts also timed out. A later bounded
+  structural-split probe destructured `ctx`, `txInfo`, `scriptInfo`,
+  signatories, and the `OUTPUTS OCCURS 3` spine before
+  `simp_all; blaster`; it still timed out after 300s. Treat the next
+  Bank-00 step as success-state/residual CEK continuation reduction, not
+  another source pruning or generated structural split pass.
   Later cheque probes added
   explicit source hypotheses for successful `VERIFY-ED25519-SIGNATURE`
   and extended the local prep-CEK patch with compact residual handling
