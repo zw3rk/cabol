@@ -2209,6 +2209,10 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     official_text;
   assert_contains "official text candidate records no pinned contract"
     {|"pinnedOfficialSerializerContract": null|} official_text;
+  assert_contains "official text candidate records no serializer pin"
+    {|"serializerPinProvided": false|} official_text;
+  assert_contains "official text candidate records no-pin validation"
+    {|"serializerPinValidationStatus": "no-pin-provided"|} official_text;
   assert_contains "official text candidate records no official grammar version"
     {|"officialTextGrammarVersion": null|} official_text;
   assert_contains "official text candidate records candidate role"
@@ -2331,6 +2335,8 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     manifest;
   assert_contains "manifest summary records no pinned serializer contract"
     {|"pinnedOfficialSerializerContract": null|} manifest;
+  assert_contains "manifest summary records no serializer pin"
+    {|"serializerPinProvided": false|} manifest;
   assert_contains "manifest summary records candidate is not official"
     {|"candidateIsOfficialZkir": false|} manifest;
   assert_contains "manifest summary records serializer blocker"
@@ -2347,6 +2353,211 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     manifest;
   assert_contains "manifest summary records format blocker"
     {|"official-zkir-format-unimplemented"|} manifest
+
+let test_midnight_official_serializer_pin_validation _ =
+  let program = parse_pure_hash_commitment () in
+  let invalid_pin =
+    Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
+      ~pin_kind:"unsupported-pin-kind" ~contract_name:""
+      ~contract_version:"" ~authority:"" ()
+  in
+  let invalid_dir = make_temp_dir "cabol_midnight_invalid_serializer_pin" in
+  let invalid =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:invalid_pin ~output_dir:invalid_dir program
+  in
+  assert_bool "invalid serializer pin remains fail closed"
+    (Cabol_midnight.Backend.has_errors invalid);
+  let invalid_manifest =
+    read_file (Filename.concat invalid_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "invalid pin is reported"
+    {|"serializerPinProvided": true|} invalid_manifest;
+  assert_contains "invalid pin shape is false"
+    {|"serializerPinValidShape": false|} invalid_manifest;
+  assert_contains "invalid pin is not verified"
+    {|"serializerPinVerifiedOfficial": false|} invalid_manifest;
+  assert_contains "invalid pin status is blocked"
+    {|"officialSerializerPinStatus": "blocked-invalid-official-zkir-contract"|}
+    invalid_manifest;
+  assert_contains "invalid pin validation status is invalid"
+    {|"serializerPinValidationStatus": "invalid-pin"|} invalid_manifest;
+  assert_contains "invalid pin records rejected decision"
+    {|"officialSerializerPinDecisionStatus": "rejected-invalid-official-serializer-pin"|}
+    invalid_manifest;
+  assert_contains "invalid pin records bad kind"
+    {|"pin-kind-not-accepted"|} invalid_manifest;
+  assert_contains "invalid pin records missing contract"
+    {|"contract-name-missing"|} invalid_manifest;
+  assert_contains "invalid pin records missing version"
+    {|"contract-version-missing"|} invalid_manifest;
+  assert_contains "invalid pin records missing authority"
+    {|"authority-missing"|} invalid_manifest;
+  assert_contains "readiness records invalid validation status"
+    {|"serializerPinValidationStatus": "invalid-pin"|} invalid_manifest;
+  assert_contains "readiness records invalid shape"
+    {|"serializerPinValidShape": false|} invalid_manifest;
+  assert_contains "invalid pin keeps no pinned official contract"
+    {|"pinnedOfficialSerializerContract": null|} invalid_manifest;
+  assert_contains "invalid pin keeps official zkir false"
+    {|"officialZkir": false|} invalid_manifest;
+  assert_contains "invalid pin keeps raw zkir false"
+    {|"rawZkirEmitted": false|} invalid_manifest;
+  let invalid_proof_index =
+    read_file (Filename.concat invalid_dir "contract.proof-artifacts.json")
+  in
+  assert_contains "proof index records invalid pin status"
+    {|"officialSerializerPinStatus": "blocked-invalid-official-zkir-contract"|}
+    invalid_proof_index;
+  let unverifiable_official_pin =
+    Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
+      ~pin_kind:"official-text-zkir-grammar"
+      ~contract_name:"midnight-zkir-text"
+      ~contract_version:"future-official-version"
+      ~authority:"midnight-official"
+      ~source_uri:
+        "https://docs.midnight.network/compact/reference/compact-reference"
+      ~text_grammar_version:"future-official-grammar"
+      ~verified_official:true ()
+  in
+  let unverifiable_dir =
+    make_temp_dir "cabol_midnight_unverifiable_official_serializer_pin"
+  in
+  let unverifiable =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:unverifiable_official_pin
+      ~output_dir:unverifiable_dir program
+  in
+  assert_bool "verified-looking pin without digest remains fail closed"
+    (Cabol_midnight.Backend.has_errors unverifiable);
+  let unverifiable_manifest =
+    read_file
+      (Filename.concat unverifiable_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "unverifiable official pin is rejected"
+    {|"serializerPinValidationStatus": "invalid-pin"|}
+    unverifiable_manifest;
+  assert_contains "unverifiable official pin requires digest"
+    {|"verified-pin-content-digest-required"|} unverifiable_manifest;
+  assert_contains "unverifiable official pin does not pin grammar"
+    {|"officialGrammarPinned": false|} unverifiable_manifest;
+  let unverified_pin =
+    Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
+      ~pin_kind:"official-zkir-linter-validation-contract"
+      ~contract_name:"compact-zkir-lint"
+      ~contract_version:"observed-private-party-docs"
+      ~authority:"docs-observed-not-pinned"
+      ~source_uri:
+        "https://docs.midnight.network/tutorials/private-party/smart-contract"
+      ~validation_command:"compact-zkir-lint -r <managed-contract>/zkir" ()
+  in
+  let unverified_dir =
+    make_temp_dir "cabol_midnight_unverified_serializer_pin"
+  in
+  let unverified =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:unverified_pin ~output_dir:unverified_dir
+      program
+  in
+  assert_bool "unverified serializer pin remains fail closed"
+    (Cabol_midnight.Backend.has_errors unverified);
+  let unverified_manifest =
+    read_file
+      (Filename.concat unverified_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "unverified pin is reported"
+    {|"serializerPinProvided": true|} unverified_manifest;
+  assert_contains "unverified pin shape is valid"
+    {|"serializerPinValidShape": true|} unverified_manifest;
+  assert_contains "unverified pin is not verified official"
+    {|"serializerPinVerifiedOfficial": false|} unverified_manifest;
+  assert_contains "unverified pin validation status"
+    {|"serializerPinValidationStatus": "valid-pin-shape-unverified"|}
+    unverified_manifest;
+  assert_contains "unverified pin blocks official status"
+    {|"officialSerializerPinStatus": "blocked-unverified-official-zkir-contract"|}
+    unverified_manifest;
+  assert_contains "unverified pin records decision"
+    {|"officialSerializerPinDecisionStatus": "validated-pin-shape-awaiting-official-verification"|}
+    unverified_manifest;
+  assert_contains "unverified pin records provided contract"
+    {|"providedSerializerPinContract": "compact-zkir-lint"|}
+    unverified_manifest;
+  assert_contains "unverified pin records provided version"
+    {|"providedSerializerPinContractVersion": "observed-private-party-docs"|}
+    unverified_manifest;
+  assert_contains "unverified pin records provided kind"
+    {|"providedSerializerPinKind": "official-zkir-linter-validation-contract"|}
+    unverified_manifest;
+  assert_contains "readiness records unverified validation status"
+    {|"serializerPinValidationStatus": "valid-pin-shape-unverified"|}
+    unverified_manifest;
+  assert_contains "readiness records unverified shape"
+    {|"serializerPinValidShape": true|} unverified_manifest;
+  assert_contains "unverified pin keeps no pinned official contract"
+    {|"pinnedOfficialSerializerContract": null|} unverified_manifest;
+  assert_contains "unverified pin keeps grammar unpinned"
+    {|"officialGrammarPinned": false|} unverified_manifest;
+  assert_contains "unverified pin records blocker"
+    {|"official-zkir-serializer-pin-unverified"|} unverified_manifest;
+  assert_contains "unverified pin keeps official zkir false"
+    {|"officialZkir": false|} unverified_manifest;
+  assert_contains "unverified pin keeps raw zkir false"
+    {|"rawZkirEmitted": false|} unverified_manifest;
+  let unverified_proof_index =
+    read_file
+      (Filename.concat unverified_dir "contract.proof-artifacts.json")
+  in
+  assert_contains "proof index records unverified pin status"
+    {|"officialSerializerPinStatus": "blocked-unverified-official-zkir-contract"|}
+    unverified_proof_index;
+  let verified_linter_pin =
+    Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
+      ~pin_kind:"official-zkir-linter-validation-contract"
+      ~contract_name:"compact-zkir-lint"
+      ~contract_version:"future-official-version"
+      ~authority:"midnight-official"
+      ~source_uri:
+        "https://docs.midnight.network/compact/reference/compact-reference"
+      ~content_digest:"sha256:future-official-digest"
+      ~validation_command:"compact-zkir-lint -r <managed-contract>/zkir"
+      ~verified_official:true ()
+  in
+  let verified_linter_dir =
+    make_temp_dir "cabol_midnight_verified_linter_serializer_pin"
+  in
+  let verified_linter =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_serializer_pin:verified_linter_pin
+      ~output_dir:verified_linter_dir program
+  in
+  assert_bool "verified linter pin alone remains fail closed"
+    (Cabol_midnight.Backend.has_errors verified_linter);
+  let verified_linter_manifest =
+    read_file
+      (Filename.concat verified_linter_dir "contract.midnight-artifacts.json")
+  in
+  assert_contains "verified linter pin validates as official evidence"
+    {|"serializerPinValidationStatus": "valid-official-pin"|}
+    verified_linter_manifest;
+  assert_contains "verified linter pin is not a serializer contract"
+    {|"officialSerializerPinStatus": "blocked-verified-linter-without-serializer-contract"|}
+    verified_linter_manifest;
+  assert_contains "verified linter pin records linter contract"
+    {|"officialLinterContractPinned": true|} verified_linter_manifest;
+  assert_contains "verified linter pin does not pin serializer contract"
+    {|"pinnedOfficialSerializerContract": null|} verified_linter_manifest;
+  assert_contains "verified linter pin keeps grammar unpinned"
+    {|"officialGrammarPinned": false|} verified_linter_manifest;
+  assert_contains "verified linter pin keeps format unfinalized"
+    {|"officialFormatFinalized": false|} verified_linter_manifest;
+  assert_contains "verified linter pin keeps serializer blocker"
+    {|"official-zkir-serializer-contract-unpinned"|}
+    verified_linter_manifest
 
 let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
   let source_ref =
@@ -26215,6 +26426,8 @@ let suite =
          >:: test_midnight_official_direct_fake_proof_tool_lifecycle;
          "official direct emitter model handles pure public circuit"
          >:: test_midnight_official_direct_emitter_model_for_pure_public;
+         "official serializer pin validation"
+         >:: test_midnight_official_serializer_pin_validation;
          "official direct emitter rejects malformed typed rows"
          >:: test_midnight_official_direct_emitter_rejects_malformed_typed_rows;
          "official text candidate supports pure expression opcodes"

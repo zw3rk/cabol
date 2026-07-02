@@ -3398,6 +3398,22 @@ let official_direct_backend_readiness_json ~backend_mode official_text =
         field_or_null "officialSerializerPinStatus" official_text );
       ( "officialSerializerPinDecisionStatus",
         field_or_null "officialSerializerPinDecisionStatus" official_text );
+      ( "serializerPinProvided",
+        field_or_null "serializerPinProvided" official_text );
+      ( "serializerPinValidationStatus",
+        field_or_null "serializerPinValidationStatus" official_text );
+      ( "serializerPinValidationFailures",
+        field_or_null "serializerPinValidationFailures" official_text );
+      ( "serializerPinValidShape",
+        field_or_null "serializerPinValidShape" official_text );
+      ( "serializerPinVerifiedOfficial",
+        field_or_null "serializerPinVerifiedOfficial" official_text );
+      ( "providedSerializerPinContract",
+        field_or_null "providedSerializerPinContract" official_text );
+      ( "providedSerializerPinContractVersion",
+        field_or_null "providedSerializerPinContractVersion" official_text );
+      ( "providedSerializerPinKind",
+        field_or_null "providedSerializerPinKind" official_text );
       ( "pinnedOfficialSerializerContract",
         field_or_null "pinnedOfficialSerializerContract" official_text );
       ( "pinnedOfficialSerializerContractVersion",
@@ -3626,14 +3642,16 @@ let artifact_manifest ~ir ~output_dir ~toolchain ~backend_mode
   |> Midnight_ir.pp_json
 
 let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
-    ~official_proof_tool_config =
+    ~official_proof_tool_config ~official_serializer_pin =
   let proof_circuit_names = proof_circuits ir in
   let proof_plan_circuit_rows = proof_plan_circuit_rows ir in
   let proof_plan =
     proof_plan_json_of_rows ~proof_circuit_names proof_plan_circuit_rows
   in
   let proof_surface = aggregate_proof_surface proof_plan_circuit_rows in
-  let official_text = Direct_zkir_emit.official_text_json ir in
+  let official_text =
+    Direct_zkir_emit.official_text_json ?official_serializer_pin ir
+  in
   `Assoc
     [
       ("format", `String "cabol-midnight-proof-artifacts");
@@ -3695,14 +3713,15 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
     ]
 
 let proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
-    ~official_proof_tool_config =
+    ~official_proof_tool_config ~official_serializer_pin =
   proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode
-    ~official_proof_tool_config
+    ~official_proof_tool_config ~official_serializer_pin
   |> Midnight_ir.pp_json
 
 let compile_to_directory ?(invoke_toolchain = true)
     ?(backend_mode = default_backend_mode) ?compact_tool ?compactc_tool
     ?(official_proof_tool_config = official_proof_tool_config_from_env ())
+    ?official_serializer_pin
     ~output_dir program =
   ensure_dir output_dir;
   let frontend_diagnostics = frontend_validation_diagnostics program in
@@ -3772,7 +3791,9 @@ let compile_to_directory ?(invoke_toolchain = true)
   let direct_zkir_encoder_input = Direct_zkir_encoder_input.render ir in
   let direct_zkir_official_emitter = Direct_zkir_emit.render ir in
   let direct_zkir_official_emitter_map = Direct_zkir_emit.render_map ir in
-  let direct_zkir_official_text = Direct_zkir_emit.render_official_text ir in
+  let direct_zkir_official_text =
+    Direct_zkir_emit.render_official_text ?official_serializer_pin ir
+  in
   let direct_zkir_raw_preview = Direct_zkir_raw_preview.render ir in
   let direct_zkir_raw_encoder = Direct_zkir_raw_encoder.render ir in
   let direct_zkir_raw_text = Direct_zkir_raw_text.render ir in
@@ -3935,7 +3956,7 @@ let compile_to_directory ?(invoke_toolchain = true)
   in
   let proof_artifact_index_text =
     proof_artifact_index ~ir ~output_dir ~toolchain ~backend_mode
-      ~official_proof_tool_config
+      ~official_proof_tool_config ~official_serializer_pin
   in
   write_file proof_artifacts_file proof_artifact_index_text;
   write_file manifest_file artifact_manifest;

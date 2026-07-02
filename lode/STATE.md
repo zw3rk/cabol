@@ -1645,6 +1645,29 @@ linter surface, but do not provide a public textual ZKIR grammar in the
 docs pass. CABOL therefore keeps `candidateIsOfficialZkir: false`,
 `officialGrammarPinned: false`, `officialSerializerImplemented: false`,
 `officialZkir: false`, and `rawZkirEmitted: false`.
+This MZK-F slice also adds an explicit optional
+`official_serializer_pin` record for embedding callers. Invalid pins are
+reported as `blocked-invalid-official-zkir-contract` with concrete
+failure codes such as `pin-kind-not-accepted`,
+`contract-name-missing`, `contract-version-missing`, and
+`authority-missing`; shape-valid but unverified pins are reported as
+`blocked-unverified-official-zkir-contract`. The manifest, proof index,
+official-text summary, and backend readiness mirror
+`serializerPinProvided`, `serializerPinValidationStatus`,
+`serializerPinValidationFailures`, `serializerPinValidShape`,
+`serializerPinVerifiedOfficial`, and the provided contract/version/kind.
+Even a shape-valid unverified pin remains non-official:
+`candidateIsOfficialZkir`, `officialZkir`, and `rawZkirEmitted` stay
+false until a verified official grammar/tool contract is pinned and a
+real serializer/output validator exists. A verified-official pin is
+itself fail-closed unless it has `authority: midnight-official`, an
+official Midnight docs or `midnightntwrk` GitHub source URI, and a
+non-empty content digest. A verified linter-validation pin is recorded
+as official validation evidence, but it is not treated as a serializer
+contract: `officialLinterContractPinned` may be true while
+`pinnedOfficialSerializerContract` stays null,
+`officialGrammarPinned` stays false, and
+`official-zkir-serializer-contract-unpinned` remains a blocker.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is
@@ -1799,8 +1822,8 @@ ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
 ledger snapshots and disclosed `MAP-OF` output metadata.
 `dune exec test/test_midnight.exe` compares those full
 `contract.midnight-abi.json.golden` files against the backend renderer;
-the focused Midnight suite contains 389 tests after the official
-artifact stale-lifecycle slice. The sidecar is still ABI metadata only:
+the focused Midnight suite contains 395 tests after the official
+serializer-pin validation slice. The sidecar is still ABI metadata only:
 it keeps
 `officialZkir: false` and `rawZkirEmitted: false`. The manifest also
 records expected Compact-managed `compiler/`, `contract/`, `keys/`, and

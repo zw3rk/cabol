@@ -106,6 +106,44 @@ type validation_issue = {
 
 let official_format_unimplemented = "official-zkir-format-unimplemented"
 
+let official_serializer_pin_kinds =
+  [
+    "official-text-zkir-grammar";
+    "official-serializer-command-contract";
+    "official-serializer-library-interface";
+    "official-zkir-linter-validation-contract";
+  ]
+
+type official_serializer_pin = {
+  pin_kind : string;
+  contract_name : string;
+  contract_version : string;
+  authority : string;
+  source_uri : string option;
+  content_digest : string option;
+  text_grammar_version : string option;
+  instruction_set_version : string option;
+  validation_command : string option;
+  verified_official : bool;
+}
+
+let make_official_serializer_pin ?source_uri ?content_digest
+    ?text_grammar_version ?instruction_set_version ?validation_command
+    ?(verified_official = false) ~pin_kind ~contract_name ~contract_version
+    ~authority () =
+  {
+    pin_kind;
+    contract_name;
+    contract_version;
+    authority;
+    source_uri;
+    content_digest;
+    text_grammar_version;
+    instruction_set_version;
+    validation_command;
+    verified_official;
+  }
+
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
 
@@ -138,6 +176,113 @@ let opt_string_json = function
 let opt_json = function
   | None -> `Null
   | Some value -> value
+
+let string_is_nonempty value = String.trim value <> ""
+
+let string_has_prefix ~prefix value =
+  let prefix_len = String.length prefix in
+  String.length value >= prefix_len && String.sub value 0 prefix_len = prefix
+
+let official_serializer_pin_to_json pin =
+  `Assoc
+    [
+      ("format", `String "cabol-official-zkir-serializer-pin");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("pinKind", `String pin.pin_kind);
+      ("contractName", `String pin.contract_name);
+      ("contractVersion", `String pin.contract_version);
+      ("authority", `String pin.authority);
+      ("sourceUri", opt_string_json pin.source_uri);
+      ("contentDigest", opt_string_json pin.content_digest);
+      ("textGrammarVersion", opt_string_json pin.text_grammar_version);
+      ("instructionSetVersion", opt_string_json pin.instruction_set_version);
+      ("validationCommand", opt_string_json pin.validation_command);
+      ("verifiedOfficial", `Bool pin.verified_official);
+    ]
+
+let official_serializer_pin_failures pin =
+  let failures = ref [] in
+  let require_nonempty field value =
+    if not (string_is_nonempty value) then
+      failures := (field ^ "-missing") :: !failures
+  in
+  require_nonempty "pin-kind" pin.pin_kind;
+  require_nonempty "contract-name" pin.contract_name;
+  require_nonempty "contract-version" pin.contract_version;
+  require_nonempty "authority" pin.authority;
+  if
+    string_is_nonempty pin.pin_kind
+    && not (List.mem pin.pin_kind official_serializer_pin_kinds)
+  then failures := "pin-kind-not-accepted" :: !failures;
+  (match pin.pin_kind with
+  | "official-text-zkir-grammar" ->
+      if Option.is_none pin.text_grammar_version then
+        failures := "text-grammar-version-required" :: !failures
+  | "official-serializer-command-contract"
+  | "official-serializer-library-interface"
+  | "official-zkir-linter-validation-contract" ->
+      if Option.is_none pin.validation_command then
+        failures := "validation-command-required" :: !failures
+  | _ -> ());
+  if pin.verified_official then (
+    if not (String.equal pin.authority "midnight-official") then
+      failures := "verified-pin-authority-not-midnight-official" :: !failures;
+    (match pin.content_digest with
+    | Some digest when string_is_nonempty digest -> ()
+    | _ -> failures := "verified-pin-content-digest-required" :: !failures);
+    match pin.source_uri with
+    | Some uri
+      when string_has_prefix ~prefix:"https://docs.midnight.network/" uri
+           || string_has_prefix ~prefix:"https://github.com/midnightntwrk/" uri ->
+        ()
+    | Some _ -> failures := "verified-pin-source-not-official" :: !failures
+    | None -> failures := "verified-pin-source-uri-required" :: !failures);
+  List.rev !failures
+
+let official_serializer_pin_validation_json = function
+  | None ->
+      ( false,
+        false,
+        "no-pin-provided",
+        [],
+        `Assoc
+          [
+            ("format", `String "cabol-official-zkir-serializer-pin-validation");
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("pinProvided", `Bool false);
+            ("status", `String "no-pin-provided");
+            ("validShape", `Bool false);
+            ("verifiedOfficial", `Bool false);
+            ("failures", `List []);
+            ("pin", `Null);
+          ] )
+  | Some pin ->
+      let failures = official_serializer_pin_failures pin in
+      let valid_shape = failures = [] in
+      let verified_official = valid_shape && pin.verified_official in
+      let status =
+        if not valid_shape then "invalid-pin"
+        else if verified_official then "valid-official-pin"
+        else "valid-pin-shape-unverified"
+      in
+      ( valid_shape,
+        verified_official,
+        status,
+        failures,
+        `Assoc
+          [
+            ("format", `String "cabol-official-zkir-serializer-pin-validation");
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("pinProvided", `Bool true);
+            ("status", `String status);
+            ("validShape", `Bool valid_shape);
+            ("verifiedOfficial", `Bool verified_official);
+            ("failures", string_list_json failures);
+            ("pin", official_serializer_pin_to_json pin);
+          ] )
 
 let digest_json json =
   let text = Yojson.Safe.to_string json in
@@ -1802,7 +1947,7 @@ let official_text_candidate_map_file_rows rows =
              Some (circuit, path, Midnight_ir.pp_json content)
          | _ -> None)
 
-let official_serializer_contract_json rows =
+let official_serializer_contract_json ?official_serializer_pin rows =
   let ready_count =
     rows
     |> List.filter (fun row ->
@@ -1812,6 +1957,73 @@ let official_serializer_contract_json rows =
     |> List.length
   in
   let ast_count = List.length (official_text_ast_circuits rows) in
+  let pin_valid_shape, pin_verified_official, pin_validation_status,
+      pin_validation_failures, pin_validation =
+    official_serializer_pin_validation_json official_serializer_pin
+  in
+  let pin_kind =
+    match official_serializer_pin with Some pin -> pin.pin_kind | None -> ""
+  in
+  let official_linter_contract_pinned =
+    pin_verified_official
+    && String.equal pin_kind "official-zkir-linter-validation-contract"
+  in
+  let official_serializer_tool_contract_pinned =
+    pin_verified_official
+    &&
+    (String.equal pin_kind "official-serializer-command-contract"
+    || String.equal pin_kind "official-serializer-library-interface")
+  in
+  let official_grammar_pinned =
+    pin_verified_official
+    && String.equal pin_kind "official-text-zkir-grammar"
+  in
+  let serializer_contract_pinned =
+    official_grammar_pinned || official_serializer_tool_contract_pinned
+  in
+  let pin_status =
+    match official_serializer_pin, pin_valid_shape, pin_verified_official with
+    | None, _, _ -> "blocked-no-public-official-zkir-contract"
+    | Some _, false, _ -> "blocked-invalid-official-zkir-contract"
+    | Some _, true, false -> "blocked-unverified-official-zkir-contract"
+    | Some _, true, true when serializer_contract_pinned ->
+        "pinned-official-zkir-contract"
+    | Some _, true, true -> "blocked-verified-linter-without-serializer-contract"
+  in
+  let pin_decision_status =
+    match official_serializer_pin, pin_valid_shape, pin_verified_official with
+    | None, _, _ -> "awaiting-official-grammar-or-serializer-interface"
+    | Some _, false, _ -> "rejected-invalid-official-serializer-pin"
+    | Some _, true, false -> "validated-pin-shape-awaiting-official-verification"
+    | Some _, true, true when serializer_contract_pinned ->
+        "official-serializer-pin-accepted"
+    | Some _, true, true ->
+        "official-linter-pin-accepted-awaiting-serializer-contract"
+  in
+  let provided field =
+    match official_serializer_pin with
+    | Some pin -> field pin
+    | None -> `Null
+  in
+  let pinned field =
+    match official_serializer_pin with
+    | Some pin when serializer_contract_pinned -> field pin
+    | _ -> `Null
+  in
+  let official_format_finalized = serializer_contract_pinned in
+  let pin_blockers =
+    match official_serializer_pin, pin_valid_shape, pin_verified_official with
+    | None, _, _ ->
+        [
+          "official-zkir-grammar-unpinned";
+          "official-zkir-public-contract-unpinned";
+        ]
+    | Some _, false, _ ->
+        "official-zkir-serializer-pin-invalid" :: pin_validation_failures
+    | Some _, true, false -> [ "official-zkir-serializer-pin-unverified" ]
+    | Some _, true, true when serializer_contract_pinned -> []
+    | Some _, true, true -> [ "official-zkir-serializer-contract-unpinned" ]
+  in
   `Assoc
     [
       ("format", `String "cabol-official-direct-zkir-serializer-contract");
@@ -1820,15 +2032,30 @@ let official_serializer_contract_json rows =
       ("phase", `String "official-serializer-contract");
       ("status", `String "blocked-official-zkir-format-unimplemented");
       ("mzkSlice", `String "MZK-F");
-      ("pinStatus", `String "blocked-no-public-official-zkir-contract");
-      ( "pinDecisionStatus",
-        `String "awaiting-official-grammar-or-serializer-interface" );
-      ("pinnedOfficialContract", `Null);
-      ("pinnedOfficialContractVersion", `Null);
-      ("officialTextGrammarVersion", `Null);
-      ("officialZkirInstructionSetVersion", `Null);
-      ("officialLinterContractPinned", `Bool false);
-      ("officialSerializerToolContractPinned", `Bool false);
+      ("pinStatus", `String pin_status);
+      ("pinDecisionStatus", `String pin_decision_status);
+      ("serializerPinProvided", `Bool (Option.is_some official_serializer_pin));
+      ("serializerPinValidationStatus", `String pin_validation_status);
+      ("serializerPinValidation", pin_validation);
+      ( "serializerPinValidationFailures",
+        string_list_json pin_validation_failures );
+      ("serializerPinValidShape", `Bool pin_valid_shape);
+      ("serializerPinVerifiedOfficial", `Bool pin_verified_official);
+      ( "providedSerializerPinContract",
+        provided (fun pin -> `String pin.contract_name) );
+      ( "providedSerializerPinContractVersion",
+        provided (fun pin -> `String pin.contract_version) );
+      ("providedSerializerPinKind", provided (fun pin -> `String pin.pin_kind));
+      ("pinnedOfficialContract", pinned (fun pin -> `String pin.contract_name));
+      ( "pinnedOfficialContractVersion",
+        pinned (fun pin -> `String pin.contract_version) );
+      ( "officialTextGrammarVersion",
+        pinned (fun pin -> opt_string_json pin.text_grammar_version) );
+      ( "officialZkirInstructionSetVersion",
+        pinned (fun pin -> opt_string_json pin.instruction_set_version) );
+      ("officialLinterContractPinned", `Bool official_linter_contract_pinned);
+      ( "officialSerializerToolContractPinned",
+        `Bool official_serializer_tool_contract_pinned );
       ( "candidateContractRole",
         `String "staging-candidate-only-not-official-zkir" );
       ( "requiredOfficialPinKind",
@@ -1881,8 +2108,8 @@ let official_serializer_contract_json rows =
       ("candidateIsOfficialZkir", `Bool false);
       ("officialZkir", `Bool false);
       ("rawZkirEmitted", `Bool false);
-      ("officialFormatFinalized", `Bool false);
-      ("officialGrammarPinned", `Bool false);
+      ("officialFormatFinalized", `Bool official_format_finalized);
+      ("officialGrammarPinned", `Bool official_grammar_pinned);
       ("officialSerializerImplemented", `Bool false);
       ("officialTextEmissionImplemented", `Bool false);
       ("readyForOfficialTextEmission", `Bool false);
@@ -1899,12 +2126,11 @@ let official_serializer_contract_json rows =
       ("supportedCandidateOpcodes", supported_official_text_opcode_rows ());
       ( "blockers",
         string_list_json
-          [
-            "official-zkir-format-unimplemented";
-            "official-zkir-grammar-unpinned";
-            "official-zkir-public-contract-unpinned";
-            "official-zkir-serializer-unimplemented";
-          ] );
+          ([
+             "official-zkir-format-unimplemented";
+             "official-zkir-serializer-unimplemented";
+           ]
+          @ pin_blockers) );
       ( "requiredBeforeOfficialEmission",
         string_list_json
           [
@@ -1921,6 +2147,7 @@ let official_serializer_contract_json rows =
     ]
 
 let official_text_json
+    ?official_serializer_pin
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ?(source_official_emitter = "contract.direct-zkir-official-emitter.json")
     ?(source_official_emitter_map =
@@ -1936,7 +2163,9 @@ let official_text_json
   let ast_circuits = official_text_ast_circuits rows in
   let files = official_text_candidate_file_rows rows in
   let map_files = official_text_candidate_map_file_rows rows in
-  let serializer_contract = official_serializer_contract_json rows in
+  let serializer_contract =
+    official_serializer_contract_json ?official_serializer_pin rows
+  in
   `Assoc
     [
       ("format", `String "cabol-official-direct-zkir-text-candidate");
@@ -1956,6 +2185,22 @@ let official_text_json
         field_or_null "pinStatus" serializer_contract );
       ( "officialSerializerPinDecisionStatus",
         field_or_null "pinDecisionStatus" serializer_contract );
+      ( "serializerPinProvided",
+        field_or_null "serializerPinProvided" serializer_contract );
+      ( "serializerPinValidationStatus",
+        field_or_null "serializerPinValidationStatus" serializer_contract );
+      ( "serializerPinValidationFailures",
+        field_or_null "serializerPinValidationFailures" serializer_contract );
+      ( "serializerPinValidShape",
+        field_or_null "serializerPinValidShape" serializer_contract );
+      ( "serializerPinVerifiedOfficial",
+        field_or_null "serializerPinVerifiedOfficial" serializer_contract );
+      ( "providedSerializerPinContract",
+        field_or_null "providedSerializerPinContract" serializer_contract );
+      ( "providedSerializerPinContractVersion",
+        field_or_null "providedSerializerPinContractVersion" serializer_contract );
+      ( "providedSerializerPinKind",
+        field_or_null "providedSerializerPinKind" serializer_contract );
       ( "pinnedOfficialSerializerContract",
         field_or_null "pinnedOfficialContract" serializer_contract );
       ( "pinnedOfficialSerializerContractVersion",
@@ -2012,6 +2257,22 @@ let official_text_summary_json
         field_or_null "officialSerializerPinStatus" text );
       ( "officialSerializerPinDecisionStatus",
         field_or_null "officialSerializerPinDecisionStatus" text );
+      ( "serializerPinProvided",
+        field_or_null "serializerPinProvided" text );
+      ( "serializerPinValidationStatus",
+        field_or_null "serializerPinValidationStatus" text );
+      ( "serializerPinValidationFailures",
+        field_or_null "serializerPinValidationFailures" text );
+      ( "serializerPinValidShape",
+        field_or_null "serializerPinValidShape" text );
+      ( "serializerPinVerifiedOfficial",
+        field_or_null "serializerPinVerifiedOfficial" text );
+      ( "providedSerializerPinContract",
+        field_or_null "providedSerializerPinContract" text );
+      ( "providedSerializerPinContractVersion",
+        field_or_null "providedSerializerPinContractVersion" text );
+      ( "providedSerializerPinKind",
+        field_or_null "providedSerializerPinKind" text );
       ( "pinnedOfficialSerializerContract",
         field_or_null "pinnedOfficialSerializerContract" text );
       ( "pinnedOfficialSerializerContractVersion",
@@ -2036,14 +2297,15 @@ let official_text_summary_json
     ]
 
 let official_text_candidate_files ir =
-  official_text_json ir |> assoc_list "circuits" |> official_text_candidate_file_rows
+  official_text_json ir |> assoc_list "circuits"
+  |> official_text_candidate_file_rows
 
 let official_text_candidate_map_files ir =
   official_text_json ir |> assoc_list "circuits"
   |> official_text_candidate_map_file_rows
 
-let render_official_text ?source_encoder_input ?source_official_emitter
-    ?source_official_emitter_map ir =
-  official_text_json ?source_encoder_input ?source_official_emitter
-    ?source_official_emitter_map ir
+let render_official_text ?official_serializer_pin ?source_encoder_input
+    ?source_official_emitter ?source_official_emitter_map ir =
+  official_text_json ?official_serializer_pin ?source_encoder_input
+    ?source_official_emitter ?source_official_emitter_map ir
   |> Midnight_ir.pp_json
