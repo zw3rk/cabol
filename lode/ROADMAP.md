@@ -3081,6 +3081,15 @@ dependencies.
   scratch reached about 16.95M optimizer steps before a 300s cap, mostly
   broad application traversal with `opaqueFallback=0`; do not spend the
   next Bank-05 pass on another source-pruning or plain theorem replay.
+  A later reference-input structural split probe in
+  `/tmp/cabol-bank05-ref-split` found a Lean-valid linear split that
+  unfolds `cabolReferenceInputUtxoCount`/`utxoConsumed`, closes the empty
+  reference branch, introduces the singleton reference input, and lets the
+  bounded reference-input guard close the too-long branch before the
+  existing input/output continuation. It replayed `Prepared` in 1.9s and
+  reached the final theorem/Blaster phase, but warmed
+  `CabolBlaster.Theorems` still timed out under 180s; do not promote
+  reference-input splitting as a standalone Bank-05 fix.
   A later bank-11 source-pruning pass removed proof-only
   config-reference, victim-owner mirror, attacker-key mirror, and
   bank-continuation-lovelace assumptions plus matching unused metadata,

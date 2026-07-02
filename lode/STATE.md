@@ -331,6 +331,21 @@ Keep Bank-05 classified as optimizer/proof-shape scale over full
 TxInfo/data/CEK-environment traversal, not source Blasterization or
 another plain theorem replay.
 
+2026-07-03 bank-05 reference-input split probe: a fresh
+`/tmp/cabol-bank05-ref-split` scratch regenerated Bank-05 and tested a
+linear structural split for `txInfoReferenceInputs` that unfolds
+`cabolReferenceInputUtxoCount`/`utxoConsumed`, closes the empty branch by
+contradiction, introduces the single reference input, and uses the
+bounded-reference-input valid-context fact to close the too-long branch
+before the existing input/output continuation. Earlier branch-syntax
+variants either left empty-reference goals open or forced the singleton
+branch to finish before the shared continuation. The final linear shape
+elaborated, replayed `CabolBlaster.Prepared` in 1.9s, and reached the
+final theorem/Blaster phase, but warmed `CabolBlaster.Theorems` still
+timed out under a 180s shell cap. Do not promote reference-input
+structural splitting as a standalone Bank-05 fix; Bank-05 remains
+optimizer/proof-shape search over the finite profile.
+
 2026-07-01 bank-00/bank-01/bank-05/bank-07/bank-08/bank-09 follow-up:
 reusing the same residualized prep profile, bank-00, bank-01, bank-05,
 bank-07, bank-08, and bank-09 now build `Prepared`, `Obligations`, and

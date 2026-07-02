@@ -240,6 +240,15 @@
 > `opaqueFallback=0`. Treat Bank-05 like Bank-01/07 optimizer/proof-shape
 > scale, not missing source Blasterization or a candidate for another
 > plain theorem replay.
+> A later `/tmp/cabol-bank05-ref-split` probe found a Lean-valid
+> linear split for `txInfoReferenceInputs`: unfold
+> `cabolReferenceInputUtxoCount`/`utxoConsumed`, close the empty branch by
+> contradiction, introduce the single reference input, and let the
+> bounded-reference-input guard close the too-long branch before the
+> existing input/output continuation. It replayed `Prepared` in 1.9s and
+> reached the final theorem/Blaster phase, but warmed
+> `CabolBlaster.Theorems` still timed out under a 180s cap. Do not
+> promote reference-input splitting as a standalone Bank-05 fix.
 > Bank-08 now carries the same account-balance transition
 > witnesses and still times out in `CabolBlaster.Theorems` after 300s.
 > A later bank-08 source-pruning pass removed proof-only config,
