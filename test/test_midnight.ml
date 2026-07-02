@@ -9932,6 +9932,36 @@ END CONTRACT PURE-BRANCH-DIRECT-ARTIFACT.
     {|"status": "raw-text-candidate-ready"|} direct_raw_text;
   assert_contains "branch direct raw text records branch opcode"
     "encode.branch" direct_raw_text;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "branch official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "branch official text keeps non-official status"
+    {|"officialZkir": false|} official_text;
+  assert_contains "branch official text records AST"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "branch official text supports branch opcode"
+    {|"supportedOfficialTextOpcodes": true|} official_text;
+  assert_contains "branch official text has no unsupported opcodes"
+    {|"unsupportedOfficialTextOpcodes": []|} official_text;
+  assert_contains "branch official text carries branch opcode"
+    {|"wireOpcode": "wire.branch"|} official_text;
+  assert_contains "branch official text carries binary condition"
+    {|"wireOpcode": "wire.expr.binary-op"|} official_text;
+  let official_text_files =
+    Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
+  in
+  let official_text_path, official_text_content =
+    match official_text_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one branch official text sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/choose.zkir.candidate"
+    official_text_path;
+  assert_contains "branch official text sidecar carries branch payload"
+    "branch id=instr-0001 opcode=wire.branch" official_text_content;
   let direct_raw_artifact =
     Cabol_midnight.Direct_zkir_raw_artifact.render ir
   in

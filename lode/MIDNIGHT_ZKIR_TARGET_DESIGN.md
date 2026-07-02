@@ -1,6 +1,6 @@
 # CABOL Midnight ZKIR Target Design
 
-> Last updated: 2026-07-01
+> Last updated: 2026-07-02
 
 This document specifies the planned `MIDNIGHT-ZKIR-V1` compiler target
 for CABOL. It also records the required target directive for the
@@ -1537,6 +1537,31 @@ Sixth implementation slice (2026-07-02):
   Map lookup remains out of this gate and still blocks official-text
   candidate emission through `official-map-lookup-deferred`.
 
+Seventh implementation slice (2026-07-02):
+
+- Pure public `IF` branches now pass the official-text AST candidate
+  gate when the condition and both branch bodies are otherwise in the
+  supported pure subset. The branch fixture lowers to a typed
+  `wire.branch` operation plus condition `wire.expr.binary-op`, branch
+  arm assignments, and a return expression, then reaches
+  `official-text-candidate-ready`.
+- The typed official-emitter model now preserves source operation
+  identity (`operationId` / `operationKind`) alongside emitter
+  instruction identity. This matters because branch payloads refer to
+  source operation IDs such as `op-0002`, while the validated emitter row
+  stream uses instruction IDs such as `instr-0002`.
+- Duplicate output-wire validation is now branch-aware but still
+  conservative. A duplicate output wire is allowed only when the two
+  producers are exactly one operation in the same branch's
+  `thenOperationIds` and exactly one operation in that branch's
+  `elseOperationIds`. Unguarded duplicate outputs, missing arm
+  references, duplicate writes inside one arm, and duplicates spanning
+  unrelated branch groups still block as `official-duplicate-output-wire`.
+- The branch official-text sidecar remains a staging artifact. It
+  records `wire.branch` and its payload in the AST-backed candidate text
+  and map sidecar, but still keeps `officialZkir: false`,
+  `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+
 Still open in this phase:
 
 - implement the official textual `.zkir` serializer from the explicit
@@ -1547,7 +1572,10 @@ Still open in this phase:
 - replace the hard fail-closed `official-direct-zkir` backend with a
   validator-gated path for the first pure public scope;
 - broaden direct malformed-row and AST-node tests as new official
-  emitter nodes are introduced.
+  emitter nodes are introduced;
+- define full SSA/merge semantics before accepting multiple sequential
+  writes to the same value inside a single branch arm or across nested
+  branch groups.
 
 Required work:
 

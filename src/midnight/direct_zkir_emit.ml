@@ -56,6 +56,8 @@ type wire = {
 
 type instruction = {
   instruction_id : string;
+  operation_id : string option;
+  operation_kind : string option;
   phase : string option;
   opcode : opcode;
   raw_opcode : string;
@@ -525,6 +527,8 @@ let instruction_of_yojson json =
     instruction_id =
       Option.value (assoc_string "instructionId" json)
         ~default:"<missing-instruction-id>";
+    operation_id = assoc_string "operationId" json;
+    operation_kind = assoc_string "operationKind" json;
     phase = assoc_string "phase" json;
     opcode = opcode_of_string raw_opcode;
     raw_opcode;
@@ -564,6 +568,66 @@ let wire_by_id (wires : wire list) id =
 let all_instruction_output_wire_ids (instructions : instruction list) =
   List.concat_map
     (fun (instruction : instruction) -> instruction.output_wire_ids)
+    instructions
+
+let instruction_matches_id (instruction : instruction) instruction_id =
+  instruction.instruction_id = instruction_id
+  ||
+  match instruction.operation_id with
+  | Some operation_id -> operation_id = instruction_id
+  | None -> false
+
+let instruction_by_id instructions instruction_id =
+  List.find_opt
+    (fun (instruction : instruction) ->
+      instruction_matches_id instruction instruction_id)
+    instructions
+
+let instruction_outputs_for_ids instructions instruction_ids =
+  instruction_ids
+  |> List.filter_map (instruction_by_id instructions)
+  |> List.concat_map (fun (instruction : instruction) ->
+         instruction.output_wire_ids)
+
+let instruction_outputs_wire instructions wire_id =
+  instructions
+  |> List.filter (fun (instruction : instruction) ->
+         List.mem wire_id instruction.output_wire_ids)
+
+let branch_arm_ids instruction =
+  match (instruction.opcode, instruction.encoder_payload) with
+  | Wire_branch, Some payload ->
+      Some
+        ( assoc_string_list "thenOperationIds" payload,
+          assoc_string_list "elseOperationIds" payload )
+  | _ -> None
+
+let output_count_for_wire instructions instruction_ids wire_id =
+  instruction_outputs_for_ids instructions instruction_ids
+  |> List.filter (( = ) wire_id)
+  |> List.length
+
+let branch_guarded_duplicate_output_wire instructions wire_id =
+  let producers = instruction_outputs_wire instructions wire_id in
+  List.exists
+    (fun branch ->
+      match branch_arm_ids branch with
+      | None -> false
+      | Some (then_ids, else_ids) ->
+          let branch_ids = then_ids @ else_ids in
+          let then_count =
+            output_count_for_wire instructions then_ids wire_id
+          in
+          let else_count =
+            output_count_for_wire instructions else_ids wire_id
+          in
+          then_count = 1
+          && else_count = 1
+          && List.length producers = 2
+          && List.for_all
+               (fun (instruction : instruction) ->
+                 List.exists (instruction_matches_id instruction) branch_ids)
+               producers)
     instructions
 
 let boundary_wire_reference_issues ~field ~reason wires ids =
@@ -639,6 +703,8 @@ let typed_model_validation_issues (circuit : circuit) =
   in
   let duplicate_output_issues =
     duplicate_strings (all_instruction_output_wire_ids circuit.instructions)
+    |> List.filter (fun id ->
+           not (branch_guarded_duplicate_output_wire circuit.instructions id))
     |> List.map (fun id ->
            issue ~wire_id:id ~field:"instructions[].outputWireIds"
              ~category:"malformed-typed-model"
@@ -875,6 +941,8 @@ let instruction_to_yojson (instruction : instruction) =
   `Assoc
     [
       ("instructionId", `String instruction.instruction_id);
+      ("operationId", opt_string_json instruction.operation_id);
+      ("operationKind", opt_string_json instruction.operation_kind);
       ("phase", opt_string_json instruction.phase);
       ("wireOpcode", `String (opcode_to_string instruction.opcode));
       ("rawWireOpcode", `String instruction.raw_opcode);

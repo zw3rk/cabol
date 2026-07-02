@@ -1543,6 +1543,20 @@ names for these families (`sliceOffset`, `sliceWidth`,
 `needleInputWireId`, `indexInputWireId`, etc.). Map lookup remains
 outside this pure official-text candidate gate and still blocks via
 `official-map-lookup-deferred`.
+Pure public `IF` branch operations now also reach the AST-backed
+official-text candidate gate when the condition and both arms are in the
+supported pure subset. The typed official-emitter model preserves both
+source operation IDs and emitter instruction IDs so branch payloads using
+`thenOperationIds` / `elseOperationIds` can be resolved against the
+validated instruction stream. Duplicate output-wire validation is
+branch-aware but deliberately narrow: it allows one producer in the
+`then` arm and one producer in the `else` arm for the same branch, while
+unguarded duplicates, duplicate writes inside one arm, and duplicates
+spanning unrelated branch groups still block as
+`official-duplicate-output-wire`. The pure branch fixture now reaches
+`official-text-candidate-ready`, emits `wire.branch` candidate text and
+map rows, and still keeps `officialZkir: false`,
+`rawZkirEmitted: false`, and `officialFormatFinalized: false`.
 The model can classify pure public circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
