@@ -248,6 +248,9 @@ let assert_contains label needle haystack =
        true
      with Not_found -> false)
 
+let assert_contains_all label needles haystack =
+  List.iter (fun needle -> assert_contains label needle haystack) needles
+
 let assert_not_contains label needle haystack =
   assert_bool label
     (try
@@ -1739,6 +1742,224 @@ let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
     {|"official-source-instruction-ref-missing"|} emitter;
   assert_contains "private return wire is a blocker"
     {|"official-private-return-wire"|} emitter
+
+let test_midnight_official_text_candidate_supports_pure_expression_opcodes _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes width =
+    value_type ~picture:(Printf.sprintf "X(%d)" width)
+      (Printf.sprintf "Bytes<%d>" width)
+  in
+  let uint = value_type ~picture:"9(18)" "Uint<64>" in
+  let bool_type = value_type "Boolean" in
+  let source_value =
+    decl M.Linkage "SOURCE-VALUE" "source_value" (bytes 5)
+  in
+  let source_hash =
+    decl M.Linkage "SOURCE-HASH" "source_hash" (bytes 32)
+  in
+  let flag = decl M.Linkage "FLAG" "flag" bool_type in
+  let left_count =
+    decl M.Linkage "LEFT-COUNT" "left_count" uint
+  in
+  let right_count =
+    decl M.Linkage "RIGHT-COUNT" "right_count" uint
+  in
+  let account_key =
+    decl M.Linkage "ACCOUNT-KEY" "account_key"
+      (value_type ~picture:"X(32)" ~usage:Cabol_common.Ast.OctetVector
+         "Bytes<32>")
+  in
+  let allowed_keys =
+    decl M.Linkage "ALLOWED-KEYS" "allowed_keys"
+      (value_type "Vector<Bytes<32>>")
+  in
+  let byte_list =
+    decl M.Linkage "BYTE-LIST" "byte_list" (value_type "Vector<Bytes<1>>")
+  in
+  let raw_datum =
+    decl M.Linkage "RAW-DATUM" "raw_datum" (value_type "Field")
+  in
+  let left_part =
+    decl M.Working "LEFT-PART" "left_part" (bytes 2)
+  in
+  let choice = decl M.Working "CHOICE" "choice" (bytes 2) in
+  let joined = decl M.Working "JOINED" "joined" (bytes 5) in
+  let negated = decl M.Working "NEGATED-FLAG" "negated_flag" bool_type in
+  let total = decl M.Working "TOTAL" "total" uint in
+  let field_tag = decl M.Working "FIELD-TAG" "field_tag" uint in
+  let source_length =
+    decl M.Working "SOURCE-LENGTH" "source_length" uint
+  in
+  let has_account_key =
+    decl M.Working "HAS-ACCOUNT-KEY" "has_account_key" bool_type
+  in
+  let selected_byte =
+    decl M.Working "SELECTED-BYTE" "selected_byte" (bytes 1)
+  in
+  let digest = decl M.Working "DIGEST" "digest" (bytes 32) in
+  let identity_digest =
+    decl M.Working "IDENTITY-DIGEST" "identity_digest" (bytes 32)
+  in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "OFFICIAL-TEXT-PURE-EXPRESSION-OPS";
+      compact_name = "official_text_pure_expression_ops";
+      synthetic_values = [];
+      declarations =
+        [
+          source_value;
+          source_hash;
+          flag;
+          left_count;
+          right_count;
+          account_key;
+          allowed_keys;
+          byte_list;
+          raw_datum;
+          left_part;
+          choice;
+          joined;
+          negated;
+          total;
+          field_tag;
+          source_length;
+          has_account_key;
+          selected_byte;
+          digest;
+          identity_digest;
+        ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "PURE-EXPR-OPS";
+            compact_name = "pure_expr_ops";
+            public_args =
+              [
+                source_value;
+                source_hash;
+                flag;
+                left_count;
+                right_count;
+                account_key;
+                allowed_keys;
+                byte_list;
+                raw_datum;
+              ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                assign "left_part" "slice<2>(source_value, 1)";
+                assign "choice"
+                  "(flag ? left_part : slice<2>(source_value, 0))";
+                assign "joined"
+                  "Bytes[...choice, ...slice<3>(source_value, 2)]";
+                assign "negated_flag" "!(flag)";
+                assign "total" "left_count + right_count";
+                assign "field_tag" "data_constr_tag(raw_datum)";
+                assign "source_length" "source_value.length";
+                assign "has_account_key"
+                  "allowed_keys.includes(account_key)";
+                assign "selected_byte" "byte_list[left_count]";
+                assign "digest" "sha_256(source_hash)";
+                assign "identity_digest" "identity<Bytes<32>>(digest)";
+                M.Return
+                  { value = expr "identity_digest";
+                    value_type = "Bytes<32>";
+                    loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "pure expression official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "pure expression official text builds AST"
+    {|"officialTextAstBuiltCount": 1|} official_text;
+  assert_contains "pure expression official text supports opcodes"
+    {|"supportedOfficialTextOpcodes": true|} official_text;
+  assert_contains "pure expression official text has no unsupported opcodes"
+    {|"unsupportedOfficialTextOpcodes": []|} official_text;
+  assert_not_contains "pure expression official text does not defer maps"
+    "official-map-lookup-deferred" official_text;
+  assert_contains_all "pure expression official text carries opcodes"
+    [
+      {|"wireOpcode": "wire.expr.slice"|};
+      {|"wireOpcode": "wire.expr.bytes-concat"|};
+      {|"wireOpcode": "wire.expr.conditional"|};
+      {|"wireOpcode": "wire.expr.unary-op"|};
+      {|"wireOpcode": "wire.expr.binary-op"|};
+      {|"wireOpcode": "wire.expr.data-constr-call"|};
+      {|"wireOpcode": "wire.expr.length-property"|};
+      {|"wireOpcode": "wire.expr.includes-call"|};
+      {|"wireOpcode": "wire.expr.index-access"|};
+      {|"wireOpcode": "wire.expr.function-call"|};
+    ]
+    official_text;
+  let files =
+    Cabol_midnight.Direct_zkir_emit.official_text_candidate_files ir
+  in
+  let maps =
+    Cabol_midnight.Direct_zkir_emit.official_text_candidate_map_files ir
+  in
+  let path, content =
+    match files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one official text sidecar, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/pure_expr_ops.zkir.candidate"
+    path;
+  assert_contains_all "pure expression sidecar carries payload kinds"
+    [
+      "slice";
+      "bytes-concat";
+      "conditional";
+      "unary-op";
+      "binary-op";
+      "data-constr-call";
+      "length-property";
+      "includes-call";
+      "index-access";
+      "function-call";
+    ]
+    content;
+  let _map_path, map_content =
+    match maps with
+    | [ (_circuit, path, content) ] ->
+        assert_equal
+          "direct-zkir/official-text/pure_expr_ops.zkir.candidate.map.json"
+          path;
+        (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one official text map sidecar, got %d"
+             (List.length rows))
+  in
+  assert_contains "pure expression map records AST index"
+    {|"astInstructionIndex": 10|} map_content;
+  assert_contains "pure expression map records AST digest"
+    {|"officialTextAstDigest": "|} map_content
 
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
@@ -24664,6 +24885,9 @@ let suite =
          >:: test_midnight_official_direct_emitter_model_for_pure_public;
          "official direct emitter rejects malformed typed rows"
          >:: test_midnight_official_direct_emitter_rejects_malformed_typed_rows;
+         "official text candidate supports pure expression opcodes"
+         >::
+         test_midnight_official_text_candidate_supports_pure_expression_opcodes;
          "manifest records map boundary metadata"
          >:: test_midnight_manifest_records_map_boundary_metadata;
          "direct handoff allows disclosed map insert"

@@ -1531,6 +1531,18 @@ fixture now reports `blocked-after-official-text-candidate` with
 `official-zkir-serializer-unimplemented` and
 `binary-zkir-key-lifecycle-unimplemented` blockers while still failing
 closed with `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`.
+The official-text AST candidate gate now accepts the broader pure
+deterministic expression surface already present in encoder input:
+references, persistent hash, boolean/bytes/uint literals, padded bytes,
+byte concat, bounded slice, conditionals, unary/binary operators,
+`length`, vector `includes`, vector/index access, generic function calls
+including crypto helpers and `identity<T>`, and data-constr helper
+calls. The payload validator now uses the concrete encoder-input field
+names for these families (`sliceOffset`, `sliceWidth`,
+`conditionInputWireId`, `leftInputWireId`, `receiverInputWireId`,
+`needleInputWireId`, `indexInputWireId`, etc.). Map lookup remains
+outside this pure official-text candidate gate and still blocks via
+`official-map-lookup-deferred`.
 The model can classify pure public circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,

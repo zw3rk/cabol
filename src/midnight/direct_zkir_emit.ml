@@ -338,23 +338,23 @@ let required_payload_fields = function
       ]
   | Expr_length_property ->
       [
-        "receiverExpressionInputWireId";
+        "receiverInputWireId";
         "expressionType";
         "valueDependencyWireIds";
         "outputExpressionWireId";
       ]
   | Expr_includes_call ->
       [
-        "receiverExpressionInputWireId";
-        "needleExpressionInputWireId";
+        "receiverInputWireId";
+        "needleInputWireId";
         "expressionType";
         "valueDependencyWireIds";
         "outputExpressionWireId";
       ]
   | Expr_index_access ->
       [
-        "receiverExpressionInputWireId";
-        "indexExpressionInputWireId";
+        "receiverInputWireId";
+        "indexInputWireId";
         "expressionType";
         "valueDependencyWireIds";
         "outputExpressionWireId";
@@ -378,16 +378,16 @@ let required_payload_fields = function
   | Expr_unary_op ->
       [
         "operator";
-        "operandExpressionInputWireId";
+        "operandInputWireId";
         "expressionType";
         "valueDependencyWireIds";
         "outputExpressionWireId";
       ]
   | Expr_conditional ->
       [
-        "conditionExpressionInputWireId";
-        "thenExpressionInputWireId";
-        "elseExpressionInputWireId";
+        "conditionInputWireId";
+        "thenInputWireId";
+        "elseInputWireId";
         "expressionType";
         "valueDependencyWireIds";
         "outputExpressionWireId";
@@ -395,8 +395,8 @@ let required_payload_fields = function
   | Expr_slice ->
       [
         "sourceExpressionInputWireId";
-        "offset";
-        "length";
+        "sliceOffset";
+        "sliceWidth";
         "expressionType";
         "valueDependencyWireIds";
         "outputExpressionWireId";
@@ -411,8 +411,8 @@ let required_payload_fields = function
   | Expr_binary_op ->
       [
         "operator";
-        "leftExpressionInputWireId";
-        "rightExpressionInputWireId";
+        "leftInputWireId";
+        "rightInputWireId";
         "expressionType";
         "valueDependencyWireIds";
         "outputExpressionWireId";
@@ -1409,8 +1409,12 @@ let official_text_instruction_line node =
     payload_digest
 
 let supported_official_text_opcode = function
-  | Expr_reference | Expr_persistent_hash | Wire_assign | Wire_return
-  | Wire_return_unit ->
+  | Wire_assign | Wire_branch | Wire_return | Wire_return_unit
+  | Expr_reference | Expr_persistent_hash | Expr_length_property
+  | Expr_includes_call | Expr_index_access | Expr_function_call
+  | Expr_data_constr_call | Expr_unary_op | Expr_conditional | Expr_slice
+  | Expr_bytes_concat | Expr_binary_op | Expr_boolean_literal
+  | Expr_bytes_literal | Expr_pad_bytes_literal | Expr_uint_literal ->
       true
   | _ -> false
 

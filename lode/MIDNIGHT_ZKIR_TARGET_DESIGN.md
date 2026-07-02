@@ -1515,6 +1515,28 @@ Fifth implementation slice (2026-07-02):
   keep `officialZkir: false`, `rawZkirEmitted: false`, and
   `officialFormatFinalized: false`.
 
+Sixth implementation slice (2026-07-02):
+
+- The official-text AST candidate gate now accepts the pure deterministic
+  expression opcode families already represented by the encoder-input
+  ABI: references, persistent hash, boolean/bytes/uint literals,
+  padded bytes literals, byte concat, bounded byte slice, conditionals,
+  unary boolean operators, binary arithmetic/comparison/boolean
+  operators, `length`, vector `includes`, vector/index access, generic
+  function calls such as known crypto helpers and `identity<T>`, and
+  data-constr helper calls.
+- The typed payload validator now checks the actual encoder-input field
+  names for those families, such as `sliceOffset` / `sliceWidth`,
+  `conditionInputWireId`, `leftInputWireId`, `receiverInputWireId`,
+  `needleInputWireId`, and `indexInputWireId`, rather than stale draft
+  field names.
+- A pure-public in-memory fixture covering slice, concat, conditional,
+  unary, binary, data-constr, length, includes, index, crypto
+  function-call, and identity-call opcodes now reaches
+  `official-text-candidate-ready` and produces AST-backed sidecar rows.
+  Map lookup remains out of this gate and still blocks official-text
+  candidate emission through `official-map-lookup-deferred`.
+
 Still open in this phase:
 
 - implement the official textual `.zkir` serializer from the explicit
