@@ -661,6 +661,22 @@ still timed out after 300s. The source probe was reverted; keep the
 datum-field witnesses lower-bound. The whole-datum witness was later
 removed as redundant.
 
+2026-07-03 bank-02 current-HEAD optimizer/proof-shape recheck: a fresh
+`/tmp/cabol-bank02-next-proof` project for the current source rebuilt the
+same nonrecursive 83,895-byte / 1,030-line / 159-builtin profile. The
+generated theorem now has 8 source hypotheses, 31 valid-context
+hypotheses, and 241 lines. Warmed `CabolBlaster.Optimize` completes in
+1.3s and reports `Undetermined`, so Bank-02 is no longer classified as
+optimizer-build scale under the local prep-CEK patch. Warmed
+`CabolBlaster.Theorems` still times out under a 180s shell cap. A
+scratch no-Blaster theorem stop showed simple residual branches first:
+unfolding `cabolHasScriptAddress`/`cabolScriptCredentialMatches` during
+credential splitting pruned PubKeyCredential impossibilities, and adding
+`cabolOutputInlineDatumFieldEquals` output-datum splitting pruned
+NoOutputDatum branches. The patched real theorem still timed out under
+180s, and a naive deeper output-tail split hit Lean naming/tactic errors,
+so do not promote those scratch edits as a standalone Bank-02 fix.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

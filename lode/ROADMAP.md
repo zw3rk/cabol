@@ -2940,6 +2940,17 @@ dependencies.
   A Bank-02 exact datum-field/whole-datum `COUNT 1` source probe also
   rebuilt non-theorem targets but still timed out in `Theorems`, so keep
   datum-field witnesses lower-bound.
+  A 2026-07-03 current-HEAD Bank-02 recheck in
+  `/tmp/cabol-bank02-next-proof` rebuilds the same nonrecursive
+  83,895-byte / 1,030-line / 159-builtin profile; warmed
+  `CabolBlaster.Optimize` completes in 1.3s with `Undetermined`, while
+  warmed `CabolBlaster.Theorems` still times out under 180s. Scratch
+  generated-theorem edits that unfold script-address helpers and split
+  output datum-field cases prune simple impossible branches, but the
+  patched theorem still times out, and a naive deeper output-tail split
+  hits Lean tactic naming errors. Do not promote those edits alone;
+  Bank-02 remains theorem/proof-shape work, not optimizer-build scale or
+  missing source Blasterization.
   A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
   operands use finite helpers when matching context `OCCURS` metadata is
   present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,

@@ -118,6 +118,15 @@
 > non-theorem targets still build for the same nonrecursive profile, the
 > generated theorem shrinks to 8 source hypotheses / 240 lines, and
 > warmed `Theorems` still times out after 300s.
+> A later current-HEAD Bank-02 recheck in
+> `/tmp/cabol-bank02-next-proof` rebuilds the same nonrecursive profile;
+> warmed `CabolBlaster.Optimize` now completes in 1.3s with
+> `Undetermined`, while warmed `CabolBlaster.Theorems` still times out
+> under 180s. Scratch helper-unfold and output-datum split edits prune
+> obvious impossible residual branches but the patched theorem still
+> times out, and a naive deeper output-tail split hits Lean tactic naming
+> errors. Keep Bank-02 as theorem/proof-shape work, not optimizer-build
+> scale or missing source Blasterization.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem
