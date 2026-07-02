@@ -1161,13 +1161,13 @@ phase sections below define the full deliverables and exit criteria.
    verifier output schemas, remaining fake-runner negatives, generated
    replay files, and broader pure-public fixtures.
 6. Continue MZK-K:
-   the first scalar read-only `LEDGER-STORAGE` return circuit now
-   promotes through the verified official-direct gate using
-   `ledgerSnapshots` from the ABI replay contract, and scalar bad
-   replay snapshots now fail before proof generation. Add byte-vector,
-   group, and map lookup ledger-read cases next, plus their bad
-   snapshot matrices. Bad snapshots must fail in `input-adapter` before
-   proof setup.
+   scalar and byte-vector read-only `LEDGER-STORAGE` return circuits now
+   promote through the verified official-direct gate using
+   `ledgerSnapshots` from the ABI replay contract. Scalar bad replay
+   snapshots fail before proof generation, and byte-vector snapshots now
+   pin exact-width and wrong-domain replay failures. Add group and map
+   lookup ledger-read cases next, plus their bad snapshot matrices. Bad
+   snapshots must fail in `input-adapter` before proof setup.
 7. Execute MZK-L:
    promote disclosed scalar/byte writes, group disclosure expansion, map
    inserts, and read-modify-write map updates from candidate metadata to
@@ -1225,13 +1225,16 @@ Current implementation status against that path:
   produce current `.bzkir`, prover-key, and verifier-key rows. Once
   those rows are trusted, CABOL evaluates a static proof-runner contract:
   no configured runner, missing runner, version-probe failure, and
-  version-probed replay readiness are all machine-visible, but proof
-  generation and verifier invocation are still not performed at compile
-  time.
-- Still not done: verified official tool/library pin hardening, runtime
-  replay-input files, actual proof runner invocation, verifier result
-  checking, official success manifests, witness/private input promotion,
-  Compact/direct semantic comparison, and generated property replay.
+  version-probed replay readiness are all machine-visible. When an
+  explicit replay input file and configured runner are present, the
+  promoted pure-hash, scalar ledger-read, and byte-vector ledger-read
+  paths now invoke proof generation, validate verifier success, and
+  promote only under verified runner-contract metadata.
+- Still not done: verified official tool/library pin hardening, default
+  runtime replay-file workflow, final proof/verifier output schema
+  pinning, broader official success manifests, witness/private input
+  promotion, Compact/direct semantic comparison, and full generated
+  property replay files.
 
 ### Open-Only Step-by-Step TODO
 
@@ -1242,9 +1245,9 @@ starting a new implementation slice; use the execution board below for
 the full historical mapping from MZK-A through MZK-R.
 Status-shipped entries in this section are guardrails, not invitations
 to redo that work. At HEAD, new implementation work should continue
-MZK-K's byte/group/map ledger-read promotion and negative snapshot
-matrix, or the explicitly listed hardening gaps in MZK-F.2, MZK-G.2,
-MZK-I, and MZK-J.
+MZK-K's group/map ledger-read promotion and remaining promoted-shape
+negative snapshot matrices, or the explicitly listed hardening gaps in
+MZK-F.2, MZK-G.2, MZK-I, and MZK-J.
 
 #### MZK-F.1: Finish Serializer Pin Intake Hardening
 
@@ -1612,37 +1615,43 @@ Done when:
 
 #### MZK-K: Promote Read-Only Ledger Inputs
 
-Status: partially implemented. The first scalar read-only ledger return
-circuit now promotes through the same verified official text/map,
+Status: partially implemented. Scalar and byte-vector read-only ledger
+return circuits now promote through the same verified official text/map,
 delegated `.bzkir`/key, replay, verifier, and verified-runner success
-gate used by the pure-hash fixture. The IrSource writer now treats
-`Uint<N>` wires as single public fields with N-bit constraints and maps
+gate used by the pure-hash fixture. The IrSource writer treats
+`Uint<N>` wires as single public fields with N-bit constraints, treats
+`Bytes<32>` ledger reads as exact byte-vector inputs scalarized into
+field byte widths `[1, 31]` / bit widths `[8, 248]`, and maps
 `ledgerReadWireIds` to `ledger-snapshot` proof inputs. Replay validation
-now rejects missing, extra, duplicate, wrong-domain, negative, and
-overflow scalar ledger snapshots in `input-adapter` before proof-runner
-invocation. Byte-vector, group, and map lookup ledger reads are still
-open.
+rejects missing, extra, duplicate, wrong-domain, negative, and overflow
+scalar ledger snapshots in `input-adapter` before proof-runner
+invocation. Byte-vector ledger snapshots now also reject short, long,
+and wrong-domain payloads before proof-runner invocation. Group and map
+lookup ledger reads are still open.
 
 Next actions:
 
 1. Keep supplying ledger values only through `ledgerSnapshots` validated from
    `contract.midnight-abi.json` / `inputAdapterContract`; do not infer
    rules from source names or Compact output.
-2. Extend negative replay fixtures to the byte-vector, group, and map
-   ledger-read shapes as each shape is promoted; wrong-width byte
-   snapshots are still deferred until byte ledger reads enter the
-   official path.
-3. Add byte-vector and group ledger reads after the scalar path is
-   green, preserving exact byte width and no-truncation behavior.
+2. Extend negative replay fixtures to the group and map ledger-read
+   shapes as each shape is promoted. For byte-vector reads, keep the
+   shipped exact-width/domain negatives and add missing/extra/duplicate
+   byte-specific assertions only if the generic scalar matrix stops
+   covering normalized-name behavior.
+3. Add group ledger reads after the scalar and byte-vector paths are
+   green, preserving deterministic field order and phase-qualified
+   failures.
 4. Add map lookup ledger reads after key/value ABI metadata, bad map-key
    failures, and bad map-value failures are replayable.
 5. Add Compact-managed comparison fixtures for each promoted shape.
 
 Done when:
 
-- scalar read-only ledger fixtures compile through the official path;
+- scalar and byte-vector read-only ledger fixtures compile through the
+  official path;
 - adapter failures are phase-qualified and replayable;
-- byte/group/map ledger-read fixtures compile through the official path;
+- group/map ledger-read fixtures compile through the official path;
 - Compact comparison confirms public behavior for the supported subset.
 
 #### MZK-L: Promote Disclosed Ledger Writes And Map Outputs
@@ -1763,8 +1772,10 @@ concrete Midnight property,
 `midnight-proof-runner-replay-schema`, which compiles official-direct
 fake-runner paths for static readiness, untrusted pure replay, verified
 pure-hash success, verified scalar read-only ledger success through a
-`ledgerSnapshots` replay row, scalar ledger snapshot overflow rejection,
-and overwide public-input rejection. It
+`ledgerSnapshots` replay row, verified byte-vector read-only ledger
+success through an exact `Bytes<32>` `ledgerSnapshots` replay row,
+scalar ledger snapshot overflow rejection, byte-vector ledger snapshot
+exact-width rejection, and overwide public-input rejection. It
 checks the stable `contract.midnight-proof-runner-replay.json` schema
 for machine status, replay validation, redaction, digest, command
 summary, and final official-success fields. The source-free typed model
@@ -1929,7 +1940,7 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-H | Partially implemented for the first pure hash success path; broader pure subset and non-pure fixtures remain open | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key/proof-runner checks pass and the backend mode is explicitly promoted from unavailable to available. Do not claim proof artifacts if `.bzkir`/keys are absent, untrusted, not replayed, or replayed only under an unverified runner contract. | The pure hash fixture can now truthfully carry `officialZkir: true`, `rawZkirEmitted: true`, `backendModeStatus: selected`, and a clean compile result after verified proof-runner replay; ledger/witness/disclosure fixtures still fail before official emission. |
 | MZK-I | Partially implemented for promoted pure hash through configured external command; needs verified official proof-tool/library pin and broader subset hardening | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, command evidence, and generation statuses for the pure milestone. Keep the current one-shot post-promotion lifecycle and fail closed on missing/empty/stale/incompatible outputs. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts under a verified official proof-tool/library contract. Any missing/empty/stale/incompatible output makes the official compile fail. |
 | MZK-J | Partially implemented for configured-runner pure hash replay; replay input validation, runner invocation, output validation, verifier rejection, success-untrusted states, opt-in verified-runner success promotion, standalone replay artifacts, and stable v1 replay machine-status/digest fields are recorded, but broader generated property replay remains open | proof runner integration | Harden replay input artifacts and local proof-generation/verifier invocation using the ABI sidecar, artifact index, proof-runner contract, public inputs, ledger snapshots, and witness values. Finish generated property replay wiring and audited real runner/tool compatibility beyond the fake-runner contract harness. | A pure official fixture can run through proof generation and verification locally under a configured runner, bad inputs fail with machine phases rather than message matching, unverified runner success remains blocked, and an explicitly verified runner contract promotes the first pure official success path. |
-| MZK-K | Partially implemented; scalar read-only ledger return now promotes through verified official-direct replay and scalar bad replay snapshots fail in `input-adapter`; bytes/groups/maps remain open | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. Scalar `Uint<64>` ledger snapshots now flow through IrSource as `ledger-snapshot` public proof inputs and reject missing/extra/duplicate/wrong-domain/range replay rows before proof generation; continue with bytes/groups, then map lookup. | Scalar, bytes, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
+| MZK-K | Partially implemented; scalar and byte-vector read-only ledger returns now promote through verified official-direct replay; scalar bad snapshots and byte exact-width/domain snapshots fail in `input-adapter`; groups/maps remain open | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. Scalar `Uint<64>` ledger snapshots now flow through IrSource as `ledger-snapshot` public proof inputs and reject missing/extra/duplicate/wrong-domain/range replay rows before proof generation; byte-vector `Bytes<32>` ledger snapshots now promote with exact `[1, 31]` field chunking and reject short/long/wrong-domain rows before proof generation; continue with group reads and map lookup. | Scalar, byte-vector, group, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
 | MZK-L | Blocked on MZK-K | disclosed ledger writes and map outputs | Promote `MOVE ... WITH DISCLOSURE`, `DISCLOSE source TO target`, group disclosure expansion, map insert, and integer map read-modify-write outputs to official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, duplicate-write ordering is specified, and simple write/map fixtures compare against Compact-managed references. |
 | MZK-M | Blocked on MZK-L | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; bulletin-board `post_message` and `clear_message` have direct-mode comparison evidence. |
 | MZK-N | Partially shipped for direct-emitter unsupported rows; broader layers blocked on MZK-J/MZK-M cases | machine failure semantics | Finish the stable failure vocabulary across compile, input adapter, proof setup, contract reject, verifier reject, emitter unsupported, and external tool errors. Direct-emitter unsupported diagnostics already carry phase/code/redaction/source-location/context metadata; non-emitter layers still need the same schema. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts. |
@@ -3702,9 +3713,37 @@ Thirty-third implementation slice (2026-07-03):
   deterministic scenario, `ledger-snapshot-overflow`, proving the same
   scalar range failure through the replay artifact contract.
 - Remaining MZK-K negative work is tied to future promoted shapes:
-  byte-vector and group ledger reads need exact-width/domain replay
-  failures, and map lookup reads need key/value/domain/duplicate-key
-  replay failures once those reads enter the official path.
+  group ledger reads need deterministic field-order replay failures, and
+  map lookup reads need key/value/domain/duplicate-key replay failures
+  once those reads enter the official path.
+
+Thirty-fourth implementation slice (2026-07-03):
+
+- CABOL now promotes a byte-vector read-only `LEDGER-STORAGE` return
+  circuit through the verified official-direct lifecycle. The focused
+  `READ-ONLY-LEDGER-BYTES` fixture uses
+  `01 LEDGER-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES` and
+  `GOBACK RETURNING LEDGER-KEY`, supplies `ledger_key` through
+  `ledgerSnapshots`, and reaches `officialZkir: true` /
+  `rawZkirEmitted: true` only after official text/map promotion,
+  delegated `.bzkir`/key generation, replay validation, proof
+  generation, verifier success, and verified runner-contract metadata.
+- The v2 `IrSource` map for `read_key` now pins the byte-vector
+  scalarization contract: the ledger snapshot binding is
+  `ledger-snapshot`, the compact type is `Bytes<32>`, field byte widths
+  are `[1, 31]`, and field bit widths are `[8, 248]`.
+- Focused replay coverage rejects 31-byte, 33-byte, and wrong-domain
+  byte-vector `ledgerSnapshots` rows before proof-runner invocation,
+  records stable `input-adapter` machine codes, redacts raw replay
+  payloads, writes no proof output, and keeps `officialZkir: false` /
+  `rawZkirEmitted: false`.
+- The generated
+  `midnight-proof-runner-replay-schema` property now has eight default
+  deterministic scenarios. The new byte-vector scenarios are
+  `verified-ledger-bytes-success` and
+  `ledger-bytes-short-snapshot`, proving both the redacted
+  `ledgerSnapshots/ledger_key` replay row and the exact-width failure
+  through the standalone replay artifact contract.
 
 Required work:
 

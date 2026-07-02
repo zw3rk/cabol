@@ -67,6 +67,7 @@ backend selection is explicit: `--midnight-backend` accepts
 `compact-managed-zkir`, `experimental-direct-handoff`, and gated
 `official-direct-zkir`. Official-direct remains fail-closed by default,
 but the first verified pure-hash path and first verified scalar
+read-only ledger return path plus the first verified byte-vector
 read-only ledger return path can now promote after official text/map
 validation, delegated proof artifact generation, replay input
 validation, verifier success, and verified proof-runner contract

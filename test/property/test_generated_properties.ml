@@ -28,7 +28,9 @@ type scenario =
   | Successful_replay
   | Verified_success
   | Verified_ledger_success
+  | Verified_ledger_bytes_success
   | Ledger_snapshot_overflow
+  | Ledger_bytes_short_snapshot
   | Overwide_public_input
 
 let property_midnight_replay_schema =
@@ -51,7 +53,7 @@ let backend_mode_name = "official-direct-zkir"
 let default_config =
   {
     seed = 0xCAB0;
-    count = 6;
+    count = 8;
     shrink_limit = 0;
     target_filter = None;
     backend_mode_filter = None;
@@ -192,6 +194,27 @@ ENTRY-POINT READ-VALUE.
 END CONTRACT READ-ONLY-LEDGER-DIRECT.
 |}
 
+let parse_read_only_ledger_bytes () =
+  parse_source ~filename:"read_only_ledger_bytes.generated.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. READ-ONLY-LEDGER-BYTES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 LEDGER-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT READ-KEY.
+    GOBACK RETURNING LEDGER-KEY.
+
+END CONTRACT READ-ONLY-LEDGER-BYTES.
+|}
+
 let parse_privacy_bulletin_board () =
   let path =
     Filename.concat project_root
@@ -294,6 +317,22 @@ let ledger_proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
+let ledger_bytes_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"read_key\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"read_key\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
 let validation_failure_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -361,39 +400,74 @@ let ledger_overflow_replay_input =
   \  \"witnessReturns\": []\n\
   }\n"
 
+let ledger_bytes_replay_input_for bytes_hex =
+  Printf.sprintf
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"READ-ONLY-LEDGER-BYTES\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"read_key\",\n\
+    \  \"entryArguments\": [],\n\
+    \  \"ledgerSnapshots\": [\n\
+    \    { \"compactName\": \"ledger_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+    \  ],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+    bytes_hex
+
+let ledger_bytes_replay_input = ledger_bytes_replay_input_for base_secret_hex
+
+let ledger_bytes_short_replay_input =
+  ledger_bytes_replay_input_for (String.sub base_secret_hex 0 62)
+
 let scenario_name = function
   | Static_readiness -> "static-readiness"
   | Successful_replay -> "successful-replay"
   | Verified_success -> "verified-success"
   | Verified_ledger_success -> "verified-ledger-success"
+  | Verified_ledger_bytes_success -> "verified-ledger-bytes-success"
   | Ledger_snapshot_overflow -> "ledger-snapshot-overflow"
+  | Ledger_bytes_short_snapshot -> "ledger-bytes-short-snapshot"
   | Overwide_public_input -> "overwide-public-input"
 
 let scenario_trusted_success = function
-  | Verified_success | Verified_ledger_success -> true
+  | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
+    ->
+      true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
-  | Overwide_public_input ->
+  | Ledger_bytes_short_snapshot | Overwide_public_input ->
       false
 
 let scenario_gate_status = function
   | Successful_replay -> "blocked-unverified-proof-runner-contract"
-  | Verified_success | Verified_ledger_success -> "proof-runner-success-trusted"
-  | Static_readiness | Ledger_snapshot_overflow | Overwide_public_input ->
+  | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
+    ->
+      "proof-runner-success-trusted"
+  | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
+  | Overwide_public_input ->
       "proof-runner-not-successful"
 
 let scenario_promotion_status = function
-  | Verified_success | Verified_ledger_success -> "promoted-official-direct-zkir"
+  | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
+    ->
+      "promoted-official-direct-zkir"
   | scenario -> scenario_gate_status scenario
 
 let scenario_official_success = function
-  | Verified_success | Verified_ledger_success -> true
+  | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
+    ->
+      true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
-  | Overwide_public_input ->
+  | Ledger_bytes_short_snapshot | Overwide_public_input ->
       false
 
 let scenario_replay_input_validation_status = function
-  | Verified_ledger_success -> Some "replay-input-valid"
-  | Ledger_snapshot_overflow -> Some "replay-input-validation-failed"
+  | Verified_ledger_success | Verified_ledger_bytes_success ->
+      Some "replay-input-valid"
+  | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
+      Some "replay-input-validation-failed"
   | Static_readiness | Successful_replay | Verified_success
   | Overwide_public_input ->
       None
@@ -401,6 +475,8 @@ let scenario_replay_input_validation_status = function
 let scenario_contract = function
   | Verified_ledger_success | Ledger_snapshot_overflow ->
       "READ-ONLY-LEDGER-DIRECT"
+  | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
+      "READ-ONLY-LEDGER-BYTES"
   | Static_readiness | Successful_replay | Verified_success
   | Overwide_public_input ->
       "PURE-HASH-COMMITMENT"
@@ -418,7 +494,8 @@ let scenario_expectation = function
         "proof-runner-prove-and-verify-succeeded-untrusted",
         "success-untrusted",
         true )
-  | Verified_success | Verified_ledger_success ->
+  | Verified_success | Verified_ledger_success | Verified_ledger_bytes_success
+    ->
       ( "proof-runner-prove-and-verify-succeeded-verified",
         "verification",
         "proof-runner-prove-and-verify-succeeded-verified",
@@ -430,6 +507,12 @@ let scenario_expectation = function
         "official-proof-runner-replay-integer-out-of-range:input-adapter:ledgerSnapshots:current_value",
         "blocked-before-runner-invocation",
         false )
+  | Ledger_bytes_short_snapshot ->
+      ( "proof-runner-replay-input-validation-failed",
+        "input-adapter",
+        "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:ledgerSnapshots:ledger_key",
+        "blocked-before-runner-invocation",
+        false )
   | Overwide_public_input ->
       ( "proof-runner-replay-input-validation-failed",
         "input-adapter",
@@ -438,12 +521,14 @@ let scenario_expectation = function
         false )
 
 let scenario_for_iteration seed iteration =
-  match (seed + iteration) mod 6 with
+  match (seed + iteration) mod 8 with
   | 0 -> Static_readiness
   | 1 -> Successful_replay
   | 2 -> Verified_success
   | 3 -> Verified_ledger_success
-  | 4 -> Ledger_snapshot_overflow
+  | 4 -> Verified_ledger_bytes_success
+  | 5 -> Ledger_snapshot_overflow
+  | 6 -> Ledger_bytes_short_snapshot
   | _ -> Overwide_public_input
 
 module Model = Generated_model
@@ -536,7 +621,24 @@ let assert_non_null path json =
   if not (json_is_non_null_path json path) then
     failwith (Printf.sprintf "%s expected non-null" (String.concat "." path))
 
-let assert_ledger_replay_input_row json =
+let expected_ledger_replay_row = function
+  | Verified_ledger_success | Ledger_snapshot_overflow ->
+      Some ("current_value", "uint", "Uint<64>")
+  | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
+      Some ("ledger_key", "bytes", "Bytes<32>")
+  | Static_readiness | Successful_replay | Verified_success
+  | Overwide_public_input ->
+      None
+
+let assert_ledger_replay_input_row scenario json =
+  let compact_name, boundary_kind, compact_type =
+    match expected_ledger_replay_row scenario with
+    | Some expected -> expected
+    | None ->
+        failwith
+          ("scenario " ^ scenario_name scenario
+         ^ " does not have a ledger replay row")
+  in
   let rows =
     match
       json_list_path json
@@ -554,14 +656,16 @@ let assert_ledger_replay_input_row json =
   in
   let matches row =
     json_string_path row [ "section" ] = Some "ledgerSnapshots"
-    && json_string_path row [ "compactName" ] = Some "current_value"
+    && json_string_path row [ "compactName" ] = Some compact_name
     && json_string_path row [ "failurePhase" ] = Some "input-adapter"
-    && json_string_path row [ "boundaryKind" ] = Some "uint"
-    && json_string_path row [ "compactType" ] = Some "Uint<64>"
+    && json_string_path row [ "boundaryKind" ] = Some boundary_kind
+    && json_string_path row [ "compactType" ] = Some compact_type
   in
   if not (List.exists matches rows) then
     failwith
-      "expected redacted ledgerSnapshots/current_value replay input row in proof-runner artifact"
+      (Printf.sprintf
+         "expected redacted ledgerSnapshots/%s %s %s replay input row in proof-runner artifact"
+         compact_name boundary_kind compact_type)
 
 let assert_model_ids_nonempty label program =
   Model.all_model_ids program
@@ -1356,7 +1460,9 @@ let compile_midnight_replay_scenario scenario iteration =
   write_executable proof_runner
     (match scenario with
     | Verified_ledger_success -> ledger_proof_runner_script
-    | Ledger_snapshot_overflow -> validation_failure_runner_script
+    | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
+    | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
+        validation_failure_runner_script
     | Static_readiness | Successful_replay | Verified_success
     | Overwide_public_input ->
         proof_runner_script);
@@ -1374,9 +1480,17 @@ let compile_midnight_replay_scenario scenario iteration =
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path ledger_replay_input;
         Some path
+    | Verified_ledger_bytes_success ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path ledger_bytes_replay_input;
+        Some path
     | Ledger_snapshot_overflow ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path ledger_overflow_replay_input;
+        Some path
+    | Ledger_bytes_short_snapshot ->
+        let path = Filename.concat dir "contract.midnight-replay-input.json" in
+        write_text_file path ledger_bytes_short_replay_input;
         Some path
   in
   let serializer_config =
@@ -1418,6 +1532,8 @@ let compile_midnight_replay_scenario scenario iteration =
       match scenario with
       | Verified_ledger_success | Ledger_snapshot_overflow ->
           parse_read_only_ledger ()
+      | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
+          parse_read_only_ledger_bytes ()
       | Static_readiness | Successful_replay | Verified_success
       | Overwide_public_input ->
           parse_pure_hash_commitment ()
@@ -1482,7 +1598,7 @@ let assert_replay_artifact scenario json =
   (match scenario_replay_input_validation_status scenario with
   | Some status ->
       assert_string [ "replayInputValidationStatus" ] status json;
-      assert_ledger_replay_input_row json
+      assert_ledger_replay_input_row scenario json
   | None -> ());
   assert_non_null [ "artifactDigests"; "midnightAbi" ] json;
   assert_non_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
@@ -1490,7 +1606,8 @@ let assert_replay_artifact scenario json =
   | Static_readiness ->
       assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
   | Successful_replay | Verified_success | Verified_ledger_success
-  | Ledger_snapshot_overflow | Overwide_public_input ->
+  | Verified_ledger_bytes_success | Ledger_snapshot_overflow
+  | Ledger_bytes_short_snapshot | Overwide_public_input ->
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
       assert_non_null [ "artifactDigests"; "replayInput" ] json);
   if proof_outputs_expected then (

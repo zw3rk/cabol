@@ -1709,12 +1709,15 @@ The generated-property harness has now started as a separate executable:
 `midnight-proof-runner-replay-schema`, compiles official-direct
 fake-runner paths for static readiness, untrusted pure-hash replay,
 verified pure-hash success, verified scalar read-only ledger success,
-scalar ledger snapshot overflow rejection, and overwide public input
-rejection, then asserts the stable
+verified byte-vector read-only ledger success, scalar ledger snapshot
+overflow rejection, byte-vector ledger snapshot exact-width rejection,
+and overwide public input rejection, then asserts the stable
 `contract.midnight-proof-runner-replay.json` schema, machine
 phase/code/outcome fields, digest fields, command summaries, redaction
-policy, the redacted `ledgerSnapshots` replay row for the ledger case,
-and the `input-adapter` range failure for `Uint<64>` overflow.
+policy, the redacted `ledgerSnapshots` replay rows for scalar and
+byte-vector ledger cases, the `input-adapter` range failure for
+`Uint<64>` overflow, and the `input-adapter` exact-width failure for a
+short `Bytes<32>` ledger snapshot.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2107,19 +2110,21 @@ true`, `verificationInvoked: true`, `proofRunnerSucceeded: true`,
 output plus explicit verifier success in both the inline manifest data
 and the standalone replay artifact.
 This is still not full official ZKIR support. Verified official-direct
-success is now real only for the first pure-hash path and the first
-scalar read-only ledger return path: both require validated/promoted
-official text/source-map artifacts, delegated `.bzkir` / prover-key /
-verifier-key artifacts, replay input validation, proof generation,
-verifier acceptance, and explicitly verified proof-runner contract
-metadata before `officialZkir: true` and `rawZkirEmitted: true` appear.
-For that scalar ledger path, replay now rejects missing, extra,
-duplicate, wrong-domain, negative, and overflow `ledgerSnapshots` rows
-as local `input-adapter` failures before proof-runner invocation.
-Unverified runner success, verifier rejection, other bad replay inputs,
-stale artifacts, disclosed writes, byte/group/map ledger reads,
-witnesses, and the bulletin-board flows still remain blocked or
-candidate-only.
+success is now real only for the first pure-hash path, the first scalar
+read-only ledger return path, and the first byte-vector read-only ledger
+return path: each requires validated/promoted official text/source-map
+artifacts, delegated `.bzkir` / prover-key / verifier-key artifacts,
+replay input validation, proof generation, verifier acceptance, and
+explicitly verified proof-runner contract metadata before
+`officialZkir: true` and `rawZkirEmitted: true` appear. For the scalar
+ledger path, replay rejects missing, extra, duplicate, wrong-domain,
+negative, and overflow `ledgerSnapshots` rows as local `input-adapter`
+failures before proof-runner invocation. For the byte-vector ledger
+path, replay rejects short, long, and wrong-domain `Bytes<32>`
+`ledgerSnapshots` rows before proof-runner invocation. Unverified runner
+success, verifier rejection, other bad replay inputs, stale artifacts,
+disclosed writes, group/map ledger reads, witnesses, and the
+bulletin-board flows still remain blocked or candidate-only.
 With no explicit pin,
 the serializer contract still records the exact missing pin:
 `pinStatus: blocked-no-public-official-zkir-contract`,
@@ -2339,10 +2344,11 @@ compatibility aliases. For the broadened non-promoted shapes this
 remains candidate text only: `officialZkir: false`,
 `rawZkirEmitted: false`, and `officialFormatFinalized: false` are still
 required. The later verified official-direct gate can now promote only
-the first pure-hash circuit and the first scalar read-only ledger return
-circuit after official text/map, delegated proof artifacts, replay
-validation, verifier acceptance, and verified proof-runner contract
-metadata all succeed.
+the first pure-hash circuit, the first scalar read-only ledger return
+circuit, and the first byte-vector read-only ledger return circuit after
+official text/map, delegated proof artifacts, replay validation,
+verifier acceptance, and verified proof-runner contract metadata all
+succeed.
 The model can classify deterministic boundary circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
@@ -2360,8 +2366,9 @@ The backend policy lists `compact-managed-zkir` and
 `MIDNIGHT-BACKEND-MODE-UNAVAILABLE` unless the circuit is inside the
 currently promoted subset and the official text/map, delegated proof
 artifacts, replay input, verifier result, and verified proof-runner
-contract all pass. Only the pure-hash and scalar read-only ledger return
-fixtures currently satisfy that full gate. The CLI exposes this policy through
+contract all pass. Only the pure-hash, scalar read-only ledger return,
+and byte-vector read-only ledger return fixtures currently satisfy that
+full gate. The CLI exposes this policy through
 `--midnight-backend MODE` on `compile`, `batch`, and `watch`; valid
 modes are `compact-managed-zkir`, `experimental-direct-handoff`, and
 `official-direct-zkir`, with the last mode intentionally limited to the
@@ -2642,8 +2649,10 @@ MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract under the generated
 property harness across static readiness, untrusted successful replay,
 verified successful replay, verified scalar read-only ledger replay, and
-scalar ledger snapshot overflow rejection, plus overwide public-input
-rejection. The typed generated model skeleton also exists for PBT-C,
+verified byte-vector read-only ledger replay, scalar ledger snapshot
+overflow rejection, and byte-vector ledger snapshot exact-width
+rejection, plus overwide public-input rejection. The typed generated
+model skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar and
 Midnight pure-hash generated models. The first deterministic

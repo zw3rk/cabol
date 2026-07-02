@@ -2675,6 +2675,53 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
       \    { \"compactName\": \"current_value\", \"value\": { \"integer\": \"7\" } }\n\
       \  ]"
   in
+  let read_only_ledger_bytes_program =
+    parse_source ~filename:"read_only_ledger_bytes_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. READ-ONLY-LEDGER-BYTES.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 LEDGER-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+PROCEDURE DIVISION.
+ENTRY-POINT READ-KEY.
+    GOBACK RETURNING LEDGER-KEY.
+
+END CONTRACT READ-ONLY-LEDGER-BYTES.
+|}
+  in
+  let read_only_ledger_bytes_replay_input_for ledger_snapshots =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"READ-ONLY-LEDGER-BYTES\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"read_key\",\n\
+      \  \"entryArguments\": [],\n\
+      \  \"ledgerSnapshots\": %s,\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      ledger_snapshots
+  in
+  let ledger_key_hex_32 =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let read_only_ledger_bytes_replay_input =
+    read_only_ledger_bytes_replay_input_for
+      (Printf.sprintf
+         "[\n\
+         \    { \"compactName\": \"ledger_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+         \  ]"
+         ledger_key_hex_32)
+  in
   let read_only_ledger_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -2685,6 +2732,22 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"read_value\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"read_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let read_only_ledger_bytes_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"read_key\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"read_key\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -3234,6 +3297,97 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
     (Sys.file_exists
        (Filename.concat ledger_dir
           "direct-zkir/official/read_value.proof.json"));
+  let bytes_ledger_dir, bytes_ledger_manifest, bytes_ledger_proof_index =
+    compile_with_scripts ~program_override:read_only_ledger_bytes_program
+      ~proof_runner_script:read_only_ledger_bytes_runner_script
+      ~replay_input_text:read_only_ledger_bytes_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_read_only_ledger_bytes_success" success_proof_script
+  in
+  assert_contains "verified bytes ledger replay records validation success"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records ledger snapshot input"
+    {|"section": "ledgerSnapshots"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records adapter phase"
+    {|"failurePhase": "input-adapter"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records ledger compact name"
+    {|"compactName": "ledger_key"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records bytes compact type"
+    {|"compactType": "Bytes<32>"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records promoted text"
+    {|"direct-zkir/official/read_key.zkir"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records generated binary"
+    {|"direct-zkir/official/read_key.bzkir"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records generated prover"
+    {|"direct-zkir/official/read_key.prover"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records generated verifier"
+    {|"direct-zkir/official/read_key.verifier"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records proof output"
+    {|"direct-zkir/official/read_key.proof.json"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records verification output"
+    {|"direct-zkir/official/read_key.verification.json"|}
+    bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay records proof runner success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay marks selected backend"
+    {|"backendModeStatus": "selected"|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay marks official zkir true"
+    {|"officialZkir": true|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} bytes_ledger_manifest;
+  assert_contains "verified bytes ledger proof index marks official zkir true"
+    {|"officialZkir": true|} bytes_ledger_proof_index;
+  assert_contains "verified bytes ledger proof index records ledger circuit"
+    {|"read_key"|} bytes_ledger_proof_index;
+  let bytes_ledger_official_text =
+    read_file
+      (Filename.concat bytes_ledger_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "bytes ledger official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    bytes_ledger_official_text;
+  assert_contains "bytes ledger official text counts two irsource inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|}
+    bytes_ledger_official_text;
+  let bytes_ledger_ir_source_map =
+    read_file
+      (Filename.concat bytes_ledger_dir
+         "direct-zkir/official-text/read_key.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "bytes ledger irsource map records ledger binding"
+    {|"bindingKind": "ledger-snapshot"|} bytes_ledger_ir_source_map;
+  assert_contains "bytes ledger irsource map records compact type"
+    {|"type": "Bytes<32>"|} bytes_ledger_ir_source_map;
+  assert_contains "bytes ledger irsource map records exact byte chunking"
+    {|"fieldByteWidths": [ 1, 31 ]|} bytes_ledger_ir_source_map;
+  assert_contains "bytes ledger irsource map records field bit widths"
+    {|"fieldBitWidths": [ 8, 248 ]|} bytes_ledger_ir_source_map;
+  let bytes_ledger_replay_artifact =
+    read_file
+      (Filename.concat bytes_ledger_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified bytes ledger replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} bytes_ledger_replay_artifact;
+  assert_contains
+    "verified bytes ledger replay artifact records deterministic inputs"
+    {|"deterministicReplayInputs": {|} bytes_ledger_replay_artifact;
+  assert_contains
+    "verified bytes ledger replay artifact records replay validation"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    bytes_ledger_replay_artifact;
+  assert_bool "verified bytes ledger replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat bytes_ledger_dir
+          "direct-zkir/official/read_key.bzkir"));
+  assert_bool "verified bytes ledger replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat bytes_ledger_dir
+          "direct-zkir/official/read_key.proof.json"));
   let assert_ledger_replay_validation_failure label ledger_snapshots
       expected_failure =
     let replay_input = read_only_ledger_replay_input_for ledger_snapshots in
@@ -3291,6 +3445,78 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
                "direct-zkir/official/read_value.proof.json")));
     (manifest, replay_artifact)
   in
+  let assert_bytes_ledger_replay_validation_failure label ledger_snapshots
+      expected_failure =
+    let replay_input =
+      read_only_ledger_bytes_replay_input_for ledger_snapshots
+    in
+    let dir, manifest, proof_index =
+      compile_with_scripts ~program_override:read_only_ledger_bytes_program
+        ~proof_runner_script:ledger_validation_failure_runner_script
+        ~replay_input_text:replay_input ~runner_contract_verified:true
+        ("runner_replay_read_only_ledger_bytes_" ^ label) success_proof_script
+    in
+    assert_contains
+      ("bytes ledger replay " ^ label ^ " fails before runner invocation")
+      {|"status": "proof-runner-replay-input-validation-failed"|}
+      manifest;
+    assert_contains
+      ("bytes ledger replay " ^ label ^ " records validation failed status")
+      {|"replayInputValidationStatus": "replay-input-validation-failed"|}
+      manifest;
+    assert_contains ("bytes ledger replay " ^ label ^ " records failure")
+      expected_failure manifest;
+    assert_contains
+      ("bytes ledger replay " ^ label ^ " records adapter phase")
+      {|"failurePhase": "input-adapter"|} manifest;
+    assert_contains
+      ("bytes ledger replay " ^ label ^ " records compact type")
+      {|"compactType": "Bytes<32>"|} manifest;
+    assert_contains
+      ("bytes ledger replay " ^ label ^ " keeps official zkir false")
+      {|"officialZkir": false|} manifest;
+    assert_contains
+      ("bytes ledger replay " ^ label ^ " keeps raw zkir false")
+      {|"rawZkirEmitted": false|} manifest;
+    assert_contains
+      ("bytes ledger replay " ^ label ^ " does not invoke proof generation")
+      {|"proofGenerationInvoked": false|} manifest;
+    assert_contains
+      ("bytes ledger replay " ^ label ^ " does not invoke verifier")
+      {|"verificationInvoked": false|} manifest;
+    assert_contains ("bytes ledger replay " ^ label ^ " redacts replay payloads")
+      {|"payloadRedacted": true|} manifest;
+    assert_contains
+      ("bytes ledger proof index " ^ label ^ " keeps official false")
+      {|"officialZkir": false|} proof_index;
+    let replay_artifact =
+      read_file
+        (Filename.concat dir "contract.midnight-proof-runner-replay.json")
+    in
+    assert_contains
+      ("bytes ledger replay artifact " ^ label
+     ^ " records validation failure")
+      {|"status": "proof-runner-replay-input-validation-failed"|}
+      replay_artifact;
+    assert_contains
+      ("bytes ledger replay artifact " ^ label ^ " records phase")
+      {|"phase": "input-adapter"|} replay_artifact;
+    assert_contains ("bytes ledger replay artifact " ^ label ^ " records code")
+      expected_failure replay_artifact;
+    assert_contains
+      ("bytes ledger replay artifact " ^ label ^ " records outcome")
+      {|"outcome": "blocked-before-runner-invocation"|} replay_artifact;
+    assert_contains
+      ("bytes ledger replay artifact " ^ label ^ " blocks official success")
+      {|"officialSuccessAllowed": false|} replay_artifact;
+    assert_bool
+      ("bytes ledger replay " ^ label ^ " writes no proof output")
+      (not
+         (Sys.file_exists
+            (Filename.concat dir
+               "direct-zkir/official/read_key.proof.json")));
+    (manifest, replay_artifact)
+  in
   ignore
     (assert_ledger_replay_validation_failure "missing_snapshot" "[]"
        "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:current_value");
@@ -3331,6 +3557,38 @@ END CONTRACT READ-ONLY-LEDGER-DIRECT.
     "18446744073709551616" overflow_manifest;
   assert_not_contains "ledger overflow artifact redacts raw value"
     "18446744073709551616" overflow_replay_artifact;
+  let bytes_ledger_short_hex = String.sub ledger_key_hex_32 0 62 in
+  let bytes_ledger_long_hex = ledger_key_hex_32 ^ "20" in
+  let bytes_width_failure =
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:ledgerSnapshots:ledger_key"
+  in
+  ignore
+    (assert_bytes_ledger_replay_validation_failure "short_snapshot"
+       (Printf.sprintf
+          "[\n\
+          \    { \"compactName\": \"ledger_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+          \  ]"
+          bytes_ledger_short_hex)
+       bytes_width_failure);
+  let bytes_long_manifest, bytes_long_replay_artifact =
+    assert_bytes_ledger_replay_validation_failure "long_snapshot"
+      (Printf.sprintf
+         "[\n\
+         \    { \"compactName\": \"ledger_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+         \  ]"
+         bytes_ledger_long_hex)
+      bytes_width_failure
+  in
+  assert_not_contains "bytes ledger long manifest redacts raw value"
+    bytes_ledger_long_hex bytes_long_manifest;
+  assert_not_contains "bytes ledger long artifact redacts raw value"
+    bytes_ledger_long_hex bytes_long_replay_artifact;
+  ignore
+    (assert_bytes_ledger_replay_validation_failure "wrong_domain_snapshot"
+       "[\n\
+       \    { \"compactName\": \"ledger_key\", \"value\": { \"integer\": \"7\" } }\n\
+       \  ]"
+       "official-proof-runner-replay-missing-bytes-hex:input-adapter:ledgerSnapshots:ledger_key");
   let overwide_dir, overwide_manifest, _overwide_proof_index =
     compile_with_scripts ~proof_runner_script:runner_script
       ~replay_input_text:overwide_replay_input
