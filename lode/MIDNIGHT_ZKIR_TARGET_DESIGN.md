@@ -1305,11 +1305,12 @@ records a narrower verification reason.
    emitter diagnostic with source span and artifact context.
 4. **MZK-J.1: harden replay and verifier schemas before adding private
    data.**
-   Partially shipped for verifier-output schema hardening: missing proof
+   Partially shipped for verifier-output schema and replay-input version
+   hardening: missing/non-integer/non-`1` replay `version`, missing proof
    output, empty verifier output, invalid verifier JSON, missing circuit,
    circuit mismatch, missing success flag, runner nonzero exit, and
    schema-valid verifier rejection now fail with machine phases rather
-   than human message matching. Remaining work is to freeze the
+   than human message matching. Remaining work is to freeze the broader
    replay-input JSON shape, optional ABI/proof-index digest checks,
    command-summary fields, and final digest binding between replay input,
    `.bzkir`, keys, proof output, and the real runner format.
@@ -1688,7 +1689,8 @@ explicitly verified
 accept an explicit `contract.midnight-replay-input.json`-style file via
 embedding configuration or `CABOL_MIDNIGHT_OFFICIAL_REPLAY_INPUT`, write a
 provisional proof artifact index for the runner input, validate the
-replay file against `inputAdapterContract`, invoke
+replay file's top-level format/version/target/contract/backend/circuit
+identity and input rows against `inputAdapterContract`, invoke
 `<runner> prove-and-verify ...`, and verify non-empty proof output plus
 an explicit verifier-output schema. The verifier JSON must parse, must
 name the replayed circuit, and must contain Boolean `verified` or
@@ -1700,10 +1702,10 @@ untrusted runner success remains blocked.
 
 Next actions:
 
-1. Harden the replay input schema beyond the first pure hash path:
-   require schema version checks, document exact accepted public/witness
-   value encodings, validate optional ABI/proof-index digests in golden
-   fixtures, and add map/vector/ledger snapshot fixtures.
+1. Harden the replay input schema beyond the shipped integer `version: 1`
+   check: document exact accepted public/witness value encodings, validate
+   optional ABI/proof-index digests in golden fixtures, and add
+   map/vector/ledger snapshot fixtures.
 2. Complete proof-setup validation for private witness payloads. The
    current implementation accepts redacted witness handles and validates
    required presence; it still needs richer typed witness-value checks
@@ -3957,6 +3959,25 @@ Thirty-seventh implementation slice (2026-07-03):
   and `rawZkirEmitted: false`, record `proof-output` machine phase in
   `contract.midnight-proof-runner-replay.json`, and block official
   success promotion.
+
+Thirty-eighth implementation slice (2026-07-03):
+
+- Official proof-runner replay input validation now treats the top-level
+  replay schema version as part of the fail-closed contract. The accepted
+  replay input shape requires integer `version: 1`; missing versions,
+  string versions, and future integer versions all fail with
+  `official-proof-runner-replay-version-mismatch`.
+- Version failures are classified as
+  `proof-runner-replay-input-validation-failed` in the manifest, proof
+  index, and standalone `contract.midnight-proof-runner-replay.json`
+  artifact. They keep the machine phase at `input-adapter`, block before
+  runner invocation, leave `proofGenerationInvoked` and
+  `verificationInvoked` false, and keep `officialZkir`/`rawZkirEmitted`
+  false even when the fake runner contract is marked verified.
+- Redacted replay payload summaries now preserve the replay `version`
+  field, so property replay and schema-audit tooling can distinguish a
+  missing version from a wrong-typed or unsupported version without
+  exposing private payload values.
 
 Required work:
 

@@ -2603,35 +2603,45 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
   in
-  let valid_replay_input =
+  let pure_hash_replay_input ?version_field passing_secret_hex =
+    let version_line =
+      match version_field with
+      | None -> ""
+      | Some version -> "  \"version\": " ^ version ^ ",\n"
+    in
     "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"commit\",\n\
-    \  \"entryArguments\": [\n\
-    \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" } }\n\
-    \  ],\n\
-    \  \"ledgerSnapshots\": [],\n\
-    \  \"witnessReturns\": []\n\
-    }\n"
+    \  \"format\": \"cabol-midnight-replay-input\",\n"
+    ^ version_line
+    ^ "  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"commit\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \""
+    ^ passing_secret_hex
+    ^ "\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+  in
+  let passing_secret_hex_32 =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let valid_replay_input =
+    pure_hash_replay_input ~version_field:"1" passing_secret_hex_32
+  in
+  let missing_version_replay_input =
+    pure_hash_replay_input passing_secret_hex_32
+  in
+  let string_version_replay_input =
+    pure_hash_replay_input ~version_field:"\"1\"" passing_secret_hex_32
+  in
+  let future_version_replay_input =
+    pure_hash_replay_input ~version_field:"2" passing_secret_hex_32
   in
   let overwide_replay_input =
-    "{\n\
-    \  \"format\": \"cabol-midnight-replay-input\",\n\
-    \  \"version\": 1,\n\
-    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
-    \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
-    \  \"backendMode\": \"official-direct-zkir\",\n\
-    \  \"circuit\": \"commit\",\n\
-    \  \"entryArguments\": [\n\
-    \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20\" } }\n\
-    \  ],\n\
-    \  \"ledgerSnapshots\": [],\n\
-    \  \"witnessReturns\": []\n\
-    }\n"
+    pure_hash_replay_input ~version_field:"1" (passing_secret_hex_32 ^ "20")
   in
   let read_only_ledger_program =
     parse_source ~filename:"read_only_ledger_official.cabol"
@@ -2808,14 +2818,14 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
   in
-  let ledger_validation_failure_runner_script =
+  let replay_validation_failure_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
      \  exit 0\n\
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ]; then\n\
-     \  printf 'ledger validation failure test must not invoke proof runner\\n' >&2\n\
+     \  printf 'replay validation failure test must not invoke proof runner\\n' >&2\n\
      \  exit 77\n\
      fi\n\
      exit 41\n"
@@ -3534,7 +3544,7 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     let replay_input = read_only_ledger_replay_input_for ledger_snapshots in
     let dir, manifest, proof_index =
       compile_with_scripts ~program_override:read_only_ledger_program
-        ~proof_runner_script:ledger_validation_failure_runner_script
+        ~proof_runner_script:replay_validation_failure_runner_script
         ~replay_input_text:replay_input ~runner_contract_verified:true
         ("runner_replay_read_only_ledger_" ^ label) success_proof_script
     in
@@ -3593,7 +3603,7 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     in
     let dir, manifest, proof_index =
       compile_with_scripts ~program_override:read_only_ledger_bytes_program
-        ~proof_runner_script:ledger_validation_failure_runner_script
+        ~proof_runner_script:replay_validation_failure_runner_script
         ~replay_input_text:replay_input ~runner_contract_verified:true
         ("runner_replay_read_only_ledger_bytes_" ^ label) success_proof_script
     in
@@ -3658,6 +3668,79 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
                "direct-zkir/official/read_key.proof.json")));
     (manifest, replay_artifact)
   in
+  let assert_replay_input_validation_failure label replay_input
+      expected_failure =
+    let dir, manifest, proof_index =
+      compile_with_scripts
+        ~proof_runner_script:replay_validation_failure_runner_script
+        ~replay_input_text:replay_input ~runner_contract_verified:true
+        ("runner_replay_input_validation_" ^ label) success_proof_script
+    in
+    assert_contains
+      ("replay input validation " ^ label
+     ^ " fails before runner invocation")
+      {|"status": "proof-runner-replay-input-validation-failed"|}
+      manifest;
+    assert_contains
+      ("replay input validation " ^ label
+     ^ " records validation failed status")
+      {|"replayInputValidationStatus": "replay-input-validation-failed"|}
+      manifest;
+    assert_contains
+      ("replay input validation " ^ label ^ " records failure")
+      expected_failure manifest;
+    assert_contains
+      ("replay input validation " ^ label ^ " does not invoke proof")
+      {|"proofGenerationInvoked": false|} manifest;
+    assert_contains
+      ("replay input validation " ^ label ^ " does not invoke verifier")
+      {|"verificationInvoked": false|} manifest;
+    assert_contains
+      ("replay input validation " ^ label ^ " keeps official zkir false")
+      {|"officialZkir": false|} manifest;
+    assert_contains
+      ("replay input validation " ^ label ^ " keeps raw zkir false")
+      {|"rawZkirEmitted": false|} manifest;
+    assert_contains
+      ("replay input validation " ^ label ^ " redacts replay payloads")
+      {|"payloadRedacted": true|} manifest;
+    assert_contains
+      ("replay input validation proof index " ^ label
+     ^ " keeps official false")
+      {|"officialZkir": false|} proof_index;
+    let replay_artifact =
+      read_file
+        (Filename.concat dir "contract.midnight-proof-runner-replay.json")
+    in
+    assert_contains
+      ("replay input validation artifact " ^ label
+     ^ " records validation failure")
+      {|"status": "proof-runner-replay-input-validation-failed"|}
+      replay_artifact;
+    assert_contains
+      ("replay input validation artifact " ^ label ^ " records phase")
+      {|"phase": "input-adapter"|} replay_artifact;
+    assert_contains
+      ("replay input validation artifact " ^ label ^ " records code")
+      expected_failure replay_artifact;
+    assert_contains
+      ("replay input validation artifact " ^ label ^ " records outcome")
+      {|"outcome": "blocked-before-runner-invocation"|}
+      replay_artifact;
+    assert_contains
+      ("replay input validation artifact " ^ label
+     ^ " blocks official success")
+      {|"officialSuccessAllowed": false|} replay_artifact
+  in
+  let replay_version_failure =
+    "official-proof-runner-replay-version-mismatch"
+  in
+  assert_replay_input_validation_failure "missing_version"
+    missing_version_replay_input replay_version_failure;
+  assert_replay_input_validation_failure "string_version"
+    string_version_replay_input replay_version_failure;
+  assert_replay_input_validation_failure "future_version"
+    future_version_replay_input replay_version_failure;
   ignore
     (assert_ledger_replay_validation_failure "missing_snapshot" "[]"
        "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:current_value");

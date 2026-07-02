@@ -5710,6 +5710,8 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                 ( json_string_equals "format" "cabol-midnight-replay-input"
                     replay_json,
                   "official-proof-runner-replay-format-mismatch" );
+                ( json_int_opt "version" replay_json = Some 1,
+                  "official-proof-runner-replay-version-mismatch" );
                 ( json_string_equals "target" "MIDNIGHT-ZKIR-V1" replay_json,
                   "official-proof-runner-replay-target-mismatch" );
                 ( json_string_equals "backendMode"
@@ -5772,6 +5774,7 @@ let official_replay_input_validation_json ~requested_official ~output_dir
               `Assoc
                 [
                   ("format", field_or_null "format" replay_json);
+                  ("version", field_or_null "version" replay_json);
                   ("target", field_or_null "target" replay_json);
                   ("contract", field_or_null "contract" replay_json);
                   ("backendMode", field_or_null "backendMode" replay_json);
