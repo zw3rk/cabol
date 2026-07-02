@@ -12752,6 +12752,15 @@ END CONTRACT WITNESS-RANGE-REDACTION.
     "supplied private value" private_negative_messages;
   assert_not_contains "private range diagnostic redacts raw integer"
     "-424242" private_negative_messages;
+  let private_negative_json =
+    private_negative_phased
+    |> List.map Cabol_midnight.Input_adapter.phased_diagnostic_to_yojson
+    |> fun rows -> Yojson.Safe.to_string (`List rows)
+  in
+  assert_contains "serialized private diagnostic keeps failure phase"
+    {|"phase":"proof-setup"|} private_negative_json;
+  assert_not_contains "serialized private diagnostic redacts raw integer"
+    "-424242" private_negative_json;
   let private_empty_field_phased =
     Cabol_midnight.Input_adapter.validate_witness_return_with_phase ir
       ~callback_name:"GET-SECRET-SCALAR"
