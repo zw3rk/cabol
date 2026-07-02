@@ -31,6 +31,8 @@ type scenario =
 let property_midnight_replay_schema =
   "midnight-proof-runner-replay-schema"
 
+let property_generated_model_skeleton = "generated-model-skeleton"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -52,7 +54,8 @@ let usage () =
     ^ "[--shrink-limit N] [--target NAME] [--backend-mode NAME] "
     ^ "[--property NAME] [--replay-output DIR]\n"
     ^ "properties:\n  "
-    ^ property_midnight_replay_schema ^ "\n"
+    ^ property_midnight_replay_schema ^ "\n  "
+    ^ property_generated_model_skeleton ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -277,6 +280,8 @@ let scenario_for_iteration seed iteration =
   | 1 -> Successful_replay
   | _ -> Overwide_public_input
 
+module Model = Generated_model
+
 let assoc name = function
   | `Assoc fields -> List.assoc_opt name fields
   | _ -> None
@@ -333,6 +338,101 @@ let assert_int path expected json =
 let assert_non_null path json =
   if not (json_is_non_null_path json path) then
     failwith (Printf.sprintf "%s expected non-null" (String.concat "." path))
+
+let assert_model_ids_nonempty label program =
+  Model.all_model_ids program
+  |> List.iter (fun id ->
+         if String.trim id = "" then
+           failwith (label ^ " contains an empty model id"))
+
+let assert_target label expected program =
+  let actual = Model.target_name program.Model.target in
+  if not (String.equal actual expected) then
+    failwith
+      (Printf.sprintf "%s target expected %s, got %s" label expected actual)
+
+let assert_backend label expected program =
+  let actual =
+    Option.map Model.backend_mode_name program.Model.backend_mode
+    |> Option.value ~default:"<none>"
+  in
+  if not (String.equal actual expected) then
+    failwith
+      (Printf.sprintf "%s backend expected %s, got %s" label expected actual)
+
+let assert_expected_failure label expected_phase expected_code = function
+  | Model.Expect_failure failure ->
+      let actual_phase = Model.failure_phase_name failure.phase in
+      if not (String.equal actual_phase expected_phase) then
+        failwith
+          (Printf.sprintf "%s phase expected %s, got %s" label expected_phase
+             actual_phase);
+      if not (String.equal failure.diagnostic_code expected_code) then
+        failwith
+          (Printf.sprintf "%s code expected %s, got %s" label expected_code
+             failure.diagnostic_code)
+  | Model.Expect_success _ ->
+      failwith (label ^ " expected a modeled failure outcome")
+
+let rec expression_contains_intrinsic intrinsic_name = function
+  | Model.Expr_intrinsic_call { intrinsic_name = actual; arguments; _ } ->
+      String.equal actual intrinsic_name
+      || List.exists (expression_contains_intrinsic intrinsic_name) arguments
+  | Model.Expr_integer _ | Model.Expr_bytes_hex _ | Model.Expr_variable _ ->
+      false
+
+let statement_contains_intrinsic intrinsic_name = function
+  | Model.Stmt_assign { target; source; _ }
+  | Model.Stmt_disclose { source; target; _ } ->
+      expression_contains_intrinsic intrinsic_name source
+      || expression_contains_intrinsic intrinsic_name target
+  | Model.Stmt_reject _ | Model.Stmt_exit_circuit _ -> false
+
+let program_contains_intrinsic intrinsic_name program =
+  program.Model.entry_points
+  |> List.exists (fun entry ->
+         List.exists (statement_contains_intrinsic intrinsic_name)
+           entry.Model.statements)
+
+let assert_generated_model_skeleton () =
+  let cardano = Model.cardano_scalar_program () in
+  assert_model_ids_nonempty "cardano scalar model" cardano;
+  assert_target "cardano scalar model" "CARDANO-UPLC-V3" cardano;
+  assert_backend "cardano scalar model" "<none>" cardano;
+  (match cardano.declarations with
+  | [ declaration ] ->
+      if declaration.semantic_domain <> Model.Domain_integer then
+        failwith "cardano scalar declaration must preserve integer domain";
+      if declaration.privacy_role <> Model.Public_entry_input then
+        failwith "cardano scalar declaration must be a public entry input"
+  | _ -> failwith "cardano scalar model must contain one declaration");
+  let midnight = Model.midnight_pure_hash_program () in
+  assert_model_ids_nonempty "midnight pure-hash model" midnight;
+  assert_target "midnight pure-hash model" "MIDNIGHT-ZKIR-V1" midnight;
+  assert_backend "midnight pure-hash model" "official-direct-zkir" midnight;
+  if not (program_contains_intrinsic "PERSISTENT-HASH" midnight) then
+    failwith "midnight pure-hash model must preserve intrinsic hash intent";
+  let invalid = Model.invalid_target_program () in
+  assert_model_ids_nonempty "invalid target model" invalid;
+  assert_target "invalid target model" "PLUTUS-UPLC-V3" invalid;
+  assert_expected_failure "invalid target model" "compile"
+    "CABOL-TARGET-UNSUPPORTED" invalid.expected_outcome;
+  let scenario = Model.overwide_boundary_scenario () in
+  assert_expected_failure "overwide scenario" "input-adapter"
+    "MIDNIGHT-SIZE-001" scenario.expected_outcome;
+  (match scenario.inputs with
+  | [ input ] -> (
+      if input.declaration.canonical_pic <> Some "PIC X(64)" then
+        failwith "overwide scenario must preserve PIC X(64) boundary";
+      match input.value with
+      | Model.Scenario_bytes_hex { bytes_hex; private_payload; _ } ->
+          if String.length bytes_hex <> 130 then
+            failwith "overwide scenario must keep a 65-byte value";
+          if private_payload then
+            failwith "overwide public input must not be private payload"
+      | Model.Scenario_integer _ ->
+          failwith "overwide scenario must preserve byte payload")
+  | _ -> failwith "overwide scenario must contain one input")
 
 let compile_midnight_replay_scenario scenario iteration =
   let dir =
@@ -510,11 +610,66 @@ let run_midnight_replay_schema_property cfg =
         exit 1
     done
 
+let report_model_failure cfg ~message =
+  let replay_path =
+    match cfg.replay_output_dir with
+    | None -> None
+    | Some dir ->
+        ensure_dir dir;
+        let path =
+          Filename.concat dir
+            (Printf.sprintf "%s-seed-%d.json" property_generated_model_skeleton
+               cfg.seed)
+        in
+        let json =
+          `Assoc
+            [
+              ("format", `String "cabol-generated-property-failure-replay");
+              ("version", `Int 1);
+              ("property", `String property_generated_model_skeleton);
+              ("seed", `Int cfg.seed);
+              ("shrinkLimit", `Int cfg.shrink_limit);
+              ("target", `String "<model-skeleton-mixed-targets>");
+              ("backendMode", `String "<model-skeleton-mixed-backends>");
+              ("phase", `String "source-only");
+              ("code", `String "generated-model-skeleton-invalid");
+              ("message", `String message);
+            ]
+        in
+        write_text_file path (Yojson.Safe.pretty_to_string json ^ "\n");
+        Some path
+  in
+  Printf.eprintf
+    "GENERATED-PROPERTY-FAILED property=%s seed=%d iteration=0 "
+    property_generated_model_skeleton cfg.seed;
+  Printf.eprintf
+    "target=%s backend=%s phase=source-only code=%s replay=%s\n"
+    "<model-skeleton-mixed-targets>" "<model-skeleton-mixed-backends>"
+    "generated-model-skeleton-invalid"
+    (Option.value replay_path ~default:"<none>");
+  Printf.eprintf "%s\n" message
+
+let run_generated_model_skeleton_property cfg =
+  try
+    assert_generated_model_skeleton ();
+    Printf.printf
+      "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_skeleton cfg.seed;
+    Printf.printf
+      "scenario=typed-model-skeleton target=mixed backend=mixed shrinkLimit=%d\n%!"
+      cfg.shrink_limit
+  with exn ->
+    report_model_failure cfg ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
-  | None | Some "all" -> [ property_midnight_replay_schema ]
+  | None | Some "all" ->
+      [ property_generated_model_skeleton; property_midnight_replay_schema ]
   | Some name when String.equal name property_midnight_replay_schema ->
       [ property_midnight_replay_schema ]
+  | Some name when String.equal name property_generated_model_skeleton ->
+      [ property_generated_model_skeleton ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -524,4 +679,6 @@ let () =
   |> List.iter (function
        | property when String.equal property property_midnight_replay_schema ->
            run_midnight_replay_schema_property cfg
+       | property when String.equal property property_generated_model_skeleton ->
+           run_generated_model_skeleton_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))

@@ -1725,14 +1725,16 @@ Done when:
 
 #### MZK-P: Integrate Property Replay
 
-Status: partially unblocked by PBT-B. The generated-property harness now
-exists as `test/property/test_generated_properties.ml` and includes the
-first concrete Midnight property,
+Status: partially unblocked by PBT-B and PBT-C. The generated-property
+harness now exists as `test/property/test_generated_properties.ml` and
+includes the first concrete Midnight property,
 `midnight-proof-runner-replay-schema`, which compiles the pure-hash
 official-direct fake-runner path and checks the stable
-`contract.midnight-proof-runner-replay.json` schema. Full property
-replay remains blocked on PBT-C through PBT-J typed models, scenario
-generation, shrinkers, and replay files.
+`contract.midnight-proof-runner-replay.json` schema. The source-free
+typed model skeleton also exists in `test/property/generated_model.ml`
+and is checked by `generated-model-skeleton`. Full property replay
+remains blocked on PBT-D through PBT-J canonical invariants, source
+renderers, scenario generation, shrinkers, and replay files.
 
 Next actions:
 
@@ -1877,7 +1879,7 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-M | Blocked on MZK-L | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; bulletin-board `post_message` and `clear_message` have direct-mode comparison evidence. |
 | MZK-N | Partially shipped for direct-emitter unsupported rows; broader layers blocked on MZK-J/MZK-M cases | machine failure semantics | Finish the stable failure vocabulary across compile, input adapter, proof setup, contract reject, verifier reject, emitter unsupported, and external tool errors. Direct-emitter unsupported diagnostics already carry phase/code/redaction/source-location/context metadata; non-emitter layers still need the same schema. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts. |
 | MZK-O | Blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
-| MZK-P | Partially unblocked by PBT-B; generated harness and first Midnight replay-schema property exist, but typed models/replay files are still open | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
+| MZK-P | Partially unblocked by PBT-B/PBT-C; generated harness, first Midnight replay-schema property, and typed model skeleton exist, but invariants, renderers, scenarios, shrinkers, and replay files are still open | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
 | MZK-Q | Blocked on official artifact lifecycle | CLI/LSP workflow completion | Add user-facing artifact summaries, official proof-file discovery from manifests, stale-artifact reporting, stable LSP preview fields, and strict target/backend gating for the finished official path. | A user can locate every required proof artifact from the manifest alone, and editor clients can preview the same ABI/boundary/diagnostic data without writing official proof artifacts. |
 | MZK-R | Final release gate | full-support acceptance gate | Close the release gate only after official `.zkir`, `.bzkir`, keys, source maps, manifest/proof index, ABI validation, proof input validation, private redaction, Compact comparison, property replay, and focused fixtures are all passing. | `STATE.md` records supported source subset, command names, artifact names, known gaps, and verification commands; this checklist is either complete or replaced by a maintenance checklist. |
 

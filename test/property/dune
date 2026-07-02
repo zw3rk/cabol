@@ -26,4 +26,4 @@
    cabol.midnight
    yojson
    unix)
- (modules test_generated_properties))
+ (modules generated_model test_generated_properties))

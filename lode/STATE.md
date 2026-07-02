@@ -1574,9 +1574,20 @@ official-direct fake-runner path for static readiness, successful replay,
 and overwide public input rejection, then asserts the stable
 `contract.midnight-proof-runner-replay.json` schema, machine
 phase/code/outcome fields, digest fields, command summaries, and
-redaction policy. This is PBT-B harness work only: typed generated
-models, shrinkers, replay files, oracles, and source-level
-`PROPERTY-TESTING SECTION` syntax remain open.
+redaction policy.
+The generated-property framework now also has its first source-free typed
+model layer in `test/property/generated_model.ml`: targets, backend
+modes, divisions, sections, declarations, expressions, statements, entry
+points, scenarios, and expected outcomes carry stable model IDs, source
+spelling, canonical PIC/USAGE intent, semantic domain, privacy role,
+boundary phase, and expected failures. The
+`generated-model-skeleton` property constructs a Cardano scalar model, a
+Midnight pure-hash model, a rejected `PLUTUS-UPLC-V3` model, and an
+overwide `PIC X(64)` boundary scenario without rendering CABOL source.
+This closes the PBT-C skeleton only: invariant enforcement, renderers,
+invalid-profile generators, scenario/ABI generators, shrinkers, replay
+files, oracles, and source-level `PROPERTY-TESTING SECTION` syntax remain
+open.
 The latest lode clarification turns those choices into normalized
 compiler records: `PERSISTENT-HASH` is a pure intrinsic expression,
 `OCTET-VECTOR LENGTH N` is exact byte-vector metadata, `ZK-FIELD-ELEMENT`
@@ -2428,7 +2439,9 @@ or lowered IR to validate the local boundary contract. Generated
 property replay files and randomized replay scenarios remain future
 MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract under the generated
-property harness.
+property harness. The typed generated model skeleton also exists for
+PBT-C; MZK-P is still blocked on canonical model invariants, renderers,
+scenario/ABI generation, shrinkers, and versioned replay files.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:
