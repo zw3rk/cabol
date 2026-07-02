@@ -1214,10 +1214,12 @@ official-artifact detection are already shipped. The MZK-C proof-tool
 contract metadata is also shipped: manifests and proof indexes can now
 report unconfigured, configured-but-not-invoked, missing-tool, and
 serializer-blocked states without invoking a tool or claiming official
-artifacts. MZK-B is still open because the ABI negative fixture set is
-not complete. MZK-D is the next official-direct lifecycle/design
-decision. MZK-E and later remain blocked until their predecessors supply
-the machine contract they depend on.
+artifacts. MZK-B has also gained per-entry `MAP-OF` ledger snapshot
+negative coverage, but remains open until the remaining negative fixture
+and private-diagnostic checks are complete. MZK-D is the next
+official-direct lifecycle/design decision. MZK-E and later remain
+blocked until their predecessors supply the machine contract they depend
+on.
 
 | Order | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- |
@@ -1689,6 +1691,28 @@ Fifth implementation slice (2026-07-02):
   `rawZkirEmitted: false` until the official serializer and proof
   artifact lifecycle exist.
 
+Sixth implementation slice (2026-07-02):
+
+- Entry-specific ledger snapshot validation now has focused negative
+  fixture coverage for read-only ledger `MAP-OF` rows, not just whole
+  contract `LEDGER-STORAGE` snapshots or public map arguments.
+- The `LEDGER-MAP-LOOKUP` test fixture reads
+  `BALANCES(ACCOUNT-KEY)` from `LEDGER-STORAGE`, forcing local proof
+  runners to supply `BALANCES` through the per-entry ledger snapshot
+  contract for `LOOKUP-BALANCE`.
+- The focused adapter tests cover the accepted map snapshot shape,
+  missing snapshot diagnostics, duplicate normalized snapshot names,
+  wrong map key kind, short byte keys, wrong map value kind, negative
+  unsigned integer values, and duplicate map keys. All failures are
+  asserted as `input-adapter` phase diagnostics, with stable
+  `MIDNIGHT-INPUT-001`, `MIDNIGHT-INPUT-002`,
+  `MIDNIGHT-INPUT-003`, `MIDNIGHT-INPUT-004`, or
+  `MIDNIGHT-SIZE-001` codes.
+- This moves MZK-B forward but does not close it. Remaining closure work
+  still includes a final negative-fixture audit, private-data redaction
+  checks for public diagnostics/replay artifacts, and any missing ABI
+  golden rows needed by property replay.
+
 Required work:
 
 - define the exported contract unit:
@@ -1734,7 +1758,9 @@ Deliverables:
   circuit, and bulletin-board `post_message` / `clear_message`;
 - negative tests for duplicate boundary names, missing ledger snapshot
   fields, overwide entry inputs, overwide witness values, wrong map
-  key/value types, and private data in public diagnostic text.
+  key/value types, and private data in public diagnostic text. Current
+  coverage includes per-entry read-only `MAP-OF` ledger snapshots; a
+  final MZK-B audit must still prove the whole list complete.
 
 Exit criteria:
 

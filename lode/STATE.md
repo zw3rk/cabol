@@ -1928,6 +1928,11 @@ projected into `proofPlan.localProofInputs.ledgerSnapshots`.
 Both paths cover `MAP-OF` entries whose keys and values are checked
 against their declared byte/integer/data domains before proof
 construction.
+Focused MZK-B coverage now also exercises read-only per-entry `MAP-OF`
+ledger snapshots for missing snapshot rows, duplicate normalized names,
+wrong key/value domains, overwide byte keys, negative unsigned map
+values, and duplicate map keys, all as `input-adapter` failures rather
+than proof or on-chain failures.
 The validator has phase-aware entry points for property replay and local
 proof tooling: entry arguments and ledger snapshots are classified as
 `input-adapter` failures, while witness callback returns are classified

@@ -211,6 +211,35 @@ ENTRY-POINT LOOKUP-BALANCE USING BALANCES ACCOUNT-KEY.
 END CONTRACT LINKAGE-MAP-LOOKUP.
 |}
 
+let parse_ledger_map_lookup_program () =
+  parse_source ~filename:"ledger_map_lookup.cabol"
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. LEDGER-MAP-LOOKUP.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT PIC 9.
+
+LEDGER-STORAGE SECTION.
+01 BALANCES MAP-OF BYTESTRING TO INTEGER.
+
+LINKAGE SECTION.
+01 QUERY.
+   05 ACCOUNT-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT LOOKUP-BALANCE USING ACCOUNT-KEY.
+    MOVE BALANCES(ACCOUNT-KEY) TO RESULT.
+    GOBACK RETURNING RESULT.
+
+END CONTRACT LEDGER-MAP-LOOKUP.
+|}
+
 let parse_ledger_adapter_program () =
   parse_source ~filename:"ledger_adapter.cabol"
     {|
@@ -12862,6 +12891,102 @@ let test_midnight_input_adapter_checks_entry_ledger_snapshots _ =
   in
   assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
     "MIDNIGHT-SIZE-001" overwide_clear_author
+
+let test_midnight_input_adapter_checks_entry_map_ledger_snapshots _ =
+  let ir =
+    parse_ledger_map_lookup_program ()
+    |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal [] ir.diagnostics;
+  let key ch = Cabol_midnight.Input_adapter.Bytes (String.make 32 ch) in
+  let balances entries =
+    ("BALANCES", Cabol_midnight.Input_adapter.MapEntries entries)
+  in
+  let valid_snapshot =
+    [
+      balances
+        [ (key 'k', Cabol_midnight.Input_adapter.Integer 10) ];
+    ]
+  in
+  assert_equal []
+    (Cabol_midnight.Input_adapter.validate_ledger_snapshots ir
+       ~entry_name:"LOOKUP-BALANCE" valid_snapshot);
+  let missing_map_snapshot =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+      ~entry_name:"LOOKUP-BALANCE" []
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-001" missing_map_snapshot;
+  let duplicate_snapshot_name =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+      ~entry_name:"LOOKUP-BALANCE"
+      [ balances []; ("balances", Cabol_midnight.Input_adapter.MapEntries []) ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-004" duplicate_snapshot_name;
+  let wrong_key_kind =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+      ~entry_name:"LOOKUP-BALANCE"
+      [
+        balances
+          [
+            ( Cabol_midnight.Input_adapter.Integer 1,
+              Cabol_midnight.Input_adapter.Integer 10 );
+          ];
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-002" wrong_key_kind;
+  let short_key =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+      ~entry_name:"LOOKUP-BALANCE"
+      [
+        balances
+          [
+            ( Cabol_midnight.Input_adapter.Bytes (String.make 31 'k'),
+              Cabol_midnight.Input_adapter.Integer 10 );
+          ];
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-SIZE-001" short_key;
+  let wrong_value_kind =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+      ~entry_name:"LOOKUP-BALANCE"
+      [
+        balances
+          [
+            (key 'k', Cabol_midnight.Input_adapter.Bytes "not-an-integer");
+          ];
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-002" wrong_value_kind;
+  let negative_value =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+      ~entry_name:"LOOKUP-BALANCE"
+      [
+        balances
+          [
+            (key 'k', Cabol_midnight.Input_adapter.Integer (-1));
+          ];
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-003" negative_value;
+  let duplicate_map_key =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_with_phase ir
+      ~entry_name:"LOOKUP-BALANCE"
+      [
+        balances
+          [
+            (key 'k', Cabol_midnight.Input_adapter.Integer 10);
+            (key 'k', Cabol_midnight.Input_adapter.Integer 11);
+          ];
+      ]
+  in
+  assert_has_phased_diagnostic Cabol_midnight.Input_adapter.Input_adapter
+    "MIDNIGHT-INPUT-004" duplicate_map_key
 
 let test_midnight_pure_compact_toolchain_requires_managed_artifacts _ =
   let program = parse_pure_hash_commitment () in
@@ -25765,6 +25890,8 @@ let suite =
          >:: test_midnight_input_adapter_rejects_duplicate_ledger_state;
          "input adapter checks entry ledger snapshots"
          >:: test_midnight_input_adapter_checks_entry_ledger_snapshots;
+         "input adapter checks entry map ledger snapshots"
+         >:: test_midnight_input_adapter_checks_entry_map_ledger_snapshots;
          "pure compact toolchain requires managed artifacts"
          >:: test_midnight_pure_compact_toolchain_requires_managed_artifacts;
          "compact toolchain requires zkir circuit artifact"
