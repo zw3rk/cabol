@@ -132,7 +132,13 @@
 > exact account input/output counts but lowered the account datum-field
 > witnesses to `COUNT AT LEAST 1`; fresh `Prepared`, `Obligations`, and
 > `Diagnostics` still build for the nonrecursive profile, while warmed
-> `Theorems` still times out after 300s.
+> `Theorems` still times out after 300s. A later bank-input witness pass
+> also lowered the Bank-11 bank input premise from exact `COUNT 1` to
+> `COUNT AT LEAST 1`, matching the runtime `WS-BANK-INPUTS < 1` guard.
+> Fresh `Prepared`, `Obligations`, and `Diagnostics` still build for the
+> same nonrecursive 94,262-byte / 1,152-line / 181-builtin profile and
+> 12-source-hypothesis / 250-line theorem, while warmed `Theorems` still
+> times out after 300s.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output

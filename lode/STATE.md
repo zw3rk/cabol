@@ -47,7 +47,14 @@ payout shape. A fresh `/tmp/cabol-bank11-lower-bound-fields` run rebuilds
 94,262-byte / 1,152-line / 181-builtin profile after the account datum
 witnesses were lowered to `COUNT AT LEAST 1`; the generated theorem has
 12 source hypotheses and 250 lines. Warmed `CabolBlaster.Theorems` still
-times out after 300s, so Bank-11 remains theorem-side proof-search work.
+times out after 300s. A later bank-input witness pass changed the bank
+input premise from exact `COUNT 1` to `COUNT AT LEAST 1`, matching the
+runtime `WS-BANK-INPUTS < 1` guard. A fresh
+`/tmp/cabol-bank11-bank-input-lower-bound` run rebuilds `Prepared`,
+`Obligations`, and `Diagnostics` with the same nonrecursive profile and
+the same 12-source-hypothesis / 250-line theorem shape; the bank-input
+hypothesis is now lower-bound. Warmed `CabolBlaster.Theorems` still times
+out after 300s, so Bank-11 remains theorem-side proof-search work.
 
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
