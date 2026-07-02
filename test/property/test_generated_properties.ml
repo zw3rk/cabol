@@ -38,6 +38,9 @@ let property_generated_model_invariants = "generated-model-invariants"
 let property_generated_model_positive_renderers =
   "generated-model-positive-renderers"
 
+let property_generated_model_invalid_renderers =
+  "generated-model-invalid-renderers"
+
 let target_name = "MIDNIGHT-ZKIR-V1"
 
 let backend_mode_name = "official-direct-zkir"
@@ -62,7 +65,8 @@ let usage () =
     ^ property_midnight_replay_schema ^ "\n  "
     ^ property_generated_model_skeleton ^ "\n  "
     ^ property_generated_model_invariants ^ "\n  "
-    ^ property_generated_model_positive_renderers ^ "\n"
+    ^ property_generated_model_positive_renderers ^ "\n  "
+    ^ property_generated_model_invalid_renderers ^ "\n"
   in
   Printf.eprintf "%s" text
 
@@ -163,6 +167,25 @@ let parse_pure_hash_commitment () =
       "test/golden/midnight/pure_hash_commitment/pure_hash_commitment.cabol"
   in
   parse_source ~filename:path (read_file path)
+
+let parse_privacy_bulletin_board () =
+  let path =
+    Filename.concat project_root
+      "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol"
+  in
+  parse_source ~filename:path (read_file path)
+
+let midnight_abi_json program =
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  if ir.diagnostics <> [] then
+    failwith
+      (Printf.sprintf "Midnight ABI fixture lowered with diagnostics: %s"
+         (ir.diagnostics
+         |> List.map (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+                diagnostic.code)
+         |> String.concat ", "));
+  Cabol_midnight.Backend.midnight_abi_json
+    ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
 
 let verified_official_serializer_pin () =
   Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
@@ -404,7 +427,7 @@ let assert_contains_text label needle haystack =
   if needle_length > 0 && not (loop 0) then
     failwith (Printf.sprintf "%s expected rendered source to contain %S" label needle)
 
-let parse_rendered_source label rendered =
+let parse_rendered_source label (rendered : Renderer.rendered_source) =
   match
     Cabol_parser.Parse.parse_string
       ~filename:(rendered.Renderer.contract_name ^ ".generated.cabol")
@@ -417,11 +440,58 @@ let parse_rendered_source label rendered =
            (Cabol_parser.Parse.format_error error)
            rendered.Renderer.source)
 
+let parse_invalid_rendered_source
+    (rendered : Renderer.invalid_rendered_source) =
+  Cabol_parser.Parse.parse_string
+    ~filename:(rendered.Renderer.contract_name ^ ".invalid.generated.cabol")
+    rendered.Renderer.source
+
+let assert_has_diagnostic label code diagnostics =
+  if
+    not
+      (List.exists
+         (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+           String.equal diagnostic.code code)
+         diagnostics)
+  then
+    let actual =
+      diagnostics
+      |> List.map
+           (fun (diagnostic : Cabol_midnight.Midnight_ir.diagnostic) ->
+             diagnostic.code)
+      |> String.concat ", "
+    in
+    failwith
+      (Printf.sprintf "%s expected diagnostic %s, got [%s]" label code actual)
+
+let assert_has_phased_diagnostic label phase code diagnostics =
+  if
+    not
+      (List.exists
+         (fun (diagnostic : Cabol_midnight.Input_adapter.phased_diagnostic) ->
+           diagnostic.phase = phase
+           && String.equal diagnostic.diagnostic.code code)
+         diagnostics)
+  then
+    let actual =
+      diagnostics
+      |> List.map (fun (diagnostic : Cabol_midnight.Input_adapter.phased_diagnostic) ->
+             Printf.sprintf "%s/%s"
+               (Cabol_midnight.Input_adapter.string_of_failure_phase
+                  diagnostic.phase)
+               diagnostic.diagnostic.code)
+      |> String.concat ", "
+    in
+    failwith
+      (Printf.sprintf "%s expected phased diagnostic %s/%s, got [%s]"
+         label (Cabol_midnight.Input_adapter.string_of_failure_phase phase)
+         code actual)
+
 let parsed_target_name program =
   Cabol_common.Ast.string_of_compiler_target
     program.Cabol_common.Ast.environment.node.compiler_target
 
-let assert_rendered_target label expected rendered =
+let assert_rendered_target label expected (rendered : Renderer.rendered_source) =
   let parsed = parse_rendered_source label rendered in
   let actual = parsed_target_name parsed in
   if not (String.equal actual expected) then
@@ -435,6 +505,14 @@ let render_positive_or_fail label program =
   | Error errors ->
       failwith
         (Printf.sprintf "%s failed to render: %s" label
+           (Renderer.format_render_errors errors))
+
+let render_invalid_or_fail label program =
+  match Renderer.render_invalid_profile_program program with
+  | Ok rendered -> rendered
+  | Error errors ->
+      failwith
+        (Printf.sprintf "%s failed to render invalid fixture: %s" label
            (Renderer.format_render_errors errors))
 
 let assert_render_error label expected_code program =
@@ -527,6 +605,12 @@ let assert_generated_model_skeleton () =
   assert_target "invalid target model" "PLUTUS-UPLC-V3" invalid;
   assert_expected_failure "invalid target model" "compile"
     "CABOL-TARGET-UNSUPPORTED" invalid.expected_outcome;
+  assert_expected_failure "missing target model" "compile"
+    "CABOL-TARGET-MISSING"
+    (Model.invalid_missing_target_program ()).expected_outcome;
+  assert_expected_failure "unknown target model" "compile"
+    "CABOL-TARGET-UNKNOWN"
+    (Model.invalid_unknown_target_program ()).expected_outcome;
   let scenario = Model.overwide_boundary_scenario () in
   assert_expected_failure "overwide scenario" "input-adapter"
     "MIDNIGHT-SIZE-001" scenario.expected_outcome;
@@ -550,8 +634,24 @@ let assert_generated_model_invariants () =
     (Model.midnight_pure_hash_program ());
   assert_program_valid "invalid target fixture"
     (Model.invalid_target_program ());
+  assert_program_valid "missing target fixture"
+    (Model.invalid_missing_target_program ());
+  assert_program_valid "unknown target fixture"
+    (Model.invalid_unknown_target_program ());
+  assert_program_valid "old hash CALL fixture"
+    (Model.invalid_old_hash_call_program ());
+  assert_program_valid "witness USING fixture"
+    (Model.invalid_witness_using_program ());
+  assert_program_valid "reversed disclosure fixture"
+    (Model.invalid_reversed_disclosure_program ());
+  assert_program_valid "mixed ZK storage sugar fixture"
+    (Model.invalid_mixed_zk_storage_sugar_fixture_program ());
   assert_scenario_valid "overwide boundary fixture"
     (Model.overwide_boundary_scenario ());
+  assert_scenario_valid "overwide ledger snapshot fixture"
+    (Model.overwide_ledger_snapshot_scenario ());
+  assert_scenario_valid "overwide witness return fixture"
+    (Model.overwide_witness_return_scenario ());
   assert_program_violation "octet-vector-as-field model"
     "CABOL-MODEL-SUGAR-CANONICALIZATION"
     (Model.invalid_octet_vector_reinterpreted_as_field_program ());
@@ -599,6 +699,121 @@ let assert_generated_model_positive_renderers () =
   assert_render_error "invalid octet-vector-as-field renderer"
     "CABOL-MODEL-SUGAR-CANONICALIZATION"
     (Model.invalid_octet_vector_reinterpreted_as_field_program ())
+
+let assert_invalid_rendered_source label program =
+  assert_program_valid label program;
+  assert_render_error (label ^ " through positive renderer")
+    "CABOL-RENDER-NOT-POSITIVE" program;
+  let rendered = render_invalid_or_fail label program in
+  let failure = rendered.Renderer.expected_failure in
+  assert_expected_failure label (Model.failure_phase_name failure.phase)
+    failure.diagnostic_code program.Model.expected_outcome;
+  if rendered.renderer_id <> Renderer.invalid_renderer_id then
+    failwith
+      (Printf.sprintf "%s expected invalid renderer id %s, got %s" label
+         Renderer.invalid_renderer_id rendered.renderer_id);
+  match rendered.expected_parse_message_fragment with
+  | Some fragment -> (
+      match parse_invalid_rendered_source rendered with
+      | Cabol_parser.Parse.Ok _ ->
+          failwith (label ^ " invalid source unexpectedly parsed")
+      | Cabol_parser.Parse.Error error ->
+          assert_contains_text label fragment error.message)
+  | None -> (
+      match parse_invalid_rendered_source rendered with
+      | Cabol_parser.Parse.Error error ->
+          failwith
+            (Printf.sprintf "%s invalid source should parse before lowering: %s"
+               label (Cabol_parser.Parse.format_error error))
+      | Cabol_parser.Parse.Ok parsed ->
+          let ir = Cabol_midnight.Midnight_ir.lower_program parsed in
+          List.iter
+            (fun code -> assert_has_diagnostic label code ir.diagnostics)
+            rendered.expected_lowerer_diagnostic_codes)
+
+let assert_overwide_scenario_payload label expected_bytes expected_private
+    scenario =
+  match scenario.Model.inputs with
+  | [ input ] -> (
+      match input.value with
+      | Model.Scenario_bytes_hex { bytes_hex; private_payload; _ } ->
+          let actual_bytes = String.length bytes_hex / 2 in
+          if actual_bytes <> expected_bytes then
+            failwith
+              (Printf.sprintf "%s expected %d payload bytes, got %d" label
+                 expected_bytes actual_bytes);
+          if private_payload <> expected_private then
+            failwith
+              (Printf.sprintf "%s expected private_payload=%b" label
+                 expected_private)
+      | Model.Scenario_integer _ ->
+          failwith (label ^ " expected bytes payload"))
+  | _ -> failwith (label ^ " expected one scenario input")
+
+let assert_generated_invalid_boundary_scenarios () =
+  let bulletin_abi = midnight_abi_json (parse_privacy_bulletin_board ()) in
+  let bytes width char =
+    Cabol_midnight.Input_adapter.Bytes (String.make width char)
+  in
+  let entry = Model.overwide_boundary_scenario () in
+  assert_scenario_valid "overwide entry argument fixture" entry;
+  assert_expected_failure "overwide entry argument fixture" "input-adapter"
+    "MIDNIGHT-SIZE-001" entry.expected_outcome;
+  assert_overwide_scenario_payload "overwide entry argument fixture" 65
+    false entry;
+  let entry_diagnostics =
+    Cabol_midnight.Input_adapter.validate_entry_arguments_from_abi_with_phase
+      bulletin_abi ~entry_name:"POST-MESSAGE"
+      [ ("PASSING-MESSAGE", bytes 65 'A') ]
+  in
+  assert_has_phased_diagnostic "overwide entry argument fixture"
+    Cabol_midnight.Input_adapter.Input_adapter "MIDNIGHT-SIZE-001"
+    entry_diagnostics;
+  let ledger = Model.overwide_ledger_snapshot_scenario () in
+  assert_scenario_valid "overwide ledger snapshot fixture" ledger;
+  assert_expected_failure "overwide ledger snapshot fixture" "input-adapter"
+    "MIDNIGHT-SIZE-001" ledger.expected_outcome;
+  assert_overwide_scenario_payload "overwide ledger snapshot fixture" 33
+    false ledger;
+  let ledger_diagnostics =
+    Cabol_midnight.Input_adapter.validate_ledger_snapshots_from_abi_with_phase
+      bulletin_abi ~entry_name:"CLEAR-MESSAGE"
+      [
+        ("BOARD-STATUS", Cabol_midnight.Input_adapter.Integer 1);
+        ("AUTHOR-PUBLIC-KEY", bytes 33 'B');
+      ]
+  in
+  assert_has_phased_diagnostic "overwide ledger snapshot fixture"
+    Cabol_midnight.Input_adapter.Input_adapter "MIDNIGHT-SIZE-001"
+    ledger_diagnostics;
+  let witness = Model.overwide_witness_return_scenario () in
+  assert_scenario_valid "overwide witness return fixture" witness;
+  assert_expected_failure "overwide witness return fixture" "proof-setup"
+    "MIDNIGHT-SIZE-001" witness.expected_outcome;
+  assert_overwide_scenario_payload "overwide witness return fixture" 33
+    true witness;
+  let witness_diagnostics =
+    Cabol_midnight.Input_adapter.validate_witness_return_from_abi_with_phase
+      bulletin_abi ~callback_name:"GET-LOCAL-WITNESS" (bytes 33 's')
+  in
+  assert_has_phased_diagnostic "overwide witness return fixture"
+    Cabol_midnight.Input_adapter.Proof_setup "MIDNIGHT-SIZE-001"
+    witness_diagnostics
+
+let assert_generated_model_invalid_renderers () =
+  [
+    ("missing target fixture", Model.invalid_missing_target_program ());
+    ("unknown target fixture", Model.invalid_unknown_target_program ());
+    ("PLUTUS target fixture", Model.invalid_target_program ());
+    ("old hash CALL fixture", Model.invalid_old_hash_call_program ());
+    ("witness USING fixture", Model.invalid_witness_using_program ());
+    ("reversed disclosure fixture", Model.invalid_reversed_disclosure_program ());
+    ( "mixed ZK storage sugar fixture",
+      Model.invalid_mixed_zk_storage_sugar_fixture_program () );
+  ]
+  |> List.iter (fun (label, program) ->
+         assert_invalid_rendered_source label program);
+  assert_generated_invalid_boundary_scenarios ()
 
 let compile_midnight_replay_scenario scenario iteration =
   let dir =
@@ -859,6 +1074,22 @@ let run_generated_model_positive_renderers_property cfg =
       ~message:(Printexc.to_string exn);
     exit 1
 
+let run_generated_model_invalid_renderers_property cfg =
+  try
+    assert_generated_model_invalid_renderers ();
+    Printf.printf
+      "generated-property-ok property=%s seed=%d iteration=0 "
+      property_generated_model_invalid_renderers cfg.seed;
+    Printf.printf "scenario=typed-model-invalid-renderers ";
+    Printf.printf "target=mixed backend=mixed shrinkLimit=%d\n%!"
+      cfg.shrink_limit
+  with exn ->
+    report_model_failure cfg
+      ~property:property_generated_model_invalid_renderers
+      ~code:"generated-model-invalid-renderer-invalid"
+      ~message:(Printexc.to_string exn);
+    exit 1
+
 let selected_properties cfg =
   match cfg.property_filter with
   | None | Some "all" ->
@@ -866,6 +1097,7 @@ let selected_properties cfg =
         property_generated_model_skeleton;
         property_generated_model_invariants;
         property_generated_model_positive_renderers;
+        property_generated_model_invalid_renderers;
         property_midnight_replay_schema;
       ]
   | Some name when String.equal name property_midnight_replay_schema ->
@@ -877,6 +1109,9 @@ let selected_properties cfg =
   | Some name
     when String.equal name property_generated_model_positive_renderers ->
       [ property_generated_model_positive_renderers ]
+  | Some name
+    when String.equal name property_generated_model_invalid_renderers ->
+      [ property_generated_model_invalid_renderers ]
   | Some name ->
       failwith ("unknown generated property: " ^ name)
 
@@ -894,4 +1129,8 @@ let () =
          when String.equal property property_generated_model_positive_renderers
          ->
            run_generated_model_positive_renderers_property cfg
+       | property
+         when String.equal property property_generated_model_invalid_renderers
+         ->
+           run_generated_model_invalid_renderers_property cfg
        | property -> failwith ("unhandled generated property: " ^ property))

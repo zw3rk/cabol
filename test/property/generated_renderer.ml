@@ -1,8 +1,9 @@
-(* Positive CABOL source renderer for generated-property models.
+(* CABOL source renderers for generated-property models.
  *
- * The typed model remains source-free. This module is the first narrow
- * PBT-E renderer layer: it turns validated positive models into complete
- * .cabol contracts that the real parser must accept.
+ * The typed model remains source-free. The positive PBT-E renderer turns
+ * validated success models into complete .cabol contracts that the real
+ * parser must accept. The invalid-profile PBT-F renderer is deliberately
+ * separate and only renders models that carry an expected diagnostic.
  *)
 
 module Model = Generated_model
@@ -23,10 +24,28 @@ type rendered_source = {
   source_model_ids : Model.model_id list;
 }
 
-let renderer_id = "generated-positive-renderer-v1"
+type invalid_rendered_source = {
+  renderer_id : string;
+  program_id : Model.model_id;
+  contract_name : string;
+  target : Model.compiler_target;
+  source : string;
+  source_model_ids : Model.model_id list;
+  expected_failure : Model.expected_failure;
+  expected_parse_message_fragment : string option;
+  expected_lowerer_diagnostic_codes : string list;
+}
+
+let positive_renderer_id = "generated-positive-renderer-v1"
+
+let invalid_renderer_id = "generated-invalid-profile-renderer-v1"
+
+let render_error_with_renderer ~renderer_id ~model_id ~code ~message =
+  { renderer_id; model_id; diagnostic_code = code; message }
 
 let render_error ~model_id ~code ~message =
-  { renderer_id; model_id; diagnostic_code = code; message }
+  render_error_with_renderer ~renderer_id:positive_renderer_id ~model_id
+    ~code ~message
 
 let concat_lines lines = String.concat "\n" lines ^ "\n"
 
@@ -156,7 +175,7 @@ let render_cardano_scalar_program program =
           in
           Ok
             {
-              renderer_id;
+              renderer_id = positive_renderer_id;
               program_id = program.program_id;
               contract_name = program.contract_name;
               target = program.target;
@@ -303,7 +322,7 @@ let render_midnight_pure_hash_program program =
                       in
                       Ok
                         {
-                          renderer_id;
+                          renderer_id = positive_renderer_id;
                           program_id = program.program_id;
                           contract_name = program.contract_name;
                           target = program.target;
@@ -348,6 +367,225 @@ let render_positive_program program =
                 ~message:
                   (Printf.sprintf "cannot render unsupported target %s"
                      spelling);
+            ])
+
+let invalid_render_error ~model_id ~code ~message =
+  render_error_with_renderer ~renderer_id:invalid_renderer_id ~model_id
+    ~code ~message
+
+let expected_failure_before_invalid_render program =
+  let violations = Model.validate_program program in
+  if violations <> [] then
+    Error
+      (List.map
+         (fun violation ->
+           invalid_render_error ~model_id:violation.Model.model_id
+             ~code:violation.diagnostic_code ~message:violation.message)
+         violations)
+  else
+    match program.Model.expected_outcome with
+    | Model.Expect_failure failure -> Ok failure
+    | Model.Expect_success _ ->
+        Error
+          [
+            invalid_render_error ~model_id:program.program_id
+              ~code:"CABOL-RENDER-NOT-INVALID"
+              ~message:
+                "invalid-profile renderer requires a modeled expected failure";
+          ]
+
+let invalid_source program failure ?expected_parse_message_fragment
+    ?(expected_lowerer_diagnostic_codes = []) source =
+  Ok
+    {
+      renderer_id = invalid_renderer_id;
+      program_id = program.Model.program_id;
+      contract_name = program.contract_name;
+      target = program.target;
+      source;
+      source_model_ids = all_ids program;
+      expected_failure = failure;
+      expected_parse_message_fragment;
+      expected_lowerer_diagnostic_codes;
+    }
+
+let render_invalid_missing_target program failure =
+  invalid_source program failure
+    ~expected_parse_message_fragment:
+      "CONFIGURATION SECTION requires COMPILER-TARGET"
+    (concat_lines
+       [
+         "IDENTIFICATION DIVISION.";
+         Printf.sprintf "CONTRACT-ID. %s." program.Model.contract_name;
+         "";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         "";
+         "DATA DIVISION.";
+         "";
+         "PROCEDURE DIVISION.";
+         "MAIN-LOGIC.";
+         "    ACCEPT.";
+         "";
+         Printf.sprintf "END CONTRACT %s." program.contract_name;
+       ])
+
+let render_invalid_unknown_target program failure target =
+  invalid_source program failure
+    ~expected_parse_message_fragment:
+      (Printf.sprintf "Unknown COMPILER-TARGET %s" target)
+    (concat_lines
+       [
+         "IDENTIFICATION DIVISION.";
+         Printf.sprintf "CONTRACT-ID. %s." program.Model.contract_name;
+         "";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         Printf.sprintf "       COMPILER-TARGET. %s." target;
+         "";
+         "DATA DIVISION.";
+         "";
+         "PROCEDURE DIVISION.";
+         "MAIN-LOGIC.";
+         "    ACCEPT.";
+         "";
+         Printf.sprintf "END CONTRACT %s." program.contract_name;
+       ])
+
+let render_invalid_old_hash_call program failure =
+  invalid_source program failure
+    ~expected_lowerer_diagnostic_codes:[ "MIDNIGHT-INTRINSIC-001" ]
+    (concat_lines
+       [
+         "IDENTIFICATION DIVISION.";
+         Printf.sprintf "CONTRACT-ID. %s." program.Model.contract_name;
+         "";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+         "";
+         "DATA DIVISION.";
+         "WORKING-STORAGE SECTION.";
+         "01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10 VALUE \"bboard:pk:\".";
+         "01 DERIVED-KEY OCTET-VECTOR LENGTH 32.";
+         "";
+         "WITNESS-STORAGE SECTION.";
+         "01 SECRET-KEY OCTET-VECTOR LENGTH 32.";
+         "";
+         "PROCEDURE DIVISION.";
+         "ENTRY-POINT RUN.";
+         "    CALL \"PERSISTENT-HASH\" USING DOMAIN-SEPARATOR SECRET-KEY";
+         "        RETURNING DERIVED-KEY.";
+         "    EXIT-CIRCUIT.";
+         "";
+         Printf.sprintf "END CONTRACT %s." program.contract_name;
+       ])
+
+let render_invalid_witness_using program failure =
+  invalid_source program failure
+    ~expected_lowerer_diagnostic_codes:[ "MIDNIGHT-WITNESS-002" ]
+    (concat_lines
+       [
+         "IDENTIFICATION DIVISION.";
+         Printf.sprintf "CONTRACT-ID. %s." program.Model.contract_name;
+         "";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+         "";
+         "DATA DIVISION.";
+         "WITNESS-STORAGE SECTION.";
+         "01 SECRET-KEY OCTET-VECTOR LENGTH 32.";
+         "";
+         "PROCEDURE DIVISION.";
+         "ENTRY-POINT RUN.";
+         "    CALL \"GET-LOCAL-WITNESS\" USING SECRET-KEY.";
+         "    EXIT-CIRCUIT.";
+         "";
+         Printf.sprintf "END CONTRACT %s." program.contract_name;
+       ])
+
+let render_invalid_reversed_disclosure program failure =
+  invalid_source program failure
+    ~expected_parse_message_fragment:
+      "DISCLOSE target FROM source is invalid"
+    (concat_lines
+       [
+         "IDENTIFICATION DIVISION.";
+         Printf.sprintf "CONTRACT-ID. %s." program.Model.contract_name;
+         "";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+         "";
+         "DATA DIVISION.";
+         "LEDGER-STORAGE SECTION.";
+         "01 BOARD-STATE.";
+         "    05 CURRENT-MESSAGE PIC X(64).";
+         "";
+         "LINKAGE SECTION.";
+         "01 POST-INPUTS.";
+         "    05 PASSING-MESSAGE PIC X(64).";
+         "";
+         "PROCEDURE DIVISION.";
+         "ENTRY-POINT POST USING PASSING-MESSAGE.";
+         "    DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE.";
+         "    EXIT-CIRCUIT.";
+         "";
+         Printf.sprintf "END CONTRACT %s." program.contract_name;
+       ])
+
+let render_invalid_mixed_zk_storage_sugar program failure =
+  invalid_source program failure
+    ~expected_lowerer_diagnostic_codes:
+      [ "MIDNIGHT-TYPE-004"; "MIDNIGHT-TYPE-005" ]
+    (concat_lines
+       [
+         "IDENTIFICATION DIVISION.";
+         Printf.sprintf "CONTRACT-ID. %s." program.Model.contract_name;
+         "";
+         "ENVIRONMENT DIVISION.";
+         "CONFIGURATION SECTION.";
+         "       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.";
+         "";
+         "DATA DIVISION.";
+         "WORKING-STORAGE SECTION.";
+         "01 BAD-BYTES OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.";
+         "01 BAD-SCALAR ZK-FIELD-ELEMENT USAGE IS OCTET-VECTOR.";
+         "";
+         "PROCEDURE DIVISION.";
+         "ENTRY-POINT RUN.";
+         "    EXIT-CIRCUIT.";
+         "";
+         Printf.sprintf "END CONTRACT %s." program.contract_name;
+       ])
+
+let render_invalid_profile_program program =
+  match expected_failure_before_invalid_render program with
+  | Error errors -> Error errors
+  | Ok failure -> (
+      match program.Model.program_id with
+      | "model:program:invalid-target:missing" ->
+          render_invalid_missing_target program failure
+      | "model:program:invalid-target:unknown" ->
+          render_invalid_unknown_target program failure "CARDANO-ZKIR-V9"
+      | "model:program:invalid-target" ->
+          render_invalid_unknown_target program failure "PLUTUS-UPLC-V3"
+      | "model:program:invalid:old-hash-call" ->
+          render_invalid_old_hash_call program failure
+      | "model:program:invalid:witness-using" ->
+          render_invalid_witness_using program failure
+      | "model:program:invalid:reversed-disclosure" ->
+          render_invalid_reversed_disclosure program failure
+      | "model:program:invalid:mixed-zk-storage-sugar" ->
+          render_invalid_mixed_zk_storage_sugar program failure
+      | _ ->
+          Error
+            [
+              invalid_render_error ~model_id:program.program_id
+                ~code:"CABOL-RENDER-INVALID-SHAPE"
+                ~message:
+                  "no invalid-profile renderer exists for this model shape";
             ])
 
 let format_render_error error =

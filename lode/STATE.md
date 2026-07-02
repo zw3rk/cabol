@@ -2504,11 +2504,17 @@ property replay files and randomized replay scenarios remain future
 MZK-P work, but the first generated Midnight replay-schema property now
 keeps the proof-runner replay artifact contract under the generated
 property harness. The typed generated model skeleton also exists for
-PBT-C, and canonical model invariants exist for PBT-D; MZK-P is still
-blocked on invalid-profile renderers, broader positive renderers,
-scenario/ABI generation, shrinkers, and versioned replay files. The
-first PBT-E positive renderer/parser-roundtrip slice is in place for the
-Cardano scalar and Midnight pure-hash generated models.
+PBT-C, canonical model invariants exist for PBT-D, and the first PBT-E
+positive renderer/parser-roundtrip slice is in place for the Cardano
+scalar and Midnight pure-hash generated models. The first deterministic
+PBT-F invalid-profile renderer and ABI-boundary scenario slice now exists
+as `generated-model-invalid-renderers`: it covers missing/unknown target,
+rejected `PLUTUS-UPLC-V3`, old hash `CALL`, implicit witness `USING`,
+reversed disclosure, mixed byte/scalar storage sugar, overwide public
+entry arguments, overwide ledger snapshots, and overwide witness returns.
+MZK-P is still blocked on broader positive renderers, generalized
+invalid-profile generation, malformed-emitter fixtures, scenario/ABI
+generation, shrinkers, and versioned replay files.
 The LSP compile preview path is now target-aware: `cabol.compileToUplc`
 rejects `MIDNIGHT-ZKIR-V1` documents with a target diagnostic, while
 `cabol.compileToMidnight` returns `backendMode:

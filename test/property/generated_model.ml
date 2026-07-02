@@ -494,6 +494,17 @@ let validate_invalid_profile_expected_failure owner expected_outcome
         ~message:"invalid-profile model nodes must carry an expected failure";
     ]
 
+let validate_expected_failure_shape owner expected_outcome =
+  match expected_failure_opt expected_outcome with
+  | Some failure when not (expected_failure_is_complete (Some failure)) ->
+      [
+        violation ~owner ~code:"CABOL-MODEL-EXPECTED-FAILURE"
+          ~message:
+            "expected-failure models must carry a stable diagnostic code and \
+             source construct";
+      ]
+  | Some _ | None -> []
+
 let validate_target (program : program) =
   match program.target with
   | Cardano_uplc_v3 | Midnight_zkir_v1 -> []
@@ -621,6 +632,7 @@ let validate_scenario (scenario : scenario) =
   in
   validate_invalid_profile_expected_failure scenario.scenario_id
     scenario.expected_outcome has_invalid_profile
+  @ validate_expected_failure_shape scenario.scenario_id scenario.expected_outcome
   @ List.concat_map (validate_scenario_input scenario) scenario.inputs
 
 let division_declarations (division : division) =
@@ -644,6 +656,7 @@ let validate_program (program : program) =
   validate_target program
   @ validate_invalid_profile_expected_failure program.program_id
       program.expected_outcome has_invalid_profile
+  @ validate_expected_failure_shape program.program_id program.expected_outcome
   @ List.concat_map (validate_declaration ~target:program.target) declarations
   @ List.concat_map validate_scenario program.scenarios
 
@@ -979,6 +992,209 @@ let invalid_target_program () =
     expected_outcome = Expect_failure failure;
   }
 
+let invalid_missing_target_program () =
+  let failure =
+    {
+      failure_id = "model:failure:invalid-target:missing";
+      phase = Phase_compile;
+      diagnostic_code = "CABOL-TARGET-MISSING";
+      source_construct = "CONFIGURATION SECTION without COMPILER-TARGET";
+      private_data_must_be_redacted = false;
+    }
+  in
+  {
+    program_id = "model:program:invalid-target:missing";
+    contract_name = "INVALID-MISSING-TARGET";
+    target =
+      Unsupported_target
+        { spelling = "<missing>"; reason_code = failure.diagnostic_code };
+    backend_mode = None;
+    divisions =
+      [
+        {
+          division_id = "model:division:invalid-target:missing:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:invalid-target:missing:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+      ];
+    declarations = [];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = Expect_failure failure;
+  }
+
+let invalid_unknown_target_program () =
+  let failure =
+    {
+      failure_id = "model:failure:invalid-target:unknown";
+      phase = Phase_compile;
+      diagnostic_code = "CABOL-TARGET-UNKNOWN";
+      source_construct = "COMPILER-TARGET. CARDANO-ZKIR-V9.";
+      private_data_must_be_redacted = false;
+    }
+  in
+  {
+    program_id = "model:program:invalid-target:unknown";
+    contract_name = "INVALID-UNKNOWN-TARGET";
+    target =
+      Unsupported_target
+        {
+          spelling = "CARDANO-ZKIR-V9";
+          reason_code = failure.diagnostic_code;
+        };
+    backend_mode = None;
+    divisions =
+      [
+        {
+          division_id = "model:division:invalid-target:unknown:environment";
+          division_kind = Environment_division;
+          sections =
+            [
+              {
+                section_id =
+                  "model:section:invalid-target:unknown:configuration";
+                section_kind = Configuration_section;
+                declarations = [];
+                entries = [];
+              };
+            ];
+        };
+      ];
+    declarations = [];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = Expect_failure failure;
+  }
+
+let invalid_old_hash_call_program () =
+  let failure =
+    {
+      failure_id = "model:failure:midnight:old-hash-call";
+      phase = Phase_compile;
+      diagnostic_code = "MIDNIGHT-INTRINSIC-001";
+      source_construct =
+        "CALL \"PERSISTENT-HASH\" USING DOMAIN-SEPARATOR SECRET-KEY \
+         RETURNING DERIVED-KEY";
+      private_data_must_be_redacted = true;
+    }
+  in
+  let domain =
+    {
+      declaration_id = "model:decl:invalid:old-hash-call:domain";
+      source_name = "DOMAIN-SEPARATOR";
+      compact_name = "domain_separator";
+      spelling = spelling "01 DOMAIN-SEPARATOR OCTET-VECTOR LENGTH 10.";
+      canonical_pic = Some "PIC X(10)";
+      canonical_usage = Usage_octet_vector;
+      semantic_domain = Domain_byte_vector;
+      privacy_role = Source_only;
+      boundary_phase = Phase_source_only;
+    }
+  in
+  let secret =
+    {
+      declaration_id = "model:decl:invalid:old-hash-call:secret";
+      source_name = "SECRET-KEY";
+      compact_name = "secret_key";
+      spelling = spelling "01 SECRET-KEY OCTET-VECTOR LENGTH 32.";
+      canonical_pic = Some "PIC X(32)";
+      canonical_usage = Usage_octet_vector;
+      semantic_domain = Domain_byte_vector;
+      privacy_role = Private_witness_input;
+      boundary_phase = Phase_proof_setup;
+    }
+  in
+  let derived =
+    {
+      declaration_id = "model:decl:invalid:old-hash-call:derived";
+      source_name = "DERIVED-KEY";
+      compact_name = "derived_key";
+      spelling = spelling "01 DERIVED-KEY OCTET-VECTOR LENGTH 32.";
+      canonical_pic = Some "PIC X(32)";
+      canonical_usage = Usage_octet_vector;
+      semantic_domain = Domain_byte_vector;
+      privacy_role = Local_scratch;
+      boundary_phase = Phase_source_only;
+    }
+  in
+  {
+    program_id = "model:program:invalid:old-hash-call";
+    contract_name = "INVALID-OLD-HASH-CALL";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions = [];
+    declarations = [ domain; secret; derived ];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = Expect_failure failure;
+  }
+
+let invalid_witness_using_program () =
+  let failure =
+    {
+      failure_id = "model:failure:midnight:witness-using";
+      phase = Phase_compile;
+      diagnostic_code = "MIDNIGHT-WITNESS-002";
+      source_construct = "CALL \"GET-LOCAL-WITNESS\" USING SECRET-KEY";
+      private_data_must_be_redacted = true;
+    }
+  in
+  let secret =
+    {
+      declaration_id = "model:decl:invalid:witness-using:secret";
+      source_name = "SECRET-KEY";
+      compact_name = "secret_key";
+      spelling = spelling "01 SECRET-KEY OCTET-VECTOR LENGTH 32.";
+      canonical_pic = Some "PIC X(32)";
+      canonical_usage = Usage_octet_vector;
+      semantic_domain = Domain_byte_vector;
+      privacy_role = Private_witness_input;
+      boundary_phase = Phase_proof_setup;
+    }
+  in
+  {
+    program_id = "model:program:invalid:witness-using";
+    contract_name = "INVALID-WITNESS-USING";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions = [];
+    declarations = [ secret ];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = Expect_failure failure;
+  }
+
+let invalid_reversed_disclosure_program () =
+  let failure =
+    {
+      failure_id = "model:failure:midnight:reversed-disclosure";
+      phase = Phase_compile;
+      diagnostic_code = "CABOL-DISCLOSURE-DIRECTION";
+      source_construct = "DISCLOSE CURRENT-MESSAGE FROM PASSING-MESSAGE";
+      private_data_must_be_redacted = false;
+    }
+  in
+  {
+    program_id = "model:program:invalid:reversed-disclosure";
+    contract_name = "INVALID-REVERSED-DISCLOSURE";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions = [];
+    declarations = [];
+    entry_points = [];
+    scenarios = [];
+    expected_outcome = Expect_failure failure;
+  }
+
 let overwide_message_declaration =
   {
     declaration_id = "model:decl:midnight:message";
@@ -1025,6 +1241,152 @@ let overwide_boundary_scenario () =
           declaration = overwide_message_declaration;
         };
       ];
+    expected_outcome = Expect_failure failure;
+  }
+
+let overwide_ledger_snapshot_declaration =
+  {
+    declaration_id = "model:decl:midnight:ledger-author";
+    source_name = "AUTHOR-PUBLIC-KEY";
+    compact_name = "author_public_key";
+    spelling = spelling "05 AUTHOR-PUBLIC-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Public_ledger_snapshot;
+    boundary_phase = Phase_input_adapter;
+  }
+
+let overwide_ledger_snapshot_scenario () =
+  let failure =
+    {
+      failure_id = "model:failure:midnight:overwide-ledger-snapshot";
+      phase = Phase_input_adapter;
+      diagnostic_code = "MIDNIGHT-SIZE-001";
+      source_construct = "LEDGER-SNAPSHOT AUTHOR-PUBLIC-KEY";
+      private_data_must_be_redacted = false;
+    }
+  in
+  let value =
+    Scenario_bytes_hex
+      {
+        value_id = "model:value:midnight:overwide-ledger-snapshot";
+        bytes_hex = String.concat "" (List.init 33 (fun _index -> "42"));
+        semantic_domain = Domain_byte_vector;
+        private_payload = false;
+      }
+  in
+  {
+    scenario_id = "model:scenario:midnight:overwide-ledger-snapshot";
+    scenario_name = "oversized-ledger-snapshot-fails-locally";
+    entry_point = "clear_message";
+    inputs =
+      [
+        {
+          input_id = "model:input:midnight:overwide-ledger-snapshot";
+          compact_name = "author_public_key";
+          value;
+          declaration = overwide_ledger_snapshot_declaration;
+        };
+      ];
+    expected_outcome = Expect_failure failure;
+  }
+
+let overwide_witness_return_declaration =
+  {
+    declaration_id = "model:decl:midnight:witness-secret";
+    source_name = "SECRET-KEY";
+    compact_name = "secret_key";
+    spelling = spelling "05 SECRET-KEY OCTET-VECTOR LENGTH 32.";
+    canonical_pic = Some "PIC X(32)";
+    canonical_usage = Usage_octet_vector;
+    semantic_domain = Domain_byte_vector;
+    privacy_role = Private_witness_input;
+    boundary_phase = Phase_proof_setup;
+  }
+
+let overwide_witness_return_scenario () =
+  let failure =
+    {
+      failure_id = "model:failure:midnight:overwide-witness-return";
+      phase = Phase_proof_setup;
+      diagnostic_code = "MIDNIGHT-SIZE-001";
+      source_construct = "WITNESS GET-LOCAL-WITNESS RETURNS SECRET-KEY";
+      private_data_must_be_redacted = true;
+    }
+  in
+  let value =
+    Scenario_bytes_hex
+      {
+        value_id = "model:value:midnight:overwide-witness-return";
+        bytes_hex = String.concat "" (List.init 33 (fun _index -> "73"));
+        semantic_domain = Domain_byte_vector;
+        private_payload = true;
+      }
+  in
+  {
+    scenario_id = "model:scenario:midnight:overwide-witness-return";
+    scenario_name = "oversized-witness-return-fails-before-proof";
+    entry_point = "get_local_witness";
+    inputs =
+      [
+        {
+          input_id = "model:input:midnight:overwide-witness-return";
+          compact_name = "secret_key";
+          value;
+          declaration = overwide_witness_return_declaration;
+        };
+      ];
+    expected_outcome = Expect_failure failure;
+  }
+
+let invalid_mixed_zk_storage_sugar_fixture_program () =
+  let failure =
+    {
+      failure_id = "model:failure:midnight:mixed-zk-storage-sugar";
+      phase = Phase_compile;
+      diagnostic_code = "MIDNIGHT-TYPE-004";
+      source_construct =
+        "OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT";
+      private_data_must_be_redacted = true;
+    }
+  in
+  let bad_bytes =
+    {
+      declaration_id = "model:decl:invalid:mixed-zk-storage-sugar:bytes";
+      source_name = "BAD-BYTES";
+      compact_name = "bad_bytes";
+      spelling =
+        spelling "01 BAD-BYTES OCTET-VECTOR LENGTH 32 USAGE IS ZK-FIELD-ELEMENT.";
+      canonical_pic = None;
+      canonical_usage = Usage_display;
+      semantic_domain = Domain_invalid_profile;
+      privacy_role = Invalid_profile_fixture;
+      boundary_phase = Phase_compile;
+    }
+  in
+  let bad_scalar =
+    {
+      declaration_id = "model:decl:invalid:mixed-zk-storage-sugar:scalar";
+      source_name = "BAD-SCALAR";
+      compact_name = "bad_scalar";
+      spelling = spelling "01 BAD-SCALAR ZK-FIELD-ELEMENT USAGE IS OCTET-VECTOR.";
+      canonical_pic = None;
+      canonical_usage = Usage_display;
+      semantic_domain = Domain_invalid_profile;
+      privacy_role = Invalid_profile_fixture;
+      boundary_phase = Phase_compile;
+    }
+  in
+  {
+    program_id = "model:program:invalid:mixed-zk-storage-sugar";
+    contract_name = "INVALID-MIXED-ZK-STORAGE-SUGAR";
+    target = Midnight_zkir_v1;
+    backend_mode = Some Official_direct_zkir;
+    divisions = [];
+    declarations = [ bad_bytes; bad_scalar ];
+    entry_points = [];
+    scenarios = [];
     expected_outcome = Expect_failure failure;
   }
 

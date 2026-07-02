@@ -368,18 +368,28 @@ framework work. The phase sections below remain the full specification.
    `MOVE source TO ledger-target WITH DISCLOSURE`, and parses the
    rendered source through the real parser in
    `generated-model-positive-renderers`.
-6. Execute PBT-F:
-   generate missing/unknown target names, rejected `PLUTUS-UPLC-V3`,
-   old hash `CALL`, implicit-output witness `USING`, reversed
-   disclosure, byte/scalar mixed declarations, malformed direct-emitter
-   rows, and overwide boundary scenarios only when the expected outcome
-   is the matching diagnostic.
-7. Execute PBT-G:
+6. PBT-F is now partially implemented for the first deterministic
+   invalid-profile renderer and scenario slice:
+   `generated-model-invalid-renderers` renders missing target,
+   unknown target, rejected `PLUTUS-UPLC-V3`, old hash `CALL`,
+   implicit-output witness `USING`, reversed disclosure, and byte/scalar
+   mixed declaration fixtures only from models that carry an expected
+   diagnostic. The same property also validates 65-byte public entry
+   arguments, 33-byte ledger snapshots, and 33-byte witness returns
+   through the real ABI input-adapter APIs as `input-adapter` or
+   `proof-setup` failures. Parser-only target/disclosure failures still
+   assert a stable parser message fragment because parser errors do not
+   yet expose machine-readable diagnostic codes.
+7. Continue PBT-F:
+   add malformed direct-emitter rows, randomized invalid-profile
+   generation, shrinker locks for these invalid classes, and replay file
+   emission for the minimized invalid cases.
+8. Execute PBT-G:
    every rendered positive source must parse through the real parser and
    compare back to the model. Every invalid-profile source must fail at
    the expected parser, target, type, privacy, adapter, proof-setup, or
    emitter phase.
-8. Execute PBT-H:
+9. Execute PBT-H:
    generate entry arguments, ledger snapshots, maps, witness returns,
    expected ledger outputs, expected returns, and expected local failure
    phases. Public entry and ledger width errors are `input-adapter`;
@@ -593,31 +603,52 @@ Done when:
 
 #### PBT-F: Render Invalid-Profile Source And Scenario Cases
 
-Status: first open implementation slice after PBT-E.
+Status: partially shipped for the first deterministic invalid-profile
+renderer/source and ABI-boundary scenario slice.
 
-Next actions:
+Implemented coverage:
 
-1. Render missing target, unknown target, and rejected
-   `PLUTUS-UPLC-V3` only as expected diagnostics.
-2. Render old `CALL "PERSISTENT-HASH" ... RETURNING ...` only as an
-   intrinsic-diagnostic fixture.
-3. Render implicit-output witness `CALL ... USING target` only as a
-   witness-output diagnostic fixture.
-4. Render `DISCLOSE target FROM source` only as a disclosure-direction
-   diagnostic fixture.
-5. Render byte/scalar mixed declarations only as type-domain diagnostic
-   fixtures.
-6. Generate overwide public entry arguments and ledger snapshots only
-   as `input-adapter` expected failures.
-7. Generate overwide witness returns only as `proof-setup` expected
-   failures.
-8. Generate malformed direct-emitter rows only as
+1. `Generated_renderer.render_invalid_profile_program` uses its own
+   `generated-invalid-profile-renderer-v1` path and refuses success
+   models.
+2. `generated-model-invalid-renderers` verifies that the positive
+   renderer rejects every invalid fixture before source output.
+3. Missing target, unknown target, and rejected `PLUTUS-UPLC-V3` source
+   render only as parser-phase expected diagnostics.
+4. Old `CALL "PERSISTENT-HASH" ... RETURNING ...` renders only as a
+   `MIDNIGHT-INTRINSIC-001` fixture.
+5. Implicit-output `CALL "GET-LOCAL-WITNESS" USING target` renders only
+   as a `MIDNIGHT-WITNESS-002` fixture.
+6. `DISCLOSE target FROM source` renders only as a disclosure-direction
+   parser diagnostic fixture and is never repaired by swapping operands.
+7. Mixed byte/scalar storage sugar renders only as
+   `MIDNIGHT-TYPE-004`/`MIDNIGHT-TYPE-005` type-domain diagnostics.
+8. Overwide public entry arguments and ledger snapshots are checked
+   through the real ABI input-adapter APIs as `MIDNIGHT-SIZE-001` in
+   phase `input-adapter`.
+9. Overwide witness returns are checked through the real ABI witness
+   return API as `MIDNIGHT-SIZE-001` in phase `proof-setup`.
+
+Remaining actions:
+
+1. Generate malformed direct-emitter rows only as
    `emitter-unsupported` or artifact-shape diagnostic fixtures.
+2. Generalize the deterministic invalid fixtures into generated model
+   families with stable model IDs and source spans.
+3. Add shrinkers that preserve target spelling class, old hash `CALL`,
+   implicit witness output direction, reversed disclosure order,
+   byte/scalar mixed declaration class, and still-overwide boundary
+   payloads.
+4. Emit replay files for minimized invalid-profile failures.
+5. Expose machine-readable parser diagnostic codes for target and
+   disclosure parser failures; until then the property records the model
+   code and asserts stable parser message fragments.
 
 Done when:
 
 - no invalid-profile renderer is reachable from a positive generator;
-- every invalid-profile model carries a stable expected phase/code;
+- every invalid-profile model carries a stable expected phase/code,
+  including parser diagnostics once parser errors expose codes;
 - shrinking an invalid-profile case cannot accidentally convert it into
   positive source.
 
@@ -842,10 +873,12 @@ Midnight proof-runner replay-schema property. PBT-C is implemented as the
 typed generated model skeleton plus construction property. PBT-D is
 implemented as the generated-model invariant validator plus property.
 PBT-E is implemented for the first positive renderer/parser-roundtrip
-slice. PBT-F is the first open implementation slice. PBT-G through PBT-N
-are intentionally open and should remain blocked on their listed
-predecessors, except for small design spikes that do not claim
-implementation status.
+slice. PBT-F is partially implemented for the first deterministic
+invalid-profile renderer/source and ABI-boundary scenario slice; its
+malformed direct-emitter, generalized generation, shrinker, and replay
+work remains open. PBT-G through PBT-N are intentionally open and should
+remain blocked on their listed predecessors, except for small design
+spikes that do not claim implementation status.
 
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
@@ -854,8 +887,8 @@ implementation status.
 | PBT-C | Shipped | typed model skeleton | Keep `test/property/generated_model.ml` as the source-free typed model layer for targets, backend modes, programs, divisions, declarations, sections, expressions, statements, entry points, scenarios, and expected outcomes. Every generated node carries a stable model ID. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-skeleton` constructs one Cardano scalar program, one Midnight pure-hash program, one invalid target case, and one overwide-boundary scenario without rendering strings. |
 | PBT-D | Shipped | canonical declaration intent | Keep `Generated_model.validate_program` and `validate_scenario` as the source-free invariant gate for `(source spelling, canonical PIC, canonical USAGE, semantic domain, privacy role, boundary phase, expected diagnostic)`. Encode the `OCTET-VECTOR` byte-domain and `ZK-FIELD-ELEMENT` scalar-domain decisions here, not in renderers. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invariants` rejects `PLUTUS-UPLC-V3` modeled as success, byte/scalar mixed declarations, width-based reinterpretation of 32-byte values as field scalars, field sugar reinterpreted as bytes, missing invalid-profile diagnostics, and overwide boundary values modeled as success. |
 | PBT-E | Shipped for first positive slice | positive renderers | Keep `test/property/generated_renderer.ml` as the first positive renderer layer. It renders complete `CARDANO-UPLC-V3` and `MIDNIGHT-ZKIR-V1` CABOL for the Cardano scalar and Midnight pure-hash models, validates models before rendering, and uses only v1 Midnight forms: intrinsic `FUNCTION PERSISTENT-HASH`, byte-vector declarations, and source-to-target disclosure. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-positive-renderers` renders both positive models, parses them through the real parser, checks parsed targets, and rejects invalid-target/invariant-broken models before source output. |
-| PBT-F | First open slice | invalid-profile renderers | Render negative sources/scenarios only when the model carries a matching expected diagnostic: missing/unknown target, `PLUTUS-UPLC-V3`, old hash `CALL`, implicit-output witness `USING`, reversed disclosure, byte/scalar mix, malformed direct-emitter row, overwide public input, and overwide witness return. | Each invalid-profile fixture fails at the expected parser, target, type, privacy, adapter, proof-setup, or emitter phase. No invalid renderer is callable from a positive generator path. |
-| PBT-G | Blocked on PBT-E/PBT-F | parser and intent roundtrip | Parse rendered positive sources with the real parser and compare the AST/lowered intent back to the model: target, storage domain, canonical type metadata, function expression nodes, disclosure direction, entry boundaries, and property-facing names. | Renderer mistakes produce model-ID/source-span failures before backend compilation. Invalid-profile failures compare stable diagnostic phase/code instead of human message strings. |
+| PBT-F | Partially shipped for first deterministic slice | invalid-profile renderers | Keep `Generated_renderer.render_invalid_profile_program` separate from the positive renderer and continue rendering negative sources/scenarios only when the model carries a matching expected diagnostic. Current coverage: missing/unknown target, `PLUTUS-UPLC-V3`, old hash `CALL`, implicit-output witness `USING`, reversed disclosure, byte/scalar mix, overwide public input, overwide ledger snapshot, and overwide witness return. Remaining coverage: malformed direct-emitter rows, generalized invalid generation, shrinkers, replay files, and parser diagnostic codes. | `dune exec test/property/test_generated_properties.exe -- --property generated-model-invalid-renderers` proves every current invalid fixture is rejected by the positive renderer, then fails at the expected parser/lowerer/adapter/proof-setup phase. |
+| PBT-G | Blocked on remaining PBT-F | parser and intent roundtrip | Parse rendered positive sources with the real parser and compare the AST/lowered intent back to the model: target, storage domain, canonical type metadata, function expression nodes, disclosure direction, entry boundaries, and property-facing names. Extend the current invalid-renderer checks into model-vs-AST/source-span diffs once PBT-F parser codes and shrinkers exist. | Renderer mistakes produce model-ID/source-span failures before backend compilation. Invalid-profile failures compare stable diagnostic phase/code instead of human message strings once parser diagnostics expose codes. |
 | PBT-H | Blocked on PBT-G and ABI sidecar stability | scenario and ABI generators | Generate entry arguments, ledger snapshots, maps, witness returns, expected returns, expected ledger writes, and local failure phases from the ABI sidecar rather than from source-name heuristics. | Pure, ledger-read, ledger-write, map, witness, and bulletin-board scenarios replay without rerunning the generator. Public boundary failures are `input-adapter`; witness failures are `proof-setup`; private values are redacted or digested. |
 | PBT-I | Blocked on PBT-H | intent-preserving shrinkers | Shrink model nodes, declarations, expressions, statements, scenarios, and expected outcomes while holding target, spelling class, PIC/USAGE/domain, privacy role, disclosure order, boundary phase, and diagnostic code fixed. | Shrinker tests prove it cannot fix old hash `CALL` into `FUNCTION`, reinterpret `OCTET-VECTOR` as a field scalar, swap disclosure operands, or truncate an overwide boundary value into success. |
 | PBT-J | Blocked on PBT-H/PBT-I; Midnight proof-runner artifacts now expose stable v1 replay evidence for this layer | versioned replay files | Persist source, typed model IDs, seed, shrink path, target, backend mode, scenario data, expected outcome, normalized type/domain metadata, diagnostic phase/code, source spans, artifact digests, and tool versions where relevant. Consume `contract.midnight-proof-runner-replay.json` for Midnight proof-runner phase/code/outcome, digests, command summaries, and redaction policy once generated replay files exist. | A replay runner reproduces parser, validation, lowering, adapter, proof-setup, artifact, and execution failures without invoking the random generator. |
