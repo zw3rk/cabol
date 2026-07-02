@@ -333,7 +333,28 @@ than dominated by a single CABOL helper: `List.cons` (53), `<fvar>` (41),
 `Data.Constr` (19), `Nat.add` / `Environment.NonEmptyEnvironment` /
 `Not` (16 each), `Data.List` (14), and `Eq` / `Nat.sub` (13 each). The
 next Bank-01 proof-speed pass should target structural CEK/data
-constructor traversal, not a one-head CABOL-helper fast path.
+constructor traversal, not a one-head CABOL-helper fast path. A later
+scratch theorem module that inserted `try simp_all` before final
+`blaster` still timed out after 300s. Inspecting the prepared constant
+showed the Bank-01 proof starts as a `cabolRunDataListOpResidual ... 2`
+over `CardanoLedgerApi.V3.Contexts.txInfoInputsToListData.go*`, with
+full `ctx` / `txInfo` data captured in the CEK environment. A public
+mapper-list split scratch was not a viable theorem-generator tactic: the
+internal `go*` worker is not a stable source-level name, and splitting
+the public mapper before the generated input/output destructors made the
+later generated names unavailable. A scratch positive-result cache for
+CABOL `toData` reductions in the generated Blaster checkout compiled and
+improved throughput, but did not close the diagnostic target:
+`CabolBlaster.Optimize` still timed out after 240s at about
+`progress@26715000`, and after a fresh 600s run at about
+`progress@49794000` with 4.56M opaque-fallback visits. The final samples
+were still dominated by CEK environment frames, `Data.Constr` /
+`Data.List`, and unrelated full-`TxInfo` field mappers such as
+signatories, withdrawals, proposals, and input/output list mappers. Do
+not promote the `toData` cache alone; the next Bank-01 pass needs a
+structural CEK-environment/data-constructor compaction or a mapper
+residual bridge that prevents full `TxInfo` serialization from being
+revisited.
 
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output

@@ -142,7 +142,25 @@
 > / `Not` (16 each), `Data.List` (14), and `Eq` / `Nat.sub` (13 each).
 > The next Bank-01 proof-speed pass should target structural CEK/data
 > constructor traversal or memoization at that level, not a single custom
-> CABOL theorem helper.
+> CABOL theorem helper. A later scratch theorem module that inserted
+> `try simp_all` before final `blaster` still timed out after 300s.
+> Inspecting the prepared constant showed the proof starts as
+> `cabolRunDataListOpResidual ... 2` over the V3
+> `txInfoInputsToListData` worker, with full `ctx` / `txInfo` data
+> captured in the CEK environment. A public mapper-list split scratch was
+> not promotable: the internal worker name is not stable source syntax,
+> and splitting the public mapper before the generated input/output
+> destructors broke the later generated variable names. A scratch
+> positive-result cache for CABOL `toData` reductions in the generated
+> Blaster checkout compiled and improved optimizer throughput, but
+> `CabolBlaster.Optimize` still timed out after 240s at about
+> `progress@26715000`, and after a fresh 600s run at about
+> `progress@49794000` with 4.56M opaque-fallback visits. The final
+> samples still hit CEK environment frames, `Data.Constr` / `Data.List`,
+> and full-`TxInfo` field mappers such as signatories, withdrawals,
+> proposals, and input/output list mappers. Do not promote the `toData`
+> cache alone; target structural CEK-environment/data-constructor
+> compaction or a mapper residual bridge next.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
