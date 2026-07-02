@@ -377,6 +377,57 @@ let json_field name = function
   | `Assoc fields -> Option.value (List.assoc_opt name fields) ~default:`Null
   | _ -> `Null
 
+let json_string_field_opt name json =
+  match json_field name json with `String value -> Some value | _ -> None
+
+let json_string_field name json =
+  match json_string_field_opt name json with
+  | Some value -> value
+  | None -> assert_failure ("missing string JSON field " ^ name)
+
+let json_int_field name json =
+  match json_field name json with
+  | `Int value -> value
+  | _ -> assert_failure ("missing integer JSON field " ^ name)
+
+let json_list_field name json =
+  match json_field name json with
+  | `List values -> values
+  | _ -> assert_failure ("missing list JSON field " ^ name)
+
+let only_json label = function
+  | [ value ] -> value
+  | values ->
+      assert_failure
+        (Printf.sprintf "%s expected one JSON row, got %d" label
+           (List.length values))
+
+let find_json_with_string_field label field expected values =
+  match
+    List.find_opt
+      (fun json ->
+        match json_string_field_opt field json with
+        | Some value -> String.equal value expected
+        | None -> false)
+      values
+  with
+  | Some value -> value
+  | None ->
+      assert_failure
+        (Printf.sprintf "%s missing row with %s = %s" label field expected)
+
+let assert_json_location label (expected : Cabol_common.Ast.loc) json =
+  assert_equal ~msg:(label ^ " filename") expected.filename
+    (json_string_field "filename" json);
+  assert_equal ~msg:(label ^ " line_start") expected.line_start
+    (json_int_field "line_start" json);
+  assert_equal ~msg:(label ^ " line_end") expected.line_end
+    (json_int_field "line_end" json);
+  assert_equal ~msg:(label ^ " col_start") expected.col_start
+    (json_int_field "col_start" json);
+  assert_equal ~msg:(label ^ " col_end") expected.col_end
+    (json_int_field "col_end" json)
+
 let replace_json_field name replacement = function
   | `Assoc fields ->
       `Assoc
@@ -10704,7 +10755,13 @@ let test_midnight_direct_plan_blocks_bad_known_function_call_argument_type _ =
 
 let test_midnight_direct_plan_blocks_unknown_function_call _ =
   let module M = Cabol_midnight.Midnight_ir in
-  let loc = Cabol_common.Ast.dummy_loc in
+  let loc =
+    { Cabol_common.Ast.filename = "test/contracts/direct_unknown_function.cabol";
+      line_start = 17;
+      line_end = 17;
+      col_start = 9;
+      col_end = 45 }
+  in
   let value_type ?picture ?usage compact_type =
     { M.picture; usage; compact_type }
   in
@@ -10783,8 +10840,44 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
     {|"circuitSourceName": "HASH-ONCE"|} direct_plan;
   assert_contains "unknown function-call plan records diagnostic artifact path"
     {|"artifactPath": "contract.direct-zkir-plan.json"|} direct_plan;
+  assert_contains "unknown function-call plan records diagnostic source line"
+    {|"line_start": 17|} direct_plan;
+  assert_contains "unknown function-call plan records diagnostic source column"
+    {|"col_end": 45|} direct_plan;
   assert_contains "unknown function-call plan is not expression-ready"
     {|"allExpressionsSupported": false|} direct_plan;
+  let direct_plan_json = Yojson.Safe.from_string direct_plan in
+  let circuit =
+    direct_plan_json |> json_list_field "circuits"
+    |> only_json "unknown function-call direct plan circuit"
+  in
+  let expression =
+    circuit |> json_list_field "expressions"
+    |> find_json_with_string_field
+         "unknown function-call direct plan expression" "compact"
+         "opaque_hash(source_value)"
+  in
+  assert_json_location "unknown function-call expression source location" loc
+    (json_field "sourceLocation" expression);
+  let expression_diagnostic =
+    expression |> json_field "emitterSupport" |> json_list_field "diagnostics"
+    |> find_json_with_string_field
+         "unknown function-call expression diagnostic" "diagnosticCode"
+         "MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL"
+  in
+  assert_json_location "unknown function-call expression diagnostic source location"
+    loc
+    (json_field "sourceLocation" expression_diagnostic);
+  let aggregate_diagnostic =
+    circuit |> json_field "emitterReadiness"
+    |> json_list_field "unsupportedDiagnostics"
+    |> find_json_with_string_field
+         "unknown function-call readiness diagnostic" "diagnosticCode"
+         "MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL"
+  in
+  assert_json_location "unknown function-call readiness diagnostic source location"
+    loc
+    (json_field "sourceLocation" aggregate_diagnostic);
   let direct_encoder_input =
     Cabol_midnight.Direct_zkir_encoder_input.render ir
   in
@@ -10805,7 +10898,9 @@ let test_midnight_direct_plan_blocks_unknown_function_call _ =
   assert_contains "unknown function-call encoder input keeps circuit context"
     {|"circuit": "hash_once"|} direct_encoder_input;
   assert_contains "unknown function-call encoder input keeps artifact path"
-    {|"artifactPath": "contract.direct-zkir-plan.json"|} direct_encoder_input
+    {|"artifactPath": "contract.direct-zkir-plan.json"|} direct_encoder_input;
+  assert_contains "unknown function-call encoder input keeps source line"
+    {|"line_start": 17|} direct_encoder_input
 
 let test_midnight_direct_raw_artifact_covers_non_hash_expression_opcodes _ =
   let module M = Cabol_midnight.Midnight_ir in

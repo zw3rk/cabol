@@ -1513,9 +1513,10 @@ Done when:
 Status: partially specified, not complete. Direct-emitter unsupported
 rows now carry `failurePhase: "emitter-unsupported"`, stable
 `MIDNIGHT-DIRECT-*` diagnostic codes, public redaction status, and
-target/backend/contract/circuit/artifact context in per-reason
-diagnostic rows through the plan and blocked encoder-input handoff.
-Other failure layers still need the same schema before this can close.
+source-location plus target/backend/contract/circuit/artifact context in
+per-reason diagnostic rows through the plan and blocked encoder-input
+handoff. Other failure layers still need the same schema before this can
+close.
 
 Next actions:
 
@@ -1525,9 +1526,9 @@ Next actions:
    `external-tool`, and `artifact-lifecycle`.
 2. Attach stable diagnostic codes, source spans, target, backend mode,
    circuit name, artifact path when relevant, and redaction status.
-   Direct-emitter unsupported rows have phase/code/redaction plus
-   target/backend/circuit/artifact metadata; source spans and
-   non-emitter layers remain open.
+   Direct-emitter unsupported rows have phase/code/redaction, source
+   locations, and target/backend/circuit/artifact metadata; non-emitter
+   layers remain open.
 3. Ensure boundary failures always outrank executable contract branches:
    an overwide entry argument cannot be reported as
    `REJECT-TRANSACTION`.
@@ -2968,9 +2969,14 @@ Nineteenth implementation slice (2026-07-02):
   plan now keeps the existing `unsupportedReasons` list and also records
   `failurePhase: "emitter-unsupported"`, deterministic
   `MIDNIGHT-DIRECT-*` diagnostic codes derived from the reason atoms,
-  public redaction status, target/backend/contract/circuit/artifact
-  context, and per-reason diagnostic rows. Supported rows carry empty
-  diagnostic lists and a null failure phase.
+  public redaction status, source locations,
+  target/backend/contract/circuit/artifact context, and per-reason
+  diagnostic rows. Supported rows carry empty diagnostic lists and a
+  null failure phase.
+- Statement expressions use the statement source location; parsed child
+  expressions inherit their parent expression's source location. The
+  operation table also carries `sourceLocation`, so operation-level
+  unsupported diagnostics have the same span surface.
 - Circuit-level `emitterReadiness` now aggregates
   `failurePhases`, `diagnosticCodes`, and `unsupportedDiagnostics`, so
   replay, CLI, and LSP consumers do not need to infer the machine phase
@@ -2984,10 +2990,10 @@ Nineteenth implementation slice (2026-07-02):
   emitter-blocked circuit, the plan reports
   `MIDNIGHT-DIRECT-UNSUPPORTED-FUNCTION-CALL`, and the blocked
   encoder-input artifact preserves the same `emitter-unsupported`
-  phase/code/context metadata.
-- This does not close MZK-N or MZK-O. Source spans, non-emitter failure
-  layers, the full lowerer-gap inventory, and property expectation forms
-  remain open.
+  phase/code/source-location/context metadata.
+- This does not close MZK-N or MZK-O. Non-emitter failure layers, the
+  full lowerer-gap inventory, and property expectation forms remain
+  open.
 
 Required work:
 

@@ -1516,6 +1516,7 @@ type expression_context = {
   known_names : (string, unit) Hashtbl.t;
   type_hints : (string, string) Hashtbl.t;
   ids : (string, string) Hashtbl.t;
+  locs : (string, Cabol_common.Ast.loc) Hashtbl.t;
   mutable rows : (string * expression) list;
   mutable next_id : int;
   mutable next_op_id : int;
@@ -1528,6 +1529,14 @@ let expression_type_with_hints ctx expr =
 
 let expression_key ctx expr =
   expression_type_with_hints ctx expr ^ "\031" ^ expr.compact
+
+let note_expression_loc ctx expr loc =
+  Hashtbl.replace ctx.locs (expression_key ctx expr) loc
+
+let source_location_for_expr ctx expr =
+  match Hashtbl.find_opt ctx.locs (expression_key ctx expr) with
+  | Some loc -> loc
+  | None -> Cabol_common.Ast.dummy_loc
 
 let expression_emitter_kind ctx expr =
   let compact = expr.compact in
@@ -1653,8 +1662,8 @@ let diagnostic_code_of_unsupported_reason reason =
   in
   "MIDNIGHT-DIRECT-" ^ normalized
 
-let unsupported_reason_diagnostic_json ctx ~subject_kind ~subject
-    ~emitter_kind reason =
+let unsupported_reason_diagnostic_json ctx ~source_location ~subject_kind
+    ~subject ~emitter_kind reason =
   `Assoc
     [
       ("failurePhase", `String emitter_unsupported_phase);
@@ -1664,6 +1673,7 @@ let unsupported_reason_diagnostic_json ctx ~subject_kind ~subject
       ("circuit", `String ctx.circuit_name);
       ("circuitSourceName", `String ctx.circuit_source_name);
       ("artifactPath", `String direct_plan_artifact);
+      ("sourceLocation", loc_to_yojson source_location);
       ( "diagnosticCode",
         `String (diagnostic_code_of_unsupported_reason reason) );
       ("unsupportedReason", `String reason);
@@ -1678,20 +1688,20 @@ let unsupported_reason_diagnostic_json ctx ~subject_kind ~subject
              subject_kind subject emitter_kind reason) );
     ]
 
-let unsupported_diagnostic_rows ctx ~subject_kind ~subject ~emitter_kind
-    unsupported_reasons =
+let unsupported_diagnostic_rows ctx ~source_location ~subject_kind ~subject
+    ~emitter_kind unsupported_reasons =
   unsupported_reasons
   |> List.map
-       (unsupported_reason_diagnostic_json ctx ~subject_kind ~subject
-          ~emitter_kind)
+       (unsupported_reason_diagnostic_json ctx ~source_location ~subject_kind
+          ~subject ~emitter_kind)
 
 let unsupported_diagnostic_codes unsupported_reasons =
   unsupported_reasons
   |> List.map diagnostic_code_of_unsupported_reason
   |> unique_strings
 
-let unsupported_support_fields ctx ~subject_kind ~subject ~emitter_kind
-    unsupported_reasons =
+let unsupported_support_fields ctx ~source_location ~subject_kind ~subject
+    ~emitter_kind unsupported_reasons =
   [
     ( "failurePhase",
       if unsupported_reasons = [] then `Null
@@ -1700,8 +1710,8 @@ let unsupported_support_fields ctx ~subject_kind ~subject ~emitter_kind
       string_list_json (unsupported_diagnostic_codes unsupported_reasons) );
     ( "diagnostics",
       `List
-        (unsupported_diagnostic_rows ctx ~subject_kind ~subject ~emitter_kind
-           unsupported_reasons)
+        (unsupported_diagnostic_rows ctx ~source_location ~subject_kind
+           ~subject ~emitter_kind unsupported_reasons)
     );
   ]
 
@@ -1713,8 +1723,10 @@ let expression_emitter_support_json ctx expr =
        ("emitterKind", `String emitter_kind);
        ("unsupportedReasons", string_list_json unsupported_reasons);
      ]
-    @ unsupported_support_fields ctx ~subject_kind:"expression"
-        ~subject:expr.compact ~emitter_kind unsupported_reasons)
+    @ unsupported_support_fields ctx
+        ~source_location:(source_location_for_expr ctx expr)
+        ~subject_kind:"expression" ~subject:expr.compact ~emitter_kind
+        unsupported_reasons)
 
 let expression_context ir ~circuit_name ~circuit_source_name
     ~circuit_return_type ~type_hints known_names =
@@ -1727,6 +1739,7 @@ let expression_context ir ~circuit_name ~circuit_source_name
     known_names;
     type_hints;
     ids = Hashtbl.create 32;
+    locs = Hashtbl.create 32;
     rows = [];
     next_id = 1;
     next_op_id = 1;
@@ -2416,7 +2429,12 @@ let rec expression_node_json ctx expr =
 
 and expression_json ctx expr =
   let id = expression_id ctx expr in
-  let child_id compact = expression_id ctx { source = compact; compact } in
+  let parent_loc = source_location_for_expr ctx expr in
+  let child_id compact =
+    let child_expr = { source = compact; compact } in
+    note_expression_loc ctx child_expr parent_loc;
+    expression_id ctx child_expr
+  in
   let child_ids =
     match parse_persistent_hash expr.compact with
     | Some (_type_args, args) ->
@@ -2470,6 +2488,7 @@ and expression_json ctx expr =
       ("id", `String id);
       ("source", `String expr.source);
       ("compact", `String expr.compact);
+      ("sourceLocation", loc_to_yojson parent_loc);
       ("type", `String (expression_type_with_hints ctx expr));
       ("childExpressionIds", string_list_json child_ids);
       ( "dependencies",
@@ -2517,6 +2536,13 @@ let assoc_string name = function
       match List.assoc_opt name fields with Some (`String value) -> Some value | _ -> None)
   | _ -> None
 
+let assoc_int name = function
+  | `Assoc fields -> (
+      match List.assoc_opt name fields with
+      | Some (`Int value) -> Some value
+      | _ -> None)
+  | _ -> None
+
 let assoc_json name = function
   | `Assoc fields -> List.assoc_opt name fields
   | _ -> None
@@ -2536,6 +2562,21 @@ let assoc_bool name = function
       | Some (`Bool value) -> value
       | _ -> false)
   | _ -> false
+
+let loc_of_json json =
+  {
+    Cabol_common.Ast.filename =
+      Option.value (assoc_string "filename" json) ~default:"";
+    line_start = Option.value (assoc_int "line_start" json) ~default:0;
+    line_end = Option.value (assoc_int "line_end" json) ~default:0;
+    col_start = Option.value (assoc_int "col_start" json) ~default:0;
+    col_end = Option.value (assoc_int "col_end" json) ~default:0;
+  }
+
+let operation_source_location op =
+  match assoc_json "sourceLocation" op with
+  | Some loc_json -> loc_of_json loc_json
+  | None -> Cabol_common.Ast.dummy_loc
 
 let circuit_plan_compact_name row =
   Option.value (assoc_string "compactName" row) ~default:"<unknown>"
@@ -2612,15 +2653,16 @@ let map_value_type_json ir map_name =
       `String (compact_type_of_map_type map_decl.value_type)
   | _ -> `String "unknown"
 
-let operation_emitter_support_json ctx op unsupported_reasons =
+let operation_emitter_support_json ctx ~source_location op unsupported_reasons =
   `Assoc
     ([
        ("supported", `Bool (unsupported_reasons = []));
        ("emitterKind", `String op);
        ("unsupportedReasons", string_list_json unsupported_reasons);
      ]
-    @ unsupported_support_fields ctx ~subject_kind:"operation" ~subject:op
-        ~emitter_kind:op unsupported_reasons)
+    @ unsupported_support_fields ctx ~source_location
+        ~subject_kind:"operation" ~subject:op ~emitter_kind:op
+        unsupported_reasons)
 
 let target_storage ir target =
   match find_decl_by_compact ir target.compact with
@@ -2678,7 +2720,8 @@ let map_insert_unsupported_reasons ir ~map_name ~key_type ~value_type
       @ [ "unsupported-map-insert-receiver" ]
 
 let rec operation_json ctx = function
-  | Assign { target; source; disclosure; _ } ->
+  | Assign { target; source; disclosure; loc } ->
+      note_expression_loc ctx source loc;
       let source_id = expression_id ctx source in
       let value_reads = dependencies_for_expr ctx.known_names source in
       let source_type = expression_type_with_hints ctx source in
@@ -2693,17 +2736,19 @@ let rec operation_json ctx = function
            ~writes:[ target.compact ] ~value_reads ctx
         @ [
             ("op", `String "assign");
+            ("sourceLocation", loc_to_yojson loc);
             ("target", `String target.compact);
             ("targetSource", `String target.source);
             ("targetType", target_type_json ctx.ir target);
             ("sourceType", `String source_type);
             ("disclosure", `Bool disclosure);
             ( "emitterSupport",
-              operation_emitter_support_json ctx "assign"
+              operation_emitter_support_json ctx ~source_location:loc "assign"
                 unsupported_reasons );
             ("expression", expression_ref_json ctx source);
           ])
-  | If { condition; then_body; else_body; _ } ->
+  | If { condition; then_body; else_body; loc } ->
+      note_expression_loc ctx condition loc;
       let id = operation_id ctx in
       let condition_id = expression_id ctx condition in
       let value_reads = dependencies_for_expr ctx.known_names condition in
@@ -2715,18 +2760,20 @@ let rec operation_json ctx = function
            ()
         @ [
             ("op", `String "if");
+            ("sourceLocation", loc_to_yojson loc);
             ("condition", expression_ref_json ctx condition);
             ("thenOperationIds", operation_id_list_json then_operations);
             ("elseOperationIds", operation_id_list_json else_operations);
             ( "conditionType",
               `String condition_type );
             ( "emitterSupport",
-              operation_emitter_support_json ctx "if"
+              operation_emitter_support_json ctx ~source_location:loc "if"
                 (if_unsupported_reasons condition_type) );
             ("then", `List then_operations);
             ("else", `List else_operations);
           ])
-  | Return { value; value_type; _ } ->
+  | Return { value; value_type; loc } ->
+      note_expression_loc ctx value loc;
       let value_id = expression_id ctx value in
       let value_reads = dependencies_for_expr ctx.known_names value in
       let inferred_value_type = expression_type_with_hints ctx value in
@@ -2739,25 +2786,29 @@ let rec operation_json ctx = function
         (operation_graph_fields ~reads:[ value_id ] ~value_reads ctx
         @ [
             ("op", `String "return");
+            ("sourceLocation", loc_to_yojson loc);
             ("value", expression_ref_json ctx value);
             ("returnType", `String value_type);
             ("inferredValueType", `String inferred_value_type);
             ( "emitterSupport",
-              operation_emitter_support_json ctx "return"
+              operation_emitter_support_json ctx ~source_location:loc "return"
                 unsupported_reasons );
           ])
-  | ExitCircuit _ ->
+  | ExitCircuit loc ->
       `Assoc
         (operation_graph_fields ctx
         @ [
             ("op", `String "return-unit");
+            ("sourceLocation", loc_to_yojson loc);
             ("returnType", `String "[]");
             ( "emitterSupport",
-              operation_emitter_support_json ctx "return-unit"
+              operation_emitter_support_json ctx ~source_location:loc "return-unit"
                 (return_unit_unsupported_reasons
                    ~circuit_return_type:ctx.circuit_return_type) );
           ])
-  | MapInsert { map_name; key; value; disclosure; _ } ->
+  | MapInsert { map_name; key; value; disclosure; loc } ->
+      note_expression_loc ctx key loc;
+      note_expression_loc ctx value loc;
       let key_id = expression_id ctx key in
       let value_id = expression_id ctx value in
       let key_type = expression_type_with_hints ctx key in
@@ -2776,6 +2827,7 @@ let rec operation_json ctx = function
            ~value_reads ctx
         @ [
             ("op", `String "map-insert");
+            ("sourceLocation", loc_to_yojson loc);
             ("mapName", `String map_name);
             ("mapValueType", map_value_type_json ctx.ir map_name);
             ("keyExpression", expression_ref_json ctx key);
@@ -2786,10 +2838,12 @@ let rec operation_json ctx = function
             ("valueType", `String value_type);
             ("disclosure", `Bool disclosure);
             ( "emitterSupport",
-              operation_emitter_support_json ctx "map-insert"
+              operation_emitter_support_json ctx ~source_location:loc "map-insert"
                 unsupported_reasons );
           ])
-  | HostCall { target; compact_target; args; arg_types; returning; _ } ->
+  | HostCall { target; compact_target; args; arg_types; returning; loc } ->
+      List.iter (fun arg -> note_expression_loc ctx arg loc) args;
+      Option.iter (fun expr -> note_expression_loc ctx expr loc) returning;
       let arg_ids = List.map (expression_id ctx) args in
       let value_reads =
         args
@@ -2804,6 +2858,7 @@ let rec operation_json ctx = function
            ctx
         @ [
             ("op", `String "host-call");
+            ("sourceLocation", loc_to_yojson loc);
             ("target", `String target);
             ("compactTarget", `String compact_target);
             ("argumentExpressionIds", string_list_json arg_ids);
@@ -2815,28 +2870,36 @@ let rec operation_json ctx = function
               | None -> `Null
               | Some expr -> expression_ref_json ctx expr );
             ( "emitterSupport",
-              operation_emitter_support_json ctx "host-call" [] );
+              operation_emitter_support_json ctx ~source_location:loc "host-call"
+                [] );
           ])
-  | Display { message; _ } ->
+  | Display { message; loc } ->
+      note_expression_loc ctx message loc;
       let message_id = expression_id ctx message in
       let value_reads = dependencies_for_expr ctx.known_names message in
       `Assoc
         (operation_graph_fields ~reads:[ message_id ] ~value_reads ctx
         @ [
             ("op", `String "display");
+            ("sourceLocation", loc_to_yojson loc);
             ("message", expression_ref_json ctx message);
             ("messageExpressionId", `String message_id);
-            ("emitterSupport", operation_emitter_support_json ctx "display" []);
+            ( "emitterSupport",
+              operation_emitter_support_json ctx ~source_location:loc "display"
+                [] );
           ])
-  | Reject { code; reason; _ } ->
+  | Reject { code; reason; loc } ->
       `Assoc
         (operation_graph_fields ctx
         @ [
             ("op", `String "reject");
+            ("sourceLocation", loc_to_yojson loc);
             ("code", `String code);
             ( "reason",
               match reason with None -> `Null | Some text -> `String text );
-            ("emitterSupport", operation_emitter_support_json ctx "reject" []);
+            ( "emitterSupport",
+              operation_emitter_support_json ctx ~source_location:loc "reject"
+                [] );
           ])
 
 let working_constant_json ir (decl : declaration) =
@@ -2999,7 +3062,9 @@ let unsupported_expression_json ctx (id, expr) =
        ("emitterKind", `String emitter_kind);
        ("unsupportedReasons", string_list_json unsupported_reasons);
      ]
-    @ unsupported_support_fields ctx ~subject_kind:"expression" ~subject:id
+    @ unsupported_support_fields ctx
+        ~source_location:(source_location_for_expr ctx expr)
+        ~subject_kind:"expression" ~subject:id
         ~emitter_kind unsupported_reasons)
 
 let unsupported_operation_json ctx op =
@@ -3013,7 +3078,9 @@ let unsupported_operation_json ctx op =
        ("emitterKind", `String emitter_kind);
        ("unsupportedReasons", string_list_json unsupported_reasons);
      ]
-    @ unsupported_support_fields ctx ~subject_kind:"operation"
+    @ unsupported_support_fields ctx
+        ~source_location:(operation_source_location op)
+        ~subject_kind:"operation"
         ~subject:operation_id
         ~emitter_kind unsupported_reasons)
 
@@ -3061,13 +3128,15 @@ let emitter_readiness_json ctx expression_rows operation_table =
     (expression_status
     |> List.concat_map (fun (id, (_row_id, expr), reasons) ->
            let emitter_kind, _reasons = expression_emitter_kind ctx expr in
-           unsupported_diagnostic_rows ctx ~subject_kind:"expression" ~subject:id
-             ~emitter_kind reasons))
+           unsupported_diagnostic_rows ctx
+             ~source_location:(source_location_for_expr ctx expr)
+             ~subject_kind:"expression" ~subject:id ~emitter_kind reasons))
     @ (operation_status
       |> List.concat_map (fun (id, op, reasons) ->
              let emitter_kind, _reasons = operation_emitter_status op in
-             unsupported_diagnostic_rows ctx ~subject_kind:"operation" ~subject:id
-               ~emitter_kind reasons))
+             unsupported_diagnostic_rows ctx
+               ~source_location:(operation_source_location op)
+               ~subject_kind:"operation" ~subject:id ~emitter_kind reasons))
   in
   `Assoc
     [

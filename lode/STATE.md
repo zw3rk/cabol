@@ -2182,11 +2182,13 @@ references have not been generated. Code lenses choose the preview
 command from `COMPILER-TARGET`. Direct-emitter unsupported rows now
 carry machine-readable `failurePhase: "emitter-unsupported"`,
 deterministic `MIDNIGHT-DIRECT-*` diagnostic codes, public redaction
-metadata, target/backend/contract/circuit/artifact context, and
-per-reason diagnostic rows in the direct plan readiness object and per
-expression/operation `emitterSupport`. The draft and blocked
-encoder-input handoff preserve the same emitter-support payload, so
-replay and workflow tooling can classify unsupported intrinsics or
+metadata, source locations, target/backend/contract/circuit/artifact
+context, and per-reason diagnostic rows in the direct plan readiness
+object and per expression/operation `emitterSupport`. Statement
+expressions use the statement source location, and parsed child
+expressions inherit the parent expression location. The draft and
+blocked encoder-input handoff preserve the same emitter-support payload,
+so replay and workflow tooling can classify unsupported intrinsics or
 opaque expression fallback without parsing `unsupportedReasons` strings
 alone.
 
