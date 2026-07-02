@@ -1139,13 +1139,13 @@ phase sections below define the full deliverables and exit criteria.
    adapter validation, explicit backend modes, fail-closed official mode,
    proof-tool contract metadata, and official-direct generation decision
    already exist at HEAD.
-3. Execute MZK-E next:
-   add fake official proof-tool lifecycle tests for version-probe
+3. Treat MZK-E as closed:
+   fake official proof-tool lifecycle tests now cover version-probe
    success/failure, missing output, empty `.bzkir`, empty prover key,
    empty verifier key, stale output, incompatible version, and nonzero
-   exit. Every bad fake-tool case must fail closed and must leave
+   exit. Every fake-tool case remains fail-closed and leaves
    `officialZkir: false` and `rawZkirEmitted: false`.
-4. Execute MZK-F only after the fake-tool lifecycle is pinned:
+4. Execute MZK-F next:
    pin the real official textual `.zkir` grammar or official
    tool/library serializer interface, including version field,
    unsupported-row diagnostics, deterministic traversal, and source-map
@@ -1237,9 +1237,12 @@ witness returns. The ABI-only adapter validator now consumes
 is closed for ABI negative fixture closure. MZK-D is also closed: the
 official-direct generation decision is now machine-readable and selects
 CABOL-owned official text serialization plus delegated official Midnight
-binary/key generation. MZK-E is the next fake-tool lifecycle test slice;
-later items remain blocked until their predecessors supply the machine
-contract they depend on.
+binary/key generation. MZK-E is also closed: the fake proof-tool
+lifecycle harness exercises version probing, invocation, missing/empty/
+stale delegated outputs, and incompatible versions without invoking a
+real official tool or claiming official success. MZK-F is the next open
+slice; later items remain blocked until their predecessors supply the
+machine contract they depend on.
 
 | Order | Status at HEAD | Slice | Build exactly this | Acceptance evidence |
 | --- | --- | --- | --- | --- |
@@ -1247,8 +1250,8 @@ contract they depend on.
 | MZK-B | Closed | ABI negative fixture closure | Extend ABI v1 negative coverage for duplicate boundary names, missing required ledger snapshots, extra ledger fields, overwide entry inputs, overwide witness returns, wrong map key/value domains, scalar range failures, and private data in public diagnostics. | `contract.midnight-abi.json` plus `inputAdapterContract` is sufficient for a local adapter/property replay runner to validate these failures without scraping Compact or source text. |
 | MZK-C | Closed | official proof tool contract metadata | Record the future official proof tool/library contract in manifests and proof indexes without invoking it yet: configured command or library name, discovery source, version-probe policy, required inputs, required outputs, expected artifact suffixes, and fail-closed status. | `officialDirectProofArtifacts` distinguishes unconfigured, configured-but-not-run, missing-tool, and serializer-blocked states while keeping `officialZkir: false` and `rawZkirEmitted: false`. |
 | MZK-D | Closed | direct writer versus delegated tool decision | Make the explicit engineering decision for official text/binary/key generation: CABOL-owned serializer/writer, official Midnight tool delegation, or official library binding. Document inputs, outputs, determinism expectations, versioning, and error classification. | The design names one primary path, fallback policy if any, and the exact command/library contract. There is no ambiguous "maybe direct, maybe tool" wording in the active acceptance gate. |
-| MZK-E | First open slice | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
-| MZK-F | Blocked on MZK-E and official grammar/tool contract | official grammar or serializer contract pin | Pin the actual official `.zkir` grammar or official tool/library serializer interface. Replace the current staging-candidate contract with a versioned contract CABOL can validate. | The serializer contract moves from "grammar/tool unpinned" to a pinned version while still blocking emission until validator and output checks are implemented. |
+| MZK-E | Closed | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
+| MZK-F | First open slice, blocked on official grammar/tool contract | official grammar or serializer contract pin | Pin the actual official `.zkir` grammar or official tool/library serializer interface. Replace the current staging-candidate contract with a versioned contract CABOL can validate. | The serializer contract moves from "grammar/tool unpinned" to a pinned version while still blocking emission until validator and output checks are implemented. |
 | MZK-G | Blocked on MZK-F | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written. | Pure hash and the other phase-4 pure fixtures produce deterministic official `.zkir` plus source map without Compact. Unsupported rows fail with structured emitter diagnostics before writing official text. |
 | MZK-H | Blocked on MZK-G | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map checks pass. Do not claim proof artifacts if `.bzkir`/keys are not requested or not yet part of the selected gate. | For pure-public success, manifests truthfully carry `officialZkir: true` and `rawZkirEmitted: true`; ledger/witness/disclosure fixtures still fail before official emission. |
 | MZK-I | Blocked on MZK-H and delegated tool lifecycle | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, and generation statuses for the pure milestone. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts. Any missing/empty/stale/incompatible output makes the official compile fail. |
@@ -2571,10 +2574,44 @@ Fourth implementation slice (2026-07-02):
   compile, input-adapter, proof-setup, official serializer, tool
   discovery, version probing, artifact lifecycle, proof generation, and
   verifier rejection.
-- This closes MZK-D. MZK-E remains the next step: fake-tool tests must
-  exercise version probe success/failure, missing output, empty
-  `.bzkir`, empty prover/verifier keys, stale outputs, incompatible
-  version, and nonzero exit before any real invocation path is enabled.
+- This closed MZK-D and made MZK-E the next step at that point:
+  fake-tool tests must exercise version probe success/failure, missing
+  output, empty `.bzkir`, empty prover/verifier keys, stale outputs,
+  incompatible version, and nonzero exit before any real invocation path
+  is enabled.
+
+Fifth implementation slice (2026-07-02):
+
+- MZK-E is now implemented as a controlled fake lifecycle harness in
+  `official_proof_tool_config`. The harness simulates official
+  proof-tool version probing, invocation, and delegated artifact
+  validation without invoking the configured command and without writing
+  `direct-zkir/official/*` files.
+- `officialDirectProofArtifacts` now carries
+  `fakeProofToolLifecycleConfigured`,
+  `fakeProofToolArtifactValidationStatus`, and a nested
+  `fakeProofToolLifecycle` report. The report records
+  `versionProbeStatus`, `versionProbeExitCode`, `versionProbeOutput`,
+  compatible-version prefix checks, `invocationStatus`,
+  `invocationExitCode`, delegated artifact checks, and machine-readable
+  failures.
+- The fake lifecycle validates the delegated output family selected by
+  MZK-D: `direct-zkir/official/<circuit>.bzkir`,
+  `direct-zkir/official/<circuit>.prover`, and
+  `direct-zkir/official/<circuit>.verifier`. Missing outputs, empty
+  outputs, stale outputs, incompatible versions, version-probe failures,
+  and nonzero invocation exits are all classified under
+  `official-proof-artifact-lifecycle`.
+- A focused regression matrix covers version probe success, version
+  probe nonzero exit, incompatible version, invocation nonzero exit,
+  missing `.bzkir`, empty `.bzkir`, empty prover key, empty verifier key,
+  stale `.bzkir`, and a complete fake lifecycle that remains untrusted.
+  The tests assert `officialZkir: false`, `rawZkirEmitted: false`, and
+  no actual official artifact files are written for every fake case.
+- This closes MZK-E. MZK-F is now the next open implementation slice:
+  pin the actual official textual `.zkir` grammar or official
+  tool/library serializer contract before replacing the staging
+  candidate renderer.
 
 Exit criteria:
 

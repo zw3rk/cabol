@@ -1874,6 +1874,202 @@ let test_midnight_official_direct_proof_tool_contract_metadata _ =
   assert_contains "missing proof tool keeps raw zkir false"
     {|"rawZkirEmitted": false|} manifest
 
+let official_fake_output_paths =
+  [
+    "direct-zkir/official/commit.bzkir";
+    "direct-zkir/official/commit.prover";
+    "direct-zkir/official/commit.verifier";
+  ]
+
+let official_fake_outputs
+    ?(bzkir = Cabol_midnight.Backend.FakePresent "fake bzkir")
+    ?(prover = Cabol_midnight.Backend.FakePresent "fake prover key")
+    ?(verifier = Cabol_midnight.Backend.FakePresent "fake verifier key") () =
+  [
+    ("direct-zkir/official/commit.bzkir", bzkir);
+    ("direct-zkir/official/commit.prover", prover);
+    ("direct-zkir/official/commit.verifier", verifier);
+  ]
+
+let run_fake_official_tool_lifecycle_case label lifecycle needles =
+  let program = parse_pure_hash_commitment () in
+  let dir = make_temp_dir ("cabol_midnight_fake_official_tool_" ^ label) in
+  let fake_tool = Filename.concat dir "fake-midnight-proof-tool" in
+  write_executable fake_tool "#!/bin/sh\nprintf 'fake tool should not run\\n'\n";
+  let config =
+    Cabol_midnight.Backend.make_official_proof_tool_config
+      ~command:fake_tool ~version_arg:"--fake-version"
+      ~fake_lifecycle:lifecycle ()
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
+      ~official_proof_tool_config:config ~output_dir:dir program
+  in
+  assert_bool
+    ("official direct backend remains fail closed for fake lifecycle " ^ label)
+    (Cabol_midnight.Backend.has_errors result);
+  let manifest =
+    read_file (Filename.concat dir "contract.midnight-artifacts.json")
+  in
+  assert_contains
+    ("fake lifecycle configured for " ^ label)
+    {|"fakeProofToolLifecycleConfigured": true|} manifest;
+  assert_contains
+    ("fake lifecycle report present for " ^ label)
+    {|"fakeProofToolLifecycle": {|} manifest;
+  assert_contains
+    ("fake lifecycle report format for " ^ label)
+    {|"format": "cabol-official-proof-tool-fake-lifecycle"|} manifest;
+  assert_contains
+    ("fake lifecycle records serializer bypass for " ^ label)
+    {|"serializerBypassedForFakeLifecycleTest": true|} manifest;
+  assert_contains
+    ("fake lifecycle keeps official zkir false for " ^ label)
+    {|"officialZkir": false|} manifest;
+  assert_contains
+    ("fake lifecycle keeps raw zkir false for " ^ label)
+    {|"rawZkirEmitted": false|} manifest;
+  assert_contains
+    ("fake lifecycle uses test strategy for " ^ label)
+    {|"generationStrategy": "fake-official-proof-tool-lifecycle-test"|}
+    manifest;
+  List.iter
+    (fun needle -> assert_contains ("fake lifecycle " ^ label) needle manifest)
+    needles;
+  List.iter
+    (fun rel_path ->
+      assert_bool
+        (Printf.sprintf
+           "fake lifecycle %s must not write official artifact %s" label
+           rel_path)
+        (not (Sys.file_exists (Filename.concat dir rel_path))))
+    official_fake_output_paths;
+  let proof_index =
+    read_file (Filename.concat dir "contract.proof-artifacts.json")
+  in
+  assert_contains
+    ("proof index records fake lifecycle for " ^ label)
+    {|"fakeProofToolLifecycleConfigured": true|} proof_index;
+  assert_contains
+    ("proof index keeps official zkir false for " ^ label)
+    {|"officialZkir": false|} proof_index;
+  assert_contains
+    ("proof index keeps raw zkir false for " ^ label)
+    {|"rawZkirEmitted": false|} proof_index
+
+let test_midnight_official_direct_fake_proof_tool_lifecycle _ =
+  let make_lifecycle ?version_exit_code ?version_stdout
+      ?compatible_version_prefix ?invocation_exit_code ?outputs () =
+    Cabol_midnight.Backend.make_official_fake_tool_lifecycle
+      ?version_exit_code ?version_stdout ?compatible_version_prefix
+      ?invocation_exit_code ?outputs ()
+  in
+  run_fake_official_tool_lifecycle_case "complete"
+    (make_lifecycle ~compatible_version_prefix:"fake-midnight-proof-tool 1."
+       ~outputs:(official_fake_outputs ()) ())
+    [
+      {|"status": "fake-tool-lifecycle-complete-untrusted"|};
+      {|"toolVersionProbeStatus": "fake-version-probe-succeeded"|};
+      {|"toolInvocationStatus": "fake-invocation-succeeded"|};
+      {|"fakeProofToolArtifactValidationStatus": "fake-artifacts-present-nonempty-current"|};
+      {|"toolVersion": "fake-midnight-proof-tool 1.0"|};
+      {|"requiredDelegatedArtifactCount": 3|};
+      {|"artifactKind": "official-binary-zkir"|};
+      {|"artifactKind": "official-prover-key"|};
+      {|"artifactKind": "official-verifier-key"|};
+      {|"checkStatus": "present-nonempty-output"|};
+    ];
+  run_fake_official_tool_lifecycle_case "version_probe_nonzero"
+    (make_lifecycle ~version_exit_code:42
+       ~outputs:(official_fake_outputs ()) ())
+    [
+      {|"status": "fake-tool-lifecycle-failed"|};
+      {|"toolVersionProbeStatus": "fake-version-probe-failed-nonzero-exit"|};
+      {|"toolInvocationStatus": "not-invoked-version-probe-failed"|};
+      {|"fake-official-proof-tool-version-probe-nonzero-exit"|};
+    ];
+  run_fake_official_tool_lifecycle_case "incompatible_version"
+    (make_lifecycle ~version_stdout:"fake-midnight-proof-tool 2.0"
+       ~compatible_version_prefix:"fake-midnight-proof-tool 1."
+       ~outputs:(official_fake_outputs ()) ())
+    [
+      {|"status": "fake-tool-lifecycle-failed"|};
+      {|"toolVersionProbeStatus": "fake-version-probe-incompatible-version"|};
+      {|"versionCompatible": false|};
+      {|"fake-official-proof-tool-version-incompatible"|};
+    ];
+  run_fake_official_tool_lifecycle_case "invocation_nonzero"
+    (make_lifecycle ~invocation_exit_code:7
+       ~outputs:(official_fake_outputs ()) ())
+    [
+      {|"status": "fake-tool-lifecycle-failed"|};
+      {|"toolVersionProbeStatus": "fake-version-probe-succeeded"|};
+      {|"toolInvocationStatus": "fake-invocation-failed-nonzero-exit"|};
+      {|"fake-official-proof-tool-invocation-nonzero-exit"|};
+    ];
+  run_fake_official_tool_lifecycle_case "missing_bzkir"
+    (make_lifecycle
+       ~outputs:
+         (official_fake_outputs ~bzkir:Cabol_midnight.Backend.FakeMissing ())
+       ())
+    [
+      {|"status": "fake-tool-lifecycle-failed"|};
+      {|"fakeProofToolArtifactValidationStatus": "fake-artifact-validation-failed"|};
+      {|"path": "direct-zkir/official/commit.bzkir"|};
+      {|"fakeOutputState": "missing"|};
+      {|"checkStatus": "missing-output"|};
+      {|"fake-official-proof-tool-missing-output:direct-zkir/official/commit.bzkir"|};
+    ];
+  run_fake_official_tool_lifecycle_case "empty_bzkir"
+    (make_lifecycle
+       ~outputs:
+         (official_fake_outputs ~bzkir:Cabol_midnight.Backend.FakeEmpty ())
+       ())
+    [
+      {|"status": "fake-tool-lifecycle-failed"|};
+      {|"artifactKind": "official-binary-zkir"|};
+      {|"fakeOutputState": "empty"|};
+      {|"checkStatus": "empty-output"|};
+      {|"fake-official-proof-tool-empty-output:direct-zkir/official/commit.bzkir"|};
+    ];
+  run_fake_official_tool_lifecycle_case "empty_prover"
+    (make_lifecycle
+       ~outputs:
+         (official_fake_outputs ~prover:Cabol_midnight.Backend.FakeEmpty ())
+       ())
+    [
+      {|"status": "fake-tool-lifecycle-failed"|};
+      {|"artifactKind": "official-prover-key"|};
+      {|"path": "direct-zkir/official/commit.prover"|};
+      {|"fake-official-proof-tool-empty-output:direct-zkir/official/commit.prover"|};
+    ];
+  run_fake_official_tool_lifecycle_case "empty_verifier"
+    (make_lifecycle
+       ~outputs:
+         (official_fake_outputs ~verifier:Cabol_midnight.Backend.FakeEmpty ())
+       ())
+    [
+      {|"status": "fake-tool-lifecycle-failed"|};
+      {|"artifactKind": "official-verifier-key"|};
+      {|"path": "direct-zkir/official/commit.verifier"|};
+      {|"fake-official-proof-tool-empty-output:direct-zkir/official/commit.verifier"|};
+    ];
+  run_fake_official_tool_lifecycle_case "stale_bzkir"
+    (make_lifecycle
+       ~outputs:
+         (official_fake_outputs
+            ~bzkir:(Cabol_midnight.Backend.FakeStale "stale bzkir")
+            ())
+       ())
+    [
+      {|"status": "fake-tool-lifecycle-failed"|};
+      {|"fakeOutputState": "stale"|};
+      {|"checkStatus": "stale-output"|};
+      {|"stale": true|};
+      {|"fake-official-proof-tool-stale-output:direct-zkir/official/commit.bzkir"|};
+    ]
+
 let test_midnight_official_direct_emitter_model_for_pure_public _ =
   let program = parse_pure_hash_commitment () in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -25966,6 +26162,8 @@ let suite =
          >:: test_midnight_official_direct_artifact_lifecycle_flags_stale_outputs;
          "official direct proof tool contract metadata"
          >:: test_midnight_official_direct_proof_tool_contract_metadata;
+         "official direct fake proof tool lifecycle"
+         >:: test_midnight_official_direct_fake_proof_tool_lifecycle;
          "official direct emitter model handles pure public circuit"
          >:: test_midnight_official_direct_emitter_model_for_pure_public;
          "official direct emitter rejects malformed typed rows"

@@ -1388,18 +1388,45 @@ let official_direct_artifact_path circuit suffix =
 let official_direct_existing_artifacts ~output_dir =
   files_under ~root:output_dir "direct-zkir/official"
 
+type official_fake_tool_output_state =
+  | FakeMissing
+  | FakeEmpty
+  | FakePresent of string
+  | FakeStale of string
+
+type official_fake_tool_lifecycle = {
+  version_exit_code : int;
+  version_stdout : string;
+  compatible_version_prefix : string option;
+  invocation_exit_code : int;
+  outputs : (string * official_fake_tool_output_state) list;
+}
+
 type official_proof_tool_config = {
   command : string option;
   version_arg : string option;
+  fake_lifecycle : official_fake_tool_lifecycle option;
 }
 
-let make_official_proof_tool_config ?command ?version_arg () =
-  { command; version_arg }
+let make_official_fake_tool_lifecycle ?(version_exit_code = 0)
+    ?(version_stdout = "fake-midnight-proof-tool 1.0")
+    ?compatible_version_prefix ?(invocation_exit_code = 0) ?(outputs = []) () =
+  {
+    version_exit_code;
+    version_stdout;
+    compatible_version_prefix;
+    invocation_exit_code;
+    outputs;
+  }
+
+let make_official_proof_tool_config ?command ?version_arg ?fake_lifecycle () =
+  { command; version_arg; fake_lifecycle }
 
 let official_proof_tool_config_from_env () =
   {
     command = configured_command official_proof_tool_env_var;
     version_arg = configured_command official_proof_tool_version_arg_env_var;
+    fake_lifecycle = None;
   }
 
 let string_list_field name json =
@@ -1605,6 +1632,232 @@ let official_direct_circuit_proof_artifacts_json ~output_dir ~failure_phase
       ("sourceMap", status "official-zkir-source-map" "zkir.map.json");
     ]
 
+let string_has_prefix ~prefix value =
+  let prefix_len = String.length prefix in
+  String.length value >= prefix_len && String.sub value 0 prefix_len = prefix
+
+let fake_output_state_name = function
+  | FakeMissing -> "missing"
+  | FakeEmpty -> "empty"
+  | FakePresent _ -> "present"
+  | FakeStale _ -> "stale"
+
+let official_fake_output_state_for_path outputs path =
+  match List.assoc_opt path outputs with
+  | Some state -> state
+  | None -> FakeMissing
+
+let official_delegated_artifact_specs circuit =
+  [
+    ( "official-binary-zkir",
+      official_direct_artifact_path circuit "bzkir" );
+    ("official-prover-key", official_direct_artifact_path circuit "prover");
+    ("official-verifier-key", official_direct_artifact_path circuit "verifier");
+  ]
+
+let fake_artifact_status_json ~path ~artifact_kind state =
+  let content =
+    match state with
+    | FakeMissing -> None
+    | FakeEmpty -> Some ""
+    | FakePresent content | FakeStale content -> Some content
+  in
+  let byte_length = Option.map String.length content in
+  let content_digest =
+    Option.map (fun content -> Digest.string content |> Digest.to_hex) content
+  in
+  let check_status =
+    match state with
+    | FakeMissing -> "missing-output"
+    | FakeEmpty -> "empty-output"
+    | FakePresent _ -> "present-nonempty-output"
+    | FakeStale _ -> "stale-output"
+  in
+  let failure =
+    match state with
+    | FakeMissing -> Some ("fake-official-proof-tool-missing-output:" ^ path)
+    | FakeEmpty -> Some ("fake-official-proof-tool-empty-output:" ^ path)
+    | FakeStale _ -> Some ("fake-official-proof-tool-stale-output:" ^ path)
+    | FakePresent _ -> None
+  in
+  ( failure,
+    `Assoc
+      [
+        ("path", `String path);
+        ("artifactKind", `String artifact_kind);
+        ("requiredFromDelegatedTool", `Bool true);
+        ("fakeOutputState", `String (fake_output_state_name state));
+        ("checkStatus", `String check_status);
+        ("present", `Bool (Option.is_some byte_length));
+        ( "byteLength",
+          match byte_length with Some size -> `Int size | None -> `Null );
+        ( "nonEmpty",
+          `Bool
+            (match byte_length with Some size -> size > 0 | None -> false) );
+        ( "contentDigest",
+          match content_digest with
+          | Some digest -> `String digest
+          | None -> `Null );
+        ( "digestAlgorithm",
+          match content_digest with Some _ -> `String "md5" | None -> `Null
+        );
+        ("trustedForCurrentCompile", `Bool false);
+        ( "stale",
+          `Bool (match state with FakeStale _ -> true | _ -> false) );
+        ("failurePhase", `String "official-proof-artifact-lifecycle");
+      ] )
+
+type official_fake_tool_lifecycle_result = {
+  fake_status : string;
+  fake_version_probe_status : string;
+  fake_invocation_status : string;
+  fake_artifact_validation_status : string;
+  fake_tool_version : string option;
+  fake_failures : string list;
+  fake_json : Yojson.Safe.t;
+}
+
+let official_fake_tool_lifecycle_json ~requested_official
+    ~official_serializer_ready ~circuits fake_lifecycle =
+  let version_stdout = String.trim fake_lifecycle.version_stdout in
+  let version_probe_status =
+    if not requested_official then "not-run-not-requested"
+    else if fake_lifecycle.version_exit_code <> 0 then
+      "fake-version-probe-failed-nonzero-exit"
+    else if version_stdout = "" then "fake-version-probe-failed-empty-output"
+    else
+      match fake_lifecycle.compatible_version_prefix with
+      | Some prefix when not (string_has_prefix ~prefix version_stdout) ->
+          "fake-version-probe-incompatible-version"
+      | _ -> "fake-version-probe-succeeded"
+  in
+  let version_failures =
+    match version_probe_status with
+    | "fake-version-probe-succeeded" -> []
+    | "not-run-not-requested" -> []
+    | "fake-version-probe-failed-nonzero-exit" ->
+        [ "fake-official-proof-tool-version-probe-nonzero-exit" ]
+    | "fake-version-probe-failed-empty-output" ->
+        [ "fake-official-proof-tool-version-probe-empty-output" ]
+    | "fake-version-probe-incompatible-version" ->
+        [ "fake-official-proof-tool-version-incompatible" ]
+    | _ -> [ "fake-official-proof-tool-version-probe-failed" ]
+  in
+  let version_ok = version_failures = [] && requested_official in
+  let invocation_status =
+    if not requested_official then "not-invoked-not-requested"
+    else if not version_ok then "not-invoked-version-probe-failed"
+    else if fake_lifecycle.invocation_exit_code <> 0 then
+      "fake-invocation-failed-nonzero-exit"
+    else "fake-invocation-succeeded"
+  in
+  let invocation_failures =
+    match invocation_status with
+    | "fake-invocation-succeeded" | "not-invoked-not-requested" -> []
+    | "not-invoked-version-probe-failed" -> []
+    | "fake-invocation-failed-nonzero-exit" ->
+        [ "fake-official-proof-tool-invocation-nonzero-exit" ]
+    | _ -> [ "fake-official-proof-tool-invocation-failed" ]
+  in
+  let artifact_failures, artifact_rows =
+    if String.equal invocation_status "fake-invocation-succeeded" then
+      circuits
+      |> List.concat_map (fun circuit ->
+             official_delegated_artifact_specs circuit
+             |> List.map (fun (artifact_kind, path) ->
+                    fake_artifact_status_json ~path ~artifact_kind
+                      (official_fake_output_state_for_path
+                         fake_lifecycle.outputs path)))
+      |> List.split
+    else ([], [])
+  in
+  let artifact_failures = List.filter_map Fun.id artifact_failures in
+  let artifact_validation_status =
+    if not (String.equal invocation_status "fake-invocation-succeeded") then
+      "not-run-invocation-not-successful"
+    else if artifact_failures = [] then
+      "fake-artifacts-present-nonempty-current"
+    else "fake-artifact-validation-failed"
+  in
+  let failures = version_failures @ invocation_failures @ artifact_failures in
+  let fake_status =
+    if not requested_official then "not-requested"
+    else if failures = [] then "fake-tool-lifecycle-complete-untrusted"
+    else "fake-tool-lifecycle-failed"
+  in
+  let fake_tool_version =
+    match version_probe_status with
+    | "fake-version-probe-succeeded" -> Some version_stdout
+    | _ -> None
+  in
+  let json =
+    `Assoc
+      [
+        ("format", `String "cabol-official-proof-tool-fake-lifecycle");
+        ("version", `Int 1);
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("enabled", `Bool true);
+        ("requestedOfficial", `Bool requested_official);
+        ("status", `String fake_status);
+        ("officialZkir", `Bool false);
+        ("rawZkirEmitted", `Bool false);
+        ("serializerReady", `Bool official_serializer_ready);
+        ( "serializerBypassedForFakeLifecycleTest",
+          `Bool (not official_serializer_ready) );
+        ("versionProbeStatus", `String version_probe_status);
+        ("versionProbeExitCode", `Int fake_lifecycle.version_exit_code);
+        ("versionProbeOutput", `String version_stdout);
+        ( "compatibleVersionPrefix",
+          option_string_json fake_lifecycle.compatible_version_prefix );
+        ( "versionCompatible",
+          match fake_tool_version with
+          | Some _ -> `Bool true
+          | None ->
+              if requested_official && fake_lifecycle.version_exit_code = 0
+                 && version_stdout <> ""
+              then `Bool false
+              else `Null );
+        ("toolVersion", option_string_json fake_tool_version);
+        ("invocationStatus", `String invocation_status);
+        ("invocationExitCode", `Int fake_lifecycle.invocation_exit_code);
+        ( "artifactValidationStatus",
+          `String artifact_validation_status );
+        ("requiredDelegatedArtifactCount", `Int (List.length artifact_rows));
+        ("artifactChecks", `List artifact_rows);
+        ("failures", string_list_json failures);
+        ( "message",
+          `String
+            (if not requested_official then
+               "Fake official proof-tool lifecycle was configured but official-direct-zkir was not requested."
+             else if failures = [] then
+               "Fake official proof-tool lifecycle produced complete delegated outputs, but CABOL still treats them as untrusted test evidence and does not enable official ZKIR success."
+             else
+               "Fake official proof-tool lifecycle failed closed before any official success manifest could be written.") );
+      ]
+  in
+  {
+    fake_status;
+    fake_version_probe_status = version_probe_status;
+    fake_invocation_status = invocation_status;
+    fake_artifact_validation_status = artifact_validation_status;
+    fake_tool_version;
+    fake_failures = failures;
+    fake_json = json;
+  }
+
+let official_fake_tool_lifecycle_disabled_json =
+  `Assoc
+    [
+      ("format", `String "cabol-official-proof-tool-fake-lifecycle");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("enabled", `Bool false);
+      ("status", `String "not-configured");
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("failures", `List []);
+    ]
+
 let official_direct_proof_artifacts_json ~output_dir ~backend_mode
     ~official_proof_tool_config ~proof_circuits official_text =
   let requested_official =
@@ -1621,17 +1874,28 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
   let circuits =
     official_direct_artifact_circuits ~proof_circuits official_text
   in
+  let fake_lifecycle_result =
+    Option.map
+      (official_fake_tool_lifecycle_json ~requested_official
+         ~official_serializer_ready ~circuits)
+      official_proof_tool_config.fake_lifecycle
+  in
   let existing_artifacts = official_direct_existing_artifacts ~output_dir in
   let stale_artifacts_present = existing_artifacts <> [] in
   let status =
     if stale_artifacts_present then "stale-official-artifacts-present"
-    else if not requested_official then "not-requested"
-    else if not official_serializer_ready then
-      "blocked-before-artifact-generation"
-    else "missing-official-proof-artifacts"
+    else
+      match fake_lifecycle_result with
+      | Some result -> result.fake_status
+      | None ->
+          if not requested_official then "not-requested"
+          else if not official_serializer_ready then
+            "blocked-before-artifact-generation"
+          else "missing-official-proof-artifacts"
   in
   let generation_status =
-    if requested_official && official_serializer_ready then "missing"
+    if Option.is_some fake_lifecycle_result then "fake-lifecycle"
+    else if requested_official && official_serializer_ready then "missing"
     else "not-generated"
   in
   let failure_phase =
@@ -1641,14 +1905,68 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
   in
   let trusted_for_current_compile = false in
   let generation_strategy =
-    if not requested_official then "not-requested"
-    else if not tool_contract.tool_configured then
-      "pending-official-tool-contract"
-    else if tool_contract.tool_available = Some false then
-      "delegated-official-proof-tool-unavailable"
-    else if not official_serializer_ready then
-      "delegated-official-proof-tool-pending-serializer"
-    else "delegated-official-proof-tool-pending-artifact-generation"
+    match fake_lifecycle_result with
+    | Some _ -> "fake-official-proof-tool-lifecycle-test"
+    | None ->
+        if not requested_official then "not-requested"
+        else if not tool_contract.tool_configured then
+          "pending-official-tool-contract"
+        else if tool_contract.tool_available = Some false then
+          "delegated-official-proof-tool-unavailable"
+        else if not official_serializer_ready then
+          "delegated-official-proof-tool-pending-serializer"
+        else "delegated-official-proof-tool-pending-artifact-generation"
+  in
+  let tool_version_probe_status =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_version_probe_status
+    | None -> tool_contract.version_probe_status
+  in
+  let tool_invocation_status =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_invocation_status
+    | None -> tool_contract.invocation_status
+  in
+  let tool_version =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_tool_version
+    | None -> None
+  in
+  let fake_lifecycle_failures =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_failures
+    | None -> []
+  in
+  let fake_lifecycle_json =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_json
+    | None -> official_fake_tool_lifecycle_disabled_json
+  in
+  let fake_artifact_validation_status =
+    match fake_lifecycle_result with
+    | Some result -> result.fake_artifact_validation_status
+    | None -> "not-run-fake-lifecycle-not-configured"
+  in
+  let blockers =
+    if stale_artifacts_present then
+      "stale-official-artifacts-present" :: existing_artifacts
+    else if requested_official then
+      tool_contract.blockers @ fake_lifecycle_failures
+    else []
+  in
+  let message =
+    if stale_artifacts_present then
+      "Official direct proof artifacts already exist under direct-zkir/official/, but CABOL did not generate trusted official artifacts for this compile."
+    else
+      match fake_lifecycle_result with
+      | Some result when result.fake_failures = [] ->
+          "Fake official proof-tool lifecycle completed, but CABOL keeps official-direct-zkir fail-closed and does not trust fake outputs."
+      | Some _ ->
+          "Fake official proof-tool lifecycle failed closed. CABOL did not write an official success manifest."
+      | None when requested_official ->
+          "Official direct proof artifacts are not generated because official .zkir serialization and binary/key lifecycle are not implemented."
+      | None ->
+          "Official direct proof artifact generation was not requested for this backend mode."
   in
   `Assoc
     [
@@ -1672,11 +1990,15 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
       ("toolDiscoveryStatus", `String tool_contract.discovery_status);
       ("toolContractStatus", `String tool_contract.status);
       ("toolVersionProbeArgument", `String tool_contract.version_arg);
-      ( "toolVersionProbeStatus",
-        `String tool_contract.version_probe_status );
-      ("toolInvocationStatus", `String tool_contract.invocation_status);
-      ("toolVersion", `Null);
+      ("toolVersionProbeStatus", `String tool_version_probe_status);
+      ("toolInvocationStatus", `String tool_invocation_status);
+      ("toolVersion", option_string_json tool_version);
       ("officialProofToolContract", tool_contract.json);
+      ( "fakeProofToolLifecycleConfigured",
+        `Bool (Option.is_some fake_lifecycle_result) );
+      ( "fakeProofToolArtifactValidationStatus",
+        `String fake_artifact_validation_status );
+      ("fakeProofToolLifecycle", fake_lifecycle_json);
       ("staleArtifactCount", `Int (List.length existing_artifacts));
       ("staleArtifacts", string_list_json existing_artifacts);
       ("staleArtifactsPresent", `Bool stale_artifacts_present);
@@ -1696,21 +2018,8 @@ let official_direct_proof_artifacts_json ~output_dir ~backend_mode
                 ~failure_phase ~generation_status
                 ~trusted_for_current_compile)
              circuits) );
-      ( "blockers",
-        if stale_artifacts_present then
-          string_list_json
-            ("stale-official-artifacts-present" :: existing_artifacts)
-        else if requested_official then
-          string_list_json tool_contract.blockers
-        else `List [] );
-      ( "message",
-        `String
-          (if stale_artifacts_present then
-             "Official direct proof artifacts already exist under direct-zkir/official/, but CABOL did not generate trusted official artifacts for this compile."
-           else if requested_official then
-             "Official direct proof artifacts are not generated because official .zkir serialization and binary/key lifecycle are not implemented."
-           else
-             "Official direct proof artifact generation was not requested for this backend mode.") );
+      ("blockers", string_list_json blockers);
+      ("message", `String message);
     ]
 
 let contract_info_metadata_mismatches ~output_dir ~expected_names artifacts =

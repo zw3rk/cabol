@@ -1599,6 +1599,20 @@ are delegated to an official Midnight tool or library implementing the
 same versioned contract. Compact-managed output remains the
 production-like reference/fallback only; it cannot make
 `official-direct-zkir` successful or set `officialZkir: true`.
+MZK-E is also closed. Embedding callers can attach a controlled fake
+official proof-tool lifecycle to `official_proof_tool_config`; this
+simulates version probing, invocation, and delegated output validation
+without running the configured command and without writing
+`direct-zkir/official/*` artifacts. Manifests and proof indexes now carry
+`fakeProofToolLifecycleConfigured`,
+`fakeProofToolArtifactValidationStatus`, and a nested
+`fakeProofToolLifecycle` report for fake cases. The fake lifecycle
+classifies version probe success/failure, incompatible versions,
+invocation nonzero exit, missing output, empty `.bzkir`, empty prover
+key, empty verifier key, and stale output under
+`official-proof-artifact-lifecycle`. Even a complete fake lifecycle
+remains untrusted: `officialZkir` and `rawZkirEmitted` stay false, and
+the fake harness writes no official artifact files.
 The manifest and proof artifact index now also expose
 `officialDirectBackendReadiness`. For ordinary
 `compact-managed-zkir` / `experimental-direct-handoff` compiles this is
