@@ -1437,6 +1437,10 @@ local `input-adapter` / `proof-setup` diagnostic:
 `contract.direct-zkir-encoder-input.json`,
 `contract.direct-zkir-official-emitter.json`,
 `contract.direct-zkir-official-emitter.map.json`,
+`contract.direct-zkir-official-text.json`,
+official text candidate sidecars under
+`direct-zkir/official-text/<circuit>.zkir.candidate` plus map sidecars
+under `direct-zkir/official-text/<circuit>.zkir.candidate.map.json`,
 `contract.direct-zkir-raw-preview.json`,
 raw-preview sidecars under
 `direct-zkir/raw-preview/<circuit>.zkir.preview` plus line-map sidecars
@@ -1500,6 +1504,16 @@ payload kinds; missing opcode-specific fields block as
 validate `reference`, `persistent-hash`, `assign`, and `return` payloads
 as typed and digest-stable while still reporting the official text
 format as unimplemented.
+`contract.direct-zkir-official-text.json` is now the validator-gated
+official-text candidate artifact. It emits deterministic
+`direct-zkir/official-text/<circuit>.zkir.candidate` sidecars only for
+pure-public circuits that pass typed-model validation, typed payload
+validation, and the first official-text opcode subset. The pure hash
+`commit` fixture reaches `official-text-candidate-ready` and writes a
+candidate text sidecar plus a source-reference map sidecar. This remains
+a staging artifact: the top-level JSON, text sidecars, map sidecars,
+manifest summary, and proof-index summary keep `officialZkir: false`,
+`rawZkirEmitted: false`, and `officialFormatFinalized: false`.
 The model can classify pure public circuits such as the pure hash
 `commit` circuit as
 `typed-model-ready-official-format-unimplemented`, while ledger,
@@ -1749,7 +1763,8 @@ experimental-direct-handoff`, the versioned `backendModePolicy` JSON,
 rendered Compact, Midnight IR JSON, proof-plan JSON, the direct-ZKIR
 plan JSON, proof-boundary JSON, draft instruction JSON, wire-program
 JSON, encoder-input JSON, the typed official-direct emitter model JSON,
-the typed official-direct emitter map JSON, raw-preview JSON,
+the typed official-direct emitter map JSON, validator-gated official-text
+candidate JSON, raw-preview JSON,
 in-memory raw-preview map/program sidecars,
 raw-encoder JSON and sidecars, raw-text-candidate JSON and text/map
 sidecars, direct raw-artifact JSON and artifact/map sidecars, the
@@ -1758,9 +1773,9 @@ Compact or writing ZKIR/key artifacts. The proof-plan preview contains
 the same `localProofInputs` / `localProofOutputs` templates as the
 filesystem manifest. The success and error response objects both include
 the same direct-ZKIR keys, including `proofPlan`, `directZkirBoundary`,
-`directZkirOfficialEmitter`, and `directZkirOfficialEmitterMap`, so
-editor clients can keep a stable preview schema while surfacing parse or
-target errors. The direct-ZKIR
+`directZkirOfficialEmitter`, `directZkirOfficialEmitterMap`, and
+`directZkirOfficialText`, so editor clients can keep a stable preview
+schema while surfacing parse or target errors. The direct-ZKIR
 comparison preview now treats generated
 sidecars as in-memory artifacts, records `source: "in-memory"` sidecar
 status rows, verifies their digests without touching the filesystem, and

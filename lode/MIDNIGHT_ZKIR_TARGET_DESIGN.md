@@ -1456,11 +1456,31 @@ Third implementation slice (2026-07-02):
   failure alongside missing whole payloads and missing source-reference
   metadata.
 
+Fourth implementation slice (2026-07-02):
+
+- CABOL now writes `contract.direct-zkir-official-text.json`, a
+  validator-gated official-text candidate artifact derived from the
+  typed official-emitter model. It is intentionally not final Midnight
+  ZKIR: the artifact and all sidecars keep `officialZkir: false`,
+  `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
+- Pure-public circuits that pass typed-model validation, payload
+  validation, and the first official-text opcode subset
+  (`reference`, `persistent-hash`, `assign`, `return`, and unit return)
+  emit deterministic sidecars under
+  `direct-zkir/official-text/<circuit>.zkir.candidate` plus
+  `.map.json` source-reference sidecars.
+- The manifest and proof index now include `officialDirectTextArtifact`
+  and an `officialDirectText` summary, and the manifest records
+  `directZkirOfficialTextCandidateFileStatus` for candidate text/map
+  sidecars. LSP `compileToMidnight` returns the same
+  `directZkirOfficialText` JSON for editor preview.
+
 Still open in this phase:
 
 - implement the official textual `.zkir` serializer;
-- replace the current typed-model source-reference sidecar with a real
-  official `.zkir` source map once textual `.zkir` emission exists;
+- replace the current candidate text and source-reference sidecar with a
+  real official `.zkir` serializer/source map once the official grammar
+  is locked;
 - replace the hard fail-closed `official-direct-zkir` backend with a
   validator-gated path for the first pure public scope;
 - broaden direct malformed-row tests as new official emitter nodes are
@@ -2322,6 +2342,7 @@ out/
   contract.direct-zkir-encoder-input.json
   contract.direct-zkir-official-emitter.json
   contract.direct-zkir-official-emitter.map.json
+  contract.direct-zkir-official-text.json
   contract.direct-zkir-raw-preview.json
   contract.direct-zkir-raw-encoder.json
   contract.direct-zkir-raw-text.json
@@ -2332,6 +2353,7 @@ out/
   compiler/
   contract/
   direct-zkir/
+    official-text/
     raw-preview/
       <circuit>.zkir.preview
       <circuit>.zkir.preview.map.json
@@ -3109,6 +3131,16 @@ plus future `.zkir` line placeholders. These files are validation and
 source-reference artifacts only: they still record `officialZkir:
 false`, `rawZkirEmitted: false`, `officialEmitterAvailable: false`, and
 `officialEmissionReady: false`.
+
+`contract.direct-zkir-official-text.json` is the first
+validator-gated official-text candidate artifact. It consumes the typed
+official-emitter model and emits deterministic
+`direct-zkir/official-text/<circuit>.zkir.candidate` sidecars only for
+pure-public circuits whose typed model, payloads, and first text-opcode
+subset are ready. Each candidate has a `.map.json` companion that
+preserves line-to-wire/instruction/source-reference metadata. This is a
+staging artifact, not final Midnight ZKIR: it keeps `officialZkir:
+false`, `rawZkirEmitted: false`, and `officialFormatFinalized: false`.
 
 `contract.direct-zkir-raw-preview.json` is the experimental raw-preview
 artifact. It is derived from

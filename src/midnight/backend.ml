@@ -323,6 +323,7 @@ type direct_zkir_rendered_artifacts = {
   encoder_input : string;
   official_emitter : string;
   official_emitter_map : string;
+  official_text : string;
   raw_preview : string;
   raw_encoder : string;
   raw_text : string;
@@ -335,6 +336,8 @@ type direct_zkir_sidecar_files = {
   raw_preview_map_files : (string * string * string) list;
   raw_preview_program_files : (string * string * string) list;
   raw_encoder_files : (string * string * string) list;
+  official_text_candidate_files : (string * string * string) list;
+  official_text_candidate_map_files : (string * string * string) list;
   raw_text_candidate_files : (string * string * string) list;
   raw_text_candidate_map_files : (string * string * string) list;
   raw_artifact_files : (string * string * string) list;
@@ -352,6 +355,7 @@ let direct_zkir_artifact_expected_contents rendered =
       rendered.official_emitter );
     ( "contract.direct-zkir-official-emitter.map.json",
       rendered.official_emitter_map );
+    ("contract.direct-zkir-official-text.json", rendered.official_text);
     ("contract.direct-zkir-raw-preview.json", rendered.raw_preview);
     ("contract.direct-zkir-raw-encoder.json", rendered.raw_encoder);
     ("contract.direct-zkir-raw-text.json", rendered.raw_text);
@@ -384,8 +388,9 @@ let assoc_list name json =
 
 let parse_artifact_json text = Yojson.Safe.from_string text
 
-let direct_zkir_sidecar_files_from_json ~encoder_input_json ~raw_preview_json
-    ~raw_encoder_json ~raw_text_json ~raw_artifact_json =
+let direct_zkir_sidecar_files_from_json ~encoder_input_json
+    ~official_text_json ~raw_preview_json ~raw_encoder_json ~raw_text_json
+    ~raw_artifact_json =
   let source_plan = "contract.direct-zkir-plan.json" in
   let source_draft = "contract.direct-zkir-draft.json" in
   let source_wire_program = "contract.direct-zkir-wire-program.json" in
@@ -420,6 +425,13 @@ let direct_zkir_sidecar_files_from_json ~encoder_input_json ~raw_preview_json
       ~source_wire_program ~source_encoder_input ~source_raw_preview
       (contract raw_encoder_json) raw_encoder_rows
   in
+  let official_text_rows = assoc_list "circuits" official_text_json in
+  let official_text_candidate_files =
+    Direct_zkir_emit.official_text_candidate_file_rows official_text_rows
+  in
+  let official_text_candidate_map_files =
+    Direct_zkir_emit.official_text_candidate_map_file_rows official_text_rows
+  in
   let raw_text_candidate_files =
     Direct_zkir_raw_text.raw_text_candidate_file_rows raw_text_rows
   in
@@ -441,6 +453,8 @@ let direct_zkir_sidecar_files_from_json ~encoder_input_json ~raw_preview_json
     raw_preview_map_files;
     raw_preview_program_files;
     raw_encoder_files;
+    official_text_candidate_files;
+    official_text_candidate_map_files;
     raw_text_candidate_files;
     raw_text_candidate_map_files;
     raw_artifact_files;
@@ -945,13 +959,36 @@ let direct_zkir_raw_preview_file_statuses_json ~output_dir ~preview_files
 let direct_zkir_raw_encoder_file_statuses_json ~output_dir ~encoder_files =
   `List
     (encoder_files
-    |> List.map (fun (circuit, path, content) ->
+     |> List.map (fun (circuit, path, content) ->
            `Assoc
              [
                ("circuit", `String circuit);
                ( "encoder",
                  artifact_status_with_expected_json ~output_dir ~content path
                );
+             ]))
+
+let direct_zkir_official_text_candidate_file_statuses_json ~output_dir
+    ~candidate_files ~candidate_map_files =
+  `List
+    (candidate_files
+    |> List.map (fun (circuit, path, content) ->
+           let map_status =
+             candidate_map_files
+             |> List.find_opt (fun (map_circuit, _path, _content) ->
+                    String.equal circuit map_circuit)
+             |> Option.map (fun (_circuit, map_path, map_content) ->
+                    artifact_status_with_expected_json ~output_dir
+                      ~content:map_content map_path)
+             |> Option.value ~default:`Null
+           in
+           `Assoc
+             [
+               ("circuit", `String circuit);
+               ( "candidate",
+                 artifact_status_with_expected_json ~output_dir ~content path
+               );
+               ("map", map_status);
              ]))
 
 let direct_zkir_raw_text_candidate_file_statuses_json ~output_dir
@@ -2398,6 +2435,9 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
   let direct_zkir_official_emitter =
     parse_artifact_json direct_zkir_rendered_artifacts.official_emitter
   in
+  let direct_zkir_official_text =
+    parse_artifact_json direct_zkir_rendered_artifacts.official_text
+  in
   let direct_zkir_expected_contents =
     direct_zkir_artifact_expected_contents direct_zkir_rendered_artifacts
   in
@@ -2462,6 +2502,10 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         `String "contract.direct-zkir-official-emitter.map.json" );
       ( "officialDirectEmitter",
         Direct_zkir_emit.summary_json direct_zkir_official_emitter );
+      ( "officialDirectTextArtifact",
+        `String "contract.direct-zkir-official-text.json" );
+      ( "officialDirectText",
+        Direct_zkir_emit.official_text_summary_json direct_zkir_official_text );
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
       ( "directZkirRawPreviewFileStatus",
@@ -2473,6 +2517,12 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
       ( "directZkirRawEncoderFileStatus",
         direct_zkir_raw_encoder_file_statuses_json ~output_dir
           ~encoder_files:direct_zkir_sidecar_files.raw_encoder_files );
+      ( "directZkirOfficialTextCandidateFileStatus",
+        direct_zkir_official_text_candidate_file_statuses_json ~output_dir
+          ~candidate_files:
+            direct_zkir_sidecar_files.official_text_candidate_files
+          ~candidate_map_files:
+            direct_zkir_sidecar_files.official_text_candidate_map_files );
       ( "directZkirRawTextCandidateFileStatus",
         direct_zkir_raw_text_candidate_file_statuses_json ~output_dir
           ~candidate_files:direct_zkir_sidecar_files.raw_text_candidate_files
@@ -2503,6 +2553,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
               artifact "contract.direct-zkir-official-emitter.json" );
             ( "officialDirectEmitterMap",
               artifact "contract.direct-zkir-official-emitter.map.json" );
+            ( "officialDirectText",
+              artifact "contract.direct-zkir-official-text.json" );
             ( "directZkirRawPreview",
               artifact "contract.direct-zkir-raw-preview.json" );
             ( "directZkirRawEncoder",
@@ -2513,6 +2565,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
               artifact "contract.direct-zkir-raw-artifact.json" );
             ( "directZkirRawTextCandidateDirectory",
               artifact "direct-zkir/raw-text/" );
+            ( "directZkirOfficialTextCandidateDirectory",
+              artifact "direct-zkir/official-text/" );
             ( "directZkirRawArtifactDirectory",
               artifact "direct-zkir/raw-artifact/" );
             ( "directZkirRawEncoderDirectory",
@@ -2592,6 +2646,11 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
         `String "contract.direct-zkir-official-emitter.map.json" );
       ( "officialDirectEmitter",
         Direct_zkir_emit.to_yojson ir |> Direct_zkir_emit.summary_json );
+      ( "officialDirectTextArtifact",
+        `String "contract.direct-zkir-official-text.json" );
+      ( "officialDirectText",
+        Direct_zkir_emit.official_text_json ir
+        |> Direct_zkir_emit.official_text_summary_json );
       ( "proofArtifactStatus",
         proof_artifact_statuses_json ~output_dir proof_circuit_names );
       ( "generatedArtifacts",
@@ -2643,6 +2702,9 @@ let compile_to_directory ?(invoke_toolchain = true)
   let direct_zkir_official_emitter_map_file =
     Filename.concat output_dir "contract.direct-zkir-official-emitter.map.json"
   in
+  let direct_zkir_official_text_file =
+    Filename.concat output_dir "contract.direct-zkir-official-text.json"
+  in
   let direct_zkir_raw_encoder_file =
     Filename.concat output_dir "contract.direct-zkir-raw-encoder.json"
   in
@@ -2669,6 +2731,7 @@ let compile_to_directory ?(invoke_toolchain = true)
   let direct_zkir_encoder_input = Direct_zkir_encoder_input.render ir in
   let direct_zkir_official_emitter = Direct_zkir_emit.render ir in
   let direct_zkir_official_emitter_map = Direct_zkir_emit.render_map ir in
+  let direct_zkir_official_text = Direct_zkir_emit.render_official_text ir in
   let direct_zkir_raw_preview = Direct_zkir_raw_preview.render ir in
   let direct_zkir_raw_encoder = Direct_zkir_raw_encoder.render ir in
   let direct_zkir_raw_text = Direct_zkir_raw_text.render ir in
@@ -2688,6 +2751,9 @@ let compile_to_directory ?(invoke_toolchain = true)
   let _direct_zkir_official_emitter_map_json =
     parse_artifact_json direct_zkir_official_emitter_map
   in
+  let direct_zkir_official_text_json =
+    parse_artifact_json direct_zkir_official_text
+  in
   let direct_zkir_raw_preview_json =
     parse_artifact_json direct_zkir_raw_preview
   in
@@ -2701,6 +2767,7 @@ let compile_to_directory ?(invoke_toolchain = true)
   let direct_zkir_sidecar_files =
     direct_zkir_sidecar_files_from_json
       ~encoder_input_json:direct_zkir_encoder_input_json
+      ~official_text_json:direct_zkir_official_text_json
       ~raw_preview_json:direct_zkir_raw_preview_json
       ~raw_encoder_json:direct_zkir_raw_encoder_json
       ~raw_text_json:direct_zkir_raw_text_json
@@ -2716,6 +2783,7 @@ let compile_to_directory ?(invoke_toolchain = true)
   write_file direct_zkir_official_emitter_file direct_zkir_official_emitter;
   write_file direct_zkir_official_emitter_map_file
     direct_zkir_official_emitter_map;
+  write_file direct_zkir_official_text_file direct_zkir_official_text;
   write_file direct_zkir_raw_preview_file direct_zkir_raw_preview;
   write_file direct_zkir_raw_encoder_file direct_zkir_raw_encoder;
   write_file direct_zkir_raw_text_file direct_zkir_raw_text;
@@ -2730,6 +2798,12 @@ let compile_to_directory ?(invoke_toolchain = true)
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
   direct_zkir_sidecar_files.raw_encoder_files
+  |> List.iter (fun (_circuit, path, content) ->
+         write_file (Filename.concat output_dir path) content);
+  direct_zkir_sidecar_files.official_text_candidate_files
+  |> List.iter (fun (_circuit, path, content) ->
+         write_file (Filename.concat output_dir path) content);
+  direct_zkir_sidecar_files.official_text_candidate_map_files
   |> List.iter (fun (_circuit, path, content) ->
          write_file (Filename.concat output_dir path) content);
   direct_zkir_sidecar_files.raw_text_candidate_files
@@ -2804,6 +2878,7 @@ let compile_to_directory ?(invoke_toolchain = true)
       encoder_input = direct_zkir_encoder_input;
       official_emitter = direct_zkir_official_emitter;
       official_emitter_map = direct_zkir_official_emitter_map;
+      official_text = direct_zkir_official_text;
       raw_preview = direct_zkir_raw_preview;
       raw_encoder = direct_zkir_raw_encoder;
       raw_text = direct_zkir_raw_text;

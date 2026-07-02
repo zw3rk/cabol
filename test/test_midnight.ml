@@ -386,6 +386,9 @@ let test_midnight_artifacts_are_written _ =
   assert_bool "official direct emitter map artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-official-emitter.map.json"));
+  assert_bool "official direct text candidate artifact exists"
+    (Sys.file_exists
+       (Filename.concat dir "contract.direct-zkir-official-text.json"));
   assert_bool "direct ZKIR raw preview artifact exists"
     (Sys.file_exists
        (Filename.concat dir "contract.direct-zkir-raw-preview.json"));
@@ -574,8 +577,13 @@ let test_midnight_artifacts_are_written _ =
   assert_contains "manifest official direct emitter map artifact"
     {|"officialDirectEmitterMap": "contract.direct-zkir-official-emitter.map.json"|}
     manifest;
+  assert_contains "manifest official direct text artifact"
+    {|"officialDirectText": "contract.direct-zkir-official-text.json"|}
+    manifest;
   assert_contains "manifest records official direct emitter summary"
     {|"officialDirectEmitter": {|} manifest;
+  assert_contains "manifest records official direct text summary"
+    {|"officialDirectText": {|} manifest;
   assert_contains "manifest official emitter summary stays unavailable"
     {|"officialEmitterAvailable": false|} manifest;
   assert_contains "manifest official emitter summary records model status"
@@ -594,6 +602,9 @@ let test_midnight_artifacts_are_written _ =
     manifest;
   assert_contains "manifest direct ZKIR raw text candidate directory"
     {|"directZkirRawTextCandidateDirectory": "direct-zkir/raw-text/"|}
+    manifest;
+  assert_contains "manifest official text candidate directory"
+    {|"directZkirOfficialTextCandidateDirectory": "direct-zkir/official-text/"|}
     manifest;
   assert_contains "manifest direct ZKIR raw artifact directory"
     {|"directZkirRawArtifactDirectory": "direct-zkir/raw-artifact/"|}
@@ -628,6 +639,8 @@ let test_midnight_artifacts_are_written _ =
     {|"path": "contract.direct-zkir-official-emitter.json"|} manifest;
   assert_contains "manifest records official emitter map status path"
     {|"path": "contract.direct-zkir-official-emitter.map.json"|} manifest;
+  assert_contains "manifest records official text status path"
+    {|"path": "contract.direct-zkir-official-text.json"|} manifest;
   assert_contains "manifest records direct raw-preview status path"
     {|"path": "contract.direct-zkir-raw-preview.json"|} manifest;
   assert_contains "manifest records direct raw-encoder status path"
@@ -1434,6 +1447,49 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     {|"sourceInstructionRef": {|} emitted_map;
   assert_contains "official emitter map records future line pending"
     {|"futureZkirLine": null|} emitted_map;
+  let official_text =
+    read_file
+      (Filename.concat dir "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "official text candidate has expected format"
+    {|"format": "cabol-official-direct-zkir-text-candidate"|} official_text;
+  assert_contains "official text candidate is ready for pure public"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "official text candidate remains non-official"
+    {|"officialZkir": false|} official_text;
+  assert_contains "official text candidate does not emit raw zkir"
+    {|"rawZkirEmitted": false|} official_text;
+  assert_contains "official text candidate keeps format unfinalized"
+    {|"officialFormatFinalized": false|} official_text;
+  assert_contains "official text candidate records emitted file"
+    {|"direct-zkir/official-text/commit.zkir.candidate"|} official_text;
+  assert_contains "official text candidate embeds hash instruction"
+    {|persistent-hash|} official_text;
+  assert_bool "official text candidate sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir "direct-zkir/official-text/commit.zkir.candidate"));
+  assert_bool "official text candidate map sidecar exists"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/commit.zkir.candidate.map.json"));
+  let official_text_sidecar =
+    read_file
+      (Filename.concat dir "direct-zkir/official-text/commit.zkir.candidate")
+  in
+  assert_contains "official text sidecar names candidate format"
+    "cabol-official-direct-zkir-text-candidate" official_text_sidecar;
+  assert_contains "official text sidecar preserves hash payload line"
+    "persistent-hash" official_text_sidecar;
+  let official_text_map =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/commit.zkir.candidate.map.json")
+  in
+  assert_contains "official text map has expected format"
+    {|"format": "cabol-official-direct-zkir-text-candidate-map"|}
+    official_text_map;
+  assert_contains "official text map preserves source refs"
+    {|"sourceInstructionRef": {|} official_text_map;
   let manifest =
     read_file (Filename.concat dir "contract.midnight-artifacts.json")
   in
@@ -1443,8 +1499,15 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
   assert_contains "manifest records official emitter map artifact"
     {|"officialDirectEmitterMapArtifact": "contract.direct-zkir-official-emitter.map.json"|}
     manifest;
+  assert_contains "manifest records official text artifact"
+    {|"officialDirectTextArtifact": "contract.direct-zkir-official-text.json"|}
+    manifest;
   assert_contains "manifest embeds official emitter summary"
     {|"officialDirectEmitter": {|} manifest;
+  assert_contains "manifest embeds official text summary"
+    {|"officialDirectText": {|} manifest;
+  assert_contains "manifest records official text candidate file status"
+    {|"directZkirOfficialTextCandidateFileStatus": [|} manifest;
   assert_contains "manifest summary records pure candidate count"
     {|"phaseScopeCandidateCircuitCount": 1|} manifest;
   assert_contains "manifest summary records official emitter validation"

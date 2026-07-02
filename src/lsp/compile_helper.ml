@@ -36,6 +36,7 @@ type midnight_ok = {
   direct_zkir_encoder_input : string;
   direct_zkir_official_emitter : string;
   direct_zkir_official_emitter_map : string;
+  direct_zkir_official_text : string;
   direct_zkir_raw_preview : string;
   direct_zkir_raw_preview_maps : (string * string) list;
   direct_zkir_raw_preview_programs : (string * string) list;
@@ -200,6 +201,9 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
         let direct_zkir_official_emitter_map =
           Cabol_midnight.Direct_zkir_emit.render_map ir
         in
+        let direct_zkir_official_text =
+          Cabol_midnight.Direct_zkir_emit.render_official_text ir
+        in
         let direct_zkir_raw_preview =
           Cabol_midnight.Direct_zkir_raw_preview.render ir
         in
@@ -265,6 +269,7 @@ let compile_to_midnight ~filename content : (midnight_ok, error) result =
             direct_zkir_encoder_input;
             direct_zkir_official_emitter;
             direct_zkir_official_emitter_map;
+            direct_zkir_official_text;
             direct_zkir_raw_preview;
             direct_zkir_raw_preview_maps;
             direct_zkir_raw_preview_programs;

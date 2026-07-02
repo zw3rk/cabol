@@ -19,6 +19,7 @@ type midnight_ok = {
   direct_zkir_encoder_input : string;
   direct_zkir_official_emitter : string;
   direct_zkir_official_emitter_map : string;
+  direct_zkir_official_text : string;
   direct_zkir_raw_preview : string;
   direct_zkir_raw_preview_maps : (string * string) list;
   direct_zkir_raw_preview_programs : (string * string) list;
