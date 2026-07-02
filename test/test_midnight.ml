@@ -371,6 +371,8 @@ let test_midnight_artifacts_are_written _ =
     (not (Cabol_midnight.Backend.has_errors result));
   assert_bool "IR artifact exists"
     (Sys.file_exists (Filename.concat dir "contract.midnight-ir.json"));
+  assert_bool "Midnight ABI artifact exists"
+    (Sys.file_exists (Filename.concat dir "contract.midnight-abi.json"));
   assert_bool "Compact artifact exists"
     (Sys.file_exists (Filename.concat dir "contract.compact"));
   assert_bool "direct ZKIR plan artifact exists"
@@ -410,6 +412,40 @@ let test_midnight_artifacts_are_written _ =
     (Sys.file_exists (Filename.concat dir "diagnostics.json"));
   let manifest_path = Filename.concat dir "contract.midnight-artifacts.json" in
   assert_bool "artifact manifest exists" (Sys.file_exists manifest_path);
+  let midnight_abi = read_file (Filename.concat dir "contract.midnight-abi.json") in
+  assert_contains "Midnight ABI artifact format"
+    {|"format": "cabol-midnight-abi"|} midnight_abi;
+  assert_contains "Midnight ABI artifact pins ABI version"
+    {|"abiVersion": "cabol-midnight-abi-v1"|} midnight_abi;
+  assert_contains "Midnight ABI artifact records contract interface"
+    {|"contractInterface": {|} midnight_abi;
+  assert_contains "Midnight ABI artifact records declaration ABI"
+    {|"declarationAbi": {|} midnight_abi;
+  assert_contains "Midnight ABI artifact records proof plan"
+    {|"proofPlan": {|} midnight_abi;
+  assert_contains "Midnight ABI artifact records adapter phases"
+    {|"adapterFailurePhases": {|} midnight_abi;
+  assert_contains "Midnight ABI artifact records entry adapter phase"
+    {|"entryArgument": "input-adapter"|} midnight_abi;
+  assert_contains "Midnight ABI artifact records ledger adapter phase"
+    {|"ledgerSnapshot": "input-adapter"|} midnight_abi;
+  assert_contains "Midnight ABI artifact records witness proof setup phase"
+    {|"witnessReturn": "proof-setup"|} midnight_abi;
+  assert_contains "Midnight ABI artifact records contract reject phase"
+    {|"contractReject": "contract-reject"|} midnight_abi;
+  assert_contains "Midnight ABI artifact records verifier reject phase"
+    {|"verifierReject": "verifier-reject"|} midnight_abi;
+  assert_contains "Midnight ABI artifact records source boundary artifact"
+    {|"directZkirBoundary": "contract.direct-zkir-boundary.json"|}
+    midnight_abi;
+  assert_contains "Midnight ABI artifact records public input"
+    {|"publicInputs": [|} midnight_abi;
+  assert_contains "Midnight ABI artifact records ledger writes"
+    {|"ledgerWrites": [|} midnight_abi;
+  assert_contains "Midnight ABI artifact records witness returns"
+    {|"witnessReturns": [|} midnight_abi;
+  assert_contains "Midnight ABI artifact records proof output"
+    {|"outputKind": "ledger-write"|} midnight_abi;
   let manifest = read_file manifest_path in
   assert_equal result.artifact_manifest manifest;
   assert_contains "manifest target" {|"target": "MIDNIGHT-ZKIR-V1"|} manifest;
@@ -466,6 +502,16 @@ let test_midnight_artifacts_are_written _ =
     {|"abiVersion": "cabol-midnight-abi-v1"|} manifest;
   assert_contains "manifest records ABI schema version" {|"version": 3|}
     manifest;
+  assert_contains "manifest records standalone ABI artifact"
+    {|"midnightAbiArtifact": "contract.midnight-abi.json"|} manifest;
+  assert_contains "manifest records standalone ABI artifact status"
+    {|"midnightAbiArtifactStatus": {|} manifest;
+  assert_contains "manifest records standalone ABI digest path"
+    {|"path": "contract.midnight-abi.json"|} manifest;
+  assert_contains "manifest records standalone ABI digest algorithm"
+    {|"digestAlgorithm": "md5"|} manifest;
+  assert_contains "manifest artifacts link standalone ABI"
+    {|"midnightAbi": "contract.midnight-abi.json"|} manifest;
   assert_contains "manifest records public argument source"
     {|"sourceName": "PASSING-MESSAGE"|} manifest;
   assert_contains "manifest records public argument Compact name"
@@ -1184,6 +1230,8 @@ let test_midnight_artifacts_are_written _ =
     {|"referenceArtifactPolicy":|} direct_comparison;
   assert_contains_content_digest "manifest records direct plan digest"
     direct_plan manifest;
+  assert_contains_content_digest "manifest records standalone ABI digest"
+    midnight_abi manifest;
   assert_contains_content_digest "manifest records direct draft digest"
     direct_draft manifest;
   assert_contains_content_digest "manifest records direct wire-program digest"
@@ -1219,6 +1267,12 @@ let test_midnight_artifacts_are_written _ =
     {|"proofSurface": "provable-zkir"|} proof_index;
   assert_contains "proof artifact index records contract interface"
     {|"contractInterface": {|} proof_index;
+  assert_contains "proof artifact index records standalone ABI artifact"
+    {|"midnightAbiArtifact": "contract.midnight-abi.json"|} proof_index;
+  assert_contains "proof artifact index records standalone ABI status"
+    {|"midnightAbiArtifactStatus": {|} proof_index;
+  assert_contains "proof artifact index records standalone ABI path"
+    {|"path": "contract.midnight-abi.json"|} proof_index;
   assert_contains "proof artifact index records interface circuits"
     {|"circuits": [|} proof_index;
   assert_contains "proof artifact index records interface rejection phase"

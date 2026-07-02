@@ -1440,6 +1440,7 @@ local `input-adapter` / `proof-setup` diagnostic:
 
 `cabol compile` for `MIDNIGHT-ZKIR-V1` now writes
 `contract.midnight-artifacts.json` next to `contract.midnight-ir.json`,
+`contract.midnight-abi.json`,
 `contract.compact`, `contract.direct-zkir-plan.json`,
 `contract.direct-zkir-boundary.json`,
 `contract.direct-zkir-draft.json`,
@@ -1662,6 +1663,16 @@ PIC/USAGE spellings, Compact types, exact `Bytes<N>` widths,
 byte-length policy (`max` for ordinary `PIC X(N)`, `exact` for
 `OCTET-VECTOR`), boundary kind, unsigned integer minimums, and required
 field/data payload flags, plus `MAP-OF` key/value boundary metadata,
+and a standalone `contract.midnight-abi.json` sidecar with the same
+`cabol-midnight-abi-v1` / schema-version-3 boundary contract,
+`sourceArtifacts`, `adapterFailurePhases`, `contractInterface`,
+declaration ABI, and proof-plan rows for replay/proof tooling. The
+manifest and proof index reference this sidecar through
+`midnightAbiArtifact` and `midnightAbiArtifactStatus`, including
+presence, byte length, and MD5 digest metadata, and the manifest
+`artifacts` map includes `midnightAbi`. The sidecar is still ABI
+metadata only: it keeps `officialZkir: false` and
+`rawZkirEmitted: false`. The manifest also records
 expected Compact-managed `compiler/`, `contract/`, `keys/`, and `zkir/`
 directories plus the CABOL-owned `direct-zkir/` directory, generated file
 lists under those directories,

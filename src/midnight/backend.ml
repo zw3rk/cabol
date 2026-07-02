@@ -24,6 +24,8 @@ let midnight_abi_version = "cabol-midnight-abi-v1"
 
 let midnight_abi_schema_version = 3
 
+let midnight_abi_artifact_name = "contract.midnight-abi.json"
+
 let backend_mode_name = function
   | Compact_managed_zkir -> "compact-managed-zkir"
   | Experimental_direct_handoff -> "experimental-direct-handoff"
@@ -1987,6 +1989,56 @@ let abi_manifest_json (ir : Midnight_ir.t) =
         `List (List.map declaration_abi_json ir.declarations) );
     ]
 
+let midnight_abi_json ~backend_mode (ir : Midnight_ir.t) =
+  let proof_circuit_names = proof_circuits ir in
+  let circuit_rows = proof_plan_circuit_rows ir in
+  `Assoc
+    [
+      ("format", `String "cabol-midnight-abi");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("contract", `String ir.Midnight_ir.contract_name);
+      ("compactContract", `String ir.compact_name);
+      ("abiVersion", `String midnight_abi_version);
+      ("abiSchemaVersion", `Int midnight_abi_schema_version);
+      ("backendMode", `String (backend_mode_name backend_mode));
+      ("backendModeStatus", `String (backend_mode_status backend_mode));
+      ( "effectiveBackendMode",
+        backend_mode_opt_json (effective_backend_mode backend_mode) );
+      ("directBackendMode", `String direct_backend_mode_name);
+      ("officialZkir", `Bool false);
+      ("rawZkirEmitted", `Bool false);
+      ("proofSurface", `String (aggregate_proof_surface circuit_rows));
+      ( "proofSurfaceSummary",
+        proof_surface_summary_json circuit_rows );
+      ( "sourceArtifacts",
+        `Assoc
+          [
+            ("midnightIr", `String "contract.midnight-ir.json");
+            ("compact", `String "contract.compact");
+            ("directZkirBoundary", `String "contract.direct-zkir-boundary.json");
+            ("proofArtifactIndex", `String "contract.proof-artifacts.json");
+            ("manifest", `String "contract.midnight-artifacts.json");
+          ] );
+      ( "adapterFailurePhases",
+        `Assoc
+          [
+            ("entryArgument", `String "input-adapter");
+            ("ledgerSnapshot", `String "input-adapter");
+            ("witnessReturn", `String "proof-setup");
+            ("contractReject", `String "contract-reject");
+            ("verifierReject", `String "verifier-reject");
+          ] );
+      ( "contractInterface",
+        contract_interface_json ~backend_mode ir circuit_rows );
+      ("declarationAbi", abi_manifest_json ir);
+      ( "proofPlan",
+        proof_plan_json_of_rows ~proof_circuit_names circuit_rows );
+    ]
+
+let midnight_abi ~backend_mode ir =
+  midnight_abi_json ~backend_mode ir |> Midnight_ir.pp_json
+
 let toolchain_manifest ?tool ?command ?exit_code ?generated ?version_probes
     ~status message =
   let opt_string name value =
@@ -2537,6 +2589,9 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
           direct_zkir_official_text );
       ( "contractInterface",
         contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
+      ("midnightAbiArtifact", `String midnight_abi_artifact_name);
+      ( "midnightAbiArtifactStatus",
+        artifact_status_json ~output_dir midnight_abi_artifact_name );
       ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
       ("proofCircuits", string_list_json proof_circuit_names);
       ("compactSource", compact_source_contract_json);
@@ -2610,6 +2665,7 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
         `Assoc
           [
             ("midnightIr", artifact "contract.midnight-ir.json");
+            ("midnightAbi", artifact midnight_abi_artifact_name);
             ("compact", artifact "contract.compact");
             ("directZkirPlan", artifact "contract.direct-zkir-plan.json");
             ( "directZkirBoundary",
@@ -2704,6 +2760,9 @@ let proof_artifact_index_json ~ir ~output_dir ~toolchain ~backend_mode =
         official_direct_backend_readiness_json ~backend_mode official_text );
       ( "contractInterface",
         contract_interface_json ~backend_mode ir proof_plan_circuit_rows );
+      ("midnightAbiArtifact", `String midnight_abi_artifact_name);
+      ( "midnightAbiArtifactStatus",
+        artifact_status_json ~output_dir midnight_abi_artifact_name );
       ("proofArtifactsRequired", `Bool (proof_circuit_names <> []));
       ("proofCircuits", string_list_json proof_circuit_names);
       ("compactSource", compact_source_contract_json);
@@ -2748,7 +2807,9 @@ let compile_to_directory ?(invoke_toolchain = true)
     }
   in
   let compact_source = Compact_gen.render ir in
+  let midnight_abi = midnight_abi ~backend_mode ir in
   let ir_file = Filename.concat output_dir "contract.midnight-ir.json" in
+  let midnight_abi_file = Filename.concat output_dir midnight_abi_artifact_name in
   let compact_file = Filename.concat output_dir "contract.compact" in
   let direct_zkir_plan_file =
     Filename.concat output_dir "contract.direct-zkir-plan.json"
@@ -2846,6 +2907,7 @@ let compile_to_directory ?(invoke_toolchain = true)
       ~raw_artifact_json:direct_zkir_raw_artifact_json
   in
   write_file ir_file (Midnight_ir.pp_json (Midnight_ir.to_yojson ir));
+  write_file midnight_abi_file midnight_abi;
   write_file compact_file compact_source;
   write_file direct_zkir_plan_file direct_zkir_plan;
   write_file direct_zkir_boundary_file direct_zkir_boundary;

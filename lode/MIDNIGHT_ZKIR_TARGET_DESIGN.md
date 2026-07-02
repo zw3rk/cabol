@@ -1185,8 +1185,9 @@ Current implementation status against that path:
 - Done enough to rely on: required target names, strict v1 Midnight
   syntax policy, Compact-managed backend, explicit backend mode enum/CLI,
   experimental direct handoff artifacts, ABI identity fields in
-  manifests, typed official-emitter model, AST-backed official-text
-  candidate sidecars, and fail-closed `official-direct-zkir` readiness.
+  manifests, a standalone `contract.midnight-abi.json` sidecar, typed
+  official-emitter model, AST-backed official-text candidate sidecars,
+  and fail-closed `official-direct-zkir` readiness.
 - In progress: official-text candidate coverage. The scope is now
   `deterministic-boundary-circuit-v1`, not the older pure-public-only
   scope. Read-only ledger refs and disclosed ledger writes can pass the
@@ -1282,6 +1283,28 @@ Second implementation slice (2026-07-02):
 - The older nested `abi` object remains for declaration-level storage,
   entry, and witness callback metadata, and now also carries the same
   stable `abiVersion` identity alongside schema version `3`.
+
+Third implementation slice (2026-07-02):
+
+- CABOL now writes a standalone `contract.midnight-abi.json` sidecar for
+  every Midnight compile. It is derived from the same proof-plan rows,
+  boundary rows, declaration ABI rows, and contract-interface rows as the
+  manifest/proof index, so replay and proof tooling can consume the ABI
+  without scraping `contract.midnight-artifacts.json`.
+- The ABI sidecar records `format: "cabol-midnight-abi"`,
+  `abiVersion: "cabol-midnight-abi-v1"`, `abiSchemaVersion: 3`, target,
+  backend mode, direct backend mode, aggregate proof surface,
+  `sourceArtifacts`, `adapterFailurePhases`, `contractInterface`,
+  `declarationAbi`, and `proofPlan`.
+- `contract.midnight-artifacts.json` and `contract.proof-artifacts.json`
+  now reference that sidecar via `midnightAbiArtifact` and
+  `midnightAbiArtifactStatus`, including presence, byte length, and MD5
+  digest metadata. The manifest `artifacts` object also includes
+  `midnightAbi`.
+- This is an ABI/replay milestone only. The ABI sidecar still records
+  `officialZkir: false` and `rawZkirEmitted: false`; it does not make
+  `official-direct-zkir` available and does not emit `.zkir`, `.bzkir`,
+  or keys.
 
 Required work:
 
@@ -2586,6 +2609,7 @@ The IR validation pass must reject:
 ```text
 out/
   contract.midnight-ir.json
+  contract.midnight-abi.json
   contract.compact
   contract.direct-zkir-plan.json
   contract.direct-zkir-boundary.json
