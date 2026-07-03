@@ -2508,10 +2508,13 @@ output plus explicit verifier success in both the inline manifest data
 and the standalone replay artifact. The verifier output schema is now
 strict enough for replay hardening: the verification JSON must be
 well-formed, must name the replayed circuit, and must contain an
-explicit Boolean `verified` or `success` field. Missing proof output,
-missing or empty verification output, invalid verification JSON, missing
-circuit, wrong circuit, and missing success flag all remain
-`proof-runner-output-validation-failed`; only a schema-valid
+explicit Boolean `verified` or `success` field. Missing proof output
+remains a `proof-output` phase failure. Missing or empty verification
+output, invalid verification JSON, missing verifier circuit, wrong
+verifier circuit, and missing success flag all remain
+`proof-runner-output-validation-failed`, but their replay
+`machineStatus.phase` is now `verification` so proof-output and
+verifier-output schema faults are machine-distinct. Only a schema-valid
 `verified: false` / `success: false` result is classified as
 `proof-runner-verifier-rejected`. CABOL also normalizes every verifier
 path into a replay-stable `verifierResult` object under
@@ -3013,7 +3016,10 @@ validation remains deferred. Invalid proof-output JSON, missing
 proof-output circuit, and proof-output circuit mismatch fail in phase
 `proof-output` with stable machine codes, and the generated replay
 property includes a deterministic `proof-output-circuit-mismatch`
-scenario. The
+scenario. Verifier-output schema failures now derive replay phase
+`verification` from the failing verifier output instead of falling back
+to `proof-output`, and the generated replay property includes a
+deterministic `verification-circuit-mismatch` scenario. The
 `DISCLOSE source TO target` alias now exercises the same direct handoff
 for scalar and exact `Bytes<32>` writes. Configured fake-Compact
 byte-reference comparison fixtures now cover the same scalar and exact

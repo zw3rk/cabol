@@ -7378,8 +7378,8 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"proofGenerationInvoked": true|} invocation_failure_manifest;
   assert_contains "proof runner invocation failure skips verification"
     {|"verificationInvoked": false|} invocation_failure_manifest;
-  let assert_runner_output_validation_failure ?verifier_result_fragment label
-      runner_script expected_failure =
+  let assert_runner_output_validation_failure ?(expected_phase = "proof-output")
+      ?verifier_result_fragment label runner_script expected_failure =
     let dir, manifest, proof_index =
       compile_with_scripts ~proof_runner_script:runner_script
         ~replay_input_text:valid_replay_input
@@ -7428,7 +7428,8 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     in
     assert_contains
       ("proof runner output validation artifact " ^ label ^ " records phase")
-      {|"phase": "proof-output"|} replay_artifact;
+      ("\"phase\": \"" ^ expected_phase ^ "\"")
+      replay_artifact;
     assert_contains
       ("proof runner output validation artifact " ^ label ^ " records code")
       expected_failure replay_artifact;
@@ -7534,6 +7535,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      exit 41\n"
   in
   assert_runner_output_validation_failure
+    ~expected_phase:"verification"
     ~verifier_result_fragment:
       {|"failureCode": "official-proof-runner-missing-verification-output:direct-zkir/official/commit.verification.json"|}
     "missing_verification_output" missing_verification_output_runner_script
@@ -7553,6 +7555,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      exit 41\n"
   in
   assert_runner_output_validation_failure
+    ~expected_phase:"verification"
     ~verifier_result_fragment:
       {|"failureCode": "official-proof-runner-empty-verification-output:direct-zkir/official/commit.verification.json"|}
     "empty_verification_output"
@@ -7573,6 +7576,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      exit 41\n"
   in
   assert_runner_output_validation_failure
+    ~expected_phase:"verification"
     ~verifier_result_fragment:
       {|"failureCode": "official-proof-runner-verification-output-invalid-json"|}
     "invalid_verification_json"
@@ -7593,6 +7597,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      exit 41\n"
   in
   assert_runner_output_validation_failure
+    ~expected_phase:"verification"
     ~verifier_result_fragment:
       {|"failureCode": "official-proof-runner-verification-circuit-missing"|}
     "missing_verification_circuit"
@@ -7613,6 +7618,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      exit 41\n"
   in
   assert_runner_output_validation_failure
+    ~expected_phase:"verification"
     ~verifier_result_fragment:
       {|"failureCode": "official-proof-runner-verification-success-flag-missing"|}
     "missing_verification_success"
@@ -7633,6 +7639,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      exit 41\n"
   in
   assert_runner_output_validation_failure
+    ~expected_phase:"verification"
     ~verifier_result_fragment:
       {|"failureCode": "official-proof-runner-verification-circuit-mismatch"|}
     "verification_circuit_mismatch"

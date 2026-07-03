@@ -8472,32 +8472,54 @@ let proof_runner_phase_from_failure failure =
   match String.split_on_char ':' failure with
   | _code :: ("input-adapter" as phase) :: _ -> Some phase
   | _code :: ("proof-setup" as phase) :: _ -> Some phase
+  | _code :: ("proof-output" as phase) :: _ -> Some phase
+  | _code :: ("verification" as phase) :: _ -> Some phase
   | _ -> None
+
+let verifier_output_failure_phase failure =
+  let verification_file_failure =
+    string_has_prefix
+      ~prefix:"official-proof-runner-missing-verification-output:" failure
+    || string_has_prefix
+         ~prefix:"official-proof-runner-empty-verification-output:" failure
+  in
+  if verification_file_failure then Some "verification"
+  else
+    match failure with
+    | "official-proof-runner-verification-output-invalid-json"
+    | "official-proof-runner-verification-circuit-missing"
+    | "official-proof-runner-verification-circuit-mismatch"
+    | "official-proof-runner-verification-success-flag-missing" ->
+        Some "verification"
+    | _ -> None
 
 let official_proof_runner_machine_phase ~status ~failures =
   match failures |> List.find_map proof_runner_phase_from_failure with
   | Some phase -> phase
   | None -> (
-      match status with
-      | "not-requested" -> "configuration"
-      | "blocked-before-proof-artifacts"
-      | "proof-runner-output-stale"
-      | "proof-runner-contract-ready-proof-index-required" ->
-          "artifact"
-      | "proof-runner-tool-not-configured" | "proof-runner-tool-missing" ->
-          "tool-discovery"
-      | "proof-runner-version-probe-failed" -> "tool-version"
-      | "proof-runner-contract-ready-runtime-inputs-required"
-      | "proof-runner-replay-input-validation-failed" ->
-          "input-adapter"
-      | "proof-runner-invocation-failed" -> "proof-generation"
-      | "proof-runner-output-contract-invalid" -> "proof-output"
-      | "proof-runner-output-validation-failed" -> "proof-output"
-      | "proof-runner-verifier-rejected" -> "verifier-reject"
-      | "proof-runner-prove-and-verify-succeeded-untrusted"
-      | "proof-runner-prove-and-verify-succeeded-verified" ->
-          "verification"
-      | _ -> "proof-runner")
+      match failures |> List.find_map verifier_output_failure_phase with
+      | Some phase -> phase
+      | None -> (
+          match status with
+          | "not-requested" -> "configuration"
+          | "blocked-before-proof-artifacts"
+          | "proof-runner-output-stale"
+          | "proof-runner-contract-ready-proof-index-required" ->
+              "artifact"
+          | "proof-runner-tool-not-configured" | "proof-runner-tool-missing" ->
+              "tool-discovery"
+          | "proof-runner-version-probe-failed" -> "tool-version"
+          | "proof-runner-contract-ready-runtime-inputs-required"
+          | "proof-runner-replay-input-validation-failed" ->
+              "input-adapter"
+          | "proof-runner-invocation-failed" -> "proof-generation"
+          | "proof-runner-output-contract-invalid" -> "proof-output"
+          | "proof-runner-output-validation-failed" -> "proof-output"
+          | "proof-runner-verifier-rejected" -> "verifier-reject"
+          | "proof-runner-prove-and-verify-succeeded-untrusted"
+          | "proof-runner-prove-and-verify-succeeded-verified" ->
+              "verification"
+          | _ -> "proof-runner"))
 
 let official_proof_runner_machine_code ~status ~succeeded ~failures =
   if succeeded then status
