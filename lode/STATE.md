@@ -193,6 +193,16 @@ tail still timed out under a 600s wall cap (`exit=124`). Do not promote
 the payout relevance cut alone; Bank-12 still needs a broader
 output/final theorem-shape or residual-proof bridge.
 
+2026-07-04 bank-12 output-witness co-location probe: starting from the
+same preserved input-contradiction workspace, scratch
+`TheoremsOutputCoLocate.lean` copied and destructured the exact
+account-output count witness (`hSource8`) plus the account-output
+balance/owner datum witnesses (`hSource9`, `hSource10`) after output-list
+splitting while leaving the attacker-payout premise intact. It replayed
+`Prepared` and entered `CabolBlaster.TheoremsOutputCoLocate`, but still
+timed out under a 600s wall cap (`exit=124`). Do not promote output
+witness co-location alone as Bank-12 closure.
+
 2026-07-02 bank-13 pruning follow-up: the almost-there cheque-id theorem
 now drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

@@ -800,6 +800,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > out under a 600s wall cap (`exit=124`). Do not promote payout
 > relevance clearing alone; Bank-12 still needs a broader output/final
 > theorem-shape or residual-proof bridge.
+> A later output-witness co-location scratch kept the input contradiction
+> split, copied/destructured the exact account-output count witness
+> (`hSource8`) plus account-output balance/owner datum witnesses
+> (`hSource9`, `hSource10`) after output-list splitting, and left the
+> attacker-payout premise intact. It replayed `Prepared` and entered
+> `CabolBlaster.TheoremsOutputCoLocate`, but still timed out under a 600s
+> wall cap (`exit=124`). Do not promote output witness co-location alone
+> as Bank-12 closure.
 > A later bank-13 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata while preserving the valid-cheque-id before/after witnesses.

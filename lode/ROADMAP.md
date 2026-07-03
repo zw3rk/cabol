@@ -3587,7 +3587,14 @@ dependencies.
   `CabolBlaster.TheoremsInputContradictionClearPayout` still times out
   under a 600s wall cap (`exit=124`). Do not promote payout relevance
   clearing alone; Bank-12 still needs a broader output/final theorem
-  bridge. A later bank-13
+  bridge. A later output-witness co-location scratch keeps the input
+  contradiction split, copies/destructures the exact account-output count
+  witness (`hSource8`) plus account-output balance/owner datum witnesses
+  (`hSource9`, `hSource10`) after output-list splitting, leaves the
+  attacker-payout premise intact, and replays `Prepared`, but
+  `CabolBlaster.TheoremsOutputCoLocate` still times out under a 600s wall
+  cap (`exit=124`). Do not promote output witness co-location alone as
+  Bank-12 closure. A later bank-13
   source-pruning pass removed proof-only config-reference, owner
   mirror, and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,
