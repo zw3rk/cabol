@@ -237,6 +237,18 @@
 > `step.match_3` fuel reduction. Do not promote either scratch patch;
 > target structural Data/list/CEK environment traversal without
 > re-entering generic CEK execution.
+> A follow-up constructor-only compaction probe in the same Bank-01
+> generated workspace was also non-promotable: pre-argument compaction of
+> closed `List`/`Data`/constant constructor apps compiled through the
+> patched optimizer but made `CabolBlaster.Optimize` fail quickly with
+> `mkCstLet: unexpected pattern expression` on an `OfNat.ofNat Int 2`
+> scalar under a constructor. Restricting the compaction to
+> already-normalized post-argument constructor apps avoided that
+> well-formedness failure, but a warmed 600s `CabolBlaster.Optimize`
+> run still timed out at `progress@22196000` with `opaqueFallback=0`.
+> Do not promote constructor compaction that skips scalar normalization,
+> and do not expect post-argument constructor compaction alone to close
+> Bank-01.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
