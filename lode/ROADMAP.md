@@ -3369,7 +3369,15 @@ dependencies.
   kept only projected/cleared facts and hit a 300s cap. A traced 180s
   projected rerun emitted no optimizer log files. Do not promote the
   simple Optimize/Theorems projection-sharing refactor as a standalone
-  Bank-04 closure. A later bank-05
+  Bank-04 closure. A later fresh
+  `/tmp/cabol-bank04-structural-ctor-compact` retry tested
+  structural-only constructor compaction after implicit-argument
+  processing and before explicit-argument traversal; the Blaster
+  `OptimizeApp`/`Basic` modules compiled, but generated
+  `CabolBlaster.Optimize` failed after 117.512s with the same
+  `mkCstLet` / `OfNat.ofNat Int 2` match-normalizer error. Do not retry
+  direct constructor-shell compaction without a real literal/constant
+  normalization fix. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config

@@ -496,6 +496,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > expression before reaching a useful optimizer profile. Do not promote
 > broad constructor compaction as currently shaped; it still violates the
 > optimizer's expected expression form and does not close Bank-04.
+> A later fresh `/tmp/cabol-bank04-structural-ctor-compact` retry removed
+> scalar normalization and placed direct `mkAppN f args` compaction after
+> implicit arguments but before explicit-argument traversal. `OptimizeApp`
+> and `Basic` compiled, but generated `CabolBlaster.Optimize` failed
+> again after 117.512s with the same `mkCstLet` / `OfNat.ofNat Int 2`
+> error. Do not retry structural-only constructor compaction without
+> first fixing the literal/constant forms accepted by match normalization.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.

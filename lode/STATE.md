@@ -575,6 +575,19 @@ it timed out under 300s, and a traced 180s rerun emitted no
 projection-sharing refactor as a Bank-04 closure; the blocker is deeper
 than raw bundled hypotheses or the standard theorem structural splits.
 
+2026-07-04 bank-04 structural-constructor compaction retry: a fresh
+`/tmp/cabol-bank04-structural-ctor-compact` workspace regenerated
+Bank-04, rebuilt `Spec`, `Prepared`, and `Obligations` under the current
+`BLASTER_LAKE_PREP_CEK=1` patch stack, then tested a scratch-only
+Blaster optimizer patch that returns `mkAppN f args` directly for known
+`List`/`Data`/CEK constructor heads after implicit arguments and before
+explicit-argument traversal. The touched Blaster modules
+`OptimizeApp`/`Basic` compiled, but generated `CabolBlaster.Optimize`
+failed in 117.512s with the same `mkCstLet: unexpected pattern
+expression` on `OfNat.ofNat Int 2`. Do not promote structural-only
+constructor compaction without a literal/constant normalization fix in
+the match normalizer; it still does not close Bank-04.
+
 2026-07-02 bank-05 pruning follow-up: the fake-config misconfiguration
 theorem now drops proof-only attacker-signature and owner-datum
 assumptions plus the matching unused signatory and owner metadata. It
