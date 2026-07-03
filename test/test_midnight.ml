@@ -6705,6 +6705,529 @@ let test_midnight_official_text_candidate_supports_pure_expression_opcodes _ =
   assert_contains "pure expression map records AST digest"
     {|"officialTextAstDigest": "|} map_content
 
+let test_midnight_official_irsource_lowers_identity_function_call _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes32 = value_type ~picture:"X(32)" "Bytes<32>" in
+  let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" bytes32 in
+  let digest = decl M.Working "DIGEST" "digest" bytes32 in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "OFFICIAL-IRSOURCE-IDENTITY";
+      compact_name = "official_irsource_identity";
+      synthetic_values = [];
+      declarations = [ source_value; digest ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "IDENTITY-ONCE";
+            compact_name = "identity_once";
+            public_args = [ source_value ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                assign "digest" "identity<Bytes<32>>(source_value)";
+                M.Return { value = expr "digest"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "identity official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "identity official text records function-call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} official_text;
+  assert_contains "identity official text preserves function name"
+    {|"functionName": "identity<Bytes<32>>"|} official_text;
+  assert_contains "identity irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "identity irsource records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "identity_once" ]|}
+    official_text;
+  assert_contains "identity irsource records scalarized input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|} official_text;
+  assert_not_contains "identity irsource no longer blocks function call opcode"
+    "official-irsource-opcode-unsupported:wire.expr.function-call"
+    official_text;
+  assert_not_contains "identity irsource does not block identity function"
+    "official-irsource-function-call-unsupported" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one identity irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/identity_once.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "identity irsource uses v2.1 JSON"
+    {|"version": { "major": 2, "minor": 1 }|} ir_source_content;
+  assert_contains "identity irsource scalarizes bytes32 input"
+    {|"num_inputs": 2|} ir_source_content;
+  assert_contains "identity irsource copies first input chunk"
+    {|"op": "copy", "var": 0|} ir_source_content;
+  assert_contains "identity irsource copies second input chunk"
+    {|"op": "copy", "var": 1|} ir_source_content;
+  assert_contains "identity irsource emits public outputs"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one identity irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal
+    "direct-zkir/official-text/identity_once.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "identity map records function-call output binding"
+    {|"bindingKind": "identity-function-call-output"|}
+    ir_source_map_content;
+  assert_contains "identity map records assignment output binding"
+    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+  assert_contains "identity map records bytes32 chunking"
+    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
+  assert_contains "identity map records function-call source opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} ir_source_map_content
+
+let test_midnight_official_irsource_blocks_non_identity_function_call _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture ?usage compact_type =
+    { M.picture; usage; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bytes32 = value_type ~picture:"X(32)" "Bytes<32>" in
+  let source_value = decl M.Linkage "SOURCE-VALUE" "source_value" bytes32 in
+  let digest = decl M.Working "DIGEST" "digest" bytes32 in
+  let assign target source =
+    M.Assign { target = expr target; source = expr source; disclosure = false; loc }
+  in
+  let ir =
+    { M.contract_name = "OFFICIAL-IRSOURCE-NON-IDENTITY";
+      compact_name = "official_irsource_non_identity";
+      synthetic_values = [];
+      declarations = [ source_value; digest ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "HASH-ONCE";
+            compact_name = "hash_once";
+            public_args = [ source_value ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                assign "digest" "sha_256(source_value)";
+                M.Return { value = expr "digest"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "non-identity official text candidate remains ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "non-identity official text records function-call opcode"
+    {|"wireOpcode": "wire.expr.function-call"|} official_text;
+  assert_contains "non-identity official text preserves function name"
+    {|"functionName": "sha_256"|} official_text;
+  assert_contains "non-identity irsource remains blocked"
+    {|"officialIrSourceJsonCandidateReady": false|} official_text;
+  assert_contains "non-identity irsource names function blocker"
+    "official-irsource-function-call-unsupported:sha_256" official_text;
+  assert_equal []
+    (Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir);
+  assert_equal []
+    (Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir)
+
+let test_midnight_official_irsource_blocks_malformed_identity_function_call_row
+    _ =
+  let source_ref =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String "identity_bad_arity");
+        ("instructionId", `String "instr-identity");
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let bytes32_wire ?role wire_id source_kind =
+    `Assoc
+      ([ ("wireId", `String wire_id); ("sourceKind", `String source_kind) ]
+      @
+      match role with
+      | None -> [ ("type", `String "Bytes<32>") ]
+      | Some role ->
+          [ ("role", `String role); ("type", `String "Bytes<32>") ])
+  in
+  let malformed_encoder_input =
+    `Assoc
+      [
+        ("contract", `String "MALFORMED-IDENTITY-FUNCTION-CALL");
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("sourceName", `String "IDENTITY-BAD-ARITY");
+                  ("compactName", `String "identity_bad_arity");
+                  ("returnType", `String "Bytes<32>");
+                  ( "encoderInputValidation",
+                    `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                  ( "publicInputWireIds",
+                    `List [ `String "wire-arg-a"; `String "wire-arg-b" ] );
+                  ("ledgerReadWireIds", `List []);
+                  ("ledgerWriteWireIds", `List []);
+                  ("witnessCallbackArgumentWireIds", `List []);
+                  ("witnessCallbackReturnWireIds", `List []);
+                  ("witnessStorageWires", `List []);
+                  ("returnWireIds", `List [ `String "wire-out" ]);
+                  ( "wires",
+                    `List
+                      [
+                        bytes32_wire ~role:"public-input" "wire-arg-a" "value";
+                        bytes32_wire ~role:"public-input" "wire-arg-b" "value";
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-out");
+                            ("sourceKind", `String "expression");
+                            ("type", `String "Bytes<32>");
+                            ("expressionId", `String "expr-out");
+                          ];
+                      ] );
+                  ( "instructions",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-identity");
+                            ("phase", `String "expression");
+                            ( "wireOpcode",
+                              `String "wire.expr.function-call" );
+                            ( "inputWireIds",
+                              `List
+                                [
+                                  `String "wire-arg-a";
+                                  `String "wire-arg-b";
+                                ] );
+                            ("outputWireIds", `List [ `String "wire-out" ]);
+                            ("expressionId", `String "expr-out");
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ( "functionName",
+                                    `String "identity<Bytes<32>>" );
+                                  ( "argumentExpressionInputWireIds",
+                                    `List
+                                      [
+                                        `String "wire-arg-a";
+                                        `String "wire-arg-b";
+                                      ] );
+                                  ("expressionType", `String "Bytes<32>");
+                                  ( "valueDependencyWireIds",
+                                    `List
+                                      [
+                                        `String "wire-arg-a";
+                                        `String "wire-arg-b";
+                                      ] );
+                                  ( "outputExpressionWireId",
+                                    `String "wire-out" );
+                                ] );
+                            ("sourceInstructionRef", source_ref);
+                          ];
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-return");
+                            ("phase", `String "operation");
+                            ("wireOpcode", `String "wire.return");
+                            ("inputWireIds", `List [ `String "wire-out" ]);
+                            ("outputWireIds", `List []);
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ( "returnExpressionInputWireId",
+                                    `String "wire-out" );
+                                  ("returnType", `String "Bytes<32>");
+                                ] );
+                            ("sourceInstructionRef", source_ref);
+                          ];
+                      ] );
+                ];
+            ] );
+      ]
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input
+      malformed_encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "malformed identity row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let model =
+    Cabol_midnight.Direct_zkir_emit.model_of_encoder_input
+      malformed_encoder_input
+  in
+  let circuit =
+    match model.circuits with
+    | [ circuit ] -> circuit
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one malformed identity circuit, got %d"
+             (List.length rows))
+  in
+  let ir_source_result =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_json
+      ~contract:"MALFORMED-IDENTITY-FUNCTION-CALL" circuit
+  in
+  let ir_source_validation =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+      ~circuit ir_source_result
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "malformed identity row blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "malformed identity row reports arity blocker"
+    "official-irsource-function-call-arity-unsupported" ir_source_validation;
+  assert_not_contains "malformed identity row does not use generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.function-call" emitter;
+  assert_contains "malformed identity row stays non-official"
+    {|"officialZkir": false|} emitter;
+  assert_contains "malformed identity row emits no raw zkir"
+    {|"rawZkirEmitted": false|} emitter
+
+let identity_function_call_encoder_input ?(contract = "IDENTITY-FUNCTION-CALL")
+    ?(circuit = "identity_fixture") ?(source_name = "IDENTITY-FIXTURE")
+    ?(return_type = "Bytes<32>")
+    ?(public_wires = [ ("wire-arg", "Bytes<32>") ])
+    ?(instruction_input_wire_ids = [ "wire-arg" ]) ?argument_payload_wire_ids
+    ?dependency_wire_ids ?(output_wire_id = "wire-out")
+    ?(output_wire_type = "Bytes<32>") ?(expression_type = "Bytes<32>")
+    ?function_name () =
+  let argument_payload_wire_ids =
+    Option.value argument_payload_wire_ids
+      ~default:instruction_input_wire_ids
+  in
+  let dependency_wire_ids =
+    Option.value dependency_wire_ids ~default:argument_payload_wire_ids
+  in
+  let function_name =
+    Option.value function_name ~default:("identity<" ^ expression_type ^ ">")
+  in
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let public_wire (wire_id, typ) =
+    `Assoc
+      [
+        ("wireId", `String wire_id);
+        ("sourceKind", `String "value");
+        ("role", `String "public-input");
+        ("type", `String typ);
+      ]
+  in
+  let string_list values = `List (List.map (fun value -> `String value) values) in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ("publicInputWireIds", string_list (List.map fst public_wires));
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", `List [ `String output_wire_id ]);
+                ( "wires",
+                  `List
+                    (List.map public_wire public_wires
+                    @ [
+                        `Assoc
+                          [
+                            ("wireId", `String output_wire_id);
+                            ("sourceKind", `String "expression");
+                            ("type", `String output_wire_type);
+                            ("expressionId", `String "expr-out");
+                          ];
+                      ]) );
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-identity");
+                          ("phase", `String "expression");
+                          ("wireOpcode", `String "wire.expr.function-call");
+                          ( "inputWireIds",
+                            string_list instruction_input_wire_ids );
+                          ("outputWireIds", `List [ `String output_wire_id ]);
+                          ("expressionId", `String "expr-out");
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ("functionName", `String function_name);
+                                ( "argumentExpressionInputWireIds",
+                                  string_list argument_payload_wire_ids );
+                                ("expressionType", `String expression_type);
+                                ( "valueDependencyWireIds",
+                                  string_list dependency_wire_ids );
+                                ( "outputExpressionWireId",
+                                  `String output_wire_id );
+                              ] );
+                          ( "sourceInstructionRef",
+                            source_ref "instr-identity" );
+                        ];
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", `List [ `String output_wire_id ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String output_wire_id );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
+let ir_source_validation_for_encoder_input encoder_input =
+  let model =
+    Cabol_midnight.Direct_zkir_emit.model_of_encoder_input encoder_input
+  in
+  let circuit =
+    match model.circuits with
+    | [ circuit ] -> circuit
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one identity circuit, got %d"
+             (List.length rows))
+  in
+  let contract =
+    match model.contract with Some contract -> contract | None -> "<unknown>"
+  in
+  let ir_source_result =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_json ~contract
+      circuit
+  in
+  Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
+    ~circuit ir_source_result
+  |> Cabol_midnight.Midnight_ir.pp_json
+
+let test_midnight_official_irsource_blocks_identity_wire_divergence _ =
+  let encoder_input =
+    identity_function_call_encoder_input
+      ~contract:"IDENTITY-WIRE-DIVERGENCE"
+      ~circuit:"identity_wire_divergence"
+      ~source_name:"IDENTITY-WIRE-DIVERGENCE"
+      ~public_wires:
+        [ ("wire-arg-a", "Bytes<32>"); ("wire-arg-b", "Bytes<32>") ]
+      ~instruction_input_wire_ids:[ "wire-arg-a" ]
+      ~argument_payload_wire_ids:[ "wire-arg-b" ]
+      ~dependency_wire_ids:[ "wire-arg-a" ] ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "divergent identity row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "divergent identity row blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "divergent identity row reports payload input mismatch"
+    "official-irsource-function-call-input-wire-mismatch"
+    ir_source_validation;
+  assert_not_contains "divergent identity row avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.function-call"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_field_identity_function_call _ =
+  let encoder_input =
+    identity_function_call_encoder_input
+      ~contract:"IDENTITY-FIELD-IRSOURCE-BLOCKED"
+      ~circuit:"identity_field_blocked"
+      ~source_name:"IDENTITY-FIELD-BLOCKED" ~return_type:"Field"
+      ~public_wires:[ ("wire-field", "Field") ]
+      ~instruction_input_wire_ids:[ "wire-field" ]
+      ~output_wire_type:"Field" ~expression_type:"Field" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "field identity row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "field identity blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "field identity names unsupported scalarizer"
+    "official-irsource-type-unsupported" ir_source_validation;
+  assert_not_contains "field identity avoids generic function blocker"
+    "official-irsource-function-call-unsupported" ir_source_validation
+
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
   let dir = make_temp_dir "cabol_midnight_map_manifest" in
@@ -31031,6 +31554,17 @@ let suite =
          "official text candidate supports pure expression opcodes"
          >::
          test_midnight_official_text_candidate_supports_pure_expression_opcodes;
+         "official irsource lowers identity function call"
+         >:: test_midnight_official_irsource_lowers_identity_function_call;
+         "official irsource blocks non-identity function call"
+         >:: test_midnight_official_irsource_blocks_non_identity_function_call;
+         "official irsource blocks malformed identity function call row"
+         >::
+         test_midnight_official_irsource_blocks_malformed_identity_function_call_row;
+         "official irsource blocks identity wire divergence"
+         >:: test_midnight_official_irsource_blocks_identity_wire_divergence;
+         "official irsource blocks field identity function call"
+         >:: test_midnight_official_irsource_blocks_field_identity_function_call;
          "manifest records map boundary metadata"
          >:: test_midnight_manifest_records_map_boundary_metadata;
          "direct handoff allows disclosed map insert"

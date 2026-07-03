@@ -2524,16 +2524,28 @@ equality/comparison (`==` lowered through upstream `test_eq`, `>`
 lowered through upstream `less_than` with reversed operands), boolean
 unary `NOT` over a Boolean expression (`not`), Boolean binary `AND` /
 `OR` over Boolean operands (`cond_select` with `00` / `01` immediates),
-and typed literal expressions. `Uint<N>` literals are encoded as
-fixed-width big-endian immediates and fail closed if malformed,
-negative, or overwide; Boolean literals use `00` / `01`; byte literals
-preserve exact payload bytes;
-padded byte literals append zero bytes to the declared width. The first
-promoted literal branch shape covers `IF INPUT-VALUE EQUAL 0` with
-returning branch arms. These shapes lower `wire.branch` to
-`cond_select` plus `output`, promote through external validation,
-delegated proof artifact generation, verified proof-runner replay, and
-set `officialZkir` / `rawZkirEmitted` true in the final manifest.
+typed literal expressions, and `identity<T>` function calls for
+scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values. `Field`
+identity calls remain blocked in the official IrSource writer until
+that scalarization policy is implemented there. `Uint<N>` literals are
+encoded as fixed-width big-endian immediates and fail closed if
+malformed, negative, or overwide; Boolean literals use `00` / `01`; byte
+literals preserve exact payload bytes; padded byte literals append zero
+bytes to the declared width. `identity<T>` validates exactly one
+argument with matching argument/expression/output type, cross-checks the
+payload argument and output wires against the typed instruction row, and
+lowers to checked `copy` instructions recorded under
+`identity-function-call-output` in the IrSource map. Non-identity
+function-call rows, including known crypto helper names, remain blocked
+at the IrSource layer until their official builtin semantics are pinned.
+The identity slice is an IrSource candidate-only broadening at this
+point; it has not yet joined the verified proof-runner promoted official
+success set. The first promoted literal branch shape covers
+`IF INPUT-VALUE EQUAL 0` with returning branch arms. The currently
+promoted branch/literal shapes lower `wire.branch` to `cond_select` plus
+`output`, promote through external validation, delegated proof artifact
+generation, verified proof-runner replay, and set `officialZkir` /
+`rawZkirEmitted` true in the final manifest.
 Mutable state merge across branch arms, branch-local assignments
 followed by a post-branch return, private-tainted conditions,
 non-return branch arms, arithmetic expressions, and non-Boolean unary

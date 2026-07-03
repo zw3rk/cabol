@@ -2919,6 +2919,131 @@ let lower_persistent_hash_instruction ctx circuit instruction =
   | None ->
       add_ir_source_blocker ctx "official-irsource-persistent-hash-payload-missing"
 
+let wire_type circuit wire_id =
+  match wire_by_id circuit.wires wire_id with
+  | None -> None
+  | Some wire -> wire.typ
+
+let identity_type_argument name =
+  let prefix = "identity<" in
+  let prefix_len = String.length prefix in
+  if
+    String.length name > prefix_len
+    && String.sub name 0 prefix_len = prefix
+    && name.[String.length name - 1] = '>'
+  then
+    let typ =
+      String.sub name prefix_len (String.length name - prefix_len - 1)
+      |> String.trim
+    in
+    if typ = "" then None else Some typ
+  else None
+
+let lower_function_call_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None ->
+      add_ir_source_blocker ctx "official-irsource-function-call-payload-missing"
+  | Some payload -> (
+      match
+        ( json_string_value "functionName" payload,
+          assoc_string_list "argumentExpressionInputWireIds" payload,
+          assoc_string_list "valueDependencyWireIds" payload,
+          json_string_value "expressionType" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | None, _, _, _, _ ->
+          add_ir_source_blocker ctx "official-irsource-function-call-name-missing"
+      | _, _, _, _, None ->
+          add_ir_source_blocker ctx "official-irsource-function-call-output-missing"
+      | Some function_name, argument_wire_ids, _value_dependency_wire_ids,
+        expression_type,
+        Some output_wire_id -> (
+          match identity_type_argument function_name with
+          | None ->
+              add_ir_source_blocker ctx
+                ("official-irsource-function-call-unsupported:" ^ function_name)
+          | Some identity_type -> (
+              let input_wire_mismatch =
+                argument_wire_ids <> instruction.input_wire_ids
+              in
+              let output_wire_mismatch =
+                instruction.output_wire_ids <> [ output_wire_id ]
+              in
+              if input_wire_mismatch then
+                add_ir_source_blocker ctx
+                  "official-irsource-function-call-input-wire-mismatch";
+              if output_wire_mismatch then
+                add_ir_source_blocker ctx
+                  "official-irsource-function-call-output-wire-mismatch";
+              match argument_wire_ids with
+              | [ argument_wire_id ] -> (
+                  let expected_type = Some identity_type in
+                  let expression_type =
+                    match expression_type with
+                    | Some _ as typ -> typ
+                    | None -> wire_type circuit output_wire_id
+                  in
+                  let argument_type = wire_type circuit argument_wire_id in
+                  let output_type = wire_type circuit output_wire_id in
+                  let expression_type_mismatch =
+                    expression_type <> expected_type
+                  in
+                  let argument_type_mismatch = argument_type <> expected_type in
+                  let output_type_mismatch =
+                    Option.is_some output_type && output_type <> expected_type
+                  in
+                  if expression_type_mismatch then
+                    add_ir_source_blocker ctx
+                      "official-irsource-function-call-expression-type-mismatch";
+                  if argument_type_mismatch then
+                    add_ir_source_blocker ctx
+                      "official-irsource-function-call-argument-type-mismatch";
+                  if output_type_mismatch then
+                    add_ir_source_blocker ctx
+                      "official-irsource-function-call-output-type-mismatch";
+                  match
+                    ( field_byte_widths_for_type expected_type,
+                      wire_memory ctx argument_wire_id,
+                      wire_widths ctx circuit argument_wire_id,
+                      wire_widths ctx circuit output_wire_id )
+                  with
+                  | Error reason, _, _, _
+                  | _, Error reason, _, _
+                  | _, _, Error reason, _
+                  | _, _, _, Error reason ->
+                      add_ir_source_blocker_or_defer ctx reason
+                  | Ok expected_widths, Ok argument_indices, Ok argument_widths,
+                    Ok output_widths ->
+                      if expected_widths <> argument_widths then
+                        add_ir_source_blocker ctx
+                          "official-irsource-function-call-argument-width-mismatch"
+                      else if expected_widths <> output_widths then
+                        add_ir_source_blocker ctx
+                          "official-irsource-function-call-width-mismatch"
+                      else if List.length argument_indices <> List.length output_widths
+                      then
+                        add_ir_source_blocker ctx
+                          "official-irsource-function-call-input-width-mismatch"
+                      else if
+                        expression_type_mismatch || argument_type_mismatch
+                        || output_type_mismatch || input_wire_mismatch
+                        || output_wire_mismatch
+                      then ()
+                      else
+                        let output_indices =
+                          List.map
+                            (fun argument_index ->
+                              emit_copy ~source_instruction:instruction ctx
+                                argument_index)
+                            argument_indices
+                        in
+                        set_wire_memory ctx
+                          ~binding_kind:"identity-function-call-output" circuit
+                          output_wire_id output_widths output_indices)
+              | _ ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-function-call-arity-unsupported")))
+
 let scalar_wire_memory ctx wire_id =
   match wire_memory ctx wire_id with
   | Ok [ index ] -> Ok index
@@ -3053,11 +3178,6 @@ let lower_binary_op_instruction ctx circuit instruction =
                   set_wire_memory ctx ~binding_kind:"binary-op-output" circuit
                     output_wire_id output_widths [ output_index ]))
   | None -> add_ir_source_blocker ctx "official-irsource-binary-op-payload-missing"
-
-let wire_type circuit wire_id =
-  match wire_by_id circuit.wires wire_id with
-  | None -> None
-  | Some wire -> wire.typ
 
 let wire_role circuit wire_id =
   match wire_by_id circuit.wires wire_id with
@@ -3656,6 +3776,7 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_pad_bytes_literal
   | Expr_uint_literal ->
       lower_literal_instruction ctx circuit instruction
+  | Expr_function_call -> lower_function_call_instruction ctx circuit instruction
   | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
   | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
   | Wire_branch -> lower_branch_return_instruction ctx circuit instruction
