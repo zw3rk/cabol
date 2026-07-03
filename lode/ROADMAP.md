@@ -3545,7 +3545,13 @@ dependencies.
   that input split exits cleanly (`exit=0`), so the split is cheap and
   the remaining blocker is downstream output/final proof-search scale;
   do not retry early input contradiction alone as Bank-12 closure. A
-  later bank-13
+  later payout-hypothesis clearing scratch keeps the input split, clears
+  the attacker-output/lovelace premise before output splitting, and
+  replays `Prepared`, but
+  `CabolBlaster.TheoremsInputContradictionClearPayout` still times out
+  under a 600s wall cap (`exit=124`). Do not promote payout relevance
+  clearing alone; Bank-12 still needs a broader output/final theorem
+  bridge. A later bank-13
   source-pruning pass removed proof-only config-reference, owner
   mirror, and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,

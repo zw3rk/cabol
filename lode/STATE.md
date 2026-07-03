@@ -166,6 +166,17 @@ trace-only checkpoint immediately after that input split prints
 itself is cheap; the remaining Bank-12 blocker is downstream
 output/final proof-search scale.
 
+2026-07-04 bank-12 payout-hypothesis clearing probe: a scratch
+`TheoremsInputContradictionClearPayout.lean` variant in the same
+preserved workspace keeps the cheap input contradiction split, then
+clears the attacker-output/lovelace theorem premise `hSource11` before
+output splitting because the Bank-12 validator body never reads
+`ATTACKER-ADDRESS`. The module replayed `Prepared` and entered
+`CabolBlaster.TheoremsInputContradictionClearPayout`, but the theorem
+tail still timed out under a 600s wall cap (`exit=124`). Do not promote
+the payout relevance cut alone; Bank-12 still needs a broader
+output/final theorem-shape or residual-proof bridge.
+
 2026-07-02 bank-13 pruning follow-up: the almost-there cheque-id theorem
 now drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

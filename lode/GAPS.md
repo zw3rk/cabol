@@ -763,6 +763,14 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > so the input split itself is cheap; the residual blocker is later
 > output/final proof-search scale. Do not retry early input
 > contradiction alone as Bank-12 closure.
+> A later payout-hypothesis clearing scratch kept that input split and
+> cleared the attacker-output/lovelace premise `hSource11` before output
+> splitting, because the validator body does not read the attacker
+> address. It replayed `Prepared` and entered
+> `CabolBlaster.TheoremsInputContradictionClearPayout`, but still timed
+> out under a 600s wall cap (`exit=124`). Do not promote payout
+> relevance clearing alone; Bank-12 still needs a broader output/final
+> theorem-shape or residual-proof bridge.
 > A later bank-13 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata while preserving the valid-cheque-id before/after witnesses.
