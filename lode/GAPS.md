@@ -189,6 +189,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > The optimizer finished at `total=640251` with no SMT `unknown constant`
 > errors. Do not promote script-info splitting alone; Bank-02 needs a
 > spending-path residual/proof-shape bridge.
+> A follow-up output-0 bridge in the same workspace added theorem-side
+> witnesses that output 0 is the account-script continuation and carries
+> the expected balance and owner datum fields. The direct bridge again
+> proved the five non-spending branches but left `SpendingScript` as Lean
+> `unsolved goals` after optimizer `total=12062801`; a generated-prelude
+> variant that threaded those witnesses through the main simplification
+> path timed out under a 600s shell cap before any Blaster proof marker.
+> Do not promote indexed output-0 assumptions alone; they increase proof
+> scale without closing the spending-path bridge.
 > A later `/tmp/cabol-bank02-codex-next` scratch reducer taught the local
 > Blaster `OptimizeApp` success-state path to consume direct
 > `cabolContinueValue` frames for final-argument CEK builtins

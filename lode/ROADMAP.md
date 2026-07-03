@@ -3073,6 +3073,15 @@ dependencies.
   `CabolBlaster.Theorems` under a 900s shell cap after replaying
   `Prepared` and without Lean tactic errors. Keep Bank-02 classified as
   proof-shape/search, not a short-timeout artifact.
+  A later output-0 bridge in
+  `/tmp/cabol-bank02-theorem-trace/bank-02-mutual-exclusion.blaster`
+  forced output 0 to be the account-script continuation with matching
+  balance and owner datum fields. The direct theorem proved the five
+  non-spending script-purpose branches but still left `SpendingScript`
+  unsolved after optimizer `total=12062801`; a generated-prelude variant
+  carrying the same witnesses through the main theorem simplification
+  timed out under a 600s shell cap before any Blaster proof marker. Do
+  not promote indexed output-0 witnesses as a standalone Bank-02 fix.
   A later scratch owner-datum bridge in
   `/tmp/cabol-bank02-clean-head/bank-02-mutual-exclusion.blaster`
   unfolded `cabolData_owner_pkh_of_account_datum`,

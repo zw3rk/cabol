@@ -931,6 +931,20 @@ with no SMT `unknown constant` errors. Do not promote script-info
 splitting alone; Bank-02's remaining proof bridge is the spending-path
 residual/proof shape.
 
+2026-07-03 bank-02 output-0 bridge follow-up: the same preserved
+workspace tested stronger theorem-side witnesses that force output 0 to
+be the account-script continuation and to carry the expected balance and
+owner datum fields. `TheoremsOutput0Bridge.lean` proves the same five
+non-spending script-purpose branches, but still leaves the
+`SpendingScript` branch as Lean `unsolved goals`; the optimizer finishes
+at `total=12062801` with no SMT `unknown constant` errors. A generated
+prelude variant, `TheoremsOutput0Generated.lean`, threaded the output-0
+witnesses through the main theorem simplification path, but timed out
+under a 600s shell cap before emitting any Blaster proof marker. Do not
+promote indexed output-0 assumptions as a standalone Bank-02 fix; they
+increase proof-search/elaboration scale without closing the spending
+path.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and
