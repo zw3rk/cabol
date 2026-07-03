@@ -2525,22 +2525,29 @@ lowered through upstream `less_than` with reversed operands), boolean
 unary `NOT` over a Boolean expression (`not`), Boolean binary `AND` /
 `OR` over Boolean operands (`cond_select` with `00` / `01` immediates),
 typed literal expressions, and `identity<T>` function calls for
-scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values. `Field`
-identity calls remain blocked in the official IrSource writer until
-that scalarization policy is implemented there. `Uint<N>` literals are
-encoded as fixed-width big-endian immediates and fail closed if
-malformed, negative, or overwide; Boolean literals use `00` / `01`; byte
-literals preserve exact payload bytes; padded byte literals append zero
-bytes to the declared width. `identity<T>` validates exactly one
+scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values. The writer
+also lowers expression-level `condition ? then : else` rows for the same
+scalarized value domains by emitting one `cond_select` per output field.
+`Field` identity calls and `Field` conditional branches remain blocked
+in the official IrSource writer until that scalarization policy is
+implemented there. `Uint<N>` literals are encoded as fixed-width
+big-endian immediates and fail closed if malformed, negative, or
+overwide; Boolean literals use `00` / `01`; byte literals preserve exact
+payload bytes; padded byte literals append zero bytes to the declared
+width. `identity<T>` validates exactly one
 argument with matching argument/expression/output type, cross-checks the
 payload argument and output wires against the typed instruction row, and
 lowers to checked `copy` instructions recorded under
-`identity-function-call-output` in the IrSource map. Non-identity
+`identity-function-call-output` in the IrSource map. Conditional
+expressions validate a Boolean condition, matching then/else/output
+types, typed-row input/output wire consistency, and identical field
+widths before recording a `conditional-output` binding. Non-identity
 function-call rows, including known crypto helper names, remain blocked
 at the IrSource layer until their official builtin semantics are pinned.
-The identity slice is an IrSource candidate-only broadening at this
-point; it has not yet joined the verified proof-runner promoted official
-success set. The first promoted literal branch shape covers
+The identity and expression-conditional slices are IrSource
+candidate-only broadenings at this point; they have not yet joined the
+verified proof-runner promoted official success set. The first promoted
+literal branch shape covers
 `IF INPUT-VALUE EQUAL 0` with returning branch arms. The currently
 promoted branch/literal shapes lower `wire.branch` to `cond_select` plus
 `output`, promote through external validation, delegated proof artifact

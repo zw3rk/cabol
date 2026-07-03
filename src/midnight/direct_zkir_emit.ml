@@ -3050,6 +3050,125 @@ let scalar_wire_memory ctx wire_id =
   | Ok _ -> Error "official-irsource-scalar-wire-width-unsupported"
   | Error reason -> Error reason
 
+let lower_conditional_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None ->
+      add_ir_source_blocker ctx "official-irsource-conditional-payload-missing"
+  | Some payload -> (
+      match
+        ( json_string_value "conditionInputWireId" payload,
+          json_string_value "thenInputWireId" payload,
+          json_string_value "elseInputWireId" payload,
+          json_string_value "expressionType" payload,
+          json_string_value "outputExpressionWireId" payload )
+      with
+      | None, _, _, _, _ ->
+          add_ir_source_blocker ctx
+            "official-irsource-conditional-condition-input-missing"
+      | _, None, _, _, _ ->
+          add_ir_source_blocker ctx
+            "official-irsource-conditional-then-input-missing"
+      | _, _, None, _, _ ->
+          add_ir_source_blocker ctx
+            "official-irsource-conditional-else-input-missing"
+      | _, _, _, _, None ->
+          add_ir_source_blocker ctx "official-irsource-conditional-output-missing"
+      | Some condition_wire_id, Some then_wire_id, Some else_wire_id,
+        expression_type,
+        Some output_wire_id -> (
+          let expected_input_wire_ids =
+            [ condition_wire_id; then_wire_id; else_wire_id ]
+          in
+          let input_wire_mismatch =
+            instruction.input_wire_ids <> expected_input_wire_ids
+          in
+          let output_wire_mismatch =
+            instruction.output_wire_ids <> [ output_wire_id ]
+          in
+          if input_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-conditional-input-wire-mismatch";
+          if output_wire_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-conditional-output-wire-mismatch";
+          let result_type =
+            match expression_type with
+            | Some _ as typ -> typ
+            | None -> wire_type circuit output_wire_id
+          in
+          let condition_type = wire_type circuit condition_wire_id in
+          let then_type = wire_type circuit then_wire_id in
+          let else_type = wire_type circuit else_wire_id in
+          let output_type = wire_type circuit output_wire_id in
+          let condition_type_mismatch = condition_type <> Some "Boolean" in
+          let then_type_mismatch = then_type <> result_type in
+          let else_type_mismatch = else_type <> result_type in
+          let output_type_mismatch =
+            Option.is_some output_type && output_type <> result_type
+          in
+          if condition_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-conditional-condition-type-mismatch";
+          if then_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-conditional-then-type-mismatch";
+          if else_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-conditional-else-type-mismatch";
+          if output_type_mismatch then
+            add_ir_source_blocker ctx
+              "official-irsource-conditional-output-type-mismatch";
+          match
+            ( scalar_wire_memory ctx condition_wire_id,
+              wire_memory ctx then_wire_id,
+              wire_memory ctx else_wire_id,
+              field_byte_widths_for_type result_type,
+              wire_widths ctx circuit then_wire_id,
+              wire_widths ctx circuit else_wire_id,
+              wire_widths ctx circuit output_wire_id )
+          with
+          | Error reason, _, _, _, _, _, _
+          | _, Error reason, _, _, _, _, _
+          | _, _, Error reason, _, _, _, _
+          | _, _, _, Error reason, _, _, _
+          | _, _, _, _, Error reason, _, _
+          | _, _, _, _, _, Error reason, _
+          | _, _, _, _, _, _, Error reason ->
+              add_ir_source_blocker_or_defer ctx reason
+          | Ok condition_index, Ok then_indices, Ok else_indices,
+            Ok expected_widths, Ok then_widths, Ok else_widths,
+            Ok output_widths ->
+              if expected_widths <> then_widths then
+                add_ir_source_blocker ctx
+                  "official-irsource-conditional-then-width-mismatch"
+              else if expected_widths <> else_widths then
+                add_ir_source_blocker ctx
+                  "official-irsource-conditional-else-width-mismatch"
+              else if expected_widths <> output_widths then
+                add_ir_source_blocker ctx
+                  "official-irsource-conditional-output-width-mismatch"
+              else if
+                List.length then_indices <> List.length else_indices
+                || List.length then_indices <> List.length output_widths
+              then
+                add_ir_source_blocker ctx
+                  "official-irsource-conditional-field-count-mismatch"
+              else if
+                input_wire_mismatch || output_wire_mismatch
+                || condition_type_mismatch || then_type_mismatch
+                || else_type_mismatch || output_type_mismatch
+              then ()
+              else
+                let output_indices =
+                  List.map2
+                    (fun then_index else_index ->
+                      emit_cond_select ~source_instruction:instruction ctx
+                        ~bit:condition_index ~a:then_index ~b:else_index)
+                    then_indices else_indices
+                in
+                set_wire_memory ctx ~binding_kind:"conditional-output" circuit
+                  output_wire_id output_widths output_indices))
+
 let uint_binary_bits payload =
   match
     ( uint_bits_of_type (json_string_value "leftType" payload),
@@ -3777,6 +3896,7 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_uint_literal ->
       lower_literal_instruction ctx circuit instruction
   | Expr_function_call -> lower_function_call_instruction ctx circuit instruction
+  | Expr_conditional -> lower_conditional_instruction ctx circuit instruction
   | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
   | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
   | Wire_branch -> lower_branch_return_instruction ctx circuit instruction

@@ -7149,7 +7149,7 @@ let identity_function_call_encoder_input ?(contract = "IDENTITY-FUNCTION-CALL")
           ] );
     ]
 
-let ir_source_validation_for_encoder_input encoder_input =
+let ir_source_candidate_for_encoder_input encoder_input =
   let model =
     Cabol_midnight.Direct_zkir_emit.model_of_encoder_input encoder_input
   in
@@ -7158,7 +7158,7 @@ let ir_source_validation_for_encoder_input encoder_input =
     | [ circuit ] -> circuit
     | rows ->
         assert_failure
-          (Printf.sprintf "expected one identity circuit, got %d"
+          (Printf.sprintf "expected one irsource circuit, got %d"
              (List.length rows))
   in
   let contract =
@@ -7167,6 +7167,12 @@ let ir_source_validation_for_encoder_input encoder_input =
   let ir_source_result =
     Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_json ~contract
       circuit
+  in
+  (circuit, ir_source_result)
+
+let ir_source_validation_for_encoder_input encoder_input =
+  let circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
   in
   Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_validation_json
     ~circuit ir_source_result
@@ -7227,6 +7233,309 @@ let test_midnight_official_irsource_blocks_field_identity_function_call _ =
     "official-irsource-type-unsupported" ir_source_validation;
   assert_not_contains "field identity avoids generic function blocker"
     "official-irsource-function-call-unsupported" ir_source_validation
+
+let test_midnight_official_irsource_lowers_conditional_expression _ =
+  let module M = Cabol_midnight.Midnight_ir in
+  let loc = Cabol_common.Ast.dummy_loc in
+  let value_type ?picture compact_type =
+    { M.picture; usage = None; compact_type }
+  in
+  let decl storage source_name compact_name value_type =
+    { M.source_name;
+      compact_name;
+      group_path = [];
+      storage;
+      value_type;
+      map_of = None;
+      occurs = None;
+      value = None;
+      loc }
+  in
+  let expr compact = { M.source = compact; compact } in
+  let bool_type = value_type "Boolean" in
+  let bytes32 = value_type ~picture:"X(32)" "Bytes<32>" in
+  let flag = decl M.Linkage "FLAG" "flag" bool_type in
+  let yes_value = decl M.Linkage "YES-VALUE" "yes_value" bytes32 in
+  let no_value = decl M.Linkage "NO-VALUE" "no_value" bytes32 in
+  let choice = decl M.Working "CHOICE" "choice" bytes32 in
+  let ir =
+    { M.contract_name = "OFFICIAL-IRSOURCE-CONDITIONAL";
+      compact_name = "official_irsource_conditional";
+      synthetic_values = [];
+      declarations = [ flag; yes_value; no_value; choice ];
+      conditions = [];
+      circuits =
+        [
+          { M.source_name = "CHOOSE-BYTES";
+            compact_name = "choose_bytes";
+            public_args = [ flag; yes_value; no_value ];
+            return_type = "Bytes<32>";
+            body =
+              [
+                M.Assign
+                  { target = expr "choice";
+                    source = expr "(flag ? yes_value : no_value)";
+                    disclosure = false;
+                    loc };
+                M.Return { value = expr "choice"; value_type = "Bytes<32>"; loc };
+              ];
+            loc };
+        ];
+      diagnostics = [] }
+  in
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "conditional official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "conditional official text records conditional opcode"
+    {|"wireOpcode": "wire.expr.conditional"|} official_text;
+  assert_contains "conditional irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "conditional irsource records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+    official_text;
+  assert_contains "conditional irsource records scalarized input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 5|} official_text;
+  assert_not_contains "conditional irsource no longer blocks opcode"
+    "official-irsource-opcode-unsupported:wire.expr.conditional"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one conditional irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "conditional irsource emits conditional selects"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "conditional irsource emits public outputs"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one conditional irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal
+    "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "conditional map records conditional output binding"
+    {|"bindingKind": "conditional-output"|} ir_source_map_content;
+  assert_contains "conditional map records assignment output binding"
+    {|"bindingKind": "assignment-output"|} ir_source_map_content;
+  assert_contains "conditional map records bytes32 chunking"
+    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
+  assert_contains "conditional map records conditional source opcode"
+    {|"wireOpcode": "wire.expr.conditional"|} ir_source_map_content
+
+let conditional_encoder_input ?(contract = "CONDITIONAL-EXPRESSION")
+    ?(circuit = "conditional_fixture")
+    ?(source_name = "CONDITIONAL-FIXTURE") ?(condition_type = "Boolean")
+    ?(then_type = "Bytes<32>") ?(else_type = "Bytes<32>")
+    ?(expression_type = "Bytes<32>") ?(output_wire_type = "Bytes<32>") () =
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let public_wire wire_id typ =
+    `Assoc
+      [
+        ("wireId", `String wire_id);
+        ("sourceKind", `String "value");
+        ("role", `String "public-input");
+        ("type", `String typ);
+      ]
+  in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String expression_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ( "publicInputWireIds",
+                  `List
+                    [
+                      `String "wire-cond";
+                      `String "wire-then";
+                      `String "wire-else";
+                    ] );
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", `List [ `String "wire-out" ]);
+                ( "wires",
+                  `List
+                    [
+                      public_wire "wire-cond" condition_type;
+                      public_wire "wire-then" then_type;
+                      public_wire "wire-else" else_type;
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-out");
+                          ("sourceKind", `String "expression");
+                          ("type", `String output_wire_type);
+                          ("expressionId", `String "expr-out");
+                        ];
+                    ] );
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-conditional");
+                          ("phase", `String "expression");
+                          ("wireOpcode", `String "wire.expr.conditional");
+                          ( "inputWireIds",
+                            `List
+                              [
+                                `String "wire-cond";
+                                `String "wire-then";
+                                `String "wire-else";
+                              ] );
+                          ("outputWireIds", `List [ `String "wire-out" ]);
+                          ("expressionId", `String "expr-out");
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "conditionInputWireId",
+                                  `String "wire-cond" );
+                                ("thenInputWireId", `String "wire-then");
+                                ("elseInputWireId", `String "wire-else");
+                                ("expressionType", `String expression_type);
+                                ( "valueDependencyWireIds",
+                                  `List
+                                    [
+                                      `String "wire-cond";
+                                      `String "wire-then";
+                                      `String "wire-else";
+                                    ] );
+                                ( "outputExpressionWireId",
+                                  `String "wire-out" );
+                              ] );
+                          ( "sourceInstructionRef",
+                            source_ref "instr-conditional" );
+                        ];
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", `List [ `String "wire-out" ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String "wire-out" );
+                                ("returnType", `String expression_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
+let assert_conditional_candidate_ready label encoder_input expected_num_inputs =
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains (label ^ " conditional candidate is ready")
+    {|"internalShapeReady": true|} ir_source_validation;
+  assert_contains (label ^ " conditional has expected input count")
+    (Printf.sprintf {|"numInputs": %d|} expected_num_inputs)
+    ir_source_validation;
+  assert_contains (label ^ " conditional has no blockers")
+    {|"blockers": []|} ir_source_validation
+
+let test_midnight_official_irsource_lowers_scalar_conditional_rows _ =
+  let boolean_encoder_input =
+    conditional_encoder_input ~contract:"CONDITIONAL-BOOLEAN-IRSOURCE"
+      ~circuit:"conditional_boolean" ~source_name:"CONDITIONAL-BOOLEAN"
+      ~then_type:"Boolean" ~else_type:"Boolean" ~expression_type:"Boolean"
+      ~output_wire_type:"Boolean" ()
+  in
+  assert_conditional_candidate_ready "boolean" boolean_encoder_input 3;
+  let uint_encoder_input =
+    conditional_encoder_input ~contract:"CONDITIONAL-UINT-IRSOURCE"
+      ~circuit:"conditional_uint" ~source_name:"CONDITIONAL-UINT"
+      ~then_type:"Uint<64>" ~else_type:"Uint<64>"
+      ~expression_type:"Uint<64>" ~output_wire_type:"Uint<64>" ()
+  in
+  assert_conditional_candidate_ready "uint" uint_encoder_input 3
+
+let test_midnight_official_irsource_blocks_malformed_conditional_row _ =
+  let encoder_input =
+    conditional_encoder_input ~contract:"CONDITIONAL-BAD-CONDITION"
+      ~circuit:"conditional_bad_condition"
+      ~source_name:"CONDITIONAL-BAD-CONDITION" ~condition_type:"Uint<64>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "malformed conditional row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "malformed conditional row blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "malformed conditional row reports condition type mismatch"
+    "official-irsource-conditional-condition-type-mismatch"
+    ir_source_validation;
+  assert_not_contains "malformed conditional row avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.conditional"
+    ir_source_validation
+
+let test_midnight_official_irsource_blocks_conditional_output_type_mismatch
+    _ =
+  let encoder_input =
+    conditional_encoder_input ~contract:"CONDITIONAL-BAD-OUTPUT"
+      ~circuit:"conditional_bad_output" ~source_name:"CONDITIONAL-BAD-OUTPUT"
+      ~output_wire_type:"Bytes<16>" ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "conditional output mismatch keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "conditional output mismatch blocks irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "conditional output mismatch reports type blocker"
+    "official-irsource-conditional-output-type-mismatch"
+    ir_source_validation;
+  assert_not_contains "conditional output mismatch avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.conditional"
+    ir_source_validation
 
 let test_midnight_manifest_records_map_boundary_metadata _ =
   let program = parse_map_abi_program () in
@@ -31565,6 +31874,15 @@ let suite =
          >:: test_midnight_official_irsource_blocks_identity_wire_divergence;
          "official irsource blocks field identity function call"
          >:: test_midnight_official_irsource_blocks_field_identity_function_call;
+         "official irsource lowers conditional expression"
+         >:: test_midnight_official_irsource_lowers_conditional_expression;
+         "official irsource lowers scalar conditional rows"
+         >:: test_midnight_official_irsource_lowers_scalar_conditional_rows;
+         "official irsource blocks malformed conditional row"
+         >:: test_midnight_official_irsource_blocks_malformed_conditional_row;
+         "official irsource blocks conditional output type mismatch"
+         >::
+         test_midnight_official_irsource_blocks_conditional_output_type_mismatch;
          "manifest records map boundary metadata"
          >:: test_midnight_manifest_records_map_boundary_metadata;
          "direct handoff allows disclosed map insert"
