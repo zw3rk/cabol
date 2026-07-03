@@ -2955,7 +2955,12 @@ exact `OCTET-VECTOR LENGTH 32` disclosed writes, the v2 IrSource
 candidate now also emits official `output` instructions for the
 assigned ledger-write memory slots; the IrSource map labels those rows
 as `outputKind: ledger-write` with output wire/name/type metadata, while
-ordinary return outputs are labeled `return-value`. Disclosed ledger map
+ordinary return outputs are labeled `return-value`. The proof-runner
+contract now also derives `proofRunnerOutputContract` from
+`proofPlan.circuits[].localProofOutputs`, records required proof-output
+counts, and validates structured `ledgerWrites` proof-output rows for
+simple scalar and exact `Bytes<32>` disclosed-write replay while
+redacting payloads in `proofRunnerOutputValidation`. Disclosed ledger map
 inserts reach the gate through a ledger map wire plus a
 `wire.map-insert` payload marked `disclosure: true`. The emitter now
 exposes
@@ -3874,10 +3879,14 @@ circuits can now reach this stage too, with preview text that includes
 metadata for the ledger-write proof output. The official IrSource
 candidate now emits `output` rows for scalarized ledger-write assignment
 fields and records `ledger-write` output metadata in the candidate map;
-proof-runner output contract/validation and Compact-managed disclosed
-write comparison remain MZK-L work. Witness-callback circuits whose
-callbacks have typed witness-storage return sinks can now reach this
-stage as well. The full privacy bulletin board reaches raw-preview,
+proof-runner output contracts and scoped structured ledger-write output
+validation are also present for scalar and exact fixed-byte disclosed
+write replay. Compact-managed disclosed-write comparison, the `DISCLOSE
+source TO target` alias path, verified-promotion evidence, grouped
+output ordering, and map-output semantics remain MZK-L work.
+Witness-callback circuits whose callbacks have typed witness-storage
+return sinks can now reach this stage as well. The full privacy bulletin
+board reaches raw-preview,
 raw-encoder, raw-text candidate, and final experimental raw-artifact
 handoff for both `post_message` and `clear_message`; when the Compact
 toolchain is not invoked or proof artifacts are absent, comparison still

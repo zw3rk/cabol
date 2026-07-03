@@ -6091,6 +6091,66 @@ let official_proof_runner_input_contract_json midnight_abi =
         ("inputValueStatus", `String "not-supplied-by-compile");
       ] )
 
+let official_proof_runner_output_contract_json midnight_abi =
+  let proof_plan = field_or_null "proofPlan" midnight_abi in
+  let circuits = assoc_list "circuits" proof_plan in
+  let circuit_rows =
+    circuits
+    |> List.map (fun row ->
+           let local_outputs = field_or_null "localProofOutputs" row in
+           let ledger_writes = assoc_list "ledgerWrites" local_outputs in
+           let return_value = field_or_null "returnValue" local_outputs in
+           let return_value_present =
+             match json_bool_opt "present" return_value with
+             | Some value -> value
+             | None -> false
+           in
+           let return_output_count = if return_value_present then 1 else 0 in
+           let ledger_write_output_count = List.length ledger_writes in
+           `Assoc
+             [
+               ("compactName", field_or_null "compactName" row);
+               ("proofSurface", field_or_null "proofSurface" row);
+               ("proofRequired", field_or_null "proofRequired" row);
+               ("ledgerWrites", `List ledger_writes);
+               ("returnValue", return_value);
+               ("ledgerWriteOutputCount", `Int ledger_write_output_count);
+               ("returnValuePresent", `Bool return_value_present);
+               ("returnOutputCount", `Int return_output_count);
+               ( "requiredProofOutputCount",
+                 `Int (ledger_write_output_count + return_output_count) );
+             ])
+  in
+  let sum_field name =
+    circuit_rows
+    |> List.fold_left
+         (fun acc row ->
+           match field_or_null name row with `Int value -> acc + value | _ -> acc)
+         0
+  in
+  let ledger_write_output_count = sum_field "ledgerWriteOutputCount" in
+  let return_output_count = sum_field "returnOutputCount" in
+  let required_proof_output_count =
+    ledger_write_output_count + return_output_count
+  in
+  ( required_proof_output_count,
+    ledger_write_output_count,
+    return_output_count,
+    `Assoc
+      [
+        ("format", `String "cabol-official-proof-runner-output-contract");
+        ("version", `Int 1);
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("proofPlanArtifact", `String midnight_abi_artifact_name);
+        ("proofPlan", proof_plan);
+        ("circuitCount", `Int (List.length circuit_rows));
+        ("circuits", `List circuit_rows);
+        ("ledgerWriteOutputCount", `Int ledger_write_output_count);
+        ("returnOutputCount", `Int return_output_count);
+        ("requiredProofOutputCount", `Int required_proof_output_count);
+        ("outputValueStatus", `String "not-supplied-by-proof-runner");
+      ] )
+
 let absolute_file_size path =
   try
     let stat = Unix.stat path in
@@ -6298,6 +6358,7 @@ let byte_length_policy row =
 
 let validation_phase_for_section = function
   | "witnessReturns" -> "proof-setup"
+  | "ledgerWrites" | "returnValue" -> "proof-output"
   | _ -> "input-adapter"
 
 let replay_failure ~section ~name code =
@@ -7429,6 +7490,202 @@ let verifier_result_from_output ~expected_circuit ~verification_output
           ~failure_codes (),
         failure_codes )
 
+let proof_output_failure ~section ~name code =
+  Printf.sprintf "%s:proof-output:%s:%s" code section name
+
+let proof_output_section_failure section code =
+  Printf.sprintf "%s:proof-output:%s" code section
+
+let proof_output_contract_circuit output_contract circuit =
+  assoc_list "circuits" output_contract
+  |> List.find_opt (fun row ->
+         match assoc_string "compactName" row with
+         | Some name ->
+             String.equal (normalized_replay_name name)
+               (normalized_replay_name circuit)
+         | None -> false)
+
+let proof_output_value_failures ~section ~name boundary output_row =
+  let replay_prefix = "official-proof-runner-replay-" in
+  replay_value_validation_failures_named ~section ~name boundary output_row
+  |> List.map (fun failure ->
+         if string_has_prefix ~prefix:replay_prefix failure then
+           "official-proof-runner-output-"
+           ^ String.sub failure (String.length replay_prefix)
+               (String.length failure - String.length replay_prefix)
+         else failure)
+
+let redacted_proof_output_row_json ~section boundary output_row =
+  let name = replay_row_display_name boundary in
+  `Assoc
+    [
+      ("section", `String section);
+      ("compactName", `String name);
+      ("failurePhase", `String "proof-output");
+      ("outputKind", field_or_null "outputKind" boundary);
+      ("producedBy", field_or_null "producedBy" boundary);
+      ("boundaryKind", boundary_field_or_return "boundaryKind" "returnBoundaryKind" boundary);
+      ("compactType", boundary_field_or_return "compactType" "returnType" boundary);
+      ("valuePresent", `Bool (replay_payload_has_value output_row));
+      ("valueRefPresent", `Bool (replay_payload_has_value_ref output_row));
+      ("payloadRedacted", `Bool true);
+    ]
+
+let proof_output_section_validation ~section ~expected_rows output_rows =
+  let expected_names =
+    expected_rows
+    |> List.filter_map (fun row ->
+           replay_row_key row |> Option.map (fun key -> (key, row)))
+  in
+  let output_names =
+    output_rows
+    |> List.filter_map (fun row ->
+           replay_row_key row |> Option.map (fun key -> (key, row)))
+  in
+  let output_keys = List.map fst output_names in
+  let expected_keys = List.map fst expected_names in
+  let missing =
+    expected_names
+    |> List.filter_map (fun (key, row) ->
+           if List.exists (String.equal key) output_keys then None
+           else
+             Some
+               (proof_output_failure ~section
+                  ~name:(replay_row_display_name row)
+                  "official-proof-runner-output-missing-ledger-write"))
+  in
+  let extra =
+    output_names
+    |> List.filter_map (fun (key, row) ->
+           if List.exists (String.equal key) expected_keys then None
+           else
+             Some
+               (proof_output_failure ~section
+                  ~name:(replay_row_display_name row)
+                  "official-proof-runner-output-extra-ledger-write"))
+  in
+  let duplicate =
+    duplicate_replay_names output_rows
+    |> List.map (fun key ->
+           proof_output_failure ~section ~name:key
+             "official-proof-runner-output-duplicate-ledger-write")
+  in
+  let value_failures, redacted_rows =
+    expected_names
+    |> List.filter_map (fun (key, boundary) ->
+           match List.assoc_opt key output_names with
+           | None -> None
+           | Some output_row -> Some (boundary, output_row))
+    |> List.map (fun (boundary, output_row) ->
+           let name = replay_row_display_name boundary in
+           ( proof_output_value_failures ~section ~name boundary output_row,
+             redacted_proof_output_row_json ~section boundary output_row ))
+    |> List.split
+  in
+  ( missing @ extra @ duplicate @ List.concat value_failures,
+    redacted_rows )
+
+let proof_output_validation_json ~expected_circuit ~output_contract
+    ~proof_output ~proof_output_file_failures =
+  let circuit_contract =
+    proof_output_contract_circuit output_contract expected_circuit
+  in
+  let expected_ledger_writes =
+    match circuit_contract with
+    | Some row -> assoc_list "ledgerWrites" row
+    | None -> []
+  in
+  let expected_ledger_write_count = List.length expected_ledger_writes in
+  let structured_required = expected_ledger_write_count > 0 in
+  let base_fields ?actual_circuit ?(ledger_write_rows = []) ?(redacted_rows = [])
+      ~status ~failures () =
+    `Assoc
+      [
+        ("format", `String "cabol-official-proof-runner-output-validation");
+        ("version", `Int 1);
+        ("target", `String "MIDNIGHT-ZKIR-V1");
+        ("expectedCircuit", `String expected_circuit);
+        ("actualCircuit", option_string_json actual_circuit);
+        ( "structuredLedgerWriteOutputsRequired",
+          `Bool structured_required );
+        ( "expectedLedgerWriteOutputCount",
+          `Int expected_ledger_write_count );
+        ("observedLedgerWriteOutputCount", `Int (List.length ledger_write_rows));
+        ("status", `String status);
+        ("failures", string_list_json failures);
+        ("ledgerWrites", `List redacted_rows);
+        ("payloadRedacted", `Bool true);
+      ]
+  in
+  if proof_output_file_failures <> [] then
+    ( base_fields ~status:"proof-output-file-invalid"
+        ~failures:proof_output_file_failures (),
+      [] )
+  else if not structured_required then
+    ( base_fields ~status:"proof-output-opaque-accepted-no-ledger-writes"
+        ~failures:[] (),
+      [] )
+  else
+    try
+      let proof_output_json = Yojson.Safe.from_file proof_output in
+      let actual_circuit = json_string_opt "circuit" proof_output_json in
+      let circuit_failures =
+        match actual_circuit with
+        | None ->
+            [
+              proof_output_section_failure "circuit"
+                "official-proof-runner-output-circuit-missing";
+            ]
+        | Some actual
+          when String.equal (normalized_replay_name actual)
+                 (normalized_replay_name expected_circuit) ->
+            []
+        | Some _ ->
+            [
+              proof_output_section_failure "circuit"
+                "official-proof-runner-output-circuit-mismatch";
+            ]
+      in
+      let ledger_write_failures, ledger_write_rows, redacted_rows =
+        match assoc "ledgerWrites" proof_output_json with
+        | Some (`List rows) ->
+            let failures, redacted_rows =
+              proof_output_section_validation ~section:"ledgerWrites"
+                ~expected_rows:expected_ledger_writes rows
+            in
+            (failures, rows, redacted_rows)
+        | None ->
+            ( [
+                proof_output_section_failure "ledgerWrites"
+                  "official-proof-runner-output-ledger-writes-missing";
+              ],
+              [],
+              [] )
+        | Some _ ->
+            ( [
+                proof_output_section_failure "ledgerWrites"
+                  "official-proof-runner-output-ledger-writes-not-array";
+              ],
+              [],
+              [] )
+      in
+      let failures = circuit_failures @ ledger_write_failures in
+      let status =
+        if failures = [] then "proof-output-valid"
+        else "proof-output-schema-invalid"
+      in
+      ( base_fields ?actual_circuit ~ledger_write_rows ~redacted_rows ~status
+          ~failures (),
+        failures )
+    with _ ->
+      let failures =
+        [
+          proof_output_section_failure "proofOutput"
+            "official-proof-runner-proof-output-invalid-json";
+        ]
+      in
+      (base_fields ~status:"proof-output-invalid-json" ~failures (), failures)
+
 let official_proof_runner_contract_result ?proof_artifacts_file ~requested_official
     ~output_dir ~official_proof_runner_config ~official_proof_tool_lifecycle
     ~midnight_abi () =
@@ -7514,6 +7771,12 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
   let required_replay_input_count, replay_input_contract =
     official_proof_runner_input_contract_json midnight_abi
   in
+  let ( required_proof_output_count,
+        required_ledger_write_output_count,
+        required_return_output_count,
+        proof_output_contract ) =
+    official_proof_runner_output_contract_json midnight_abi
+  in
   let discovery_status =
     match runner_command, runner_available with
     | None, _ -> "not-configured"
@@ -7533,6 +7796,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
       ?(proof_runner_succeeded = false) ?(runner_invocation = `Null)
       ?(proof_output = `Null) ?(verification_output = `Null)
       ?(verifier_result = verifier_result_json ~status:"not-run" ())
+      ?(proof_output_validation = `Null)
       ?(output_validation_status = "not-run") ~status ~version_probe_status
       ~tool_version ~version_probe ~ready_for_replay ~failures ~message () =
     let json =
@@ -7633,6 +7897,14 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
             replay_input_contract );
           ( "requiredReplayInputCount",
             `Int required_replay_input_count );
+          ( "proofRunnerOutputContract",
+            proof_output_contract );
+          ( "requiredProofOutputCount",
+            `Int required_proof_output_count );
+          ( "requiredLedgerWriteOutputCount",
+            `Int required_ledger_write_output_count );
+          ( "requiredReturnOutputCount",
+            `Int required_return_output_count );
           ( "runtimeInputValueStatus",
             `String runtime_input_value_status );
           ("readyForReplay", `Bool ready_for_replay);
@@ -7642,6 +7914,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
           ("proofOutput", proof_output);
           ("verificationOutput", verification_output);
           ("verifierResult", verifier_result);
+          ("proofRunnerOutputValidation", proof_output_validation);
           ("proofRunnerOutputValidationStatus", `String output_validation_status);
           ("proofRunnerSucceeded", `Bool proof_runner_succeeded);
           ( "proofRunnerSuccessTrusted",
@@ -7916,12 +8189,19 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ]
                       else []
                     in
+                    let proof_output_validation, proof_output_schema_failures =
+                      proof_output_validation_json
+                        ~expected_circuit:circuit
+                        ~output_contract:proof_output_contract ~proof_output
+                        ~proof_output_file_failures:proof_output_failures
+                    in
                     let verifier_result, verification_failures =
                       verifier_result_from_output ~expected_circuit:circuit
                         ~verification_output ~verification_output_file_failures
                     in
                     let output_failures =
-                      proof_output_failures @ verification_output_file_failures
+                      proof_output_failures @ proof_output_schema_failures
+                      @ verification_output_file_failures
                     in
                     let failures = output_failures @ verification_failures in
                     if failures <> [] then
@@ -7944,6 +8224,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~proof_output:proof_output_json
                         ~verification_output:verification_output_json
                         ~verifier_result
+                        ~proof_output_validation
                         ~output_validation_status:
                           "proof-runner-output-validation-failed"
                         ~ready_for_replay:false ~failures
@@ -7967,6 +8248,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~proof_output:proof_output_json
                         ~verification_output:verification_output_json
                         ~verifier_result
+                        ~proof_output_validation
                         ~output_validation_status:
                           "proof-runner-outputs-present-verified"
                         ~ready_for_replay:true ~failures:[]
@@ -8013,6 +8295,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~proof_output:proof_output_json
                         ~verification_output:verification_output_json
                         ~verifier_result
+                        ~proof_output_validation
                         ~output_validation_status:
                           "proof-runner-outputs-present-verified"
                         ~ready_for_replay:true
@@ -8101,6 +8384,9 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   let proof_output = field_or_null "proofOutput" runner_json in
   let verification_output = field_or_null "verificationOutput" runner_json in
   let verifier_result = field_or_null "verifierResult" runner_json in
+  let proof_output_validation =
+    field_or_null "proofRunnerOutputValidation" runner_json
+  in
   let replay_input_validation =
     field_or_null "replayInputValidation" runner_json
   in
@@ -8263,6 +8549,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
         field_or_null "runtimeInputValueStatus" runner_json );
       ( "proofRunnerOutputValidationStatus",
         field_or_null "proofRunnerOutputValidationStatus" runner_json );
+      ("proofRunnerOutputValidation", proof_output_validation);
       ("proofOutput", proof_output);
       ("verificationOutput", verification_output);
       ("verifierResult", verifier_result);
@@ -8358,6 +8645,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "verifierResult.status";
                   "verifierResult.successField";
                   "verifierResult.success";
+                  "proofRunnerOutputValidation.status";
                   "digestBinding.status";
                 ] );
           ] );
@@ -8371,6 +8659,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
               field_or_null "plannedInvocationContract" runner_json );
             ( "proofRunnerInputContract",
               field_or_null "proofRunnerInputContract" runner_json );
+            ( "proofRunnerOutputContract",
+              field_or_null "proofRunnerOutputContract" runner_json );
           ] );
       ( "officialDirectProofRunner",
         official_proof_runner_contract.proof_runner_json );

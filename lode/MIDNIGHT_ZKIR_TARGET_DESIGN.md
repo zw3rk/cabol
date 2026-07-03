@@ -1321,7 +1321,7 @@ evidence.
 | 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers only when component field widths exactly match output field widths, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, the first source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, the first source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, the first source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, and the first source-level `GOBACK RETURNING TRUE` Boolean literal return have verified proof-runner promotion evidence; Boolean / `Uint<N>` constant wires now initialize directly. `Field`, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, vector length, includes, indexed reads, packed/intra-field byte slice, packed byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
 | 3 | Freeze replay input and verifier output schemas (`MZK-J`) | Current replay artifact contract and fake-runner coverage | Finalize versioned replay JSON fields for public inputs, ledger snapshots, witness returns, proof artifacts, command summaries, proof output, verifier output, runner status, digests, and redaction. | Stale ABI/proof-index digests, wrong circuit, malformed command outputs, missing success flags, schema-valid verifier rejection, and untrusted success all fail by machine phase/code. |
 | 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, snapshot-root derived proof input, selected-value proof-input staging, and selected-entry commitment staging | Lower membership/non-membership evidence, duplicate-key policy, selected-entry assertion, and selected-value membership binding into IrSource/proof semantics. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
-| 5 | Disclosed scalar and byte-vector writes (`MZK-L.1`) | Scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE` assignments now emit v2 IrSource `output` rows for ledger-write wires, and the IrSource map labels those rows as `outputKind: ledger-write` with target metadata; proof-output replay contract/validation and Compact-managed write comparison remain open. | Promote `MOVE source TO ledger-target WITH DISCLOSURE` and `DISCLOSE source TO ledger-target` to official public output metadata, separate from return outputs. | Scalar and byte-vector write fixtures compare against Compact-managed output, and ABI/proof-plan/source-map/manifest rows name each ledger target precisely. |
+| 5 | Disclosed scalar and byte-vector writes (`MZK-L.1`) | Scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE` assignments now emit v2 IrSource `output` rows for ledger-write wires, the IrSource map labels those rows as `outputKind: ledger-write` with target metadata, and the proof runner carries a `proofRunnerOutputContract` plus scoped structured `ledgerWrites` validation for scalar and exact `Bytes<32>` disclosed-write fixtures. Compact-managed write comparison, `DISCLOSE source TO target`, and full promotion remain open. | Promote `MOVE source TO ledger-target WITH DISCLOSURE` and `DISCLOSE source TO ledger-target` to official public output metadata, separate from return outputs. | Scalar and byte-vector write fixtures compare against Compact-managed output, and ABI/proof-plan/source-map/manifest rows name each ledger target precisely. |
 | 6 | Group disclosure and map output ordering (`MZK-L.2`) | MZK-L.1 plus an explicit v1 ordering rule | Define deterministic group field expansion, repeated writes to the same ledger field, map insert/update rows, and read-modify-write map output semantics. | Manifests, source maps, proof outputs, replay files, and comparison artifacts preserve write order and distinguish scalar, group, and map outputs. |
 | 7 | Full witness/private input promotion (`MZK-M`) | Proof-output and replay schemas; candidate-only private input layout from `MZK-M-00` | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and callback rows to private proof input wires with proof-setup validation and redacted replay. | Bad witness values never reach proof generation; witness-tainted public return/display/control flow is rejected; bulletin-board `post_message` and `clear_message` compare against Compact-managed output. |
 | 8 | Machine-classified failure schema (`MZK-N`) | Replay schema and representative compile/adapter/proof/emitter/tool failures | Apply one schema across compile, input-adapter, proof-setup, contract-reject, proof-generation, verifier-reject, emitter-unsupported, external-tool, stale-artifact, and comparison failures. | CLI, LSP, manifests, replay files, and properties assert target, backend mode, phase, code, source span where available, circuit, artifact digest/path, redaction status, and human message without scraping prose. |
@@ -1474,10 +1474,15 @@ official support before its prerequisites are complete.
    artifacts. The first source-map/IrSource slice is shipped for simple
    scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE`: assignments
    to ledger-write wires now emit official IrSource `output` rows and
-   label them as `ledger-write` outputs with target metadata. Remaining
-   work: `DISCLOSE source TO ledger-target`, proof-runner output
-   contract/validation, generated official proof artifacts, and
-   Compact-managed comparison.
+   label them as `ledger-write` outputs with target metadata. The first
+   proof-runner output-contract slice is also shipped: the runner
+   contract derives `proofRunnerOutputContract` from
+   `proofPlan.circuits[].localProofOutputs`, validates structured
+   `ledgerWrites` proof-output rows for scalar and exact fixed-byte
+   disclosed-write replay, and fails missing ledger-write rows in
+   `proof-output`. Remaining work: `DISCLOSE source TO ledger-target`,
+   Compact-managed comparison, verified promotion evidence for the write
+   subset, and grouped/map output ordering.
 6. **MZK-L-02: define grouped and map write output ordering.**
    Expand group disclosure in deterministic field order, define repeated
    writes to the same ledger field or map key, and add map insert/update
@@ -1686,9 +1691,12 @@ records a narrower verification reason.
    DISCLOSURE` assignments now emit v2 IrSource `output` rows on the
    assigned ledger-write wires; the IrSource map labels those rows as
    `outputKind: ledger-write` with output wire, value name, source name,
-   and type metadata. Acceptance still requires proof-runner output
-   contract/validation plus Compact-managed scalar and byte-vector write
-   comparison.
+   and type metadata. Shipped proof-runner staging: `proofRunnerOutputContract`
+   is emitted beside `proofRunnerInputContract`, replay artifacts carry it
+   in deterministic fields, and scalar plus exact `Bytes<32>` disclosed
+   writes require structured redacted `ledgerWrites` proof-output rows.
+   Acceptance still requires Compact-managed scalar and byte-vector write
+   comparison and the `DISCLOSE source TO ledger-target` alias path.
 8. **MZK-L.2: add group disclosure and map output writes.**
    Expand group disclosure in deterministic field order and specify
    repeated writes to the same field or map key. Add map insert/update
@@ -2395,9 +2403,14 @@ Status: partially implemented. Simple scalar and exact fixed-byte
 `output` rows for the assigned ledger-write wire, and the IrSource map
 labels those rows as `ledger-write` outputs with target metadata while
 return outputs are labeled `return-value`. These shapes do not need full
-map lookup promotion, but they still need stable proof-output replay
-contract/validation and Compact-managed comparison before the milestone
-is complete. Group disclosure needs deterministic field ordering. Map
+map lookup promotion. The proof-output contract/validation part is now
+partially shipped for simple scalar and exact fixed-byte `MOVE ... WITH
+DISCLOSURE` replay:
+circuits with ledger-write proof outputs require structured
+`ledgerWrites` proof-output rows, while pure/read-only proof outputs
+remain opaque until return-output validation is designed. The milestone
+still needs Compact-managed comparison before completion. Group
+disclosure needs deterministic field ordering. Map
 insert/update and read-modify-write outputs remain blocked on the MZK-K
 map-root, membership, duplicate-key, and selected-value binding
 semantics.
@@ -2406,8 +2419,9 @@ Next actions:
 
 1. Finish promotion of `MOVE source TO ledger-target WITH DISCLOSURE`
    and `DISCLOSE source TO ledger-target` to official public output
-   wires by adding proof-runner output contract/validation and
-   Compact-managed comparison for the scalar and byte-vector fixtures.
+   wires by adding Compact-managed comparison, the `DISCLOSE` alias path,
+   and verified-promotion evidence for the scalar and byte-vector
+   fixtures.
 2. Expand group disclosure in a deterministic field order.
 3. Support map insert/update outputs with explicit key and value
    domains.
@@ -2442,6 +2456,31 @@ Seventy-sixth implementation slice (2026-07-03):
   output replay validation, `DISCLOSE source TO target`, generated
   proof-runner success, and Compact-managed write comparison remain
   open.
+
+Seventy-seventh implementation slice (2026-07-03):
+
+- The official proof-runner contract now includes
+  `proofRunnerOutputContract`, derived from
+  `proofPlan.circuits[].localProofOutputs`, plus
+  `requiredProofOutputCount`, `requiredLedgerWriteOutputCount`, and
+  `requiredReturnOutputCount`. The standalone proof-runner replay
+  artifact records the same contract under deterministic replay inputs.
+- Proof-runner output validation is now scoped by circuit output shape.
+  Circuits with ledger-write proof outputs must produce structured proof
+  output JSON with matching `ledgerWrites` rows; rows are validated by
+  compact name and the existing boundary domain checks, then redacted in
+  `proofRunnerOutputValidation`. Pure/read-only circuits without ledger
+  writes continue to accept opaque proof JSON until return-output schema
+  policy is finalized.
+- Focused fake-runner replay now covers scalar `PIC 9` and exact
+  `OCTET-VECTOR LENGTH 32` disclosed writes with valid structured
+  `ledgerWrites` proof outputs, plus a missing-ledger-write negative
+  that fails in `proof-output` with
+  `official-proof-runner-output-missing-ledger-write:proof-output:ledgerWrites:current_value`.
+  This still does not complete MZK-L.1 because Compact-managed write
+  comparison, verified-promotion evidence, the `DISCLOSE source TO
+  target` alias path, grouped output ordering, and map output semantics
+  remain open.
 
 #### MZK-M: Promote Witness And Private Inputs
 
@@ -2712,7 +2751,7 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-I | Partially implemented for promoted pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, field-aligned fixed-byte slice, unsigned constant-only, Boolean literal constant-only, fixed byte-length over both `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, and byte-vector plus `Uint<64>` identity checked-copy fixtures through configured external command; proof-tool and proof-runner contract pins now validate shape, authority, source URI, digest, command fields, and `verifiedOfficial`; still needs audited public runner/tool contract evidence beyond the test pins | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, command evidence, generation statuses, and proof-tool pin evidence for the pure milestone. Keep the current one-shot post-promotion lifecycle and fail closed on missing/empty/stale/incompatible/invalid-pin outputs; generated outputs from no-pin or unverified-pin tools remain untrusted. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts under verified official proof-tool/library and proof-runner contracts. Any missing/empty/stale/incompatible/invalid-pin output, or generated output without a verified official proof-tool pin, makes the official compile fail. |
 | MZK-J | Partially implemented for configured-runner pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, field-aligned fixed-byte slice, unsigned constant-only, Boolean literal constant-only, fixed byte-length over both `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, and byte-vector plus `Uint<64>` identity checked-copy replay; replay input validation, runner invocation, output validation, normalized `verifierResult` metadata, verifier rejection, success-untrusted states, valid official proof-runner-pin success promotion, invalid/no-pin/legacy-boolean-untrusted states, standalone replay artifacts, stable v1 replay machine-status/digest fields, required top-level replay section-shape validation for `entryArguments` / `ledgerSnapshots` / `witnessReturns`, ABI replay validation for witness-return proof-setup rows, over-width fixed-byte entry-argument rejection, exact-width fixed-byte branch argument rejection including the 31-byte `Bytes<32>` branch failure, exact-width field-aligned concat and slice argument rejection, exact-width `OCTET-VECTOR` length and identity byte-vector entry-argument rejection, negative/overflow identity `Uint<64>` entry-argument rejection, zero-input Boolean literal extra-entry-argument rejection, and generated verifier-reject replay coverage are recorded, but broader generated property replay remains open | proof runner integration | Harden replay input artifacts and local proof-generation/verifier invocation using the ABI sidecar, artifact index, proof-runner contract, public inputs, ledger snapshots, and witness values. Finish generated property replay wiring and audited real runner/tool compatibility beyond the fake-runner contract harness. | A pure official fixture can run through proof generation and verification locally under a configured runner, bad public or witness replay inputs fail with machine phases rather than message matching, unverified runner success remains blocked, and a valid official proof-runner pin promotes the first pure official success paths. |
 | MZK-K | Partially implemented; scalar, byte-vector, and qualified group-leaf read-only ledger returns now promote through verified official-direct replay; scalar bad snapshots and byte exact-width/domain snapshots fail in `input-adapter`; whole-group returns diagnose with `MIDNIGHT-GROUP-001`; map-shaped replay validation now checks `mapBoundary` / `mapEntries` key-value rows and duplicate keys; ledger lookup expressions now emit `mapLookupEvidence` rows, backend replay validation enforces simple public selected-key membership, valid map snapshots and matched selected entries produce redacted `derivedProofInputs` rows for snapshot-root and selected-entry commitments, IrSource candidates emit `mapLookupEvidenceLowering` rows with non-scalar map-boundary policy, selected map values are explicit proof inputs bound to lookup outputs, and selected-entry commitments are explicit proof inputs with a staged hash-equality indicator, but actual map lookup promotion remains open | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. Scalar `Uint<64>` ledger snapshots now flow through IrSource as `ledger-snapshot` public proof inputs and reject missing/extra/duplicate/wrong-domain/range replay rows before proof generation; byte-vector `Bytes<32>` ledger snapshots now promote with exact `[1, 31]` field chunking and reject short/long/wrong-domain rows before proof generation; qualified group leaf reads preserve `groupPath`; map-shaped replay payloads, selected-key evidence, candidate lowering evidence, selected-value proof inputs, snapshot-root proof inputs, and selected-entry commitment proof inputs are validated at the adapter/proof-boundary layer but must not be promoted to official map lookup until IrSource/proof semantics encode key membership, non-membership, duplicate-key rejection, selected-entry assertion, and selected-value membership binding. | Scalar, byte-vector, qualified group-leaf, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
-| MZK-L | Partially implemented for simple scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE` IrSource output emission and source-map labeling; proof-output replay semantics, `DISCLOSE source TO target`, group output ordering, and map outputs remain open, with map outputs still blocked on MZK-K map semantics | disclosed ledger writes and map outputs | Promote `MOVE ... WITH DISCLOSURE`, `DISCLOSE source TO target`, group disclosure expansion, map insert, and integer map read-modify-write outputs to official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, duplicate-write ordering is specified, and simple write/map fixtures compare against Compact-managed references. |
+| MZK-L | Partially implemented for simple scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE` IrSource output emission, source-map labeling, proof-runner output contracts, and scoped structured ledger-write proof-output validation; Compact comparison, `DISCLOSE source TO target`, group output ordering, and map outputs remain open, with map outputs still blocked on MZK-K map semantics | disclosed ledger writes and map outputs | Promote `MOVE ... WITH DISCLOSURE`, `DISCLOSE source TO target`, group disclosure expansion, map insert, and integer map read-modify-write outputs to official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, duplicate-write ordering is specified, and simple write/map fixtures compare against Compact-managed references. |
 | MZK-M | Blocked on MZK-L for full promotion; MZK-M-00 candidate-only private-input metadata shipped | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. The shipped candidate-only IrSource path already binds witness callback returns as private proof inputs without declaring them public, but official text still blocks `wire.host-call`. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; bulletin-board `post_message` and `clear_message` have direct-mode comparison evidence. |
 | MZK-N | Partially shipped for direct-emitter unsupported rows; broader layers blocked on MZK-J/MZK-M cases | machine failure semantics | Finish the stable failure vocabulary across compile, input adapter, proof setup, contract reject, verifier reject, emitter unsupported, and external tool errors. Direct-emitter unsupported diagnostics already carry phase/code/redaction/source-location/context metadata; non-emitter layers still need the same schema. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts. |
 | MZK-O | Blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |

@@ -3611,6 +3611,93 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let disclosed_ledger_write_program =
+    parse_source ~filename:"disclosed_ledger_write_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-LEDGER-WRITE-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-VALUE USING PASSING-VALUE.
+    MOVE PASSING-VALUE TO CURRENT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-LEDGER-WRITE-OFFICIAL.
+|}
+  in
+  let disclosed_ledger_write_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"DISCLOSED-LEDGER-WRITE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_value\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_value\", \"value\": { \"integer\": \"7\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let disclosed_ledger_bytes_program =
+    parse_source ~filename:"disclosed_ledger_bytes_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. DISCLOSED-LEDGER-BYTES-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 LEDGER-KEY OCTET-VECTOR LENGTH 32 VALUE LOW-VALUES.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 PASSING-KEY OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-KEY USING PASSING-KEY.
+    MOVE PASSING-KEY TO LEDGER-KEY WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
+|}
+  in
+  let disclosed_ledger_key_hex_32 =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let disclosed_ledger_bytes_replay_input =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"DISCLOSED-LEDGER-BYTES-OFFICIAL\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"set_key\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"passing_key\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [],\n\
+      \  \"witnessReturns\": []\n\
+      }\n"
+      disclosed_ledger_key_hex_32
+  in
   let pure_branch_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -3797,6 +3884,52 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"read_nonce\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"read_nonce\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let disclosed_ledger_write_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let disclosed_ledger_write_missing_output_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  let disclosed_ledger_bytes_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_key\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"ledger_key\",\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_key\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -4093,6 +4226,14 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"proofRunnerInputContract": {|} success_manifest;
   assert_contains "proof runner contract records required replay input count"
     {|"requiredReplayInputCount": 1|} success_manifest;
+  assert_contains "proof runner contract records output contract"
+    {|"proofRunnerOutputContract": {|} success_manifest;
+  assert_contains "proof runner contract records required proof output count"
+    {|"requiredProofOutputCount": 1|} success_manifest;
+  assert_contains "proof runner contract records no ledger write outputs"
+    {|"requiredLedgerWriteOutputCount": 0|} success_manifest;
+  assert_contains "proof runner contract records return output"
+    {|"requiredReturnOutputCount": 1|} success_manifest;
   assert_contains "proof runner contract records planned invocation"
     {|"prove-and-verify"|} success_manifest;
   assert_contains "proof index records external proof lifecycle success"
@@ -4156,6 +4297,8 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"privatePayloadsRedacted": true|} success_replay_artifact;
   assert_contains "standalone replay artifact records no invocation"
     {|"proofGenerationInvoked": false|} success_replay_artifact;
+  assert_contains "standalone replay artifact records output contract"
+    {|"proofRunnerOutputContract": {|} success_replay_artifact;
   assert_contains "proof index records generated-current delegated outputs"
     {|"generationStatus": "generated-current"|} success_proof_index;
   assert_bool "external proof lifecycle writes binary zkir"
@@ -4274,6 +4417,11 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_contains "proof runner replay records output validation"
     {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
     replay_manifest;
+  assert_contains "proof runner replay records output validation object"
+    {|"proofRunnerOutputValidation": {|} replay_manifest;
+  assert_contains "proof runner replay accepts opaque proof output without writes"
+    {|"status": "proof-output-opaque-accepted-no-ledger-writes"|}
+    replay_manifest;
   assert_contains "proof runner replay records verifier result"
     {|"verifierResult": {|} replay_manifest;
   assert_contains "proof runner replay records verifier accepted"
@@ -4327,6 +4475,11 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_contains "standalone replay artifact records output validation"
     {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
     replay_artifact;
+  assert_contains "standalone replay artifact records output validation object"
+    {|"proofRunnerOutputValidation": {|} replay_artifact;
+  assert_contains "standalone replay artifact accepts opaque proof output without writes"
+    {|"status": "proof-output-opaque-accepted-no-ledger-writes"|}
+    replay_artifact;
   assert_contains "standalone replay artifact records verifier result"
     {|"verifierResult": {|} replay_artifact;
   assert_contains "standalone replay artifact records verifier accepted"
@@ -4346,6 +4499,98 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"replayInputFile": {|} replay_artifact;
   assert_contains "standalone replay artifact records replay input digest"
     {|"replayInput": "|} replay_artifact;
+  let disclosed_dir, disclosed_manifest, _disclosed_proof_index =
+    compile_with_scripts
+      ~program_override:disclosed_ledger_write_program
+      ~proof_runner_script:disclosed_ledger_write_runner_script
+      ~replay_input_text:disclosed_ledger_write_replay_input
+      "runner_replay_disclosed_ledger_write_success" success_proof_script
+  in
+  assert_contains "disclosed write replay records success status"
+    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    disclosed_manifest;
+  assert_contains "disclosed write replay records output contract"
+    {|"proofRunnerOutputContract": {|} disclosed_manifest;
+  assert_contains "disclosed write replay requires one proof output"
+    {|"requiredProofOutputCount": 1|} disclosed_manifest;
+  assert_contains "disclosed write replay requires one ledger output"
+    {|"requiredLedgerWriteOutputCount": 1|} disclosed_manifest;
+  assert_contains "disclosed write replay records no return output"
+    {|"requiredReturnOutputCount": 0|} disclosed_manifest;
+  assert_contains "disclosed write replay validates proof output payload"
+    {|"proofRunnerOutputValidation": {|} disclosed_manifest;
+  assert_contains "disclosed write replay records valid output status"
+    {|"status": "proof-output-valid"|} disclosed_manifest;
+  assert_contains "disclosed write replay requires structured ledger output"
+    {|"structuredLedgerWriteOutputsRequired": true|} disclosed_manifest;
+  assert_contains "disclosed write replay counts expected ledger output"
+    {|"expectedLedgerWriteOutputCount": 1|} disclosed_manifest;
+  assert_contains "disclosed write replay counts observed ledger output"
+    {|"observedLedgerWriteOutputCount": 1|} disclosed_manifest;
+  assert_contains "disclosed write replay records redacted ledger output"
+    {|"ledgerWrites": [|} disclosed_manifest;
+  assert_contains "disclosed write replay names ledger output"
+    {|"compactName": "current_value"|} disclosed_manifest;
+  assert_contains "disclosed write replay redacts proof output payload"
+    {|"payloadRedacted": true|} disclosed_manifest;
+  let disclosed_replay_artifact =
+    read_file
+      (Filename.concat disclosed_dir "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "disclosed write artifact records output contract"
+    {|"proofRunnerOutputContract": {|} disclosed_replay_artifact;
+  assert_contains "disclosed write artifact records output validation"
+    {|"proofRunnerOutputValidation": {|} disclosed_replay_artifact;
+  assert_contains "disclosed write artifact records valid output status"
+    {|"status": "proof-output-valid"|} disclosed_replay_artifact;
+  let disclosed_bytes_dir, disclosed_bytes_manifest, _ =
+    compile_with_scripts
+      ~program_override:disclosed_ledger_bytes_program
+      ~proof_runner_script:disclosed_ledger_bytes_runner_script
+      ~replay_input_text:disclosed_ledger_bytes_replay_input
+      "runner_replay_disclosed_ledger_bytes_success" success_proof_script
+  in
+  assert_contains "disclosed bytes replay records success status"
+    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    disclosed_bytes_manifest;
+  assert_contains "disclosed bytes replay requires structured ledger output"
+    {|"structuredLedgerWriteOutputsRequired": true|}
+    disclosed_bytes_manifest;
+  assert_contains "disclosed bytes replay records valid output status"
+    {|"status": "proof-output-valid"|} disclosed_bytes_manifest;
+  assert_contains "disclosed bytes replay names ledger output"
+    {|"compactName": "ledger_key"|} disclosed_bytes_manifest;
+  assert_contains "disclosed bytes replay records byte output type"
+    {|"compactType": "Bytes<32>"|} disclosed_bytes_manifest;
+  assert_contains "disclosed bytes replay redacts proof output payload"
+    {|"payloadRedacted": true|} disclosed_bytes_manifest;
+  let disclosed_bytes_replay_artifact =
+    read_file
+      (Filename.concat disclosed_bytes_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "disclosed bytes artifact records output validation"
+    {|"proofRunnerOutputValidation": {|} disclosed_bytes_replay_artifact;
+  assert_contains "disclosed bytes artifact records valid output status"
+    {|"status": "proof-output-valid"|} disclosed_bytes_replay_artifact;
+  let _disclosed_bad_dir, disclosed_bad_manifest, _ =
+    compile_with_scripts
+      ~program_override:disclosed_ledger_write_program
+      ~proof_runner_script:disclosed_ledger_write_missing_output_runner_script
+      ~replay_input_text:disclosed_ledger_write_replay_input
+      "runner_replay_disclosed_ledger_write_missing_output"
+      success_proof_script
+  in
+  assert_contains "disclosed write missing output fails validation"
+    {|"status": "proof-runner-output-validation-failed"|}
+    disclosed_bad_manifest;
+  assert_contains "disclosed write missing output records output schema failure"
+    {|"status": "proof-output-schema-invalid"|} disclosed_bad_manifest;
+  assert_contains "disclosed write missing output records stable code"
+    "official-proof-runner-output-missing-ledger-write:proof-output:ledgerWrites:current_value"
+    disclosed_bad_manifest;
+  assert_contains "disclosed write missing output keeps official false"
+    {|"officialZkir": false|} disclosed_bad_manifest;
   let success_alias_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\

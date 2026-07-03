@@ -105,9 +105,12 @@ produce generated proof-runner artifacts. Simple scalar and exact
 fixed-byte `MOVE ... WITH DISCLOSURE` ledger writes now emit v2
 IrSource `output` rows for assigned ledger-write wires, and their
 IrSource map rows label those outputs as `ledger-write` with target
-wire/name/type metadata. Full MZK-L still needs proof-runner output
-contract/validation, `DISCLOSE source TO target`, Compact-managed write
-comparison, grouped output ordering, and map-output semantics. Other
+wire/name/type metadata. The proof-runner path now derives a
+`proofRunnerOutputContract` from `localProofOutputs` and validates
+structured `ledgerWrites` proof-output rows for scalar and exact
+`Bytes<32>` disclosed-write replay. Full MZK-L still needs `DISCLOSE
+source TO target`, Compact-managed write comparison, verified-promotion
+evidence, grouped output ordering, and map-output semantics. Other
 shapes remain candidate-only, unavailable, or explicitly blocked until
 their MZK milestones land.
 Mentions of the
