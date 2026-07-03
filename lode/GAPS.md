@@ -73,7 +73,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > deeper CEK continuation bridge, not another source theorem,
 > residual-list reducer, signatory emptiness split, shallow
 > `IfThenElse` continuation reducer, generated structural split pass, or
-> prep-CEK termination RCA. A later Bank-00 signatory-mapper fastpath
+> prep-CEK termination RCA. A fresh
+> `/tmp/cabol-bank00-current-head` current-HEAD run replayed warmed
+> non-theorem targets (`Prepared` 11s, `Obligations` 12s, `Optimize`
+> 9.7s / `Undetermined`) and timed out in baseline `Theorems` under
+> 180s. A scratch-only continuation bridge that consumed shallow concrete
+> `cabolContinueValue` return frames compiled and kept `Optimize` green
+> (`Undetermined`, 5.7s warm), but `Theorems` still timed out under
+> 240s. Do not promote that shallow continuation bridge alone; Bank-00
+> still needs a deeper CEK/Data residual proof-shape bridge. A later
+> Bank-00 signatory-mapper fastpath
 > probe in `/tmp/cabol-bank00-signatory-map` taught the local Blaster
 > patch to recognize the V1 signatory list-data mapper and ByteString
 > `toData`; fresh non-theorem targets stayed green, warm `Optimize`

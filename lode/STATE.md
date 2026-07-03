@@ -276,6 +276,26 @@ a 180s shell cap. Treat the typed bounded-signatory helper as
 insufficient on its own for Bank-00 closure; do not promote it without a
 larger theorem/proof-shape win and closed-CTF regression evidence.
 
+2026-07-03 bank-00 current-head continuation probe: a fresh
+`/tmp/cabol-bank00-current-head` workspace rebuilt the current
+nonrecursive 61,848-byte / 763-line / 99-builtin profile with
+`BLASTER_LAKE_PREP_CEK=1` plus `BLASTER_LAKE_PREP_CEK_TRACE=1`. The
+first cold runner pass exhausted a 600s `CabolBlaster.Spec` budget while
+building dependencies; a direct warmed `lake build CabolBlaster.Spec`
+then completed, and warmed `Prepared`, `Obligations`, and `Optimize`
+completed in 11s, 12s, and 9.7s respectively (`Optimize`:
+`Undetermined`). A direct baseline `CabolBlaster.Theorems` replayed
+`Prepared` and timed out under 180s. A scratch-only generated Blaster
+patch then taught `cabolContinueValueSuccess` to consume shallow concrete
+return frames (`ForceFrame`, application frames, lambdas, delays, consts,
+and builtins) before falling back to the original residual. The patch
+compiled and kept `CabolBlaster.Optimize` green (`Undetermined`, 5.7s
+warm), but `CabolBlaster.Theorems` still timed out under 240s after
+replaying `Prepared`. Do not promote this shallow continuation bridge
+alone; Bank-00 still needs a deeper theorem/proof-shape bridge across
+the remaining CEK/Data residual, not source Blasterization, signatory
+rewrites, or a trivial continuation-frame reducer.
+
 2026-07-02 bank-09/bank-10/cheque witness follow-up: the remaining
 unclosed source theorems now mirror more of their validator runtime
 guards. Bank-09 carries the non-negative account-output balance check;

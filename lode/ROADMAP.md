@@ -3055,6 +3055,15 @@ dependencies.
   Fresh non-theorem targets build for its nonrecursive 61,848-byte /
   763-line / 99-builtin profile, but warmed `CabolBlaster.Theorems`
   still times out after 300s.
+  A later fresh `/tmp/cabol-bank00-current-head` current-HEAD run
+  confirmed the warm non-theorem baseline (`Prepared` 11s,
+  `Obligations` 12s, `Optimize` 9.7s / `Undetermined`) and a direct
+  `CabolBlaster.Theorems` timeout under 180s. A scratch-only Blaster
+  continuation bridge consumed shallow concrete `cabolContinueValue`
+  return frames and kept `CabolBlaster.Optimize` green (`Undetermined`,
+  5.7s warm), but `CabolBlaster.Theorems` still timed out under 240s.
+  Do not promote that shallow continuation-frame reducer alone; the next
+  Bank-00 pass needs a deeper CEK/Data residual proof-shape bridge.
   A later payout lower-bound pass changed bank-00, bank-02, bank-04,
   bank-05, and bank-11 through bank-13 attacker/cheque payout witnesses
   from exact `COUNT 1` to `COUNT AT LEAST 1`, preserving the exploit
