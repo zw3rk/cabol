@@ -840,6 +840,15 @@ let is_persistent_hash_name name =
 let is_identity_name name =
   String.equal (normalized_intrinsic_name name) "IDENTITY"
 
+let is_slice_bytes_name name =
+  match normalized_intrinsic_name name with
+  | "SLICE-BYTESTRING" | "SLICE-BYTES" -> true
+  | _ -> false
+
+let slice_result_width = function
+  | [ OpInteger _start; OpInteger width; _bytes ] when width >= 0 -> Some width
+  | _ -> None
+
 type value_kind =
   | KindBytes of int option
   | KindUint
@@ -934,6 +943,14 @@ let compact_of_function_call declarations fname args compact_args =
         Printf.sprintf "identity<[%s]>([%s])"
           (String.concat ", " type_args)
           (String.concat ", " compact_args)
+  else if is_slice_bytes_name fname then
+    match (args, compact_args) with
+    | [ OpInteger start; OpInteger width; _ ], [ _; _; bytes_arg ]
+      when start >= 0 && width >= 0 ->
+        Printf.sprintf "slice<%d>(%s, %d)" width bytes_arg start
+    | _ ->
+        Printf.sprintf "%s(%s)" (compact_name_of_identifier fname)
+          (String.concat ", " compact_args)
   else
     Printf.sprintf "%s(%s)" (compact_name_of_identifier fname)
       (String.concat ", " compact_args)
@@ -1000,6 +1017,10 @@ let compact_type_of_operand declarations = function
   | OpBool _ -> "Boolean"
   | OpFunctionCall (fname, args) ->
       if is_persistent_hash_name fname then "Bytes<32>"
+      else if is_slice_bytes_name fname then
+        match slice_result_width args with
+        | Some width -> Printf.sprintf "Bytes<%d>" width
+        | None -> "Bytes"
       else
         match crypto_function_signature fname with
         | Some signature -> signature.crypto_result_type
@@ -1219,6 +1240,8 @@ let kind_of_operand declarations op =
   | OpBool _ -> KindBool
   | OpFunctionCall (fname, _args) when is_persistent_hash_name fname ->
       KindBytes (Some 32)
+  | OpFunctionCall (fname, args) when is_slice_bytes_name fname ->
+      KindBytes (slice_result_width args)
   | OpFunctionCall (fname, args) -> (
       match crypto_function_signature fname with
       | Some signature -> signature.crypto_result_kind
@@ -1256,6 +1279,13 @@ let crypto_function_argument_diagnostic loc fname index expected actual =
        (normalized_intrinsic_name fname)
        index expected (string_of_kind actual))
 
+let slice_function_bounds_diagnostic loc fname start width source_width =
+  diagnostic Error loc "MIDNIGHT-SIZE-001"
+    (Printf.sprintf
+       "FUNCTION %s selects %d bytes starting at offset %d, but the source is only %d bytes. MIDNIGHT-ZKIR-V1 does not silently pad or truncate fixed-width values."
+       (normalized_intrinsic_name fname)
+       width start source_width)
+
 let crypto_function_target_diagnostic loc fname result_type (decl : declaration) =
   diagnostic Error loc "MIDNIGHT-TYPE-001"
     (Printf.sprintf
@@ -1289,6 +1319,53 @@ let validate_crypto_function_call declarations loc fname args =
               ])
           (List.combine signature.crypto_arg_policies args)
         |> List.concat
+
+let validate_slice_function_call declarations loc fname args =
+  if not (is_slice_bytes_name fname) then []
+  else if List.length args <> 3 then
+    [ crypto_function_arity_diagnostic loc fname 3 (List.length args) ]
+  else
+    match args with
+    | [ start_arg; width_arg; bytes_arg ] ->
+        let start_diags =
+          match start_arg with
+          | OpInteger start when start >= 0 -> []
+          | _ ->
+              [
+                crypto_function_argument_diagnostic loc fname 1
+                  "a non-negative integer literal"
+                  (kind_of_operand declarations start_arg);
+              ]
+        in
+        let width_diags =
+          match width_arg with
+          | OpInteger width when width >= 0 -> []
+          | _ ->
+              [
+                crypto_function_argument_diagnostic loc fname 2
+                  "a non-negative integer literal"
+                  (kind_of_operand declarations width_arg);
+              ]
+        in
+        let bytes_kind = kind_of_operand declarations bytes_arg in
+        let bytes_diags =
+          match bytes_kind with
+          | KindBytes _ -> []
+          | _ ->
+              [
+                crypto_function_argument_diagnostic loc fname 3 "bytes"
+                  bytes_kind;
+              ]
+        in
+        let bounds_diags =
+          match (start_arg, width_arg, bytes_kind) with
+          | OpInteger start, OpInteger width, KindBytes (Some source_width)
+            when start >= 0 && width >= 0 && start + width > source_width ->
+              [ slice_function_bounds_diagnostic loc fname start width source_width ]
+          | _ -> []
+        in
+        start_diags @ width_diags @ bytes_diags @ bounds_diags
+    | _ -> []
 
 let assignment_type_diagnostic loc (decl : declaration) source_kind =
   diagnostic Error loc "MIDNIGHT-TYPE-002"
@@ -1545,6 +1622,8 @@ let rec validate_operand_intrinsics declarations loc = function
           [ persistent_hash_arity_diagnostic loc ]
         else if is_identity_name fname && List.length args <> 1 then
           [ crypto_function_arity_diagnostic loc fname 1 (List.length args) ]
+        else if is_slice_bytes_name fname then
+          validate_slice_function_call declarations loc fname args
         else validate_crypto_function_call declarations loc fname args
       in
       current @ List.concat_map (validate_operand_intrinsics declarations loc) args
@@ -1647,18 +1726,36 @@ let validate_assignment_source declarations loc target_decl source =
               ]
           | _ -> [])
       | _ -> (
-      match crypto_function_signature fname with
-      | Some signature ->
-          map_diags
-          @ (match target_decl with
-          | Some decl
-            when decl.value_type.compact_type <> signature.crypto_result_type ->
-              [
-                crypto_function_target_diagnostic loc fname
-                  signature.crypto_result_type decl;
-              ]
-          | _ -> [])
-      | None -> map_diags @ validate_assignment_type declarations loc target_decl source))
+          match crypto_function_signature fname with
+          | Some signature ->
+              map_diags
+              @ (match target_decl with
+                | Some decl
+                  when decl.value_type.compact_type
+                       <> signature.crypto_result_type ->
+                    [
+                      crypto_function_target_diagnostic loc fname
+                        signature.crypto_result_type decl;
+                    ]
+                | _ -> [])
+          | None ->
+              if is_slice_bytes_name fname then
+                map_diags
+                @ (match (target_decl, slice_result_width args) with
+                  | Some decl, Some width ->
+                      let result_type = Printf.sprintf "Bytes<%d>" width in
+                      if decl.value_type.compact_type = result_type then []
+                      else
+                        [
+                          crypto_function_target_diagnostic loc fname
+                            result_type decl;
+                        ]
+                  | _ ->
+                      validate_assignment_type declarations loc target_decl
+                        source)
+              else
+                map_diags
+                @ validate_assignment_type declarations loc target_decl source))
   | _ -> map_diags @ validate_assignment_type declarations loc target_decl source
 
 let validate_declaration_initializers declarations =

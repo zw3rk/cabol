@@ -2660,11 +2660,17 @@ would require byte packing, such as `Bytes<2>` plus `Bytes<3>` into
 `Bytes<5>`, fail closed with
 `official-irsource-bytes-concat-field-alignment-unsupported`.
 Field-aligned fixed byte slice rows now lower by copying whole
-scalarized fields. The first covered shape is `slice<31>(source_value,
-1)` over a `Bytes<32>` / `[1, 31]` source, which selects the `[31]`
-field and records `slice-output` in the IrSource map. Intra-field or
-packed slices such as `slice<2>(source_value, 1)` over `Bytes<5>` still
-fail closed with
+scalarized fields and the first source-level fixture promotes through
+verified proof-runner replay. The covered source form is `MOVE FUNCTION
+SLICE-BYTES(1, 31, SOURCE-VALUE) TO TAIL-VALUE` over an exact
+`OCTET-VECTOR LENGTH 32` argument, which lowers to
+`slice<31>(source_value, 1)` over a `Bytes<32>` / `[1, 31]` source,
+selects the `[31]` field, and records `slice-output` in the IrSource
+map. A 31-byte replay `source_value` for that 32-byte entry argument is
+rejected before proof-runner invocation with
+`official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value`.
+Intra-field or packed slices such as `slice<2>(source_value, 1)` over
+`Bytes<5>` still fail closed with
 `official-irsource-slice-field-alignment-unsupported`; malformed slice
 rows with incompatible output widths fail with slice-specific
 diagnostics rather than the generic unsupported-opcode blocker.

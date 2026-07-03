@@ -3354,6 +3354,62 @@ END CONTRACT PURE-CONCAT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_slice_program =
+    parse_source ~filename:"pure_slice_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-SLICE-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TAIL-VALUE OCTET-VECTOR LENGTH 31.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT TAKE-TAIL USING SOURCE-VALUE.
+    MOVE FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE) TO TAIL-VALUE.
+    GOBACK RETURNING TAIL-VALUE.
+
+END CONTRACT PURE-SLICE-OFFICIAL.
+|}
+  in
+  let pure_slice_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-SLICE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"take_tail\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_value\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_slice_short_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-SLICE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"take_tail\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"source_value\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let read_only_ledger_program =
     parse_source ~filename:"read_only_ledger_official.cabol"
       {|
@@ -3603,6 +3659,22 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"join_bytes\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"join_bytes\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_slice_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"take_tail\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"take_tail\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -5731,6 +5803,119 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     (Sys.file_exists
        (Filename.concat pure_concat_dir
           "direct-zkir/official/join_bytes.proof.json"));
+  let pure_slice_dir, pure_slice_manifest, pure_slice_proof_index =
+    compile_with_scripts ~program_override:pure_slice_program
+      ~proof_runner_script:pure_slice_runner_script
+      ~replay_input_text:pure_slice_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_slice_success" success_proof_script
+  in
+  assert_contains "verified pure slice replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_slice_manifest;
+  assert_contains "verified pure slice replay records required input"
+    {|"requiredReplayInputCount": 1|} pure_slice_manifest;
+  assert_contains "verified pure slice replay records source value"
+    {|"compactName": "source_value"|} pure_slice_manifest;
+  assert_contains "verified pure slice replay records exact byte policy"
+    {|"byteLengthPolicy": "exact"|} pure_slice_manifest;
+  assert_contains "verified pure slice replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_slice_manifest;
+  assert_contains "verified pure slice proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_slice_manifest;
+  assert_contains "verified pure slice replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_slice_manifest;
+  assert_contains "verified pure slice replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_slice_manifest;
+  assert_contains "verified pure slice replay marks official zkir true"
+    {|"officialZkir": true|} pure_slice_manifest;
+  assert_contains "verified pure slice replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_slice_manifest;
+  assert_contains "verified pure slice replay records AST circuit"
+    {|"officialTextAstCircuits": [ "take_tail" ]|} pure_slice_manifest;
+  assert_contains "verified pure slice replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "take_tail" ]|}
+    pure_slice_manifest;
+  assert_contains "verified pure slice replay records promoted text"
+    {|"direct-zkir/official/take_tail.zkir"|} pure_slice_manifest;
+  assert_contains "verified pure slice replay records generated binary"
+    {|"direct-zkir/official/take_tail.bzkir"|} pure_slice_manifest;
+  assert_contains "verified pure slice replay records proof output"
+    {|"direct-zkir/official/take_tail.proof.json"|} pure_slice_manifest;
+  assert_contains "verified pure slice proof index marks official zkir true"
+    {|"officialZkir": true|} pure_slice_proof_index;
+  assert_contains "verified pure slice proof index records circuit"
+    {|"take_tail"|} pure_slice_proof_index;
+  let pure_slice_official_text =
+    read_file
+      (Filename.concat pure_slice_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure slice official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_slice_official_text;
+  assert_contains "pure slice official text records slice opcode"
+    {|"wireOpcode": "wire.expr.slice"|} pure_slice_official_text;
+  assert_contains "pure slice official text records slice offset"
+    {|"sliceOffset": 1|} pure_slice_official_text;
+  assert_contains "pure slice official text records slice width"
+    {|"sliceWidth": 31|} pure_slice_official_text;
+  assert_contains "pure slice irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 2|}
+    pure_slice_official_text;
+  assert_contains "pure slice irsource records slice output binding"
+    {|"bindingKind": "slice-output"|} pure_slice_official_text;
+  assert_contains "pure slice irsource records assignment output binding"
+    {|"bindingKind": "assignment-output"|} pure_slice_official_text;
+  assert_contains "pure slice irsource records tail width"
+    {|"fieldByteWidths": [ 31 ]|} pure_slice_official_text;
+  assert_contains "pure slice irsource copies selected source field"
+    {|"op": "copy", "var": 1|} pure_slice_official_text;
+  assert_contains "pure slice irsource records output op"
+    {|"op": "output"|} pure_slice_official_text;
+  let pure_slice_replay_artifact =
+    read_file
+      (Filename.concat pure_slice_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified pure slice replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_slice_replay_artifact;
+  assert_contains "verified pure slice replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_slice_replay_artifact;
+  assert_contains "verified pure slice replay artifact records phase"
+    {|"phase": "verification"|} pure_slice_replay_artifact;
+  assert_contains "verified pure slice replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_slice_replay_artifact;
+  assert_bool "verified pure slice replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_slice_dir
+          "direct-zkir/official/take_tail.bzkir"));
+  assert_bool "verified pure slice replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_slice_dir
+          "direct-zkir/official/take_tail.proof.json"));
+  let _slice_short_dir, slice_short_manifest, slice_short_proof_index =
+    compile_with_scripts ~program_override:pure_slice_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_slice_short_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_slice_short_input" success_proof_script
+  in
+  assert_contains "pure slice short replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    slice_short_manifest;
+  assert_contains "pure slice short replay input names exact width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:source_value"
+    slice_short_manifest;
+  assert_contains "pure slice short replay input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} slice_short_manifest;
+  assert_contains "pure slice short replay input keeps official zkir false"
+    {|"officialZkir": false|} slice_short_manifest;
+  assert_contains "pure slice short proof index blocks success"
+    {|"officialZkir": false|} slice_short_proof_index;
   let _concat_short_dir, concat_short_manifest, concat_short_proof_index =
     compile_with_scripts ~program_override:pure_concat_program
       ~proof_runner_script:replay_validation_failure_runner_script
@@ -25670,6 +25855,66 @@ END CONTRACT HASH-NO-ARGS-CONDITION.
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
   assert_has_diagnostic "MIDNIGHT-INTRINSIC-001" ir.diagnostics
 
+let test_midnight_slice_bytes_requires_exact_target _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SLICE-WRONG-TARGET.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TAIL-VALUE OCTET-VECTOR LENGTH 30.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE.
+    MOVE FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE) TO TAIL-VALUE.
+    EXIT-CIRCUIT.
+
+END CONTRACT SLICE-WRONG-TARGET.
+|}
+  in
+  let program = parse_source ~filename:"slice_wrong_target.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-TYPE-001" ir.diagnostics
+
+let test_midnight_slice_bytes_rejects_out_of_bounds _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SLICE-OUT-OF-BOUNDS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 TAIL-VALUE OCTET-VECTOR LENGTH 32.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 SOURCE-VALUE OCTET-VECTOR LENGTH 32.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SOURCE-VALUE.
+    MOVE FUNCTION SLICE-BYTES(1, 32, SOURCE-VALUE) TO TAIL-VALUE.
+    EXIT-CIRCUIT.
+
+END CONTRACT SLICE-OUT-OF-BOUNDS.
+|}
+  in
+  let program = parse_source ~filename:"slice_out_of_bounds.cabol" source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_has_diagnostic "MIDNIGHT-SIZE-001" ir.diagnostics
+
 let test_midnight_persistent_hash_call_literal_is_diagnostic _ =
   let source =
     {|
@@ -35728,6 +35973,10 @@ let suite =
          >:: test_midnight_persistent_hash_requires_arguments;
          "persistent hash requires arguments in condition"
          >:: test_midnight_persistent_hash_requires_arguments_in_condition;
+         "slice bytes requires exact target"
+         >:: test_midnight_slice_bytes_requires_exact_target;
+         "slice bytes rejects out of bounds"
+         >:: test_midnight_slice_bytes_rejects_out_of_bounds;
          "persistent hash call literal is diagnostic"
          >:: test_midnight_persistent_hash_call_literal_is_diagnostic;
          "persistent hash call identifier is diagnostic"
