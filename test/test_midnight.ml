@@ -7502,6 +7502,232 @@ let test_midnight_official_irsource_blocks_length_output_type_mismatch _ =
     "official-irsource-opcode-unsupported:wire.expr.length-property"
     ir_source_validation
 
+let test_midnight_official_irsource_lowers_uint_constant_wire _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-UINT-CONSTANT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 RESULT-VALUE PIC 9 VALUE 1.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    GOBACK RETURNING RESULT-VALUE.
+
+END CONTRACT OFFICIAL-IRSOURCE-UINT-CONSTANT.
+|}
+  in
+  let program =
+    parse_source ~filename:"official_irsource_uint_constant.cabol" source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "uint constant official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "uint constant irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "uint constant irsource records zero proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 0|} official_text;
+  assert_not_contains "uint constant no longer blocks constant type"
+    "official-irsource-constant-type-unsupported" official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf "expected one uint constant irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "uint constant irsource emits fixed uint literal"
+    {|"op": "load_imm", "imm": "0000000000000001"|}
+    ir_source_content;
+  assert_contains "uint constant irsource emits output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let _ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] ->
+        assert_equal "direct-zkir/official-text/run.ir-source-v2.zkir.map.json"
+          path;
+        (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one uint constant irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_contains "uint constant map records constant binding"
+    {|"bindingKind": "constant"|} ir_source_map_content;
+  assert_contains "uint constant map records uint64 width"
+    {|"fieldByteWidths": [ 8 ]|} ir_source_map_content
+
+let constant_wire_encoder_input ?(contract = "CONSTANT-IRSOURCE")
+    ?(circuit = "constant_fixture") ?(source_name = "CONSTANT-FIXTURE")
+    ?(return_type = "Boolean") ?(wire_type = "Boolean")
+    ?(constant_value = `String "true") () =
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String circuit);
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  `Assoc
+    [
+      ("contract", `String contract);
+      ( "circuits",
+        `List
+          [
+            `Assoc
+              [
+                ("sourceName", `String source_name);
+                ("compactName", `String circuit);
+                ("returnType", `String return_type);
+                ( "encoderInputValidation",
+                  `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                ("publicInputWireIds", `List []);
+                ("ledgerReadWireIds", `List []);
+                ("ledgerWriteWireIds", `List []);
+                ("witnessCallbackArgumentWireIds", `List []);
+                ("witnessCallbackReturnWireIds", `List []);
+                ("witnessStorageWires", `List []);
+                ("returnWireIds", `List [ `String "wire-constant" ]);
+                ( "wires",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("wireId", `String "wire-constant");
+                          ("sourceKind", `String "value");
+                          ("role", `String "constant");
+                          ("type", `String wire_type);
+                          ("valueName", `String "constant_value");
+                          ("sourceName", `String "CONSTANT-VALUE");
+                          ("constantValue", constant_value);
+                        ];
+                    ] );
+                ( "instructions",
+                  `List
+                    [
+                      `Assoc
+                        [
+                          ("instructionId", `String "instr-return");
+                          ("phase", `String "operation");
+                          ("wireOpcode", `String "wire.return");
+                          ("inputWireIds", `List [ `String "wire-constant" ]);
+                          ("outputWireIds", `List []);
+                          ( "encoderPayload",
+                            `Assoc
+                              [
+                                ( "returnExpressionInputWireId",
+                                  `String "wire-constant" );
+                                ("returnType", `String return_type);
+                              ] );
+                          ("sourceInstructionRef", source_ref "instr-return");
+                        ];
+                    ] );
+              ];
+          ] );
+    ]
+
+let test_midnight_official_irsource_lowers_boolean_constant_wire _ =
+  let encoder_input =
+    constant_wire_encoder_input ~contract:"BOOLEAN-CONSTANT-IRSOURCE"
+      ~circuit:"boolean_constant" ~source_name:"BOOLEAN-CONSTANT" ()
+  in
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "boolean constant irsource is ready"
+    {|"internalShapeReady": true|} ir_source_validation;
+  assert_contains "boolean constant has zero proof inputs"
+    {|"numInputs": 0|} ir_source_validation;
+  assert_contains "boolean constant has no blockers" {|"blockers": []|}
+    ir_source_validation;
+  let _circuit, ir_source_result =
+    ir_source_candidate_for_encoder_input encoder_input
+  in
+  assert_bool "boolean constant candidate should be ready"
+    ir_source_result.Cabol_midnight.Direct_zkir_emit.ir_source_ready;
+  assert_contains "boolean constant emits true immediate"
+    {|"op": "load_imm", "imm": "01"|}
+    ir_source_result.ir_source_text;
+  let ir_source_map =
+    match ir_source_result.ir_source_map with
+    | Some map -> Cabol_midnight.Midnight_ir.pp_json map
+    | None -> assert_failure "expected boolean constant irsource map"
+  in
+  assert_contains "boolean constant map records constant binding"
+    {|"bindingKind": "constant"|} ir_source_map;
+  assert_contains "boolean constant map records boolean width"
+    {|"fieldByteWidths": [ 1 ]|} ir_source_map
+
+let assert_constant_wire_blocker ~contract ~circuit ~source_name ~return_type
+    ~wire_type ~constant_value ~expected_blocker =
+  let encoder_input =
+    constant_wire_encoder_input ~contract ~circuit ~source_name ~return_type
+      ~wire_type ~constant_value ()
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "constant blocker keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "constant blocker marks irsource blocked"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "constant blocker names expected reason" expected_blocker
+    ir_source_validation;
+  assert_not_contains "constant blocker avoids generic type blocker"
+    "official-irsource-constant-type-unsupported" ir_source_validation
+
+let test_midnight_official_irsource_blocks_malformed_uint_constant_wire _ =
+  assert_constant_wire_blocker ~contract:"UINT-CONSTANT-MALFORMED"
+    ~circuit:"uint_constant_malformed"
+    ~source_name:"UINT-CONSTANT-MALFORMED" ~return_type:"Uint<64>"
+    ~wire_type:"Uint<64>" ~constant_value:(`String "not-a-number")
+    ~expected_blocker:"official-irsource-uint-constant-malformed"
+
+let test_midnight_official_irsource_blocks_negative_uint_constant_wire _ =
+  assert_constant_wire_blocker ~contract:"UINT-CONSTANT-NEGATIVE"
+    ~circuit:"uint_constant_negative" ~source_name:"UINT-CONSTANT-NEGATIVE"
+    ~return_type:"Uint<64>" ~wire_type:"Uint<64>"
+    ~constant_value:(`String "-1")
+    ~expected_blocker:"official-irsource-uint-constant-negative"
+
+let test_midnight_official_irsource_blocks_overwide_uint_constant_wire _ =
+  assert_constant_wire_blocker ~contract:"UINT-CONSTANT-OVERWIDE"
+    ~circuit:"uint_constant_overwide" ~source_name:"UINT-CONSTANT-OVERWIDE"
+    ~return_type:"Uint<8>" ~wire_type:"Uint<8>"
+    ~constant_value:(`String "256")
+    ~expected_blocker:"official-irsource-uint-constant-overwide"
+
+let test_midnight_official_irsource_blocks_malformed_boolean_constant_wire _ =
+  assert_constant_wire_blocker ~contract:"BOOLEAN-CONSTANT-MALFORMED"
+    ~circuit:"boolean_constant_malformed"
+    ~source_name:"BOOLEAN-CONSTANT-MALFORMED" ~return_type:"Boolean"
+    ~wire_type:"Boolean" ~constant_value:(`String "yes")
+    ~expected_blocker:"official-irsource-boolean-constant-malformed"
+
 let test_midnight_official_irsource_lowers_conditional_expression _ =
   let module M = Cabol_midnight.Midnight_ir in
   let loc = Cabol_common.Ast.dummy_loc in
@@ -32154,6 +32380,22 @@ let suite =
          "official irsource blocks length output type mismatch"
          >::
          test_midnight_official_irsource_blocks_length_output_type_mismatch;
+         "official irsource lowers uint constant wire"
+         >:: test_midnight_official_irsource_lowers_uint_constant_wire;
+         "official irsource lowers boolean constant wire"
+         >:: test_midnight_official_irsource_lowers_boolean_constant_wire;
+         "official irsource blocks malformed uint constant wire"
+         >::
+         test_midnight_official_irsource_blocks_malformed_uint_constant_wire;
+         "official irsource blocks negative uint constant wire"
+         >::
+         test_midnight_official_irsource_blocks_negative_uint_constant_wire;
+         "official irsource blocks overwide uint constant wire"
+         >::
+         test_midnight_official_irsource_blocks_overwide_uint_constant_wire;
+         "official irsource blocks malformed boolean constant wire"
+         >::
+         test_midnight_official_irsource_blocks_malformed_boolean_constant_wire;
          "official irsource lowers conditional expression"
          >:: test_midnight_official_irsource_lowers_conditional_expression;
          "official irsource lowers scalar conditional rows"

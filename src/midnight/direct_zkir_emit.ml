@@ -2187,6 +2187,18 @@ let parse_byte_constant ~expected_width = function
   | Some _ -> Error "official-irsource-constant-json-unsupported"
   | None -> Error "official-irsource-constant-missing"
 
+let parse_boolean_constant = function
+  | Some (`Bool value) -> Ok value
+  | Some (`String text) -> (
+      match String.lowercase_ascii (String.trim text) with
+      | "true" -> Ok true
+      | "false" -> Ok false
+      | "1" -> Ok true
+      | "0" -> Ok false
+      | _ -> Error "official-irsource-boolean-constant-malformed")
+  | Some _ -> Error "official-irsource-boolean-constant-json-unsupported"
+  | None -> Error "official-irsource-constant-missing"
+
 let hex_of_bytes bytes =
   let buf = Buffer.create (String.length bytes * 2) in
   String.iter
@@ -2216,6 +2228,18 @@ let normalize_decimal_digits digits =
   match first_nonzero 0 with
   | None -> "0"
   | Some idx -> String.sub digits idx (len - idx)
+
+let parse_uint_constant = function
+  | Some (`Int value) when value >= 0 -> Ok (string_of_int value)
+  | Some (`Int _) -> Error "official-irsource-uint-constant-negative"
+  | Some (`Intlit text) | Some (`String text) ->
+      let text = String.trim text in
+      if string_has_prefix ~prefix:"-" text then
+        Error "official-irsource-uint-constant-negative"
+      else if all_decimal_digits text then Ok (normalize_decimal_digits text)
+      else Error "official-irsource-uint-constant-malformed"
+  | Some _ -> Error "official-irsource-uint-constant-json-unsupported"
+  | None -> Error "official-irsource-constant-missing"
 
 let decimal_divmod_small digits divisor =
   let quotient = Buffer.create (String.length digits) in
@@ -2804,26 +2828,67 @@ let initialize_proof_inputs ctx circuit =
 let initialize_constant_wire ctx circuit (wire : wire) =
   match wire.role with
   | Some Constant -> (
-      match bytes_width_of_type wire.typ with
-      | None -> add_ir_source_blocker ctx "official-irsource-constant-type-unsupported"
-      | Some width -> (
-          match field_byte_widths_for_bytes width with
+      let bind_scalar_bytes width bytes =
+        let index = emit_load_imm ctx (hex_of_bytes bytes) in
+        set_wire_memory ctx ~binding_kind:"constant" circuit wire.wire_id
+          [ width ] [ index ]
+      in
+      let bind_chunked_bytes widths bytes =
+        match split_bytes_by_widths widths bytes with
+        | Error reason -> add_ir_source_blocker ctx reason
+        | Ok chunks ->
+            let indices =
+              List.map
+                (fun chunk -> emit_load_imm ctx (hex_of_bytes chunk))
+                chunks
+            in
+            set_wire_memory ctx ~binding_kind:"constant" circuit wire.wire_id
+              widths indices
+      in
+      match wire.typ with
+      | Some "Boolean" -> (
+          match parse_boolean_constant wire.constant_value with
           | Error reason -> add_ir_source_blocker ctx reason
-          | Ok widths -> (
-              match parse_byte_constant ~expected_width:width wire.constant_value with
+          | Ok value ->
+              bind_scalar_bytes 1
+                (String.make 1 (Char.chr (if value then 1 else 0))))
+      | Some typ -> (
+          match uint_bits_of_type (Some typ) with
+          | Some bits -> (
+              let width = bits / 8 in
+              match parse_uint_constant wire.constant_value with
               | Error reason -> add_ir_source_blocker ctx reason
-              | Ok bytes -> (
-                  match split_bytes_by_widths widths bytes with
+              | Ok digits -> (
+                  match decimal_to_fixed_width_bytes ~width digits with
+                  | Error "official-irsource-uint-literal-width-invalid" ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-uint-constant-width-invalid"
+                  | Error "official-irsource-uint-literal-malformed" ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-uint-constant-malformed"
+                  | Error "official-irsource-uint-literal-overwide" ->
+                      add_ir_source_blocker ctx
+                        "official-irsource-uint-constant-overwide"
                   | Error reason -> add_ir_source_blocker ctx reason
-                  | Ok chunks ->
-                      let indices =
-                        List.map
-                          (fun chunk -> emit_load_imm ctx (hex_of_bytes chunk))
-                          chunks
-                      in
-                      set_wire_memory ctx ~binding_kind:"constant" circuit
-                        wire.wire_id widths indices)))
-      )
+                  | Ok bytes -> bind_scalar_bytes width bytes))
+          | None -> (
+              match bytes_width_of_type (Some typ) with
+              | None ->
+                  add_ir_source_blocker ctx
+                    "official-irsource-constant-type-unsupported"
+              | Some width -> (
+                  match field_byte_widths_for_bytes width with
+                  | Error reason -> add_ir_source_blocker ctx reason
+                  | Ok widths -> (
+                      match
+                        parse_byte_constant ~expected_width:width
+                          wire.constant_value
+                      with
+                      | Error reason -> add_ir_source_blocker ctx reason
+                      | Ok bytes -> bind_chunked_bytes widths bytes))))
+      | None ->
+          add_ir_source_blocker ctx
+            "official-irsource-constant-type-unsupported")
   | _ -> ()
 
 let initialize_constants ctx circuit =

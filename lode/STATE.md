@@ -2146,8 +2146,9 @@ with a
 field-memory scalarization. The current supported scalarization maps a
 public `Bytes<32>` argument to two v2 field inputs with byte widths
 `[1, 31]`, emits `constrain_bits`, `declare_pub_input`, and `pi_skip`,
-lowers exact byte constants and typed literal expressions to `load_imm`
-(`Boolean`, `Uint<N>`, exact `Bytes<N>`, and padded `Bytes<N>`), lowers
+lowers exact byte, Boolean, and `Uint<N>` constant wires plus typed
+literal expressions to `load_imm` (`Boolean`, `Uint<N>`, exact
+`Bytes<N>`, and padded `Bytes<N>`), lowers
 references and assignment to `copy`, lowers `PERSISTENT-HASH` to the
 public `persistent_hash` opcode with `Bytes<N>` alignment atoms, lowers
 public scalar equality/comparison to `test_eq` / `less_than`, lowers
@@ -2534,15 +2535,21 @@ equality/comparison (`==` lowered through upstream `test_eq`, `>`
 lowered through upstream `less_than` with reversed operands), boolean
 unary `NOT` over a Boolean expression (`not`), Boolean binary `AND` /
 `OR` over Boolean operands (`cond_select` with `00` / `01` immediates),
-typed literal expressions, and `identity<T>` function calls for
-scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values. The writer
-also lowers expression-level `condition ? then : else` rows for the same
-scalarized value domains by emitting one `cond_select` per output field.
+typed literal expressions, Boolean and `Uint<N>` constant wires, and
+`identity<T>` function calls for scalarized public `Boolean`, `Uint<N>`,
+and `Bytes<N>` values. The writer also lowers expression-level
+`condition ? then : else` rows for the same scalarized value domains by
+emitting one `cond_select` per output field.
 Fixed `Bytes<N>.length` expression rows now lower to an exact
 `Uint<64>` constant using one fixed-width big-endian `load_imm`, with
 `length-property-output` recorded in the IrSource map. Vector length
 remains outside the official IrSource subset even though it is direct
 handoff-ready at the typed row layer.
+Working-storage `Boolean` and `Uint<N>` constants now initialize as
+typed constant wires in the candidate memory layout; malformed,
+negative, or overwide unsigned constants fail closed with
+`official-irsource-uint-constant-*` diagnostics, and malformed Boolean
+constants fail with `official-irsource-boolean-constant-*`.
 `Field` identity calls and `Field` conditional branches remain blocked
 in the official IrSource writer until that scalarization policy is
 implemented there. `Uint<N>` literals are encoded as fixed-width
@@ -2560,8 +2567,8 @@ widths before recording a `conditional-output` binding. Non-identity
 function-call rows, including known crypto helper names, and collection
 operations such as vector length, includes, and index access remain
 blocked at the IrSource layer until their official builtin/proof
-semantics are pinned. The identity, expression-conditional, and fixed
-byte-length slices are IrSource
+semantics are pinned. The identity, expression-conditional, fixed
+byte-length, and scalar constant-wire slices are IrSource
 candidate-only broadenings at this point; they have not yet joined the
 verified proof-runner promoted official success set. The first promoted
 literal branch shape covers
