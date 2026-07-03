@@ -3227,6 +3227,71 @@ END CONTRACT PURE-BYTE-BRANCH-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_byte32_branch_program =
+    parse_source ~filename:"pure_byte32_branch_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BYTE32-BRANCH-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 LEFT-BYTES   OCTET-VECTOR LENGTH 32.
+   05 RIGHT-BYTES  OCTET-VECTOR LENGTH 32.
+   05 MATCH-VALUE  PIC 9.
+   05 OTHER-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHOOSE-BYTES USING LEFT-BYTES RIGHT-BYTES MATCH-VALUE OTHER-VALUE.
+    IF LEFT-BYTES EQUAL RIGHT-BYTES
+        GOBACK RETURNING MATCH-VALUE
+    ELSE
+        GOBACK RETURNING OTHER-VALUE
+    END-IF.
+
+END CONTRACT PURE-BYTE32-BRANCH-OFFICIAL.
+|}
+  in
+  let pure_byte32_branch_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BYTE32-BRANCH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_bytes\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"left_bytes\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" } },\n\
+    \    { \"compactName\": \"right_bytes\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" } },\n\
+    \    { \"compactName\": \"match_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"other_value\", \"value\": { \"integer\": \"3\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_byte32_branch_short_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BYTE32-BRANCH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_bytes\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"left_bytes\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e\" } },\n\
+    \    { \"compactName\": \"right_bytes\", \"value\": { \"bytesHex\": \"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\" } },\n\
+    \    { \"compactName\": \"match_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"other_value\", \"value\": { \"integer\": \"3\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_concat_program =
     parse_source ~filename:"pure_concat_official.cabol"
       {|
@@ -5180,6 +5245,136 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"officialZkir": false|} byte_branch_short_manifest;
   assert_contains "pure byte branch short proof index blocks success"
     {|"officialZkir": false|} byte_branch_short_proof_index;
+  let ( pure_byte32_branch_dir,
+        pure_byte32_branch_manifest,
+        pure_byte32_branch_proof_index ) =
+    compile_with_scripts ~program_override:pure_byte32_branch_program
+      ~proof_runner_script:pure_byte_branch_runner_script
+      ~replay_input_text:pure_byte32_branch_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_byte32_branch_success" success_proof_script
+  in
+  assert_contains "verified pure byte32 branch replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records required inputs"
+    {|"requiredReplayInputCount": 4|} pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records left bytes"
+    {|"compactName": "left_bytes"|} pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records exact byte policy"
+    {|"byteLengthPolicy": "exact"|} pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_byte32_branch_manifest;
+  assert_contains
+    "verified pure byte32 branch proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay marks official zkir true"
+    {|"officialZkir": true|} pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records AST circuit"
+    {|"officialTextAstCircuits": [ "choose_bytes" ]|}
+    pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+    pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records promoted text"
+    {|"direct-zkir/official/choose_bytes.zkir"|}
+    pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records generated binary"
+    {|"direct-zkir/official/choose_bytes.bzkir"|}
+    pure_byte32_branch_manifest;
+  assert_contains "verified pure byte32 branch replay records proof output"
+    {|"direct-zkir/official/choose_bytes.proof.json"|}
+    pure_byte32_branch_manifest;
+  assert_contains
+    "verified pure byte32 branch proof index marks official zkir true"
+    {|"officialZkir": true|} pure_byte32_branch_proof_index;
+  assert_contains "verified pure byte32 branch proof index records circuit"
+    {|"choose_bytes"|} pure_byte32_branch_proof_index;
+  let pure_byte32_branch_official_text =
+    read_file
+      (Filename.concat pure_byte32_branch_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure byte32 branch official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_byte32_branch_official_text;
+  assert_contains "pure byte32 branch official text records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} pure_byte32_branch_official_text;
+  assert_contains "pure byte32 branch official text records equality operator"
+    {|"operatorKind": "equal"|} pure_byte32_branch_official_text;
+  assert_contains "pure byte32 branch irsource records scalarized inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 6|}
+    pure_byte32_branch_official_text;
+  assert_contains "pure byte32 branch irsource records bytes32 chunking"
+    {|"fieldByteWidths": [ 1, 31 ]|} pure_byte32_branch_official_text;
+  assert_contains "pure byte32 branch irsource compares first fields"
+    {|"op": "test_eq", "a": 7, "b": 9|}
+    pure_byte32_branch_official_text;
+  assert_contains "pure byte32 branch irsource compares second fields"
+    {|"op": "test_eq", "a": 8, "b": 10|}
+    pure_byte32_branch_official_text;
+  assert_contains "pure byte32 branch irsource records equality fold zero"
+    {|"op": "load_imm", "imm": "00"|} pure_byte32_branch_official_text;
+  assert_contains "pure byte32 branch irsource records conditional select"
+    {|"op": "cond_select"|} pure_byte32_branch_official_text;
+  assert_contains "pure byte32 branch irsource records output op"
+    {|"op": "output"|} pure_byte32_branch_official_text;
+  let pure_byte32_branch_replay_artifact =
+    read_file
+      (Filename.concat pure_byte32_branch_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure byte32 branch replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_byte32_branch_replay_artifact;
+  assert_contains
+    "verified pure byte32 branch replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|}
+    pure_byte32_branch_replay_artifact;
+  assert_contains "verified pure byte32 branch replay artifact records phase"
+    {|"phase": "verification"|} pure_byte32_branch_replay_artifact;
+  assert_contains "verified pure byte32 branch replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_byte32_branch_replay_artifact;
+  assert_bool "verified pure byte32 branch replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_byte32_branch_dir
+          "direct-zkir/official/choose_bytes.bzkir"));
+  assert_bool "verified pure byte32 branch replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_byte32_branch_dir
+          "direct-zkir/official/choose_bytes.proof.json"));
+  let ( _byte32_branch_short_dir,
+        byte32_branch_short_manifest,
+        byte32_branch_short_proof_index ) =
+    compile_with_scripts ~program_override:pure_byte32_branch_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_byte32_branch_short_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_byte32_branch_short_input" success_proof_script
+  in
+  assert_contains "pure byte32 branch short replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    byte32_branch_short_manifest;
+  assert_contains
+    "pure byte32 branch short replay input names exact width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:left_bytes"
+    byte32_branch_short_manifest;
+  assert_contains
+    "pure byte32 branch short replay input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} byte32_branch_short_manifest;
+  assert_contains "pure byte32 branch short replay keeps official zkir false"
+    {|"officialZkir": false|} byte32_branch_short_manifest;
+  assert_contains "pure byte32 branch short proof index blocks success"
+    {|"officialZkir": false|} byte32_branch_short_proof_index;
   let pure_concat_dir, pure_concat_manifest, pure_concat_proof_index =
     compile_with_scripts ~program_override:pure_concat_program
       ~proof_runner_script:pure_concat_runner_script
@@ -8767,6 +8962,237 @@ END CONTRACT OFFICIAL-IRSOURCE-ALIGNED-BYTES-CONCAT.
     {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
   assert_contains "aligned concat map records source opcode"
     {|"wireOpcode": "wire.expr.bytes-concat"|} ir_source_map_content
+
+let test_midnight_official_irsource_lowers_multifield_bytes_equality _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. OFFICIAL-IRSOURCE-MULTIFIELD-BYTES-EQUALITY.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 LEFT-BYTES   OCTET-VECTOR LENGTH 32.
+   05 RIGHT-BYTES  OCTET-VECTOR LENGTH 32.
+   05 MATCH-VALUE  PIC 9.
+   05 OTHER-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHOOSE-BYTES USING LEFT-BYTES RIGHT-BYTES MATCH-VALUE OTHER-VALUE.
+    IF LEFT-BYTES EQUAL RIGHT-BYTES
+        GOBACK RETURNING MATCH-VALUE
+    ELSE
+        GOBACK RETURNING OTHER-VALUE
+    END-IF.
+
+END CONTRACT OFFICIAL-IRSOURCE-MULTIFIELD-BYTES-EQUALITY.
+|}
+  in
+  let program =
+    parse_source
+      ~filename:"official_irsource_multifield_bytes_equality.cabol"
+      source
+  in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let official_text = Cabol_midnight.Direct_zkir_emit.render_official_text ir in
+  assert_contains "multifield equality official text candidate is ready"
+    {|"status": "official-text-candidate-ready"|} official_text;
+  assert_contains "multifield equality official text records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} official_text;
+  assert_contains "multifield equality official text records equality operator"
+    {|"operatorKind": "equal"|} official_text;
+  assert_contains "multifield equality irsource candidate is ready"
+    {|"officialIrSourceJsonCandidateReady": true|} official_text;
+  assert_contains "multifield equality irsource records candidate circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+    official_text;
+  assert_contains "multifield equality irsource records scalarized input count"
+    {|"officialIrSourceJsonCandidateNumInputs": 6|} official_text;
+  assert_not_contains "multifield equality avoids scalar blocker"
+    "official-irsource-scalar-wire-width-unsupported" official_text;
+  assert_not_contains "multifield equality avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.binary-op"
+    official_text;
+  let ir_source_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_files ir
+  in
+  let ir_source_path, ir_source_content =
+    match ir_source_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one multifield equality irsource file, got %d"
+             (List.length rows))
+  in
+  assert_equal "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir"
+    ir_source_path;
+  assert_contains "multifield equality compares first byte field"
+    {|"op": "test_eq", "a": 7, "b": 9|} ir_source_content;
+  assert_contains "multifield equality compares second byte field"
+    {|"op": "test_eq", "a": 8, "b": 10|} ir_source_content;
+  assert_contains "multifield equality emits false fold literal"
+    {|"op": "load_imm", "imm": "00"|} ir_source_content;
+  assert_contains "multifield equality folds field comparisons"
+    {|"op": "cond_select"|} ir_source_content;
+  assert_contains "multifield equality emits public output"
+    {|"op": "output"|} ir_source_content;
+  let ir_source_map_files =
+    Cabol_midnight.Direct_zkir_emit.official_ir_source_candidate_map_files ir
+  in
+  let ir_source_map_path, ir_source_map_content =
+    match ir_source_map_files with
+    | [ (_circuit, path, content) ] -> (path, content)
+    | rows ->
+        assert_failure
+          (Printf.sprintf
+             "expected one multifield equality irsource map file, got %d"
+             (List.length rows))
+  in
+  assert_equal
+    "direct-zkir/official-text/choose_bytes.ir-source-v2.zkir.map.json"
+    ir_source_map_path;
+  assert_contains "multifield equality map records binary output binding"
+    {|"bindingKind": "binary-op-output"|} ir_source_map_content;
+  assert_contains "multifield equality map records bytes32 field widths"
+    {|"fieldByteWidths": [ 1, 31 ]|} ir_source_map_content;
+  assert_contains "multifield equality map records binary source opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} ir_source_map_content
+
+let test_midnight_official_irsource_blocks_mismatched_bytes_equality _ =
+  let source_ref instruction_id =
+    `Assoc
+      [
+        ("sourceArtifact", `String "contract.direct-zkir-wire-program.json");
+        ("circuit", `String "bad_bytes_equal");
+        ("instructionId", `String instruction_id);
+        ("sourceFingerprint", `String "synthetic");
+      ]
+  in
+  let string_list values = `List (List.map (fun value -> `String value) values) in
+  let public_wire wire_id source_name typ =
+    `Assoc
+      [
+        ("wireId", `String wire_id);
+        ("sourceKind", `String "value");
+        ("role", `String "public-input");
+        ("sourceName", `String source_name);
+        ("compactName", `String source_name);
+        ("type", `String typ);
+      ]
+  in
+  let encoder_input =
+    `Assoc
+      [
+        ("contract", `String "MISMATCHED-BYTES-EQUALITY");
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("sourceName", `String "BAD-BYTES-EQUAL");
+                  ("compactName", `String "bad_bytes_equal");
+                  ("returnType", `String "Boolean");
+                  ( "encoderInputValidation",
+                    `Assoc [ ("readyForRawEncoder", `Bool true) ] );
+                  ( "publicInputWireIds",
+                    string_list [ "wire-left"; "wire-right" ] );
+                  ("ledgerReadWireIds", `List []);
+                  ("ledgerWriteWireIds", `List []);
+                  ("witnessCallbackArgumentWireIds", `List []);
+                  ("witnessCallbackReturnWireIds", `List []);
+                  ("witnessStorageWires", `List []);
+                  ("returnWireIds", `List [ `String "wire-out" ]);
+                  ( "wires",
+                    `List
+                      [
+                        public_wire "wire-left" "left_bytes" "Bytes<32>";
+                        public_wire "wire-right" "right_bytes" "Bytes<31>";
+                        `Assoc
+                          [
+                            ("wireId", `String "wire-out");
+                            ("sourceKind", `String "expression");
+                            ("type", `String "Boolean");
+                            ("expressionId", `String "expr-out");
+                          ];
+                      ] );
+                  ( "instructions",
+                    `List
+                      [
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-binary");
+                            ("phase", `String "expression");
+                            ("wireOpcode", `String "wire.expr.binary-op");
+                            ( "inputWireIds",
+                              string_list [ "wire-left"; "wire-right" ] );
+                            ("outputWireIds", `List [ `String "wire-out" ]);
+                            ("expressionId", `String "expr-out");
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ("operator", `String "==");
+                                  ("operatorKind", `String "equal");
+                                  ("leftExpressionId", `String "expr-left");
+                                  ("leftType", `String "Bytes<32>");
+                                  ("leftInputWireId", `String "wire-left");
+                                  ("rightExpressionId", `String "expr-right");
+                                  ("rightType", `String "Bytes<31>");
+                                  ("rightInputWireId", `String "wire-right");
+                                  ("expressionType", `String "Boolean");
+                                  ( "valueDependencyWireIds",
+                                    string_list [ "wire-left"; "wire-right" ]
+                                  );
+                                  ( "outputExpressionWireId",
+                                    `String "wire-out" );
+                                ] );
+                            ("sourceInstructionRef", source_ref "instr-binary");
+                          ];
+                        `Assoc
+                          [
+                            ("instructionId", `String "instr-return");
+                            ("phase", `String "operation");
+                            ("wireOpcode", `String "wire.return");
+                            ("inputWireIds", `List [ `String "wire-out" ]);
+                            ("outputWireIds", `List []);
+                            ( "encoderPayload",
+                              `Assoc
+                                [
+                                  ( "returnExpressionInputWireId",
+                                    `String "wire-out" );
+                                  ("returnType", `String "Boolean");
+                                ] );
+                            ("sourceInstructionRef", source_ref "instr-return");
+                          ];
+                      ] );
+                ];
+            ] );
+      ]
+  in
+  let emitter =
+    Cabol_midnight.Direct_zkir_emit.to_yojson_from_encoder_input encoder_input
+    |> Cabol_midnight.Midnight_ir.pp_json
+  in
+  assert_contains "mismatched byte equality row keeps typed model valid"
+    {|"typedModelValid": true|} emitter;
+  let ir_source_validation =
+    ir_source_validation_for_encoder_input encoder_input
+  in
+  assert_contains "mismatched byte equality blocks official irsource"
+    {|"internalShapeReady": false|} ir_source_validation;
+  assert_contains "mismatched byte equality reports width mismatch"
+    "official-irsource-binary-op-byte-equality-width-mismatch"
+    ir_source_validation;
+  assert_not_contains "mismatched byte equality avoids scalar-width blocker"
+    "official-irsource-scalar-wire-width-unsupported" ir_source_validation;
+  assert_not_contains "mismatched byte equality avoids generic opcode blocker"
+    "official-irsource-opcode-unsupported:wire.expr.binary-op"
+    ir_source_validation
 
 let test_midnight_official_irsource_blocks_unaligned_bytes_concat _ =
   let source =
@@ -33868,6 +34294,12 @@ let suite =
          test_midnight_official_irsource_lowers_fixed_bytes_length_property;
          "official irsource lowers aligned bytes concat"
          >:: test_midnight_official_irsource_lowers_aligned_bytes_concat;
+         "official irsource lowers multifield bytes equality"
+         >::
+         test_midnight_official_irsource_lowers_multifield_bytes_equality;
+         "official irsource blocks mismatched bytes equality"
+         >::
+         test_midnight_official_irsource_blocks_mismatched_bytes_equality;
          "official irsource blocks unaligned bytes concat"
          >:: test_midnight_official_irsource_blocks_unaligned_bytes_concat;
          "official irsource blocks length unsupported receiver"

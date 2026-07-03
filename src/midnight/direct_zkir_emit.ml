@@ -2463,6 +2463,18 @@ let emit_not ?source_instruction ctx ~a =
     (`Assoc [ ("op", `String "not"); ("a", `Int a) ]);
   index
 
+let emit_boolean_and ?source_instruction ctx indices =
+  match indices with
+  | [] -> Error "official-irsource-boolean-and-empty"
+  | [ index ] -> Ok index
+  | first :: rest ->
+      let zero = emit_load_imm ?source_instruction ctx "00" in
+      Ok
+        (List.fold_left
+           (fun acc index ->
+             emit_cond_select ?source_instruction ctx ~bit:acc ~a:index ~b:zero)
+           first rest)
+
 let emit_less_than ?source_instruction ctx ~a ~b ~bits =
   let index = reserve_memory_indices ctx 1 |> List.hd in
   add_ir_source_instruction ?source_instruction ctx
@@ -3498,6 +3510,111 @@ let boolean_binary_types payload =
       Error "official-irsource-binary-op-boolean-type-missing"
   | _ -> Error "official-irsource-binary-op-boolean-type-unsupported"
 
+let payload_type_or_wire_type payload field_name circuit wire_id =
+  match json_string_value field_name payload with
+  | Some typ -> Some typ
+  | None -> wire_type circuit wire_id
+
+let lower_fixed_bytes_equality_instruction ctx circuit instruction payload ~op
+    ~left_wire_id ~right_wire_id ~output_wire_id =
+  let is_equality_op =
+    match op with "equal" | "==" | "not-equal" | "!=" -> true | _ -> false
+  in
+  if not is_equality_op then false
+  else
+    let left_type =
+      payload_type_or_wire_type payload "leftType" circuit left_wire_id
+    in
+    let right_type =
+      payload_type_or_wire_type payload "rightType" circuit right_wire_id
+    in
+    let result_type =
+      payload_type_or_wire_type payload "expressionType" circuit output_wire_id
+    in
+    match (bytes_width_of_type left_type, bytes_width_of_type right_type) with
+    | None, None -> false
+    | Some _, None | None, Some _ ->
+        add_ir_source_blocker ctx
+          "official-irsource-binary-op-byte-equality-type-mismatch";
+        true
+    | Some left_width, Some right_width ->
+        if left_width <> right_width then
+          (add_ir_source_blocker ctx
+             "official-irsource-binary-op-byte-equality-width-mismatch";
+           true)
+        else (
+          let expected_widths = field_byte_widths_for_bytes left_width in
+          (match
+             ( result_type,
+               expected_widths,
+               wire_memory ctx left_wire_id,
+               wire_memory ctx right_wire_id,
+               wire_widths ctx circuit left_wire_id,
+               wire_widths ctx circuit right_wire_id,
+               wire_widths ctx circuit output_wire_id )
+           with
+          | _, Error reason, _, _, _, _, _
+          | _, _, Error reason, _, _, _, _
+          | _, _, _, Error reason, _, _, _
+          | _, _, _, _, Error reason, _, _
+          | _, _, _, _, _, Error reason, _
+          | _, _, _, _, _, _, Error reason ->
+              add_ir_source_blocker_or_defer ctx reason
+          | Some "Boolean", Ok expected_widths, Ok left_indices,
+            Ok right_indices, Ok left_widths, Ok right_widths, Ok output_widths
+            ->
+              if output_widths <> [ 1 ] then
+                add_ir_source_blocker ctx
+                  "official-irsource-binary-op-byte-equality-output-width-unsupported"
+              else if
+                left_widths <> expected_widths || right_widths <> expected_widths
+              then
+                add_ir_source_blocker ctx
+                  "official-irsource-binary-op-byte-equality-field-width-mismatch"
+              else if
+                List.length left_indices <> List.length expected_widths
+                || List.length right_indices <> List.length expected_widths
+              then
+                add_ir_source_blocker ctx
+                  "official-irsource-binary-op-byte-equality-field-count-mismatch"
+              else
+                let equality_indices =
+                  List.map2
+                    (fun left_index right_index ->
+                      emit_test_eq ~source_instruction:instruction ctx
+                        ~a:left_index ~b:right_index)
+                    left_indices right_indices
+                in
+                let output_index =
+                  match
+                    emit_boolean_and ~source_instruction:instruction ctx
+                      equality_indices
+                  with
+                  | Error reason ->
+                      add_ir_source_blocker ctx reason;
+                      None
+                  | Ok equality_index -> (
+                      match op with
+                      | "not-equal" | "!=" ->
+                          Some
+                            (emit_not ~source_instruction:instruction ctx
+                               ~a:equality_index)
+                      | _ -> Some equality_index)
+                in
+                Option.iter
+                  (fun output_index ->
+                    set_wire_memory ctx ~binding_kind:"binary-op-output"
+                      circuit output_wire_id output_widths [ output_index ])
+                  output_index
+          | Some _, _, _, _, _, _, _ ->
+              add_ir_source_blocker ctx
+                "official-irsource-binary-op-byte-equality-result-type-unsupported"
+          | None, _, _, _, _, _, _ ->
+              add_ir_source_blocker ctx
+                "official-irsource-binary-op-byte-equality-result-type-missing"
+          );
+          true)
+
 let lower_binary_op_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | Some payload -> (
@@ -3514,6 +3631,16 @@ let lower_binary_op_instruction ctx circuit instruction =
           add_ir_source_blocker ctx "official-irsource-binary-op-input-missing"
       | operator_kind, operator, Some left_wire_id, Some right_wire_id,
         Some output_wire_id -> (
+          let op =
+            match operator_kind with
+            | Some value -> value
+            | None -> Option.value operator ~default:""
+          in
+          if
+            lower_fixed_bytes_equality_instruction ctx circuit instruction
+              payload ~op ~left_wire_id ~right_wire_id ~output_wire_id
+          then ()
+          else
           match
             ( scalar_wire_memory ctx left_wire_id,
               scalar_wire_memory ctx right_wire_id,
@@ -3522,11 +3649,6 @@ let lower_binary_op_instruction ctx circuit instruction =
           | Error reason, _, _ | _, Error reason, _ | _, _, Error reason ->
               add_ir_source_blocker_or_defer ctx reason
           | Ok left_index, Ok right_index, Ok output_widths ->
-              let op =
-                match operator_kind with
-                | Some value -> value
-                | None -> Option.value operator ~default:""
-              in
               let emit_comparison less_a less_b =
                 match uint_binary_bits payload with
                 | Error reason ->
@@ -3611,11 +3733,6 @@ let wire_role circuit wire_id =
   match wire_by_id circuit.wires wire_id with
   | None -> None
   | Some wire -> wire.role
-
-let payload_type_or_wire_type payload field_name circuit wire_id =
-  match json_string_value field_name payload with
-  | Some typ -> Some typ
-  | None -> wire_type circuit wire_id
 
 let map_lookup_semantic_blockers =
   [

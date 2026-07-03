@@ -2380,8 +2380,9 @@ success is now real only for the first pure-hash path, the first scalar
 pure branch-return path, the first boolean-unary scalar pure
 branch-return path, the first unsigned-literal scalar pure
 branch-return path, the first boolean-binary scalar pure branch-return
-path, the first fixed byte equality pure branch-return path, the first
-field-aligned fixed byte concat return path, the first unsigned
+path, the first fixed byte equality pure branch-return paths including
+the first multi-field `Bytes<32>` equality path, the first field-aligned
+fixed byte concat return path, the first unsigned
 constant-only return path, the first scalar
 read-only ledger return path, the
 first byte-vector read-only ledger return path, the first qualified
@@ -2611,7 +2612,8 @@ The v2 `IrSource` writer now supports the first branch lowering shapes:
 public `Uint<64>` scalar inputs, reference expressions, scalar
 equality/comparison (`==` lowered through upstream `test_eq`, `>`
 lowered through upstream `less_than` with reversed operands), fixed byte
-equality over single-field scalarized `Bytes<N>` operands, boolean
+equality over scalarized `Bytes<N>` operands, including multi-field
+`Bytes<32>` equality folded from per-field `test_eq` results, boolean
 unary `NOT` over a Boolean expression (`not`), Boolean binary `AND` /
 `OR` over Boolean operands (`cond_select` with `00` / `01` immediates),
 typed literal expressions, Boolean and `Uint<N>` constant wires, and
@@ -2669,6 +2671,11 @@ branch-return shape, `IF LEFT-BYTES EQUAL RIGHT-BYTES` over
 `OCTET-VECTOR LENGTH 5`, now also promotes through that verified path:
 the condition lowers to `test_eq` over `[5]`, the branch return lowers
 to `cond_select`, and the return remains a `Uint<64>` proof output.
+The first multi-field fixed byte equality branch-return shape,
+`IF LEFT-BYTES EQUAL RIGHT-BYTES` over `OCTET-VECTOR LENGTH 32`, now
+also promotes through that path: the condition compares the `[1, 31]`
+byte fields with two `test_eq` rows and folds them with Boolean
+`cond_select`-and before the branch return.
 The first source-level field-aligned concat shape,
 `STRING PART-A DELIMITED BY SIZE PART-B DELIMITED BY SIZE INTO JOINED`
 with `OCTET-VECTOR LENGTH 1`, `OCTET-VECTOR LENGTH 31`, and
@@ -2695,9 +2702,11 @@ generation. The numeric identity replay path also uses one public
 negative and `2^64` values fail locally with
 `official-proof-runner-replay-integer-out-of-range` before proof
 generation. The byte equality branch replay path requires public
-`left_bytes` and `right_bytes` `OCTET-VECTOR LENGTH 5` arguments plus
-the scalar branch return values; a four-byte `left_bytes` payload fails
-locally with
+`left_bytes` and `right_bytes` exact `OCTET-VECTOR` arguments plus the
+scalar branch return values. The promoted fixtures cover
+`OCTET-VECTOR LENGTH 5` and `OCTET-VECTOR LENGTH 32`; a four-byte
+`left_bytes` payload for the former or a 31-byte `left_bytes` payload
+for the latter fails locally with
 `official-proof-runner-replay-bytes-wrong-exact-width` before proof
 generation. The field-aligned concat replay path requires public
 `part_a` and `part_b` exact byte-vector arguments; a 30-byte `part_b`
@@ -2805,7 +2814,8 @@ unsigned-literal scalar pure branch-return circuit, the first
 boolean-binary scalar pure branch-return circuit, the first unsigned
 constant-only return circuit, the first fixed `LENGTH OF` return over
 `PIC X(5)`, the first exact `OCTET-VECTOR LENGTH 32` `LENGTH OF`
-return, the first fixed byte equality branch-return circuit, the first
+return, the first fixed byte equality branch-return circuits including
+the first multi-field `Bytes<32>` equality branch, the first
 field-aligned fixed byte concat return circuit, the first exact
 byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)` checked-copy returns, the first scalar
@@ -2833,8 +2843,9 @@ currently promoted subset and the official text/map, delegated proof
 artifacts, replay input, verifier result, and verified proof-runner
 contract all pass. The currently promoted subset is deliberately narrow:
 pure hash; scalar, boolean-unary, unsigned-literal, and Boolean-binary
-branch-return fixtures; fixed byte equality branch-return; unsigned
-constant-only return; field-aligned fixed byte concat return; fixed
+branch-return fixtures; fixed byte equality branch-return including the
+first multi-field `Bytes<32>` equality branch; unsigned constant-only
+return; field-aligned fixed byte concat return; fixed
 `LENGTH OF` over `PIC X(5)`; exact `OCTET-VECTOR LENGTH 32`
 `LENGTH OF`; exact byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)`; scalar read-only ledger return; byte-vector
