@@ -301,6 +301,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > current-redeemer/input/bank-lovelace/payout source facts immediately
 > before final `blaster` also timed out under 240s. Do not promote
 > runtime-only source-fact pruning as a standalone Bank-02 fix.
+> A 2026-07-04 Bank-02 source-alignment pass replaced the broad
+> account-input owner datum witness with a runtime-aligned
+> `CURRENT-DATUM DATA-FIELD 1` witness and taught the theorem generator
+> to carry `cabolCurrentDatum...` source facts through the existing
+> spending datum structural split. The regenerated proof scaffold
+> includes the compact current-datum source fact in the `ownDatum` and
+> `inputDatum` simplification paths; `Prepared` and `Obligations` build,
+> and `CabolBlaster.Optimize` remains fast (`Undetermined` in 3.8s),
+> but `CabolBlaster.Theorems` still timed out under a 600s cap. Keep
+> Bank-02 open as spending-path proof-shape work.
 > Scratch follow-ups should not switch bounded `COUNT AT LEAST` lowering
 > to positive-only disjunction globally: Bank-00 and Bank-02 still timed
 > out in `Theorems`, and closed CTF-08 regressed to a 1200s theorem

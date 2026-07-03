@@ -11904,7 +11904,8 @@ let theorem_structural_split_lines ~program ~applied_name theorem =
             || string_contains ~needle:"cabolSpendingInputDatumValid" guard
             || string_contains ~needle:"cabolSpendingOwnInputPresent" guard)
         @ source_fact_names (fun hypothesis ->
-              string_contains ~needle:"ctx.scriptContextTxInfo" hypothesis)
+              string_contains ~needle:"ctx.scriptContextTxInfo" hypothesis
+              || string_contains ~needle:"cabolCurrentDatum" hypothesis)
       in
       let simp_line_with_indent indent names =
         Printf.sprintf "%ssimp at %s ⊢\n" indent
