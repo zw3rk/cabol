@@ -3377,7 +3377,10 @@ dependencies.
   `CabolBlaster.Optimize` failed after 117.512s with the same
   `mkCstLet` / `OfNat.ofNat Int 2` match-normalizer error. Do not retry
   direct constructor-shell compaction without a real literal/constant
-  normalization fix. A later bank-05
+  normalization fix; a follow-up scratch-only `NormalizeMatch.mkCstLet`
+  literal-wrapper patch compiled and got past that crash, but
+  `CabolBlaster.Optimize` still timed out under a 300.203s cap, so
+  literal support alone is not closure. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config

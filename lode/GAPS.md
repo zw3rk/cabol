@@ -503,6 +503,11 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > again after 117.512s with the same `mkCstLet` / `OfNat.ofNat Int 2`
 > error. Do not retry structural-only constructor compaction without
 > first fixing the literal/constant forms accepted by match normalization.
+> A follow-up scratch-only `NormalizeMatch.mkCstLet` patch in the same
+> workspace recognized `OfNat.ofNat` literal wrappers for `Nat`/`Int`.
+> That compiled and got past the immediate normalizer crash, but
+> `CabolBlaster.Optimize` then timed out under a 300.203s cap. Literal
+> wrapper support alone is not Bank-04 closure.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.

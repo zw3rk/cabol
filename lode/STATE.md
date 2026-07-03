@@ -587,6 +587,12 @@ failed in 117.512s with the same `mkCstLet: unexpected pattern
 expression` on `OfNat.ofNat Int 2`. Do not promote structural-only
 constructor compaction without a literal/constant normalization fix in
 the match normalizer; it still does not close Bank-04.
+In the same workspace, a narrow `NormalizeMatch.mkCstLet` scratch patch
+that recognizes `OfNat.ofNat` literal wrappers for `Nat`/`Int` compiled
+and got past the immediate normalizer crash, but `CabolBlaster.Optimize`
+then timed out under the 300s cap. Treat the literal-form support as a
+prerequisite for any future constructor-compaction route, not as a
+Bank-04 closure by itself.
 
 2026-07-02 bank-05 pruning follow-up: the fake-config misconfiguration
 theorem now drops proof-only attacker-signature and owner-datum
