@@ -13622,9 +13622,13 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   let official_text =
     read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
   in
-  assert_contains "witness-only official text remains blocked"
-    {|"officialTextCandidateReady": false|} official_text;
-  assert_contains "witness-only official text records unsupported host call"
+  assert_contains "witness-only official text candidate is ready"
+    {|"officialTextCandidateReady": true|} official_text;
+  assert_contains "witness-only official text supports host-call opcode"
+    {|"supportedOfficialTextOpcodes": true|} official_text;
+  assert_contains "witness-only official text has no unsupported opcodes"
+    {|"unsupportedOfficialTextOpcodes": []|} official_text;
+  assert_contains "witness-only official text records host call opcode"
     {|"wireOpcode": "wire.host-call"|} official_text;
   assert_contains "witness-only IrSource candidate is staged"
     {|"officialIrSourceJsonCandidateReady": true|} official_text;
@@ -13635,14 +13639,22 @@ END CONTRACT WITNESS-ONLY-RUNTIME.
   assert_contains "witness-only lowering records private input kind"
     {|"loweringKind": "witness-private-input"|} official_text;
   assert_contains "witness-only lowering records candidate-only status"
-    {|"loweringStatus": "candidate-private-input-bound-official-host-call-unsupported"|}
+    {|"loweringStatus": "candidate-private-input-bound-full-witness-proof-semantics-not-promoted"|}
+    official_text;
+  assert_contains "witness-only lowering records host-call text support"
+    {|"officialTextHostCallOpcodeSupported": true|} official_text;
+  assert_contains "witness-only lowering records private-input semantics"
+    {|"hostCallLoweringSemantics": "host-call-return-bound-as-private-proof-input-no-irsource-host-call-op-emitted"|}
     official_text;
   assert_contains "witness-only lowering records private binding"
     {|"privateProofInputBindingKind": "witness-callback-return-private-input"|}
     official_text;
   assert_contains "witness-only lowering records no public declaration"
     {|"publicInputDeclared": false|} official_text;
-  assert_contains "witness-only lowering records official blocker"
+  assert_contains "witness-only lowering records witness semantics blocker"
+    {|"full-witness-proof-semantics-not-promoted"|} official_text;
+  assert_not_contains
+    "witness-only lowering no longer blocks on official text host-call support"
     {|"wire.host-call-official-text-unsupported"|} official_text;
   assert_contains "witness-only lowering records byte scalarization"
     {|"returningFieldByteWidths": [ 1, 31 ]|} official_text;

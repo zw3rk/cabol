@@ -1,6 +1,6 @@
 # CABOL Implementation Roadmap
 
-> Last updated: 2026-07-03
+> Last updated: 2026-07-04
 
 ## Status
 
@@ -88,6 +88,12 @@ alone still cannot promote official success. Map-shaped ledger snapshot
 replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection. The
+staged witness callback path now accepts `wire.host-call` in
+official-text candidates when the callback returns into
+`WITNESS-STORAGE`, binds that return as a private proof input rather
+than a public declaration, and still blocks official promotion on
+`full-witness-proof-semantics-not-promoted` until MZK-M supplies real
+private-input proof semantics and replay evidence. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over

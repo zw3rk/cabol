@@ -1526,10 +1526,12 @@ official support before its prerequisites are complete.
    `returning` metadata), binds `witnessCallbackReturnWireIds` as
    private proof inputs in the IrSource memory layout, constrains their
    bit widths, and does not emit `declare_pub_input` or `pi_skip` for
-   those private indices. `wire.host-call` remains unsupported for
-   official text promotion, `officialZkir` remains false, and focused
-   tests prove witness-only runtime circuits expose private-input
-   metadata without declaring it public.
+   those private indices. `wire.host-call` now passes official-text
+   candidate opcode validation for this staged callback-return shape,
+   but `officialZkir` remains false and focused tests prove witness-only
+   runtime circuits expose private-input metadata without declaring it
+   public. Full promotion still blocks on
+   `full-witness-proof-semantics-not-promoted`.
 8. **MZK-M-01: full witness/private input promotion.**
    After proof outputs and replay schema are settled, promote
    `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows
@@ -2568,6 +2570,31 @@ Ninety-fourth implementation slice (2026-07-04):
   membership/non-membership schema is pinned and lowered into actual
   IrSource/proof semantics.
 
+Ninety-fifth implementation slice (2026-07-04):
+
+- The official-text candidate opcode subset now includes
+  `wire.host-call` for the already staged witness callback return shape.
+  A witness-only runtime circuit can therefore report
+  `officialTextCandidateReady: true`,
+  `supportedOfficialTextOpcodes: true`, and
+  `unsupportedOfficialTextOpcodes: []` while still keeping
+  `officialZkir: false` and `rawZkirEmitted: false`.
+- `witnessPrivateInputLowering` rows now distinguish host-call text
+  syntax support from full private-proof semantics. They record
+  `officialTextHostCallOpcodeSupported: true`,
+  `hostCallLoweringSemantics:
+  host-call-return-bound-as-private-proof-input-no-irsource-host-call-op-emitted`,
+  `publicInputDeclared: false`, and
+  `officialPromotionBlockedBy:
+  [full-witness-proof-semantics-not-promoted]`.
+- This intentionally narrows MZK-M by one blocker only. The host-call
+  operation itself is not emitted as an upstream `IrSource` instruction;
+  its return value is bound as a private proof input in the candidate
+  memory layout. CABOL still does not promote witness-heavy circuits
+  until private-input proof semantics, replay materialization for those
+  private proof inputs, privacy-flow proof semantics, and bulletin-board
+  comparison evidence are implemented.
+
 #### MZK-L: Promote Disclosed Ledger Writes And Map Outputs
 
 Status: partially implemented. Simple scalar and exact fixed-byte
@@ -3248,7 +3275,7 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-J | Partially implemented for configured-runner pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, field-aligned fixed-byte slice, unsigned constant-only, Boolean literal constant-only, fixed byte-length over both `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, and byte-vector plus `Uint<64>` identity checked-copy replay; replay input validation, runner invocation, output validation, section-aware replay/proof-output row identity validation, strict string typing for replay/proof-output `bytesHex` and `integer` payload fields, witness-only/non-ambiguous/non-empty-string `valueRef` policy, proof-output JSON envelope circuit validation, normalized `verifierResult` metadata with non-Boolean/conflicting success-alias rejection, verifier rejection, success-untrusted states, valid selected official proof-runner-pin success promotion, invalid/no-pin/selected-name-mismatch/legacy-boolean-untrusted states, standalone replay artifacts with top-level selected external contract decision, stable v1 replay machine-status/digest/selected-contract fields, top-level replay object-shape validation, required top-level replay section-shape validation for `entryArguments` / `ledgerSnapshots` / `witnessReturns`, ABI replay validation for witness-return proof-setup rows, over-width fixed-byte entry-argument rejection, exact-width fixed-byte branch argument rejection including the 31-byte `Bytes<32>` branch failure, exact-width field-aligned concat and slice argument rejection, exact-width `OCTET-VECTOR` length and identity byte-vector entry-argument rejection, negative/overflow identity `Uint<64>` entry-argument rejection, zero-input Boolean literal extra-entry-argument rejection, generated invalid-JSON replay coverage, generated non-object top-level replay coverage, generated missing-section replay coverage, generated verifier-reject replay coverage, generated proof-output-circuit-mismatch replay coverage, generated verification-circuit-mismatch replay coverage, and generated verifier-success-alias failure replay coverage are recorded, but broader generated property replay remains open | proof runner integration | Harden replay input artifacts and local proof-generation/verifier invocation using the ABI sidecar, artifact index, selected proof-runner contract, public inputs, ledger snapshots, witness values, proof output, and verifier output. Finish generated property replay wiring and audited real runner/tool compatibility beyond the fake-runner contract harness. | A pure official fixture can run through proof generation and verification locally under a configured runner, bad public/proof/verifier or witness replay inputs fail with machine phases rather than message matching, unverified or selected-name-mismatched runner success remains blocked, and a valid selected official proof-runner pin promotes the first pure official success paths. |
 | MZK-K | Partially implemented; scalar, byte-vector, and qualified group-leaf read-only ledger returns now promote through verified official-direct replay; scalar bad snapshots and byte exact-width/domain snapshots fail in `input-adapter`; whole-group returns diagnose with `MIDNIGHT-GROUP-001`; map-shaped replay validation now checks `mapBoundary` / `mapEntries` key-value rows and duplicate keys; ledger lookup expressions now emit `mapLookupEvidence` rows, backend replay validation enforces simple public selected-key membership, valid map snapshots and matched selected entries produce redacted `derivedProofInputs` rows for snapshot-root and selected-entry commitments, IrSource candidates emit `mapLookupEvidenceLowering` rows with non-scalar map-boundary policy, selected map values are explicit proof inputs bound to lookup outputs, selected-entry commitments are explicit proof inputs asserted with the official v2 `assert` opcode, and duplicate-key rejection is bound as replay-adapter evidence, but actual map lookup promotion remains open | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. Scalar `Uint<64>` ledger snapshots now flow through IrSource as `ledger-snapshot` public proof inputs and reject missing/extra/duplicate/wrong-domain/range replay rows before proof generation; byte-vector `Bytes<32>` ledger snapshots now promote with exact `[1, 31]` field chunking and reject short/long/wrong-domain rows before proof generation; qualified group leaf reads preserve `groupPath`; map-shaped replay payloads, selected-key evidence, candidate lowering evidence, selected-value proof inputs, snapshot-root proof inputs, selected-entry commitment proof inputs, selected-entry assertions, and adapter-bound duplicate-key policy are validated at the adapter/proof-boundary layer but must not be promoted to official map lookup until IrSource/proof semantics encode key membership, non-membership, and selected-value membership binding. | Scalar, byte-vector, qualified group-leaf, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
 | MZK-L | Partially implemented for simple scalar and exact fixed-byte `MOVE ... WITH DISCLOSURE` and `DISCLOSE source TO target` IrSource output emission/source-map labeling, proof-runner output contracts, scoped structured ledger-write proof-output validation, verified official-direct promotion for canonical scalar and exact `Bytes<32>` disclosed writes, configured fake-Compact byte-reference comparison-plumbing fixtures, direct-handoff source-order leaf ordering plus verified official-direct promotion for straight-line distinct-leaf group `MOVE CORRESPONDING ... WITH DISCLOSURE`, ordered `ledgerWriteEvents` metadata for repeated disclosed writes, and fail-closed repeated scalar same-ledger-field rejection under `reject-repeated-targets-v1`; independent real-Compact semantic comparison, branch/path runtime write semantics, map-key duplicate semantics, and map outputs remain open, with map outputs still blocked on MZK-K map semantics | disclosed ledger writes and map outputs | Promote disclosed scalar/byte writes, group disclosure expansion, map insert, and integer map read-modify-write outputs to verified official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, repeated scalar same-field writes are rejected deterministically, and simple write/map fixtures have independent semantic comparison or verified official-direct evidence. |
-| MZK-M | Blocked on MZK-L for full promotion; MZK-M-00 candidate-only private-input metadata shipped | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. The shipped candidate-only IrSource path already binds witness callback returns as private proof inputs without declaring them public, but official text still blocks `wire.host-call`. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; bulletin-board `post_message` and `clear_message` have direct-mode comparison evidence. |
+| MZK-M | Blocked on MZK-L for full promotion; MZK-M-00 candidate-only private-input metadata and host-call official-text candidate support shipped | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. The shipped candidate-only path binds witness callback returns as private proof inputs without declaring them public, and `wire.host-call` can now pass official-text candidate opcode validation for that shape. Full promotion still blocks on `full-witness-proof-semantics-not-promoted`, because no official proof semantics, replay generation, or bulletin-board comparison evidence is claimed yet. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; bulletin-board `post_message` and `clear_message` have direct-mode comparison evidence. |
 | MZK-N | Partially shipped for direct-emitter unsupported rows; broader layers blocked on MZK-J/MZK-M cases | machine failure semantics | Finish the stable failure vocabulary across compile, input adapter, proof setup, contract reject, verifier reject, emitter unsupported, and external tool errors. Direct-emitter unsupported diagnostics already carry phase/code/redaction/source-location/context metadata; non-emitter layers still need the same schema. | Property replay and local proof tooling can classify every failure by machine fields. Adapter/proof-setup failures produce no proof or transaction artifacts. |
 | MZK-O | Blocked on supported-subset decisions | remaining lowerer gap closure | Classify maps, bounded dynamic loops, dynamic string/table/search forms, branch/state merge semantics, and nested exits as implemented, v1-rejected, or deferred behind named diagnostics. | No generic unsupported fallback remains for source shapes that can be diagnosed more precisely before official emission. |
 | MZK-P | Partially unblocked by PBT-B/PBT-C/PBT-D/PBT-E and the first deterministic PBT-F slices; generated harness, first Midnight replay-schema property with static/untrusted/verified/ledger/malformed replay scenarios, typed model skeleton, invariant validator, first positive renderer/parser roundtrip, first invalid-profile renderer/ABI-boundary checks, parser diagnostic codes for target/disclosure fixtures, and malformed direct-emitter artifact-shape fixtures exist, but generalized invalid generation, shrinkers, and persisted replay files are still open | property replay integration | Feed the ABI sidecar, proof-plan rows, direct artifacts, source-reference maps, and failure phases into the property framework once PBT replay exists. | Minimized Midnight failures replay from disk with target, backend mode, phase, diagnostic code, source span, ABI artifact, and direct artifact digest. |
@@ -5574,19 +5601,21 @@ Fifty-fourth implementation slice (2026-07-03):
   input indices are not emitted through `declare_pub_input` or grouped
   by `pi_skip`. Public entry arguments, ledger snapshots, and map
   evidence inputs keep their existing public declaration behavior.
-- The candidate validation JSON now includes
+- At this slice, the candidate validation JSON included
   `witnessPrivateInputLowering` rows with callback name, return wire,
   return type, field widths, private binding kind, `publicInputDeclared:
   false`, and explicit blockers
   `wire.host-call-official-text-unsupported` plus
-  `full-witness-proof-semantics-not-promoted`.
-- This is deliberately not full MZK-M. `wire.host-call` remains outside
-  `supportedOfficialTextOpcodes`, so official text promotion stays
-  blocked, `officialZkir` remains false, and witness-heavy circuits
-  still cannot claim official direct support. Full witness promotion
-  still needs proof-setup replay generation, privacy-flow proof
-  semantics, and bulletin-board `post_message` / `clear_message`
-  comparison evidence.
+  `full-witness-proof-semantics-not-promoted`. A later 2026-07-04 slice
+  removed the host-call official-text opcode blocker while keeping the
+  full witness-semantics blocker.
+- This was deliberately not full MZK-M. At this slice, `wire.host-call`
+  remained outside `supportedOfficialTextOpcodes`, so official text
+  promotion stayed blocked, `officialZkir` remained false, and
+  witness-heavy circuits still could not claim official direct support.
+  Full witness promotion still needs proof-setup replay generation,
+  privacy-flow proof semantics, and bulletin-board `post_message` /
+  `clear_message` comparison evidence.
 - Focused Midnight coverage now asserts that a witness-only runtime
   circuit emits an IrSource sidecar with two private witness input
   fields, records the private binding in the candidate map, and contains

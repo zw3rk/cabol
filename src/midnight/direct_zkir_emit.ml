@@ -1852,6 +1852,7 @@ let supported_official_text_opcodes =
     Wire_return;
     Wire_return_unit;
     Wire_map_insert;
+    Wire_host_call;
     Wire_reject;
     Wire_display;
     Expr_reference;
@@ -5044,8 +5045,13 @@ let witness_private_input_lowering_json circuit =
                    ( "loweringStatus",
                      if private_input_bound then
                        `String
-                         "candidate-private-input-bound-official-host-call-unsupported"
+                         "candidate-private-input-bound-full-witness-proof-semantics-not-promoted"
                      else `String "blocked-witness-private-input-not-bound" );
+                   ("officialTextHostCallOpcodeSupported", `Bool true);
+                   ( "hostCallLoweringSemantics",
+                     `String
+                       "host-call-return-bound-as-private-proof-input-no-irsource-host-call-op-emitted"
+                   );
                    ("callbackName", opt_string_json callback_name);
                    ("returningValueOutputWireId", opt_string_json output_wire_id);
                    ("returningWireRole", role_json output_role);
@@ -5063,10 +5069,13 @@ let witness_private_input_lowering_json circuit =
                    ("publicInputDeclarationPolicy", `String "private-witness");
                    ( "officialPromotionBlockedBy",
                      string_list_json
-                       [
-                         "wire.host-call-official-text-unsupported";
-                         "full-witness-proof-semantics-not-promoted";
-                       ] );
+                       (if private_input_bound then
+                          [ "full-witness-proof-semantics-not-promoted" ]
+                        else
+                          [
+                            "blocked-witness-private-input-not-bound";
+                            "full-witness-proof-semantics-not-promoted";
+                          ]) );
                  ])
          | _ -> None)
 

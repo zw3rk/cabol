@@ -3441,10 +3441,17 @@ The official IrSource candidate path now mirrors that witness boundary
 only as staging metadata: witness callback return wires are allocated as
 `witness-callback-return-private-input` proof inputs, their bit widths
 are constrained, and they are deliberately not emitted through
-`declare_pub_input` or `pi_skip`. Candidate validation rows expose
-`witnessPrivateInputLowering` with private binding metadata and explicit
-promotion blockers for `wire.host-call`; `officialZkir` remains false
-and full witness/private-input promotion remains MZK-M work.
+`declare_pub_input` or `pi_skip`. The official-text candidate subset now
+accepts `wire.host-call` for this staged callback-return shape, so
+witness-only runtime circuits can reach official-text candidate
+readiness. Candidate validation rows expose
+`witnessPrivateInputLowering` with private binding metadata,
+`officialTextHostCallOpcodeSupported: true`,
+`hostCallLoweringSemantics:
+host-call-return-bound-as-private-proof-input-no-irsource-host-call-op-emitted`,
+and the remaining `full-witness-proof-semantics-not-promoted` blocker.
+`officialZkir` remains false and full witness/private-input promotion
+remains MZK-M work.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison
