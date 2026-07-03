@@ -2352,7 +2352,8 @@ path, the first unsigned constant-only return path, the first scalar
 read-only ledger return path, the
 first byte-vector read-only ledger return path, the first qualified
 group-leaf ledger return path, and the first source-level fixed
-byte-length return path (`LENGTH OF PASSING-TEXT` over `PIC X(5)`), and
+byte-length return paths (`LENGTH OF PASSING-TEXT` over `PIC X(5)` and
+`LENGTH OF SOURCE-VALUE` over `OCTET-VECTOR LENGTH 32`), and
 the first source-level identity checked-copy paths (`FUNCTION
 IDENTITY(SOURCE-VALUE)` over `OCTET-VECTOR LENGTH 32` and over
 `PIC 9` / `Uint<64>`):
@@ -2617,16 +2618,21 @@ identity candidate surface is also not fully promoted, but the first
 source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shapes over an exact
 `OCTET-VECTOR LENGTH 32` public input and over a public `PIC 9` /
 `Uint<64>` input now promote through the verified official-direct path.
-The source-level `PIC 9 VALUE 1` zero-input
-constant-return shape and the source-level fixed
-`LENGTH OF PASSING-TEXT` shape over `PIC X(5)` also now promote through
-external validation, delegated proof artifact generation, verified
-proof-runner replay, and replay-input validation.
-The length replay path requires one public `entryArguments` row for
-`passing_text`. Shorter payloads are accepted under the ordinary
-max-width `PIC X(N)` replay policy; over-width byte payloads such as six
-bytes for `PIC X(5)` fail locally in the input adapter with
-`official-proof-runner-replay-bytes-over-maximum-width` before proof
+The source-level `PIC 9 VALUE 1` zero-input constant-return shape and
+the source-level fixed `LENGTH OF` shapes over `PIC X(5)` and
+`OCTET-VECTOR LENGTH 32` also now promote through external validation,
+delegated proof artifact generation, verified proof-runner replay, and
+replay-input validation.
+The ordinary `PIC X(5)` length replay path requires one public
+`entryArguments` row for `passing_text`. Shorter payloads are accepted
+under the ordinary max-width `PIC X(N)` replay policy; over-width byte
+payloads such as six bytes for `PIC X(5)` fail locally in the input
+adapter with `official-proof-runner-replay-bytes-over-maximum-width`
+before proof generation. The exact `OCTET-VECTOR LENGTH 32` length
+replay path requires one public `source_value` `entryArguments` row and
+enforces exact byte-vector width; short 31-byte and long 33-byte payloads
+fail locally with
+`official-proof-runner-replay-bytes-wrong-exact-width` before proof
 generation. The identity replay path requires one public
 `entryArguments` row for `source_value` and enforces exact
 `OCTET-VECTOR` width; a 31-byte payload for `OCTET-VECTOR LENGTH 32`
@@ -2737,7 +2743,8 @@ the first boolean-unary scalar pure branch-return circuit, the first
 unsigned-literal scalar pure branch-return circuit, the first
 boolean-binary scalar pure branch-return circuit, the first unsigned
 constant-only return circuit, the first fixed `LENGTH OF` return over
-`PIC X(5)`, the first exact byte-vector and `Uint<64>`
+`PIC X(5)`, the first exact `OCTET-VECTOR LENGTH 32` `LENGTH OF`
+return, the first exact byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)` checked-copy returns, the first scalar
 read-only ledger return circuit, the first byte-vector read-only ledger
 return circuit, and the first qualified group-leaf ledger return circuit
@@ -2764,7 +2771,8 @@ artifacts, replay input, verifier result, and verified proof-runner
 contract all pass. The currently promoted subset is deliberately narrow:
 pure hash; scalar, boolean-unary, unsigned-literal, and Boolean-binary
 branch-return fixtures; unsigned constant-only return; fixed
-`LENGTH OF` over `PIC X(5)`; exact byte-vector and `Uint<64>`
+`LENGTH OF` over `PIC X(5)`; exact `OCTET-VECTOR LENGTH 32`
+`LENGTH OF`; exact byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)`; scalar read-only ledger return; byte-vector
 read-only ledger return; and qualified group-leaf ledger return. The CLI
 exposes this policy through
