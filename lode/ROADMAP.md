@@ -86,11 +86,14 @@ promotion. The IrSource candidate path now records
 map-specific blockers, labels the replay-adapter snapshot commitment as
 the current commitment source, binds the derived `Bytes<16>` snapshot
 commitment as an explicit proof input, leaves the real map-root proof
-input unbound, and binds selected map values as explicit proof inputs.
-Map lookup still needs committed map-root proof-input semantics,
-in-circuit membership/non-membership, duplicate-key, and selected-value
-membership-binding semantics before it can produce generated
-proof-runner artifacts. Other shapes remain candidate-only, unavailable,
+input unbound, binds selected map values as explicit proof inputs, and
+binds a `Bytes<32>` selected-entry commitment proof input with a staged
+selected key/value hash-equality indicator. Map lookup still needs
+committed map-root proof-input semantics, in-circuit
+membership/non-membership, duplicate-key, selected-entry assertion, and
+selected-value membership-binding semantics before it can produce
+generated proof-runner artifacts. Other shapes remain candidate-only,
+unavailable,
 or explicitly blocked until
 their MZK milestones land. Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or

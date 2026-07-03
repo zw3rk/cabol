@@ -327,6 +327,20 @@ let map_lookup_evidence_json ir map_name key_compact loc =
             ("payloadRedacted", `Bool true);
           ]
       in
+      let selected_entry_commitment =
+        `Assoc
+          [
+            ("inputKind", `String "map-selected-entry-commitment");
+            ("source", `String "selected-key-value-proof-inputs");
+            ("bindingKind", `String "map-lookup-selected-entry-commitment-proof-input");
+            ("compactType", `String "Bytes<32>");
+            ("fieldByteWidths", `List [ `Int 1; `Int 31 ]);
+            ( "digestAlgorithm",
+              `String "persistent-hash-selected-key-value-v1" );
+            ("visibility", `String "public-proof-input");
+            ("payloadRedacted", `Bool true);
+          ]
+      in
       Some
         (`Assoc
           [
@@ -344,6 +358,7 @@ let map_lookup_evidence_json ir map_name key_compact loc =
             ("selectedValueBoundary", map_component_boundary_json map_decl.value_type);
             ("selectedValueVisibility", `String "public-proof-input");
             ("mapSnapshotCommitment", snapshot_commitment);
+            ("selectedEntryCommitment", selected_entry_commitment);
             ("mapPayloadVisibility", `String "redacted-replay-payload");
             ( "requiredEvidence",
               string_list_json

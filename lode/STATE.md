@@ -1790,13 +1790,19 @@ snapshot commitment over sorted normalized `key_fingerprint =>
 value_fingerprint` entries, plus algorithm and entry-count metadata.
 The proof boundary now names the matching redacted
 `mapSnapshotCommitment` contract as a `Bytes<16>` public proof input,
-and the IrSource candidate allocates that derived commitment slot. This
-digest is still replay-derived snapshot evidence, not the final Midnight
-map root. This is not yet a generated official-direct map scenario
-because CABOL cannot honestly emit official map lookup proof artifacts
-until real map-root semantics, in-circuit membership/non-membership
-lowering, duplicate-key policy, and selected-value membership binding
-exist in the official IrSource/proof artifact contract.
+and the IrSource candidate allocates that derived commitment slot. The
+proof boundary also names a redacted `selectedEntryCommitment` contract
+as a `Bytes<32>` `[1, 31]` public proof input. The IrSource candidate
+allocates that selected-entry commitment, emits a staged
+`persistent_hash` plus chunk equality indicator over the selected key and
+selected value proof inputs, and records that the indicator is not yet an
+asserted membership constraint. These digests are still replay-derived
+or selected-entry evidence, not the final Midnight map root. This is not
+yet a generated official-direct map scenario because CABOL cannot
+honestly emit official map lookup proof artifacts until real map-root
+semantics, in-circuit membership/non-membership lowering, duplicate-key
+policy, and selected-value membership binding exist in the official
+IrSource/proof artifact contract.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2498,7 +2504,10 @@ declared `Bytes<32>` / `Uint<64>` key/value widths, labels that
 replay-adapter snapshot commitment as the candidate commitment source,
 binds a `Bytes<16>` `map-lookup-snapshot-commitment-proof-input`, keeps
 `mapRootProofInputBound: false`, binds the selected value output to a
-`map-lookup-selected-value-proof-input`, and replaces the
+`map-lookup-selected-value-proof-input`, binds a `Bytes<32>` `[1, 31]`
+`map-lookup-selected-entry-commitment-proof-input`, records
+`selectedEntryCommitmentHashBindingStatus` as a staged hash/equality
+indicator rather than an assertion, and replaces the
 generic `official-irsource-opcode-unsupported:wire.expr.map-lookup`
 failure with map-specific blockers:
 `official-irsource-map-lookup-root-binding-missing`,
