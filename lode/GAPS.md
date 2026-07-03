@@ -519,6 +519,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` still times out under 180s. Keep Bank-12 as
 > optimizer/proof-shape scale work; do not reopen it as a missing
 > ByteString open, missing datum split, or source Blasterization issue.
+> A later script-hash disjointness scratch in the same preserved
+> workspace proved standalone bank/account script-hash non-overlap
+> lemmas, but generated-theorem variants exposing the first input, then
+> first plus second input disjointness facts still timed out under 300s
+> and 120s respectively. Do not promote that disjointness bridge alone;
+> Bank-12 needs a broader theorem-shape or residual-proof bridge.
 > A later bank-13 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata while preserving the valid-cheque-id before/after witnesses.

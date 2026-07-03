@@ -131,6 +131,18 @@ before the final `blaster`. Reusing the warmed Bank-12 Lake cache,
 `CabolBlaster.Theorems` still times out under a 180s cap, so this is a
 proof-shape cleanup but not Bank-12 proof closure.
 
+2026-07-03 bank-12 script-hash disjointness probe: the preserved
+`/tmp/cabol-bank12-datum-split-proof/bank-12-free-pass.blaster`
+workspace now has scratch `cabolBankAccountScriptCredentialNotBoth` and
+`cabolBankAccountTxOutNotBoth` lemmas proving the concrete bank/account
+script hashes cannot both match one script credential. The standalone
+lemma file elaborates, but adding the first-input fact to the generated
+theorem still timed out under a 300s shell cap; a second variant that
+also names/destructures the second input branch and adds the same
+disjointness fact timed out under a 120s cap. Do not promote the
+disjointness bridge alone; Bank-12 still needs a broader theorem-shape
+or residual-proof bridge.
+
 2026-07-02 bank-13 pruning follow-up: the almost-there cheque-id theorem
 now drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It
