@@ -385,6 +385,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > residual TxInfo mapper workers. Do not promote closed-constructor
 > memoization alone; it removes the fallback/fun-propagation symptom but
 > leaves raw structural app traversal as the Bank-01 bottleneck.
+> A follow-up in the same workspace relaxed that scratch guard to allow
+> constructor shells containing free variables while still rejecting loose
+> bound variables and metavariables. The patch compiled, but warmed
+> `CabolBlaster.Optimize` again timed out under 600s; the final complete
+> profile reached only `progress@14415000`, with `beta=3522`,
+> `whnfCache=207149`, `funProp.calls=0`, and `opaqueFallback=0`. App
+> traversal shifted to generic CEK execution heads
+> (`CekMachine.step.match_3`, `runSteps`, builtin evaluation, and
+> `ifBoundOtherwiseError`) instead of the previous constructor/data
+> heads. Do not promote fvar-containing constructor-shell memoization
+> either; it re-enters generic CEK execution rather than closing Bank-01.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.
