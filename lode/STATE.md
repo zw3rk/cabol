@@ -3071,10 +3071,15 @@ simple scalar and exact `Bytes<32>` disclosed-write replay while
 redacting payloads in `proofRunnerOutputValidation`. The
 proof-output validator now also parses pure/read-only proof outputs and
 requires a JSON `circuit` field matching the replay circuit instead of
-accepting arbitrary non-empty opaque payloads; return-value payload
-validation remains deferred. Invalid proof-output JSON, missing
-proof-output circuit, and proof-output circuit mismatch fail in phase
-`proof-output` with stable machine codes, and the generated replay
+accepting arbitrary non-empty opaque payloads. Return-producing circuits
+now also require a structured JSON `returnValue` object whose payload
+validates against the ABI return boundary and carries exactly one inline
+payload domain (`bytesHex`, `integer`, `boolean`, or `mapEntries`);
+missing, malformed, ambiguous, overwide, `valueRef`-based, or stray
+return values fail in phase `proof-output` with stable machine codes and
+redacted validation summaries. Invalid proof-output JSON,
+missing proof-output circuit, and proof-output circuit mismatch fail in
+phase `proof-output` with stable machine codes, and the generated replay
 property includes a deterministic `proof-output-circuit-mismatch`
 scenario. Verifier-output schema failures now derive replay phase
 `verification` from the failing verifier output instead of falling back
@@ -3088,7 +3093,8 @@ accepted. Numeric JSON payloads are no longer coerced into string
 `valueRef` is rejected outside witness returns, rejected when paired with
 an inline value, and treated as present by field existence rather than by
 valid string shape. Witness `valueRef` rows must be non-empty strings;
-structured return-value payload validation is still deferred. The
+return-value proof outputs follow the same public proof-output
+`valueRef` rejection rules as `ledgerWrites`. The
 `DISCLOSE source TO target` alias now exercises the same direct handoff
 for scalar and exact `Bytes<32>` writes. Configured fake-Compact
 byte-reference comparison fixtures now cover the same scalar and exact

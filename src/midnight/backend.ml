@@ -6356,6 +6356,13 @@ let replay_payload_has_value_ref row =
   | Missing_value_ref -> false
   | Invalid_value_ref | Empty_value_ref | Present_value_ref -> true
 
+let replay_payload_value_field_names row =
+  [ "bytesHex"; "integer"; "boolean"; "mapEntries" ]
+  |> List.filter (fun name ->
+         match replay_payload_field name row with
+         | Some `Null | None -> false
+         | Some _ -> true)
+
 let replay_payload_string_field name row =
   match replay_payload_field name row with
   | Some (`String value) -> Some value
@@ -6659,6 +6666,10 @@ let rec replay_value_validation_failures_named ~section ~name boundary
     [ fail "official-proof-runner-replay-missing-value" ]
   else if value_present && value_ref_present then
     [ fail "official-proof-runner-replay-ambiguous-value-ref" ]
+  else if
+    value_present
+    && List.length (replay_payload_value_field_names replay_row) > 1
+  then [ fail "official-proof-runner-replay-ambiguous-value-payload" ]
   else if value_ref_present then
     if String.equal section "witnessReturns" then
       match value_ref_status with
@@ -7824,6 +7835,23 @@ let redacted_proof_output_row_json ~section boundary output_row =
       ("payloadRedacted", `Bool true);
     ]
 
+let redacted_proof_output_return_value_json boundary output_row =
+  `Assoc
+    [
+      ("section", `String "returnValue");
+      ("compactName", `String "returnValue");
+      ("failurePhase", `String "proof-output");
+      ("outputKind", `String "return-value");
+      ("producedBy", `String "proof-circuit");
+      ( "boundaryKind",
+        boundary_field_or_return "boundaryKind" "returnBoundaryKind" boundary
+      );
+      ("compactType", boundary_field_or_return "compactType" "returnType" boundary);
+      ("valuePresent", `Bool (replay_payload_has_value output_row));
+      ("valueRefPresent", `Bool (replay_payload_has_value_ref output_row));
+      ("payloadRedacted", `Bool true);
+    ]
+
 let proof_output_section_validation ~section ~expected_rows output_rows =
   let expected_names =
     expected_rows
@@ -7884,6 +7912,46 @@ let proof_output_section_validation ~section ~expected_rows output_rows =
     @ List.concat value_failures,
     redacted_rows )
 
+let proof_output_return_value_boundary return_value =
+  match field_or_null "boundary" return_value with
+  | `Assoc _ as boundary -> boundary
+  | _ -> return_value
+
+let proof_output_return_value_validation ~expected_return_value proof_output_json
+    =
+  let return_name = "returnValue" in
+  let return_failure code =
+    proof_output_failure ~section:"returnValue" ~name:return_name code
+  in
+  let observed_return_value =
+    match assoc "returnValue" proof_output_json with
+    | Some `Null | None -> None
+    | Some value -> Some value
+  in
+  match (expected_return_value, observed_return_value) with
+  | None, None -> ([], 0, `Null)
+  | None, Some _ ->
+      ( [ return_failure "official-proof-runner-output-extra-return-value" ],
+        1,
+        `Null )
+  | Some _boundary, None ->
+      ( [ return_failure "official-proof-runner-output-missing-return-value" ],
+        0,
+        `Null )
+  | Some return_value, Some (`Assoc _ as output_row) ->
+      let boundary = proof_output_return_value_boundary return_value in
+      let failures =
+        proof_output_value_failures ~section:"returnValue" ~name:return_name
+          boundary output_row
+      in
+      ( failures,
+        1,
+        redacted_proof_output_return_value_json boundary output_row )
+  | Some _boundary, Some _ ->
+      ( [ return_failure "official-proof-runner-output-return-value-not-object" ],
+        1,
+        `Null )
+
 let proof_output_validation_json ~expected_circuit ~output_contract
     ~proof_output ~proof_output_file_failures =
   let circuit_contract =
@@ -7893,6 +7961,14 @@ let proof_output_validation_json ~expected_circuit ~output_contract
     match circuit_contract with
     | Some row -> assoc_list "ledgerWrites" row
     | None -> []
+  in
+  let expected_return_value =
+    match circuit_contract with
+    | Some row -> (
+        match json_bool_opt "returnValuePresent" row with
+        | Some true -> Some (field_or_null "returnValue" row)
+        | Some false | None -> None)
+    | None -> None
   in
   let expected_duplicate_ledger_write_targets =
     match circuit_contract with
@@ -7906,9 +7982,14 @@ let proof_output_validation_json ~expected_circuit ~output_contract
              "official-proof-runner-output-duplicate-expected-ledger-write")
   in
   let expected_ledger_write_count = List.length expected_ledger_writes in
+  let expected_return_output_count =
+    if Option.is_some expected_return_value then 1 else 0
+  in
   let structured_required = expected_ledger_write_count > 0 in
-  let base_fields ?actual_circuit ?(ledger_write_rows = []) ?(redacted_rows = [])
-      ~status ~failures () =
+  let return_structured_required = expected_return_output_count > 0 in
+  let base_fields ?actual_circuit ?(ledger_write_rows = [])
+      ?(observed_return_output_count = 0) ?(redacted_rows = [])
+      ?(redacted_return_value = `Null) ~status ~failures () =
     `Assoc
       [
         ("format", `String "cabol-official-proof-runner-output-validation");
@@ -7918,8 +7999,12 @@ let proof_output_validation_json ~expected_circuit ~output_contract
         ("actualCircuit", option_string_json actual_circuit);
         ( "structuredLedgerWriteOutputsRequired",
           `Bool structured_required );
+        ( "structuredReturnOutputRequired",
+          `Bool return_structured_required );
         ( "expectedLedgerWriteOutputCount",
           `Int expected_ledger_write_count );
+        ( "expectedReturnOutputCount",
+          `Int expected_return_output_count );
         ( "duplicateExpectedLedgerWriteTargets",
           string_list_json expected_duplicate_ledger_write_targets );
         ( "duplicateExpectedLedgerWriteTargetCount",
@@ -7929,9 +8014,11 @@ let proof_output_validation_json ~expected_circuit ~output_contract
           | Some row -> field_or_null "duplicateLedgerWritePolicy" row
           | None -> `Null );
         ("observedLedgerWriteOutputCount", `Int (List.length ledger_write_rows));
+        ("observedReturnOutputCount", `Int observed_return_output_count);
         ("status", `String status);
         ("failures", string_list_json failures);
         ("ledgerWrites", `List redacted_rows);
+        ("returnValue", redacted_return_value);
         ("payloadRedacted", `Bool true);
       ]
   in
@@ -7988,13 +8075,17 @@ let proof_output_validation_json ~expected_circuit ~output_contract
               [],
               [] )
       in
-      let failures = circuit_failures @ ledger_write_failures in
+      let return_failures, observed_return_output_count, redacted_return_value =
+        proof_output_return_value_validation ~expected_return_value
+          proof_output_json
+      in
+      let failures = circuit_failures @ ledger_write_failures @ return_failures in
       let status =
         if failures = [] then "proof-output-valid"
         else "proof-output-schema-invalid"
       in
       ( base_fields ?actual_circuit ~ledger_write_rows ~redacted_rows ~status
-          ~failures (),
+          ~observed_return_output_count ~redacted_return_value ~failures (),
         failures )
     with _ ->
       let failures =

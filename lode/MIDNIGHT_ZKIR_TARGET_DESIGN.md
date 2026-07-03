@@ -1655,14 +1655,15 @@ records a narrower verification reason.
    `version`, stale or non-string replay `midnightAbiDigest` /
    `proofArtifactIndexDigest`, missing proof output, empty verifier output,
    invalid verifier JSON, missing circuit, circuit mismatch, missing
-   success flag, runner nonzero exit, schema-valid verifier rejection, and
-   digest-binding completeness reporting now use machine fields rather
-   than human message matching. Replay artifacts expose
-   `digestBinding.complete` and `digestBinding.missingDigestFields`, so
-   blocked pre-runner paths and successful runner paths have explicit
-   digest completeness evidence.
+   success flag, runner nonzero exit, schema-valid verifier rejection,
+   structured `returnValue` proof-output validation, and digest-binding
+   completeness reporting now use machine fields rather than human
+   message matching. Replay artifacts expose `digestBinding.complete`
+   and `digestBinding.missingDigestFields`, so blocked pre-runner paths
+   and successful runner paths have explicit digest completeness
+   evidence.
    Remaining work is to freeze the broader replay-input JSON shape,
-   command-summary fields, `returnValue` proof-output validation, and the
+   command-summary fields, semantic equality for proof outputs, and the
    final digest binding between replay input, `.bzkir`, keys, proof
    output, and the real runner format.
 5. **MZK-K.2: design-lock true map lookup semantics before coding
@@ -2454,9 +2455,10 @@ DISCLOSURE` replay:
 circuits with ledger-write proof outputs require structured
 `ledgerWrites` proof-output rows. Pure/read-only proof outputs no longer
 accept arbitrary opaque blobs: they must be JSON objects with a `circuit`
-field matching the replay circuit, while return-value payload validation
-remains deferred until that schema is designed. The milestone still
-needs Compact-managed comparison before completion. Simple group
+field matching the replay circuit, and return-producing circuits require
+a structured `returnValue` object whose payload validates against the ABI
+return boundary. The milestone still needs Compact-managed comparison
+before completion. Simple group
 `MOVE CORRESPONDING ... WITH DISCLOSURE` now preserves
 source-order leaf writes through direct-handoff artifacts, and repeated
 disclosed writes are preserved as ordered `ledgerWriteEvents` metadata
@@ -2527,8 +2529,9 @@ Seventy-seventh implementation slice (2026-07-03):
   compact name and the existing boundary domain checks, then redacted in
   `proofRunnerOutputValidation`. Later MZK-J hardening supersedes the
   pure/read-only opaque-output allowance by requiring every proof output
-  to be JSON with a matching `circuit`, while still leaving return-value
-  payload validation deferred.
+  to be JSON with a matching `circuit`; later return-value hardening
+  also requires structured `returnValue` payload validation for
+  return-producing circuits.
 - Focused fake-runner replay now covers scalar `PIC 9` and exact
   `OCTET-VECTOR LENGTH 32` disclosed writes with valid structured
   `ledgerWrites` proof outputs, plus a missing-ledger-write negative
@@ -2738,12 +2741,12 @@ Eighty-seventh implementation slice (2026-07-03):
 
 - Replay `valueRef` is now witness-only and mutually exclusive with
   inline payloads. `entryArguments`, `ledgerSnapshots`, and proof-output
-  `ledgerWrites` reject any `valueRef` field, even when it is empty,
-  malformed, or paired with an inline `value`. `witnessReturns` accepts
-  only a non-empty string `valueRef`-only row, and rejects rows that
-  include both `valueRef` and an inline witness value. Structured
-  `returnValue` payload validation remains deferred with the broader
-  return-output work.
+  `ledgerWrites` / `returnValue` reject any `valueRef` field, even when
+  it is empty, malformed, or paired with an inline `value`.
+  `witnessReturns` accepts only a non-empty string `valueRef`-only row,
+  and rejects rows that include both `valueRef` and an inline witness
+  value. The remaining return-output work is semantic equality and
+  public official-runner format evidence, not basic payload shape.
 - Focused replay-input negatives cover public `valueRef` without an
   inline value, public `valueRef` plus a valid inline value, malformed or
   empty public `valueRef` plus an inline value, and ledger snapshots with
@@ -5946,7 +5949,7 @@ Seventy-fifth implementation slice (2026-07-03):
   membership binding remain blockers, so this is still not official map
   lookup promotion.
 
-Seventy-sixth implementation slice (2026-07-03):
+Eighty-first implementation slice (2026-07-03):
 
 - The standalone proof-runner replay artifact now records explicit
   digest-binding completeness. `digestBinding.complete` is true only when
@@ -5965,6 +5968,32 @@ Seventy-sixth implementation slice (2026-07-03):
   provisional proof-index digest from a final post-replay proof-index
   digest, or prove compatibility with a public official runner output
   format.
+
+Eighty-second implementation slice (2026-07-03):
+
+- Proof-runner output validation now covers structured `returnValue`
+  payloads for return-producing circuits. The output contract still
+  derives expected return shape from `proofPlan.circuits[].localProofOutputs`;
+  if `returnValue.present` is true, the runner output must include a
+  JSON `returnValue` object whose payload validates against the ABI
+  return boundary and carries exactly one inline domain (`bytesHex`,
+  `integer`, `boolean`, or `mapEntries`). Missing, malformed,
+  ambiguous, overwide, or `valueRef`-based return payloads fail in
+  `proof-output` with stable `official-proof-runner-output-*` codes.
+- Circuits with no return output continue to accept absent or null
+  `returnValue`, but reject a non-null stray return object. The
+  validation summary now records
+  `structuredReturnOutputRequired`, `expectedReturnOutputCount`,
+  `observedReturnOutputCount`, and a payload-redacted `returnValue`
+  summary beside the existing redacted `ledgerWrites` rows.
+- Focused fake-runner replay now covers valid return payloads for pure
+  byte, integer, boolean, read-only ledger, and grouped read fixtures,
+  plus missing/malformed/ambiguous/overwide/`valueRef` return negatives
+  and an extra-return negative for a ledger-write-only circuit. This
+  validates shape and domain only; semantic equality between the return
+  value and the circuit computation still belongs to verifier acceptance
+  and later
+  Compact/direct comparison evidence.
 
 Required work:
 

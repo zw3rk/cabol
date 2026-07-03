@@ -342,7 +342,7 @@ let proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
@@ -358,7 +358,7 @@ let verifier_reject_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"commit\",\"verified\":false}\\n' > \"$6\"\n\
    \  printf 'proved %s rejected %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
@@ -374,7 +374,7 @@ let proof_output_circuit_mismatch_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"wrong_circuit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"wrong_circuit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
@@ -390,7 +390,7 @@ let verification_circuit_mismatch_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"wrong_circuit\",\"verified\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verifier-schema-mismatch %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
@@ -406,7 +406,7 @@ let verification_success_conflict_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"commit\",\"verified\":true,\"success\":false}\\n' > \"$6\"\n\
    \  printf 'proved %s verifier-success-conflict %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
@@ -422,7 +422,7 @@ let verification_success_not_boolean_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"commit\",\"verified\":\"true\",\"success\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verifier-success-not-boolean %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
@@ -438,7 +438,7 @@ let ledger_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"read_value\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"read_value\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"7\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"read_value\",\"verified\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\
@@ -454,7 +454,7 @@ let ledger_bytes_proof_runner_script =
    fi\n\
    if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
    \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-   \  printf '{\"circuit\":\"read_key\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"read_key\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
    \  printf '{\"circuit\":\"read_key\",\"verified\":true}\\n' > \"$6\"\n\
    \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
    \  exit 0\n\

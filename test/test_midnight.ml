@@ -2631,7 +2631,7 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -3909,7 +3909,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"choose\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"9\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"choose\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -3925,7 +3925,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"choose_different\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose_different\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"9\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"choose_different\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -3941,7 +3941,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"zero_or_value\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"zero_or_value\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"42\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"zero_or_value\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -3957,7 +3957,39 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"42\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_boolean_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"boolean\":true}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let run_boolean_false_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"boolean\":false}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -3973,7 +4005,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"copy_once\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"copy_once\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"copy_once\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -3989,7 +4021,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"choose_logic\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose_logic\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"7\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"choose_logic\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -4005,7 +4037,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"choose_bytes\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose_bytes\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"7\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"choose_bytes\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -4021,7 +4053,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"join_bytes\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"join_bytes\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"join_bytes\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -4037,7 +4069,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"take_tail\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"take_tail\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"0102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"take_tail\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -4053,7 +4085,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"read_value\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"read_value\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"7\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"read_value\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -4069,7 +4101,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"read_key\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"read_key\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"read_key\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -4085,7 +4117,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"read_nonce\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"read_nonce\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"integer\":\"42\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"read_nonce\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
@@ -4642,6 +4674,12 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_contains "proof runner replay validates proof output envelope"
     {|"status": "proof-output-valid"|}
     replay_manifest;
+  assert_contains "proof runner replay requires structured return output"
+    {|"structuredReturnOutputRequired": true|} replay_manifest;
+  assert_contains "proof runner replay observes one return output"
+    {|"observedReturnOutputCount": 1|} replay_manifest;
+  assert_contains "proof runner replay redacts return output"
+    {|"returnValue": {|} replay_manifest;
   assert_contains "proof runner replay records proof output circuit"
     {|"actualCircuit": "commit"|}
     replay_manifest;
@@ -4703,6 +4741,13 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_contains "standalone replay artifact validates proof output envelope"
     {|"status": "proof-output-valid"|}
     replay_artifact;
+  assert_contains
+    "standalone replay artifact records structured return output"
+    {|"structuredReturnOutputRequired": true|} replay_artifact;
+  assert_contains "standalone replay artifact observes one return output"
+    {|"observedReturnOutputCount": 1|} replay_artifact;
+  assert_contains "standalone replay artifact redacts return output"
+    {|"returnValue": {|} replay_artifact;
   assert_contains "standalone replay artifact records proof output circuit"
     {|"actualCircuit": "commit"|}
     replay_artifact;
@@ -4743,6 +4788,10 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"requiredLedgerWriteOutputCount": 1|} disclosed_manifest;
   assert_contains "disclosed write replay records no return output"
     {|"requiredReturnOutputCount": 0|} disclosed_manifest;
+  assert_contains "disclosed write replay does not require return output"
+    {|"structuredReturnOutputRequired": false|} disclosed_manifest;
+  assert_contains "disclosed write replay observes no return output"
+    {|"observedReturnOutputCount": 0|} disclosed_manifest;
   assert_contains "disclosed write replay validates proof output payload"
     {|"proofRunnerOutputValidation": {|} disclosed_manifest;
   assert_contains "disclosed write replay records valid output status"
@@ -4901,6 +4950,20 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      exit 41\n"
   in
+  let disclosed_ledger_write_extra_return_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}],\"returnValue\":{\"value\":{\"integer\":\"7\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
   let assert_disclosed_output_validation_failure label runner_script
       expected_failure =
     let dir, manifest, _ =
@@ -4950,6 +5013,9 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_disclosed_output_validation_failure "malformed_value_ref_output"
     disclosed_ledger_write_malformed_value_ref_runner_script
     "official-proof-runner-output-ambiguous-value-ref:proof-output:ledgerWrites:current_value";
+  assert_disclosed_output_validation_failure "extra_return_output"
+    disclosed_ledger_write_extra_return_runner_script
+    "official-proof-runner-output-extra-return-value:proof-output:returnValue:returnValue";
   let repeated_dir, repeated_manifest, repeated_proof_index =
     compile_with_scripts
       ~program_override:repeated_ledger_write_program
@@ -5007,7 +5073,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"commit\",\"success\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -5674,7 +5740,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
         pure_boolean_constant_manifest,
         pure_boolean_constant_proof_index ) =
     compile_with_scripts ~program_override:pure_boolean_constant_program
-      ~proof_runner_script:run_circuit_runner_script
+      ~proof_runner_script:run_boolean_runner_script
       ~replay_input_text:pure_boolean_constant_replay_input
       ~runner_contract_verified:true ~expect_official_success:true
       "runner_replay_verified_pure_boolean_constant_success" success_proof_script
@@ -5792,7 +5858,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
         pure_boolean_false_constant_manifest,
         pure_boolean_false_constant_proof_index ) =
     compile_with_scripts ~program_override:pure_boolean_false_constant_program
-      ~proof_runner_script:run_circuit_runner_script
+      ~proof_runner_script:run_boolean_false_runner_script
       ~replay_input_text:pure_boolean_false_constant_replay_input
       ~runner_contract_verified:true ~expect_official_success:true
       "runner_replay_verified_pure_boolean_false_constant_success"
@@ -7778,6 +7844,96 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     "proof_output_circuit_mismatch"
     proof_output_circuit_mismatch_runner_script
     "official-proof-runner-output-circuit-mismatch:proof-output:circuit";
+  let missing_return_value_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:{|"verified": true|}
+    "missing_return_value" missing_return_value_runner_script
+    "official-proof-runner-output-missing-return-value:proof-output:returnValue:returnValue";
+  let malformed_return_value_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":123}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:{|"verified": true|}
+    "malformed_return_value" malformed_return_value_runner_script
+    "official-proof-runner-output-bytes-hex-not-string:proof-output:returnValue:returnValue";
+  let ambiguous_return_value_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\",\"integer\":\"7\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:{|"verified": true|}
+    "ambiguous_return_value" ambiguous_return_value_runner_script
+    "official-proof-runner-output-ambiguous-value-payload:proof-output:returnValue:returnValue";
+  let return_value_ref_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"valueRef\":\"wallet://local/return-value\"}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:{|"verified": true|}
+    "return_value_ref" return_value_ref_runner_script
+    "official-proof-runner-output-value-ref-not-allowed:proof-output:returnValue:returnValue";
+  let overwide_return_value_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f20\"}}}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:{|"verified": true|}
+    "overwide_return_value" overwide_return_value_runner_script
+    "official-proof-runner-output-bytes-over-maximum-width:proof-output:returnValue:returnValue";
   let missing_proof_output_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -7802,7 +7958,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  exit 0\n\
      fi\n\
      exit 41\n"
@@ -7821,7 +7977,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  : > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -7842,7 +7998,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf 'not-json\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -7863,7 +8019,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"verified\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -7884,7 +8040,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"commit\"}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -7905,7 +8061,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"commit\",\"verified\":\"true\"}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -7926,7 +8082,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"commit\",\"verified\":\"true\",\"success\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -7947,7 +8103,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"commit\",\"verified\":true,\"success\":false}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -7968,7 +8124,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"wrong_circuit\",\"verified\":true}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -7989,7 +8145,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      fi\n\
      if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
-     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\",\"returnValue\":{\"value\":{\"bytesHex\":\"000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f\"}}}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"commit\",\"verified\":false}\\n' > \"$6\"\n\
      \  exit 0\n\
      fi\n\
