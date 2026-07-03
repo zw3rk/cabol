@@ -921,6 +921,16 @@ source-hypotheses-only `TheoremsBundledSource.lean` finishes at
 compatibility patch or bundled-valid-context theorem shape alone;
 Bank-02 still needs a stronger residual/source bridge.
 
+2026-07-03 bank-02 script-info split follow-up: in the same scratch
+workspace, `TheoremsScriptInfoSplit.lean` destructures `ctx` and cases on
+`scriptInfo` before the final proof search. With the opaque-constructor
+SMT patch applied, the split reports `Valid` for the five non-spending
+script-purpose branches, but the `SpendingScript` branch remains a large
+Lean `unsolved goals` failure. The optimizer finishes at `total=640251`
+with no SMT `unknown constant` errors. Do not promote script-info
+splitting alone; Bank-02's remaining proof bridge is the spending-path
+residual/proof shape.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

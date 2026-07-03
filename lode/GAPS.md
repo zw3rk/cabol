@@ -182,6 +182,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > the lighter source-hypotheses-only theorem finishes around 59k steps
 > and also fails with `unsolved goals`. Do not promote the SMT
 > compatibility patch or bundled-valid-context theorem shape alone.
+> A follow-up `TheoremsScriptInfoSplit.lean` variant in that workspace
+> destructured `ctx` and cased on `scriptInfo`; with the same opaque SMT
+> patch it proved the five non-spending script-purpose branches, but left
+> the `SpendingScript` branch as a large Lean `unsolved goals` failure.
+> The optimizer finished at `total=640251` with no SMT `unknown constant`
+> errors. Do not promote script-info splitting alone; Bank-02 needs a
+> spending-path residual/proof-shape bridge.
 > A later `/tmp/cabol-bank02-codex-next` scratch reducer taught the local
 > Blaster `OptimizeApp` success-state path to consume direct
 > `cabolContinueValue` frames for final-argument CEK builtins
