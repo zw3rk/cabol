@@ -2330,8 +2330,9 @@ branch-return path, the first unsigned-literal scalar pure
 branch-return path, the first boolean-binary scalar pure branch-return
 path, the first unsigned constant-only return path, the first scalar
 read-only ledger return path, the
-first byte-vector read-only ledger return path, and the first qualified
-group-leaf ledger return path:
+first byte-vector read-only ledger return path, the first qualified
+group-leaf ledger return path, and the first source-level fixed
+byte-length return path (`LENGTH OF PASSING-TEXT` over `PIC X(5)`):
 each requires validated/promoted official text/source-map artifacts,
 delegated `.bzkir` / prover-key / verifier-key artifacts, replay input
 validation, proof generation, verifier acceptance, and explicitly
@@ -2586,20 +2587,25 @@ widths before recording a `conditional-output` binding. Non-identity
 function-call rows, including known crypto helper names, and collection
 operations such as vector length, includes, and index access remain
 blocked at the IrSource layer until their official builtin/proof
-semantics are pinned. The identity, expression-conditional, and fixed
-byte-length slices are IrSource candidate-only broadenings at this
-point; they have not yet joined the verified proof-runner promoted
-official success set. The source-level `PIC 9 VALUE 1` zero-input
-constant-return shape now promotes through external validation,
-delegated proof artifact generation, verified proof-runner replay, and
-strict zero-runtime-input replay validation. The first promoted literal
-branch shape covers
+semantics are pinned. The identity and expression-conditional slices are
+IrSource candidate-only broadenings at this point; they have not yet
+joined the verified proof-runner promoted official success set. The
+source-level `PIC 9 VALUE 1` zero-input constant-return shape and the
+source-level fixed `LENGTH OF PASSING-TEXT` shape over `PIC X(5)` now
+promote through external validation, delegated proof artifact
+generation, verified proof-runner replay, and replay-input validation.
+The length replay path requires one public `entryArguments` row for
+`passing_text`. Shorter payloads are accepted under the ordinary
+max-width `PIC X(N)` replay policy; over-width byte payloads such as six
+bytes for `PIC X(5)` fail locally in the input adapter with
+`official-proof-runner-replay-bytes-over-maximum-width` before proof
+generation. The first promoted literal branch shape covers
 `IF INPUT-VALUE EQUAL 0` with returning branch arms. The currently
-promoted branch/literal/constant shapes lower either `wire.branch` to
-`cond_select` plus `output` or a constant return to `load_imm` plus
-`output`, promote through external validation, delegated proof artifact
-generation, verified proof-runner replay, and set `officialZkir` /
-`rawZkirEmitted` true in the final manifest.
+promoted branch/literal/constant/fixed-length shapes lower either
+`wire.branch` to `cond_select` plus `output` or a constant/property
+return to `load_imm` plus `output`, promote through external validation,
+delegated proof artifact generation, verified proof-runner replay, and
+set `officialZkir` / `rawZkirEmitted` true in the final manifest.
 Mutable state merge across branch arms, branch-local assignments
 followed by a post-branch return, private-tainted conditions,
 non-return branch arms, arithmetic expressions, and non-Boolean unary

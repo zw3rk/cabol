@@ -2840,6 +2840,77 @@ END CONTRACT PURE-CONSTANT-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_length_program =
+    parse_source ~filename:"pure_length_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-LENGTH-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 OUT-LENGTH PIC 9.
+
+LINKAGE SECTION.
+01 RUN-INPUTS.
+   05 PASSING-TEXT PIC X(5).
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING PASSING-TEXT.
+    COMPUTE OUT-LENGTH = LENGTH OF PASSING-TEXT.
+    GOBACK RETURNING OUT-LENGTH.
+
+END CONTRACT PURE-LENGTH-OFFICIAL.
+|}
+  in
+  let pure_length_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-LENGTH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_text\", \"value\": { \"bytesHex\": \"48454c4c4f\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_length_short_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-LENGTH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_text\", \"value\": { \"bytesHex\": \"48454c4c\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_length_overwide_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-LENGTH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"passing_text\", \"value\": { \"bytesHex\": \"48454c4c4f00\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let pure_boolean_binary_program =
     parse_source ~filename:"pure_boolean_binary_official.cabol"
       {|
@@ -3068,7 +3139,7 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      printf 'proof runner replay should not run during compile\\n' >&2\n\
      exit 41\n"
   in
-  let pure_constant_runner_script =
+  let run_circuit_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
      \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
@@ -3912,7 +3983,7 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
           "direct-zkir/official/zero_or_value.proof.json"));
   let pure_constant_dir, pure_constant_manifest, pure_constant_proof_index =
     compile_with_scripts ~program_override:pure_constant_program
-      ~proof_runner_script:pure_constant_runner_script
+      ~proof_runner_script:run_circuit_runner_script
       ~replay_input_text:pure_constant_replay_input
       ~runner_contract_verified:true ~expect_official_success:true
       "runner_replay_verified_pure_constant_success" success_proof_script
@@ -4007,6 +4078,132 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"officialZkir": false|} constant_bad_manifest;
   assert_contains "pure constant extra replay input proof index blocks success"
     {|"officialZkir": false|} constant_bad_proof_index;
+  let pure_length_dir, pure_length_manifest, pure_length_proof_index =
+    compile_with_scripts ~program_override:pure_length_program
+      ~proof_runner_script:run_circuit_runner_script
+      ~replay_input_text:pure_length_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_length_success" success_proof_script
+  in
+  assert_contains "verified pure length replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_length_manifest;
+  assert_contains "verified pure length replay records required input"
+    {|"requiredReplayInputCount": 1|} pure_length_manifest;
+  assert_contains "verified pure length replay records passing text"
+    {|"compactName": "passing_text"|} pure_length_manifest;
+  assert_contains "verified pure length replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_length_manifest;
+  assert_contains "verified pure length proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_length_manifest;
+  assert_contains "verified pure length replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_length_manifest;
+  assert_contains "verified pure length replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_length_manifest;
+  assert_contains "verified pure length replay marks official zkir true"
+    {|"officialZkir": true|} pure_length_manifest;
+  assert_contains "verified pure length replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_length_manifest;
+  assert_contains "verified pure length replay records AST circuit"
+    {|"officialTextAstCircuits": [ "run" ]|} pure_length_manifest;
+  assert_contains "verified pure length replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "run" ]|}
+    pure_length_manifest;
+  assert_contains "verified pure length replay records promoted text"
+    {|"direct-zkir/official/run.zkir"|} pure_length_manifest;
+  assert_contains "verified pure length replay records generated binary"
+    {|"direct-zkir/official/run.bzkir"|} pure_length_manifest;
+  assert_contains "verified pure length replay records proof output"
+    {|"direct-zkir/official/run.proof.json"|} pure_length_manifest;
+  assert_contains "verified pure length proof index marks official zkir true"
+    {|"officialZkir": true|} pure_length_proof_index;
+  assert_contains "verified pure length proof index records circuit" {|"run"|}
+    pure_length_proof_index;
+  let pure_length_official_text =
+    read_file
+      (Filename.concat pure_length_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure length official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_length_official_text;
+  assert_contains "pure length official text records length opcode"
+    {|"wireOpcode": "wire.expr.length-property"|} pure_length_official_text;
+  assert_contains "pure length irsource records one proof input"
+    {|"officialIrSourceJsonCandidateNumInputs": 1|}
+    pure_length_official_text;
+  assert_contains "pure length irsource records length output binding"
+    {|"bindingKind": "length-property-output"|}
+    pure_length_official_text;
+  assert_contains "pure length irsource records uint64 width"
+    {|"fieldByteWidths": [ 8 ]|} pure_length_official_text;
+  assert_contains "pure length irsource records fixed length literal"
+    {|"op": "load_imm", "imm": "0000000000000005"|}
+    pure_length_official_text;
+  let pure_length_replay_artifact =
+    read_file
+      (Filename.concat pure_length_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified pure length replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_length_replay_artifact;
+  assert_contains "verified pure length replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_length_replay_artifact;
+  assert_contains "verified pure length replay artifact records phase"
+    {|"phase": "verification"|} pure_length_replay_artifact;
+  assert_contains "verified pure length replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_length_replay_artifact;
+  assert_bool "verified pure length replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_length_dir "direct-zkir/official/run.bzkir"));
+  assert_bool "verified pure length replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_length_dir "direct-zkir/official/run.proof.json"));
+  let ( _length_short_dir,
+        length_short_manifest,
+        length_short_proof_index ) =
+    compile_with_scripts ~program_override:pure_length_program
+      ~proof_runner_script:run_circuit_runner_script
+      ~replay_input_text:pure_length_short_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_length_short_input_success"
+      success_proof_script
+  in
+  assert_contains "pure length short replay input validates as max width"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    length_short_manifest;
+  assert_contains "pure length short replay input records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    length_short_manifest;
+  assert_contains "pure length short replay input records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    length_short_manifest;
+  assert_contains "pure length short replay input marks official zkir true"
+    {|"officialZkir": true|} length_short_manifest;
+  assert_contains "pure length short replay input proof index marks success"
+    {|"officialZkir": true|} length_short_proof_index;
+  let _length_bad_dir, length_bad_manifest, length_bad_proof_index =
+    compile_with_scripts ~program_override:pure_length_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_length_overwide_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_length_overwide_input" success_proof_script
+  in
+  assert_contains "pure length overwide replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    length_bad_manifest;
+  assert_contains "pure length overwide replay input names width failure"
+    "official-proof-runner-replay-bytes-over-maximum-width:input-adapter:entryArguments:passing_text"
+    length_bad_manifest;
+  assert_contains "pure length overwide replay input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} length_bad_manifest;
+  assert_contains "pure length overwide replay input keeps official zkir false"
+    {|"officialZkir": false|} length_bad_manifest;
+  assert_contains "pure length overwide replay input proof index blocks success"
+    {|"officialZkir": false|} length_bad_proof_index;
   let ( pure_boolean_binary_dir,
         pure_boolean_binary_manifest,
         pure_boolean_binary_proof_index ) =
