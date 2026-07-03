@@ -2730,9 +2730,11 @@ the first pure-hash circuit, the first scalar pure branch-return circuit,
 the first boolean-unary scalar pure branch-return circuit, the first
 unsigned-literal scalar pure branch-return circuit, the first
 boolean-binary scalar pure branch-return circuit, the first unsigned
-constant-only return circuit, the first scalar read-only ledger return
-circuit, the first byte-vector read-only ledger return circuit, and the
-first qualified group-leaf ledger return circuit
+constant-only return circuit, the first fixed `LENGTH OF` return over
+`PIC X(5)`, the first exact byte-vector `FUNCTION IDENTITY(...)`
+checked-copy return, the first scalar read-only ledger return circuit,
+the first byte-vector read-only ledger return circuit, and the first
+qualified group-leaf ledger return circuit
 after official text/map, delegated proof artifacts, replay validation,
 verifier acceptance, and verified proof-runner contract metadata all
 succeed.
@@ -2753,10 +2755,12 @@ The backend policy lists `compact-managed-zkir` and
 `MIDNIGHT-BACKEND-MODE-UNAVAILABLE` unless the circuit is inside the
 currently promoted subset and the official text/map, delegated proof
 artifacts, replay input, verifier result, and verified proof-runner
-contract all pass. Only the pure-hash, scalar read-only ledger return,
-byte-vector read-only ledger return, and qualified group-leaf ledger
-return fixtures currently satisfy that full gate. The CLI exposes this
-policy through
+contract all pass. The currently promoted subset is deliberately narrow:
+pure hash; scalar, boolean-unary, unsigned-literal, and Boolean-binary
+branch-return fixtures; unsigned constant-only return; fixed
+`LENGTH OF` over `PIC X(5)`; exact byte-vector `FUNCTION IDENTITY(...)`;
+scalar read-only ledger return; byte-vector read-only ledger return; and
+qualified group-leaf ledger return. The CLI exposes this policy through
 `--midnight-backend MODE` on `compile`, `batch`, and `watch`; valid
 modes are `compact-managed-zkir`, `experimental-direct-handoff`, and
 `official-direct-zkir`, with the last mode intentionally limited to the

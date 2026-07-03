@@ -1312,7 +1312,7 @@ evidence.
 | --- | --- | --- | --- | --- |
 | 0 | Baseline guard | Current HEAD | Run the Midnight, LSP, property, full build, and `git diff --check` guard before and after every slice. | Existing Cardano, Compact-managed Midnight, experimental direct handoff, official-direct fail-closed behavior, source maps, and generated-property harness all stay green. |
 | 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle | Decide whether to keep the current public `midnight-zkir` 2.1 contract or retarget to a newer verified public contract; record authority, URI/ref, version probe, command/library entry points, suffixes, schemas, and digest policy. | No-pin, invalid-pin, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
-| 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, the first source-level fixed byte-length return and the first source-level `FUNCTION IDENTITY(...)` byte-vector checked-copy return have verified proof-runner promotion evidence, and Boolean / `Uint<N>` constant wires now initialize directly; `Field`, generic function calls, crypto helper calls without pinned IrSource builtin semantics, vector length, includes, indexed reads, slice, byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next concrete slice should choose another closed-semantics expression family. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
+| 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, the first source-level fixed byte-length return and the first source-level `FUNCTION IDENTITY(...)` byte-vector checked-copy return have verified proof-runner promotion evidence, and Boolean / `Uint<N>` constant wires now initialize directly; `Field`, generic function calls, crypto helper calls without pinned IrSource builtin semantics, vector length, includes, indexed reads, slice, byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next concrete pure slice is source-level `FUNCTION IDENTITY(SOURCE-VALUE)` over `PIC 9` / `Uint<64>` with valid integer replay plus negative/overflow replay failures; it reuses the already-pinned checked-copy semantics without introducing arithmetic overflow, assertion, or disclosure policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
 | 3 | Freeze replay input and verifier output schemas (`MZK-J`) | Current replay artifact contract and fake-runner coverage | Finalize versioned replay JSON fields for public inputs, ledger snapshots, witness returns, proof artifacts, command summaries, proof output, verifier output, runner status, digests, and redaction. | Stale ABI/proof-index digests, wrong circuit, malformed command outputs, missing success flags, schema-valid verifier rejection, and untrusted success all fail by machine phase/code. |
 | 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, and selected-value proof-input staging | Lower map root or snapshot commitment, selected key, selected value, membership/non-membership evidence, duplicate-key policy, selected-entry assertion, and selected-value membership binding into IrSource/proof semantics. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
 | 5 | Disclosed scalar and byte-vector writes (`MZK-L.1`) | Replay schema stable enough to describe proof outputs; read-only boundary semantics stable | Promote `MOVE source TO ledger-target WITH DISCLOSURE` and `DISCLOSE source TO ledger-target` to official public output metadata, separate from return outputs. | Scalar and byte-vector write fixtures compare against Compact-managed output, and ABI/proof-plan/source-map/manifest rows name each ledger target precisely. |
@@ -1348,6 +1348,42 @@ evidence.
 - Compact-managed comparison remains part of promotion evidence whenever
   the direct path claims user-visible semantics, even though direct ZKIR
   emission should not depend on Compact at runtime.
+
+#### Immediate Next Atomic Slice
+
+The next implementation slice should be deliberately smaller than
+"broaden pure expressions" as a category:
+
+1. Add a source-level official-direct fixture for
+   `FUNCTION IDENTITY(SOURCE-VALUE)` where `SOURCE-VALUE` and the return
+   target are ordinary public numeric CABOL storage, for example
+   `PIC 9(18)` lowering to `Uint<64>`.
+2. Reuse the existing checked-copy IrSource lowering. The expected
+   internal function row is `identity<Uint<64>>`; the official JSON must
+   allocate one public scalar proof input, emit `copy`, record
+   `fieldByteWidths: [ 8 ]`, and bind the output as
+   `identity-function-call-output`.
+3. Add replay evidence for one valid integer input and at least two
+   local adapter failures: a negative value and an overwide `Uint<64>`
+   value. Those failures must stop before proof generation and must not
+   be represented as CABOL `REJECT-TRANSACTION` branches.
+4. Promote the fixture only through the existing full gate:
+   external IrSource validation, promoted text/map, delegated `.bzkir`
+   and keys, replay input validation, proof-runner success, verifier
+   success, and verified runner-contract metadata.
+5. Update `STATE.md` after the fixture lands so the supported official
+   subset names both identity shapes: the existing exact
+   `Bytes<32>` checked-copy and the new `Uint<64>` checked-copy.
+
+This slice is preferred before expression-level conditional promotion
+because source-level CABOL cases that naturally produce conditionals
+currently tend to carry range-guard `REJECT-TRANSACTION` rows as well.
+It is also preferred before arithmetic: official ZKIR has field `add`
+and `mul` instructions, but CABOL `PIC 9` / `Uint<64>` arithmetic still
+needs an explicit overflow/range policy before a field operation can be
+called a source-preserving unsigned operation. Byte slice/concat,
+disclosure writes, witness inputs, and map lookup remain separate
+packets with their own proof-boundary semantics.
 
 #### Open Work Packets From HEAD
 
@@ -1390,6 +1426,11 @@ official support before its prerequisites are complete.
    arithmetic, state merge, map lookup, vector membership/indexing,
    witness callbacks, and disclosure writes blocked until their own
    packets define semantics.
+   The first concrete open member of this packet should be the
+   source-level `FUNCTION IDENTITY(...)` fixture over `PIC 9` /
+   `Uint<64>`, with valid, negative, and overflow replay cases, because
+   it exercises the type-general checked-copy path without relying on
+   unresolved assertion, arithmetic, or output semantics.
    Each new operation needs a positive fixture, a malformed-row fixture,
    source-map/memory-layout assertions, and proof-runner replay evidence
    before it joins the official success subset.
@@ -1540,6 +1581,17 @@ records a narrower verification reason.
    byte constants keep the existing exact-width path. `Field` identity
    and other function-call names, including crypto helpers without
    pinned official IrSource builtin semantics, remain unsupported.
+   The immediate next implementation slice inside this broad item is
+   not arithmetic or source-level dynamic conditionals; it is
+   `FUNCTION IDENTITY(...)` over a public `PIC 9` / `Uint<64>` value.
+   Acceptance for that slice is a valid integer replay that promotes
+   through the full official-direct gate plus negative and overflow
+   replay inputs that fail locally in the adapter before proof
+   generation. Dynamic `OCCURS` conditionals should wait until
+   `wire.reject` / assertion semantics are explicitly lowered, and
+   `PIC 9` arithmetic should wait until the bounded unsigned
+   overflow/range policy is encoded rather than relying on raw field
+   arithmetic.
    Unsupported
    operations must fail before writing official text. Acceptance:
    additional pure fixtures promote through external validation and the
