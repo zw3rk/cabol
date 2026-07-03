@@ -131,7 +131,11 @@ proof-runner, replay, verifier, and verified-runner gate. Simple
 source leaf order through the direct boundary, local proof outputs,
 wire-program / encoder handoff, raw artifact metadata, and IrSource
 `ledger-write` output map rows, even when ledger declaration order
-differs. Ordered `ledgerWriteEvents` now also preserve repeated
+differs. Straight-line distinct-leaf group writes now also have verified
+official-direct promotion evidence through the same proof-tool,
+proof-runner, replay, verifier, and verified-runner gate, with two
+structured ledger-write proof outputs and zero return outputs. Ordered
+`ledgerWriteEvents` now also preserve repeated
 disclosed writes with one-based source traversal ordinals while keeping
 the legacy `ledgerWrites` list deduplicated. Full MZK-L still needs
 independent real-Compact semantic comparison, branch path/runtime write

@@ -3845,6 +3845,37 @@ ENTRY-POINT SET-VALUE USING PASSING-VALUE.
 END CONTRACT DISCLOSED-LEDGER-WRITE-OFFICIAL.
 |}
   in
+  let group_disclosure_write_program =
+    parse_source ~filename:"group_disclosure_write_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GROUP-DISCLOSURE-WRITE-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-SRC.
+   05 BETA  PIC 9 VALUE 11.
+   05 ALPHA PIC 9 VALUE 7.
+   05 GAMMA PIC 9 VALUE 13.
+
+LEDGER-STORAGE SECTION.
+01 LEDGER-DST.
+   05 ALPHA PIC 9 VALUE 0.
+   05 BETA  PIC 9 VALUE 0.
+   05 OMEGA PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE CORRESPONDING WS-SRC TO LEDGER-DST WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT GROUP-DISCLOSURE-WRITE-OFFICIAL.
+|}
+  in
   let repeated_ledger_write_program =
     parse_source ~filename:"repeated_ledger_write_official.cabol"
       {|
@@ -3884,6 +3915,19 @@ END CONTRACT REPEATED-LEDGER-WRITE-OFFICIAL.
     \  \"entryArguments\": [\n\
     \    { \"compactName\": \"passing_value\", \"value\": { \"integer\": \"7\" } }\n\
     \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let group_disclosure_write_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"GROUP-DISCLOSURE-WRITE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"run\",\n\
+    \  \"entryArguments\": [],\n\
     \  \"ledgerSnapshots\": [],\n\
     \  \"witnessReturns\": []\n\
     }\n"
@@ -4184,6 +4228,22 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let group_disclosure_write_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"run\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"ledger_dst_beta\",\"value\":{\"integer\":\"11\"}},{\"compactName\":\"ledger_dst_alpha\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"run\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -5059,6 +5119,158 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_contains "verified disclosed bytes artifact records ledger output"
     {|"requiredLedgerWriteOutputCount": 1|}
     disclosed_bytes_verified_replay_artifact;
+  let ( group_disclosure_verified_dir,
+        group_disclosure_verified_manifest,
+        group_disclosure_verified_proof_index ) =
+    compile_with_scripts
+      ~program_override:group_disclosure_write_program
+      ~proof_runner_script:group_disclosure_write_runner_script
+      ~replay_input_text:group_disclosure_write_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_group_disclosure_write_success"
+      success_proof_script
+  in
+  assert_contains "verified group disclosure replay promotes official success"
+    {|"officialZkir": true|} group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay marks raw zkir"
+    {|"rawZkirEmitted": true|} group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay records trusted runner"
+    {|"proofRunnerSuccessTrusted": true|} group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay has valid output contract"
+    {|"proofRunnerOutputContractStatus": "valid-for-proof-runner-output-validation"|}
+    group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay requires two proof outputs"
+    {|"requiredProofOutputCount": 2|} group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay requires two ledger outputs"
+    {|"requiredLedgerWriteOutputCount": 2|}
+    group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay records no return output"
+    {|"requiredReturnOutputCount": 0|} group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay validates ledger output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay counts expected outputs"
+    {|"expectedLedgerWriteOutputCount": 2|}
+    group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay counts observed outputs"
+    {|"observedLedgerWriteOutputCount": 2|}
+    group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay names beta output"
+    {|"compactName": "ledger_dst_beta"|} group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay names alpha output"
+    {|"compactName": "ledger_dst_alpha"|} group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay keeps duplicate policy"
+    {|"duplicateLedgerWritePolicy": "reject-repeated-targets-v1"|}
+    group_disclosure_verified_manifest;
+  assert_contains "verified group disclosure replay has no duplicate targets"
+    {|"duplicateLedgerWriteTargetCount": 0|}
+    group_disclosure_verified_manifest;
+  let expected_group_ledger_outputs =
+    [ "ledger_dst_beta"; "ledger_dst_alpha" ]
+  in
+  let compact_names rows = List.map (json_string_field "compactName") rows in
+  let ordered_ledger_writes_from_runner json_text =
+    let json = Yojson.Safe.from_string json_text in
+    let runner = json_field "officialDirectProofRunner" json in
+    runner |> json_field "proofRunnerOutputContract"
+    |> json_list_field "circuits" |> only_json "proofRunnerOutputContract"
+    |> json_list_field "ledgerWrites" |> compact_names
+  in
+  let ordered_validated_ledger_writes_from_runner json_text =
+    let json = Yojson.Safe.from_string json_text in
+    let runner = json_field "officialDirectProofRunner" json in
+    runner |> json_field "proofRunnerOutputValidation"
+    |> json_list_field "ledgerWrites" |> compact_names
+  in
+  let assert_ordered_group_ledger_writes label actual =
+    assert_equal ~msg:label ~printer:(String.concat ", ")
+      expected_group_ledger_outputs actual
+  in
+  assert_ordered_group_ledger_writes
+    "verified group disclosure manifest output contract preserves order"
+    (ordered_ledger_writes_from_runner group_disclosure_verified_manifest);
+  assert_ordered_group_ledger_writes
+    "verified group disclosure manifest validation preserves order"
+    (ordered_validated_ledger_writes_from_runner
+       group_disclosure_verified_manifest);
+  assert_contains "verified group disclosure proof index marks official zkir"
+    {|"officialZkir": true|} group_disclosure_verified_proof_index;
+  assert_contains "verified group disclosure proof index marks raw zkir"
+    {|"rawZkirEmitted": true|} group_disclosure_verified_proof_index;
+  assert_contains "verified group disclosure proof index records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    group_disclosure_verified_proof_index;
+  assert_contains "verified group disclosure proof index records trusted runner"
+    {|"proofRunnerSuccessTrusted": true|}
+    group_disclosure_verified_proof_index;
+  assert_contains "verified group disclosure proof index has valid output contract"
+    {|"proofRunnerOutputContractStatus": "valid-for-proof-runner-output-validation"|}
+    group_disclosure_verified_proof_index;
+  assert_contains "verified group disclosure proof index records proof outputs"
+    {|"requiredProofOutputCount": 2|}
+    group_disclosure_verified_proof_index;
+  assert_contains "verified group disclosure proof index records two outputs"
+    {|"requiredLedgerWriteOutputCount": 2|}
+    group_disclosure_verified_proof_index;
+  assert_ordered_group_ledger_writes
+    "verified group disclosure proof index output contract preserves order"
+    (ordered_ledger_writes_from_runner
+       group_disclosure_verified_proof_index);
+  assert_ordered_group_ledger_writes
+    "verified group disclosure proof index validation preserves order"
+    (ordered_validated_ledger_writes_from_runner
+       group_disclosure_verified_proof_index);
+  let group_disclosure_verified_replay_artifact =
+    read_file
+      (Filename.concat group_disclosure_verified_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified group disclosure artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    group_disclosure_verified_replay_artifact;
+  assert_contains "verified group disclosure artifact records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    group_disclosure_verified_replay_artifact;
+  assert_contains "verified group disclosure artifact records trusted runner"
+    {|"proofRunnerSuccessTrusted": true|}
+    group_disclosure_verified_replay_artifact;
+  assert_contains "verified group disclosure artifact has valid output contract"
+    {|"proofRunnerOutputContractStatus": "valid-for-proof-runner-output-validation"|}
+    group_disclosure_verified_replay_artifact;
+  assert_contains "verified group disclosure artifact records proof outputs"
+    {|"requiredProofOutputCount": 2|}
+    group_disclosure_verified_replay_artifact;
+  assert_contains "verified group disclosure artifact records ledger outputs"
+    {|"requiredLedgerWriteOutputCount": 2|}
+    group_disclosure_verified_replay_artifact;
+  assert_contains "verified group disclosure artifact validates outputs"
+    {|"status": "proof-output-valid"|}
+    group_disclosure_verified_replay_artifact;
+  assert_contains "verified group disclosure artifact names beta output"
+    {|"compactName": "ledger_dst_beta"|}
+    group_disclosure_verified_replay_artifact;
+  assert_contains "verified group disclosure artifact names alpha output"
+    {|"compactName": "ledger_dst_alpha"|}
+    group_disclosure_verified_replay_artifact;
+  let replay_artifact_json =
+    Yojson.Safe.from_string group_disclosure_verified_replay_artifact
+  in
+  assert_ordered_group_ledger_writes
+    "verified group disclosure replay artifact output contract preserves order"
+    (replay_artifact_json |> json_field "officialDirectProofRunner"
+    |> json_field "proofRunnerOutputContract"
+    |> json_list_field "circuits" |> only_json "proofRunnerOutputContract"
+    |> json_list_field "ledgerWrites" |> compact_names);
+  assert_ordered_group_ledger_writes
+    "verified group disclosure replay artifact validation preserves order"
+    (replay_artifact_json |> json_field "proofRunnerOutputValidation"
+    |> json_list_field "ledgerWrites" |> compact_names);
   let _disclosed_bad_dir, disclosed_bad_manifest, _ =
     compile_with_scripts
       ~program_override:disclosed_ledger_write_program

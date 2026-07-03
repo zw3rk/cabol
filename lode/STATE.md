@@ -3206,8 +3206,14 @@ expansion: boundary metadata, local proof outputs, wire-program /
 encoder ledger-write wires, raw-artifact metadata, and IrSource
 `ledger-write` output rows all preserve the first-seen `BETA`, `ALPHA`
 style order instead of sorting by compact name, even when the ledger
-declarations are ordered `ALPHA`, `BETA`. Repeated disclosed writes now
-also have ordered `ledgerWriteEvents` with one-based source traversal
+declarations are ordered `ALPHA`, `BETA`. Straight-line distinct-leaf
+group disclosures now also promote through verified official-direct
+replay: the focused fixture requires two structured ledger-write proof
+outputs, no return output, a valid proof-output contract, ordered
+`ledger_dst_beta`, `ledger_dst_alpha` proof-output contract rows, and
+the same ordered redacted validation rows in the manifest, proof index,
+and standalone replay artifact. Repeated disclosed writes now also have
+ordered `ledgerWriteEvents` with one-based source traversal
 ordinals threaded through the boundary, local proof outputs, proof plan,
 contract interface, proof-runner output contract, and raw-artifact local
 proof outputs while the older `ledgerWrites` summary remains
@@ -4146,12 +4152,16 @@ that subset as comparison-plumbing evidence, and verified
 official-direct promotion now covers canonical scalar and exact
 `Bytes<32>` `MOVE ... WITH DISCLOSURE` fixtures. Independent
 real-Compact semantic comparison, branch/path runtime write semantics,
-map-key duplicate semantics, and map-output semantics remain MZK-L work. Simple group
-`MOVE CORRESPONDING ... WITH DISCLOSURE` leaf ordering is covered only at
-the direct-handoff artifact layer so far, and repeated disclosed writes
-are preserved as ordered `ledgerWriteEvents` metadata with scalar
-same-field duplicates rejected before proof-runner invocation rather than
-promoted official semantics.
+map-key duplicate semantics, and map-output semantics remain MZK-L work.
+Straight-line distinct-leaf `MOVE CORRESPONDING ... WITH DISCLOSURE`
+group writes now have verified official-direct promotion evidence beyond
+the earlier direct-handoff ordering checks: the proof-output contract and
+redacted validation rows preserve ordered `ledger_dst_beta`,
+`ledger_dst_alpha` ledger-write outputs in the manifest, proof index, and
+standalone replay artifact. Repeated disclosed writes are preserved as
+ordered `ledgerWriteEvents` metadata with scalar same-field duplicates
+rejected before proof-runner invocation rather than promoted official
+semantics.
 Witness-callback circuits whose callbacks have typed witness-storage
 return sinks can now reach this stage as well. The full privacy bulletin
 board reaches raw-preview,
