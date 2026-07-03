@@ -799,6 +799,21 @@ either scratch patch as a Bank-01 fix; the next attempt should reduce
 structural Data/list/CEK environment traversal without re-entering
 generic CEK execution.
 
+2026-07-04 Bank-01 mapper-residual bridge probe: scratch work in
+`/tmp/cabol-bank01-mapper-residual`, copied from the preserved app-trace
+workspace, extended the local Blaster monadic residual hook for
+`cabolRunDataListOpResidual` op 0/1 over known TxInfo data-list mapper
+applications. The bridge preserved the original mapper for tail
+reconstruction, synthesized `IsData.toData` from the explicit source
+element type, and compiled `Blaster.Optimize.Rewriting.OptimizeApp`.
+A warmed generated `CabolBlaster.Optimize` replay rebuilt `Spec` and
+`Obligations` but still timed out after 600s. The run was not
+opt-traced, so copied `cabol-*.log` files in the workspace are stale
+and should not be used as current evidence. Do not promote the op 0/1
+mapper residual bridge alone; Bank-01 remains structural
+CEK/data-constructor/app-traversal scale work rather than missing source
+Blasterization.
+
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output
 lovelace, non-negative bank delta, updated-account equality, and

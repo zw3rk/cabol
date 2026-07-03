@@ -416,6 +416,18 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `ifBoundOtherwiseError`) instead of the previous constructor/data
 > heads. Do not promote fvar-containing constructor-shell memoization
 > either; it re-enters generic CEK execution rather than closing Bank-01.
+> A 2026-07-04 mapper-residual bridge probe in
+> `/tmp/cabol-bank01-mapper-residual` extended the local Blaster monadic
+> residual hook for `cabolRunDataListOpResidual` op 0/1 over known TxInfo
+> data-list mapper applications. It preserved the original mapper
+> expression for tail reconstruction, built `IsData.toData` from the
+> explicit source element type, and compiled
+> `Blaster.Optimize.Rewriting.OptimizeApp`, but a warmed
+> `CabolBlaster.Optimize` replay still timed out after 600s after
+> rebuilding `Spec` and `Obligations`. The replay was not opt-traced, and
+> copied `cabol-*.log` files in the workspace are stale. Do not promote
+> the op 0/1 mapper residual bridge alone; Bank-01 remains structural
+> CEK/data-constructor/app-traversal scale work.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.

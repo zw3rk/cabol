@@ -2989,6 +2989,18 @@ dependencies.
   without a complete literal/constant normalization story; the next
   Bank-01 pass should either compact a narrower proven-safe payload or
   normalize structural payloads to the forms Blaster's translator expects.
+  A 2026-07-04 mapper-residual bridge probe in
+  `/tmp/cabol-bank01-mapper-residual` extended the local Blaster monadic
+  residual hook for `cabolRunDataListOpResidual` op 0/1 over known TxInfo
+  data-list mapper applications. It preserved the original mapper for
+  tail reconstruction, synthesized `IsData.toData` from the explicit
+  source element type, and compiled `Blaster.Optimize.Rewriting.OptimizeApp`,
+  but a warmed generated `CabolBlaster.Optimize` replay still timed out
+  after 600s after rebuilding `Spec` and `Obligations`. The replay was
+  not opt-traced and copied `cabol-*.log` files in the workspace are
+  stale. Do not promote the op 0/1 mapper residual bridge alone; keep the
+  next Bank-01 pass on structural CEK/data-constructor/app-traversal
+  scale, not source Blasterization.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative
