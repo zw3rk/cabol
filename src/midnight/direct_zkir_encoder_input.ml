@@ -70,6 +70,10 @@ let required_payload_fields = function
         "keyExpressionInputWireId";
         "valueExpressionId";
         "valueExpressionInputWireId";
+        "mapWriteOperation";
+        "mapWriteSourceOperation";
+        "mapWriteSemantics";
+        "mapReadModifyWrite";
         "disclosure";
       ]
   | "wire.host-call" ->
@@ -205,6 +209,7 @@ let payload_field_names opcode =
       "valueOutputWireIds";
       "targetValueOutputWireId";
       "returningValueOutputWireId";
+      "mapReadModifyOperator";
     ]
   |> unique_strings
 
@@ -430,6 +435,15 @@ let normalized_instruction_json ~source_wire_program instr =
     @ opt_string_field "expressionKind" (assoc_string "expressionKind" instr)
     @ opt_string_field "operationId" (assoc_string "operationId" instr)
     @ opt_string_field "operationKind" (assoc_string "operationKind" instr)
+    @ opt_string_field "mapWriteOperation"
+        (assoc_string "mapWriteOperation" instr)
+    @ opt_string_field "mapWriteSourceOperation"
+        (assoc_string "mapWriteSourceOperation" instr)
+    @ opt_string_field "mapWriteSemantics"
+        (assoc_string "mapWriteSemantics" instr)
+    @ opt_json_field "mapReadModifyWrite" (assoc "mapReadModifyWrite" instr)
+    @ opt_string_field "mapReadModifyOperator"
+        (assoc_string "mapReadModifyOperator" instr)
     @ opt_json_field "encoderPayload" (payload_json instr))
 
 let instruction_id instr =

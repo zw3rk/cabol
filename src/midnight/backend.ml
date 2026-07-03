@@ -8088,6 +8088,11 @@ let redacted_proof_output_map_ledger_write_json ~section expected output_row =
       ("failurePhase", `String "proof-output");
       ("proofOutputKind", field_or_null "proofOutputKind" expected);
       ("outputKind", field_or_null "outputKind" expected);
+      ("mapWriteOperation", field_or_null "mapWriteOperation" expected);
+      ("mapWriteSourceOperation", field_or_null "mapWriteSourceOperation" expected);
+      ("mapWriteSemantics", field_or_null "mapWriteSemantics" expected);
+      ("mapReadModifyWrite", field_or_null "mapReadModifyWrite" expected);
+      ("mapReadModifyOperator", field_or_null "mapReadModifyOperator" expected);
       ("mapOutputSemanticsStatus", field_or_null "mapOutputSemanticsStatus" expected);
       ("keyPresent", `Bool (Option.is_some (proof_output_map_write_payload output_row "key")));
       ("valuePresent", `Bool (Option.is_some (proof_output_map_write_payload output_row "value")));

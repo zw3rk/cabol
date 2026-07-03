@@ -390,6 +390,11 @@ let json_int_field name json =
   | `Int value -> value
   | _ -> assert_failure ("missing integer JSON field " ^ name)
 
+let json_bool_field name json =
+  match json_field name json with
+  | `Bool value -> value
+  | _ -> assert_failure ("missing boolean JSON field " ^ name)
+
 let json_list_field name json =
   match json_field name json with
   | `List values -> values
@@ -8792,6 +8797,11 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
         ("mapName", `String "balances");
         ("outputKind", `String "ledger-write");
         ("proofOutputKind", `String "map-ledger-write");
+        ("mapWriteOperation", `String "add");
+        ("mapWriteSourceOperation", `String "add");
+        ("mapWriteSemantics", `String "read-modify-write");
+        ("mapReadModifyWrite", `Bool true);
+        ("mapReadModifyOperator", `String "+");
         ( "mapOutputSemanticsStatus",
           `String "blocked-map-output-semantics-not-lowered" );
         ("key", key_boundary);
@@ -8847,6 +8857,16 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
     {|"observedMapLedgerWriteOutputCount": 1|} valid_text;
   assert_contains "map proof output validation redacts map write event id"
     {|"writeEventId": "ledger-write-event:balances:1"|} valid_text;
+  assert_contains "map proof output validation redacts map operation"
+    {|"mapWriteOperation": "add"|} valid_text;
+  assert_contains "map proof output validation redacts map source operation"
+    {|"mapWriteSourceOperation": "add"|} valid_text;
+  assert_contains "map proof output validation redacts map semantics"
+    {|"mapWriteSemantics": "read-modify-write"|} valid_text;
+  assert_contains "map proof output validation redacts map read-modify flag"
+    {|"mapReadModifyWrite": true|} valid_text;
+  assert_contains "map proof output validation redacts map operator"
+    {|"mapReadModifyOperator": "+"|} valid_text;
   let missing_json, missing_failures =
     validate "missing" "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\"}\n"
   in
@@ -13328,6 +13348,21 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
     "map-ledger-write" (json_string_field "proofOutputKind" map_ledger_write);
   assert_equal ~msg:"direct boundary map ledger write operation" "insert"
     (map_ledger_write |> json_field "mapWrite" |> json_string_field "operation");
+  assert_equal ~msg:"direct boundary map ledger write source operation" "assign"
+    (map_ledger_write |> json_field "mapWrite"
+    |> json_string_field "sourceOperation");
+  assert_equal ~msg:"direct boundary map ledger write operation semantics"
+    "insert"
+    (map_ledger_write |> json_field "mapWrite"
+    |> json_string_field "operationSemantics");
+  assert_equal ~msg:"direct boundary map ledger write top-level operation"
+    "insert" (json_string_field "mapWriteOperation" map_ledger_write);
+  assert_equal ~msg:"direct boundary map ledger write top-level source"
+    "assign" (json_string_field "mapWriteSourceOperation" map_ledger_write);
+  assert_equal ~msg:"direct boundary map ledger write top-level semantics"
+    "insert" (json_string_field "mapWriteSemantics" map_ledger_write);
+  assert_equal ~msg:"direct boundary map ledger write read modify flag" false
+    (json_bool_field "mapReadModifyWrite" map_ledger_write);
   let direct_draft =
     read_file (Filename.concat dir "contract.direct-zkir-draft.json")
   in
@@ -13530,6 +13565,7 @@ let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
                   { map_name = "balances";
                     key = expr "account_key";
                     value = expr "amount";
+                    operation = M.Map_insert;
                     disclosure = false;
                     loc };
                 M.ExitCircuit loc;
@@ -21440,6 +21476,7 @@ let test_midnight_direct_plan_blocks_malformed_operations _ =
                   { map_name = "balances";
                     key = expr "count";
                     value = expr "bad_bytes";
+                    operation = M.Map_insert;
                     disclosure = false;
                     loc };
                 M.Return
@@ -26960,7 +26997,31 @@ END CONTRACT MAP-ADD-DISCLOSURE.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "map add read-modify-write uses disclosure"
     "balances.insert(disclose(account_key), disclose((balances.lookup(account_key) + 1)));"
-    compact
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "map add plan keeps physical map insert op"
+    {|"op": "map-insert"|} direct_plan;
+  assert_contains "map add plan records operation"
+    {|"mapWriteOperation": "add"|} direct_plan;
+  assert_contains "map add plan records source operation"
+    {|"mapWriteSourceOperation": "add"|} direct_plan;
+  assert_contains "map add plan records read-modify semantics"
+    {|"mapWriteSemantics": "read-modify-write"|} direct_plan;
+  assert_contains "map add plan records read-modify flag"
+    {|"mapReadModifyWrite": true|} direct_plan;
+  assert_contains "map add plan records operator"
+    {|"mapReadModifyOperator": "+"|} direct_plan;
+  let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
+  assert_contains "map add boundary records operation"
+    {|"mapWriteOperation": "add"|} direct_boundary;
+  assert_contains "map add boundary records source operation"
+    {|"mapWriteSourceOperation": "add"|} direct_boundary;
+  assert_contains "map add boundary records read-modify semantics"
+    {|"mapWriteSemantics": "read-modify-write"|} direct_boundary;
+  assert_contains "map add boundary records read-modify flag"
+    {|"mapReadModifyWrite": true|} direct_boundary;
+  assert_contains "map add boundary records operator"
+    {|"mapReadModifyOperator": "+"|} direct_boundary
 
 let test_midnight_map_add_occurs_key_lowers _ =
   let source =
@@ -27088,7 +27149,31 @@ END CONTRACT MAP-SUBTRACT-DISCLOSURE.
   let compact = Cabol_midnight.Compact_gen.render ir in
   assert_contains "map subtract read-modify-write uses disclosure"
     "balances.insert(disclose(account_key), disclose((balances.lookup(account_key) - 1)));"
-    compact
+    compact;
+  let direct_plan = Cabol_midnight.Direct_zkir_plan.render ir in
+  assert_contains "map subtract plan keeps physical map insert op"
+    {|"op": "map-insert"|} direct_plan;
+  assert_contains "map subtract plan records operation"
+    {|"mapWriteOperation": "subtract"|} direct_plan;
+  assert_contains "map subtract plan records source operation"
+    {|"mapWriteSourceOperation": "subtract"|} direct_plan;
+  assert_contains "map subtract plan records read-modify semantics"
+    {|"mapWriteSemantics": "read-modify-write"|} direct_plan;
+  assert_contains "map subtract plan records read-modify flag"
+    {|"mapReadModifyWrite": true|} direct_plan;
+  assert_contains "map subtract plan records operator"
+    {|"mapReadModifyOperator": "-"|} direct_plan;
+  let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
+  assert_contains "map subtract boundary records operation"
+    {|"mapWriteOperation": "subtract"|} direct_boundary;
+  assert_contains "map subtract boundary records source operation"
+    {|"mapWriteSourceOperation": "subtract"|} direct_boundary;
+  assert_contains "map subtract boundary records read-modify semantics"
+    {|"mapWriteSemantics": "read-modify-write"|} direct_boundary;
+  assert_contains "map subtract boundary records read-modify flag"
+    {|"mapReadModifyWrite": true|} direct_boundary;
+  assert_contains "map subtract boundary records operator"
+    {|"mapReadModifyOperator": "-"|} direct_boundary
 
 let test_midnight_map_arithmetic_data_value_is_diagnostic _ =
   let source =
@@ -34434,7 +34519,12 @@ END CONTRACT PERFORM-VARYING-DYNAMIC-MAP-ADD-DISCLOSURE.
     "balances.insert(disclose(account_key), disclose((balances.lookup(account_key) + i__1)));"
     compact;
   assert_not_contains "dynamic varying map add should not assign lookup"
-    "balances.lookup(account_key) =" compact
+    "balances.lookup(account_key) =" compact;
+  let direct_boundary = Cabol_midnight.Direct_zkir_boundary.render ir in
+  assert_contains "dynamic varying map add boundary records operation"
+    {|"mapWriteOperation": "add"|} direct_boundary;
+  assert_contains "dynamic varying map add boundary records read-modify semantics"
+    {|"mapWriteSemantics": "read-modify-write"|} direct_boundary
 
 let test_midnight_perform_varying_dynamic_map_add_occurs_key_lowers _ =
   let source =

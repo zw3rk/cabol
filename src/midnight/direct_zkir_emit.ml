@@ -763,6 +763,10 @@ let required_payload_fields = function
         "keyExpressionInputWireId";
         "valueExpressionId";
         "valueExpressionInputWireId";
+        "mapWriteOperation";
+        "mapWriteSourceOperation";
+        "mapWriteSemantics";
+        "mapReadModifyWrite";
         "disclosure";
       ]
   | Wire_host_call ->

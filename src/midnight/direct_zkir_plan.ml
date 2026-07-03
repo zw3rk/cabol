@@ -2806,7 +2806,7 @@ let rec operation_json ctx = function
                 (return_unit_unsupported_reasons
                    ~circuit_return_type:ctx.circuit_return_type) );
           ])
-  | MapInsert { map_name; key; value; disclosure; loc } ->
+  | MapInsert { map_name; key; value; operation; disclosure; loc } ->
       note_expression_loc ctx key loc;
       note_expression_loc ctx value loc;
       let key_id = expression_id ctx key in
@@ -2836,11 +2836,21 @@ let rec operation_json ctx = function
             ("valueExpression", expression_ref_json ctx value);
             ("valueExpressionId", `String value_id);
             ("valueType", `String value_type);
+            ( "mapWriteOperation",
+              `String (map_write_operation_to_string operation) );
+            ( "mapWriteSourceOperation",
+              `String (map_write_source_operation_to_string operation) );
+            ( "mapWriteSemantics",
+              `String (map_write_operation_semantics operation) );
+            ( "mapReadModifyWrite",
+              `Bool (map_write_operation_is_read_modify operation) );
             ("disclosure", `Bool disclosure);
             ( "emitterSupport",
               operation_emitter_support_json ctx ~source_location:loc "map-insert"
                 unsupported_reasons );
-          ])
+          ]
+        @ optional_string_field "mapReadModifyOperator"
+            (map_write_operation_operator operation))
   | HostCall { target; compact_target; args; arg_types; returning; loc } ->
       List.iter (fun arg -> note_expression_loc ctx arg loc) args;
       Option.iter (fun expr -> note_expression_loc ctx expr loc) returning;

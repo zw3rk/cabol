@@ -69,6 +69,53 @@ type expression = {
   compact : string;
 }
 
+type map_write_operation = Map_insert | Map_add | Map_subtract
+
+let map_write_operation_to_string = function
+  | Map_insert -> "insert"
+  | Map_add -> "add"
+  | Map_subtract -> "subtract"
+
+let map_write_source_operation_to_string = function
+  | Map_insert -> "assign"
+  | Map_add -> "add"
+  | Map_subtract -> "subtract"
+
+let map_write_operation_semantics = function
+  | Map_insert -> "insert"
+  | Map_add | Map_subtract -> "read-modify-write"
+
+let map_write_operation_is_read_modify = function
+  | Map_insert -> false
+  | Map_add | Map_subtract -> true
+
+let map_write_operation_operator = function
+  | Map_insert -> None
+  | Map_add -> Some "+"
+  | Map_subtract -> Some "-"
+
+let map_write_operation_of_arithmetic_operator = function
+  | "+" -> Map_add
+  | "-" -> Map_subtract
+  | _ -> Map_insert
+
+let optional_string_field name = function
+  | None -> []
+  | Some value -> [ (name, `String value) ]
+
+let map_write_operation_json_fields operation =
+  [
+    ("operation", `String (map_write_operation_to_string operation));
+    ( "sourceOperation",
+      `String (map_write_source_operation_to_string operation) );
+    ( "operationSemantics",
+      `String (map_write_operation_semantics operation) );
+    ( "readModifyWrite",
+      `Bool (map_write_operation_is_read_modify operation) );
+  ]
+  @ optional_string_field "readModifyOperator"
+      (map_write_operation_operator operation)
+
 type statement =
   | Assign of {
       target : expression;
@@ -80,6 +127,7 @@ type statement =
       map_name : string;
       key : expression;
       value : expression;
+      operation : map_write_operation;
       disclosure : bool;
       loc : loc;
     }
@@ -215,9 +263,9 @@ let rec statement_to_yojson = function
           ("disclosure", `Bool disclosure);
           ("location", loc_to_yojson loc);
         ]
-  | MapInsert { map_name; key; value; disclosure; loc } ->
+  | MapInsert { map_name; key; value; operation; disclosure; loc } ->
       `Assoc
-        [
+        ([
           ("kind", `String "map_insert");
           ("map", `String map_name);
           ("key", expression_to_yojson key);
@@ -225,6 +273,7 @@ let rec statement_to_yojson = function
           ("disclosure", `Bool disclosure);
           ("location", loc_to_yojson loc);
         ]
+        @ [ ("mapWrite", `Assoc (map_write_operation_json_fields operation)) ])
   | If { condition; then_body; else_body; loc } ->
       `Assoc
         [
@@ -3943,6 +3992,7 @@ let lower_dynamic_loop_disclosure_assignment loop_diagnostic env declarations lo
                         value =
                           dynamic_loop_map_value_expression declarations
                             source_read map_decl source;
+                        operation = Map_insert;
                         disclosure = true;
                         loc;
                       };
@@ -4037,6 +4087,8 @@ let lower_dynamic_loop_arithmetic_disclosure env declarations loc active operato
                         map_name = compact_name;
                         key = key_expr;
                         value = assignment_source;
+                        operation =
+                          map_write_operation_of_arithmetic_operator operator;
                         disclosure = true;
                         loc;
                       };
@@ -8569,6 +8621,7 @@ let lower_assignment env declarations loc source target disclosure =
                     value =
                       map_value_expression declarations source_expr map_decl
                         source;
+                    operation = Map_insert;
                     disclosure;
                     loc;
                   };
@@ -11606,6 +11659,8 @@ let lower_arithmetic_update env declarations loc operator
                           map_name = compact_name;
                           key = key_read.expr;
                           value = assignment_source;
+                          operation =
+                            map_write_operation_of_arithmetic_operator operator;
                           disclosure;
                           loc;
                         };

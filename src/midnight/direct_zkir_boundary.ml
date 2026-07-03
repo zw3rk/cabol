@@ -484,15 +484,30 @@ let assign_disclosure_json ir target source loc =
       ("location", loc_to_yojson loc);
     ]
 
-let map_disclosure_json ir map_name key value loc =
+let map_write_operation_boundary_fields operation =
+  [
+    ( "mapWriteOperation",
+      `String (map_write_operation_to_string operation) );
+    ( "mapWriteSourceOperation",
+      `String (map_write_source_operation_to_string operation) );
+    ( "mapWriteSemantics",
+      `String (map_write_operation_semantics operation) );
+    ( "mapReadModifyWrite",
+      `Bool (map_write_operation_is_read_modify operation) );
+  ]
+  @ optional_string_field "mapReadModifyOperator"
+      (map_write_operation_operator operation)
+
+let map_disclosure_json ir map_name key value operation loc =
   `Assoc
-    [
+    ([
       ("kind", `String "map-insert");
       ("mapName", `String map_name);
       ("key", expression_boundary_json ir key);
       ("value", expression_boundary_json ir value);
       ("location", loc_to_yojson loc);
     ]
+    @ map_write_operation_boundary_fields operation)
 
 let declaration_boundary_or_name_json ir role name =
   match find_decl_by_compact ir name with
@@ -551,12 +566,12 @@ let assignment_ledger_write_event_json ir target source loc =
       ("location", loc_to_yojson loc);
     ]
 
-let map_ledger_write_event_json ir map_name key value loc =
+let map_ledger_write_event_json ir map_name key value operation loc =
   let boundary = declaration_boundary_or_name_json ir "ledger-write" map_name in
   let key_boundary = expression_boundary_json ir key in
   let value_boundary = expression_boundary_json ir value in
   `Assoc
-    [
+    ([
       ("writeKind", `String "map-insert");
       ("outputKind", `String "ledger-write");
       ("proofOutputKind", `String "map-ledger-write");
@@ -572,8 +587,8 @@ let map_ledger_write_event_json ir map_name key value loc =
       ("boundary", boundary);
       ( "mapWrite",
         `Assoc
-          [
-            ("operation", `String "insert");
+          (map_write_operation_json_fields operation
+          @ [
             ("mapName", `String map_name);
             ("keyBoundaryField", `String "key");
             ("valueBoundaryField", `String "value");
@@ -582,9 +597,10 @@ let map_ledger_write_event_json ir map_name key value loc =
             ("payloadRedacted", `Bool true);
             ( "semanticsStatus",
               `String "blocked-map-output-semantics-not-lowered" );
-          ] );
+          ]) );
       ("location", loc_to_yojson loc);
     ]
+    @ map_write_operation_boundary_fields operation)
 
 let rejection_json code reason loc =
   `Assoc
@@ -619,11 +635,11 @@ let rec boundary_of_statement ir ledger_names = function
             acc.disclosure_moves @ [ assign_disclosure_json ir target source loc ];
         }
       else acc
-  | MapInsert { map_name; key; value; disclosure; loc } ->
+  | MapInsert { map_name; key; value; operation; disclosure; loc } ->
       let writes = if Hashtbl.mem ledger_names map_name then [ map_name ] else [] in
       let ledger_write_events =
         if writes = [] then []
-        else [ map_ledger_write_event_json ir map_name key value loc ]
+        else [ map_ledger_write_event_json ir map_name key value operation loc ]
       in
       let acc =
         [ acc_of_expr ir ledger_names loc key; acc_of_expr ir ledger_names loc value ]
@@ -634,7 +650,8 @@ let rec boundary_of_statement ir ledger_names = function
         {
           acc with
           disclosure_moves =
-            acc.disclosure_moves @ [ map_disclosure_json ir map_name key value loc ];
+            acc.disclosure_moves
+            @ [ map_disclosure_json ir map_name key value operation loc ];
         }
       else acc
   | If { condition; then_body; else_body; loc } ->

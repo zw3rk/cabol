@@ -194,7 +194,16 @@ let wire_instruction_json ~source_wire_program phase instr =
     @ opt_string_field "expressionId" (assoc_string "expressionId" instr)
     @ opt_string_field "expressionKind" (assoc_string "expressionKind" instr)
     @ opt_string_field "operationId" (assoc_string "operationId" instr)
-    @ opt_string_field "operationKind" (assoc_string "operationKind" instr))
+    @ opt_string_field "operationKind" (assoc_string "operationKind" instr)
+    @ opt_string_field "mapWriteOperation"
+        (assoc_string "mapWriteOperation" instr)
+    @ opt_string_field "mapWriteSourceOperation"
+        (assoc_string "mapWriteSourceOperation" instr)
+    @ opt_string_field "mapWriteSemantics"
+        (assoc_string "mapWriteSemantics" instr)
+    @ opt_json_field "mapReadModifyWrite" (assoc "mapReadModifyWrite" instr)
+    @ opt_string_field "mapReadModifyOperator"
+        (assoc_string "mapReadModifyOperator" instr))
 
 let unsupported_opcode_rows instructions =
   instructions

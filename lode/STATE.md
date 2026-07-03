@@ -3344,10 +3344,14 @@ Proof-output validation now keys `mapLedgerWrites` by `writeEventId`,
 validates supplied key/value payload shapes against the expected
 boundaries, counts map writes separately from scalar `ledgerWrites`, and
 keeps `reject-repeated-targets-v1` scoped to scalar ledger-field writes.
+Plain assignment, disclosed `ADD`, and disclosed `SUBTRACT` map writes
+now carry explicit operation/source-operation, read-modify, and operator
+metadata through the direct handoff artifacts, ABI rows, and redacted
+proof-output validation rows.
 Those rows are still blocked under
 `blocked-map-output-semantics-not-lowered`; map insert/update promotion,
-read-modify-write map operation tagging/output semantics, and map-key
-duplicate policy remain open.
+read-modify-write map output semantics, and map-key duplicate policy
+remain open.
 The emitter now exposes
 `deterministicBoundaryCandidate` /
 `deterministicBoundaryCandidateCircuits` fields while keeping the older
@@ -4290,7 +4294,9 @@ MZK-L work. Disclosed `MAP-OF` insert events now have a structured
 `proofRunnerOutputContract.mapLedgerWrites` rows. Proof-output validation
 now validates the `mapLedgerWrites` section by `writeEventId` plus
 key/value payload shape while keeping map writes separate from scalar
-`ledgerWrites`; the contract is still blocked under
+`ledgerWrites`. The rows now also classify plain assignment versus
+disclosed `ADD`/`SUBTRACT` read-modify-write operations. The contract is
+still blocked under
 `blocked-map-output-semantics-not-lowered` rather than promoted to
 official map update semantics.
 Straight-line distinct-leaf `MOVE CORRESPONDING ... WITH DISCLOSURE`

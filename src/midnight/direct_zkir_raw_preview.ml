@@ -403,6 +403,15 @@ let raw_preview_program_row line instr =
     @ opt_string_map_field "draftOpcode" (assoc_string "draftOpcode" instr)
     @ opt_string_map_field "expressionId" (assoc_string "expressionId" instr)
     @ opt_string_map_field "operationId" (assoc_string "operationId" instr)
+    @ opt_string_map_field "mapWriteOperation"
+        (assoc_string "mapWriteOperation" instr)
+    @ opt_string_map_field "mapWriteSourceOperation"
+        (assoc_string "mapWriteSourceOperation" instr)
+    @ opt_string_map_field "mapWriteSemantics"
+        (assoc_string "mapWriteSemantics" instr)
+    @ opt_json_field "mapReadModifyWrite" (assoc "mapReadModifyWrite" instr)
+    @ opt_string_map_field "mapReadModifyOperator"
+        (assoc_string "mapReadModifyOperator" instr)
     @ opt_json_field "sourceInstructionRef" (assoc "sourceInstructionRef" instr)
     @ opt_string_map_field "payloadSummary"
         (instruction_payload_summary instr opcode)

@@ -120,6 +120,15 @@ let raw_encoder_program_row index row =
     @ opt_string_field "draftOpcode" (assoc_string "draftOpcode" row)
     @ opt_string_field "expressionId" (assoc_string "expressionId" row)
     @ opt_string_field "operationId" (assoc_string "operationId" row)
+    @ opt_string_field "mapWriteOperation"
+        (assoc_string "mapWriteOperation" row)
+    @ opt_string_field "mapWriteSourceOperation"
+        (assoc_string "mapWriteSourceOperation" row)
+    @ opt_string_field "mapWriteSemantics"
+        (assoc_string "mapWriteSemantics" row)
+    @ opt_json_field "mapReadModifyWrite" (assoc "mapReadModifyWrite" row)
+    @ opt_string_field "mapReadModifyOperator"
+        (assoc_string "mapReadModifyOperator" row)
     @ opt_json_field "sourceInstructionRef" (assoc "sourceInstructionRef" row)
     @ opt_string_field "payloadSummary" (assoc_string "payloadSummary" row)
     @ [

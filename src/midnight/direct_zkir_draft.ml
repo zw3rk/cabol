@@ -460,6 +460,16 @@ let instruction_json value_lookup wire_lookup idx op =
         @ opt_string_field "valueExpressionId"
             (assoc_string "valueExpressionId" op)
         @ opt_string_field "valueExpressionInputWireId" second_expression_wire
+        @ opt_string_field "mapWriteOperation"
+            (assoc_string "mapWriteOperation" op)
+        @ opt_string_field "mapWriteSourceOperation"
+            (assoc_string "mapWriteSourceOperation" op)
+        @ opt_string_field "mapWriteSemantics"
+            (assoc_string "mapWriteSemantics" op)
+        @ opt_json_field "mapReadModifyWrite"
+            (assoc "mapReadModifyWrite" op)
+        @ opt_string_field "mapReadModifyOperator"
+            (assoc_string "mapReadModifyOperator" op)
         @ opt_json_field "disclosure" (assoc "disclosure" op)
     | "host-call" ->
         opt_string_field "target" (assoc_string "target" op)

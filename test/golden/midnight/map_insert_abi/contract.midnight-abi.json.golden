@@ -235,6 +235,9 @@
             },
             "mapWrite": {
               "operation": "insert",
+              "sourceOperation": "assign",
+              "operationSemantics": "insert",
+              "readModifyWrite": false,
               "mapName": "balances",
               "keyBoundaryField": "key",
               "valueBoundaryField": "value",
@@ -272,7 +275,11 @@
               "line_end": 20,
               "col_start": 4,
               "col_end": 61
-            }
+            },
+            "mapWriteOperation": "insert",
+            "mapWriteSourceOperation": "assign",
+            "mapWriteSemantics": "insert",
+            "mapReadModifyWrite": false
           }
         ],
         "witnessCallbacks": [],
@@ -741,6 +748,9 @@
             },
             "mapWrite": {
               "operation": "insert",
+              "sourceOperation": "assign",
+              "operationSemantics": "insert",
+              "readModifyWrite": false,
               "mapName": "balances",
               "keyBoundaryField": "key",
               "valueBoundaryField": "value",
@@ -778,7 +788,11 @@
               "line_end": 20,
               "col_start": 4,
               "col_end": 61
-            }
+            },
+            "mapWriteOperation": "insert",
+            "mapWriteSourceOperation": "assign",
+            "mapWriteSemantics": "insert",
+            "mapReadModifyWrite": false
           }
         ],
         "returnType": "[]",
@@ -1061,6 +1075,9 @@
               },
               "mapWrite": {
                 "operation": "insert",
+                "sourceOperation": "assign",
+                "operationSemantics": "insert",
+                "readModifyWrite": false,
                 "mapName": "balances",
                 "keyBoundaryField": "key",
                 "valueBoundaryField": "value",
@@ -1098,7 +1115,11 @@
                 "line_end": 20,
                 "col_start": 4,
                 "col_end": 61
-              }
+              },
+              "mapWriteOperation": "insert",
+              "mapWriteSourceOperation": "assign",
+              "mapWriteSemantics": "insert",
+              "mapReadModifyWrite": false
             }
           ],
           "mapLedgerWrites": [
@@ -1186,6 +1207,9 @@
               },
               "mapWrite": {
                 "operation": "insert",
+                "sourceOperation": "assign",
+                "operationSemantics": "insert",
+                "readModifyWrite": false,
                 "mapName": "balances",
                 "keyBoundaryField": "key",
                 "valueBoundaryField": "value",
@@ -1223,7 +1247,11 @@
                 "line_end": 20,
                 "col_start": 4,
                 "col_end": 61
-              }
+              },
+              "mapWriteOperation": "insert",
+              "mapWriteSourceOperation": "assign",
+              "mapWriteSemantics": "insert",
+              "mapReadModifyWrite": false
             }
           ],
           "mapLedgerWriteOutputCount": 1,
