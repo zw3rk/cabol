@@ -2159,6 +2159,9 @@ let json_int_list values = `List (List.map (fun value -> `Int value) values)
 let json_string_value name json =
   match assoc name json with Some (`String value) -> Some value | _ -> None
 
+let json_bool_value name json =
+  match assoc name json with Some (`Bool value) -> Some value | _ -> None
+
 let json_int_value name json =
   match assoc name json with
   | Some (`Int value) -> Some value
@@ -4405,6 +4408,127 @@ let lower_return_instruction ctx circuit instruction =
                     source_indices)))
   | None -> add_ir_source_blocker ctx "official-irsource-return-payload-missing"
 
+type branch_assignment_arm = {
+  branch_assignment_source_wire_id : string;
+  branch_assignment_output_wire_id : string;
+  branch_assignment_disclosure : bool;
+}
+
+let branch_assignment_arm = function
+  | { opcode = Wire_assign; encoder_payload = Some payload; _ } -> (
+      match
+        ( json_string_value "sourceExpressionInputWireId" payload,
+          json_string_value "targetValueOutputWireId" payload )
+      with
+      | Some source_wire_id, Some output_wire_id ->
+          Some
+            {
+              branch_assignment_source_wire_id = source_wire_id;
+              branch_assignment_output_wire_id = output_wire_id;
+              branch_assignment_disclosure =
+                Option.value (json_bool_value "disclosure" payload)
+                  ~default:false;
+            }
+      | _ -> None)
+  | _ -> None
+
+let lower_branch_ledger_write_instruction ctx circuit instruction =
+  match instruction.encoder_payload with
+  | None -> false
+  | Some payload -> (
+      match json_string_value "conditionExpressionInputWireId" payload with
+      | None -> false
+      | Some condition_wire_id -> (
+          let then_ids = assoc_string_list "thenOperationIds" payload in
+          let else_ids = assoc_string_list "elseOperationIds" payload in
+          match (then_ids, else_ids) with
+          | [ then_id ], [ else_id ] -> (
+              match
+                ( instruction_by_id circuit.instructions then_id,
+                  instruction_by_id circuit.instructions else_id )
+              with
+              | Some then_instruction, Some else_instruction -> (
+                  match
+                    ( branch_assignment_arm then_instruction,
+                      branch_assignment_arm else_instruction )
+                  with
+                  | Some then_arm, Some else_arm
+                    when String.equal
+                           then_arm.branch_assignment_output_wire_id
+                           else_arm.branch_assignment_output_wire_id
+                         && then_arm.branch_assignment_disclosure
+                         && else_arm.branch_assignment_disclosure
+                         && List.mem
+                              then_arm.branch_assignment_output_wire_id
+                              circuit.ledger_write_wire_ids -> (
+                      match
+                        ( scalar_wire_memory ctx condition_wire_id,
+                          wire_memory ctx
+                            then_arm.branch_assignment_source_wire_id,
+                          wire_memory ctx
+                            else_arm.branch_assignment_source_wire_id,
+                          wire_widths ctx circuit
+                            then_arm.branch_assignment_source_wire_id,
+                          wire_widths ctx circuit
+                            else_arm.branch_assignment_source_wire_id,
+                          wire_widths ctx circuit
+                            then_arm.branch_assignment_output_wire_id )
+                      with
+                      | Error reason, _, _, _, _, _
+                      | _, Error reason, _, _, _, _
+                      | _, _, Error reason, _, _, _
+                      | _, _, _, Error reason, _, _
+                      | _, _, _, _, Error reason, _
+                      | _, _, _, _, _, Error reason ->
+                          add_ir_source_blocker_or_defer ctx reason;
+                          true
+                      | Ok condition_index, Ok then_indices, Ok else_indices,
+                        Ok then_widths, Ok else_widths, Ok output_widths ->
+                          if
+                            List.length then_indices
+                            <> List.length else_indices
+                            || then_widths <> else_widths
+                            || then_widths <> output_widths
+                            || List.length output_widths <> 1
+                          then
+                            add_ir_source_blocker ctx
+                              "official-irsource-branch-ledger-write-width-mismatch"
+                          else (
+                            let selected_indices =
+                              List.map2
+                                (fun then_index else_index ->
+                                  emit_cond_select
+                                    ~source_instruction:instruction ctx
+                                    ~bit:condition_index ~a:then_index
+                                    ~b:else_index)
+                                then_indices else_indices
+                            in
+                            set_wire_memory ctx
+                              ~binding_kind:
+                                "branch-selected-ledger-write-output"
+                              circuit
+                              then_arm.branch_assignment_output_wire_id
+                              output_widths selected_indices;
+                            (match
+                               wire_by_id circuit.wires
+                                 then_arm.branch_assignment_output_wire_id
+                             with
+                            | None ->
+                                add_ir_source_blocker ctx
+                                  "official-irsource-wire-unresolved"
+                            | Some output_wire ->
+                                List.iter
+                                  (emit_output_for_wire
+                                     ~source_instruction:instruction
+                                     ~output_kind:"ledger-write" ctx output_wire)
+                                  selected_indices);
+                            mark_operation_skipped ctx then_id;
+                            mark_operation_skipped ctx else_id);
+                          true)
+                  | _ -> false)
+              | _ -> false)
+          | _ -> false))
+
 let lower_host_call_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None -> add_ir_source_blocker ctx "official-irsource-host-call-payload-missing"
@@ -4568,7 +4692,9 @@ let lower_ir_source_instruction ctx circuit instruction =
   | Expr_bytes_concat -> lower_bytes_concat_instruction ctx circuit instruction
   | Expr_binary_op -> lower_binary_op_instruction ctx circuit instruction
   | Expr_unary_op -> lower_unary_op_instruction ctx circuit instruction
-  | Wire_branch -> lower_branch_return_instruction ctx circuit instruction
+  | Wire_branch ->
+      if not (lower_branch_ledger_write_instruction ctx circuit instruction)
+      then lower_branch_return_instruction ctx circuit instruction
   | Wire_assign -> lower_assign_instruction ctx circuit instruction
   | Wire_host_call -> lower_host_call_instruction ctx circuit instruction
   | Wire_return -> lower_return_instruction ctx circuit instruction

@@ -177,6 +177,7 @@
             "writeEventId": "ledger-write-event:board_status:1",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "board_status",
             "target": {
               "source": "BOARD-STATUS",
@@ -235,6 +236,7 @@
             "writeEventId": "ledger-write-event:current_message:2",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "current_message",
             "target": {
               "source": "CURRENT-MESSAGE",
@@ -293,6 +295,7 @@
             "writeEventId": "ledger-write-event:author_public_key:3",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "author_public_key",
             "target": {
               "source": "AUTHOR-PUBLIC-KEY",
@@ -678,6 +681,7 @@
             "writeEventId": "ledger-write-event:board_status:1",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "board_status",
             "target": {
               "source": "BOARD-STATUS",
@@ -736,6 +740,7 @@
             "writeEventId": "ledger-write-event:current_message:2",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "current_message",
             "target": {
               "source": "CURRENT-MESSAGE",
@@ -794,6 +799,7 @@
             "writeEventId": "ledger-write-event:author_public_key:3",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "author_public_key",
             "target": {
               "source": "AUTHOR-PUBLIC-KEY",
@@ -1765,6 +1771,7 @@
             "writeEventId": "ledger-write-event:board_status:1",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "board_status",
             "target": {
               "source": "BOARD-STATUS",
@@ -1823,6 +1830,7 @@
             "writeEventId": "ledger-write-event:current_message:2",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "current_message",
             "target": {
               "source": "CURRENT-MESSAGE",
@@ -1881,6 +1889,7 @@
             "writeEventId": "ledger-write-event:author_public_key:3",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "author_public_key",
             "target": {
               "source": "AUTHOR-PUBLIC-KEY",
@@ -2230,6 +2239,7 @@
               "writeEventId": "ledger-write-event:board_status:1",
               "writeKind": "assignment",
               "outputKind": "ledger-write",
+              "disclosure": true,
               "compactName": "board_status",
               "target": {
                 "source": "BOARD-STATUS",
@@ -2288,6 +2298,7 @@
               "writeEventId": "ledger-write-event:current_message:2",
               "writeKind": "assignment",
               "outputKind": "ledger-write",
+              "disclosure": true,
               "compactName": "current_message",
               "target": {
                 "source": "CURRENT-MESSAGE",
@@ -2346,6 +2357,7 @@
               "writeEventId": "ledger-write-event:author_public_key:3",
               "writeKind": "assignment",
               "outputKind": "ledger-write",
+              "disclosure": true,
               "compactName": "author_public_key",
               "target": {
                 "source": "AUTHOR-PUBLIC-KEY",
@@ -2576,6 +2588,7 @@
             "writeEventId": "ledger-write-event:board_status:1",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "board_status",
             "target": {
               "source": "BOARD-STATUS",
@@ -2634,6 +2647,7 @@
             "writeEventId": "ledger-write-event:current_message:2",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "current_message",
             "target": {
               "source": "CURRENT-MESSAGE",
@@ -2692,6 +2706,7 @@
             "writeEventId": "ledger-write-event:author_public_key:3",
             "writeKind": "assignment",
             "outputKind": "ledger-write",
+            "disclosure": true,
             "compactName": "author_public_key",
             "target": {
               "source": "AUTHOR-PUBLIC-KEY",
@@ -3040,6 +3055,7 @@
               "writeEventId": "ledger-write-event:board_status:1",
               "writeKind": "assignment",
               "outputKind": "ledger-write",
+              "disclosure": true,
               "compactName": "board_status",
               "target": {
                 "source": "BOARD-STATUS",
@@ -3098,6 +3114,7 @@
               "writeEventId": "ledger-write-event:current_message:2",
               "writeKind": "assignment",
               "outputKind": "ledger-write",
+              "disclosure": true,
               "compactName": "current_message",
               "target": {
                 "source": "CURRENT-MESSAGE",
@@ -3156,6 +3173,7 @@
               "writeEventId": "ledger-write-event:author_public_key:3",
               "writeKind": "assignment",
               "outputKind": "ledger-write",
+              "disclosure": true,
               "compactName": "author_public_key",
               "target": {
                 "source": "AUTHOR-PUBLIC-KEY",

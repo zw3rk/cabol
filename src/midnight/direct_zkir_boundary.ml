@@ -289,6 +289,7 @@ type ledger_write_path_step = {
   branch_kind : string;
   branch_arm : string;
   branch_arm_ordinal : int;
+  branch_arm_statement_count : int;
   branch_condition : expression;
   branch_loc : Cabol_common.Ast.loc;
 }
@@ -528,6 +529,7 @@ let ledger_write_path_step_json ir depth step =
       ("branchKind", `String step.branch_kind);
       ("branchArm", `String step.branch_arm);
       ("branchArmOrdinal", `Int step.branch_arm_ordinal);
+      ("branchArmStatementCount", `Int step.branch_arm_statement_count);
       ("pathDepth", `Int depth);
       ("pathStepId", `String (ledger_write_path_step_id step));
       ( "condition",
@@ -598,11 +600,12 @@ let map_ledger_write_events events =
          | Some "map-insert" -> true
          | _ -> false)
 
-let assignment_ledger_write_event_json ir path target source loc =
+let assignment_ledger_write_event_json ir path target source disclosure loc =
   `Assoc
     ([
        ("writeKind", `String "assignment");
        ("outputKind", `String "ledger-write");
+       ("disclosure", `Bool disclosure);
        ("compactName", `String target.compact);
        ("target", expression_boundary_json ir target);
        ("source", expression_boundary_json ir source);
@@ -669,7 +672,11 @@ let rec boundary_of_statement ?(path = []) ir ledger_names = function
       let ledger_writes = ledger_write_for_expr ledger_names target in
       let ledger_write_events =
         if ledger_writes = [] then []
-        else [ assignment_ledger_write_event_json ir path target source loc ]
+        else
+          [
+            assignment_ledger_write_event_json ir path target source disclosure
+              loc;
+          ]
       in
       merge_acc
         { empty_acc with ledger_writes; ledger_write_events }
@@ -703,11 +710,12 @@ let rec boundary_of_statement ?(path = []) ir ledger_names = function
         }
       else acc
   | If { condition; then_body; else_body; loc } ->
-      let branch arm ordinal =
+      let branch arm ordinal statement_count =
         {
           branch_kind = "if";
           branch_arm = arm;
           branch_arm_ordinal = ordinal;
+          branch_arm_statement_count = statement_count;
           branch_condition = condition;
           branch_loc = loc;
         }
@@ -717,12 +725,12 @@ let rec boundary_of_statement ?(path = []) ir ledger_names = function
           [ acc_of_expr ir ledger_names loc condition ];
           List.map
             (boundary_of_statement
-               ~path:(branch "then" 1 :: path)
+               ~path:(branch "then" 1 (List.length then_body) :: path)
                ir ledger_names)
             then_body;
           List.map
             (boundary_of_statement
-               ~path:(branch "else" 2 :: path)
+               ~path:(branch "else" 2 (List.length else_body) :: path)
                ir ledger_names)
             else_body;
         ]

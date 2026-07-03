@@ -6201,11 +6201,142 @@ let ledger_write_event_target_name row =
           | Some value -> value
           | None -> "unknown"))
 
+let ledger_write_path_step row =
+  match assoc_list "ledgerWritePath" row with [ step ] -> Some step | _ -> None
+
+let ledger_write_path_step_string field step =
+  assoc_string field step
+
+let assoc_int_opt name json =
+  match assoc name json with Some (`Int value) -> Some value | _ -> None
+
+let ledger_write_path_step_int field step =
+  assoc_int_opt field step
+
+let ledger_write_path_step_single_statement step =
+  match ledger_write_path_step_int "branchArmStatementCount" step with
+  | Some 1 -> true
+  | _ -> false
+
+let ledger_write_path_step_location_key step =
+  match assoc "location" step with
+  | Some (`Assoc _ as loc) -> (
+      match
+        ( assoc_int_opt "line_start" loc,
+          assoc_int_opt "col_start" loc,
+          assoc_int_opt "line_end" loc,
+          assoc_int_opt "col_end" loc )
+      with
+      | Some line_start, Some col_start, Some line_end, Some col_end ->
+          Some
+            (Printf.sprintf "%d:%d:%d:%d" line_start col_start line_end col_end)
+      | _ -> None)
+  | _ -> None
+
+let ledger_write_path_step_condition_key step =
+  match assoc "condition" step with
+  | Some condition -> assoc_string "compact" condition
+  | None -> None
+
+let ledger_write_path_step_branch_key step =
+  match
+    ( ledger_write_path_step_string "branchKind" step,
+      ledger_write_path_step_location_key step,
+      ledger_write_path_step_condition_key step )
+  with
+  | Some branch_kind, Some loc_key, Some condition_key ->
+      Some (branch_kind ^ ":" ^ loc_key ^ ":" ^ condition_key)
+  | _ -> None
+
+let ledger_write_event_disclosed row =
+  match json_bool_opt "disclosure" row with Some true -> true | _ -> false
+
+let ledger_write_event_scalar_boundary row =
+  match assoc "boundary" row with
+  | Some (`Assoc _ as boundary) -> (
+      match assoc_string "boundaryKind" boundary with
+      | Some ("uint" | "boolean") -> true
+      | _ -> false)
+  | _ -> false
+
+let selected_branch_ledger_write_target_group events =
+  match events with
+  | [ first; second ]
+    when ledger_write_event_disclosed first
+         && ledger_write_event_disclosed second
+         && ledger_write_event_scalar_boundary first
+         && ledger_write_event_scalar_boundary second -> (
+      match (ledger_write_path_step first, ledger_write_path_step second) with
+      | Some first_step, Some second_step -> (
+          match
+            ( ledger_write_path_step_branch_key first_step,
+              ledger_write_path_step_branch_key second_step,
+              ledger_write_path_step_single_statement first_step,
+              ledger_write_path_step_single_statement second_step,
+              ledger_write_path_step_string "branchArm" first_step,
+              ledger_write_path_step_string "branchArm" second_step,
+              ledger_write_path_step_int "branchArmOrdinal" first_step,
+              ledger_write_path_step_int "branchArmOrdinal" second_step )
+          with
+          | ( Some first_key,
+              Some second_key,
+              true,
+              true,
+              Some "then",
+              Some "else",
+              Some 1,
+              Some 2 )
+          | ( Some first_key,
+              Some second_key,
+              true,
+              true,
+              Some "else",
+              Some "then",
+              Some 2,
+              Some 1 )
+            when String.equal first_key second_key ->
+              true
+          | _ -> false)
+      | _ -> false)
+  | _ -> false
+
+let scalar_ledger_write_event_groups rows =
+  let groups = Hashtbl.create 16 in
+  rows
+  |> scalar_ledger_write_events
+  |> List.iter (fun row ->
+         let name = ledger_write_event_target_name row in
+         let current = Option.value (Hashtbl.find_opt groups name) ~default:[] in
+         Hashtbl.replace groups name (row :: current));
+  Hashtbl.fold (fun name rows acc -> (name, List.rev rows) :: acc) groups []
+
+let selected_branch_ledger_write_targets rows =
+  scalar_ledger_write_event_groups rows
+  |> List.filter_map (fun (name, events) ->
+         if selected_branch_ledger_write_target_group events then Some name
+         else None)
+  |> List.sort_uniq String.compare
+
+let duplicate_scalar_ledger_write_targets rows =
+  scalar_ledger_write_event_groups rows
+  |> List.filter_map (fun (name, events) ->
+         if List.length events > 1
+            && not (selected_branch_ledger_write_target_group events)
+         then Some name
+         else None)
+  |> List.sort String.compare
+
 let path_sensitive_ledger_write_targets rows =
+  let selected = selected_branch_ledger_write_targets rows in
   rows
   |> path_sensitive_ledger_write_events
-  |> List.map ledger_write_event_target_name
+  |> List.filter_map (fun row ->
+         let name = ledger_write_event_target_name row in
+         if List.exists (String.equal name) selected then None else Some name)
   |> List.sort_uniq String.compare
+
+let ledger_write_path_selection_policy =
+  "select-exhaustive-same-target-if-else-ledger-write-v1"
 
 let ledger_write_path_policy = "block-path-sensitive-ledger-writes-v1"
 
@@ -6249,8 +6380,10 @@ let official_proof_runner_output_contract_json midnight_abi =
              | _ -> map_ledger_write_events ledger_write_events
            in
            let duplicate_ledger_write_targets =
-             duplicate_compact_names
-               (scalar_ledger_write_events ledger_write_events)
+             duplicate_scalar_ledger_write_targets ledger_write_events
+           in
+           let selected_branch_ledger_write_targets =
+             selected_branch_ledger_write_targets ledger_write_events
            in
            let path_sensitive_ledger_write_targets =
              path_sensitive_ledger_write_targets ledger_write_events
@@ -6302,6 +6435,12 @@ let official_proof_runner_output_contract_json midnight_abi =
                  `String ledger_write_path_policy_status );
                ( "ledgerWritePathFailureCode",
                  `String ledger_write_path_failure_code );
+               ( "ledgerWritePathSelectionPolicy",
+                 `String ledger_write_path_selection_policy );
+               ( "selectedBranchLedgerWriteTargets",
+                 string_list_json selected_branch_ledger_write_targets );
+               ( "selectedBranchLedgerWriteTargetCount",
+                 `Int (List.length selected_branch_ledger_write_targets) );
                ( "pathSensitiveLedgerWriteTargets",
                  string_list_json path_sensitive_ledger_write_targets );
                ( "pathSensitiveLedgerWriteTargetCount",
@@ -6331,6 +6470,9 @@ let official_proof_runner_output_contract_json midnight_abi =
   in
   let path_sensitive_ledger_write_target_count =
     sum_field "pathSensitiveLedgerWriteTargetCount"
+  in
+  let selected_branch_ledger_write_target_count =
+    sum_field "selectedBranchLedgerWriteTargetCount"
   in
   let return_output_count = sum_field "returnOutputCount" in
   let required_proof_output_count =
@@ -6373,6 +6515,10 @@ let official_proof_runner_output_contract_json midnight_abi =
         ( "ledgerWritePathPolicyStatus",
           `String ledger_write_path_policy_status );
         ("ledgerWritePathFailureCode", `String ledger_write_path_failure_code);
+        ( "ledgerWritePathSelectionPolicy",
+          `String ledger_write_path_selection_policy );
+        ( "selectedBranchLedgerWriteTargetCount",
+          `Int selected_branch_ledger_write_target_count );
         ( "pathSensitiveLedgerWriteTargetCount",
           `Int path_sensitive_ledger_write_target_count );
         ("returnOutputCount", `Int return_output_count);
@@ -8031,6 +8177,12 @@ let proof_output_contract_path_sensitive_ledger_write_targets output_contract =
        (assoc_string_list_field "pathSensitiveLedgerWriteTargets")
   |> List.sort_uniq String.compare
 
+let proof_output_contract_selected_branch_ledger_write_targets output_contract =
+  assoc_list "circuits" output_contract
+  |> List.concat_map
+       (assoc_string_list_field "selectedBranchLedgerWriteTargets")
+  |> List.sort_uniq String.compare
+
 let duplicate_expected_ledger_write_failures output_contract =
   proof_output_contract_duplicate_ledger_write_targets output_contract
   |> List.map (fun name ->
@@ -8465,6 +8617,11 @@ let proof_output_validation_json ~expected_circuit ~output_contract
     | Some row -> assoc_string_list_field "pathSensitiveLedgerWriteTargets" row
     | None -> []
   in
+  let expected_selected_branch_ledger_write_targets =
+    match circuit_contract with
+    | Some row -> assoc_string_list_field "selectedBranchLedgerWriteTargets" row
+    | None -> []
+  in
   let duplicate_expected_failures =
     expected_duplicate_ledger_write_targets
     |> List.map (fun name ->
@@ -8564,6 +8721,14 @@ let proof_output_validation_json ~expected_circuit ~output_contract
           match circuit_contract with
           | Some row -> field_or_null "ledgerWritePathFailureCode" row
           | None -> `Null );
+        ( "ledgerWritePathSelectionPolicy",
+          match circuit_contract with
+          | Some row -> field_or_null "ledgerWritePathSelectionPolicy" row
+          | None -> `Null );
+        ( "selectedBranchLedgerWriteTargets",
+          string_list_json expected_selected_branch_ledger_write_targets );
+        ( "selectedBranchLedgerWriteTargetCount",
+          `Int (List.length expected_selected_branch_ledger_write_targets) );
         ( "pathSensitiveLedgerWriteTargets",
           string_list_json expected_path_sensitive_ledger_write_targets );
         ( "pathSensitiveLedgerWriteTargetCount",
@@ -8788,6 +8953,10 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
     proof_output_contract_path_sensitive_ledger_write_targets
       proof_output_contract
   in
+  let selected_branch_ledger_write_targets =
+    proof_output_contract_selected_branch_ledger_write_targets
+      proof_output_contract
+  in
   let proof_output_contract_duplicate_failures =
     duplicate_expected_ledger_write_failures proof_output_contract
   in
@@ -8947,6 +9116,12 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
             `String ledger_write_path_policy_status );
           ( "ledgerWritePathFailureCode",
             `String ledger_write_path_failure_code );
+          ( "ledgerWritePathSelectionPolicy",
+            `String ledger_write_path_selection_policy );
+          ( "selectedBranchLedgerWriteTargets",
+            string_list_json selected_branch_ledger_write_targets );
+          ( "selectedBranchLedgerWriteTargetCount",
+            `Int (List.length selected_branch_ledger_write_targets) );
           ( "pathSensitiveLedgerWriteTargets",
             string_list_json path_sensitive_expected_ledger_write_targets );
           ( "pathSensitiveLedgerWriteTargetCount",
