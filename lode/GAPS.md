@@ -642,6 +642,13 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > a post-output-contradiction trace checkpoint with `exit=0`, but the
 > full scratch theorem still times out under 180s (`exit=124`). Do not
 > promote output same-slot contradiction alone as Bank-09 closure.
+> A follow-up role-dispatch scratch kept those input/output contradiction
+> splits, split bounded input/output tails to concrete role cases, and
+> destructured bank/account input/output count witnesses before final
+> simplification. It replayed `Prepared` and entered
+> `CabolBlaster.TheoremsRoleDispatch`, but still timed out under a 600s
+> wall cap (`exit=124`). Do not promote role dispatch alone; Bank-09
+> needs a deeper optimizer/proof-shape or residual theorem bridge.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.

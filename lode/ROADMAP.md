@@ -3366,7 +3366,14 @@ dependencies.
   one-output branch has both bank and account script-address facts on
   `outputData1`; the post-output-contradiction checkpoint exits with
   `exit=0`, but the full scratch theorem still times out under 180s
-  (`exit=124`). Do not promote output same-slot contradiction alone.
+  (`exit=124`). Do not promote output same-slot contradiction alone. A
+  follow-up role-dispatch scratch kept both contradiction splits, split
+  bounded input/output tails to concrete role cases, and destructured
+  bank/account input/output count witnesses before final simplification.
+  It replayed `Prepared` and entered
+  `CabolBlaster.TheoremsRoleDispatch`, but still timed out under a 600s
+  wall cap (`exit=124`). Do not promote role dispatch alone; Bank-09
+  needs a deeper optimizer/proof-shape or residual theorem bridge.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

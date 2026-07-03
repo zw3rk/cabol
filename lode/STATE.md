@@ -449,6 +449,16 @@ and exits with `exit=0`. The full scratch theorem still times out under
 a 180s cap (`exit=124`), so output same-slot contradiction is useful
 branch cleanup but not Bank-09 proof closure.
 
+2026-07-04 bank-09 role-dispatch probe: a scratch
+`TheoremsRoleDispatch.lean` variant in the same preserved workspace keeps
+the cheap input and output script-hash contradiction splits, then splits
+bounded input/output tails to concrete role cases and destructures the
+bank/account input/output count witnesses before final simplification.
+The module replayed `Prepared` and entered
+`CabolBlaster.TheoremsRoleDispatch`, but still timed out under a 600s
+wall cap (`exit=124`). Do not promote role dispatch alone; Bank-09 still
+needs a deeper optimizer/proof-shape or residual theorem bridge.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /
