@@ -439,6 +439,19 @@ API repr matchers, not a missing bank-specific source witness. No
 generic CEK/app optimizer scale over the current finite Blaster profile,
 not missing source Blasterization.
 
+2026-07-04 bank-10 inert-app optimizer probe: the same preserved
+`/tmp/cabol-bank10-opt-trace-next/bank-10-transfer.blaster` workspace was
+used for a scratch-only Blaster `Basic.lean` fast path that keeps deep
+inert constructor apps compact before normal app traversal. The patched
+local Blaster checkout compiled, but a direct `CabolBlaster.Optimize`
+replay still timed out after 600s. The run emitted an empty
+`cabol-opt-profile.log`, 2,634 app-traversal samples ending at
+`event=24340000`, 235 opaque-fallback samples ending at `event=350000`,
+and reduce-match diagnostics dominated by
+`PlutusCore.UPLC.CekMachine.runSteps.match_1`. This rejects broad
+constructor-app compaction as a sufficient Bank-10 fix and keeps the case
+on generic CEK/app optimizer work.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

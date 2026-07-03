@@ -591,6 +591,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CekMachine.Frame.LeftApplicationToTerm`) plus Cardano API repr
 > matchers, so Bank-10 remains generic optimizer-scale work over the
 > finite profile rather than missing source Blasterization.
+> A later scratch-only Bank-10 inert-constructor-app fast path compiled in
+> the local Blaster checkout, but direct `CabolBlaster.Optimize` still
+> timed out after 600s. It reached app-traversal `event=24340000`, emitted
+> 235 opaque-fallback samples, and stayed dominated by CEK
+> `runSteps.match_1` reduce-match diagnostics, so do not promote broad
+> constructor-app compaction as the Bank-10 fix.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the

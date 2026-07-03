@@ -3310,7 +3310,12 @@ dependencies.
   about 4.0M function-property checks, 3.6M misses, and 2.0M opaque
   fallbacks, dominated by generic CEK/list heads plus Cardano API repr
   matchers. Keep Bank-10 classified as generic optimizer scale over the
-  finite profile, not missing source Blasterization. A later
+  finite profile, not missing source Blasterization. A later scratch-only
+  inert-constructor-app fast path compiled in the local Blaster checkout,
+  but direct `CabolBlaster.Optimize` still timed out after 600s with app
+  traversal reaching `event=24340000`, 235 opaque-fallback samples, and
+  CEK `runSteps.match_1` reduce-match diagnostics; do not promote that
+  broad compaction as the Bank-10 fix. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
