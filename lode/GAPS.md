@@ -431,6 +431,15 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `set_option maxHeartbeats 0` still timed out under 300s. Do not retry
 > broad bounded-spine splitting for Bank-07 without a lighter branch-local
 > lemma or a materially different residual shape.
+> A later fresh Bank-07 optimizer trace under
+> `/private/tmp/cabol-bank07-opt-trace-next` rebuilt non-theorem targets,
+> then timed out in `CabolBlaster.Optimize` after 600s. The last complete
+> profile reached `progress@15004000` with 4.70M init visits, 4.47M
+> implicit app visits, 4.43M explicit app visits, 2.78M
+> function-propagation calls / 2.50M misses, and 1.38M opaque fallbacks.
+> App samples are led by `List.cons`, CEK `NonEmptyEnvironment`, and
+> `Data.Constr`, so keep Bank-07 on structural CEK/data-constructor
+> optimizer scale.
 > Bank-04 and bank-05 now carry their account-balance transition
 > equation witnesses and also still time out in `CabolBlaster.Theorems`
 > after 300s. A later bank-04 source-pruning pass removed proof-only
@@ -565,6 +574,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > split exits with `exit=0`, but the full theorem still times out under
 > 300s (`exit=124`), so the remaining blocker is downstream
 > optimizer/proof-shape scale.
+> A later output-disjointness scratch in the same workspace confirmed
+> the one-output branch has both bank and account script-address facts on
+> `outputData1`; the branch-local bank/account disjointness bridge reaches
+> a post-output-contradiction trace checkpoint with `exit=0`, but the
+> full scratch theorem still times out under 180s (`exit=124`). Do not
+> promote output same-slot contradiction alone as Bank-09 closure.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.

@@ -402,6 +402,18 @@ checkpoint after that input contradiction split prints
 scratch theorem still times out under a 300s cap (`exit=124`), so this
 branch shortcut is not Bank-09 closure.
 
+2026-07-04 bank-09 output contradiction probe: reusing the preserved
+`/private/tmp/cabol-bank09-lower-bound-fields/bank-09-twin-bank.blaster`
+workspace, a trace-only scratch theorem confirmed the one-output branch
+has both `hSource2 : cabolHasScriptAddress bank outputData1 = true` and
+`hSource6 : cabolHasScriptAddress account outputData1 = true`.
+Adding the same bank/account script-hash disjointness bridge over
+`outputData1` closes that same-slot branch; a trace checkpoint after the
+new output contradiction split prints `after output contradiction split`
+and exits with `exit=0`. The full scratch theorem still times out under
+a 180s cap (`exit=124`), so output same-slot contradiction is useful
+branch cleanup but not Bank-09 proof closure.
+
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,
 `Obligations`, and `Diagnostics` for the nonrecursive 116,917-byte /
@@ -808,6 +820,21 @@ and a scratch `set_option maxHeartbeats 0` rerun still timed out under a
 300s shell cap. Keep Bank-07 classified as optimizer/proof-shape work;
 do not retry broad bounded-spine splitting without a lighter
 branch-local lemma or a materially different residual shape.
+
+2026-07-04 bank-07 optimizer trace: a fresh
+`/private/tmp/cabol-bank07-opt-trace-next` run with
+`BLASTER_LAKE_PREP_CEK=1`, `BLASTER_LAKE_OPT_TRACE=1`, and a 600s Lake
+timeout rebuilt `Spec`, `Prepared`, and `Obligations` for the
+nonrecursive 132,205-byte / 1,606-line / 235-builtin profile, then timed
+out in `CabolBlaster.Optimize`. The last complete profile line reached
+`progress@15004000` with 4.70M init visits, 4.47M implicit app visits,
+4.43M explicit app visits, 2.78M function-propagation calls / 2.50M
+misses, and 1.38M opaque fallbacks. The 1,230 app-traversal samples are
+led by `List.cons` (486), CEK `Environment.NonEmptyEnvironment` (159),
+`Data.Constr` (102), `Nat.sub` (42), `Data.List` / `Data.B` (38 each),
+and `Nat.add` (37). Keep Bank-07 grouped with structural
+CEK/data-constructor optimizer scale, not missing source
+Blasterization.
 
 2026-07-02 bank-08 follow-up: the self-collision token-escape theorem
 now carries the same account-balance transition witnesses: bank input

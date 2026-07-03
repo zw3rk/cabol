@@ -3019,7 +3019,15 @@ dependencies.
   `rcases` variant hit Lean's 200k-heartbeat `whnf` limit; and a scratch
   `set_option maxHeartbeats 0` rerun still timed out under 300s. Do not
   retry broad bounded-spine splitting without a lighter branch-local lemma
-  or a materially different residual shape.
+  or a materially different residual shape. A later fresh
+  `/private/tmp/cabol-bank07-opt-trace-next` optimizer trace rebuilt
+  non-theorem targets for the same profile, then timed out in
+  `CabolBlaster.Optimize` after 600s. The final complete profile reached
+  `progress@15004000` with 4.70M init visits, 4.47M implicit app visits,
+  4.43M explicit app visits, 2.78M function-propagation calls / 2.50M
+  misses, and 1.38M opaque fallbacks; app samples are led by `List.cons`,
+  CEK `NonEmptyEnvironment`, and `Data.Constr`. Keep Bank 07 on
+  structural CEK/data-constructor optimizer scale.
   Bank 08 now carries bank input lovelace, updated-account equality, and
   non-negative account balance in its theorem witness. Its fresh
   non-theorem targets build with a nonrecursive profile, but warmed
@@ -3287,7 +3295,12 @@ dependencies.
   to close the impossible exactly-two-input branch by bank/account
   script-hash contradiction; the trace checkpoint exits with `exit=0`,
   but the full theorem still times out under 300s (`exit=124`), so do
-  not promote that branch shortcut as a standalone Bank-09 fix.
+  not promote that branch shortcut as a standalone Bank-09 fix. A later
+  output-disjointness scratch in the same workspace confirmed the
+  one-output branch has both bank and account script-address facts on
+  `outputData1`; the post-output-contradiction checkpoint exits with
+  `exit=0`, but the full scratch theorem still times out under 180s
+  (`exit=124`). Do not promote output same-slot contradiction alone.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after
