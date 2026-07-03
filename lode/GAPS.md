@@ -198,6 +198,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > path timed out under a 600s shell cap before any Blaster proof marker.
 > Do not promote indexed output-0 assumptions alone; they increase proof
 > scale without closing the spending-path bridge.
+> A fresh current-HEAD `/tmp/cabol-bank02-current-probe` regeneration
+> with `BLASTER_LAKE_PREP_CEK=1` rebuilds `Spec`, `Obligations`,
+> `Diagnostics`, and `Optimize`; `Optimize` remains fast
+> (`Undetermined` in 1.5s). Guarded bounded-output tail splitting still
+> fails at the tactic layer with `too many variable names provided` plus
+> a deterministic `whnf` heartbeat. An explicit length-alternative split
+> avoids the naming error but leaves branch-local `unsolved goals`
+> before the shared proof tail. A `case cons` variant reaches the shared
+> proof tail but times out under a 600s shell cap before any Blaster
+> proof marker. Do not retry bounded output-tail splitting alone.
 > A later `/tmp/cabol-bank02-codex-next` scratch reducer taught the local
 > Blaster `OptimizeApp` success-state path to consume direct
 > `cabolContinueValue` frames for final-argument CEK builtins

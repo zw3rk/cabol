@@ -3091,6 +3091,16 @@ dependencies.
   carrying the same witnesses through the main theorem simplification
   timed out under a 600s shell cap before any Blaster proof marker. Do
   not promote indexed output-0 witnesses as a standalone Bank-02 fix.
+  A later fresh current-HEAD `/tmp/cabol-bank02-current-probe`
+  regeneration rebuilds `Spec`, `Obligations`, `Diagnostics`, and fast
+  `Optimize` under `BLASTER_LAKE_PREP_CEK=1`, then tests three bounded
+  output-tail theorem variants. Guarded `rename_i` tail splitting still
+  fails with Lean naming errors and a deterministic `whnf` heartbeat;
+  explicit length alternatives expose branch-local unsolved goals before
+  the shared proof tail; and a `case cons` version reaches the shared
+  proof tail but times out under a 600s shell cap before any Blaster
+  proof marker. Keep Bank-02 off the bounded-output-tail-splitting track
+  unless paired with a materially different spending-path bridge.
   A later scratch owner-datum bridge in
   `/tmp/cabol-bank02-clean-head/bank-02-mutual-exclusion.blaster`
   unfolded `cabolData_owner_pkh_of_account_datum`,

@@ -945,6 +945,23 @@ promote indexed output-0 assumptions as a standalone Bank-02 fix; they
 increase proof-search/elaboration scale without closing the spending
 path.
 
+2026-07-03 bank-02 bounded-output tail split refresh: a fresh
+`/tmp/cabol-bank02-current-probe` regeneration from current HEAD rebuilt
+the same nonrecursive 83,895-byte / 1,030-line / 159-builtin profile.
+With `BLASTER_LAKE_PREP_CEK=1`, `CabolBlaster.Spec`,
+`Obligations`, `Diagnostics`, and `Optimize` all build; `Optimize`
+still reports `Undetermined` in 1.5s. Three scratch theorem variants
+then tested whether exposing the second and third bounded outputs closes
+the remaining proof gap. `TheoremsOutputTailSplit.lean` still fails at
+the tactic layer (`too many variable names provided`) and trips the
+deterministic `whnf` heartbeat; `TheoremsOutputLengthSplit.lean` avoids
+the naming issue but leaves explicit length-branch `unsolved goals`
+before the shared proof tail; and `TheoremsOutputCaseSplit.lean` uses
+`case cons` branches to return to the shared proof tail, but times out
+under a 600s shell cap before any Blaster proof marker. Do not promote
+bounded output-tail splitting alone; Bank-02 remains a spending-path
+proof-shape/search problem after non-theorem targets.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and
