@@ -6273,10 +6273,48 @@ let replay_row_name row =
           | Some value -> Some value
           | None -> assoc_string "callbackSourceName" row))
 
-let replay_row_key row = Option.map normalized_replay_name (replay_row_name row)
-
 let replay_row_display_name row =
   Option.value (replay_row_name row) ~default:"<unnamed>"
+
+type replay_name_field = Absent | Invalid | Present of string
+
+let replay_name_field name row =
+  match assoc name row with
+  | None -> Absent
+  | Some (`String value) when String.trim value <> "" -> Present value
+  | Some _ -> Invalid
+
+let replay_name_fields =
+  [ "compactName"; "sourceName"; "callbackCompactName"; "callbackSourceName" ]
+
+let replay_allowed_name_fields section =
+  if String.equal section "witnessReturns" then replay_name_fields
+  else [ "compactName"; "sourceName" ]
+
+let replay_disallowed_name_fields section =
+  if String.equal section "witnessReturns" then []
+  else [ "callbackCompactName"; "callbackSourceName" ]
+
+let replay_first_present_name fields row =
+  fields
+  |> List.find_map (fun field ->
+         match replay_name_field field row with
+         | Present value -> Some value
+         | Absent | Invalid -> None)
+
+let replay_row_name_for_section section row =
+  replay_first_present_name (replay_allowed_name_fields section) row
+
+let replay_row_key_for_section section row =
+  Option.map normalized_replay_name (replay_row_name_for_section section row)
+
+let replay_row_display_name_for_section section row =
+  match replay_row_name_for_section section row with
+  | Some value -> value
+  | None ->
+      Option.value
+        (replay_first_present_name (replay_disallowed_name_fields section) row)
+        ~default:"<unnamed>"
 
 let json_string_value = function
   | `String value -> Some value
@@ -6439,6 +6477,48 @@ let validation_phase_for_section = function
 let replay_failure ~section ~name code =
   let phase = validation_phase_for_section section in
   Printf.sprintf "%s:%s:%s:%s" code phase section name
+
+let replay_row_name_failures ~section row =
+  let fail code =
+    replay_failure ~section
+      ~name:(replay_row_display_name_for_section section row)
+      code
+  in
+  let fields_present fields =
+    fields
+    |> List.exists (fun field ->
+           match replay_name_field field row with Absent -> false | _ -> true)
+  in
+  let invalid_allowed_fields =
+    replay_allowed_name_fields section
+    |> List.filter (fun field ->
+           match replay_name_field field row with Invalid -> true | _ -> false)
+  in
+  let disallowed_fields_present =
+    replay_disallowed_name_fields section |> fields_present
+  in
+  let normalized_allowed_names =
+    replay_allowed_name_fields section
+    |> List.filter_map (fun field ->
+           match replay_name_field field row with
+           | Present value -> Some (normalized_replay_name value)
+           | Absent | Invalid -> None)
+    |> List.sort_uniq String.compare
+  in
+  let identity_fields_present = fields_present replay_name_fields in
+  let missing =
+    if identity_fields_present then []
+    else [ fail "official-proof-runner-replay-row-missing-name" ]
+  in
+  let invalid =
+    if
+      invalid_allowed_fields <> []
+      || disallowed_fields_present
+      || List.length normalized_allowed_names > 1
+    then [ fail "official-proof-runner-replay-row-invalid-name-field" ]
+    else []
+  in
+  missing @ invalid
 
 let replay_section_shape_failure section code =
   let phase = validation_phase_for_section section in
@@ -6721,11 +6801,11 @@ let redacted_replay_input_row_json ~section boundary replay_row =
       ("payloadRedacted", `Bool true);
     ]
 
-let duplicate_replay_names rows =
+let duplicate_replay_names ~section rows =
   let counts = Hashtbl.create 16 in
   rows
   |> List.iter (fun row ->
-         match replay_row_key row with
+         match replay_row_key_for_section section row with
          | None -> ()
          | Some key ->
              let count = Option.value (Hashtbl.find_opt counts key) ~default:0 in
@@ -6745,12 +6825,14 @@ let replay_section_validation ~section ~expected_rows replay_rows =
   let expected_names =
     required_expected_rows
     |> List.filter_map (fun row ->
-           replay_row_key row |> Option.map (fun key -> (key, row)))
+           replay_row_key_for_section section row
+           |> Option.map (fun key -> (key, row)))
   in
   let replay_names =
     replay_rows
     |> List.filter_map (fun row ->
-           replay_row_key row |> Option.map (fun key -> (key, row)))
+           replay_row_key_for_section section row
+           |> Option.map (fun key -> (key, row)))
   in
   let replay_keys = List.map fst replay_names in
   let expected_keys = List.map fst expected_names in
@@ -6777,11 +6859,14 @@ let replay_section_validation ~section ~expected_rows replay_rows =
                   (replay_row_display_name row)))
   in
   let duplicate =
-    duplicate_replay_names replay_rows
+    duplicate_replay_names ~section replay_rows
     |> List.map (fun key ->
            Printf.sprintf
              "official-proof-runner-replay-duplicate-input:%s:%s:%s"
              (validation_phase_for_section section) section key)
+  in
+  let row_identity_failures =
+    replay_rows |> List.concat_map (replay_row_name_failures ~section)
   in
   let value_failures, redacted_rows =
     expected_names
@@ -6794,14 +6879,15 @@ let replay_section_validation ~section ~expected_rows replay_rows =
              redacted_replay_input_row_json ~section boundary replay_row ))
     |> List.split
   in
-  ( missing @ extra @ duplicate @ List.concat value_failures,
+  ( row_identity_failures @ missing @ extra @ duplicate
+    @ List.concat value_failures,
     redacted_rows )
 
-let replay_row_by_key (rows : Yojson.Safe.t list) name =
+let replay_row_by_key ~section (rows : Yojson.Safe.t list) name =
   let key = normalized_replay_name name in
   rows
   |> List.find_opt (fun row ->
-         match replay_row_key row with
+         match replay_row_key_for_section section row with
          | Some row_key -> String.equal row_key key
          | None -> false)
 
@@ -7019,10 +7105,16 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
            Option.value (map_lookup_evidence_name evidence) ~default:"<unnamed-map>"
          in
          let selected_key_compact = map_lookup_selected_key_compact evidence in
-         let map_snapshot = replay_row_by_key ledger_rows map_name in
-         let map_boundary = replay_row_by_key ledger_boundaries map_name in
+         let map_snapshot =
+           replay_row_by_key ~section:"ledgerSnapshots" ledger_rows map_name
+         in
+         let map_boundary =
+           replay_row_by_key ~section:"ledgerSnapshots" ledger_boundaries
+             map_name
+         in
          let selected_key_row =
-           Option.bind selected_key_compact (replay_row_by_key entry_rows)
+           Option.bind selected_key_compact
+             (replay_row_by_key ~section:"entryArguments" entry_rows)
          in
          let selected_key_boundary =
            map_lookup_selected_key_boundary evidence
@@ -7571,6 +7663,48 @@ let proof_output_failure ~section ~name code =
 let proof_output_section_failure section code =
   Printf.sprintf "%s:proof-output:%s" code section
 
+let proof_output_row_name_failures ~section row =
+  let fail code =
+    proof_output_failure ~section
+      ~name:(replay_row_display_name_for_section section row)
+      code
+  in
+  let fields_present fields =
+    fields
+    |> List.exists (fun field ->
+           match replay_name_field field row with Absent -> false | _ -> true)
+  in
+  let invalid_allowed_fields =
+    replay_allowed_name_fields section
+    |> List.filter (fun field ->
+           match replay_name_field field row with Invalid -> true | _ -> false)
+  in
+  let disallowed_fields_present =
+    replay_disallowed_name_fields section |> fields_present
+  in
+  let normalized_allowed_names =
+    replay_allowed_name_fields section
+    |> List.filter_map (fun field ->
+           match replay_name_field field row with
+           | Present value -> Some (normalized_replay_name value)
+           | Absent | Invalid -> None)
+    |> List.sort_uniq String.compare
+  in
+  let identity_fields_present = fields_present replay_name_fields in
+  let missing =
+    if identity_fields_present then []
+    else [ fail "official-proof-runner-output-row-missing-name" ]
+  in
+  let invalid =
+    if
+      invalid_allowed_fields <> []
+      || disallowed_fields_present
+      || List.length normalized_allowed_names > 1
+    then [ fail "official-proof-runner-output-row-invalid-name-field" ]
+    else []
+  in
+  missing @ invalid
+
 let proof_output_contract_circuit output_contract circuit =
   assoc_list "circuits" output_contract
   |> List.find_opt (fun row ->
@@ -7625,12 +7759,14 @@ let proof_output_section_validation ~section ~expected_rows output_rows =
   let expected_names =
     expected_rows
     |> List.filter_map (fun row ->
-           replay_row_key row |> Option.map (fun key -> (key, row)))
+           replay_row_key_for_section section row
+           |> Option.map (fun key -> (key, row)))
   in
   let output_names =
     output_rows
     |> List.filter_map (fun row ->
-           replay_row_key row |> Option.map (fun key -> (key, row)))
+           replay_row_key_for_section section row
+           |> Option.map (fun key -> (key, row)))
   in
   let output_keys = List.map fst output_names in
   let expected_keys = List.map fst expected_names in
@@ -7655,10 +7791,13 @@ let proof_output_section_validation ~section ~expected_rows output_rows =
                   "official-proof-runner-output-extra-ledger-write"))
   in
   let duplicate =
-    duplicate_replay_names output_rows
+    duplicate_replay_names ~section output_rows
     |> List.map (fun key ->
            proof_output_failure ~section ~name:key
              "official-proof-runner-output-duplicate-ledger-write")
+  in
+  let row_identity_failures =
+    output_rows |> List.concat_map (proof_output_row_name_failures ~section)
   in
   let value_failures, redacted_rows =
     expected_names
@@ -7672,7 +7811,8 @@ let proof_output_section_validation ~section ~expected_rows output_rows =
              redacted_proof_output_row_json ~section boundary output_row ))
     |> List.split
   in
-  ( missing @ extra @ duplicate @ List.concat value_failures,
+  ( row_identity_failures @ missing @ extra @ duplicate
+    @ List.concat value_failures,
     redacted_rows )
 
 let proof_output_validation_json ~expected_circuit ~output_contract

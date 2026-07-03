@@ -2472,7 +2472,15 @@ malformed `witnessReturns` fails under `proof-setup`. Manifest replay
 validation and redacted replay payloads record `sectionShapeStatus` plus
 `sectionShapes`, and the standalone replay artifact records the stable
 top-level `replayInputSectionShapeStatus` and
-`replayInputSectionShapes` fields for property replay. CABOL writes a
+`replayInputSectionShapes` fields for property replay. Replay row
+identity is now section-aware: public entry arguments, ledger snapshots,
+and proof-output ledger writes accept only `compactName` / `sourceName`,
+while witness returns may also use `callbackCompactName` /
+`callbackSourceName`. Unnamed rows, non-string or empty identity fields,
+callback identity fields in non-witness sections, and conflicting
+aliases fail with stable `official-proof-runner-replay-row-*` or
+`official-proof-runner-output-row-*` codes instead of disappearing from
+the required/extra/duplicate matching pass. CABOL writes a
 provisional `contract.proof-artifacts.json` before invoking the runner
 so the configured command receives the documented artifact-index input,
 then overwrites the final manifest/index with the completed replay
@@ -3019,7 +3027,11 @@ property includes a deterministic `proof-output-circuit-mismatch`
 scenario. Verifier-output schema failures now derive replay phase
 `verification` from the failing verifier output instead of falling back
 to `proof-output`, and the generated replay property includes a
-deterministic `verification-circuit-mismatch` scenario. The
+deterministic `verification-circuit-mismatch` scenario. Malformed
+replay/proof-output row identity now fails closed for unnamed rows,
+conflicting aliases, and callback identity fields outside
+`witnessReturns`, while legitimate witness callback identity remains
+accepted. The
 `DISCLOSE source TO target` alias now exercises the same direct handoff
 for scalar and exact `Bytes<32>` writes. Configured fake-Compact
 byte-reference comparison fixtures now cover the same scalar and exact

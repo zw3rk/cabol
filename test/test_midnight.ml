@@ -2722,6 +2722,36 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
         "  \"witnessReturns\": { \"callbackCompactName\": \"GET_SECRET\" }\n"
       passing_secret_hex_32
   in
+  let unnamed_entry_argument_replay_input =
+    pure_hash_replay_input ~version_field:"1"
+      ~entry_arguments_section:
+        ("  \"entryArguments\": [\n\
+         \    { \"value\": { \"bytesHex\": \""
+        ^ passing_secret_hex_32
+        ^ "\" } }\n\
+          \  ],\n")
+      passing_secret_hex_32
+  in
+  let callback_entry_argument_replay_input =
+    pure_hash_replay_input ~version_field:"1"
+      ~entry_arguments_section:
+        ("  \"entryArguments\": [\n\
+         \    { \"callbackCompactName\": \"passing_secret\", \"value\": { \"bytesHex\": \""
+        ^ passing_secret_hex_32
+        ^ "\" } }\n\
+          \  ],\n")
+      passing_secret_hex_32
+  in
+  let conflicting_entry_alias_replay_input =
+    pure_hash_replay_input ~version_field:"1"
+      ~entry_arguments_section:
+        ("  \"entryArguments\": [\n\
+         \    { \"compactName\": \"passing_secret\", \"sourceName\": \"OTHER-SECRET\", \"value\": { \"bytesHex\": \""
+        ^ passing_secret_hex_32
+        ^ "\" } }\n\
+          \  ],\n")
+      passing_secret_hex_32
+  in
   let overwide_replay_input =
     pure_hash_replay_input ~version_field:"1" (passing_secret_hex_32 ^ "20")
   in
@@ -4729,6 +4759,71 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     disclosed_bad_manifest;
   assert_contains "disclosed write missing output keeps official false"
     {|"officialZkir": false|} disclosed_bad_manifest;
+  let disclosed_ledger_write_unnamed_output_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  let disclosed_ledger_write_callback_output_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"callbackCompactName\":\"current_value\",\"value\":{\"integer\":\"7\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_value\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  let assert_disclosed_output_identity_failure label runner_script
+      expected_failure =
+    let dir, manifest, _ =
+      compile_with_scripts
+        ~program_override:disclosed_ledger_write_program
+        ~proof_runner_script:runner_script
+        ~replay_input_text:disclosed_ledger_write_replay_input
+        ("runner_replay_disclosed_ledger_write_" ^ label)
+        success_proof_script
+    in
+    assert_contains
+      ("disclosed write " ^ label ^ " fails validation")
+      {|"status": "proof-runner-output-validation-failed"|}
+      manifest;
+    assert_contains
+      ("disclosed write " ^ label ^ " records output schema failure")
+      {|"status": "proof-output-schema-invalid"|} manifest;
+    assert_contains
+      ("disclosed write " ^ label ^ " records stable code")
+      expected_failure manifest;
+    let replay_artifact =
+      read_file
+        (Filename.concat dir "contract.midnight-proof-runner-replay.json")
+    in
+    assert_contains
+      ("disclosed write " ^ label ^ " artifact records proof phase")
+      {|"phase": "proof-output"|} replay_artifact;
+    assert_contains
+      ("disclosed write " ^ label ^ " artifact records stable code")
+      expected_failure replay_artifact
+  in
+  assert_disclosed_output_identity_failure "unnamed_output"
+    disclosed_ledger_write_unnamed_output_runner_script
+    "official-proof-runner-output-row-missing-name:proof-output:ledgerWrites:<unnamed>";
+  assert_disclosed_output_identity_failure "callback_output_name"
+    disclosed_ledger_write_callback_output_runner_script
+    "official-proof-runner-output-row-invalid-name-field:proof-output:ledgerWrites:current_value";
   let repeated_dir, repeated_manifest, repeated_proof_index =
     compile_with_scripts
       ~program_override:repeated_ledger_write_program
@@ -7247,6 +7342,15 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     "object_witness_returns_section"
     object_witness_returns_section_replay_input
     "official-proof-runner-replay-section-not-array:proof-setup:witnessReturns";
+  assert_replay_input_validation_failure "unnamed_entry_argument"
+    unnamed_entry_argument_replay_input
+    "official-proof-runner-replay-row-missing-name:input-adapter:entryArguments:<unnamed>";
+  assert_replay_input_validation_failure "callback_entry_argument"
+    callback_entry_argument_replay_input
+    "official-proof-runner-replay-row-invalid-name-field:input-adapter:entryArguments:passing_secret";
+  assert_replay_input_validation_failure "conflicting_entry_alias"
+    conflicting_entry_alias_replay_input
+    "official-proof-runner-replay-row-invalid-name-field:input-adapter:entryArguments:passing_secret";
   ignore
     (assert_ledger_replay_validation_failure "missing_snapshot" "[]"
        "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:current_value");
