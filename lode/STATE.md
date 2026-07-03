@@ -800,6 +800,20 @@ field-spine splitting as a standalone Bank-02 fix; the next Bank-02
 proof-shape pass should target a lighter selected-output bridge from the
 exact account-output witness instead.
 
+2026-07-03 bank-02 selected-output bridge probe: the lighter scratch
+bridge copied the exact account-output selector (`hSource4`) into the
+lower-bound datum-field witnesses (`hSource5`/`hSource6`) after the
+existing input/output/datum splits. The first run failed in Lean because
+`split at` cannot target multiple hypotheses. After narrowing the split
+and locally unfolding only `cabolHasScriptAddress`,
+`cabolScriptCredentialMatches`, and `cabolOutputInlineDatumFieldEquals`
+around the constructor/datum splits, the theorem still failed before
+Blaster closed: selected-field hypotheses expanded into large residual
+selector branches, and two branch simplifications hit Lean's max
+recursion depth. Do not promote the selected-output bridge as a
+standalone generator fix; Bank-02 remains theorem/proof-shape work over a
+nonrecursive profile whose `Optimize` target completes.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and

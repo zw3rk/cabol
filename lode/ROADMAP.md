@@ -3027,9 +3027,14 @@ dependencies.
   `Data.Constr` field spine for fields 0 through 3 hit Lean's
   200k-heartbeat `whnf` limit, and a `set_option maxHeartbeats 0`
   scratch rerun still timed out under 240s. Do not promote broad
-  redeemer field-spine splitting as a standalone Bank-02 fix; target a
-  lighter selected-output bridge from the exact account-output witness
-  next.
+  redeemer field-spine splitting as a standalone Bank-02 fix. A later
+  selected-output bridge copied the exact account-output selector into the
+  lower-bound datum-field witnesses after the existing splits; it first
+  failed on unsupported multi-hypothesis `split at`, then with the split
+  narrowed and local address/datum helper unfolding it left large residual
+  selector branches and hit Lean max recursion depth in branch
+  simplification. Do not promote the selected-output bridge as a
+  standalone generator fix.
   A 2026-07-02 proof-lowering pass made bounded theorem FUNCTION
   operands use finite helpers when matching context `OCCURS` metadata is
   present: `COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
