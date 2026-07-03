@@ -2811,13 +2811,14 @@ typed constant wires in the candidate memory layout; malformed,
 negative, or overwide unsigned constants fail closed with
 `official-irsource-uint-constant-*` diagnostics, and malformed Boolean
 constants fail with `official-irsource-boolean-constant-*`.
-The source-level Boolean literal constant-return shape,
-`GOBACK RETURNING TRUE`, now also promotes through the verified
-official-direct path. It records `wire.expr.boolean-literal`, a
-zero-input IrSource candidate, a `boolean-literal-output` binding with
-field width `[1]`, and a `load_imm` immediate of `01`. This is a narrow
-literal-return promotion; arbitrary synthetic Boolean constant-wire rows
-and non-literal Boolean expressions still need their own proof-runner
+The source-level Boolean literal constant-return shapes,
+`GOBACK RETURNING TRUE` and `GOBACK RETURNING FALSE`, now also promote
+through the verified official-direct path. They record
+`wire.expr.boolean-literal`, a zero-input IrSource candidate, a
+`boolean-literal-output` binding with field width `[1]`, and a
+`load_imm` immediate of `01` or `00`. This is a narrow literal-return
+promotion; arbitrary synthetic Boolean constant-wire rows and
+non-literal Boolean expressions still need their own proof-runner
 evidence before joining the official success subset.
 `Field` identity calls and `Field` conditional branches remain blocked
 in the official IrSource writer until that scalarization policy is
@@ -2846,11 +2847,11 @@ source-level `FUNCTION IDENTITY(SOURCE-VALUE)` shapes over an exact
 `OCTET-VECTOR LENGTH 32` public input and over a public `PIC 9` /
 `Uint<64>` input now promote through the verified official-direct path.
 The source-level `PIC 9 VALUE 1` zero-input constant-return shape,
-the source-level `GOBACK RETURNING TRUE` Boolean literal return shape,
-and the source-level fixed `LENGTH OF` shapes over `PIC X(5)` and
-`OCTET-VECTOR LENGTH 32` also now promote through external validation,
-delegated proof artifact generation, verified proof-runner replay, and
-replay-input validation. The first source-level fixed byte equality
+the source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal
+return shapes, and the source-level fixed `LENGTH OF` shapes over
+`PIC X(5)` and `OCTET-VECTOR LENGTH 32` also now promote through
+external validation, delegated proof artifact generation, verified
+proof-runner replay, and replay-input validation. The first source-level fixed byte equality
 branch-return shape, `IF LEFT-BYTES EQUAL RIGHT-BYTES` over
 `OCTET-VECTOR LENGTH 5`, now also promotes through that verified path:
 the condition lowers to `test_eq` over `[5]`, the branch return lowers
