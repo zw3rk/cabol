@@ -3429,9 +3429,16 @@ dependencies.
   `CekMachine.step.match_3` as the top head while `ifBoundOtherwiseError`
   dropped out of the top heads. Do not promote that shallow reducer as
   closure; the next Bank-10 work should target a principled
-  `step.match_3` / builtin-return residual strategy. A later
-  bank-04
-  source-pruning pass removed
+  `step.match_3` / builtin-return residual strategy. A later scratch
+  early direct-match probe exposed a direct-only matcher reducer in
+  `OptimizeMatch.lean` and called it from `Basic.lean` before implicit
+  traversal walks large matcher alternatives. The touched Blaster modules
+  compiled, but direct Bank-10 `Optimize` still timed out after 900s at
+  `progress@38878000`; traversal shifted from `step.match_3` dominance
+  to `runSteps`, `runSteps.match_1`, and CEK state heads. Treat the
+  early hook as useful local evidence, not closure; the remaining
+  Bank-10 track is broader `runSteps` / CEK-state residual strategy. A
+  later bank-04 source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged
   account transition, bank lovelace relation, and attacker payout that

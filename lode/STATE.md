@@ -583,6 +583,28 @@ close Bank-10; the next Bank-10 pass needs a more principled
 `step.match_3` / builtin-return residual strategy, not a broader ad hoc
 state reducer.
 
+2026-07-04 bank-10 early direct-match probe: the preserved
+`/private/tmp/cabol-bank10-opt-trace-next/bank-10-transfer.blaster`
+workspace then exposed a scratch-only direct constructor-match wrapper in
+`OptimizeMatch.lean` and called it from `Basic.lean` in
+`AppOptimizeImplicitArgs` at the first safe alternative position, before
+walking large matcher branch lambdas. The touched Blaster modules compiled
+(`lake build Blaster.Optimize.Rewriting.OptimizeMatch
+Blaster.Optimize.Basic`), but direct
+`timeout 900s ... lake build CabolBlaster.Optimize` still timed out
+(`status=124`) after `Prepared` and `Obligations` rebuilt. The final
+optimizer profile reached `progress@38878000` with
+`reduceMatch.hit=274971`, `reduceMatch.miss=0`,
+`reduceMatch.cacheHit=76927`, `appImplicit=15204229`, and
+`opaqueFallback=1188218`. The run emitted 1,024 reduce-match samples,
+3,024 app-traversal samples, and 318 opaque-fallback samples. The old
+`step.match_3` dominance dropped to 265 app samples (200 implicit), behind
+`runSteps` (566), `runSteps.match_1` (434), and CEK state traversal
+(`State.Eval` 292 / `State.Return` 241). Treat the early direct-match hook
+as useful local evidence, but not closure; Bank-10 now needs a broader
+`runSteps` / CEK state residual strategy rather than only a
+`step.match_3` branch-walk shortcut.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

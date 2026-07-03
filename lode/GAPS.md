@@ -701,6 +701,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `ifBoundOtherwiseError` dropped out of the top heads, so do not promote
 > the shallow CEK-step reducer as Bank-10 closure; the next pass needs a
 > more principled `step.match_3` / builtin-return residual strategy.
+> A later scratch early direct-match probe exposed a direct-only matcher
+> reducer in `OptimizeMatch.lean` and called it from `Basic.lean` before
+> implicit traversal walks large matcher alternatives. The touched Blaster
+> modules compiled, but direct Bank-10 `CabolBlaster.Optimize` still timed
+> out after 900s. The final profile reached `progress@38878000` with
+> `reduceMatch.hit=274971`, `reduceMatch.miss=0`, `appImplicit=15204229`,
+> and `opaqueFallback=1188218`; app traversal shifted from
+> `step.match_3` dominance to `runSteps` / `runSteps.match_1` and CEK
+> state traversal. Keep the early hook as useful local evidence, but the
+> remaining Bank-10 blocker is broader `runSteps` / CEK-state residual
+> strategy, not missing source Blasterization.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the
