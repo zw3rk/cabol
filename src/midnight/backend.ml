@@ -6182,6 +6182,20 @@ let scalar_ledger_write_events rows =
          | Some "map-insert" -> false
          | _ -> true)
 
+let map_ledger_write_duplicate_key_policy =
+  "reject-duplicate-normalized-map-output-keys-v1"
+
+let map_ledger_write_duplicate_key_policy_phase = "proof-output"
+
+let map_ledger_write_duplicate_key_policy_status =
+  "proof-output-rejects-duplicate-normalized-map-keys-before-verifier"
+
+let map_ledger_write_duplicate_key_failure_code =
+  "official-proof-runner-output-duplicate-map-key"
+
+let map_ledger_write_unfingerprintable_key_failure_code =
+  "official-proof-runner-output-map-key-unfingerprintable"
+
 let official_proof_runner_output_contract_json midnight_abi =
   let proof_plan = field_or_null "proofPlan" midnight_abi in
   let circuits = assoc_list "circuits" proof_plan in
@@ -6227,6 +6241,16 @@ let official_proof_runner_output_contract_json midnight_abi =
                  `String
                    "structured-event-contract-blocked-before-map-output-promotion"
                );
+               ( "mapLedgerWriteDuplicateKeyPolicy",
+                 `String map_ledger_write_duplicate_key_policy );
+               ( "mapLedgerWriteDuplicateKeyPolicyPhase",
+                 `String map_ledger_write_duplicate_key_policy_phase );
+               ( "mapLedgerWriteDuplicateKeyPolicyStatus",
+                 `String map_ledger_write_duplicate_key_policy_status );
+               ( "mapLedgerWriteDuplicateKeyFailureCode",
+                 `String map_ledger_write_duplicate_key_failure_code );
+               ( "mapLedgerWriteUnfingerprintableKeyFailureCode",
+                 `String map_ledger_write_unfingerprintable_key_failure_code );
                ( "duplicateLedgerWritePolicy",
                  `String "reject-repeated-targets-v1" );
                ( "duplicateLedgerWriteTargets",
@@ -6279,6 +6303,16 @@ let official_proof_runner_output_contract_json midnight_abi =
         ( "mapLedgerWriteOutputPolicy",
           `String
             "structured-event-contract-blocked-before-map-output-promotion" );
+        ( "mapLedgerWriteDuplicateKeyPolicy",
+          `String map_ledger_write_duplicate_key_policy );
+        ( "mapLedgerWriteDuplicateKeyPolicyPhase",
+          `String map_ledger_write_duplicate_key_policy_phase );
+        ( "mapLedgerWriteDuplicateKeyPolicyStatus",
+          `String map_ledger_write_duplicate_key_policy_status );
+        ( "mapLedgerWriteDuplicateKeyFailureCode",
+          `String map_ledger_write_duplicate_key_failure_code );
+        ( "mapLedgerWriteUnfingerprintableKeyFailureCode",
+          `String map_ledger_write_unfingerprintable_key_failure_code );
         ( "duplicateLedgerWriteTargetCount",
           `Int duplicate_ledger_write_target_count );
         ("returnOutputCount", `Int return_output_count);
@@ -8068,6 +8102,66 @@ let proof_output_map_write_payload_failures ~section expected output_row =
   field_failures "key" "official-proof-runner-output-missing-map-key"
   @ field_failures "value" "official-proof-runner-output-missing-map-value"
 
+let proof_output_map_write_map_name expected =
+  match assoc_string "mapName" expected with
+  | Some value -> value
+  | None -> (
+      match assoc_string "compactName" expected with
+      | Some value -> value
+      | None -> proof_output_map_event_display_name expected)
+
+type proof_output_map_key_fingerprint =
+  | No_proof_output_map_key_fingerprint
+  | Unfingerprintable_proof_output_map_key
+  | Proof_output_map_key_fingerprint of string
+
+let proof_output_map_write_key_fingerprint ~section expected output_row =
+  match
+    ( proof_output_map_write_boundary expected "key",
+      proof_output_map_write_payload output_row "key" )
+  with
+  | Some boundary, Some payload ->
+      let key_name = proof_output_map_event_display_name expected ^ ".key" in
+      let failures =
+        proof_output_value_failures ~section ~name:key_name boundary payload
+      in
+      if failures <> [] then No_proof_output_map_key_fingerprint
+      else
+        (match replay_key_fingerprint boundary payload with
+        | Some fingerprint -> Proof_output_map_key_fingerprint fingerprint
+        | None -> Unfingerprintable_proof_output_map_key)
+  | Some _, None | None, _ -> No_proof_output_map_key_fingerprint
+
+let duplicate_proof_output_map_keys ~section matched_rows =
+  let seen = Hashtbl.create 16 in
+  let duplicate_maps = ref [] in
+  let unfingerprintable_failures = ref [] in
+  matched_rows
+  |> List.iter (fun (expected, output_row) ->
+         match proof_output_map_write_key_fingerprint ~section expected output_row with
+         | No_proof_output_map_key_fingerprint -> ()
+         | Unfingerprintable_proof_output_map_key ->
+             unfingerprintable_failures :=
+               proof_output_failure ~section
+                 ~name:(proof_output_map_event_display_name expected ^ ".key")
+                 map_ledger_write_unfingerprintable_key_failure_code
+               :: !unfingerprintable_failures
+         | Proof_output_map_key_fingerprint fingerprint ->
+             let map_name = proof_output_map_write_map_name expected in
+             let key = normalized_replay_name map_name ^ "\000" ^ fingerprint in
+             if Hashtbl.mem seen key then
+               duplicate_maps := map_name :: !duplicate_maps
+             else Hashtbl.add seen key ());
+  let duplicate_maps =
+    !duplicate_maps |> List.sort_uniq String.compare
+  in
+  ( duplicate_maps
+    |> List.map (fun map_name ->
+           proof_output_failure ~section ~name:map_name
+             map_ledger_write_duplicate_key_failure_code)
+    |> List.append (List.rev !unfingerprintable_failures),
+    duplicate_maps )
+
 let redacted_proof_output_map_ledger_write_json ~section expected output_row =
   let payload_present field =
     match proof_output_map_write_payload output_row field with
@@ -8093,6 +8187,8 @@ let redacted_proof_output_map_ledger_write_json ~section expected output_row =
       ("mapWriteSemantics", field_or_null "mapWriteSemantics" expected);
       ("mapReadModifyWrite", field_or_null "mapReadModifyWrite" expected);
       ("mapReadModifyOperator", field_or_null "mapReadModifyOperator" expected);
+      ( "mapLedgerWriteDuplicateKeyPolicy",
+        `String map_ledger_write_duplicate_key_policy );
       ("mapOutputSemanticsStatus", field_or_null "mapOutputSemanticsStatus" expected);
       ("keyPresent", `Bool (Option.is_some (proof_output_map_write_payload output_row "key")));
       ("valuePresent", `Bool (Option.is_some (proof_output_map_write_payload output_row "value")));
@@ -8141,20 +8237,27 @@ let proof_output_map_ledger_write_section_validation ~section ~expected_rows
     output_rows |> List.concat_map (proof_output_map_event_id_failures ~section)
   in
   let duplicate = duplicate_proof_output_map_event_ids ~section output_rows in
-  let value_failures, redacted_rows =
+  let matched_rows =
     expected_events
     |> List.filter_map (fun (key, expected) ->
            match List.assoc_opt key output_events with
            | None -> None
            | Some output_row -> Some (expected, output_row))
+  in
+  let value_failures, redacted_rows =
+    matched_rows
     |> List.map (fun (expected, output_row) ->
            ( proof_output_map_write_payload_failures ~section expected output_row,
              redacted_proof_output_map_ledger_write_json ~section expected
                output_row ))
     |> List.split
   in
+  let duplicate_key_failures, duplicate_key_maps =
+    duplicate_proof_output_map_keys ~section matched_rows
+  in
   ( event_id_failures @ missing @ extra @ duplicate
-    @ List.concat value_failures,
+    @ List.concat value_failures @ duplicate_key_failures,
+    duplicate_key_maps,
     redacted_rows )
 
 let proof_output_section_validation ~section ~expected_rows output_rows =
@@ -8302,7 +8405,7 @@ let proof_output_validation_json ~expected_circuit ~output_contract
   let map_structured_required = expected_map_ledger_write_count > 0 in
   let return_structured_required = expected_return_output_count > 0 in
   let base_fields ?actual_circuit ?(ledger_write_rows = [])
-      ?(map_ledger_write_rows = [])
+      ?(map_ledger_write_rows = []) ?(duplicate_map_key_maps = [])
       ?(observed_return_output_count = 0) ?(redacted_rows = [])
       ?(redacted_map_rows = []) ?(redacted_return_value = `Null) ~status
       ~failures () =
@@ -8329,6 +8432,31 @@ let proof_output_validation_json ~expected_circuit ~output_contract
           match circuit_contract with
           | Some row -> field_or_null "mapLedgerWriteOutputPolicy" row
           | None -> `Null );
+        ( "mapLedgerWriteDuplicateKeyPolicy",
+          match circuit_contract with
+          | Some row -> field_or_null "mapLedgerWriteDuplicateKeyPolicy" row
+          | None -> `Null );
+        ( "mapLedgerWriteDuplicateKeyPolicyPhase",
+          match circuit_contract with
+          | Some row -> field_or_null "mapLedgerWriteDuplicateKeyPolicyPhase" row
+          | None -> `Null );
+        ( "mapLedgerWriteDuplicateKeyPolicyStatus",
+          match circuit_contract with
+          | Some row -> field_or_null "mapLedgerWriteDuplicateKeyPolicyStatus" row
+          | None -> `Null );
+        ( "mapLedgerWriteDuplicateKeyFailureCode",
+          match circuit_contract with
+          | Some row -> field_or_null "mapLedgerWriteDuplicateKeyFailureCode" row
+          | None -> `Null );
+        ( "mapLedgerWriteUnfingerprintableKeyFailureCode",
+          match circuit_contract with
+          | Some row ->
+              field_or_null "mapLedgerWriteUnfingerprintableKeyFailureCode" row
+          | None -> `Null );
+        ( "duplicateMapLedgerWriteKeyMaps",
+          string_list_json duplicate_map_key_maps );
+        ( "duplicateMapLedgerWriteKeyMapCount",
+          `Int (List.length duplicate_map_key_maps) );
         ( "duplicateExpectedLedgerWriteTargets",
           string_list_json expected_duplicate_ledger_write_targets );
         ( "duplicateExpectedLedgerWriteTargetCount",
@@ -8402,28 +8530,33 @@ let proof_output_validation_json ~expected_circuit ~output_contract
               [],
               [] )
       in
-      let map_ledger_write_failures, map_ledger_write_rows, redacted_map_rows =
+      let ( map_ledger_write_failures,
+            map_ledger_write_rows,
+            duplicate_map_key_maps,
+            redacted_map_rows ) =
         match assoc "mapLedgerWrites" proof_output_json with
         | Some (`List rows) ->
-            let failures, redacted_rows =
+            let failures, duplicate_map_key_maps, redacted_rows =
               proof_output_map_ledger_write_section_validation
                 ~section:"mapLedgerWrites"
                 ~expected_rows:expected_map_ledger_writes rows
             in
-            (failures, rows, redacted_rows)
+            (failures, rows, duplicate_map_key_maps, redacted_rows)
         | None when map_structured_required ->
             ( [
                 proof_output_section_failure "mapLedgerWrites"
                   "official-proof-runner-output-map-ledger-writes-missing";
               ],
               [],
+              [],
               [] )
-        | None -> ([], [], [])
+        | None -> ([], [], [], [])
         | Some _ ->
             ( [
                 proof_output_section_failure "mapLedgerWrites"
                   "official-proof-runner-output-map-ledger-writes-not-array";
               ],
+              [],
               [],
               [] )
       in
@@ -8440,7 +8573,8 @@ let proof_output_validation_json ~expected_circuit ~output_contract
         else "proof-output-schema-invalid"
       in
       ( base_fields ?actual_circuit ~ledger_write_rows
-          ~map_ledger_write_rows ~redacted_rows ~redacted_map_rows ~status
+          ~map_ledger_write_rows ~duplicate_map_key_maps ~redacted_rows
+          ~redacted_map_rows ~status
           ~observed_return_output_count ~redacted_return_value ~failures (),
         failures )
     with _ ->

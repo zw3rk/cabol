@@ -157,12 +157,13 @@ keys those rows by `writeEventId`, validates key/value payload shapes,
 counts map writes separately from scalar `ledgerWrites`, and keeps scalar
 duplicate-target rejection scoped away from map-key policy. Those rows
 now also classify plain assignment versus disclosed `ADD`/`SUBTRACT`
-read-modify-write map operations, but remain blocked under
+read-modify-write map operations and fail closed for duplicate normalized
+map output keys, but remain blocked under
 `blocked-map-output-semantics-not-lowered` until map output semantics are
 promoted. Full MZK-L still needs
 independent real-Compact semantic comparison, branch path/runtime write
-semantics, map-key duplicate semantics, promoted map insert/update
-semantics, and read-modify-write map output semantics.
+semantics, promoted map insert/update semantics, and read-modify-write
+map output semantics.
 Repeated scalar writes to the same ledger field now fail closed
 under `reject-repeated-targets-v1` before proof-runner invocation. Other
 shapes remain candidate-only, unavailable, or explicitly blocked until

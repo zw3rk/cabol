@@ -3343,8 +3343,8 @@ contract interface, proof-runner output contract, and raw-artifact local
 proof outputs while the older `ledgerWrites` summary remains
 deduplicated. Repeated scalar writes to the same ledger field now fail
 closed before proof-runner invocation under
-`reject-repeated-targets-v1`; branch/path runtime semantics and map-key
-duplicate semantics remain open. Disclosed ledger map inserts reach the
+`reject-repeated-targets-v1`; branch/path runtime semantics remain open.
+Disclosed ledger map inserts reach the
 gate through a ledger map wire plus a `wire.map-insert` payload marked
 `disclosure: true`, and now also carry stable `writeEventId` values,
 `proofOutputKind: "map-ledger-write"`, compact `mapWrite` metadata,
@@ -3358,10 +3358,14 @@ Plain assignment, disclosed `ADD`, and disclosed `SUBTRACT` map writes
 now carry explicit operation/source-operation, read-modify, and operator
 metadata through the direct handoff artifacts, ABI rows, and redacted
 proof-output validation rows.
+Observed duplicate normalized map output keys now fail closed during
+proof-output validation under
+`reject-duplicate-normalized-map-output-keys-v1`; validation reports only
+duplicate map names/counts and keeps raw keys redacted.
 Those rows are still blocked under
 `blocked-map-output-semantics-not-lowered`; map insert/update promotion,
-read-modify-write map output semantics, and map-key duplicate policy
-remain open.
+read-modify-write map output semantics, and branch/path runtime write
+semantics remain open.
 The emitter now exposes
 `deterministicBoundaryCandidate` /
 `deterministicBoundaryCandidateCircuits` fields while keeping the older
@@ -4297,16 +4301,17 @@ that subset as comparison-plumbing evidence, and verified
 official-direct promotion now covers canonical scalar and exact
 `Bytes<32>` `MOVE ... WITH DISCLOSURE` fixtures. Independent
 real-Compact semantic comparison, branch/path runtime write semantics,
-map-key duplicate semantics, and promoted map-output semantics remain
-MZK-L work. Disclosed `MAP-OF` insert events now have a structured
+and promoted map-output semantics remain MZK-L work. Disclosed
+`MAP-OF` insert events now have a structured
 `map-ledger-write` contract with stable `writeEventId`, compact
 `mapWrite`, `localProofOutputs.mapLedgerWrites`, and
 `proofRunnerOutputContract.mapLedgerWrites` rows. Proof-output validation
 now validates the `mapLedgerWrites` section by `writeEventId` plus
 key/value payload shape while keeping map writes separate from scalar
 `ledgerWrites`. The rows now also classify plain assignment versus
-disclosed `ADD`/`SUBTRACT` read-modify-write operations. The contract is
-still blocked under
+disclosed `ADD`/`SUBTRACT` read-modify-write operations and fail closed
+for duplicate normalized map output keys. The contract is still blocked
+under
 `blocked-map-output-semantics-not-lowered` rather than promoted to
 official map update semantics.
 Straight-line distinct-leaf `MOVE CORRESPONDING ... WITH DISCLOSURE`

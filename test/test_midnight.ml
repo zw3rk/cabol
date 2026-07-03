@@ -8772,7 +8772,7 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
   let key_hex =
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
   in
-  let key_boundary =
+  let key_boundary_json =
     `Assoc
       [
         ("compactName", `String "account_key");
@@ -8789,12 +8789,13 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
         ("compactType", `String "Uint<64>");
       ]
   in
-  let map_write =
+  let map_write ?(map_name = "balances") ?(key_boundary = key_boundary_json)
+      event_id =
     `Assoc
       [
-        ("writeEventId", `String "ledger-write-event:balances:1");
-        ("compactName", `String "balances");
-        ("mapName", `String "balances");
+        ("writeEventId", `String event_id);
+        ("compactName", `String map_name);
+        ("mapName", `String map_name);
         ("outputKind", `String "ledger-write");
         ("proofOutputKind", `String "map-ledger-write");
         ("mapWriteOperation", `String "add");
@@ -8808,7 +8809,7 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
         ("value", value_boundary);
       ]
   in
-  let output_contract =
+  let output_contract_with_map_writes map_writes =
     `Assoc
       [
         ( "circuits",
@@ -8818,10 +8819,26 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
                 [
                   ("compactName", `String "set_balance");
                   ("ledgerWrites", `List []);
-                  ("mapLedgerWrites", `List [ map_write ]);
+                  ("mapLedgerWrites", `List map_writes);
                   ( "mapLedgerWriteOutputPolicy",
                     `String
                       "structured-event-contract-blocked-before-map-output-promotion"
+                  );
+                  ( "mapLedgerWriteDuplicateKeyPolicy",
+                    `String
+                      "reject-duplicate-normalized-map-output-keys-v1" );
+                  ( "mapLedgerWriteDuplicateKeyPolicyPhase",
+                    `String "proof-output" );
+                  ( "mapLedgerWriteDuplicateKeyPolicyStatus",
+                    `String
+                      "proof-output-rejects-duplicate-normalized-map-keys-before-verifier"
+                  );
+                  ( "mapLedgerWriteDuplicateKeyFailureCode",
+                    `String
+                      "official-proof-runner-output-duplicate-map-key" );
+                  ( "mapLedgerWriteUnfingerprintableKeyFailureCode",
+                    `String
+                      "official-proof-runner-output-map-key-unfingerprintable"
                   );
                   ("duplicateLedgerWriteTargets", `List []);
                   ("returnValuePresent", `Bool false);
@@ -8830,7 +8847,11 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
             ] );
       ]
   in
-  let validate label proof_output_text =
+  let output_contract =
+    output_contract_with_map_writes
+      [ map_write "ledger-write-event:balances:1" ]
+  in
+  let validate ?(output_contract = output_contract) label proof_output_text =
     let dir = make_temp_dir ("cabol_midnight_map_proof_output_" ^ label) in
     let proof_output = Filename.concat dir "set_balance.proof.json" in
     write_text_file proof_output proof_output_text;
@@ -8855,6 +8876,22 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
     {|"expectedMapLedgerWriteOutputCount": 1|} valid_text;
   assert_contains "map proof output validation counts observed map write"
     {|"observedMapLedgerWriteOutputCount": 1|} valid_text;
+  assert_contains "map proof output validation records duplicate-key policy"
+    {|"mapLedgerWriteDuplicateKeyPolicy": "reject-duplicate-normalized-map-output-keys-v1"|}
+    valid_text;
+  assert_contains "map proof output validation records duplicate-key phase"
+    {|"mapLedgerWriteDuplicateKeyPolicyPhase": "proof-output"|} valid_text;
+  assert_contains "map proof output validation records duplicate-key status"
+    {|"mapLedgerWriteDuplicateKeyPolicyStatus": "proof-output-rejects-duplicate-normalized-map-keys-before-verifier"|}
+    valid_text;
+  assert_contains "map proof output validation records duplicate-key failure code"
+    {|"mapLedgerWriteDuplicateKeyFailureCode": "official-proof-runner-output-duplicate-map-key"|}
+    valid_text;
+  assert_contains "map proof output validation records unfingerprintable-key failure code"
+    {|"mapLedgerWriteUnfingerprintableKeyFailureCode": "official-proof-runner-output-map-key-unfingerprintable"|}
+    valid_text;
+  assert_contains "map proof output validation has no duplicate-key maps"
+    {|"duplicateMapLedgerWriteKeyMapCount": 0|} valid_text;
   assert_contains "map proof output validation redacts map write event id"
     {|"writeEventId": "ledger-write-event:balances:1"|} valid_text;
   assert_contains "map proof output validation redacts map operation"
@@ -8891,7 +8928,103 @@ let test_midnight_proof_output_validates_map_ledger_writes _ =
     {|"status": "proof-output-schema-invalid"|} numeric_text;
   assert_contains "numeric map proof output records stable value code"
     "official-proof-runner-output-integer-not-string:proof-output:mapLedgerWrites:ledger-write-event:balances:1.value"
-    numeric_text
+    numeric_text;
+  let duplicate_output_contract =
+    output_contract_with_map_writes
+      [
+        map_write "ledger-write-event:balances:1";
+        map_write "ledger-write-event:balances:2";
+      ]
+  in
+  let duplicate_json, duplicate_failures =
+    let duplicate_key_hex = "0x" ^ String.uppercase_ascii key_hex in
+    validate ~output_contract:duplicate_output_contract "duplicate_key"
+      (Printf.sprintf
+         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"7\"}},{\"writeEventId\":\"ledger-write-event:balances:2\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"9\"}}]}\n"
+         key_hex duplicate_key_hex)
+  in
+  assert_bool "duplicate map ledger write key has failures"
+    (duplicate_failures <> []);
+  let duplicate_text = Yojson.Safe.pretty_to_string duplicate_json in
+  assert_contains "duplicate map key proof output records schema failure"
+    {|"status": "proof-output-schema-invalid"|} duplicate_text;
+  assert_contains "duplicate map key proof output records stable failure"
+    "official-proof-runner-output-duplicate-map-key:proof-output:mapLedgerWrites:balances"
+    duplicate_text;
+  assert_contains "duplicate map key proof output records duplicate map"
+    {|"duplicateMapLedgerWriteKeyMaps": [ "balances" ]|} duplicate_text;
+  assert_contains "duplicate map key proof output counts duplicate map"
+    {|"duplicateMapLedgerWriteKeyMapCount": 1|} duplicate_text;
+  assert_not_contains "duplicate map key proof output redacts raw key" key_hex
+    duplicate_text;
+  let distinct_key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e20"
+  in
+  let distinct_json, distinct_failures =
+    validate ~output_contract:duplicate_output_contract "distinct_keys"
+      (Printf.sprintf
+         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"7\"}},{\"writeEventId\":\"ledger-write-event:balances:2\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"9\"}}]}\n"
+         key_hex distinct_key_hex)
+  in
+  assert_equal ~msg:"distinct map ledger write keys have no failures" []
+    distinct_failures;
+  let distinct_text = Yojson.Safe.pretty_to_string distinct_json in
+  assert_contains "distinct map keys stay valid"
+    {|"status": "proof-output-valid"|} distinct_text;
+  assert_contains "distinct map keys have no duplicate maps"
+    {|"duplicateMapLedgerWriteKeyMapCount": 0|} distinct_text;
+  let two_map_output_contract =
+    output_contract_with_map_writes
+      [
+        map_write "ledger-write-event:balances:1";
+        map_write ~map_name:"allowances" "ledger-write-event:allowances:2";
+      ]
+  in
+  let two_map_json, two_map_failures =
+    validate ~output_contract:two_map_output_contract "same_key_different_maps"
+      (Printf.sprintf
+         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"7\"}},{\"writeEventId\":\"ledger-write-event:allowances:2\",\"compactName\":\"allowances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"9\"}}]}\n"
+         key_hex key_hex)
+  in
+  assert_equal ~msg:"same key in different maps has no failures" []
+    two_map_failures;
+  let two_map_text = Yojson.Safe.pretty_to_string two_map_json in
+  assert_contains "same key in different maps stays valid"
+    {|"status": "proof-output-valid"|} two_map_text;
+  assert_contains "same key in different maps has no duplicate maps"
+    {|"duplicateMapLedgerWriteKeyMapCount": 0|} two_map_text;
+  let unfingerprintable_key_boundary =
+    `Assoc
+      [
+        ("compactName", `String "vector_key");
+        ("boundaryKind", `String "vector");
+        ("compactType", `String "Vector<Bytes<32>>");
+      ]
+  in
+  let unfingerprintable_output_contract =
+    output_contract_with_map_writes
+      [
+        map_write ~key_boundary:unfingerprintable_key_boundary
+          "ledger-write-event:balances:1";
+      ]
+  in
+  let unfingerprintable_json, unfingerprintable_failures =
+    validate ~output_contract:unfingerprintable_output_contract
+      "unfingerprintable_key"
+      (Printf.sprintf
+         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"7\"}}]}\n"
+         key_hex)
+  in
+  assert_bool "unfingerprintable map ledger write key has failures"
+    (unfingerprintable_failures <> []);
+  let unfingerprintable_text =
+    Yojson.Safe.pretty_to_string unfingerprintable_json
+  in
+  assert_contains "unfingerprintable key proof output records schema failure"
+    {|"status": "proof-output-schema-invalid"|} unfingerprintable_text;
+  assert_contains "unfingerprintable key proof output records stable failure"
+    "official-proof-runner-output-map-key-unfingerprintable:proof-output:mapLedgerWrites:ledger-write-event:balances:1.key"
+    unfingerprintable_text
 
 let test_midnight_official_serializer_candidate_input_abi_preflight _ =
   let program = parse_pure_hash_commitment () in
@@ -13500,6 +13633,18 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
   assert_equal ~msg:"map proof output policy"
     "structured-event-contract-blocked-before-map-output-promotion"
     (json_string_field "mapLedgerWriteOutputPolicy" proof_output_circuit);
+  assert_equal ~msg:"map proof output duplicate-key policy"
+    "reject-duplicate-normalized-map-output-keys-v1"
+    (json_string_field "mapLedgerWriteDuplicateKeyPolicy"
+       proof_output_circuit);
+  assert_equal ~msg:"map proof output duplicate-key policy phase"
+    "proof-output"
+    (json_string_field "mapLedgerWriteDuplicateKeyPolicyPhase"
+       proof_output_circuit);
+  assert_equal ~msg:"map proof output duplicate-key failure code"
+    "official-proof-runner-output-duplicate-map-key"
+    (json_string_field "mapLedgerWriteDuplicateKeyFailureCode"
+       proof_output_circuit);
   let runner_map_writes =
     proof_output_circuit |> json_list_field "mapLedgerWrites"
   in
