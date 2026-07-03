@@ -3442,13 +3442,22 @@ closed before proof-runner invocation under
 `reject-repeated-targets-v1`. Path-sensitive non-map ledger writes now
 retain redacted `ledgerWritePath` branch-arm metadata, including arm
 statement counts. The exhaustive public `IF` shape where both arms contain
-exactly one statement and each statement discloses one assignment to the same
-`Uint`/`Boolean` scalar or exact fixed-byte ledger target now promotes
-as one selected ledger-write output under
-`select-exhaustive-same-target-if-else-ledger-write-v1`; unsupported
-path-sensitive non-map writes still fail closed before proof-runner
-invocation under `block-path-sensitive-ledger-writes-v1`. Broader
-branch/path runtime write promotion semantics remain open.
+only disclosed assignments to the same non-empty `Uint`/`Boolean` scalar or
+exact fixed-byte ledger target set, with each target written exactly once
+per arm, now promotes under
+`select-exhaustive-same-target-set-if-else-ledger-write-v1`. The direct
+emitter lowers each selected target with field-wise `cond_select`, and the
+same policy covers `MOVE CORRESPONDING ... WITH DISCLOSURE` after expansion
+to matching leaf writes. Missing targets, repeated targets, extra
+non-ledger arm statements, non-disclosed writes, `Field`, group, and map
+targets still fail closed before proof-runner invocation under
+`block-path-sensitive-ledger-writes-v1` or a more specific write policy.
+Selected branch rows suppress path-sensitive failure only for their own
+branch-event identities; an invalid same-target branch under a different
+branch key still reports `pathSensitiveLedgerWriteTargets`, and repeated
+selected branches to the same target still trip `reject-repeated-targets-v1`
+as duplicate logical ledger writes.
+Broader branch/path runtime write promotion semantics remain open.
 Disclosed ledger map inserts reach the
 gate through a ledger map wire plus a `wire.map-insert` payload marked
 `disclosure: true`, and now also carry stable `writeEventId` values,
@@ -3470,7 +3479,7 @@ duplicate map names/counts and keeps raw keys redacted.
 Those rows are still blocked under
 `blocked-map-output-semantics-not-lowered`; map insert/update promotion,
 read-modify-write map output semantics, and branch/path selected-output
-write semantics beyond the same-target one-statement selected `IF` shape
+write semantics beyond the selected same-target-set `IF` shape
 remain open.
 The emitter now exposes
 `deterministicBoundaryCandidate` /
@@ -4408,11 +4417,10 @@ official-direct promotion now covers canonical scalar and exact
 `Bytes<32>` `MOVE ... WITH DISCLOSURE` fixtures. Independent
 real-Compact semantic comparison, branch/path runtime write semantics,
 and promoted map-output semantics remain MZK-L work, but path-sensitive
-non-map ledger writes now preserve branch-arm path metadata, same-target
-exhaustive public `IF` writes with exactly one disclosed
-`Uint`/`Boolean` scalar or exact fixed-byte assignment statement per arm
-promote as one selected ledger-write output, and unsupported
-path-sensitive non-map writes fail closed under
+non-map ledger writes now preserve branch-arm path metadata, selected
+same-target-set exhaustive public `IF` writes promote with field-wise
+`cond_select` ledger outputs for scalar/exact fixed-byte target sets, and
+unsupported path-sensitive non-map writes fail closed under
 `block-path-sensitive-ledger-writes-v1` before proof-runner invocation.
 Disclosed
 `MAP-OF` insert events now have a structured

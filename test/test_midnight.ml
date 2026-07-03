@@ -4006,6 +4006,43 @@ ENTRY-POINT SET-KEY-SELECTED USING SELECTOR THEN-KEY ELSE-KEY.
 END CONTRACT BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL.
 |}
   in
+  let branch_multi_target_ledger_write_program =
+    parse_source ~filename:"branch_multi_target_ledger_write_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-MULTI-TARGET-LEDGER-WRITE-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-LEFT  PIC 9 VALUE 0.
+01 CURRENT-RIGHT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR    PIC 9.
+   05 THEN-LEFT   PIC 9.
+   05 THEN-RIGHT  PIC 9.
+   05 ELSE-LEFT   PIC 9.
+   05 ELSE-RIGHT  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-SELECTED-MULTI USING SELECTOR THEN-LEFT THEN-RIGHT ELSE-LEFT ELSE-RIGHT.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-LEFT TO CURRENT-LEFT WITH DISCLOSURE
+        MOVE THEN-RIGHT TO CURRENT-RIGHT WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-RIGHT TO CURRENT-RIGHT WITH DISCLOSURE
+        MOVE ELSE-LEFT TO CURRENT-LEFT WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-MULTI-TARGET-LEDGER-WRITE-OFFICIAL.
+|}
+  in
   let disclosed_ledger_write_replay_input =
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n\
@@ -4144,6 +4181,44 @@ END CONTRACT BRANCH-SAME-TARGET-LEDGER-BYTES-OFFICIAL.
       \  \"witnessReturns\": []\n\
       }\n"
       branch_then_key_hex_32 branch_else_key_hex_32
+  in
+  let branch_multi_target_ledger_write_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"BRANCH-MULTI-TARGET-LEDGER-WRITE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_selected_multi\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"1\" } },\n\
+    \    { \"compactName\": \"then_left\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"then_right\", \"value\": { \"integer\": \"11\" } },\n\
+    \    { \"compactName\": \"else_left\", \"value\": { \"integer\": \"9\" } },\n\
+    \    { \"compactName\": \"else_right\", \"value\": { \"integer\": \"13\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let branch_multi_target_else_ledger_write_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"BRANCH-MULTI-TARGET-LEDGER-WRITE-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"set_selected_multi\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"selector\", \"value\": { \"integer\": \"0\" } },\n\
+    \    { \"compactName\": \"then_left\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"then_right\", \"value\": { \"integer\": \"11\" } },\n\
+    \    { \"compactName\": \"else_left\", \"value\": { \"integer\": \"9\" } },\n\
+    \    { \"compactName\": \"else_right\", \"value\": { \"integer\": \"13\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
   in
   let disclosed_ledger_bytes_program =
     parse_source ~filename:"disclosed_ledger_bytes_official.cabol"
@@ -4514,6 +4589,38 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
        printf 'proof runner replay should not run during compile\\n' >&2\n\
        exit 41\n"
       branch_else_key_hex_32
+  in
+  let branch_multi_target_ledger_write_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_selected_multi\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_left\",\"value\":{\"integer\":\"7\"}},{\"compactName\":\"current_right\",\"value\":{\"integer\":\"11\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_selected_multi\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let branch_multi_target_else_ledger_write_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"set_selected_multi\",\"proof\":\"fake-proof\",\"ledgerWrites\":[{\"compactName\":\"current_left\",\"value\":{\"integer\":\"9\"}},{\"compactName\":\"current_right\",\"value\":{\"integer\":\"13\"}}]}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"set_selected_multi\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
   in
   let disclosed_ledger_write_missing_output_runner_script =
     "#!/bin/sh\n\
@@ -5852,7 +5959,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"observedLedgerWriteOutputCount": 1|}
     branch_same_target_manifest;
   assert_contains "same-target branch write records selection policy"
-    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-if-else-ledger-write-v1"|}
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
     branch_same_target_manifest;
   assert_contains "same-target branch write records selected target"
     {|"selectedBranchLedgerWriteTargets": [ "current_value" ]|}
@@ -5912,7 +6019,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
     branch_same_target_else_manifest;
   assert_contains "same-target branch else write records selection policy"
-    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-if-else-ledger-write-v1"|}
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
     branch_same_target_else_manifest;
   assert_contains "same-target branch else write validates proof output"
     {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
@@ -5955,7 +6062,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"observedLedgerWriteOutputCount": 1|}
     branch_same_target_bytes_manifest;
   assert_contains "same-target branch bytes write records selection policy"
-    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-if-else-ledger-write-v1"|}
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
     branch_same_target_bytes_manifest;
   assert_contains "same-target branch bytes write records selected target"
     {|"selectedBranchLedgerWriteTargets": [ "current_key" ]|}
@@ -6014,7 +6121,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
     branch_same_target_else_bytes_manifest;
   assert_contains "same-target branch bytes else write records selection policy"
-    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-if-else-ledger-write-v1"|}
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
     branch_same_target_else_bytes_manifest;
   assert_contains "same-target branch bytes else write validates proof output"
     {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
@@ -6027,6 +6134,113 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
   assert_contains "same-target branch bytes else proof output records else value"
     (Printf.sprintf {|"bytesHex":"%s"|} branch_else_key_hex_32)
     branch_same_target_else_bytes_proof_output;
+  let ( branch_multi_target_dir,
+        branch_multi_target_manifest,
+        branch_multi_target_proof_index ) =
+    compile_with_scripts
+      ~program_override:branch_multi_target_ledger_write_program
+      ~proof_runner_script:branch_multi_target_ledger_write_runner_script
+      ~replay_input_text:branch_multi_target_ledger_write_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_branch_multi_target_ledger_write_success"
+      success_proof_script
+  in
+  assert_contains "multi-target branch write promotes official success"
+    {|"officialZkir": true|} branch_multi_target_manifest;
+  assert_contains "multi-target branch write marks raw zkir"
+    {|"rawZkirEmitted": true|} branch_multi_target_manifest;
+  assert_contains "multi-target branch write records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch write output contract is valid"
+    {|"proofRunnerOutputContractStatus": "valid-for-proof-runner-output-validation"|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch write validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch write requires two ledger outputs"
+    {|"requiredLedgerWriteOutputCount": 2|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch write observes two ledger outputs"
+    {|"observedLedgerWriteOutputCount": 2|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch write records selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch write records selected targets"
+    {|"selectedBranchLedgerWriteTargets": [ "current_left", "current_right" ]|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch write counts selected targets"
+    {|"selectedBranchLedgerWriteTargetCount": 2|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch write has no blocked path targets"
+    {|"pathSensitiveLedgerWriteTargets": []|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch write has no duplicate target"
+    {|"duplicateLedgerWriteTargets": []|}
+    branch_multi_target_manifest;
+  assert_contains "multi-target branch proof index marks official zkir"
+    {|"officialZkir": true|} branch_multi_target_proof_index;
+  assert_contains "multi-target branch proof index records selected targets"
+    {|"selectedBranchLedgerWriteTargets": [ "current_left", "current_right" ]|}
+    branch_multi_target_proof_index;
+  let branch_multi_target_official_text =
+    read_file
+      (Filename.concat branch_multi_target_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "multi-target branch official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} branch_multi_target_official_text;
+  assert_contains "multi-target branch irsource emits selection"
+    {|"op": "cond_select"|} branch_multi_target_official_text;
+  assert_contains "multi-target branch irsource emits ledger output"
+    {|"outputKind": "ledger-write"|} branch_multi_target_official_text;
+  assert_contains "multi-target branch irsource records selected binding"
+    {|"bindingKind": "branch-selected-ledger-write-output"|}
+    branch_multi_target_official_text;
+  assert_contains "multi-target branch official text records left output"
+    {|"outputValueName": "current_left"|} branch_multi_target_official_text;
+  assert_contains "multi-target branch official text records right output"
+    {|"outputValueName": "current_right"|} branch_multi_target_official_text;
+  let branch_multi_target_replay_artifact =
+    read_file
+      (Filename.concat branch_multi_target_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "multi-target branch artifact allows official success"
+    {|"officialSuccessAllowed": true|} branch_multi_target_replay_artifact;
+  assert_contains "multi-target branch artifact validates output"
+    {|"status": "proof-output-valid"|} branch_multi_target_replay_artifact;
+  assert_contains "multi-target branch artifact records selected targets"
+    {|"selectedBranchLedgerWriteTargets": [ "current_left", "current_right" ]|}
+    branch_multi_target_replay_artifact;
+  let branch_multi_target_else_dir, branch_multi_target_else_manifest, _ =
+    compile_with_scripts
+      ~program_override:branch_multi_target_ledger_write_program
+      ~proof_runner_script:branch_multi_target_else_ledger_write_runner_script
+      ~replay_input_text:branch_multi_target_else_ledger_write_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_branch_multi_target_ledger_write_else_success"
+      success_proof_script
+  in
+  assert_contains "multi-target branch else write records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    branch_multi_target_else_manifest;
+  assert_contains "multi-target branch else write records selection policy"
+    {|"ledgerWritePathSelectionPolicy": "select-exhaustive-same-target-set-if-else-ledger-write-v1"|}
+    branch_multi_target_else_manifest;
+  assert_contains "multi-target branch else write validates proof output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    branch_multi_target_else_manifest;
+  let branch_multi_target_else_proof_output =
+    read_file
+      (Filename.concat branch_multi_target_else_dir
+         "direct-zkir/official/set_selected_multi.proof.json")
+  in
+  assert_contains "multi-target branch else proof output records left value"
+    {|"integer":"9"|} branch_multi_target_else_proof_output;
+  assert_contains "multi-target branch else proof output records right value"
+    {|"integer":"13"|} branch_multi_target_else_proof_output;
   let success_alias_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -17130,6 +17344,319 @@ END CONTRACT REPEATED-LEDGER-WRITE-EVENTS.
   assert_equal ~msg:"proof runner output contract ledger write event count"
     ~printer:string_of_int 2
     (runner_output_circuit |> json_int_field "ledgerWriteEventCount")
+
+let proof_output_contract_text_for_source ~filename source =
+  let program = parse_source ~filename source in
+  let ir = Cabol_midnight.Midnight_ir.lower_program program in
+  assert_equal [] ir.diagnostics;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi_json
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+  in
+  let _, _, _, _, proof_output_contract =
+    Cabol_midnight.Backend.official_proof_runner_output_contract_json
+      midnight_abi
+  in
+  Cabol_midnight.Midnight_ir.pp_json proof_output_contract
+
+let test_midnight_branch_move_corresponding_multi_target_promotes_selected_leaves
+    _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-MOVE-CORRESPONDING-MULTI-TARGET.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 THEN-SRC.
+   05 LEFT-VALUE  PIC 9 VALUE 7.
+   05 RIGHT-VALUE PIC 9 VALUE 11.
+01 ELSE-SRC.
+   05 RIGHT-VALUE PIC 9 VALUE 13.
+   05 LEFT-VALUE  PIC 9 VALUE 9.
+
+LEDGER-STORAGE SECTION.
+01 LEDGER-DST.
+   05 LEFT-VALUE  PIC 9 VALUE 0.
+   05 RIGHT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN USING SELECTOR.
+    IF SELECTOR EQUAL 1
+        MOVE CORRESPONDING THEN-SRC TO LEDGER-DST WITH DISCLOSURE
+    ELSE
+        MOVE CORRESPONDING ELSE-SRC TO LEDGER-DST WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-MOVE-CORRESPONDING-MULTI-TARGET.
+|}
+  in
+  let program =
+    parse_source ~filename:"branch_move_corresponding_multi_target.cabol"
+      source
+  in
+  let dir =
+    make_temp_dir "cabol_midnight_branch_move_corresponding_multi_target"
+  in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "branch MOVE CORRESPONDING multi-target handoff should compile"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let proof_index =
+    read_file (Filename.concat dir "contract.proof-artifacts.json")
+  in
+  assert_contains "branch MOVE CORRESPONDING records selected leaves field"
+    {|"selectedBranchLedgerWriteTargets":|} proof_index;
+  assert_contains "branch MOVE CORRESPONDING selects left expanded leaf"
+    {|"ledger_dst_left_value"|} proof_index;
+  assert_contains "branch MOVE CORRESPONDING selects right expanded leaf"
+    {|"ledger_dst_right_value"|} proof_index;
+  assert_contains "branch MOVE CORRESPONDING leaves no path-sensitive targets"
+    {|"pathSensitiveLedgerWriteTargets": []|} proof_index;
+  assert_contains "branch MOVE CORRESPONDING leaves no duplicate targets"
+    {|"duplicateLedgerWriteTargets": []|} proof_index;
+  let ir_source =
+    read_file
+      (Filename.concat dir "direct-zkir/official-text/run.ir-source-v2.zkir")
+  in
+  assert_contains "branch MOVE CORRESPONDING emits selected branch ops"
+    {|"op": "cond_select"|} ir_source;
+  assert_contains "branch MOVE CORRESPONDING emits ledger outputs"
+    {|"op": "output"|} ir_source;
+  let ir_source_map =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/run.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "branch MOVE CORRESPONDING records selected binding"
+    {|"bindingKind": "branch-selected-ledger-write-output"|}
+    ir_source_map;
+  assert_contains "branch MOVE CORRESPONDING records left ledger output"
+    {|"outputValueName": "ledger_dst_left_value"|} ir_source_map;
+  assert_contains "branch MOVE CORRESPONDING records right ledger output"
+    {|"outputValueName": "ledger_dst_right_value"|} ir_source_map
+
+let test_midnight_branch_multi_target_missing_target_stays_path_sensitive _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-MULTI-TARGET-MISSING-TARGET.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-LEFT  PIC 9 VALUE 0.
+01 CURRENT-RIGHT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR   PIC 9.
+   05 THEN-LEFT  PIC 9.
+   05 THEN-RIGHT PIC 9.
+   05 ELSE-LEFT  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-SELECTED USING SELECTOR THEN-LEFT THEN-RIGHT ELSE-LEFT.
+    IF SELECTOR EQUAL 1
+        MOVE THEN-LEFT TO CURRENT-LEFT WITH DISCLOSURE
+        MOVE THEN-RIGHT TO CURRENT-RIGHT WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-LEFT TO CURRENT-LEFT WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-MULTI-TARGET-MISSING-TARGET.
+|}
+  in
+  let proof_output_contract_text =
+    proof_output_contract_text_for_source
+      ~filename:"branch_multi_target_missing_target.cabol" source
+  in
+  assert_contains "missing branch target is not selected"
+    {|"selectedBranchLedgerWriteTargets": []|}
+    proof_output_contract_text;
+  assert_contains "missing branch target keeps both path-sensitive targets"
+    {|"pathSensitiveLedgerWriteTargets": [ "current_left", "current_right" ]|}
+    proof_output_contract_text;
+  assert_contains "missing branch target records path-sensitive policy"
+    {|"ledgerWritePathPolicyStatus": "blocked-branch-path-runtime-semantics-not-lowered"|}
+    proof_output_contract_text
+
+let test_midnight_branch_multi_target_repeated_target_stays_path_sensitive _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. BRANCH-MULTI-TARGET-REPEATED-TARGET.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-LEFT  PIC 9 VALUE 0.
+01 CURRENT-RIGHT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 SELECTOR     PIC 9.
+   05 FIRST-LEFT   PIC 9.
+   05 SECOND-LEFT  PIC 9.
+   05 THEN-RIGHT   PIC 9.
+   05 ELSE-LEFT    PIC 9.
+   05 ELSE-RIGHT   PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-SELECTED USING SELECTOR FIRST-LEFT SECOND-LEFT THEN-RIGHT ELSE-LEFT ELSE-RIGHT.
+    IF SELECTOR EQUAL 1
+        MOVE FIRST-LEFT TO CURRENT-LEFT WITH DISCLOSURE
+        MOVE SECOND-LEFT TO CURRENT-LEFT WITH DISCLOSURE
+        MOVE THEN-RIGHT TO CURRENT-RIGHT WITH DISCLOSURE
+    ELSE
+        MOVE ELSE-LEFT TO CURRENT-LEFT WITH DISCLOSURE
+        MOVE ELSE-RIGHT TO CURRENT-RIGHT WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT BRANCH-MULTI-TARGET-REPEATED-TARGET.
+|}
+  in
+  let proof_output_contract_text =
+    proof_output_contract_text_for_source
+      ~filename:"branch_multi_target_repeated_target.cabol" source
+  in
+  assert_contains "repeated branch target is not selected"
+    {|"selectedBranchLedgerWriteTargets": []|}
+    proof_output_contract_text;
+  assert_contains "repeated branch target keeps both path-sensitive targets"
+    {|"pathSensitiveLedgerWriteTargets": [ "current_left", "current_right" ]|}
+    proof_output_contract_text;
+  assert_contains "repeated branch target records duplicate failure target"
+    {|"duplicateLedgerWriteTargets": [ "current_left", "current_right" ]|}
+    proof_output_contract_text
+
+let test_midnight_selected_branch_does_not_mask_invalid_same_target_branch _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. SELECTED-BRANCH-DOES-NOT-MASK-INVALID.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-LEFT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 FIRST-SELECTOR  PIC 9.
+   05 FIRST-THEN      PIC 9.
+   05 FIRST-ELSE      PIC 9.
+   05 SECOND-SELECTOR PIC 9.
+   05 SECOND-THEN     PIC 9.
+   05 SECOND-ELSE     PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-SELECTED USING FIRST-SELECTOR FIRST-THEN FIRST-ELSE SECOND-SELECTOR SECOND-THEN SECOND-ELSE.
+    IF FIRST-SELECTOR EQUAL 1
+        MOVE FIRST-THEN TO CURRENT-LEFT WITH DISCLOSURE
+    ELSE
+        MOVE FIRST-ELSE TO CURRENT-LEFT WITH DISCLOSURE
+    END-IF.
+    IF SECOND-SELECTOR EQUAL 1
+        DISPLAY "INVALID THEN ARM"
+        MOVE SECOND-THEN TO CURRENT-LEFT WITH DISCLOSURE
+    ELSE
+        DISPLAY "INVALID ELSE ARM"
+        MOVE SECOND-ELSE TO CURRENT-LEFT WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT SELECTED-BRANCH-DOES-NOT-MASK-INVALID.
+|}
+  in
+  let proof_output_contract_text =
+    proof_output_contract_text_for_source
+      ~filename:"selected_branch_does_not_mask_invalid.cabol" source
+  in
+  assert_contains "valid branch still records selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_left" ]|}
+    proof_output_contract_text;
+  assert_contains "invalid same-target branch remains path sensitive"
+    {|"pathSensitiveLedgerWriteTargets": [ "current_left" ]|}
+    proof_output_contract_text;
+  assert_contains "invalid same-target branch still causes duplicate target"
+    {|"duplicateLedgerWriteTargets": [ "current_left" ]|}
+    proof_output_contract_text
+
+let test_midnight_repeated_selected_branch_target_is_duplicate _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. REPEATED-SELECTED-BRANCH-TARGET.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-LEFT PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 FIRST-SELECTOR  PIC 9.
+   05 FIRST-THEN      PIC 9.
+   05 FIRST-ELSE      PIC 9.
+   05 SECOND-SELECTOR PIC 9.
+   05 SECOND-THEN     PIC 9.
+   05 SECOND-ELSE     PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-SELECTED USING FIRST-SELECTOR FIRST-THEN FIRST-ELSE SECOND-SELECTOR SECOND-THEN SECOND-ELSE.
+    IF FIRST-SELECTOR EQUAL 1
+        MOVE FIRST-THEN TO CURRENT-LEFT WITH DISCLOSURE
+    ELSE
+        MOVE FIRST-ELSE TO CURRENT-LEFT WITH DISCLOSURE
+    END-IF.
+    IF SECOND-SELECTOR EQUAL 1
+        MOVE SECOND-THEN TO CURRENT-LEFT WITH DISCLOSURE
+    ELSE
+        MOVE SECOND-ELSE TO CURRENT-LEFT WITH DISCLOSURE
+    END-IF.
+    EXIT-CIRCUIT.
+
+END CONTRACT REPEATED-SELECTED-BRANCH-TARGET.
+|}
+  in
+  let proof_output_contract_text =
+    proof_output_contract_text_for_source
+      ~filename:"repeated_selected_branch_target.cabol" source
+  in
+  assert_contains "repeated selected branches keep selected target"
+    {|"selectedBranchLedgerWriteTargets": [ "current_left" ]|}
+    proof_output_contract_text;
+  assert_contains "repeated selected branches are not path sensitive"
+    {|"pathSensitiveLedgerWriteTargets": []|} proof_output_contract_text;
+  assert_contains "repeated selected branch target is duplicate"
+    {|"duplicateLedgerWriteTargets": [ "current_left" ]|}
+    proof_output_contract_text
 
 let test_midnight_branch_same_target_extra_statement_stays_path_sensitive _ =
   let source =
@@ -39835,6 +40362,21 @@ let suite =
          test_midnight_group_disclosure_preserves_ordered_ledger_writes;
          "ledger write events preserve repeated writes"
          >:: test_midnight_ledger_write_events_preserve_repeated_writes;
+         "branch MOVE CORRESPONDING multi-target promotes selected leaves"
+         >::
+         test_midnight_branch_move_corresponding_multi_target_promotes_selected_leaves;
+         "multi-target branch with missing target remains path sensitive"
+         >::
+         test_midnight_branch_multi_target_missing_target_stays_path_sensitive;
+         "multi-target branch with repeated target remains path sensitive"
+         >::
+         test_midnight_branch_multi_target_repeated_target_stays_path_sensitive;
+         "selected branch does not mask invalid same-target branch"
+         >::
+         test_midnight_selected_branch_does_not_mask_invalid_same_target_branch;
+         "repeated selected branch target remains duplicate"
+         >::
+         test_midnight_repeated_selected_branch_target_is_duplicate;
          "same-target branch with extra statements remains path sensitive"
          >::
          test_midnight_branch_same_target_extra_statement_stays_path_sensitive;

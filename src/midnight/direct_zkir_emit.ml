@@ -4432,6 +4432,141 @@ let branch_assignment_arm = function
       | _ -> None)
   | _ -> None
 
+type branch_assignment_pair = {
+  branch_assignment_then_operation_id : string;
+  branch_assignment_else_operation_id : string;
+  branch_assignment_then_arm : branch_assignment_arm;
+  branch_assignment_else_arm : branch_assignment_arm;
+}
+
+type branch_ledger_write_selection = {
+  branch_selection_pair : branch_assignment_pair;
+  branch_selection_output_wire : wire;
+  branch_selection_output_widths : int list;
+  branch_selection_then_indices : int list;
+  branch_selection_else_indices : int list;
+}
+
+let branch_assignment_output_wire_id (_operation_id, arm) =
+  arm.branch_assignment_output_wire_id
+
+let string_list_has_duplicates values =
+  let sorted = List.sort String.compare values in
+  let rec loop = function
+    | first :: second :: _ when String.equal first second -> true
+    | _ :: rest -> loop rest
+    | [] -> false
+  in
+  loop sorted
+
+let branch_assignment_arms_for_operation_ids circuit operation_ids =
+  let rec loop acc = function
+    | [] -> Some (List.rev acc)
+    | operation_id :: rest -> (
+        match instruction_by_id circuit.instructions operation_id with
+        | Some instruction -> (
+            match branch_assignment_arm instruction with
+            | Some arm -> loop ((operation_id, arm) :: acc) rest
+            | None -> None)
+        | None -> None)
+  in
+  loop [] operation_ids
+
+let branch_assignment_pairs then_arms else_arms =
+  let then_outputs = List.map branch_assignment_output_wire_id then_arms in
+  let else_outputs = List.map branch_assignment_output_wire_id else_arms in
+  if
+    then_arms = []
+    || List.length then_arms <> List.length else_arms
+    || string_list_has_duplicates then_outputs
+    || string_list_has_duplicates else_outputs
+    || List.sort String.compare then_outputs
+       <> List.sort String.compare else_outputs
+  then None
+  else
+    let rec loop acc = function
+      | [] -> Some (List.rev acc)
+      | (then_operation_id, then_arm) :: rest -> (
+          let output_wire_id = then_arm.branch_assignment_output_wire_id in
+          match
+            List.find_opt
+              (fun (_, else_arm) ->
+                String.equal else_arm.branch_assignment_output_wire_id
+                  output_wire_id)
+              else_arms
+          with
+          | Some (else_operation_id, else_arm) ->
+              loop
+                ({
+                   branch_assignment_then_operation_id = then_operation_id;
+                   branch_assignment_else_operation_id = else_operation_id;
+                   branch_assignment_then_arm = then_arm;
+                   branch_assignment_else_arm = else_arm;
+                 }
+                :: acc)
+                rest
+          | None -> None)
+    in
+    loop [] then_arms
+
+let branch_assignment_pair_is_disclosed_ledger_write circuit pair =
+  pair.branch_assignment_then_arm.branch_assignment_disclosure
+  && pair.branch_assignment_else_arm.branch_assignment_disclosure
+  && List.mem
+       pair.branch_assignment_then_arm.branch_assignment_output_wire_id
+       circuit.ledger_write_wire_ids
+
+let validate_branch_ledger_write_selection ctx circuit pair =
+  let output_wire_id =
+    pair.branch_assignment_then_arm.branch_assignment_output_wire_id
+  in
+  match wire_by_id circuit.wires output_wire_id with
+  | None -> Error "official-irsource-wire-unresolved"
+  | Some output_wire -> (
+      match
+        ( wire_memory ctx
+            pair.branch_assignment_then_arm.branch_assignment_source_wire_id,
+          wire_memory ctx
+            pair.branch_assignment_else_arm.branch_assignment_source_wire_id,
+          wire_widths ctx circuit
+            pair.branch_assignment_then_arm.branch_assignment_source_wire_id,
+          wire_widths ctx circuit
+            pair.branch_assignment_else_arm.branch_assignment_source_wire_id,
+          wire_widths ctx circuit output_wire_id )
+      with
+      | Error reason, _, _, _, _
+      | _, Error reason, _, _, _
+      | _, _, Error reason, _, _
+      | _, _, _, Error reason, _
+      | _, _, _, _, Error reason ->
+          Error reason
+      | Ok then_indices, Ok else_indices, Ok then_widths, Ok else_widths,
+        Ok output_widths ->
+          if
+            List.length then_indices <> List.length else_indices
+            || then_widths <> else_widths
+            || then_widths <> output_widths
+          then Error "official-irsource-branch-ledger-write-width-mismatch"
+          else
+            Ok
+              {
+                branch_selection_pair = pair;
+                branch_selection_output_wire = output_wire;
+                branch_selection_output_widths = output_widths;
+                branch_selection_then_indices = then_indices;
+                branch_selection_else_indices = else_indices;
+              })
+
+let validate_branch_ledger_write_selections ctx circuit pairs =
+  let rec loop acc = function
+    | [] -> Ok (List.rev acc)
+    | pair :: rest -> (
+        match validate_branch_ledger_write_selection ctx circuit pair with
+        | Ok selection -> loop (selection :: acc) rest
+        | Error reason -> Error reason)
+  in
+  loop [] pairs
+
 let lower_branch_ledger_write_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None -> false
@@ -4441,90 +4576,83 @@ let lower_branch_ledger_write_instruction ctx circuit instruction =
       | Some condition_wire_id -> (
           let then_ids = assoc_string_list "thenOperationIds" payload in
           let else_ids = assoc_string_list "elseOperationIds" payload in
-          match (then_ids, else_ids) with
-          | [ then_id ], [ else_id ] -> (
-              match
-                ( instruction_by_id circuit.instructions then_id,
-                  instruction_by_id circuit.instructions else_id )
-              with
-              | Some then_instruction, Some else_instruction -> (
-                  match
-                    ( branch_assignment_arm then_instruction,
-                      branch_assignment_arm else_instruction )
-                  with
-                  | Some then_arm, Some else_arm
-                    when String.equal
-                           then_arm.branch_assignment_output_wire_id
-                           else_arm.branch_assignment_output_wire_id
-                         && then_arm.branch_assignment_disclosure
-                         && else_arm.branch_assignment_disclosure
-                         && List.mem
-                              then_arm.branch_assignment_output_wire_id
-                              circuit.ledger_write_wire_ids -> (
+          match
+            ( branch_assignment_arms_for_operation_ids circuit then_ids,
+              branch_assignment_arms_for_operation_ids circuit else_ids )
+          with
+          | Some then_arms, Some else_arms -> (
+          match
+            branch_assignment_pairs then_arms else_arms
+          with
+              | Some pairs
+                when List.for_all
+                       (branch_assignment_pair_is_disclosed_ledger_write
+                          circuit)
+                       pairs -> (
+                  match scalar_wire_memory ctx condition_wire_id with
+                  | Error reason ->
+                      add_ir_source_blocker_or_defer ctx reason;
+                      true
+                  | Ok condition_index -> (
                       match
-                        ( scalar_wire_memory ctx condition_wire_id,
-                          wire_memory ctx
-                            then_arm.branch_assignment_source_wire_id,
-                          wire_memory ctx
-                            else_arm.branch_assignment_source_wire_id,
-                          wire_widths ctx circuit
-                            then_arm.branch_assignment_source_wire_id,
-                          wire_widths ctx circuit
-                            else_arm.branch_assignment_source_wire_id,
-                          wire_widths ctx circuit
-                            then_arm.branch_assignment_output_wire_id )
+                        validate_branch_ledger_write_selections ctx circuit
+                          pairs
                       with
-                      | Error reason, _, _, _, _, _
-                      | _, Error reason, _, _, _, _
-                      | _, _, Error reason, _, _, _
-                      | _, _, _, Error reason, _, _
-                      | _, _, _, _, Error reason, _
-                      | _, _, _, _, _, Error reason ->
+                      | Error reason ->
                           add_ir_source_blocker_or_defer ctx reason;
                           true
-                      | Ok condition_index, Ok then_indices, Ok else_indices,
-                        Ok then_widths, Ok else_widths, Ok output_widths ->
-                          if
-                            List.length then_indices
-                            <> List.length else_indices
-                            || then_widths <> else_widths
-                            || then_widths <> output_widths
-                          then
-                            add_ir_source_blocker ctx
-                              "official-irsource-branch-ledger-write-width-mismatch"
-                          else (
-                            let selected_indices =
-                              List.map2
-                                (fun then_index else_index ->
-                                  emit_cond_select
-                                    ~source_instruction:instruction ctx
-                                    ~bit:condition_index ~a:then_index
-                                    ~b:else_index)
-                                then_indices else_indices
-                            in
-                            set_wire_memory ctx
-                              ~binding_kind:
-                                "branch-selected-ledger-write-output"
-                              circuit
-                              then_arm.branch_assignment_output_wire_id
-                              output_widths selected_indices;
-                            (match
-                               wire_by_id circuit.wires
-                                 then_arm.branch_assignment_output_wire_id
-                             with
-                            | None ->
-                                add_ir_source_blocker ctx
-                                  "official-irsource-wire-unresolved"
-                            | Some output_wire ->
-                                List.iter
-                                  (emit_output_for_wire
-                                     ~source_instruction:instruction
-                                     ~output_kind:"ledger-write" ctx output_wire)
-                                  selected_indices);
-                            mark_operation_skipped ctx then_id;
-                            mark_operation_skipped ctx else_id);
-                          true)
-                  | _ -> false)
+                      | Ok selections ->
+                          List.iter
+                            (fun selection ->
+                              let pair = selection.branch_selection_pair in
+                              let output_widths =
+                                selection.branch_selection_output_widths
+                              in
+                              let then_arm =
+                                pair.branch_assignment_then_arm
+                              in
+                              let output_wire_id =
+                                then_arm.branch_assignment_output_wire_id
+                              in
+                              let then_indices =
+                                selection.branch_selection_then_indices
+                              in
+                              let else_indices =
+                                selection.branch_selection_else_indices
+                              in
+                              let output_wire =
+                                selection.branch_selection_output_wire
+                              in
+                              let selected_indices =
+                                List.map2
+                                  (fun then_index else_index ->
+                                    emit_cond_select
+                                      ~source_instruction:instruction ctx
+                                      ~bit:condition_index ~a:then_index
+                                      ~b:else_index)
+                                  then_indices else_indices
+                              in
+                              set_wire_memory ctx
+                                ~binding_kind:
+                                  "branch-selected-ledger-write-output"
+                                circuit output_wire_id output_widths
+                                selected_indices;
+                              List.iter
+                                (emit_output_for_wire
+                                   ~source_instruction:instruction
+                                   ~output_kind:"ledger-write" ctx
+                                   output_wire)
+                                selected_indices)
+                            selections;
+                          List.iter
+                            (fun selection ->
+                              let pair = selection.branch_selection_pair in
+                              mark_operation_skipped ctx
+                                pair.branch_assignment_then_operation_id;
+                              mark_operation_skipped ctx
+                                pair.branch_assignment_else_operation_id)
+                            selections;
+                          true))
               | _ -> false)
           | _ -> false))
 

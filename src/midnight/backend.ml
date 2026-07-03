@@ -1505,6 +1505,12 @@ let unique_strings values =
            Hashtbl.add seen value ();
            true))
 
+let duplicate_strings values =
+  values
+  |> List.filter (fun value ->
+         List.length (List.filter (( = ) value) values) > 1)
+  |> unique_strings
+
 let contract_info_expected_names (ir : Midnight_ir.t) =
   let circuits =
     ir.circuits
@@ -6213,11 +6219,6 @@ let assoc_int_opt name json =
 let ledger_write_path_step_int field step =
   assoc_int_opt field step
 
-let ledger_write_path_step_single_statement step =
-  match ledger_write_path_step_int "branchArmStatementCount" step with
-  | Some 1 -> true
-  | _ -> false
-
 let ledger_write_path_step_location_key step =
   match assoc "location" step with
   | Some (`Assoc _ as loc) -> (
@@ -6259,46 +6260,151 @@ let ledger_write_event_selectable_branch_boundary row =
       | _ -> false)
   | _ -> false
 
-let selected_branch_ledger_write_target_group events =
+type branch_ledger_write_event = {
+  branch_ledger_write_event_id : string option;
+  branch_ledger_write_target : string;
+  branch_ledger_write_key : string;
+  branch_ledger_write_arm : string;
+  branch_ledger_write_arm_ordinal : int;
+  branch_ledger_write_arm_statement_count : int;
+}
+
+let branch_ledger_write_event_of_row row =
+  if
+    ledger_write_event_disclosed row
+    && ledger_write_event_selectable_branch_boundary row
+  then
+    match ledger_write_path_step row with
+    | Some step -> (
+        match
+          ( ledger_write_path_step_branch_key step,
+            ledger_write_path_step_string "branchArm" step,
+            ledger_write_path_step_int "branchArmOrdinal" step,
+            ledger_write_path_step_int "branchArmStatementCount" step )
+        with
+        | Some branch_key, Some arm, Some arm_ordinal, Some statement_count ->
+            Some
+              {
+                branch_ledger_write_event_id =
+                  assoc_string "writeEventId" row;
+                branch_ledger_write_target = ledger_write_event_target_name row;
+                branch_ledger_write_key = branch_key;
+                branch_ledger_write_arm = arm;
+                branch_ledger_write_arm_ordinal = arm_ordinal;
+                branch_ledger_write_arm_statement_count = statement_count;
+              }
+        | _ -> None)
+    | None -> None
+  else None
+
+let branch_ledger_write_event_groups rows =
+  let groups = Hashtbl.create 16 in
+  rows
+  |> List.iter (fun row ->
+         match branch_ledger_write_event_of_row row with
+         | None -> ()
+         | Some event ->
+             let current =
+               Option.value
+                 (Hashtbl.find_opt groups event.branch_ledger_write_key)
+                 ~default:[]
+             in
+             Hashtbl.replace groups event.branch_ledger_write_key
+               (event :: current));
+  Hashtbl.fold
+    (fun branch_key rows acc -> (branch_key, List.rev rows) :: acc)
+    groups []
+
+let string_list_has_duplicates values =
+  let sorted = List.sort String.compare values in
+  let rec loop = function
+    | first :: second :: _ when String.equal first second -> true
+    | _ :: rest -> loop rest
+    | [] -> false
+  in
+  loop sorted
+
+let branch_arm_target_set events =
+  events
+  |> List.map (fun event -> event.branch_ledger_write_target)
+  |> List.sort String.compare
+
+let branch_arm_is_exhaustive_write_set events =
   match events with
-  | [ first; second ]
-    when ledger_write_event_disclosed first
-         && ledger_write_event_disclosed second
-         && ledger_write_event_selectable_branch_boundary first
-         && ledger_write_event_selectable_branch_boundary second -> (
-      match (ledger_write_path_step first, ledger_write_path_step second) with
-      | Some first_step, Some second_step -> (
-          match
-            ( ledger_write_path_step_branch_key first_step,
-              ledger_write_path_step_branch_key second_step,
-              ledger_write_path_step_single_statement first_step,
-              ledger_write_path_step_single_statement second_step,
-              ledger_write_path_step_string "branchArm" first_step,
-              ledger_write_path_step_string "branchArm" second_step,
-              ledger_write_path_step_int "branchArmOrdinal" first_step,
-              ledger_write_path_step_int "branchArmOrdinal" second_step )
-          with
-          | ( Some first_key,
-              Some second_key,
-              true,
-              true,
-              Some "then",
-              Some "else",
-              Some 1,
-              Some 2 )
-          | ( Some first_key,
-              Some second_key,
-              true,
-              true,
-              Some "else",
-              Some "then",
-              Some 2,
-              Some 1 )
-            when String.equal first_key second_key ->
-              true
-          | _ -> false)
-      | _ -> false)
-  | _ -> false
+  | [] -> false
+  | _ :: _ ->
+      let event_count = List.length events in
+      List.for_all
+        (fun event ->
+          event.branch_ledger_write_arm_statement_count = event_count)
+        events
+      && not (string_list_has_duplicates (branch_arm_target_set events))
+
+let selected_branch_ledger_write_targets_for_group events =
+  let then_events =
+    events
+    |> List.filter (fun event ->
+           String.equal event.branch_ledger_write_arm "then"
+           && event.branch_ledger_write_arm_ordinal = 1)
+  in
+  let else_events =
+    events
+    |> List.filter (fun event ->
+           String.equal event.branch_ledger_write_arm "else"
+           && event.branch_ledger_write_arm_ordinal = 2)
+  in
+  let all_arm_event_count = List.length then_events + List.length else_events in
+  let then_targets = branch_arm_target_set then_events in
+  let else_targets = branch_arm_target_set else_events in
+  if
+    List.length events = all_arm_event_count
+    && branch_arm_is_exhaustive_write_set then_events
+    && branch_arm_is_exhaustive_write_set else_events
+    && then_targets = else_targets
+  then then_targets
+  else []
+
+let selected_branch_ledger_write_events_for_group events =
+  match selected_branch_ledger_write_targets_for_group events with
+  | [] -> []
+  | _ :: _ -> events
+
+let branch_ledger_write_event_identity event =
+  match event.branch_ledger_write_event_id with
+  | Some event_id -> "write-event-id:" ^ event_id
+  | None ->
+      String.concat ":"
+        [
+          "branch-write";
+          event.branch_ledger_write_key;
+          event.branch_ledger_write_arm;
+          string_of_int event.branch_ledger_write_arm_ordinal;
+          event.branch_ledger_write_target;
+        ]
+
+let selected_branch_ledger_write_event_identities rows =
+  rows
+  |> path_sensitive_ledger_write_events
+  |> branch_ledger_write_event_groups
+  |> List.concat_map (fun (_, events) ->
+         selected_branch_ledger_write_events_for_group events)
+  |> List.map branch_ledger_write_event_identity
+  |> List.sort_uniq String.compare
+
+let selected_branch_ledger_write_logical_targets rows =
+  rows
+  |> path_sensitive_ledger_write_events
+  |> branch_ledger_write_event_groups
+  |> List.concat_map (fun (_, events) ->
+         selected_branch_ledger_write_targets_for_group events)
+
+let ledger_write_row_selected_branch_event selected_identities row =
+  match branch_ledger_write_event_of_row row with
+  | None -> false
+  | Some event ->
+      List.exists
+        (String.equal (branch_ledger_write_event_identity event))
+        selected_identities
 
 let scalar_ledger_write_event_groups rows =
   let groups = Hashtbl.create 16 in
@@ -6311,32 +6417,44 @@ let scalar_ledger_write_event_groups rows =
   Hashtbl.fold (fun name rows acc -> (name, List.rev rows) :: acc) groups []
 
 let selected_branch_ledger_write_targets rows =
-  scalar_ledger_write_event_groups rows
-  |> List.filter_map (fun (name, events) ->
-         if selected_branch_ledger_write_target_group events then Some name
-         else None)
+  selected_branch_ledger_write_logical_targets rows
   |> List.sort_uniq String.compare
 
 let duplicate_scalar_ledger_write_targets rows =
-  scalar_ledger_write_event_groups rows
-  |> List.filter_map (fun (name, events) ->
-         if List.length events > 1
-            && not (selected_branch_ledger_write_target_group events)
-         then Some name
-         else None)
+  let selected_event_identities =
+    selected_branch_ledger_write_event_identities rows
+  in
+  let selected_logical_targets =
+    selected_branch_ledger_write_logical_targets rows
+  in
+  let nonselected_event_targets =
+    rows
+    |> scalar_ledger_write_events
+    |> List.filter_map (fun row ->
+           if
+             ledger_write_row_selected_branch_event selected_event_identities
+               row
+           then None
+           else Some (ledger_write_event_target_name row))
+  in
+  duplicate_strings (selected_logical_targets @ nonselected_event_targets)
   |> List.sort String.compare
 
 let path_sensitive_ledger_write_targets rows =
-  let selected = selected_branch_ledger_write_targets rows in
+  let selected_event_identities =
+    selected_branch_ledger_write_event_identities rows
+  in
   rows
   |> path_sensitive_ledger_write_events
   |> List.filter_map (fun row ->
-         let name = ledger_write_event_target_name row in
-         if List.exists (String.equal name) selected then None else Some name)
+         if
+           ledger_write_row_selected_branch_event selected_event_identities row
+         then None
+         else Some (ledger_write_event_target_name row))
   |> List.sort_uniq String.compare
 
 let ledger_write_path_selection_policy =
-  "select-exhaustive-same-target-if-else-ledger-write-v1"
+  "select-exhaustive-same-target-set-if-else-ledger-write-v1"
 
 let ledger_write_path_policy = "block-path-sensitive-ledger-writes-v1"
 
