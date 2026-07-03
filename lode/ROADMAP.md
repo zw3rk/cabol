@@ -80,8 +80,10 @@ including recursive key/value checks and duplicate-key rejection. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over
-normalized key/value fingerprints. This is not official map lookup
-promotion. The IrSource candidate path now records
+normalized key/value fingerprints. For matched selected entries it also
+computes a redacted selected-entry material digest over the normalized
+selected `key_fingerprint => value_fingerprint` pair. This is not
+official map lookup promotion. The IrSource candidate path now records
 `mapLookupEvidenceLowering` rows, refuses whole-map scalarization with
 map-specific blockers, labels the replay-adapter snapshot commitment as
 the current commitment source, binds the derived `Bytes<16>` snapshot
@@ -93,9 +95,8 @@ committed map-root proof-input semantics, in-circuit
 membership/non-membership, duplicate-key, selected-entry assertion, and
 selected-value membership-binding semantics before it can produce
 generated proof-runner artifacts. Other shapes remain candidate-only,
-unavailable,
-or explicitly blocked until
-their MZK milestones land. Mentions of the
+unavailable, or explicitly blocked until their MZK milestones land.
+Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not
 compatibility aliases.
@@ -2915,6 +2916,16 @@ dependencies.
   but much lower. Keep the next Bank-01 implementation pass focused on
   structural CEK-environment / concrete Data constructor compaction, not
   another public mapper-name bridge.
+  A later compact-app probe kept exact `IsData.toData` applications over
+  unused V3 `TxInfo` tail projections compact before explicit-argument
+  traversal. It still timed out in `CabolBlaster.Optimize` after 2400s
+  at `progress@73989000`, with samples led by `List.cons`, CEK
+  `Environment.NonEmptyEnvironment`, and `Data.Constr`; `toData` was no
+  longer dominant. A second CEK-frame/environment compact experiment was
+  reverted because it pushed the optimizer into generic `runSteps` /
+  `step.match_3` fuel reduction. Do not promote either scratch patch;
+  keep the next Bank-01 implementation pass on structural Data/list/CEK
+  environment traversal without re-entering generic CEK execution.
   Bank 07 now carries the corresponding deposit-flow/account-balance
   runtime guards in its theorem witness: bank input/output lovelace,
   non-negative bank delta, updated-account equality, and non-negative

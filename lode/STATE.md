@@ -1790,19 +1790,23 @@ snapshot commitment over sorted normalized `key_fingerprint =>
 value_fingerprint` entries, plus algorithm and entry-count metadata.
 The proof boundary now names the matching redacted
 `mapSnapshotCommitment` contract as a `Bytes<16>` public proof input,
-and the IrSource candidate allocates that derived commitment slot. The
-proof boundary also names a redacted `selectedEntryCommitment` contract
-as a `Bytes<32>` `[1, 31]` public proof input. The IrSource candidate
-allocates that selected-entry commitment, emits a staged
-`persistent_hash` plus chunk equality indicator over the selected key and
-selected value proof inputs, and records that the indicator is not yet an
-asserted membership constraint. These digests are still replay-derived
-or selected-entry evidence, not the final Midnight map root. This is not
-yet a generated official-direct map scenario because CABOL cannot
-honestly emit official map lookup proof artifacts until real map-root
-semantics, in-circuit membership/non-membership lowering, duplicate-key
-policy, and selected-value membership binding exist in the official
-IrSource/proof artifact contract.
+and the IrSource candidate allocates that derived commitment slot. For a
+matched selected entry, replay validation also records a redacted
+`selectedEntryCommitmentMaterialDigest` over the normalized selected
+`key_fingerprint => value_fingerprint` pair, with algorithm
+`md5-normalized-selected-entry-fingerprints-v1`. The proof boundary now
+names a redacted `selectedEntryCommitment` contract as a `Bytes<32>`
+`[1, 31]` public proof input. The IrSource candidate allocates that
+selected-entry commitment, emits a staged `persistent_hash` plus chunk
+equality indicator over the selected key and selected value proof inputs,
+and records that the indicator is not yet an asserted membership
+constraint. These digests are still replay-derived or selected-entry
+evidence, not the final Midnight map root. This is not yet a generated
+official-direct map scenario because CABOL cannot honestly emit official
+map lookup proof artifacts until real map-root semantics, in-circuit
+membership/non-membership lowering, duplicate-key policy, and
+selected-value membership binding exist in the official IrSource/proof
+artifact contract.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2497,7 +2501,12 @@ For valid map snapshots, the replay row now also records a deterministic
 adapter-side `mapSnapshotCommitmentDigest`,
 `mapSnapshotCommitmentDigestAlgorithm`, and `mapSnapshotEntryCount`
 computed from normalized key/value fingerprints rather than raw user
-JSON. The official IrSource candidate path now also emits
+JSON. For matched selected entries, that row also records
+`selectedEntryCommitmentMaterialDigest`,
+`selectedEntryCommitmentMaterialDigestAlgorithm`, and
+`selectedEntryCommitmentStatus`, tying the selected key/value material
+to the later proof-input commitment without echoing raw keys or values.
+The official IrSource candidate path now also emits
 `mapLookupEvidenceLowering` rows for public/linkage and ledger map
 lookups, explicitly marks the map boundary as non-scalar, records the
 declared `Bytes<32>` / `Uint<64>` key/value widths, labels that

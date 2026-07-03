@@ -17553,6 +17553,7 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   let expected_map_commitment =
     Digest.string ("bytes:" ^ key_hex ^ "=>uint:10") |> Digest.to_hex
   in
+  let expected_selected_entry_material = expected_map_commitment in
   let replay_input_for ledger_snapshots =
     Printf.sprintf
       "{\n\
@@ -17631,6 +17632,21 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
   assert_contains "map replay validation records map commitment status"
     {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
     valid_json;
+  assert_contains "map replay validation records selected-entry material"
+    {|"selectedEntryCommitmentMaterialPresent":true|} valid_json;
+  assert_contains "map replay validation records selected-entry material digest"
+    (Printf.sprintf {|"selectedEntryCommitmentMaterialDigest":"%s"|}
+       expected_selected_entry_material)
+    valid_json;
+  assert_contains "map replay validation records selected-entry material algorithm"
+    {|"selectedEntryCommitmentMaterialDigestAlgorithm":"md5-normalized-selected-entry-fingerprints-v1"|}
+    valid_json;
+  assert_contains "map replay validation records selected-entry proof input algorithm"
+    {|"selectedEntryCommitmentProofInputDigestAlgorithm":"persistent-hash-selected-key-value-v1"|}
+    valid_json;
+  assert_contains "map replay validation records selected-entry status"
+    {|"selectedEntryCommitmentStatus":"adapter-selected-entry-material-computed-proof-input-commitment-not-materialized"|}
+    valid_json;
   assert_not_contains "map replay validation does not echo map key"
     key_hex valid_json;
   let assert_invalid label ledger_snapshots expected_failure =
@@ -17685,6 +17701,12 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
     {|"mapSnapshotCommitmentPresent":true|} missing_selected_key_json;
   assert_contains "map replay missing selected key records commitment status"
     {|"mapSnapshotCommitmentStatus":"adapter-snapshot-commitment-computed"|}
+    missing_selected_key_json;
+  assert_contains "map replay missing selected key has no selected-entry material"
+    {|"selectedEntryCommitmentMaterialPresent":false|}
+    missing_selected_key_json;
+  assert_contains "map replay missing selected key records selected-entry status"
+    {|"selectedEntryCommitmentStatus":"blocked-selected-entry-membership-not-matched"|}
     missing_selected_key_json;
   assert_contains "map replay missing selected key keeps payload redacted"
     {|"payloadRedacted":true|} missing_selected_key_json;

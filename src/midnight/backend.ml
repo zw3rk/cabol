@@ -5757,15 +5757,38 @@ let map_snapshot_commitment ~section ~map_name (map_boundary : Yojson.Safe.t)
             List.length entries )
   | _ -> None
 
+let selected_entry_commitment_material ~map_name ~selected_key_fingerprint
+    ~matched_entry ~value_boundary =
+  match (selected_key_fingerprint, matched_entry, value_boundary) with
+  | Some key_fingerprint, Some (`Assoc _ as entry), Some value_boundary -> (
+      match assoc "value" entry with
+      | Some value_payload ->
+          let named_value_boundary =
+            replay_boundary_named (map_name ^ ".selectedValue") value_boundary
+          in
+          replay_value_fingerprint named_value_boundary value_payload
+          |> Option.map (fun value_fingerprint ->
+                 let canonical = key_fingerprint ^ "=>" ^ value_fingerprint in
+                 ( Digest.string canonical |> Digest.to_hex,
+                   "md5-normalized-selected-entry-fingerprints-v1" ))
+      | None -> None)
+  | _ -> None
+
 let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
     ~selected_key_compact ~map_snapshot_present ~selected_key_present
     ~membership_matched ~selected_value_present ~blocked_by_map_validation
-    ~blocked_by_selected_key_validation ~map_snapshot_commitment =
+    ~blocked_by_selected_key_validation ~map_snapshot_commitment
+    ~selected_entry_commitment_material =
   let commitment_digest, commitment_algorithm, commitment_entry_count =
     match map_snapshot_commitment with
     | Some (digest, algorithm, entry_count) ->
         (`String digest, `String algorithm, `Int entry_count)
     | None -> (`Null, `Null, `Null)
+  in
+  let selected_entry_material_digest, selected_entry_material_algorithm =
+    match selected_entry_commitment_material with
+    | Some (digest, algorithm) -> (`String digest, `String algorithm)
+    | None -> (`Null, `Null)
   in
   `Assoc
     [
@@ -5790,6 +5813,28 @@ let redacted_map_lookup_evidence_row_json (evidence : Yojson.Safe.t) ~map_name
           (if Option.is_some map_snapshot_commitment then
              "adapter-snapshot-commitment-computed"
            else "blocked-map-snapshot-commitment-unavailable") );
+      ( "selectedEntryCommitmentMaterialPresent",
+        `Bool (Option.is_some selected_entry_commitment_material) );
+      ( "selectedEntryCommitmentMaterialDigest",
+        selected_entry_material_digest );
+      ( "selectedEntryCommitmentMaterialDigestAlgorithm",
+        selected_entry_material_algorithm );
+      ( "selectedEntryCommitmentProofInputDigestAlgorithm",
+        field_or_null "selectedEntryCommitment" evidence
+        |> fun selected_entry_commitment ->
+        match selected_entry_commitment with
+        | `Assoc fields -> (
+            match List.assoc_opt "digestAlgorithm" fields with
+            | Some value -> value
+            | None -> `Null)
+        | _ -> `Null );
+      ( "selectedEntryCommitmentStatus",
+        `String
+          (if Option.is_some selected_entry_commitment_material then
+             "adapter-selected-entry-material-computed-proof-input-commitment-not-materialized"
+           else if not membership_matched then
+             "blocked-selected-entry-membership-not-matched"
+           else "blocked-selected-entry-commitment-material-unavailable") );
       ("blockedByMapValidation", `Bool blocked_by_map_validation);
       ( "blockedBySelectedKeyValidation",
         `Bool blocked_by_selected_key_validation );
@@ -5906,8 +5951,11 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
                ]
            | _ -> []
          in
+         let selected_value_boundary =
+           map_lookup_selected_value_boundary evidence
+         in
          let selected_value_failures =
-           match (matched_entry, map_lookup_selected_value_boundary evidence) with
+           match (matched_entry, selected_value_boundary) with
            | Some (`Assoc _ as entry), Some value_boundary -> (
                match assoc "value" entry with
                | Some value_payload ->
@@ -5933,6 +5981,13 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
                ]
            | None, _ -> []
          in
+         let selected_entry_commitment_material =
+           if selected_value_failures = [] then
+             selected_entry_commitment_material ~map_name
+               ~selected_key_fingerprint ~matched_entry
+               ~value_boundary:selected_value_boundary
+           else None
+         in
          let map_snapshot_commitment =
            match (map_boundary, map_snapshot, map_validation_failures) with
            | Some boundary, Some row, [] ->
@@ -5957,6 +6012,7 @@ let replay_map_lookup_evidence_validation (adapter_row : Yojson.Safe.t)
              ~blocked_by_map_validation:(map_validation_failures <> [])
              ~blocked_by_selected_key_validation:(selected_key_failures <> [])
              ~map_snapshot_commitment
+             ~selected_entry_commitment_material
          ))
   |> List.split
   |> fun (failures, rows) -> (List.concat failures, rows)
