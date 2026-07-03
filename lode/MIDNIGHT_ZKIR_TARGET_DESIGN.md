@@ -1259,8 +1259,8 @@ Current implementation status against that path:
   explicit replay input file and configured runner are present, the
   promoted pure-hash, scalar branch-return, boolean-unary scalar
   branch-return, unsigned-literal scalar branch-return,
-  Boolean-binary scalar branch-return, scalar ledger-read, and
-  byte-vector ledger-read paths now invoke proof
+  Boolean-binary scalar branch-return, unsigned constant-only,
+  scalar ledger-read, and byte-vector ledger-read paths now invoke proof
   generation, validate verifier success, and promote only under verified
   runner-contract metadata. The same replay
   validator now has a map-shaped ledger snapshot contract for future map
@@ -1814,8 +1814,8 @@ serializer-command pin and can emit untrusted v2 JSON candidates for the
 pure hash shape, first scalar branch-return shape, first boolean-unary
 scalar branch-return shape, and first unsigned-literal scalar
 branch-return shape, plus the first Boolean-binary scalar branch-return
-shape. It now has a
-configured-command validation path
+shape and the first source-level unsigned constant-only return shape. It
+now has a configured-command validation path
 that probes the serializer version and runs `mock-compile` against each
 generated IrSource JSON candidate, recording captured command status and
 stable failure codes in the manifest/proof-index serializer contract.
@@ -1972,8 +1972,9 @@ Next actions:
    no map writes, and no private-tainted control flow.
 2. Continue extending the current v2 JSON writer beyond the pure hash,
    scalar branch-return, boolean-unary branch-return, unsigned-literal
-   branch-return, and first Boolean-binary branch-return shapes, or
-   deliberately reject unsupported opcodes before emission.
+   branch-return, first Boolean-binary branch-return, and first
+   unsigned constant-only return shapes, or deliberately reject
+   unsupported opcodes before emission.
 3. Broaden promotion beyond the currently covered pure candidates only
    after the corresponding v2 JSON writer rows are externally validated.
 4. Reject unsupported opcodes with stable emitter diagnostics before any
@@ -1996,8 +1997,8 @@ Done when:
 
 Status: partially implemented for the first pure-hash success path, the
 first public scalar branch-return success path, and the first
-boolean-unary, unsigned-literal, and Boolean-binary scalar branch-return
-success paths.
+boolean-unary, unsigned-literal, Boolean-binary scalar branch-return,
+and source-level unsigned constant-only success paths.
 CABOL now promotes
 `official-direct-zkir` to selected and sets `officialZkir: true` /
 `rawZkirEmitted: true` only when the backend mode is explicitly
@@ -2098,10 +2099,10 @@ name the replayed circuit, and must contain Boolean `verified` or
 `success`; schema defects are output-validation failures, while a valid
 false verifier result is a verifier rejection. For the first pure-hash,
 scalar branch-return, boolean-unary branch-return, unsigned-literal
-branch-return, and Boolean-binary branch-return circuits, explicit
-verified runner-contract metadata now promotes the final compile result
-to `officialZkir: true` and `rawZkirEmitted: true`; untrusted runner
-success remains blocked.
+branch-return, Boolean-binary branch-return, and unsigned constant-only
+circuits, explicit verified runner-contract metadata now promotes the
+final compile result to `officialZkir: true` and `rawZkirEmitted: true`;
+untrusted runner success remains blocked.
 
 Next actions:
 
@@ -2549,10 +2550,10 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-D | Closed | direct writer versus delegated tool decision | Make the explicit engineering decision for official text/binary/key generation: CABOL-owned serializer/writer, official Midnight tool delegation, or official library binding. Document inputs, outputs, determinism expectations, versioning, and error classification. | The design names one primary path, fallback policy if any, and the exact command/library contract. There is no ambiguous "maybe direct, maybe tool" wording in the active acceptance gate. |
 | MZK-E | Closed | fake official proof tool tests | Before real tool integration, add fake-tool tests for version probe success/failure, missing output, empty `.bzkir`, empty prover key, empty verifier key, stale output, incompatible version, and nonzero exit. | The official lifecycle fails closed for every bad fake-tool case and never writes a success manifest when a required artifact is absent, empty, stale, or incompatible. |
 | MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, first pure-hash `IrSource` JSON writer shipped, configured external validator path available, validated text/map promotion shipped for that first shape | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, validation command, version probe, external validation result, and promotion result. | Verified pins can identify the public ZKIR contract and configured validators can validate/promote generated candidates while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL produces binary/key artifacts. |
-| MZK-G | In progress; pure-hash, first scalar branch-return, first boolean-unary scalar branch-return, first unsigned-literal scalar branch-return, first Boolean-binary scalar branch-return, `identity<T>` checked-copy, expression-level conditional, fixed `Bytes<N>.length`, and Boolean / `Uint<N>` constant-wire v2 JSON candidates emit; local IrSource preflight runs, configured `mock-compile` validation is recorded, and validated text/map artifacts promote for the previously covered promoted subset; identity, expression-conditional, fixed byte-length, and scalar constant-wire proof-runner promotion are still absent; broader subset and default validator policy still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written and never treat text/map promotion alone as official success. | Pure hash, the scalar branch-return fixture, the boolean-unary branch-return fixture, the unsigned-literal branch-return fixture, the Boolean-binary branch-return fixture, and selected future pure fixtures produce deterministic official `.zkir` plus source map without Compact; the `identity<T>` checked-copy, expression-conditional, fixed byte-length, and scalar constant-wire fixtures must add external validation and verified replay before they join this promoted set. Unsupported rows fail with structured emitter diagnostics before writing official text. |
-| MZK-H | Partially implemented for the first pure hash success path, first scalar branch-return success path, first boolean-unary scalar branch-return success path, first unsigned-literal scalar branch-return success path, and first Boolean-binary scalar branch-return success path; broader pure subset and non-pure fixtures remain open | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key/proof-runner checks pass and the backend mode is explicitly promoted from unavailable to available. Do not claim proof artifacts if `.bzkir`/keys are absent, untrusted, not replayed, or replayed only under an unverified runner contract. | The pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, and Boolean-binary branch-return fixtures can now truthfully carry `officialZkir: true`, `rawZkirEmitted: true`, `backendModeStatus: selected`, and a clean compile result after verified proof-runner replay; unsupported branch mutation, ledger writes, witness, disclosure, and broader non-pure fixtures still fail before official promotion. |
-| MZK-I | Partially implemented for promoted pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, and Boolean-binary branch-return fixtures through configured external command; needs verified official proof-tool/library pin and broader subset hardening | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, command evidence, and generation statuses for the pure milestone. Keep the current one-shot post-promotion lifecycle and fail closed on missing/empty/stale/incompatible outputs. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts under a verified official proof-tool/library contract. Any missing/empty/stale/incompatible output makes the official compile fail. |
-| MZK-J | Partially implemented for configured-runner pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, and Boolean-binary branch-return replay; replay input validation, runner invocation, output validation, verifier rejection, success-untrusted states, opt-in verified-runner success promotion, standalone replay artifacts, stable v1 replay machine-status/digest fields, and ABI replay validation for witness-return proof-setup rows are recorded, but broader generated property replay remains open | proof runner integration | Harden replay input artifacts and local proof-generation/verifier invocation using the ABI sidecar, artifact index, proof-runner contract, public inputs, ledger snapshots, and witness values. Finish generated property replay wiring and audited real runner/tool compatibility beyond the fake-runner contract harness. | A pure official fixture can run through proof generation and verification locally under a configured runner, bad public or witness replay inputs fail with machine phases rather than message matching, unverified runner success remains blocked, and an explicitly verified runner contract promotes the first pure official success paths. |
+| MZK-G | In progress; pure-hash, first scalar branch-return, first boolean-unary scalar branch-return, first unsigned-literal scalar branch-return, first Boolean-binary scalar branch-return, first source-level `PIC 9 VALUE` constant-only return, `identity<T>` checked-copy, expression-level conditional, fixed `Bytes<N>.length`, and Boolean / `Uint<N>` constant-wire v2 JSON candidates emit; local IrSource preflight runs, configured `mock-compile` validation is recorded, and validated text/map artifacts promote for the previously covered promoted subset; identity, expression-conditional, fixed byte-length, and broader scalar constant-wire proof-runner promotion are still absent; broader subset and default validator policy still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written and never treat text/map promotion alone as official success. | Pure hash, the scalar branch-return fixture, the boolean-unary branch-return fixture, the unsigned-literal branch-return fixture, the Boolean-binary branch-return fixture, the source-level `PIC 9 VALUE` constant-only fixture, and selected future pure fixtures produce deterministic official `.zkir` plus source map without Compact; the `identity<T>` checked-copy, expression-conditional, fixed byte-length, and broader scalar constant-wire fixtures must add external validation and verified replay before they join this promoted set. Unsupported rows fail with structured emitter diagnostics before writing official text. |
+| MZK-H | Partially implemented for the first pure hash success path, first scalar branch-return success path, first boolean-unary scalar branch-return success path, first unsigned-literal scalar branch-return success path, first Boolean-binary scalar branch-return success path, and first source-level unsigned constant-only success path; broader pure subset and non-pure fixtures remain open | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key/proof-runner checks pass and the backend mode is explicitly promoted from unavailable to available. Do not claim proof artifacts if `.bzkir`/keys are absent, untrusted, not replayed, or replayed only under an unverified runner contract. | The pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, and unsigned constant-only fixtures can now truthfully carry `officialZkir: true`, `rawZkirEmitted: true`, `backendModeStatus: selected`, and a clean compile result after verified proof-runner replay; unsupported branch mutation, ledger writes, witness, disclosure, and broader non-pure fixtures still fail before official promotion. |
+| MZK-I | Partially implemented for promoted pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, and unsigned constant-only fixtures through configured external command; needs verified official proof-tool/library pin and broader subset hardening | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, command evidence, and generation statuses for the pure milestone. Keep the current one-shot post-promotion lifecycle and fail closed on missing/empty/stale/incompatible outputs. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts under a verified official proof-tool/library contract. Any missing/empty/stale/incompatible output makes the official compile fail. |
+| MZK-J | Partially implemented for configured-runner pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, and unsigned constant-only replay; replay input validation, runner invocation, output validation, verifier rejection, success-untrusted states, opt-in verified-runner success promotion, standalone replay artifacts, stable v1 replay machine-status/digest fields, and ABI replay validation for witness-return proof-setup rows are recorded, but broader generated property replay remains open | proof runner integration | Harden replay input artifacts and local proof-generation/verifier invocation using the ABI sidecar, artifact index, proof-runner contract, public inputs, ledger snapshots, and witness values. Finish generated property replay wiring and audited real runner/tool compatibility beyond the fake-runner contract harness. | A pure official fixture can run through proof generation and verification locally under a configured runner, bad public or witness replay inputs fail with machine phases rather than message matching, unverified runner success remains blocked, and an explicitly verified runner contract promotes the first pure official success paths. |
 | MZK-K | Partially implemented; scalar, byte-vector, and qualified group-leaf read-only ledger returns now promote through verified official-direct replay; scalar bad snapshots and byte exact-width/domain snapshots fail in `input-adapter`; whole-group returns diagnose with `MIDNIGHT-GROUP-001`; map-shaped replay validation now checks `mapBoundary` / `mapEntries` key-value rows and duplicate keys; ledger lookup expressions now emit `mapLookupEvidence` rows, backend replay validation enforces simple public selected-key membership, matched selected entries produce redacted selected-entry material digests, IrSource candidates emit `mapLookupEvidenceLowering` rows with non-scalar map-boundary policy, selected map values are explicit proof inputs bound to lookup outputs, and selected-entry commitments are explicit proof inputs with a staged hash-equality indicator, but actual map lookup promotion remains open | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. Scalar `Uint<64>` ledger snapshots now flow through IrSource as `ledger-snapshot` public proof inputs and reject missing/extra/duplicate/wrong-domain/range replay rows before proof generation; byte-vector `Bytes<32>` ledger snapshots now promote with exact `[1, 31]` field chunking and reject short/long/wrong-domain rows before proof generation; qualified group leaf reads preserve `groupPath`; map-shaped replay payloads, selected-key evidence, candidate lowering evidence, selected-value proof inputs, and selected-entry commitment proof inputs are validated at the adapter/proof-boundary layer but must not be promoted to official map lookup until IrSource/proof semantics encode key membership, non-membership, duplicate-key rejection, selected-entry assertion, selected-value membership binding, and map-root binding. | Scalar, byte-vector, qualified group-leaf, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
 | MZK-L | Partially blocked; scalar/byte writes need stable proof-output replay semantics, map outputs remain blocked on MZK-K map semantics | disclosed ledger writes and map outputs | Promote `MOVE ... WITH DISCLOSURE`, `DISCLOSE source TO target`, group disclosure expansion, map insert, and integer map read-modify-write outputs to official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, duplicate-write ordering is specified, and simple write/map fixtures compare against Compact-managed references. |
 | MZK-M | Blocked on MZK-L for full promotion; MZK-M-00 candidate-only private-input metadata shipped | witness/private inputs | Promote `CALL "GET-LOCAL-WITNESS" RETURNING target` and future callback rows to private proof input wires with proof-setup validation and redacted diagnostics/replay. The shipped candidate-only IrSource path already binds witness callback returns as private proof inputs without declaring them public, but official text still blocks `wire.host-call`. | Bad witness shape is `proof-setup`; witness-tainted public display/return/control-flow cases are rejected; bulletin-board `post_message` and `clear_message` have direct-mode comparison evidence. |
@@ -4994,6 +4995,28 @@ Fifty-eighth implementation slice (2026-07-03):
   slice/concat, vector collection, map, disclosure, or private witness
   semantics.
 
+Fifty-ninth implementation slice (2026-07-03):
+
+- The source-level `PIC 9 VALUE 1` zero-input constant-return fixture now
+  has verified official-direct promotion evidence. The existing generic
+  official-success gate accepts the circuit after external IrSource
+  validation, delegated `.bzkir` / prover / verifier artifact
+  generation, and verified proof-runner replay under the fake verified
+  runner contract.
+- The replay artifact for this shape declares
+  `requiredReplayInputCount: 0`, validates empty `entryArguments`,
+  `ledgerSnapshots`, and `witnessReturns`, and emits trusted success
+  with `officialZkir: true` / `rawZkirEmitted: true`.
+- A negative replay fixture with an unexpected `entryArguments` row now
+  fails before proof-runner invocation with
+  `official-proof-runner-replay-extra-input:input-adapter:entryArguments:unexpected_value`
+  and keeps `officialZkir: false`.
+- This promotes the closed source-level unsigned constant-only shape
+  only. Synthetic Boolean constant-wire rows, fixed byte-length,
+  `identity<T>`, expression-level conditional, arithmetic, maps,
+  disclosure writes, and private witness semantics still need their own
+  promotion evidence before joining the verified official success set.
+
 Required work:
 
 - keep hardening the typed internal direct-emitter AST and v2
@@ -5001,7 +5024,8 @@ Required work:
   pretty-printed Compact text;
 - broaden existing ready expression rows beyond the current pure hash,
   scalar branch-return, boolean-unary branch-return, unsigned-literal
-  branch-return, and Boolean-binary branch-return candidates:
+  branch-return, Boolean-binary branch-return, and unsigned
+  constant-only candidates:
   references, booleans, unsigned integers, fixed bytes, padded bytes,
   byte concat, bounded byte slice, unary boolean not,
   remaining binary arithmetic/comparison/boolean ops, `persistentHash`, known

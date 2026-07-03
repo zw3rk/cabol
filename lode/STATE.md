@@ -2310,7 +2310,8 @@ success is now real only for the first pure-hash path, the first scalar
 pure branch-return path, the first boolean-unary scalar pure
 branch-return path, the first unsigned-literal scalar pure
 branch-return path, the first boolean-binary scalar pure branch-return
-path, the first scalar read-only ledger return path, the
+path, the first unsigned constant-only return path, the first scalar
+read-only ledger return path, the
 first byte-vector read-only ledger return path, and the first qualified
 group-leaf ledger return path:
 each requires validated/promoted official text/source-map artifacts,
@@ -2567,13 +2568,17 @@ widths before recording a `conditional-output` binding. Non-identity
 function-call rows, including known crypto helper names, and collection
 operations such as vector length, includes, and index access remain
 blocked at the IrSource layer until their official builtin/proof
-semantics are pinned. The identity, expression-conditional, fixed
-byte-length, and scalar constant-wire slices are IrSource
-candidate-only broadenings at this point; they have not yet joined the
-verified proof-runner promoted official success set. The first promoted
-literal branch shape covers
+semantics are pinned. The identity, expression-conditional, and fixed
+byte-length slices are IrSource candidate-only broadenings at this
+point; they have not yet joined the verified proof-runner promoted
+official success set. The source-level `PIC 9 VALUE 1` zero-input
+constant-return shape now promotes through external validation,
+delegated proof artifact generation, verified proof-runner replay, and
+strict zero-runtime-input replay validation. The first promoted literal
+branch shape covers
 `IF INPUT-VALUE EQUAL 0` with returning branch arms. The currently
-promoted branch/literal shapes lower `wire.branch` to `cond_select` plus
+promoted branch/literal/constant shapes lower either `wire.branch` to
+`cond_select` plus `output` or a constant return to `load_imm` plus
 `output`, promote through external validation, delegated proof artifact
 generation, verified proof-runner replay, and set `officialZkir` /
 `rawZkirEmitted` true in the final manifest.
@@ -2668,9 +2673,10 @@ required. The later verified official-direct gate can now promote only
 the first pure-hash circuit, the first scalar pure branch-return circuit,
 the first boolean-unary scalar pure branch-return circuit, the first
 unsigned-literal scalar pure branch-return circuit, the first
-boolean-binary scalar pure branch-return circuit, the first scalar
-read-only ledger return circuit, the first byte-vector read-only ledger
-return circuit, and the first qualified group-leaf ledger return circuit
+boolean-binary scalar pure branch-return circuit, the first unsigned
+constant-only return circuit, the first scalar read-only ledger return
+circuit, the first byte-vector read-only ledger return circuit, and the
+first qualified group-leaf ledger return circuit
 after official text/map, delegated proof artifacts, replay validation,
 verifier acceptance, and verified proof-runner contract metadata all
 succeed.
