@@ -492,6 +492,103 @@ randomized invalid-profile model families, shrinker locks for the
 invalid classes, and replay file emission for minimized invalid cases.
 PBT-G through PBT-N remain blocked in order after that.
 
+#### Open Work Packets From HEAD
+
+Use this as the precise remaining TODO list for the property framework.
+The packets are dependency ordered. The rule for every packet is that a
+generated case must preserve the language decision under test: target
+choice, source spelling class, canonical PIC/USAGE/domain, disclosure
+direction, privacy role, boundary phase, and expected diagnostic code.
+
+1. **PBT-F-01: randomized invalid-profile families.**
+   Generalize the current deterministic invalid fixtures into seeded
+   generators for missing target, unknown target, rejected
+   `PLUTUS-UPLC-V3`, old `CALL "PERSISTENT-HASH"` syntax, implicit
+   witness-output `USING`, reversed disclosure, byte/scalar mixed
+   declaration sugar, overwide public entry arguments, overwide ledger
+   snapshots, overwide witness returns, duplicate ABI names, malformed
+   map payloads, and malformed direct-emitter artifact rows. Every model
+   must carry expected phase/code before rendering.
+2. **PBT-F-02: invalid shrinker locks.**
+   Add shrinkers for those invalid families. They may delete unrelated
+   declarations, simplify statements, reduce map entries, and shrink
+   overwide payloads to the smallest still-failing value. They must not
+   turn a hash `CALL` into intrinsic `FUNCTION`, accept
+   `PLUTUS-UPLC-V3`, reinterpret an `OCTET-VECTOR` as a field scalar,
+   swap disclosure operands, remove the duplicated boundary that causes
+   the failure, or shrink a 65-byte `PIC X(64)` failure to 64 bytes.
+3. **PBT-F-03: minimized invalid replay files.**
+   Persist minimized invalid cases with source, model IDs, seed, shrink
+   path, target, backend mode, expected phase/code, source spans,
+   canonical PIC/USAGE/domain records, boundary payload lengths,
+   artifact digests, and redaction status. The first replay runner only
+   needs to reproduce parser, target, type, adapter, proof-setup, and
+   malformed-artifact failures; it should not require `pluc`, Compact,
+   or official Midnight tools.
+4. **PBT-G-01: positive parser-intent roundtrip.**
+   Parse rendered positive sources through the real parser and compare
+   the result back to the model: target directive, divisions, storage
+   sections, entry boundaries, canonical type/domain metadata,
+   `FUNCTION PERSISTENT-HASH` expression nodes, host `CALL` nodes,
+   disclosure source-to-target direction, public boundary names, and
+   privacy roles. Renderer bugs must fail with model ID and source span
+   before backend compilation.
+5. **PBT-G-02: invalid diagnostic roundtrip.**
+   Extend invalid checks so parser, target, type, privacy, adapter,
+   proof-setup, direct-emitter, artifact-lifecycle, proof-runner, and
+   comparison failures assert machine phase/code and source location
+   where available. Human messages may be printed, but they must not be
+   the generated-property assertion surface.
+6. **PBT-H-01: ABI-driven scenario generators.**
+   Generate entry arguments, ledger snapshots, map snapshots, witness
+   returns, expected returns, expected ledger writes, and expected local
+   failure phases from `contract.midnight-abi.json` and
+   `inputAdapterContract`. Map scenarios must consume `mapBoundary` and
+   emit `value.mapEntries`. Generated map lookup success remains blocked
+   until MZK-K has honest map proof semantics; map-boundary negative
+   cases are still valid generated adapter tests.
+7. **PBT-I-01: full intent-preserving shrinkers.**
+   Shrink program shape, declarations, expressions, statements,
+   scenarios, and expected outcomes while holding the semantic contract
+   fixed. Store shrink traces in replay files and validate every
+   minimized case with `Generated_model.validate_program` and
+   `validate_scenario` before rerunning compiler phases.
+8. **PBT-J-01: versioned replay runner.**
+   Implement a replay command that reloads generated source, normalized
+   model intent, scenario values, expected result, relevant artifact
+   digests, tool versions, and private-value redaction metadata, then
+   reruns only the relevant phase. It must reproduce parser,
+   validation, lowering, ABI adapter, proof-setup, direct-emitter,
+   proof-runner, and comparison failures without the random generator.
+9. **PBT-K-01: independent pure oracle.**
+   Add an evaluator for the deterministic subset: integers, booleans,
+   fixed bytes, byte vectors, scalar fields, simple maps and vectors,
+   conditionals, bounded loops, deterministic intrinsics, explicit
+   rejection codes, and local boundary width/range checks. It must treat
+   `FUNCTION PERSISTENT-HASH(...)` as pure source syntax and overwide
+   adapter or witness values as local phase errors, never as COBOL
+   truncation or `EXPECT REJECTS`.
+10. **PBT-L-01: backend property layers.**
+    Add backend checks only after replay exists, in this order:
+    parser/validation/lowering, Cardano `pluc` execution when available,
+    Midnight privacy and artifact determinism, Compact-managed
+    comparison, and official-direct comparison only for subsets whose
+    MZK milestones have real official artifacts. Optional tools skip in
+    default runs; tool-required runs fail with actionable missing-tool
+    diagnostics.
+11. **PBT-M-01: command and CI surface.**
+    Add `make test-property`, `make test-property-pluc`,
+    `make test-property-midnight`, and `make test-property-long` after
+    replay files are stable. CI logs should print compact summaries and
+    replay paths, not giant generated sources or private payloads.
+12. **PBT-N-01: source-level property declarations.**
+    Parse and typecheck `VERIFICATION DIVISION` /
+    `PROPERTY-TESTING SECTION` after generated replay, oracle, backend,
+    and command surfaces exist. Normal compilation must ignore these
+    declarations for production artifacts, and a contract with property
+    declarations must compile to the same UPLC/Midnight artifacts as the
+    same contract without them.
+
 #### Recommended Next Slices From HEAD
 
 Use this as the concrete commit sequence for the property framework.

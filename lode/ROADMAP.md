@@ -26,10 +26,11 @@ The authoritative step-by-step remaining-work checklists live in
 Midnight/ZKIR" and in `PROPERTY_TESTING_DESIGN.md` under "Remaining
 Implementation Checklist"; this roadmap intentionally points to those
 checklists instead of duplicating them. Each document now has an
-"Open-Only Step-by-Step TODO" for the filtered remaining work, followed
-by "Recommended Next Slices From HEAD", an "Immediate Atomic Work
-Queue", and an execution board that preserve the closed/open status of
-the whole plan. Use the recommended next-slice lists to choose the next
+"Open-Only Step-by-Step TODO" for the filtered remaining work, an
+"Open Work Packets From HEAD" list for the exact dependency-ordered
+commit sequence, "Recommended Next Slices From HEAD", an "Immediate
+Atomic Work Queue", and an execution board that preserve the closed/open
+status of the whole plan. Use the open work packets to choose the next
 commit, the open-only TODOs to confirm dependencies, the atomic queues to
 keep review scope small, and the longer phase sections as the acceptance
 specification.
