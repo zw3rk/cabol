@@ -6824,6 +6824,35 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   let invocation = field_or_null "proofRunnerInvocation" runner_json in
   let proof_output = field_or_null "proofOutput" runner_json in
   let verification_output = field_or_null "verificationOutput" runner_json in
+  let replay_input_digest =
+    Option.bind (json_string_opt "replayInputPath" runner_json)
+      absolute_file_digest
+  in
+  let trusted_official_proof_artifacts =
+    string_list_field "trustedOfficialProofArtifacts" runner_json
+  in
+  let trusted_official_proof_artifact_statuses =
+    trusted_official_proof_artifacts
+    |> List.map (artifact_status_json ~output_dir)
+  in
+  let trusted_official_proof_artifact_digest_count =
+    trusted_official_proof_artifact_statuses
+    |> List.fold_left
+         (fun count status ->
+           match field_or_null "contentDigest" status with
+           | `String _ -> count + 1
+           | _ -> count)
+         0
+  in
+  let trusted_official_proof_artifact_digest_status =
+    if trusted_official_proof_artifacts = [] then
+      "blocked-before-trusted-proof-artifacts"
+    else if
+      trusted_official_proof_artifact_digest_count
+      = List.length trusted_official_proof_artifacts
+    then "trusted-proof-artifact-digests-recorded"
+    else "trusted-proof-artifact-digests-incomplete"
+  in
   let proof_runner_success_trusted =
     match json_bool_opt "proofRunnerSuccessTrusted" runner_json with
     | Some value -> value
@@ -6863,6 +6892,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "backendMode";
                   "machineStatus";
                   "artifactDigests";
+                  "digestBinding";
                   "redactionPolicy";
                   "deterministicReplayInputs";
                   "officialDirectProofRunner";
@@ -6950,6 +6980,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
               artifact_status_json ~output_dir midnight_abi_artifact_name );
             ( "preReplayProofArtifactIndex",
               artifact_status_json ~output_dir "contract.proof-artifacts.json" );
+            ( "trustedOfficialProofArtifacts",
+              `List trusted_official_proof_artifact_statuses );
             ( "manifestFinalizedAfterReplayArtifact",
               `String "contract.midnight-artifacts.json" );
           ] );
@@ -6962,14 +6994,34 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
             ( "preReplayProofArtifactIndex",
               option_string_json
                 (artifact_digest ~output_dir "contract.proof-artifacts.json") );
-            ( "replayInput",
-              option_string_json
-                (Option.bind
-                   (json_string_opt "replayInputPath" runner_json)
-                   absolute_file_digest) );
+            ("replayInput", option_string_json replay_input_digest);
+            ( "trustedOfficialProofArtifacts",
+              `List trusted_official_proof_artifact_statuses );
             ("proofOutput", field_or_null "contentDigest" proof_output);
             ( "verificationOutput",
               field_or_null "contentDigest" verification_output );
+          ] );
+      ( "digestBinding",
+        `Assoc
+          [
+            ( "status",
+              `String trusted_official_proof_artifact_digest_status );
+            ( "trustedOfficialProofArtifactCount",
+              `Int (List.length trusted_official_proof_artifacts) );
+            ( "trustedOfficialProofArtifactDigestCount",
+              `Int trusted_official_proof_artifact_digest_count );
+            ( "replayInputDigest",
+              option_string_json replay_input_digest );
+            ( "proofOutputDigest",
+              field_or_null "contentDigest" proof_output );
+            ( "verificationOutputDigest",
+              field_or_null "contentDigest" verification_output );
+            ( "trustedOfficialProofArtifacts",
+              `List trusted_official_proof_artifact_statuses );
+            ("digestAlgorithm", `String "md5");
+            ( "bindingScope",
+              `String
+                "replay-input-current-official-proof-artifacts-proof-output-verification-output" );
           ] );
       ( "commandSummaries",
         `Assoc
@@ -7008,6 +7060,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "artifactDigests.midnightAbi";
                   "artifactDigests.preReplayProofArtifactIndex";
                   "artifactDigests.replayInput";
+                  "artifactDigests.trustedOfficialProofArtifacts";
+                  "digestBinding.status";
                 ] );
           ] );
       ( "deterministicReplayInputs",

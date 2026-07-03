@@ -621,6 +621,18 @@ let assert_non_null path json =
   if not (json_is_non_null_path json path) then
     failwith (Printf.sprintf "%s expected non-null" (String.concat "." path))
 
+let assert_list_length path expected json =
+  match json_list_path json path with
+  | Some actual when List.length actual = expected -> ()
+  | Some actual ->
+      failwith
+        (Printf.sprintf "%s expected list length %d, got %d"
+           (String.concat "." path) expected (List.length actual))
+  | None ->
+      failwith
+        (Printf.sprintf "%s expected list length %d"
+           (String.concat "." path) expected)
+
 let expected_ledger_replay_row = function
   | Verified_ledger_success | Ledger_snapshot_overflow ->
       Some ("current_value", "uint", "Uint<64>")
@@ -1613,7 +1625,18 @@ let assert_replay_artifact scenario json =
   if proof_outputs_expected then (
     assert_bool [ "machineStatus"; "proofRunnerSucceeded" ] true json;
     assert_non_null [ "artifactDigests"; "proofOutput" ] json;
-    assert_non_null [ "artifactDigests"; "verificationOutput" ] json)
+    assert_non_null [ "artifactDigests"; "verificationOutput" ] json;
+    assert_string [ "digestBinding"; "status" ]
+      "trusted-proof-artifact-digests-recorded" json;
+    assert_int [ "digestBinding"; "trustedOfficialProofArtifactCount" ] 3 json;
+    assert_int [ "digestBinding"; "trustedOfficialProofArtifactDigestCount" ] 3 json;
+    assert_non_null [ "digestBinding"; "replayInputDigest" ] json;
+    assert_non_null [ "digestBinding"; "proofOutputDigest" ] json;
+    assert_non_null [ "digestBinding"; "verificationOutputDigest" ] json;
+    assert_list_length [ "digestBinding"; "trustedOfficialProofArtifacts" ] 3
+      json;
+    assert_list_length [ "artifactDigests"; "trustedOfficialProofArtifacts" ] 3
+      json)
   else assert_bool [ "machineStatus"; "proofRunnerSucceeded" ] false json
 
 let write_failure_replay cfg ~property ~iteration ~scenario ~phase ~code

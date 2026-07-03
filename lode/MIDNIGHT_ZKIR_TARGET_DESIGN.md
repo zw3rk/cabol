@@ -1928,14 +1928,16 @@ Next actions:
    diagnostic layers and CLI/LSP projections.
 5. Persist replay metadata sufficient for deterministic reruns:
    command argv, runner version, ABI digest, proof-artifact digest,
-   replay-input digest, output digests, exit code, stdout/stderr length,
+   replay-input digest, trusted official `.bzkir` / prover-key /
+   verifier-key digests, output digests, exit code, stdout/stderr length,
    redaction status, and source/circuit context. The standalone
    `contract.midnight-proof-runner-replay.json` artifact now carries a
    stable v1 schema contract, machine phase/code/outcome fields,
-   ABI/provisional-proof-index/replay-input/proof-output digests,
-   command summaries, property-replay assertions, and the full runner
-   object; the remaining work is generated property replay and final
-   official runner/tool verification.
+   ABI/provisional-proof-index/replay-input/trusted-proof-artifact/
+   proof-output digests, digest-binding status, command summaries,
+   property-replay assertions, and the full runner object; the remaining
+   work is generated property replay and final official runner/tool
+   verification.
 6. Keep official success promotion limited to checks that pass under a
    verified official runner/tool contract. The first pure-hash and scalar
    branch-return paths now use this rule; broader pure, ledger,
@@ -4603,6 +4605,28 @@ Fifty-first implementation slice (2026-07-03):
   hash/equality indicator, bind it to a committed map root or snapshot
   root through membership/non-membership proof semantics, and tie the
   selected value proof input to that proven entry.
+
+Fifty-second implementation slice (2026-07-03):
+
+- The standalone proof-runner replay artifact now binds the replay run to
+  the trusted official proof artifact family, not just to the replay
+  input and runner outputs. `sourceArtifactStatuses` and
+  `artifactDigests` now include the trusted official `.bzkir`,
+  prover-key, and verifier-key rows that were generated and trusted
+  before runner invocation.
+- A new `digestBinding` block records the trusted artifact count,
+  trusted artifact digest count, replay-input digest, proof-output
+  digest, verification-output digest, digest algorithm, and binding
+  scope:
+  `replay-input-current-official-proof-artifacts-proof-output-verification-output`.
+  Successful proof-runner replay records
+  `trusted-proof-artifact-digests-recorded`; missing or incomplete
+  trusted artifact digests remain machine-visible instead of being
+  implied by the proof artifact index alone.
+- The generated-property replay-schema guard and focused Midnight test
+  now assert this digest-binding metadata for successful untrusted and
+  verified fake-runner replay. This advances MZK-J replay hardening but
+  does not broaden official success to any new source shape.
 
 Required work:
 

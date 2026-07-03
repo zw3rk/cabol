@@ -3441,6 +3441,21 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"replayInput": "|} replay_artifact;
   assert_contains "standalone replay artifact records proof output digest"
     {|"proofOutput": "|} replay_artifact;
+  assert_contains "standalone replay artifact records digest binding"
+    {|"digestBinding": {|} replay_artifact;
+  assert_contains "standalone replay artifact records trusted artifact digest status"
+    {|"status": "trusted-proof-artifact-digests-recorded"|}
+    replay_artifact;
+  assert_contains "standalone replay artifact records trusted artifact count"
+    {|"trustedOfficialProofArtifactCount": 3|} replay_artifact;
+  assert_contains "standalone replay artifact records trusted artifact digest count"
+    {|"trustedOfficialProofArtifactDigestCount": 3|} replay_artifact;
+  assert_contains "standalone replay artifact records binary zkir digest input"
+    {|"path": "direct-zkir/official/commit.bzkir"|} replay_artifact;
+  assert_contains "standalone replay artifact records prover key digest input"
+    {|"path": "direct-zkir/official/commit.prover"|} replay_artifact;
+  assert_contains "standalone replay artifact records verifier key digest input"
+    {|"path": "direct-zkir/official/commit.verifier"|} replay_artifact;
   assert_contains "standalone replay artifact records property replay outcome"
     {|"assertOutcome": "success-untrusted"|} replay_artifact;
   assert_contains "standalone replay artifact records deterministic replay inputs"
@@ -3551,6 +3566,19 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     {|"officialZkir": true|} verified_replay_artifact;
   assert_contains "verified standalone replay artifact marks raw zkir"
     {|"rawZkirEmitted": true|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records digest binding"
+    {|"digestBinding": {|} verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records trusted artifact digests"
+    {|"status": "trusted-proof-artifact-digests-recorded"|}
+    verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records trusted artifact count"
+    {|"trustedOfficialProofArtifactCount": 3|} verified_replay_artifact;
+  assert_contains
+    "verified standalone replay artifact records trusted artifact digest count"
+    {|"trustedOfficialProofArtifactDigestCount": 3|}
+    verified_replay_artifact;
   let pure_branch_dir, pure_branch_manifest, pure_branch_proof_index =
     compile_with_scripts ~program_override:pure_branch_program
       ~proof_runner_script:pure_branch_runner_script

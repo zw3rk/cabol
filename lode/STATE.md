@@ -2227,7 +2227,17 @@ input validation summary, proof/verification output status, a stable v1
 source-artifact statuses, ABI/provisional-proof-index/replay-input/proof
 output digests, command stdout/stderr byte-length summaries,
 `propertyReplay` assertion fields, deterministic runner inputs,
-redaction policy, and the full `officialDirectProofRunner` object.
+redaction policy, and the full `officialDirectProofRunner` object. The
+standalone replay artifact now also records the trusted official proof
+artifact family used by the runner: `.bzkir`, prover-key, and
+verifier-key status/digest rows appear under both source artifact
+statuses and artifact digests, and a `digestBinding` block records the
+trusted artifact count, trusted digest count, replay-input digest,
+proof-output digest, verification-output digest, digest algorithm, and
+binding scope. Successful runner replay therefore binds the replay input,
+current trusted official proof artifacts, proof output, and verification
+output in one replayable artifact instead of relying on the proof index
+digest alone.
 Successful fake-runner replay sets `proofGenerationInvoked:
 true`, `verificationInvoked: true`, `proofRunnerSucceeded: true`,
 `runtimeInputValueStatus: validated`, and validates non-empty proof
