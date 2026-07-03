@@ -2160,13 +2160,20 @@ the future official proof tool/library integration. It records
 `CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL`, optional
 `CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_VERSION_ARG`, command availability,
 version-probe policy, invocation status, required inputs/outputs,
-artifact suffixes, and blockers. Embedding callers can pass an explicit
+artifact suffixes, optional proof-tool contract pin source
+(`CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_CONTRACT_PIN`), pin validation
+status, verification source, provided/pinned contract metadata, and
+blockers. Embedding callers can pass an explicit
 `official_proof_tool_config` so tests and future integrations can model
-configured, missing, or unconfigured tools without mutating process
-environment. This is still fail-closed metadata only: configured tools
-are not invoked, versions are not probed, official proof outputs are not
-trusted, and the manifest/proof index keep `officialZkir: false` and
-`rawZkirEmitted: false`.
+configured, missing, unconfigured, unpinned, invalid-pinned, or
+verified-pinned tools without mutating process environment. An invalid
+proof-tool pin fails closed before version probing or command
+invocation. A configured proof tool without a verified official pin may
+still be invoked for evidence, but any generated `.bzkir`, prover-key,
+or verifier-key rows are marked `generated-current-untrusted`,
+`trustedForCurrentCompile: false`, and
+`delegatedProofArtifactsTrusted: false`; they cannot feed the
+proof-runner or promote `officialZkir`.
 MZK-D is now decided and encoded as
 `officialDirectGenerationDecision` in backend policy, readiness,
 `officialDirectProofArtifacts`, and `officialProofToolContract`. The
@@ -2272,15 +2279,25 @@ CABOL now runs the delegated lifecycle exactly once for the compile:
 The manifest and proof index record the nested
 `externalProofToolLifecycle`, version probe, per-circuit command line,
 captured stdout/stderr/exit codes, generated artifact paths, MD5
-digests, byte lengths, `generationStatus: generated-current`, and
-`trustedForCurrentCompile: true` for the `.bzkir`, prover-key, and
-verifier-key rows only when every delegated output is present and
-non-empty. Version-probe failures, nonzero generation commands, missing
-outputs, empty outputs, and pre-existing stale files all remain
-fail-closed with stable `official-proof-tool-*` failure codes. This is
-now followed by a proof-runner contract/readiness and opt-in replay
-layer. Once text/map/binary/key artifacts are trusted for the current
-compile, the manifest and proof index record
+digests, byte lengths, and proof-tool pin evidence. CABOL records
+`generationStatus: generated-current` and `trustedForCurrentCompile:
+true` for the `.bzkir`, prover-key, and verifier-key rows only when
+every delegated output is present, non-empty, and the configured
+proof-tool contract pin validates as official. If outputs are present
+but no verified official proof-tool pin exists, the lifecycle reports
+`external-proof-artifacts-generated-untrusted`,
+`external-artifacts-present-nonempty-untrusted`, and
+`official-proof-tool-contract-pin-not-provided` or
+`official-proof-tool-contract-pin-unverified`; the generated paths remain
+listed for audit, but they are not trusted. Invalid proof-tool pins fail
+closed as `proof-tool-contract-pin-invalid` /
+`invalid-official-proof-tool-contract-pin` before command invocation.
+Version-probe failures, nonzero generation commands, missing outputs,
+empty outputs, and pre-existing stale files all remain fail-closed with
+stable `official-proof-tool-*` failure codes. This is now followed by a
+proof-runner contract/readiness and opt-in replay layer. Once
+text/map/binary/key artifacts are trusted for the current compile, the
+manifest and proof index record
 `officialDirectProofRunner`: the configured runner command source
 (`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER`), version argument source
 (`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG`), optional replay
@@ -2568,19 +2585,24 @@ blocked-official-zkir-format-unimplemented`,
 `official-zkir-serializer-unimplemented`, and
 `binary-zkir-key-lifecycle-unimplemented` blockers while still failing
 closed with `MIDNIGHT-BACKEND-MODE-UNAVAILABLE`. With validated
-text/map promotion plus generated delegated proof artifacts, readiness
-instead advances to the proof-runner contract gate. If no proof runner
-is configured it records `proof-runner-tool-not-configured`; if the
-runner version probe fails it records `proof-runner-version-probe-failed`;
-and if the configured runner is available, artifacts are trusted, and
-the version probe succeeds, it records
+text/map promotion plus generated delegated proof artifacts from an
+unpinned or unverified proof tool, readiness remains blocked because the
+artifact rows are `generated-current-untrusted` and
+`proofArtifactsReady: false`. With validated text/map promotion plus
+generated delegated proof artifacts under a verified official proof-tool
+pin, readiness instead advances to the proof-runner contract gate. If no
+proof runner is configured it records `proof-runner-tool-not-configured`;
+if the runner version probe fails it records
+`proof-runner-version-probe-failed`; and if the configured runner is
+available, artifacts are trusted, and the version probe succeeds, it
+records
 `proof-runner-contract-ready-runtime-inputs-required` plus
 `official-proof-runner-replay-inputs-not-supplied` until an explicit
 replay input file is configured. With a replay input, readiness can
 advance to input-adapter/proof-setup validation failure, invocation
 failure, output-validation failure, verifier rejection, or
 `proof-runner-prove-and-verify-succeeded-untrusted`. If the embedding
-configuration also marks the runner contract verified, the same
+configuration also supplies a valid official proof-runner pin, the same
 successful replay records
 `proof-runner-prove-and-verify-succeeded-verified`,
 `proofRunnerSuccessTrusted: true`, `outcome: success-verified`, and

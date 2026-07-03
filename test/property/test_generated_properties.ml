@@ -255,6 +255,44 @@ let verified_official_serializer_pin () =
     ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
     ~verified_official:true ()
 
+let verified_official_proof_tool_pin () =
+  Cabol_midnight.Backend.make_official_proof_tool_pin
+    ~pin_kind:"official-proof-tool-command-contract"
+    ~contract_name:"generated-property-official-proof-tool"
+    ~contract_version:"property-v1" ~authority:"midnight-official"
+    ~source_uri:
+      ("https://github.com/midnightntwrk/midnight-ledger/tree/"
+     ^ "b3551952593f44e82308ca4802bfb849453ea199/zkir")
+    ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+    ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+    ~binary_tool_name:"fake-midnight-proof-tool"
+    ~version_probe_command:"<tool> --fake-version"
+    ~compile_command:
+      "<tool> compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+    ~supported_cli_subcommands:[ "compile" ]
+    ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+    ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+    ~verified_official:true ()
+
+let verified_official_proof_runner_pin () =
+  Cabol_midnight.Backend.make_official_proof_runner_pin
+    ~pin_kind:"official-proof-runner-command-contract"
+    ~contract_name:"generated-property-official-proof-runner"
+    ~contract_version:"property-v1" ~authority:"midnight-official"
+    ~source_uri:
+      ("https://github.com/midnightntwrk/midnight-ledger/tree/"
+     ^ "b3551952593f44e82308ca4802bfb849453ea199/zkir")
+    ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+    ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+    ~binary_tool_name:"fake-midnight-proof-runner"
+    ~version_probe_command:"<runner> --fake-version"
+    ~prove_and_verify_command:
+      "<runner> prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+    ~supported_cli_subcommands:[ "prove-and-verify" ]
+    ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
+    ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
+    ~verified_official:true ()
+
 let serializer_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -1509,36 +1547,27 @@ let compile_midnight_replay_scenario scenario iteration =
     Cabol_midnight.Backend.make_official_serializer_tool_config
       ~command:serializer ~version_arg:"--fake-version" ()
   in
-  let proof_config =
-    Cabol_midnight.Backend.make_official_proof_tool_config
-      ~command:proof_tool ~version_arg:"--fake-version" ()
-  in
-  let runner_config =
-    let contract_name =
-      if scenario_trusted_success scenario then
-        Some "generated-property-official-proof-runner"
-      else None
-    in
-    let contract_version =
-      if scenario_trusted_success scenario then Some "property-v1" else None
-    in
-    let contract_authority =
-      if scenario_trusted_success scenario then Some "generated-property"
-      else None
-    in
-    let contract_verified = scenario_trusted_success scenario in
-    match replay_input_path with
-    | None ->
-        Cabol_midnight.Backend.make_official_proof_runner_config
-          ~command:proof_runner ~version_arg:"--fake-version"
-          ~contract_verified ?contract_name ?contract_version
-          ?contract_authority ()
-    | Some replay_input_path ->
-        Cabol_midnight.Backend.make_official_proof_runner_config
-          ~command:proof_runner ~version_arg:"--fake-version" ~replay_input_path
-          ~contract_verified ?contract_name ?contract_version
-          ?contract_authority ()
-  in
+	  let proof_config =
+	    let contract_pin = Some (verified_official_proof_tool_pin ()) in
+	    Cabol_midnight.Backend.make_official_proof_tool_config
+	      ~command:proof_tool ~version_arg:"--fake-version" ?contract_pin ()
+	  in
+	  let runner_config =
+	    let contract_pin =
+	      if scenario_trusted_success scenario then
+	        Some (verified_official_proof_runner_pin ())
+	      else None
+	    in
+	    match replay_input_path with
+	    | None ->
+	        Cabol_midnight.Backend.make_official_proof_runner_config
+	          ~command:proof_runner ~version_arg:"--fake-version"
+	          ?contract_pin ()
+	    | Some replay_input_path ->
+	        Cabol_midnight.Backend.make_official_proof_runner_config
+	          ~command:proof_runner ~version_arg:"--fake-version" ~replay_input_path
+	          ?contract_pin ()
+	  in
   let result =
     let program =
       match scenario with

@@ -1311,7 +1311,7 @@ evidence.
 | Order | Open item | Depends on | Immediate next action | Done when |
 | --- | --- | --- | --- | --- |
 | 0 | Baseline guard | Current HEAD | Run the Midnight, LSP, property, full build, and `git diff --check` guard before and after every slice. | Existing Cardano, Compact-managed Midnight, experimental direct handoff, official-direct fail-closed behavior, source maps, and generated-property harness all stay green. |
-| 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; proof-runner pins now validate shape/authority/source/digest before trust | Decide whether to keep the current public `midnight-zkir` 2.1 contract or retarget to a newer verified public contract; replace the current fake proof-runner test pin with audited public runner/tool contract evidence; record authority, URI/ref, version probe, command/library entry points, suffixes, schemas, and digest policy for serializer, proof-artifact generation, and proof-runner replay. | No-pin, invalid-pin, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
+| 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; proof-tool and proof-runner pins now validate shape/authority/source/digest before trust | Decide whether to keep the current public `midnight-zkir` 2.1 contract or retarget to a newer verified public contract; replace the current fake proof-tool/proof-runner test pins with audited public runner/tool contract evidence; record authority, URI/ref, version probe, command/library entry points, suffixes, schemas, and digest policy for serializer, proof-artifact generation, and proof-runner replay. | No-pin, invalid-pin, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted generation, untrusted replay success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
 | 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers only when component field widths exactly match output field widths, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, the first source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32` plus the first source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns have verified proof-runner promotion evidence, and Boolean / `Uint<N>` constant wires now initialize directly; `Field`, generic function calls, crypto helper calls without pinned IrSource builtin semantics, vector length, includes, indexed reads, packed/intra-field byte slice, packed byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
 | 3 | Freeze replay input and verifier output schemas (`MZK-J`) | Current replay artifact contract and fake-runner coverage | Finalize versioned replay JSON fields for public inputs, ledger snapshots, witness returns, proof artifacts, command summaries, proof output, verifier output, runner status, digests, and redaction. | Stale ABI/proof-index digests, wrong circuit, malformed command outputs, missing success flags, schema-valid verifier rejection, and untrusted success all fail by machine phase/code. |
 | 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, and selected-value proof-input staging | Lower map root or snapshot commitment, selected key, selected value, membership/non-membership evidence, duplicate-key policy, selected-entry assertion, and selected-value membership binding into IrSource/proof semantics. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
@@ -1550,8 +1550,8 @@ records a narrower verification reason.
    Decide whether CABOL keeps the current ledger-8 / `midnight-zkir`
    2.1 contract for now or retargets to the newer public `zkir-2.2.0`
    tag. Record authority, URI, Git ref, digest, CLI/library entry
-   points, expected suffixes, version probe, and validator/proof-runner
-   output schemas. Acceptance: manifests distinguish unpinned,
+   points, expected suffixes, version probe, proof-tool output schemas,
+   and proof-runner output schemas. Acceptance: manifests distinguish unpinned,
    unverified, verified-but-tool-missing, validation-failed, and
    verified-current states without allowing a success manifest from
    pinning alone.
@@ -2110,15 +2110,19 @@ Done when:
 #### MZK-I: Implement Binary `.bzkir` And Key Lifecycle
 
 Status: partially implemented for the promoted pure-hash subset through
-the configured external-command lifecycle. The first proof-runner replay
-success gate exists, but the remaining work is verified official
-tool/library compatibility hardening, final output schema pinning, and
-broader promoted subsets.
+the configured external-command lifecycle. The proof-tool side now has a
+structured `cabol-official-proof-tool-pin` gate: invalid pins block
+before invocation, no-pin/unverified-pin generated artifacts remain
+auditable but untrusted, and only `valid-official-pin` proof-tool
+evidence can mark `.bzkir`, prover-key, and verifier-key rows trusted.
+The first proof-runner replay success gate also exists. The remaining
+work is replacing the test pins with audited public tool/library
+evidence, final output schema pinning, and broader promoted subsets.
 
 Next actions:
 
-1. Replace the current narrow external command contract, or bless it
-   with a verified official Midnight proof-tool/library pin:
+1. Replace the current narrow external command contract and test pin
+   with audited official Midnight proof-tool/library evidence:
    `<tool> compile <official.zkir> <official.zkir.map.json>
    <contract.midnight-abi.json> <out.bzkir> <out.prover>
    <out.verifier>`.
@@ -2132,10 +2136,11 @@ Next actions:
    name, tool version, command line, stdout/stderr, and exit code in the
    proof artifact index and primary manifest.
 4. Continue to fail official mode on missing, empty, stale,
-   incompatible, wrong circuit, wrong target, wrong version, or
-   digest-mismatched outputs. Current coverage includes version-probe
-   failure and missing output for the real configured path, plus a
-   broader fake lifecycle matrix.
+   incompatible, wrong circuit, wrong target, wrong version,
+   digest-mismatched, invalid-pin, unpinned, or unverified-pin outputs.
+   Current coverage includes version-probe failure and missing output for
+   the real configured path, generated-but-untrusted proof-tool outputs,
+   invalid proof-tool pins, and a broader fake lifecycle matrix.
 5. Keep Compact-managed `zkir/` and `keys/` artifacts separate from
    `direct-zkir/official/` artifacts and never allow Compact-managed
    files to satisfy official-direct proof artifact rows.
@@ -2143,8 +2148,8 @@ Next actions:
 Done when:
 
 - the pure official subset has a complete current proof artifact family
-  under a verified official proof-tool/library contract, not just a test
-  command fixture;
+  under audited public proof-tool/library contract evidence, not just a
+  verified test command fixture;
 - every required artifact can be located from the manifest alone;
 - no success manifest is written for incomplete, stale, or incompatible
   proof artifacts.
@@ -2626,7 +2631,7 @@ blocked encoder-input handoff; non-emitter failure layers remain open.
 | MZK-F | In progress; public `midnight-zkir` v2 JSON/CLI contract metadata accepted by verified pins, first pure-hash `IrSource` JSON writer shipped, configured external validator path available, validated text/map promotion shipped for that first shape | official grammar or serializer contract pin | Keep the public `midnightntwrk/midnight-ledger` `zkir` crate contract machine-recorded: source URI/ref, crate/version, IR format, instruction-set version, binary tool name, CLI subcommands, accepted inputs, generated outputs, validation command, version probe, external validation result, and promotion result. | Verified pins can identify the public ZKIR contract and configured validators can validate/promote generated candidates while `officialZkir: false` and `rawZkirEmitted: false` remain mandatory until CABOL produces binary/key artifacts. |
 | MZK-G | In progress; pure-hash, first scalar branch-return, first boolean-unary scalar branch-return, first unsigned-literal scalar branch-return, first Boolean-binary scalar branch-return, fixed-byte equality branch-return including the first multi-field `Bytes<32>` fixture, first field-aligned fixed-byte concat return, first field-aligned fixed-byte slice candidate, first source-level `PIC 9 VALUE` constant-only return, source-level fixed `Bytes<N>.length` returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, expression-level conditional, and Boolean / `Uint<N>` constant-wire v2 JSON candidates emit; local IrSource preflight runs, configured `mock-compile` validation is recorded, and validated text/map artifacts promote for the previously covered promoted subset plus the first fixed byte-length and identity fixtures; expression-conditional, broader fixed byte-length shapes, packed byte concat, packed/intra-field byte slice, broader scalar constant-wire proof-runner promotion, and identity domains beyond `Bytes<32>` / `Uint<64>` are still absent; broader subset and default validator policy still absent | real official text serializer, pure subset | Implement validator-gated official `.zkir` text emission from the typed official-text AST for the first pure-public fixture set only. Keep non-pure rows blocked before official text is written and never treat text/map promotion alone as official success. | Pure hash, the scalar branch-return fixture, the boolean-unary branch-return fixture, the unsigned-literal branch-return fixture, the Boolean-binary branch-return fixture, the fixed-byte equality branch fixtures, the field-aligned fixed-byte concat fixture, the source-level `PIC 9 VALUE` constant-only fixture, the source-level `LENGTH OF` fixed byte-length fixtures over `PIC X(5)` and `OCTET-VECTOR LENGTH 32`, the source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy fixtures, and selected future pure fixtures produce deterministic official `.zkir` plus source map without Compact; expression-conditional, field-aligned slice proof-runner promotion, broader fixed byte-length, broader scalar constant-wire, packed byte concat, packed/intra-field byte slice, and other identity-domain fixtures must add external validation and verified replay before they join this promoted set. Unsupported rows fail with structured emitter diagnostics before writing official text. |
 | MZK-H | Partially implemented for the first pure hash success path, first scalar branch-return success path, first boolean-unary scalar branch-return success path, first unsigned-literal scalar branch-return success path, first Boolean-binary scalar branch-return success path, fixed-byte equality branch-return success paths including the first multi-field `Bytes<32>` fixture, first field-aligned fixed-byte concat success path, first source-level unsigned constant-only success path, first source-level fixed byte-length success paths over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, and first source-level byte-vector plus `Uint<64>` identity checked-copy success paths; broader pure subset and non-pure fixtures remain open | first official pure success manifests | Allow `official-direct-zkir` to report success only for the closed pure-public subset and only when all required text/source-map/binary/key/proof-runner checks pass and the backend mode is explicitly promoted from unavailable to available. Do not claim proof artifacts if `.bzkir`/keys are absent, untrusted, not replayed, or replayed only under an unverified runner contract. | The pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, unsigned constant-only, fixed byte-length, and byte-vector plus `Uint<64>` identity checked-copy fixtures can now truthfully carry `officialZkir: true`, `rawZkirEmitted: true`, `backendModeStatus: selected`, and a clean compile result after verified proof-runner replay; unsupported branch mutation, ledger writes, witness, disclosure, packed byte concat, and broader non-pure fixtures still fail before official promotion. |
-| MZK-I | Partially implemented for promoted pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, unsigned constant-only, fixed byte-length over both `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, and byte-vector plus `Uint<64>` identity checked-copy fixtures through configured external command; proof-runner contract pins now validate shape, authority, source URI, digest, command fields, and `verifiedOfficial`; still needs verified official proof-artifact tool/library pin and public runner/tool contract evidence | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, command evidence, and generation statuses for the pure milestone. Keep the current one-shot post-promotion lifecycle and fail closed on missing/empty/stale/incompatible outputs. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts under verified official proof-tool/library and proof-runner contracts. Any missing/empty/stale/incompatible output makes the official compile fail. |
+| MZK-I | Partially implemented for promoted pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, unsigned constant-only, fixed byte-length over both `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, and byte-vector plus `Uint<64>` identity checked-copy fixtures through configured external command; proof-tool and proof-runner contract pins now validate shape, authority, source URI, digest, command fields, and `verifiedOfficial`; still needs audited public runner/tool contract evidence beyond the test pins | binary `.bzkir` and key lifecycle | Produce or delegate `.bzkir`, prover key, verifier key, source map, digests, sizes, tool versions, command evidence, generation statuses, and proof-tool pin evidence for the pure milestone. Keep the current one-shot post-promotion lifecycle and fail closed on missing/empty/stale/incompatible/invalid-pin outputs; generated outputs from no-pin or unverified-pin tools remain untrusted. | Official proof artifact index rows show present, non-empty, digest-recorded, current-compile-trusted artifacts under verified official proof-tool/library and proof-runner contracts. Any missing/empty/stale/incompatible/invalid-pin output, or generated output without a verified official proof-tool pin, makes the official compile fail. |
 | MZK-J | Partially implemented for configured-runner pure hash, scalar branch-return, boolean-unary branch-return, unsigned-literal branch-return, Boolean-binary branch-return, fixed-byte equality branch-return including multi-field `Bytes<32>` equality, field-aligned fixed-byte concat, unsigned constant-only, fixed byte-length over both `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, and byte-vector plus `Uint<64>` identity checked-copy replay; replay input validation, runner invocation, output validation, verifier rejection, success-untrusted states, valid official proof-runner-pin success promotion, invalid/no-pin/legacy-boolean-untrusted states, standalone replay artifacts, stable v1 replay machine-status/digest fields, ABI replay validation for witness-return proof-setup rows, over-width fixed-byte entry-argument rejection, exact-width fixed-byte branch argument rejection including the 31-byte `Bytes<32>` branch failure, exact-width field-aligned concat argument rejection, exact-width `OCTET-VECTOR` length and identity byte-vector entry-argument rejection, and negative/overflow identity `Uint<64>` entry-argument rejection are recorded, but broader generated property replay remains open | proof runner integration | Harden replay input artifacts and local proof-generation/verifier invocation using the ABI sidecar, artifact index, proof-runner contract, public inputs, ledger snapshots, and witness values. Finish generated property replay wiring and audited real runner/tool compatibility beyond the fake-runner contract harness. | A pure official fixture can run through proof generation and verification locally under a configured runner, bad public or witness replay inputs fail with machine phases rather than message matching, unverified runner success remains blocked, and a valid official proof-runner pin promotes the first pure official success paths. |
 | MZK-K | Partially implemented; scalar, byte-vector, and qualified group-leaf read-only ledger returns now promote through verified official-direct replay; scalar bad snapshots and byte exact-width/domain snapshots fail in `input-adapter`; whole-group returns diagnose with `MIDNIGHT-GROUP-001`; map-shaped replay validation now checks `mapBoundary` / `mapEntries` key-value rows and duplicate keys; ledger lookup expressions now emit `mapLookupEvidence` rows, backend replay validation enforces simple public selected-key membership, matched selected entries produce redacted selected-entry material digests, IrSource candidates emit `mapLookupEvidenceLowering` rows with non-scalar map-boundary policy, selected map values are explicit proof inputs bound to lookup outputs, and selected-entry commitments are explicit proof inputs with a staged hash-equality indicator, but actual map lookup promotion remains open | read-only ledger official promotion | Promote `LEDGER-STORAGE` reads from candidate text to official public boundary wires using ABI ledger snapshot rows as the only input contract. Scalar `Uint<64>` ledger snapshots now flow through IrSource as `ledger-snapshot` public proof inputs and reject missing/extra/duplicate/wrong-domain/range replay rows before proof generation; byte-vector `Bytes<32>` ledger snapshots now promote with exact `[1, 31]` field chunking and reject short/long/wrong-domain rows before proof generation; qualified group leaf reads preserve `groupPath`; map-shaped replay payloads, selected-key evidence, candidate lowering evidence, selected-value proof inputs, and selected-entry commitment proof inputs are validated at the adapter/proof-boundary layer but must not be promoted to official map lookup until IrSource/proof semantics encode key membership, non-membership, duplicate-key rejection, selected-entry assertion, selected-value membership binding, and map-root binding. | Scalar, byte-vector, qualified group-leaf, and map lookup ledger-read fixtures compile through the official path; bad snapshots fail in `input-adapter`; Compact comparison confirms public behavior. |
 | MZK-L | Partially blocked; scalar/byte writes need stable proof-output replay semantics, map outputs remain blocked on MZK-K map semantics | disclosed ledger writes and map outputs | Promote `MOVE ... WITH DISCLOSURE`, `DISCLOSE source TO target`, group disclosure expansion, map insert, and integer map read-modify-write outputs to official proof output metadata. | Manifest proof outputs distinguish ledger writes from returns, duplicate-write ordering is specified, and simple write/map fixtures compare against Compact-managed references. |
@@ -5327,6 +5332,39 @@ Sixty-eighth implementation slice (2026-07-03):
   contract, and does not let pinning alone produce official success:
   text/map promotion, binary/key artifact generation, replay validation,
   proof output validation, and verifier success still have to pass.
+
+Sixty-ninth implementation slice (2026-07-03):
+
+- The official proof-artifact generation gate now uses a structured
+  `cabol-official-proof-tool-pin`. The pin schema records pin kind,
+  contract name/version, authority, source URI, content digest, source
+  repository ref, binary tool name, version probe command, compile
+  command, supported subcommands, accepted inputs, generated outputs, and
+  `verifiedOfficial`.
+- `CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_CONTRACT_PIN` loads the pin from
+  JSON through the backend default proof-tool config. Parse/load errors
+  and invalid shapes are carried into manifests and proof indexes as
+  `toolContractPinValidationStatus: invalid-pin`. Verified pins require
+  `midnight-official` authority, an official Midnight docs or
+  `github.com/midnightntwrk/` source URI, a non-empty content digest, and
+  command-contract fields appropriate to the pin kind.
+- Delegated proof-tool outputs are trusted only when validation returns
+  `valid-official-pin`. Successful generation with no pin or an
+  unverified pin now reports
+  `external-proof-artifacts-generated-untrusted`,
+  `external-artifacts-present-nonempty-untrusted`,
+  `generationStatus: generated-current-untrusted`, and
+  `delegatedProofArtifactsTrusted: false`; the generated paths remain
+  visible for audit but do not feed proof-runner readiness. Invalid pins
+  fail closed before version probing or proof-tool invocation with
+  `proof-tool-contract-pin-invalid` /
+  `invalid-official-proof-tool-contract-pin`.
+- The existing external proof-tool lifecycle success fixtures now pass a
+  verified test pin to exercise the trusted `.bzkir`/key path. This still
+  does not freeze the real public Midnight proof-tool contract and does
+  not let proof-tool pinning alone produce official success: validated
+  text/map promotion, proof-runner replay, proof output validation, and
+  verifier success remain separate gates.
 
 Required work:
 
