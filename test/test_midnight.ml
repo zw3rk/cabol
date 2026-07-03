@@ -14628,6 +14628,214 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-DIRECT.
   assert_contains "disclosed byte write map records byte bit widths"
     {|"fieldBitWidths": [ 8, 248 ]|} byte_ir_source_map
 
+let test_midnight_group_disclosure_preserves_ordered_ledger_writes _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. GROUP-DISCLOSURE-ORDER-DIRECT.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+WORKING-STORAGE SECTION.
+01 WS-SRC.
+   05 BETA  PIC 9 VALUE 11.
+   05 ALPHA PIC 9 VALUE 7.
+   05 GAMMA PIC 9 VALUE 13.
+
+LEDGER-STORAGE SECTION.
+01 LEDGER-DST.
+   05 ALPHA PIC 9 VALUE 0.
+   05 BETA  PIC 9 VALUE 0.
+   05 OMEGA PIC 9 VALUE 0.
+
+PROCEDURE DIVISION.
+ENTRY-POINT RUN.
+    MOVE CORRESPONDING WS-SRC TO LEDGER-DST WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT GROUP-DISCLOSURE-ORDER-DIRECT.
+|}
+  in
+  let expected = [ "ledger_dst_beta"; "ledger_dst_alpha" ] in
+  let program =
+    parse_source ~filename:"group_disclosure_order_direct.cabol" source
+  in
+  let dir = make_temp_dir "cabol_midnight_group_disclosure_order_direct" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "ordered group disclosure direct handoff should compile"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let read_json name =
+    read_file (Filename.concat dir name) |> Yojson.Safe.from_string
+  in
+  let only_circuit name =
+    read_json name |> json_list_field "circuits" |> only_json name
+  in
+  let compact_names rows = List.map (json_string_field "compactName") rows in
+  let value_names rows = List.map (json_string_field "valueName") rows in
+  let assert_names label actual =
+    assert_equal ~msg:label ~printer:(String.concat ", ") expected actual
+  in
+  let boundary_circuit = only_circuit "contract.direct-zkir-boundary.json" in
+  assert_names "boundary ledger writes preserve group leaf order"
+    (boundary_circuit |> json_list_field "ledgerWriteBoundaries"
+    |> compact_names);
+  assert_names "boundary local proof outputs preserve group leaf order"
+    (boundary_circuit |> json_field "localProofOutputs"
+    |> json_list_field "ledgerWrites" |> compact_names);
+  assert_equal ~msg:"boundary ledger write names preserve group leaf order"
+    ~printer:(String.concat ", ") expected
+    (boundary_circuit |> json_list_field "ledgerWrites"
+    |> List.map (function
+         | `String value -> value
+         | _ -> assert_failure "ledgerWrites row is not a string"));
+  let wire_program_circuit =
+    only_circuit "contract.direct-zkir-wire-program.json"
+  in
+  assert_names "wire program ledger write wires preserve group leaf order"
+    (wire_program_circuit |> json_list_field "ledgerWriteWires" |> value_names);
+  let encoder_input_circuit =
+    only_circuit "contract.direct-zkir-encoder-input.json"
+  in
+  assert_names "encoder input ledger write wires preserve group leaf order"
+    (encoder_input_circuit |> json_list_field "ledgerWriteWires" |> value_names);
+  let raw_artifact_circuit =
+    only_circuit "contract.direct-zkir-raw-artifact.json"
+  in
+  assert_names "raw artifact ledger write boundaries preserve group leaf order"
+    (raw_artifact_circuit |> json_list_field "ledgerWriteBoundaries"
+    |> compact_names);
+  assert_names "raw artifact ledger write wires preserve group leaf order"
+    (raw_artifact_circuit |> json_list_field "ledgerWriteWires" |> value_names);
+  let ir_source_map =
+    read_file
+      (Filename.concat dir "direct-zkir/official-text/run.ir-source-v2.zkir.map.json")
+    |> Yojson.Safe.from_string
+  in
+  let ledger_output_names =
+    ir_source_map |> json_list_field "instructionMappings"
+    |> List.filter_map (fun row ->
+           match json_string_field_opt "outputKind" row with
+           | Some "ledger-write" -> json_string_field_opt "outputValueName" row
+           | _ -> None)
+  in
+  assert_names "IrSource output rows preserve group leaf order"
+    ledger_output_names
+
+let test_midnight_ledger_write_events_preserve_repeated_writes _ =
+  let source =
+    {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. REPEATED-LEDGER-WRITE-EVENTS.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LEDGER-STORAGE SECTION.
+01 CURRENT-VALUE PIC 9 VALUE 0.
+
+LINKAGE SECTION.
+01 SET-INPUTS.
+   05 FIRST-VALUE  PIC 9.
+   05 SECOND-VALUE PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT SET-VALUE USING FIRST-VALUE SECOND-VALUE.
+    MOVE FIRST-VALUE TO CURRENT-VALUE WITH DISCLOSURE.
+    MOVE SECOND-VALUE TO CURRENT-VALUE WITH DISCLOSURE.
+    EXIT-CIRCUIT.
+
+END CONTRACT REPEATED-LEDGER-WRITE-EVENTS.
+|}
+  in
+  let program =
+    parse_source ~filename:"repeated_ledger_write_events.cabol" source
+  in
+  let dir = make_temp_dir "cabol_midnight_repeated_ledger_write_events" in
+  let result =
+    Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
+      ~output_dir:dir program
+  in
+  assert_bool "repeated disclosed writes should compile"
+    (not (Cabol_midnight.Backend.has_errors result));
+  let read_json name =
+    read_file (Filename.concat dir name) |> Yojson.Safe.from_string
+  in
+  let only_circuit name =
+    read_json name |> json_list_field "circuits" |> only_json name
+  in
+  let source_compact row =
+    row |> json_field "source" |> json_string_field "compact"
+  in
+  let assert_event_stream label events =
+    assert_equal ~msg:(label ^ " names")
+      ~printer:(String.concat ", ")
+      [ "current_value"; "current_value" ]
+      (List.map (json_string_field "compactName") events);
+    assert_equal ~msg:(label ^ " ordinals")
+      ~printer:(fun values ->
+        values |> List.map string_of_int |> String.concat ", ")
+      [ 1; 2 ]
+      (List.map (json_int_field "writeOrdinal") events);
+    assert_equal ~msg:(label ^ " sources")
+      ~printer:(String.concat ", ")
+      [ "first_value"; "second_value" ]
+      (List.map source_compact events)
+  in
+  let boundary_circuit = only_circuit "contract.direct-zkir-boundary.json" in
+  assert_equal
+    ~msg:"legacy boundary ledgerWrites remains deduped"
+    ~printer:(String.concat ", ")
+    [ "current_value" ]
+    (boundary_circuit |> json_list_field "ledgerWrites"
+    |> List.map (function
+         | `String value -> value
+         | _ -> assert_failure "ledgerWrites row is not a string"));
+  assert_event_stream "boundary ledger write events"
+    (boundary_circuit |> json_list_field "ledgerWriteEvents");
+  assert_event_stream "local proof output ledger write events"
+    (boundary_circuit |> json_field "localProofOutputs"
+    |> json_list_field "ledgerWriteEvents");
+  let raw_artifact_circuit =
+    only_circuit "contract.direct-zkir-raw-artifact.json"
+  in
+  assert_event_stream "raw artifact local proof output ledger write events"
+    (raw_artifact_circuit |> json_field "localProofOutputs"
+    |> json_list_field "ledgerWriteEvents");
+  let proof_index = read_json "contract.proof-artifacts.json" in
+  let proof_plan_circuit =
+    proof_index |> json_field "proofPlan" |> json_list_field "circuits"
+    |> only_json "proofPlan.circuits"
+  in
+  assert_event_stream "proof plan ledger write events"
+    (proof_plan_circuit |> json_list_field "ledgerWriteEvents");
+  assert_event_stream "proof plan local proof output ledger write events"
+    (proof_plan_circuit |> json_field "localProofOutputs"
+    |> json_list_field "ledgerWriteEvents");
+  let interface_circuit =
+    proof_index |> json_field "contractInterface" |> json_list_field "circuits"
+    |> only_json "contractInterface.circuits"
+  in
+  assert_event_stream "contract interface ledger write events"
+    (interface_circuit |> json_list_field "ledgerWriteEvents");
+  let runner_output_circuit =
+    proof_index |> json_field "officialDirectProofRunner"
+    |> json_field "proofRunnerOutputContract" |> json_list_field "circuits"
+    |> only_json "proofRunnerOutputContract.circuits"
+  in
+  assert_event_stream "proof runner output contract ledger write events"
+    (runner_output_circuit |> json_list_field "ledgerWriteEvents");
+  assert_equal ~msg:"proof runner output contract ledger write event count"
+    ~printer:string_of_int 2
+    (runner_output_circuit |> json_int_field "ledgerWriteEventCount")
+
 let test_midnight_direct_plan_structures_binary_nodes _ =
   let source =
     {|
@@ -36934,6 +37142,11 @@ let suite =
          "direct zkir comparison compares disclosed write proof artifacts"
          >::
          test_midnight_direct_comparison_compares_disclosed_write_proof_artifacts;
+         "group disclosure preserves ordered ledger writes"
+         >::
+         test_midnight_group_disclosure_preserves_ordered_ledger_writes;
+         "ledger write events preserve repeated writes"
+         >:: test_midnight_ledger_write_events_preserve_repeated_writes;
          "bulletin board matches golden"
          >:: test_midnight_bulletin_board_matches_golden;
          "pure hash commitment matches golden"

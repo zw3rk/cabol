@@ -89,6 +89,7 @@
         ],
         "ledgerReads": [],
         "ledgerWrites": [],
+        "ledgerWriteEvents": [],
         "witnessCallbacks": [],
         "witnessReturns": [],
         "returns": {
@@ -344,6 +345,7 @@
         "ledgerReadBoundaries": [],
         "ledgerWrites": [],
         "ledgerWriteBoundaries": [],
+        "ledgerWriteEvents": [],
         "returnType": "Bytes<32>",
         "returnExactByteLength": 32,
         "returnBoundary": {
@@ -406,6 +408,7 @@
         "localProofOutputs": {
           "version": 1,
           "ledgerWrites": [],
+          "ledgerWriteEvents": [],
           "returnValue": {
             "outputKind": "return-value",
             "producedBy": "proof-circuit",

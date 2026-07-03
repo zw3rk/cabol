@@ -6099,6 +6099,9 @@ let official_proof_runner_output_contract_json midnight_abi =
     |> List.map (fun row ->
            let local_outputs = field_or_null "localProofOutputs" row in
            let ledger_writes = assoc_list "ledgerWrites" local_outputs in
+           let ledger_write_events =
+             assoc_list "ledgerWriteEvents" local_outputs
+           in
            let return_value = field_or_null "returnValue" local_outputs in
            let return_value_present =
              match json_bool_opt "present" return_value with
@@ -6113,8 +6116,10 @@ let official_proof_runner_output_contract_json midnight_abi =
                ("proofSurface", field_or_null "proofSurface" row);
                ("proofRequired", field_or_null "proofRequired" row);
                ("ledgerWrites", `List ledger_writes);
+               ("ledgerWriteEvents", `List ledger_write_events);
                ("returnValue", return_value);
                ("ledgerWriteOutputCount", `Int ledger_write_output_count);
+               ("ledgerWriteEventCount", `Int (List.length ledger_write_events));
                ("returnValuePresent", `Bool return_value_present);
                ("returnOutputCount", `Int return_output_count);
                ( "requiredProofOutputCount",
@@ -8964,7 +8969,8 @@ let local_proof_inputs_json ?(map_lookup_evidence = []) public_arg_boundaries
         );
       ])
 
-let local_proof_outputs_json return_type return_boundary ledger_write_boundaries =
+let local_proof_outputs_json ?(ledger_write_events = []) return_type
+    return_boundary ledger_write_boundaries =
   `Assoc
     [
       ("version", `Int 1);
@@ -8973,6 +8979,7 @@ let local_proof_outputs_json return_type return_boundary ledger_write_boundaries
           (List.map
              (local_proof_output_row ~output_kind:"ledger-write")
              ledger_write_boundaries) );
+      ("ledgerWriteEvents", `List ledger_write_events);
       ("returnValue", local_proof_return_output_json return_type return_boundary);
     ]
 
@@ -9017,6 +9024,7 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
   let ledger_write_boundaries =
     boundary_list_field boundary "ledgerWriteBoundaries"
   in
+  let ledger_write_events = boundary_list_field boundary "ledgerWriteEvents" in
   let map_lookup_evidence =
     boundary_list_field boundary "mapLookupEvidence"
   in
@@ -9045,10 +9053,10 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
         | Some value -> value
         | None ->
             local_proof_outputs_json circuit.return_type return_boundary
-              ledger_write_boundaries)
+              ~ledger_write_events ledger_write_boundaries)
     | None ->
         local_proof_outputs_json circuit.return_type return_boundary
-          ledger_write_boundaries
+          ~ledger_write_events ledger_write_boundaries
   in
   `Assoc
     ([
@@ -9072,6 +9080,7 @@ let proof_plan_circuit_json ledger_names proof_circuit_names
     @ [
         ("ledgerWrites", string_list_json io.ledger_writes);
         ("ledgerWriteBoundaries", `List ledger_write_boundaries);
+        ("ledgerWriteEvents", `List ledger_write_events);
         ("returnType", `String circuit.return_type);
         ("returnExactByteLength", exact_byte_length_json circuit.return_type);
         ("returnBoundary", return_boundary);
@@ -9264,6 +9273,7 @@ let contract_interface_circuit_json (circuit : Midnight_ir.circuit) plan_row =
       ("publicInputs", field_or_null "publicArgBoundaries" plan_row);
       ("ledgerReads", field_or_null "ledgerReadBoundaries" plan_row);
       ("ledgerWrites", field_or_null "ledgerWriteBoundaries" plan_row);
+      ("ledgerWriteEvents", field_or_null "ledgerWriteEvents" plan_row);
       ("witnessCallbacks", field_or_null "witnessCallbackBoundaries" plan_row);
       ( "witnessReturns",
         `List (List.map local_proof_witness_return_row witness_callback_boundaries)

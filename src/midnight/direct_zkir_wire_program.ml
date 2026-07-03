@@ -44,6 +44,15 @@ let unique_rows key rows =
            Hashtbl.add seen key_value ();
            true))
 
+let unique_strings values =
+  let seen = Hashtbl.create 32 in
+  values
+  |> List.filter (fun value ->
+         if Hashtbl.mem seen value then false
+         else (
+           Hashtbl.add seen value ();
+           true))
+
 let wire_opcode_of_draft_opcode = function
   | "draft.assign-expression" -> "wire.assign"
   | "draft.branch" -> "wire.branch"
@@ -94,16 +103,18 @@ let value_names_from_ref_field field instructions =
   |> List.filter_map (function
        | `Assoc _ as value -> assoc_string "compactName" value
        | _ -> None)
-  |> List.sort_uniq String.compare
+  |> unique_strings
 
 let wire_table_refs_by_value_names names wire_table =
-  let wanted = Hashtbl.create 16 in
-  names |> List.iter (fun name -> Hashtbl.replace wanted name ());
+  let rows_by_name = Hashtbl.create 16 in
   wire_table
-  |> List.filter (fun wire ->
+  |> List.iter (fun wire ->
          match (assoc_string "sourceKind" wire, assoc_string "valueName" wire) with
-         | Some "value", Some value_name -> Hashtbl.mem wanted value_name
-         | _ -> false)
+         | Some "value", Some value_name ->
+             if not (Hashtbl.mem rows_by_name value_name) then
+               Hashtbl.add rows_by_name value_name wire
+         | _ -> ());
+  names |> List.filter_map (Hashtbl.find_opt rows_by_name)
 
 let ledger_wire_refs_for_field field instructions wire_table =
   let names = value_names_from_ref_field field instructions in

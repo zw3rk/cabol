@@ -114,11 +114,18 @@ alias now has focused direct-handoff coverage for scalar and exact
 comparison fixtures now cover scalar and exact `Bytes<32>` disclosed
 writes and reach `ready-for-byte-comparison` / `byte-match` through the
 same comparison artifact, proving comparison plumbing rather than
-independent real-Compact semantic equivalence. Full MZK-L still needs
-independent semantic comparison or verified-promotion evidence, grouped
-output ordering, and map-output semantics. Other shapes remain
-candidate-only, unavailable, or explicitly blocked until their MZK
-milestones land.
+independent real-Compact semantic equivalence. Simple
+`MOVE CORRESPONDING ... WITH DISCLOSURE` group writes now preserve
+source leaf order through the direct boundary, local proof outputs,
+wire-program / encoder handoff, raw artifact metadata, and IrSource
+`ledger-write` output map rows, even when ledger declaration order
+differs. Ordered `ledgerWriteEvents` now also preserve repeated
+disclosed writes with one-based source traversal ordinals while keeping
+the legacy `ledgerWrites` list deduplicated. Full MZK-L still needs
+independent semantic comparison or verified-promotion evidence, branch
+path/runtime write semantics, a final duplicate-write acceptance policy,
+and map-output semantics. Other shapes remain candidate-only,
+unavailable, or explicitly blocked until their MZK milestones land.
 Mentions of the
 old hash-call, reversed disclosure, byte/scalar conflation, or
 truncating behavior in those documents are negative-test fixtures, not

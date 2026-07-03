@@ -171,6 +171,179 @@
             "mapBoundary": null
           }
         ],
+        "ledgerWriteEvents": [
+          {
+            "writeOrdinal": 1,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "board_status",
+            "target": {
+              "source": "BOARD-STATUS",
+              "compact": "board_status",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "1",
+              "compact": "1",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "BOARD-STATUS",
+              "compactName": "board_status",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 46,
+              "line_end": 46,
+              "col_start": 4,
+              "col_end": 42
+            }
+          },
+          {
+            "writeOrdinal": 2,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "current_message",
+            "target": {
+              "source": "CURRENT-MESSAGE",
+              "compact": "current_message",
+              "compactType": "Bytes<64>",
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "PASSING-MESSAGE",
+              "compact": "passing_message",
+              "compactType": "Bytes<64>",
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "CURRENT-MESSAGE",
+              "compactName": "current_message",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Bytes<64>",
+              "occursCount": null,
+              "picture": "X(64)",
+              "usage": null,
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 47,
+              "line_end": 47,
+              "col_start": 4,
+              "col_end": 59
+            }
+          },
+          {
+            "writeOrdinal": 3,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "author_public_key",
+            "target": {
+              "source": "AUTHOR-PUBLIC-KEY",
+              "compact": "author_public_key",
+              "compactType": "Bytes<32>",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "DERIVED-KEY",
+              "compact": "derived_key",
+              "compactType": "Bytes<32>",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "AUTHOR-PUBLIC-KEY",
+              "compactName": "author_public_key",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Bytes<32>",
+              "occursCount": null,
+              "picture": "X(32)",
+              "usage": "OCTET-VECTOR",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 48,
+              "line_end": 48,
+              "col_start": 4,
+              "col_end": 57
+            }
+          }
+        ],
         "witnessCallbacks": [
           {
             "sourceName": "GET-LOCAL-WITNESS",
@@ -494,6 +667,179 @@
             "vectorElementKind": null,
             "mapOf": null,
             "mapBoundary": null
+          }
+        ],
+        "ledgerWriteEvents": [
+          {
+            "writeOrdinal": 1,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "board_status",
+            "target": {
+              "source": "BOARD-STATUS",
+              "compact": "board_status",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "0",
+              "compact": "0",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "BOARD-STATUS",
+              "compactName": "board_status",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 71,
+              "line_end": 71,
+              "col_start": 4,
+              "col_end": 42
+            }
+          },
+          {
+            "writeOrdinal": 2,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "current_message",
+            "target": {
+              "source": "CURRENT-MESSAGE",
+              "compact": "current_message",
+              "compactType": "Bytes<64>",
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "\"\"",
+              "compact": "pad(64, \"\")",
+              "compactType": "Field",
+              "exactByteLength": null,
+              "boundaryKind": "field",
+              "byteLengthPolicy": null,
+              "minimumInteger": null,
+              "fieldPayloadRequired": true,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "CURRENT-MESSAGE",
+              "compactName": "current_message",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Bytes<64>",
+              "occursCount": null,
+              "picture": "X(64)",
+              "usage": null,
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 72,
+              "line_end": 72,
+              "col_start": 4,
+              "col_end": 50
+            }
+          },
+          {
+            "writeOrdinal": 3,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "author_public_key",
+            "target": {
+              "source": "AUTHOR-PUBLIC-KEY",
+              "compact": "author_public_key",
+              "compactType": "Bytes<32>",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "LOW-VALUES",
+              "compact": "pad(32, \"\")",
+              "compactType": "Field",
+              "exactByteLength": null,
+              "boundaryKind": "field",
+              "byteLengthPolicy": null,
+              "minimumInteger": null,
+              "fieldPayloadRequired": true,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "AUTHOR-PUBLIC-KEY",
+              "compactName": "author_public_key",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Bytes<32>",
+              "occursCount": null,
+              "picture": "X(32)",
+              "usage": "OCTET-VECTOR",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 73,
+              "line_end": 73,
+              "col_start": 4,
+              "col_end": 56
+            }
           }
         ],
         "witnessCallbacks": [
@@ -1407,6 +1753,179 @@
             "mapBoundary": null
           }
         ],
+        "ledgerWriteEvents": [
+          {
+            "writeOrdinal": 1,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "board_status",
+            "target": {
+              "source": "BOARD-STATUS",
+              "compact": "board_status",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "1",
+              "compact": "1",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "BOARD-STATUS",
+              "compactName": "board_status",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 46,
+              "line_end": 46,
+              "col_start": 4,
+              "col_end": 42
+            }
+          },
+          {
+            "writeOrdinal": 2,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "current_message",
+            "target": {
+              "source": "CURRENT-MESSAGE",
+              "compact": "current_message",
+              "compactType": "Bytes<64>",
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "PASSING-MESSAGE",
+              "compact": "passing_message",
+              "compactType": "Bytes<64>",
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "CURRENT-MESSAGE",
+              "compactName": "current_message",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Bytes<64>",
+              "occursCount": null,
+              "picture": "X(64)",
+              "usage": null,
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 47,
+              "line_end": 47,
+              "col_start": 4,
+              "col_end": 59
+            }
+          },
+          {
+            "writeOrdinal": 3,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "author_public_key",
+            "target": {
+              "source": "AUTHOR-PUBLIC-KEY",
+              "compact": "author_public_key",
+              "compactType": "Bytes<32>",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "DERIVED-KEY",
+              "compact": "derived_key",
+              "compactType": "Bytes<32>",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "AUTHOR-PUBLIC-KEY",
+              "compactName": "author_public_key",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Bytes<32>",
+              "occursCount": null,
+              "picture": "X(32)",
+              "usage": "OCTET-VECTOR",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 48,
+              "line_end": 48,
+              "col_start": 4,
+              "col_end": 57
+            }
+          }
+        ],
         "returnType": "[]",
         "returnExactByteLength": null,
         "returnBoundary": {
@@ -1696,6 +2215,179 @@
               }
             }
           ],
+          "ledgerWriteEvents": [
+            {
+              "writeOrdinal": 1,
+              "writeKind": "assignment",
+              "outputKind": "ledger-write",
+              "compactName": "board_status",
+              "target": {
+                "source": "BOARD-STATUS",
+                "compact": "board_status",
+                "compactType": "Uint<64>",
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "source": {
+                "source": "1",
+                "compact": "1",
+                "compactType": "Uint<64>",
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "boundary": {
+                "role": "ledger-write",
+                "sourceName": "BOARD-STATUS",
+                "compactName": "board_status",
+                "storage": "ledger",
+                "groupPath": [ "BOARD-PUBLIC-STATE" ],
+                "compactType": "Uint<64>",
+                "occursCount": null,
+                "picture": "9",
+                "usage": null,
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              },
+              "location": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 46,
+                "line_end": 46,
+                "col_start": 4,
+                "col_end": 42
+              }
+            },
+            {
+              "writeOrdinal": 2,
+              "writeKind": "assignment",
+              "outputKind": "ledger-write",
+              "compactName": "current_message",
+              "target": {
+                "source": "CURRENT-MESSAGE",
+                "compact": "current_message",
+                "compactType": "Bytes<64>",
+                "exactByteLength": 64,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "max",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "source": {
+                "source": "PASSING-MESSAGE",
+                "compact": "passing_message",
+                "compactType": "Bytes<64>",
+                "exactByteLength": 64,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "max",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "boundary": {
+                "role": "ledger-write",
+                "sourceName": "CURRENT-MESSAGE",
+                "compactName": "current_message",
+                "storage": "ledger",
+                "groupPath": [ "BOARD-PUBLIC-STATE" ],
+                "compactType": "Bytes<64>",
+                "occursCount": null,
+                "picture": "X(64)",
+                "usage": null,
+                "exactByteLength": 64,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "max",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              },
+              "location": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 47,
+                "line_end": 47,
+                "col_start": 4,
+                "col_end": 59
+              }
+            },
+            {
+              "writeOrdinal": 3,
+              "writeKind": "assignment",
+              "outputKind": "ledger-write",
+              "compactName": "author_public_key",
+              "target": {
+                "source": "AUTHOR-PUBLIC-KEY",
+                "compact": "author_public_key",
+                "compactType": "Bytes<32>",
+                "exactByteLength": 32,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "exact",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "source": {
+                "source": "DERIVED-KEY",
+                "compact": "derived_key",
+                "compactType": "Bytes<32>",
+                "exactByteLength": 32,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "exact",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "boundary": {
+                "role": "ledger-write",
+                "sourceName": "AUTHOR-PUBLIC-KEY",
+                "compactName": "author_public_key",
+                "storage": "ledger",
+                "groupPath": [ "BOARD-PUBLIC-STATE" ],
+                "compactType": "Bytes<32>",
+                "occursCount": null,
+                "picture": "X(32)",
+                "usage": "OCTET-VECTOR",
+                "exactByteLength": 32,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "exact",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              },
+              "location": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 48,
+                "line_end": 48,
+                "col_start": 4,
+                "col_end": 57
+              }
+            }
+          ],
           "returnValue": {
             "outputKind": "return-value",
             "producedBy": "proof-circuit",
@@ -1864,6 +2556,179 @@
             "vectorElementKind": null,
             "mapOf": null,
             "mapBoundary": null
+          }
+        ],
+        "ledgerWriteEvents": [
+          {
+            "writeOrdinal": 1,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "board_status",
+            "target": {
+              "source": "BOARD-STATUS",
+              "compact": "board_status",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "0",
+              "compact": "0",
+              "compactType": "Uint<64>",
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "BOARD-STATUS",
+              "compactName": "board_status",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Uint<64>",
+              "occursCount": null,
+              "picture": "9",
+              "usage": null,
+              "exactByteLength": null,
+              "boundaryKind": "uint",
+              "byteLengthPolicy": null,
+              "minimumInteger": 0,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 71,
+              "line_end": 71,
+              "col_start": 4,
+              "col_end": 42
+            }
+          },
+          {
+            "writeOrdinal": 2,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "current_message",
+            "target": {
+              "source": "CURRENT-MESSAGE",
+              "compact": "current_message",
+              "compactType": "Bytes<64>",
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "\"\"",
+              "compact": "pad(64, \"\")",
+              "compactType": "Field",
+              "exactByteLength": null,
+              "boundaryKind": "field",
+              "byteLengthPolicy": null,
+              "minimumInteger": null,
+              "fieldPayloadRequired": true,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "CURRENT-MESSAGE",
+              "compactName": "current_message",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Bytes<64>",
+              "occursCount": null,
+              "picture": "X(64)",
+              "usage": null,
+              "exactByteLength": 64,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "max",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 72,
+              "line_end": 72,
+              "col_start": 4,
+              "col_end": 50
+            }
+          },
+          {
+            "writeOrdinal": 3,
+            "writeKind": "assignment",
+            "outputKind": "ledger-write",
+            "compactName": "author_public_key",
+            "target": {
+              "source": "AUTHOR-PUBLIC-KEY",
+              "compact": "author_public_key",
+              "compactType": "Bytes<32>",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "source": {
+              "source": "LOW-VALUES",
+              "compact": "pad(32, \"\")",
+              "compactType": "Field",
+              "exactByteLength": null,
+              "boundaryKind": "field",
+              "byteLengthPolicy": null,
+              "minimumInteger": null,
+              "fieldPayloadRequired": true,
+              "vectorElementType": null,
+              "vectorElementKind": null
+            },
+            "boundary": {
+              "role": "ledger-write",
+              "sourceName": "AUTHOR-PUBLIC-KEY",
+              "compactName": "author_public_key",
+              "storage": "ledger",
+              "groupPath": [ "BOARD-PUBLIC-STATE" ],
+              "compactType": "Bytes<32>",
+              "occursCount": null,
+              "picture": "X(32)",
+              "usage": "OCTET-VECTOR",
+              "exactByteLength": 32,
+              "boundaryKind": "bytes",
+              "byteLengthPolicy": "exact",
+              "minimumInteger": null,
+              "fieldPayloadRequired": false,
+              "vectorElementType": null,
+              "vectorElementKind": null,
+              "mapOf": null,
+              "mapBoundary": null
+            },
+            "location": {
+              "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+              "line_start": 73,
+              "line_end": 73,
+              "col_start": 4,
+              "col_end": 56
+            }
           }
         ],
         "returnType": "[]",
@@ -2151,6 +3016,179 @@
                 "vectorElementKind": null,
                 "mapOf": null,
                 "mapBoundary": null
+              }
+            }
+          ],
+          "ledgerWriteEvents": [
+            {
+              "writeOrdinal": 1,
+              "writeKind": "assignment",
+              "outputKind": "ledger-write",
+              "compactName": "board_status",
+              "target": {
+                "source": "BOARD-STATUS",
+                "compact": "board_status",
+                "compactType": "Uint<64>",
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "source": {
+                "source": "0",
+                "compact": "0",
+                "compactType": "Uint<64>",
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "boundary": {
+                "role": "ledger-write",
+                "sourceName": "BOARD-STATUS",
+                "compactName": "board_status",
+                "storage": "ledger",
+                "groupPath": [ "BOARD-PUBLIC-STATE" ],
+                "compactType": "Uint<64>",
+                "occursCount": null,
+                "picture": "9",
+                "usage": null,
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              },
+              "location": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 71,
+                "line_end": 71,
+                "col_start": 4,
+                "col_end": 42
+              }
+            },
+            {
+              "writeOrdinal": 2,
+              "writeKind": "assignment",
+              "outputKind": "ledger-write",
+              "compactName": "current_message",
+              "target": {
+                "source": "CURRENT-MESSAGE",
+                "compact": "current_message",
+                "compactType": "Bytes<64>",
+                "exactByteLength": 64,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "max",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "source": {
+                "source": "\"\"",
+                "compact": "pad(64, \"\")",
+                "compactType": "Field",
+                "exactByteLength": null,
+                "boundaryKind": "field",
+                "byteLengthPolicy": null,
+                "minimumInteger": null,
+                "fieldPayloadRequired": true,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "boundary": {
+                "role": "ledger-write",
+                "sourceName": "CURRENT-MESSAGE",
+                "compactName": "current_message",
+                "storage": "ledger",
+                "groupPath": [ "BOARD-PUBLIC-STATE" ],
+                "compactType": "Bytes<64>",
+                "occursCount": null,
+                "picture": "X(64)",
+                "usage": null,
+                "exactByteLength": 64,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "max",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              },
+              "location": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 72,
+                "line_end": 72,
+                "col_start": 4,
+                "col_end": 50
+              }
+            },
+            {
+              "writeOrdinal": 3,
+              "writeKind": "assignment",
+              "outputKind": "ledger-write",
+              "compactName": "author_public_key",
+              "target": {
+                "source": "AUTHOR-PUBLIC-KEY",
+                "compact": "author_public_key",
+                "compactType": "Bytes<32>",
+                "exactByteLength": 32,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "exact",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "source": {
+                "source": "LOW-VALUES",
+                "compact": "pad(32, \"\")",
+                "compactType": "Field",
+                "exactByteLength": null,
+                "boundaryKind": "field",
+                "byteLengthPolicy": null,
+                "minimumInteger": null,
+                "fieldPayloadRequired": true,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "boundary": {
+                "role": "ledger-write",
+                "sourceName": "AUTHOR-PUBLIC-KEY",
+                "compactName": "author_public_key",
+                "storage": "ledger",
+                "groupPath": [ "BOARD-PUBLIC-STATE" ],
+                "compactType": "Bytes<32>",
+                "occursCount": null,
+                "picture": "X(32)",
+                "usage": "OCTET-VECTOR",
+                "exactByteLength": 32,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "exact",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": null,
+                "mapBoundary": null
+              },
+              "location": {
+                "filename": "test/golden/midnight/privacy_bulletin_board/privacy_bulletin_board.cabol",
+                "line_start": 73,
+                "line_end": 73,
+                "col_start": 4,
+                "col_end": 56
               }
             }
           ],

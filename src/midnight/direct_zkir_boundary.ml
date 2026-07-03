@@ -277,6 +277,7 @@ let ledger_write_for_expr ledger_names expr =
 type boundary_acc = {
   ledger_reads : string list;
   ledger_writes : string list;
+  ledger_write_events : Yojson.Safe.t list;
   map_lookup_evidence : Yojson.Safe.t list;
   witness_callbacks : Yojson.Safe.t list;
   disclosure_moves : Yojson.Safe.t list;
@@ -288,6 +289,7 @@ let empty_acc =
   {
     ledger_reads = [];
     ledger_writes = [];
+    ledger_write_events = [];
     map_lookup_evidence = [];
     witness_callbacks = [];
     disclosure_moves = [];
@@ -299,6 +301,7 @@ let merge_acc left right =
   {
     ledger_reads = unique_strings (left.ledger_reads @ right.ledger_reads);
     ledger_writes = unique_strings (left.ledger_writes @ right.ledger_writes);
+    ledger_write_events = left.ledger_write_events @ right.ledger_write_events;
     map_lookup_evidence =
       left.map_lookup_evidence @ right.map_lookup_evidence;
     witness_callbacks = left.witness_callbacks @ right.witness_callbacks;
@@ -452,6 +455,47 @@ let map_disclosure_json ir map_name key value loc =
       ("location", loc_to_yojson loc);
     ]
 
+let declaration_boundary_or_name_json ir role name =
+  match find_decl_by_compact ir name with
+  | Some decl -> declaration_boundary_json ~role decl
+  | None -> `Assoc [ ("role", `String role); ("compactName", `String name) ]
+
+let ledger_write_event_with_ordinal index = function
+  | `Assoc fields -> `Assoc (("writeOrdinal", `Int (index + 1)) :: fields)
+  | event ->
+      `Assoc [ ("writeOrdinal", `Int (index + 1)); ("event", event) ]
+
+let ledger_write_events_with_ordinals events =
+  List.mapi ledger_write_event_with_ordinal events
+
+let assignment_ledger_write_event_json ir target source loc =
+  `Assoc
+    [
+      ("writeKind", `String "assignment");
+      ("outputKind", `String "ledger-write");
+      ("compactName", `String target.compact);
+      ("target", expression_boundary_json ir target);
+      ("source", expression_boundary_json ir source);
+      ( "boundary",
+        declaration_boundary_or_name_json ir "ledger-write" target.compact );
+      ("location", loc_to_yojson loc);
+    ]
+
+let map_ledger_write_event_json ir map_name key value loc =
+  `Assoc
+    [
+      ("writeKind", `String "map-insert");
+      ("outputKind", `String "ledger-write");
+      ("compactName", `String map_name);
+      ("promotionStatus", `String "blocked-map-output-semantics-not-lowered");
+      ("mapName", `String map_name);
+      ("key", expression_boundary_json ir key);
+      ("value", expression_boundary_json ir value);
+      ( "boundary",
+        declaration_boundary_or_name_json ir "ledger-write" map_name );
+      ("location", loc_to_yojson loc);
+    ]
+
 let rejection_json code reason loc =
   `Assoc
     [
@@ -469,8 +513,13 @@ let display_json ir message loc =
 
 let rec boundary_of_statement ir ledger_names = function
   | Assign { target; source; disclosure; loc } ->
+      let ledger_writes = ledger_write_for_expr ledger_names target in
+      let ledger_write_events =
+        if ledger_writes = [] then []
+        else [ assignment_ledger_write_event_json ir target source loc ]
+      in
       merge_acc
-        { empty_acc with ledger_writes = ledger_write_for_expr ledger_names target }
+        { empty_acc with ledger_writes; ledger_write_events }
         (acc_of_expr ir ledger_names loc source)
       |> fun acc ->
       if disclosure then
@@ -482,9 +531,14 @@ let rec boundary_of_statement ir ledger_names = function
       else acc
   | MapInsert { map_name; key; value; disclosure; loc } ->
       let writes = if Hashtbl.mem ledger_names map_name then [ map_name ] else [] in
+      let ledger_write_events =
+        if writes = [] then []
+        else [ map_ledger_write_event_json ir map_name key value loc ]
+      in
       let acc =
         [ acc_of_expr ir ledger_names loc key; acc_of_expr ir ledger_names loc value ]
-        |> List.fold_left merge_acc { empty_acc with ledger_writes = writes }
+        |> List.fold_left merge_acc
+             { empty_acc with ledger_writes = writes; ledger_write_events }
       in
       if disclosure then
         {
@@ -543,11 +597,7 @@ let unique_json_by_string field rows =
            | _ -> true)
        | _ -> true)
 
-let declaration_for_name_json ir role name =
-  match find_decl_by_compact ir name with
-  | Some decl -> declaration_boundary_json ~role decl
-  | None ->
-      `Assoc [ ("role", `String role); ("compactName", `String name) ]
+let declaration_for_name_json = declaration_boundary_or_name_json
 
 let proof_return_boundary_json compact_type =
   `Assoc
@@ -659,7 +709,8 @@ let local_proof_inputs_json ?(map_lookup_evidence = []) public_arg_boundaries
         );
       ])
 
-let local_proof_outputs_json return_type return_boundary ledger_write_boundaries =
+let local_proof_outputs_json ?(ledger_write_events = []) return_type
+    return_boundary ledger_write_boundaries =
   `Assoc
     [
       ("version", `Int 1);
@@ -668,6 +719,7 @@ let local_proof_outputs_json return_type return_boundary ledger_write_boundaries
           (List.map
              (local_proof_output_row ~output_kind:"ledger-write")
              ledger_write_boundaries) );
+      ("ledgerWriteEvents", `List ledger_write_events);
       ("returnValue", local_proof_return_output_json return_type return_boundary);
     ]
 
@@ -704,6 +756,9 @@ let circuit_boundary_json ir ledger_names witness_names circuit =
       (declaration_for_name_json ir "ledger-write")
       boundary.ledger_writes
   in
+  let ledger_write_events =
+    ledger_write_events_with_ordinals boundary.ledger_write_events
+  in
   let witness_callback_boundaries =
     unique_json_by_string "compactName" boundary.witness_callbacks
   in
@@ -734,6 +789,7 @@ let circuit_boundary_json ir ledger_names witness_names circuit =
     @ [
         ("ledgerWrites", string_list_json boundary.ledger_writes);
         ("ledgerWriteBoundaries", `List ledger_write_boundaries);
+        ("ledgerWriteEvents", `List ledger_write_events);
         ("witnessCallbacks", `List witness_callback_boundaries);
         ("disclosureMoves", `List boundary.disclosure_moves);
         ("rejectionPoints", `List boundary.rejection_points);
@@ -745,7 +801,8 @@ let circuit_boundary_json ir ledger_names witness_names circuit =
             public_arg_boundaries ledger_read_boundaries
             witness_callback_boundaries );
         ( "localProofOutputs",
-          local_proof_outputs_json circuit.return_type return_boundary
+          local_proof_outputs_json ~ledger_write_events circuit.return_type
+            return_boundary
             ledger_write_boundaries );
         ("location", loc_to_yojson circuit.loc);
       ])
