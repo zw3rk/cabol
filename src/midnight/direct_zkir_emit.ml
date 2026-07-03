@@ -2112,6 +2112,18 @@ let bytes_width_of_type = function
       | _ -> None)
   | _ -> None
 
+let bytes_width_of_type_allow_empty = function
+  | Some typ when string_has_prefix ~prefix:"Bytes<" typ
+                  && string_has_suffix ~suffix:">" typ -> (
+      let prefix_len = String.length "Bytes<" in
+      let width_text =
+        String.sub typ prefix_len (String.length typ - prefix_len - 1)
+      in
+      match parse_int_opt width_text with
+      | Some width when width >= 0 -> Some width
+      | _ -> None)
+  | _ -> None
+
 let uint_bits_of_type = function
   | Some typ when string_has_prefix ~prefix:"Uint<" typ
                   && string_has_suffix ~suffix:">" typ -> (
@@ -4183,13 +4195,18 @@ let lower_literal_instruction ctx circuit instruction =
       match json_string_value "outputExpressionWireId" payload with
       | None -> add_ir_source_blocker ctx "official-irsource-literal-output-missing"
       | Some output_wire_id -> (
-          match wire_widths ctx circuit output_wire_id with
+          let expression_type =
+            payload_type_or_wire_type payload "expressionType" circuit
+              output_wire_id
+          in
+          let literal_wire_widths =
+            match (instruction.opcode, bytes_width_of_type_allow_empty expression_type) with
+            | (Expr_bytes_literal | Expr_pad_bytes_literal), Some 0 -> Ok []
+            | _ -> wire_widths ctx circuit output_wire_id
+          in
+          match literal_wire_widths with
           | Error reason -> add_ir_source_blocker_or_defer ctx reason
           | Ok widths -> (
-              let expression_type =
-                payload_type_or_wire_type payload "expressionType" circuit
-                  output_wire_id
-              in
               match instruction.opcode with
               | Expr_boolean_literal -> (
                   match (bool_literal_value (literal_value payload), expression_type) with
@@ -4236,7 +4253,7 @@ let lower_literal_instruction ctx circuit instruction =
               | Expr_bytes_literal -> (
                   match (string_literal_value (literal_value payload), expression_type) with
                   | Ok bytes, Some typ -> (
-                      match bytes_width_of_type (Some typ) with
+                      match bytes_width_of_type_allow_empty (Some typ) with
                       | None ->
                           add_ir_source_blocker ctx
                             "official-irsource-bytes-literal-type-unsupported"
@@ -4255,7 +4272,7 @@ let lower_literal_instruction ctx circuit instruction =
               | Expr_pad_bytes_literal -> (
                   match (string_literal_value (literal_value payload), expression_type) with
                   | Ok bytes, Some typ -> (
-                      match bytes_width_of_type (Some typ) with
+                      match bytes_width_of_type_allow_empty (Some typ) with
                       | None ->
                           add_ir_source_blocker ctx
                             "official-irsource-pad-bytes-literal-type-unsupported"
@@ -4514,6 +4531,28 @@ let operation_id_is_reject circuit operation_id =
   | Some { opcode = Wire_reject; _ } -> true
   | _ -> false
 
+let branch_reject_guard_condition_wire_ids circuit =
+  circuit.instructions
+  |> List.filter_map (fun (instruction : instruction) ->
+         match (instruction.opcode, instruction.encoder_payload) with
+         | Wire_branch, Some payload -> (
+             match json_string_value "conditionExpressionInputWireId" payload with
+             | None -> None
+             | Some condition_wire_id ->
+                 let then_ids = assoc_string_list "thenOperationIds" payload in
+                 let else_ids = assoc_string_list "elseOperationIds" payload in
+                 let guard_reject =
+                   match (then_ids, else_ids) with
+                   | [ reject_id ], [] when operation_id_is_reject circuit reject_id ->
+                       true
+                   | [], [ reject_id ] when operation_id_is_reject circuit reject_id ->
+                       true
+                   | _ -> false
+                 in
+                 if guard_reject then Some condition_wire_id else None)
+         | _ -> None)
+  |> unique_strings
+
 let lower_branch_reject_guard_instruction ctx circuit instruction =
   match instruction.encoder_payload with
   | None -> false
@@ -4534,6 +4573,7 @@ let lower_branch_reject_guard_instruction ctx circuit instruction =
           match reject_id with
           | None -> false
           | Some reject_id -> (
+              mark_operation_skipped ctx reject_id;
               match scalar_wire_memory ctx condition_wire_id with
               | Error reason ->
                   add_ir_source_blocker_or_defer ctx reason;
@@ -4546,7 +4586,6 @@ let lower_branch_reject_guard_instruction ctx circuit instruction =
                         ~a:condition_index
                   in
                   emit_assert ~source_instruction:instruction ctx assertion_index;
-                  mark_operation_skipped ctx reject_id;
                   true)))
 
 let branch_assignment_pair_is_disclosed_ledger_write circuit pair =
@@ -5286,20 +5325,24 @@ let map_lookup_lowering_evidence_json circuit =
 
 let witness_private_input_lowering_json circuit =
   let private_inputs = witness_callback_return_inputs circuit in
+  let assertion_boundary_wire_ids =
+    branch_reject_guard_condition_wire_ids circuit
+  in
   let proof_boundary =
     circuit.ledger_read_wire_ids <> [] || circuit.ledger_write_wire_ids <> []
     ||
     (Option.value circuit.return_type ~default:"[]" <> "[]"
     && circuit.return_wire_ids <> [])
+    || assertion_boundary_wire_ids <> []
   in
   let boundary_output_wire_ids =
     circuit.ledger_write_wire_ids @ circuit.return_wire_ids
   in
-  let witness_reaches_boundary output_wire_id =
+  let witness_reaches_any_boundary boundary_wire_ids output_wire_id =
     let visited = Hashtbl.create 16 in
     let rec visit wire_id =
       if Hashtbl.mem visited wire_id then false
-      else if List.mem wire_id boundary_output_wire_ids then true
+      else if List.mem wire_id boundary_wire_ids then true
       else (
         Hashtbl.replace visited wire_id ();
         circuit.instructions
@@ -5308,6 +5351,11 @@ let witness_private_input_lowering_json circuit =
                && List.exists visit instruction.output_wire_ids))
     in
     visit output_wire_id
+  in
+  let supported_boundary_kinds output_boundary_connected
+      assertion_boundary_connected =
+    (if output_boundary_connected then [ "ledger-or-return-output" ] else [])
+    @ if assertion_boundary_connected then [ "guard-assertion" ] else []
   in
   let lowering_status private_input_bound boundary_connected =
     if private_input_bound && proof_boundary && boundary_connected then
@@ -5363,11 +5411,22 @@ let witness_private_input_lowering_json circuit =
                           && String.equal private_wire_id output_wire_id)
              in
              let private_input_bound = Option.is_some private_input in
-             let boundary_connected =
+             let output_boundary_connected =
                match output_wire_id with
                | Some output_wire_id when private_input_bound ->
-                   witness_reaches_boundary output_wire_id
+                   witness_reaches_any_boundary boundary_output_wire_ids
+                     output_wire_id
                | _ -> false
+             in
+             let assertion_boundary_connected =
+               match output_wire_id with
+               | Some output_wire_id when private_input_bound ->
+                   witness_reaches_any_boundary assertion_boundary_wire_ids
+                     output_wire_id
+               | _ -> false
+             in
+             let boundary_connected =
+               output_boundary_connected || assertion_boundary_connected
              in
              let private_return_type, private_widths =
                match private_input with
@@ -5404,7 +5463,17 @@ let witness_private_input_lowering_json circuit =
                      | Some widths -> json_int_list widths
                      | None -> field_widths_json private_return_type );
                    ("proofBoundaryPresent", `Bool proof_boundary);
+                   ( "ledgerOrReturnProofBoundaryConnected",
+                     `Bool output_boundary_connected );
+                   ( "assertionProofBoundaryWireIds",
+                     string_list_json assertion_boundary_wire_ids );
+                   ( "assertionProofBoundaryConnected",
+                     `Bool assertion_boundary_connected );
                    ("supportedProofBoundaryConnected", `Bool boundary_connected);
+                   ( "supportedProofBoundaryKinds",
+                     string_list_json
+                       (supported_boundary_kinds output_boundary_connected
+                          assertion_boundary_connected) );
                    ("privateProofInputBound", `Bool private_input_bound);
                    ( "privateProofInputBindingKind",
                      if private_input_bound then

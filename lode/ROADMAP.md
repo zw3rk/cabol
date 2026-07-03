@@ -98,16 +98,20 @@ promotes through verified official-direct replay:
 `proof-setup` and private IrSource chunks kept out of public input
 declarations. Runtime-only witness callbacks still remain
 `impure-witness-runtime`; witness callbacks that merely coexist with a
-proof boundary but do not reach a supported ledger-output or
-return-output boundary now remain blocked by
+proof boundary but do not reach a supported ledger-output,
+return-output, or guard-assertion boundary now remain blocked by
 `witness-private-input-not-connected-to-supported-proof-boundary`.
-The first real bulletin-board witness flow is now staged at the IrSource
-candidate layer: `post_message` has a ready v2 IrSource JSON sidecar,
-private witness chunks for `SECRET-KEY`, a guard `assert` for
-`BB-POST-001`, and typed ledger outputs for status, message, and author
-key. Full bulletin-board official-direct success remains MZK-M work
-because `clear_message` still needs authorization-assertion proof-boundary
-semantics before its witness-derived reject guard can be promoted. The
+The real bulletin-board witness flow is now staged at the IrSource
+candidate layer for both entry points: `post_message` has a ready v2
+IrSource JSON sidecar, private witness chunks for `SECRET-KEY`, a guard
+`assert` for `BB-POST-001`, and typed ledger outputs for status, message,
+and author key; `clear_message` has a ready v2 IrSource JSON sidecar with
+private witness chunks, `persistent_hash`, vacancy and authorization
+guard assertions, and typed reset outputs. The authorization guard is a
+supported private proof boundary, not a public disclosure of the witness
+hash. Full bulletin-board official-direct success remains MZK-M work
+until replay/proof-runner promotion and Compact/direct comparison
+evidence cover the two-circuit privacy flow. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over

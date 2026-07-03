@@ -1319,16 +1319,19 @@ let test_midnight_artifacts_are_written _ =
   let official_text =
     read_file (Filename.concat dir "contract.direct-zkir-official-text.json")
   in
-  assert_contains "official text records one bulletin IrSource candidate"
-    {|"officialIrSourceJsonCandidateReadyCircuitCount": 1|} official_text;
+  assert_contains "official text records both bulletin IrSource candidates"
+    {|"officialIrSourceJsonCandidateReadyCircuitCount": 2|} official_text;
   assert_contains "official text emits post IrSource sidecar"
     {|"direct-zkir/official-text/post_message.ir-source-v2.zkir"|}
     official_text;
   assert_contains "official text emits post IrSource map sidecar"
     {|"direct-zkir/official-text/post_message.ir-source-v2.zkir.map.json"|}
     official_text;
-  assert_contains "official text lists only post as IrSource-ready"
-    {|"officialIrSourceJsonCandidateCircuits": [ "post_message" ]|}
+  assert_contains "official text emits clear IrSource sidecar"
+    {|"direct-zkir/official-text/clear_message.ir-source-v2.zkir"|}
+    official_text;
+  assert_contains "official text emits clear IrSource map sidecar"
+    {|"direct-zkir/official-text/clear_message.ir-source-v2.zkir.map.json"|}
     official_text;
   let official_text_json = Yojson.Safe.from_string official_text in
   let official_text_rows = json_list_field "circuits" official_text_json in
@@ -1350,6 +1353,10 @@ let test_midnight_artifacts_are_written _ =
                   label field
                   (Yojson.Safe.to_string value)))
   in
+  assert_equal ~msg:"official text lists both bulletin circuits as IrSource-ready"
+    [ "post_message"; "clear_message" ]
+    (json_string_list_field "official IrSource candidate circuits"
+       "officialIrSourceJsonCandidateCircuits" official_text_json);
   assert_bool "post message IrSource candidate is ready"
     (json_bool_field "officialIrSourceJsonCandidateReady"
        post_official_text_row);
@@ -1398,17 +1405,30 @@ let test_midnight_artifacts_are_written _ =
   assert_equal ~msg:"post witness promotion blockers" 0
     (List.length (json_list_field "officialPromotionBlockedBy"
                     post_witness_lowering));
-  assert_bool "clear message IrSource candidate is still blocked"
-    (not
-       (json_bool_field "officialIrSourceJsonCandidateReady"
+  assert_bool "clear message IrSource candidate is ready"
+    (json_bool_field "officialIrSourceJsonCandidateReady"
+       clear_official_text_row);
+  assert_equal ~msg:"clear message IrSource candidate path"
+    "direct-zkir/official-text/clear_message.ir-source-v2.zkir"
+    (json_string_field "officialIrSourceJsonCandidatePath"
+       clear_official_text_row);
+  assert_equal ~msg:"clear message IrSource map path"
+    "direct-zkir/official-text/clear_message.ir-source-v2.zkir.map.json"
+    (json_string_field "officialIrSourceJsonCandidateMapPath"
+       clear_official_text_row);
+  assert_equal ~msg:"clear message IrSource input count" 5
+    (json_int_field "officialIrSourceJsonCandidateNumInputs"
+       clear_official_text_row);
+  assert_equal ~msg:"clear message IrSource blockers" 0
+    (List.length
+       (json_list_field "officialIrSourceJsonCandidateBlockers"
           clear_official_text_row));
-  assert_equal ~msg:"clear message remaining IrSource blockers"
-    [
-      "official-irsource-type-unsupported";
-      "official-irsource-opcode-unsupported:wire.reject";
-    ]
-    (json_string_list_field "clear message blockers"
-       "officialIrSourceJsonCandidateBlockers" clear_official_text_row);
+  assert_json_bool_path "clear message IrSource internal shape"
+    [ "officialIrSourceJsonCandidateValidation"; "internalShapeReady" ]
+    true clear_official_text_row;
+  assert_json_bool_path "clear message IrSource external validation readiness"
+    [ "officialIrSourceJsonCandidateValidation"; "readyForExternalValidation" ]
+    true clear_official_text_row;
   let clear_witness_lowering =
     match
       json_path
@@ -1425,10 +1445,23 @@ let test_midnight_artifacts_are_written _ =
              "clear witness private input lowering expected list, got %s"
              (Yojson.Safe.to_string value))
   in
-  assert_json_string_path "clear witness lowering remains unconnected"
+  assert_json_string_path "clear witness lowering is promoted"
     [ "loweringStatus" ]
-    "private-input-bound-not-connected-to-supported-proof-boundary"
+    "private-input-bound-proof-semantics-promoted"
     clear_witness_lowering;
+  assert_json_bool_path "clear witness lowering does not disclose witness output"
+    [ "ledgerOrReturnProofBoundaryConnected" ] false clear_witness_lowering;
+  assert_json_bool_path "clear witness lowering reaches assertion boundary"
+    [ "assertionProofBoundaryConnected" ] true clear_witness_lowering;
+  assert_json_bool_path "clear witness lowering reaches supported boundary"
+    [ "supportedProofBoundaryConnected" ] true clear_witness_lowering;
+  assert_equal ~msg:"clear witness proof boundary kind"
+    [ "guard-assertion" ]
+    (json_string_list_field "clear witness proof boundary kinds"
+       "supportedProofBoundaryKinds" clear_witness_lowering);
+  assert_equal ~msg:"clear witness promotion blockers" 0
+    (List.length (json_list_field "officialPromotionBlockedBy"
+                    clear_witness_lowering));
   assert_bool "bulletin post circuit writes IrSource sidecar"
     (Sys.file_exists
        (Filename.concat dir
@@ -1437,6 +1470,14 @@ let test_midnight_artifacts_are_written _ =
     (Sys.file_exists
        (Filename.concat dir
           "direct-zkir/official-text/post_message.ir-source-v2.zkir.map.json"));
+  assert_bool "bulletin clear circuit writes IrSource sidecar"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/clear_message.ir-source-v2.zkir"));
+  assert_bool "bulletin clear circuit writes IrSource map sidecar"
+    (Sys.file_exists
+       (Filename.concat dir
+          "direct-zkir/official-text/clear_message.ir-source-v2.zkir.map.json"));
   let post_ir_source =
     read_file
       (Filename.concat dir
@@ -1484,6 +1525,55 @@ let test_midnight_artifacts_are_written _ =
     {|"outputValueName": "current_message"|} post_ir_source_map;
   assert_contains "post IrSource map labels author output"
     {|"outputValueName": "author_public_key"|} post_ir_source_map;
+  let clear_ir_source =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/clear_message.ir-source-v2.zkir")
+  in
+  let clear_ir_source_json = Yojson.Safe.from_string clear_ir_source in
+  let clear_ir_source_instructions =
+    json_list_field "instructions" clear_ir_source_json
+  in
+  let clear_ir_source_op_count op =
+    clear_ir_source_instructions
+    |> List.filter (fun row ->
+           match json_string_field_opt "op" row with
+           | Some actual -> String.equal actual op
+           | None -> false)
+    |> List.length
+  in
+  assert_equal ~msg:"clear IrSource input count" 5
+    (json_int_field "num_inputs" clear_ir_source_json);
+  assert_equal ~msg:"clear IrSource declares ledger snapshot chunks only" 3
+    (clear_ir_source_op_count "declare_pub_input");
+  assert_equal ~msg:"clear IrSource emits vacancy and auth assertions" 2
+    (clear_ir_source_op_count "assert");
+  assert_equal ~msg:"clear IrSource computes one persistent hash" 1
+    (clear_ir_source_op_count "persistent_hash");
+  assert_equal ~msg:"clear IrSource emits six ledger output chunks" 6
+    (clear_ir_source_op_count "output");
+  assert_equal ~msg:"clear IrSource lowers fixed-byte equality chunks" 3
+    (clear_ir_source_op_count "test_eq");
+  let clear_ir_source_map =
+    read_file
+      (Filename.concat dir
+         "direct-zkir/official-text/clear_message.ir-source-v2.zkir.map.json")
+  in
+  assert_contains "clear IrSource map records private witness binding"
+    {|"bindingKind": "witness-callback-return-private-input"|}
+    clear_ir_source_map;
+  assert_contains "clear IrSource map keeps witness chunks private"
+    {|"fieldIndices": [ 3, 4 ]|} clear_ir_source_map;
+  assert_contains "clear IrSource map maps auth guard to branch assert"
+    {|"sourceInstructionId": "instr-0005"|} clear_ir_source_map;
+  assert_contains "clear IrSource map records assert instruction"
+    {|"op": "assert"|} clear_ir_source_map;
+  assert_contains "clear IrSource map labels status reset output"
+    {|"outputValueName": "board_status"|} clear_ir_source_map;
+  assert_contains "clear IrSource map labels message reset output"
+    {|"outputValueName": "current_message"|} clear_ir_source_map;
+  assert_contains "clear IrSource map labels author reset output"
+    {|"outputValueName": "author_public_key"|} clear_ir_source_map;
   let direct_comparison =
     read_file (Filename.concat dir "contract.direct-zkir-comparison.json")
   in
