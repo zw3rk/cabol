@@ -3760,10 +3760,21 @@ proof-runner invocations with complete proof-circuit coverage, and
 digest-binds proof/verifier output arrays in the standalone replay
 artifact. Under verified serializer/proof-tool/proof-runner pins the
 bundle fixture now promotes the bulletin contract through the
-official-direct success gate with `officialZkir: true`. Remaining
-Midnight release work is to add audited real Compact/direct comparison
-evidence across both entry points and compatibility with public
-runner/tool contracts beyond the fake verified harness.
+official-direct success gate with `officialZkir: true`. The direct
+comparison path now also records an explicit
+`officialDirectComparisonGate` in the manifest and comparison summary,
+with proof-circuit counts, byte-comparison availability, match/mismatch
+counts, release-gate satisfaction, and the current advisory promotion
+mode. `Direct_zkir_comparison` can now read managed proof references
+from a separate `managedReferenceRoot`, so future audited runs do not
+need to copy references into the official-direct output tree. The focused
+bulletin fixtures cover both shapes: a standalone comparison uses a
+separate managed root, while the bundled official replay seeds controlled
+byte-reference evidence and reports two byte matches with no mismatches.
+Remaining Midnight release work is to replace that controlled reference
+fixture with audited real Compact/direct comparison evidence across both
+entry points and compatibility with public runner/tool contracts beyond
+the fake verified harness.
 The manifest now also records `directZkirArtifactStatus` entries for
 the CABOL-owned direct plan, boundary, draft, wire-program, encoder-input,
 raw-preview, raw-encoder, raw-text candidate, raw-artifact, and comparison

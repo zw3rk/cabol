@@ -125,9 +125,14 @@ the bundle to per-circuit v1 replay inputs, invokes the proof runner for
 both proof-required circuits, validates both proof/verifier outputs,
 records complete coverage, digest-binds the output arrays, and promotes
 the bulletin fixture to `officialZkir: true` under verified
-serializer/proof-tool/proof-runner pins. Remaining MZK-M work is to add
-audited real Compact/direct comparison evidence and public runner/tool
-compatibility beyond the fake verified harness. The
+serializer/proof-tool/proof-runner pins. CABOL now records an explicit
+`officialDirectComparisonGate` from `contract.direct-zkir-comparison.json`
+and the comparison renderer accepts a separate `managedReferenceRoot` for
+Compact-managed proof references; the bulletin comparison fixtures cover
+two proof-circuit byte matches under controlled references. Remaining
+MZK-M work is to replace that controlled evidence with audited real
+Compact/direct comparison evidence and public runner/tool compatibility
+beyond the fake verified harness. The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over

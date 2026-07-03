@@ -1096,6 +1096,70 @@ let direct_zkir_handoff_manifest_summary_json ~raw_artifact comparison =
     ]
     @ raw_artifact_validation_fields raw_artifact)
 
+let official_direct_comparison_gate_json comparison =
+  let proof_circuits =
+    match field_or_null "proofCircuits" comparison with
+    | `List rows ->
+        rows
+        |> List.filter_map (function `String circuit -> Some circuit | _ -> None)
+    | _ -> []
+  in
+  let proof_circuit_count = List.length proof_circuits in
+  let comparison_summary = field_or_null "comparisonSummary" comparison in
+  let byte_available_count =
+    assoc_int "byteComparisonAvailableCount" comparison_summary
+  in
+  let byte_match_count =
+    assoc_int "byteComparisonMatchCount" comparison_summary
+  in
+  let byte_mismatch_count =
+    assoc_int "byteComparisonMismatchCount" comparison_summary
+  in
+  let status =
+    if proof_circuit_count = 0 then "not-required-no-proof-circuits"
+    else if byte_mismatch_count > 0 then
+      "blocked-compact-direct-byte-mismatch"
+    else if
+      byte_match_count = proof_circuit_count
+      && byte_available_count = proof_circuit_count
+    then "compact-direct-byte-comparison-passed"
+    else if byte_available_count = 0 then "comparison-evidence-unavailable"
+    else "compact-direct-byte-comparison-incomplete"
+  in
+  let failures =
+    match status with
+    | "not-required-no-proof-circuits"
+    | "compact-direct-byte-comparison-passed" ->
+        []
+    | "blocked-compact-direct-byte-mismatch" ->
+        [ "official-direct-comparison-byte-mismatch" ]
+    | "comparison-evidence-unavailable" ->
+        [ "official-direct-comparison-evidence-unavailable" ]
+    | _ -> [ "official-direct-comparison-incomplete" ]
+  in
+  let release_gate_satisfied = failures = [] in
+  `Assoc
+    [
+      ("format", `String "cabol-official-direct-comparison-gate");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("status", `String status);
+      ("comparisonArtifact", `String "contract.direct-zkir-comparison.json");
+      ("comparisonStatus", field_or_null "status" comparison);
+      ("proofCircuits", string_list_json proof_circuits);
+      ("proofCircuitCount", `Int proof_circuit_count);
+      ("byteComparisonAvailableCount", `Int byte_available_count);
+      ("byteComparisonMatchCount", `Int byte_match_count);
+      ("byteComparisonMismatchCount", `Int byte_mismatch_count);
+      ("requiredForFullSupport", `Bool (proof_circuit_count > 0));
+      ("releaseGateSatisfied", `Bool release_gate_satisfied);
+      ("enforcedForOfficialSuccess", `Bool false);
+      ( "promotionGateMode",
+        `String
+          "advisory-until-public-compact-comparison-is-required-v1" );
+      ("failures", string_list_json failures);
+    ]
+
 let direct_zkir_comparison_manifest_summary_json comparison =
   let circuit_results =
     match assoc "circuits" comparison with
@@ -1164,6 +1228,8 @@ let direct_zkir_comparison_manifest_summary_json comparison =
         field_or_null "eligibleCircuits" comparison );
       ("proofCircuits", field_or_null "proofCircuits" comparison);
       ("comparisonSummary", field_or_null "comparisonSummary" comparison);
+      ( "officialDirectComparisonGate",
+        official_direct_comparison_gate_json comparison );
       ("circuitResults", `List circuit_results);
     ]
 
@@ -12508,6 +12574,8 @@ let artifact_manifest_json ~ir ~output_dir ~toolchain ~backend_mode
           official_proof_runner_replay_artifact_name );
       ( "directZkirComparisonStatus",
         direct_zkir_comparison_manifest_summary_json direct_zkir_comparison );
+      ( "officialDirectComparisonGate",
+        official_direct_comparison_gate_json direct_zkir_comparison );
       ( "directZkirRawPreviewFileStatus",
         direct_zkir_raw_preview_file_statuses_json ~output_dir
           ~preview_files:direct_zkir_sidecar_files.raw_preview_files

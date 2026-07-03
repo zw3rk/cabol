@@ -2972,10 +2972,22 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
      \  exit 0\n\
      fi\n\
      if [ \"$1\" = \"compile\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
-     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\"\n\
+     \  official_dir=$(dirname \"$2\")\n\
+     \  root_dir=$(dirname \"$(dirname \"$official_dir\")\")\n\
+     \  circuit=$(basename \"$2\" .zkir)\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\" \"$(dirname \"$7\")\" \"$root_dir/zkir\" \"$root_dir/keys\"\n\
      \  printf 'fake-bzkir:%s\\n' \"$2\" > \"$5\"\n\
      \  printf 'fake-prover:%s\\n' \"$4\" > \"$6\"\n\
      \  printf 'fake-verifier:%s\\n' \"$4\" > \"$7\"\n\
+     \  raw_ref=\"$root_dir/direct-zkir/raw-artifact/$circuit.zkir.experimental\"\n\
+     \  if [ -s \"$raw_ref\" ]; then\n\
+     \    cp \"$raw_ref\" \"$root_dir/zkir/$circuit.zkir\"\n\
+     \  else\n\
+     \    printf 'fake-managed-zkir:%s\\n' \"$2\" > \"$root_dir/zkir/$circuit.zkir\"\n\
+     \  fi\n\
+     \  cp \"$5\" \"$root_dir/zkir/$circuit.bzkir\"\n\
+     \  cp \"$6\" \"$root_dir/keys/$circuit.prover\"\n\
+     \  cp \"$7\" \"$root_dir/keys/$circuit.verifier\"\n\
      \  printf 'generated %s %s %s\\n' \"$5\" \"$6\" \"$7\"\n\
      \  exit 0\n\
      fi\n\
@@ -3297,6 +3309,22 @@ let test_midnight_single_circuit_bulletin_board_verified_official_replay_coverag
     {|"rawZkirEmitted": true|} bundle_manifest;
   assert_contains "bundle replay selects official backend"
     {|"backendModeStatus": "selected"|} bundle_manifest;
+  assert_contains "bundle replay records comparison gate"
+    {|"officialDirectComparisonGate": {|} bundle_manifest;
+  assert_contains "bundle replay passes comparison gate"
+    {|"status": "compact-direct-byte-comparison-passed"|} bundle_manifest;
+  assert_contains "bundle replay satisfies comparison release gate"
+    {|"releaseGateSatisfied": true|} bundle_manifest;
+  assert_contains "bundle replay records comparison advisory mode"
+    {|"enforcedForOfficialSuccess": false|} bundle_manifest;
+  assert_contains "bundle replay compares both proof circuits"
+    {|"proofCircuitCount": 2|} bundle_manifest;
+  assert_contains "bundle replay has two byte comparisons"
+    {|"byteComparisonAvailableCount": 2|} bundle_manifest;
+  assert_contains "bundle replay has two byte matches"
+    {|"byteComparisonMatchCount": 2|} bundle_manifest;
+  assert_contains "bundle replay has no byte mismatches"
+    {|"byteComparisonMismatchCount": 0|} bundle_manifest;
   assert_not_contains "bundle replay clears coverage blocker"
     "official-proof-runner-replay-incomplete-proof-circuit-coverage"
     bundle_manifest;
@@ -25412,7 +25440,7 @@ let test_midnight_direct_comparison_requires_proof_keys_for_reference _ =
   write_text_file (Filename.concat root "zkir/commit.bzkir") "fake-bzkir\n";
   let missing_keys =
     Cabol_midnight.Direct_zkir_comparison.proof_reference_json
-      ~output_dir:root "commit"
+      ~managed_reference_root:root "commit"
     |> Cabol_midnight.Midnight_ir.pp_json
   in
   assert_contains "proof reference records proof kind"
@@ -25429,7 +25457,7 @@ let test_midnight_direct_comparison_requires_proof_keys_for_reference _ =
   write_text_file (Filename.concat root "keys/commit.verifier") "fake-key\n";
   let with_keys =
     Cabol_midnight.Direct_zkir_comparison.proof_reference_json
-      ~output_dir:root "commit"
+      ~managed_reference_root:root "commit"
     |> Cabol_midnight.Midnight_ir.pp_json
   in
   assert_contains "proof reference with zkir and keys is available"
@@ -25445,6 +25473,7 @@ let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
   assert_equal [] ir.diagnostics;
   let root = make_temp_dir "cabol_midnight_direct_byte_comparison" in
   let out_dir = Filename.concat root "out" in
+  let managed_dir = Filename.concat root "managed" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
     ~output_dir:out_dir program
   |> ignore;
@@ -25452,21 +25481,25 @@ let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
     Filename.concat out_dir "direct-zkir/raw-artifact/commit.zkir.experimental"
   in
   let direct_artifact_text = read_file direct_artifact_path in
-  Unix.mkdir (Filename.concat out_dir "zkir") 0o755;
-  Unix.mkdir (Filename.concat out_dir "keys") 0o755;
-  write_text_file (Filename.concat out_dir "zkir/commit.zkir")
+  Unix.mkdir managed_dir 0o755;
+  Unix.mkdir (Filename.concat managed_dir "zkir") 0o755;
+  Unix.mkdir (Filename.concat managed_dir "keys") 0o755;
+  write_text_file (Filename.concat managed_dir "zkir/commit.zkir")
     direct_artifact_text;
-  write_text_file (Filename.concat out_dir "zkir/commit.bzkir")
+  write_text_file (Filename.concat managed_dir "zkir/commit.bzkir")
     "fake-binary-zkir\n";
-  write_text_file (Filename.concat out_dir "keys/commit.prover")
+  write_text_file (Filename.concat managed_dir "keys/commit.prover")
     "fake-prover-key\n";
-  write_text_file (Filename.concat out_dir "keys/commit.verifier")
+  write_text_file (Filename.concat managed_dir "keys/commit.verifier")
     "fake-verifier-key\n";
   let comparison =
     Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~managed_reference_root:managed_dir
       ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
       ~proof_circuits:[ "commit" ] ir
   in
+  assert_contains "comparison records managed reference root"
+    {|"managedReferenceRoot": "|} comparison;
   assert_contains "comparison reaches proof byte comparison state"
     {|"status": "ready-for-byte-comparison"|} comparison;
   assert_contains "comparison records per-circuit byte state"
@@ -25500,10 +25533,11 @@ let test_midnight_direct_comparison_compares_direct_artifact_to_text_zkir _ =
   assert_contains_content_digest
     "comparison pins direct artifact and managed zkir digest"
     direct_artifact_text comparison;
-  write_text_file (Filename.concat out_dir "zkir/commit.zkir")
+  write_text_file (Filename.concat managed_dir "zkir/commit.zkir")
     "different-managed-zkir\n";
   let mismatch =
     Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~managed_reference_root:managed_dir
       ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
       ~proof_circuits:[ "commit" ] ir
   in
@@ -25526,6 +25560,7 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
   assert_equal [] ir.diagnostics;
   let root = make_temp_dir "cabol_midnight_bulletin_byte_comparison" in
   let out_dir = Filename.concat root "out" in
+  let managed_dir = Filename.concat root "managed" in
   Cabol_midnight.Backend.compile_to_directory ~invoke_toolchain:false
     ~output_dir:out_dir program
   |> ignore;
@@ -25537,29 +25572,33 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
   in
   let post_artifact = direct_artifact "post_message" in
   let clear_artifact = direct_artifact "clear_message" in
-  Unix.mkdir (Filename.concat out_dir "zkir") 0o755;
-  Unix.mkdir (Filename.concat out_dir "keys") 0o755;
+  Unix.mkdir managed_dir 0o755;
+  Unix.mkdir (Filename.concat managed_dir "zkir") 0o755;
+  Unix.mkdir (Filename.concat managed_dir "keys") 0o755;
   List.iter
     (fun (circuit, text) ->
       write_text_file
-        (Filename.concat out_dir (Printf.sprintf "zkir/%s.zkir" circuit))
+        (Filename.concat managed_dir (Printf.sprintf "zkir/%s.zkir" circuit))
         text;
       write_text_file
-        (Filename.concat out_dir (Printf.sprintf "zkir/%s.bzkir" circuit))
+        (Filename.concat managed_dir (Printf.sprintf "zkir/%s.bzkir" circuit))
         "fake-binary-zkir\n";
       write_text_file
-        (Filename.concat out_dir (Printf.sprintf "keys/%s.prover" circuit))
+        (Filename.concat managed_dir (Printf.sprintf "keys/%s.prover" circuit))
         "fake-prover-key\n";
       write_text_file
-        (Filename.concat out_dir (Printf.sprintf "keys/%s.verifier" circuit))
+        (Filename.concat managed_dir (Printf.sprintf "keys/%s.verifier" circuit))
         "fake-verifier-key\n")
     [ ("post_message", post_artifact); ("clear_message", clear_artifact) ];
   let comparison =
     Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~managed_reference_root:managed_dir
       ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
       ~proof_circuits:[ "post_message"; "clear_message" ]
       ir
   in
+  assert_contains "bulletin comparison records separate managed reference root"
+    {|"managedReferenceRoot": "|} comparison;
   assert_contains "bulletin comparison reaches proof byte comparison state"
     {|"status": "ready-for-byte-comparison"|} comparison;
   assert_contains "bulletin comparison records both eligible proof circuits"
@@ -25586,10 +25625,11 @@ let test_midnight_direct_comparison_compares_bulletin_proof_artifacts _ =
   assert_contains_content_digest
     "bulletin comparison pins clear direct artifact digest"
     clear_artifact comparison;
-  write_text_file (Filename.concat out_dir "zkir/clear_message.zkir")
+  write_text_file (Filename.concat managed_dir "zkir/clear_message.zkir")
     "different-managed-clear-zkir\n";
   let mixed =
     Cabol_midnight.Direct_zkir_comparison.render ~output_dir:out_dir
+      ~managed_reference_root:managed_dir
       ~toolchain_manifest:(`Assoc [ ("status", `String "test-reference") ])
       ~proof_circuits:[ "post_message"; "clear_message" ]
       ir

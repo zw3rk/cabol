@@ -89,50 +89,74 @@ let runtime_reference_paths =
 let runtime_references_available ~output_dir =
   List.for_all (artifact_nonempty ~output_dir) runtime_reference_paths
 
-let proof_reference_json ~output_dir circuit =
+let proof_reference_json ~managed_reference_root circuit =
   let text_zkir = circuit_path circuit "zkir" in
   let binary_zkir = circuit_path circuit "bzkir" in
   let prover_key = circuit_path circuit "prover" in
   let verifier_key = circuit_path circuit "verifier" in
-  let text_available = artifact_nonempty ~output_dir text_zkir in
-  let binary_available = artifact_nonempty ~output_dir binary_zkir in
-  let prover_available = artifact_nonempty ~output_dir prover_key in
-  let verifier_available = artifact_nonempty ~output_dir verifier_key in
+  let text_available =
+    artifact_nonempty ~output_dir:managed_reference_root text_zkir
+  in
+  let binary_available =
+    artifact_nonempty ~output_dir:managed_reference_root binary_zkir
+  in
+  let prover_available =
+    artifact_nonempty ~output_dir:managed_reference_root prover_key
+  in
+  let verifier_available =
+    artifact_nonempty ~output_dir:managed_reference_root verifier_key
+  in
   `Assoc
     [
       ("referenceKind", `String "proof-zkir");
       ("requiredForProof", `Bool true);
+      ("referenceRoot", `String managed_reference_root);
       ( "available",
         `Bool
           (text_available && binary_available && prover_available
          && verifier_available) );
-      ("zkir", artifact_status_json ~output_dir text_zkir);
-      ("bzkir", artifact_status_json ~output_dir binary_zkir);
-      ("proverKey", artifact_status_json ~output_dir prover_key);
-      ("verifierKey", artifact_status_json ~output_dir verifier_key);
+      ("zkir", artifact_status_json ~output_dir:managed_reference_root text_zkir);
+      ( "bzkir",
+        artifact_status_json ~output_dir:managed_reference_root binary_zkir );
+      ( "proverKey",
+        artifact_status_json ~output_dir:managed_reference_root prover_key );
+      ( "verifierKey",
+        artifact_status_json ~output_dir:managed_reference_root verifier_key );
     ]
 
-let runtime_reference_json ~output_dir ~reference_kind =
+let runtime_reference_json ~managed_reference_root ~reference_kind =
   `Assoc
     [
       ("referenceKind", `String reference_kind);
       ("requiredForProof", `Bool false);
-      ("available", `Bool (runtime_references_available ~output_dir));
+      ("referenceRoot", `String managed_reference_root);
+      ( "available",
+        `Bool (runtime_references_available ~output_dir:managed_reference_root)
+      );
       ( "contractInfo",
-        artifact_status_json ~output_dir "compiler/contract-info.json" );
-      ("indexJs", artifact_status_json ~output_dir "contract/index.js");
-      ("indexDts", artifact_status_json ~output_dir "contract/index.d.ts");
+        artifact_status_json ~output_dir:managed_reference_root
+          "compiler/contract-info.json" );
+      ( "indexJs",
+        artifact_status_json ~output_dir:managed_reference_root
+          "contract/index.js" );
+      ( "indexDts",
+        artifact_status_json ~output_dir:managed_reference_root
+          "contract/index.d.ts" );
       ( "indexSourceMap",
-        artifact_status_json ~output_dir "contract/index.js.map" );
+        artifact_status_json ~output_dir:managed_reference_root
+          "contract/index.js.map" );
     ]
 
-let managed_reference_json ~output_dir ~proof_circuits ~runtime_reference_kind
-    circuit =
+let managed_reference_json ~managed_reference_root ~proof_circuits
+    ~runtime_reference_kind circuit =
   let required_for_proof =
     List.exists (String.equal circuit) proof_circuits
   in
-  if required_for_proof then proof_reference_json ~output_dir circuit
-  else runtime_reference_json ~output_dir ~reference_kind:runtime_reference_kind
+  if required_for_proof then
+    proof_reference_json ~managed_reference_root circuit
+  else
+    runtime_reference_json ~managed_reference_root
+      ~reference_kind:runtime_reference_kind
 
 let build_lookup values =
   let lookup = Hashtbl.create 16 in
@@ -579,8 +603,8 @@ let comparison_state ~eligible ~draft_ready ~wire_program_ready
   else if required_for_proof then "waiting-for-managed-zkir-reference"
   else "waiting-for-managed-runtime-reference"
 
-let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
-    ~draft_lookup
+let eligible_circuit_json ~output_dir ~managed_reference_root ~proof_circuits
+    ~source_wire_program ~draft_lookup
     ~boundary_lookup ~wire_program_lookup ~encoder_input_lookup
     ~raw_preview_lookup ~raw_encoder_lookup ~raw_text_candidate_lookup
     ~raw_artifact_lookup ~raw_preview_map_digest_lookup
@@ -940,7 +964,7 @@ let eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
     && direct_source_instruction_refs_match_wire_program
   in
   let managed_reference =
-    managed_reference_json ~output_dir ~proof_circuits
+    managed_reference_json ~managed_reference_root ~proof_circuits
       ~runtime_reference_kind:(runtime_reference_kind_for_boundary boundary)
       compact_name
   in
@@ -1628,14 +1652,18 @@ let comparison_summary_json circuit_rows =
              circuit_rows) );
     ]
 
-let to_yojson_from_artifacts ~source_plan ~source_boundary ~source_draft
-    ~output_dir ~source_wire_program ~source_encoder_input ~source_raw_preview
-    ~source_raw_encoder ~source_raw_text_candidate ~source_raw_artifact
-    ~toolchain_manifest ~proof_circuits ~plan ~boundary ~draft ~wire_program
-    ~encoder_input ~raw_preview ~raw_preview_map_files
+let to_yojson_from_artifacts ?managed_reference_root ~source_plan
+    ~source_boundary ~source_draft ~output_dir ~source_wire_program
+    ~source_encoder_input ~source_raw_preview ~source_raw_encoder
+    ~source_raw_text_candidate ~source_raw_artifact ~toolchain_manifest
+    ~proof_circuits ~plan ~boundary ~draft ~wire_program ~encoder_input
+    ~raw_preview ~raw_preview_map_files
     ~raw_preview_program_files ~raw_encoder ~raw_encoder_files
     ~raw_text_candidate ~raw_text_candidate_map_files ~raw_artifact
     ~raw_artifact_files ~raw_artifact_map_files () =
+  let managed_reference_root =
+    Option.value managed_reference_root ~default:output_dir
+  in
   let raw_preview_map_digest_lookup =
     raw_preview_map_files |> build_file_digest_lookup
   in
@@ -1700,8 +1728,9 @@ let to_yojson_from_artifacts ~source_plan ~source_boundary ~source_draft
   let eligible_names = assoc_string_list "eligibleCircuits" plan in
   let circuit_rows =
     List.map
-      (eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
-         ~draft_lookup ~boundary_lookup ~wire_program_lookup
+      (eligible_circuit_json ~output_dir ~managed_reference_root
+         ~proof_circuits ~source_wire_program ~draft_lookup ~boundary_lookup
+         ~wire_program_lookup
          ~encoder_input_lookup ~raw_preview_lookup ~raw_encoder_lookup
          ~raw_text_candidate_lookup
          ~raw_preview_map_digest_lookup
@@ -1761,6 +1790,7 @@ let to_yojson_from_artifacts ~source_plan ~source_boundary ~source_draft
         Option.value (assoc "directRawArtifactMapFiles" raw_artifact)
           ~default:(`List []) );
       ("managedBackend", `String "compact-managed-zkir");
+      ("managedReferenceRoot", `String managed_reference_root);
       ("eligibleCircuits", string_list_json eligible_names);
       ("skippedCircuits", `List skipped_circuits);
       ("proofCircuits", string_list_json proof_circuits);
@@ -1775,6 +1805,7 @@ let to_yojson_from_artifacts ~source_plan ~source_boundary ~source_draft
 let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_boundary = "contract.direct-zkir-boundary.json")
     ?(source_draft = "contract.direct-zkir-draft.json") ~output_dir
+    ?managed_reference_root
     ?(source_wire_program = "contract.direct-zkir-wire-program.json")
     ?(source_encoder_input = "contract.direct-zkir-encoder-input.json")
     ?(source_raw_preview = "contract.direct-zkir-raw-preview.json")
@@ -1783,6 +1814,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
     ?(source_raw_artifact = "contract.direct-zkir-raw-artifact.json")
     ?(sidecar_status_mode = `Filesystem)
     ~toolchain_manifest ~proof_circuits ir =
+  let managed_reference_root =
+    Option.value managed_reference_root ~default:output_dir
+  in
   let plan = Direct_zkir_plan.to_yojson ir in
   let boundary = Direct_zkir_boundary.to_yojson ~source_plan ir in
   let draft = Direct_zkir_draft.to_yojson ~source_plan ir in
@@ -1926,8 +1960,9 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
   let eligible_names = assoc_string_list "eligibleCircuits" plan in
   let circuit_rows =
     List.map
-      (eligible_circuit_json ~output_dir ~proof_circuits ~source_wire_program
-         ~draft_lookup ~boundary_lookup ~wire_program_lookup
+      (eligible_circuit_json ~output_dir ~managed_reference_root
+         ~proof_circuits ~source_wire_program ~draft_lookup ~boundary_lookup
+         ~wire_program_lookup
          ~encoder_input_lookup ~raw_preview_lookup ~raw_encoder_lookup
          ~raw_text_candidate_lookup
          ~raw_preview_map_digest_lookup
@@ -1988,6 +2023,7 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
         Option.value (assoc "directRawArtifactMapFiles" raw_artifact)
           ~default:(`List []) );
       ("managedBackend", `String "compact-managed-zkir");
+      ("managedReferenceRoot", `String managed_reference_root);
       ("eligibleCircuits", string_list_json eligible_names);
       ("skippedCircuits", `List skipped_circuits);
       ("proofCircuits", string_list_json proof_circuits);
@@ -1999,13 +2035,14 @@ let to_yojson ?(source_plan = "contract.direct-zkir-plan.json")
       ("circuits", `List circuit_rows);
     ]
 
-let render ?source_plan ?source_boundary ?source_draft ~output_dir ~toolchain_manifest
-    ?source_wire_program ?source_encoder_input ?source_raw_preview
-    ?source_raw_encoder ?source_raw_text_candidate
+let render ?source_plan ?source_boundary ?source_draft ~output_dir
+    ?managed_reference_root ~toolchain_manifest ?source_wire_program
+    ?source_encoder_input ?source_raw_preview ?source_raw_encoder
+    ?source_raw_text_candidate
     ?sidecar_status_mode
     ~proof_circuits ir =
   to_yojson ?source_plan ?source_boundary ?source_draft ?source_wire_program
     ?source_encoder_input ?source_raw_preview ?source_raw_encoder
-    ?source_raw_text_candidate ?sidecar_status_mode ~output_dir ~toolchain_manifest
-    ~proof_circuits ir
+    ?source_raw_text_candidate ?sidecar_status_mode ~output_dir
+    ?managed_reference_root ~toolchain_manifest ~proof_circuits ir
   |> Midnight_ir.pp_json
