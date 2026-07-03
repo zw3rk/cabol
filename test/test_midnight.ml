@@ -4982,6 +4982,83 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"proofRunnerOutputValidation": {|} disclosed_bytes_replay_artifact;
   assert_contains "disclosed bytes artifact records valid output status"
     {|"status": "proof-output-valid"|} disclosed_bytes_replay_artifact;
+  let ( disclosed_verified_dir,
+        disclosed_verified_manifest,
+        disclosed_verified_proof_index ) =
+    compile_with_scripts
+      ~program_override:disclosed_ledger_write_program
+      ~proof_runner_script:disclosed_ledger_write_runner_script
+      ~replay_input_text:disclosed_ledger_write_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_disclosed_ledger_write_success"
+      success_proof_script
+  in
+  assert_contains "verified disclosed write replay promotes official success"
+    {|"officialZkir": true|} disclosed_verified_manifest;
+  assert_contains "verified disclosed write replay marks raw zkir"
+    {|"rawZkirEmitted": true|} disclosed_verified_manifest;
+  assert_contains "verified disclosed write replay records verified runner"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    disclosed_verified_manifest;
+  assert_contains "verified disclosed write replay records proof-output contract"
+    {|"requiredLedgerWriteOutputCount": 1|} disclosed_verified_manifest;
+  assert_contains "verified disclosed write replay records no return output"
+    {|"requiredReturnOutputCount": 0|} disclosed_verified_manifest;
+  assert_contains "verified disclosed write replay validates ledger output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    disclosed_verified_manifest;
+  assert_contains "verified disclosed write proof index marks official zkir"
+    {|"officialZkir": true|} disclosed_verified_proof_index;
+  assert_contains "verified disclosed write proof index marks raw zkir"
+    {|"rawZkirEmitted": true|} disclosed_verified_proof_index;
+  let disclosed_verified_replay_artifact =
+    read_file
+      (Filename.concat disclosed_verified_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified disclosed write artifact allows official success"
+    {|"officialSuccessAllowed": true|} disclosed_verified_replay_artifact;
+  assert_contains "verified disclosed write artifact records ledger output"
+    {|"requiredLedgerWriteOutputCount": 1|}
+    disclosed_verified_replay_artifact;
+  let ( disclosed_bytes_verified_dir,
+        disclosed_bytes_verified_manifest,
+        disclosed_bytes_verified_proof_index ) =
+    compile_with_scripts
+      ~program_override:disclosed_ledger_bytes_program
+      ~proof_runner_script:disclosed_ledger_bytes_runner_script
+      ~replay_input_text:disclosed_ledger_bytes_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_disclosed_ledger_bytes_success"
+      success_proof_script
+  in
+  assert_contains "verified disclosed bytes replay promotes official success"
+    {|"officialZkir": true|} disclosed_bytes_verified_manifest;
+  assert_contains "verified disclosed bytes replay marks raw zkir"
+    {|"rawZkirEmitted": true|} disclosed_bytes_verified_manifest;
+  assert_contains "verified disclosed bytes replay records proof-output contract"
+    {|"requiredLedgerWriteOutputCount": 1|}
+    disclosed_bytes_verified_manifest;
+  assert_contains "verified disclosed bytes replay records no return output"
+    {|"requiredReturnOutputCount": 0|} disclosed_bytes_verified_manifest;
+  assert_contains "verified disclosed bytes replay validates ledger output"
+    {|"proofRunnerOutputValidationStatus": "proof-runner-outputs-present-verified"|}
+    disclosed_bytes_verified_manifest;
+  assert_contains "verified disclosed bytes proof index marks official zkir"
+    {|"officialZkir": true|} disclosed_bytes_verified_proof_index;
+  assert_contains "verified disclosed bytes proof index marks raw zkir"
+    {|"rawZkirEmitted": true|} disclosed_bytes_verified_proof_index;
+  let disclosed_bytes_verified_replay_artifact =
+    read_file
+      (Filename.concat disclosed_bytes_verified_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "verified disclosed bytes artifact allows official success"
+    {|"officialSuccessAllowed": true|}
+    disclosed_bytes_verified_replay_artifact;
+  assert_contains "verified disclosed bytes artifact records ledger output"
+    {|"requiredLedgerWriteOutputCount": 1|}
+    disclosed_bytes_verified_replay_artifact;
   let _disclosed_bad_dir, disclosed_bad_manifest, _ =
     compile_with_scripts
       ~program_override:disclosed_ledger_write_program

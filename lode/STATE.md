@@ -3178,7 +3178,10 @@ byte-reference comparison fixtures now cover the same scalar and exact
 and `byte-match` while preserving ledger-write boundary and local
 proof-output counts in `contract.direct-zkir-comparison.json`. This is
 comparison-plumbing evidence, not independent real-Compact semantic
-equivalence. Simple `MOVE CORRESPONDING ... WITH DISCLOSURE` group
+equivalence. Verified official-direct promotion now also covers the
+canonical scalar and exact `Bytes<32>` `MOVE ... WITH DISCLOSURE`
+fixtures under the full proof-tool, proof-runner, replay, verifier, and
+verified-runner gate. Simple `MOVE CORRESPONDING ... WITH DISCLOSURE` group
 writes now have focused direct-handoff coverage for source-order leaf
 expansion: boundary metadata, local proof outputs, wire-program /
 encoder ledger-write wires, raw-artifact metadata, and IrSource
@@ -4120,10 +4123,11 @@ validation are also present for scalar and exact fixed-byte disclosed
 write replay. The `DISCLOSE source TO target` alias path now has focused
 direct-handoff coverage for scalar and exact `Bytes<32>` writes.
 Configured fake-Compact byte-reference comparison fixtures now also cover
-that subset as comparison-plumbing evidence. Independent semantic
-comparison or verified-promotion evidence, branch/path runtime write
-semantics, map-key duplicate semantics, and map-output semantics remain
-MZK-L work. Simple group
+that subset as comparison-plumbing evidence, and verified
+official-direct promotion now covers canonical scalar and exact
+`Bytes<32>` `MOVE ... WITH DISCLOSURE` fixtures. Independent
+real-Compact semantic comparison, branch/path runtime write semantics,
+map-key duplicate semantics, and map-output semantics remain MZK-L work. Simple group
 `MOVE CORRESPONDING ... WITH DISCLOSURE` leaf ordering is covered only at
 the direct-handoff artifact layer so far, and repeated disclosed writes
 are preserved as ordered `ledgerWriteEvents` metadata with scalar

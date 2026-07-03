@@ -123,7 +123,10 @@ alias now has focused direct-handoff coverage for scalar and exact
 comparison fixtures now cover scalar and exact `Bytes<32>` disclosed
 writes and reach `ready-for-byte-comparison` / `byte-match` through the
 same comparison artifact, proving comparison plumbing rather than
-independent real-Compact semantic equivalence. Simple
+independent real-Compact semantic equivalence. Verified official-direct
+promotion now also covers the canonical scalar and exact `Bytes<32>`
+`MOVE ... WITH DISCLOSURE` fixtures under the full proof-tool,
+proof-runner, replay, verifier, and verified-runner gate. Simple
 `MOVE CORRESPONDING ... WITH DISCLOSURE` group writes now preserve
 source leaf order through the direct boundary, local proof outputs,
 wire-program / encoder handoff, raw artifact metadata, and IrSource
@@ -131,9 +134,9 @@ wire-program / encoder handoff, raw artifact metadata, and IrSource
 differs. Ordered `ledgerWriteEvents` now also preserve repeated
 disclosed writes with one-based source traversal ordinals while keeping
 the legacy `ledgerWrites` list deduplicated. Full MZK-L still needs
-independent semantic comparison or verified-promotion evidence, branch
-path/runtime write semantics, map-key duplicate semantics, and map-output
-semantics. Repeated scalar writes to the same ledger field now fail closed
+independent real-Compact semantic comparison, branch path/runtime write
+semantics, map-key duplicate semantics, and map-output semantics.
+Repeated scalar writes to the same ledger field now fail closed
 under `reject-repeated-targets-v1` before proof-runner invocation. Other
 shapes remain candidate-only, unavailable, or explicitly blocked until
 their MZK milestones land.

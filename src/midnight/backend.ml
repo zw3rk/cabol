@@ -5827,7 +5827,7 @@ let official_direct_proof_artifacts_json ?official_proof_tool_lifecycle
       | None
         when external_lifecycle_succeeded && proof_runner_verified_success
              && official_direct_success ->
-          "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile; CABOL promoted official-direct-zkir for the supported pure subset."
+          "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile; CABOL promoted official-direct-zkir for the supported official-direct subset."
       | None when external_lifecycle_succeeded && proof_runner_verified_success
         ->
           "Official text/source-map, binary ZKIR, prover-key, verifier-key, and verified proof-runner replay artifacts were generated for this compile. CABOL still keeps official-direct-zkir fail-closed until backend availability is explicitly promoted."
@@ -10544,7 +10544,7 @@ let official_direct_toolchain_report =
     "Skipped Compact toolchain because official-direct-zkir was requested but is unavailable."
 
 let official_direct_success_message =
-  "Generated official direct Midnight ZKIR artifacts and verified local proof replay for the supported pure subset."
+  "Generated official direct Midnight ZKIR artifacts and verified local proof replay for the supported official-direct subset."
 
 let official_direct_success_diagnostic =
   Midnight_ir.diagnostic Midnight_ir.Info dummy_loc
