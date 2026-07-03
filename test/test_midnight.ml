@@ -2523,8 +2523,8 @@ let verified_official_serializer_pin () =
     ~validation_command:"zkir mock-compile <candidate>"
     ~supported_cli_subcommands:
       [ "mock-compile"; "mock-compile-many"; "compile"; "compile-many" ]
-    ~accepted_input_extensions:[ ".zkir"; ".bzkir" ]
-    ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+    ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+    ~generated_output_extensions:[ ".zkir"; ".zkir.map.json" ]
     ~verified_official:true ()
 
 let verified_official_proof_tool_pin () =
@@ -11679,8 +11679,8 @@ let test_midnight_official_serializer_pin_validation _ =
     "compile",
     "compile-many"
   ],
-  "acceptedInputExtensions": [ ".zkir", ".bzkir" ],
-  "generatedOutputExtensions": [ ".bzkir", ".prover", ".verifier" ],
+  "acceptedInputExtensions": [ ".zkir", ".zkir.map.json", ".json" ],
+  "generatedOutputExtensions": [ ".zkir", ".zkir.map.json" ],
   "verifiedOfficial": true
 }
 |}
@@ -11767,6 +11767,43 @@ let test_midnight_official_serializer_pin_validation _ =
         assert_equal ~msg:(label ^ " status") "invalid-pin" status;
         assert_bool label (List.mem expected failures)
   in
+  let json_string_array values =
+    "[ "
+    ^ (values |> List.map (Printf.sprintf "%S") |> String.concat ", ")
+    ^ " ]"
+  in
+  let selected_serializer_command_pin_json ?(validation_command =
+    "zkir mock-compile <candidate>")
+      ?(supported_cli_subcommands = [ "mock-compile" ])
+      ?(accepted_input_extensions = [ ".zkir"; ".zkir.map.json"; ".json" ])
+      ?(generated_output_extensions = [ ".zkir"; ".zkir.map.json" ])
+      () =
+    Printf.sprintf
+      {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-ir-json-v2",
+  "contractVersion": "midnight-zkir-2.1.0-ledger-8-b355195",
+  "authority": "midnight-official",
+  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
+  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
+  "instructionSetVersion": "ir-source-v2.1",
+  "binaryToolName": "zkir",
+  "validationCommand": %S,
+  "supportedCliSubcommands": %s,
+  "acceptedInputExtensions": %s,
+  "generatedOutputExtensions": %s,
+  "verifiedOfficial": true
+}
+|}
+      validation_command
+      (json_string_array supported_cli_subcommands)
+      (json_string_array accepted_input_extensions)
+      (json_string_array generated_output_extensions)
+  in
   assert_pin_validation_failure "unknown serializer pin kind is invalid"
     "pin-kind-not-accepted"
     {|
@@ -11848,6 +11885,30 @@ let test_midnight_official_serializer_pin_validation _ =
   "verifiedOfficial": true
 }
 |};
+  assert_pin_validation_failure
+    "serializer command pin requires mock compile subcommand"
+    "validation-command-must-name-mock-compile-subcommand"
+    (selected_serializer_command_pin_json
+       ~validation_command:"zkir validate <candidate>" ());
+  assert_pin_validation_failure
+    "serializer command pin requires candidate placeholder"
+    "validation-command-missing-candidate-placeholder"
+    (selected_serializer_command_pin_json
+       ~validation_command:"zkir mock-compile <input>" ());
+  assert_pin_validation_failure
+    "serializer command pin requires declared mock compile subcommand"
+    "supported-cli-subcommands-missing-mock-compile"
+    (selected_serializer_command_pin_json ~supported_cli_subcommands:[] ());
+  assert_pin_validation_failure
+    "serializer command pin requires JSON input suffix"
+    "accepted-input-extensions-missing-json"
+    (selected_serializer_command_pin_json
+       ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json" ] ());
+  assert_pin_validation_failure
+    "serializer command pin requires source map output suffix"
+    "generated-output-extensions-missing-zkir-map-json"
+    (selected_serializer_command_pin_json
+       ~generated_output_extensions:[ ".zkir" ] ());
   assert_pin_validation_failure
     "verified serializer command pin must match selected contract"
     "verified-pin-contract-name-not-selected-serializer-contract"
@@ -12153,8 +12214,10 @@ let test_midnight_official_serializer_pin_validation _ =
     verified_serializer_manifest;
   assert_contains "verified serializer pin records mock compile command"
     {|"mock-compile"|} verified_serializer_manifest;
-  assert_contains "verified serializer pin records bzkir input"
-    {|".bzkir"|} verified_serializer_manifest;
+  assert_contains "verified serializer pin records JSON input"
+    {|".json"|} verified_serializer_manifest;
+  assert_contains "verified serializer pin records source-map output"
+    {|".zkir.map.json"|} verified_serializer_manifest;
   assert_contains "verified serializer pin records tool contract"
     {|"officialSerializerToolContractPinned": true|}
     verified_serializer_manifest;
@@ -12328,6 +12391,43 @@ let test_midnight_official_proof_tool_pin_validation _ =
         assert_equal ~msg:(label ^ " status") "invalid-pin" status;
         assert_bool label (List.mem expected failures)
   in
+  let json_string_array values =
+    "[ "
+    ^ (values |> List.map (Printf.sprintf "%S") |> String.concat ", ")
+    ^ " ]"
+  in
+  let selected_proof_tool_command_pin_json ?(compile_command =
+    "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>")
+      ?(supported_cli_subcommands = [ "compile" ])
+      ?(accepted_input_extensions = [ ".zkir"; ".zkir.map.json"; ".json" ])
+      ?(generated_output_extensions = [ ".bzkir"; ".prover"; ".verifier" ])
+      () =
+    Printf.sprintf
+      {|
+{
+  "format": "cabol-official-proof-tool-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-tool-command-contract",
+  "contractName": "midnight-zkir-proof-artifact-compile-v1",
+  "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
+  "authority": "midnight-official",
+  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
+  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
+  "binaryToolName": "zkir",
+  "versionProbeCommand": "zkir --version",
+  "compileCommand": %S,
+  "supportedCliSubcommands": %s,
+  "acceptedInputExtensions": %s,
+  "generatedOutputExtensions": %s,
+  "verifiedOfficial": true
+}
+|}
+      compile_command
+      (json_string_array supported_cli_subcommands)
+      (json_string_array accepted_input_extensions)
+      (json_string_array generated_output_extensions)
+  in
   assert_pin_validation_failure "unknown proof tool pin kind is invalid"
     "pin-kind-not-accepted"
     {|
@@ -12417,6 +12517,34 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "verifiedOfficial": true
 }
 |};
+  assert_pin_validation_failure
+    "proof tool command pin requires compile subcommand"
+    "compile-command-must-name-subcommand"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir build <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+       ());
+  assert_pin_validation_failure
+    "proof tool command pin requires source map placeholder"
+    "compile-command-missing-official-zkir-source-map-placeholder"
+    (selected_proof_tool_command_pin_json
+       ~compile_command:
+         "zkir compile <official-zkir-text> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+       ());
+  assert_pin_validation_failure
+    "proof tool command pin requires declared compile subcommand"
+    "supported-cli-subcommands-missing-compile"
+    (selected_proof_tool_command_pin_json ~supported_cli_subcommands:[] ());
+  assert_pin_validation_failure
+    "proof tool command pin requires source-map input suffix"
+    "accepted-input-extensions-missing-zkir-map-json"
+    (selected_proof_tool_command_pin_json
+       ~accepted_input_extensions:[ ".zkir"; ".json" ] ());
+  assert_pin_validation_failure
+    "proof tool command pin requires verifier output suffix"
+    "generated-output-extensions-missing-verifier"
+    (selected_proof_tool_command_pin_json
+       ~generated_output_extensions:[ ".bzkir"; ".prover" ] ());
   assert_pin_validation_failure
     "verified proof tool pin must match selected contract"
     "verified-pin-contract-name-not-selected-proof-tool-contract"
@@ -12572,6 +12700,43 @@ let test_midnight_official_proof_runner_pin_validation _ =
         assert_equal ~msg:(label ^ " status") "invalid-pin" status;
         assert_bool label (List.mem expected failures)
   in
+  let json_string_array values =
+    "[ "
+    ^ (values |> List.map (Printf.sprintf "%S") |> String.concat ", ")
+    ^ " ]"
+  in
+  let selected_runner_command_pin_json ?(prove_and_verify_command =
+    "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>")
+      ?(supported_cli_subcommands = [ "prove-and-verify" ])
+      ?(accepted_input_extensions = [ ".json"; ".bzkir"; ".prover"; ".verifier" ])
+      ?(generated_output_extensions = [ ".proof.json"; ".verification.json" ])
+      () =
+    Printf.sprintf
+      {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-runner-command-contract",
+  "contractName": "midnight-zkir-proof-runner-replay-v1",
+  "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
+  "authority": "midnight-official",
+  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
+  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
+  "binaryToolName": "midnight-proof-runner",
+  "versionProbeCommand": "midnight-proof-runner --version",
+  "proveAndVerifyCommand": %S,
+  "supportedCliSubcommands": %s,
+  "acceptedInputExtensions": %s,
+  "generatedOutputExtensions": %s,
+  "verifiedOfficial": true
+}
+|}
+      prove_and_verify_command
+      (json_string_array supported_cli_subcommands)
+      (json_string_array accepted_input_extensions)
+      (json_string_array generated_output_extensions)
+  in
   assert_pin_validation_failure "unknown proof runner pin kind is invalid"
     "pin-kind-not-accepted"
     {|
@@ -12662,6 +12827,34 @@ let test_midnight_official_proof_runner_pin_validation _ =
   "verifiedOfficial": true
 }
 |};
+  assert_pin_validation_failure
+    "proof runner command pin requires prove-and-verify subcommand"
+    "prove-and-verify-command-must-name-subcommand"
+    (selected_runner_command_pin_json
+       ~prove_and_verify_command:
+         "midnight-proof-runner run <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+       ());
+  assert_pin_validation_failure
+    "proof runner command pin requires ABI placeholder"
+    "prove-and-verify-command-missing-midnight-abi-placeholder"
+    (selected_runner_command_pin_json
+       ~prove_and_verify_command:
+         "midnight-proof-runner prove-and-verify <proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+       ());
+  assert_pin_validation_failure
+    "proof runner command pin requires declared subcommand"
+    "supported-cli-subcommands-missing-prove-and-verify"
+    (selected_runner_command_pin_json ~supported_cli_subcommands:[] ());
+  assert_pin_validation_failure
+    "proof runner command pin requires trusted artifact input suffixes"
+    "accepted-input-extensions-missing-bzkir"
+    (selected_runner_command_pin_json
+       ~accepted_input_extensions:[ ".json"; ".prover"; ".verifier" ] ());
+  assert_pin_validation_failure
+    "proof runner command pin requires proof and verification outputs"
+    "generated-output-extensions-missing-verification-json"
+    (selected_runner_command_pin_json
+       ~generated_output_extensions:[ ".proof.json" ] ());
   assert_pin_validation_failure
     "verified proof runner pin must match selected contract"
     "verified-pin-contract-name-not-selected-proof-runner-contract"

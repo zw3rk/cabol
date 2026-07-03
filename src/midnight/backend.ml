@@ -2152,6 +2152,18 @@ let string_has_prefix ~prefix value =
 
 let string_is_nonempty value = String.trim value <> ""
 
+let string_contains ~needle value =
+  let needle_len = String.length needle in
+  let value_len = String.length value in
+  let rec loop index =
+    index + needle_len <= value_len
+    && (String.sub value index needle_len = needle || loop (index + 1))
+  in
+  needle_len = 0 || loop 0
+
+let string_list_contains expected values =
+  List.exists (String.equal expected) values
+
 let official_source_uri value =
   string_has_prefix ~prefix:"https://docs.midnight.network/" value
   || string_has_prefix ~prefix:"https://github.com/midnightntwrk/" value
@@ -2161,6 +2173,14 @@ let official_proof_tool_pin_failures pin =
   let require_nonempty field value =
     if not (string_is_nonempty value) then
       failures := (field ^ "-missing") :: !failures
+  in
+  let require_list_value failure expected values =
+    if not (string_list_contains expected values) then
+      failures := failure :: !failures
+  in
+  let require_command_token command failure token =
+    if not (string_contains ~needle:token command) then
+      failures := failure :: !failures
   in
   require_nonempty "pin-kind" pin.proof_tool_pin_kind;
   require_nonempty "contract-name" pin.proof_tool_contract_name;
@@ -2177,8 +2197,43 @@ let official_proof_tool_pin_failures pin =
         failures := "binary-tool-name-required" :: !failures;
       if Option.is_none pin.proof_tool_version_probe_command then
         failures := "version-probe-command-required" :: !failures;
-      if Option.is_none pin.proof_tool_compile_command then
-        failures := "compile-command-required" :: !failures
+      (match pin.proof_tool_compile_command with
+      | None -> failures := "compile-command-required" :: !failures
+      | Some command ->
+          require_command_token command
+            "compile-command-must-name-subcommand" " compile ";
+          require_command_token command
+            "compile-command-missing-official-zkir-text-placeholder"
+            "<official-zkir-text>";
+          require_command_token command
+            "compile-command-missing-official-zkir-source-map-placeholder"
+            "<official-zkir-source-map>";
+          require_command_token command
+            "compile-command-missing-midnight-abi-placeholder"
+            "<contract.midnight-abi.json>";
+          require_command_token command
+            "compile-command-missing-binary-zkir-output-placeholder"
+            "<binary-zkir-output>";
+          require_command_token command
+            "compile-command-missing-prover-key-output-placeholder"
+            "<prover-key-output>";
+          require_command_token command
+            "compile-command-missing-verifier-key-output-placeholder"
+            "<verifier-key-output>");
+      require_list_value "supported-cli-subcommands-missing-compile"
+        "compile" pin.proof_tool_supported_cli_subcommands;
+      require_list_value "accepted-input-extensions-missing-zkir" ".zkir"
+        pin.proof_tool_accepted_input_extensions;
+      require_list_value "accepted-input-extensions-missing-zkir-map-json"
+        ".zkir.map.json" pin.proof_tool_accepted_input_extensions;
+      require_list_value "accepted-input-extensions-missing-json" ".json"
+        pin.proof_tool_accepted_input_extensions;
+      require_list_value "generated-output-extensions-missing-bzkir" ".bzkir"
+        pin.proof_tool_generated_output_extensions;
+      require_list_value "generated-output-extensions-missing-prover"
+        ".prover" pin.proof_tool_generated_output_extensions;
+      require_list_value "generated-output-extensions-missing-verifier"
+        ".verifier" pin.proof_tool_generated_output_extensions
   | "official-proof-tool-validation-contract" ->
       if Option.is_none pin.proof_tool_compile_command then
         failures := "compile-command-required" :: !failures
@@ -2283,6 +2338,14 @@ let official_proof_runner_pin_failures pin =
     if not (string_is_nonempty value) then
       failures := (field ^ "-missing") :: !failures
   in
+  let require_list_value failure expected values =
+    if not (string_list_contains expected values) then
+      failures := failure :: !failures
+  in
+  let require_command_token command failure token =
+    if not (string_contains ~needle:token command) then
+      failures := failure :: !failures
+  in
   require_nonempty "pin-kind" pin.proof_runner_pin_kind;
   require_nonempty "contract-name" pin.proof_runner_contract_name;
   require_nonempty "contract-version" pin.proof_runner_contract_version;
@@ -2299,8 +2362,42 @@ let official_proof_runner_pin_failures pin =
         failures := "binary-tool-name-required" :: !failures;
       if Option.is_none pin.proof_runner_version_probe_command then
         failures := "version-probe-command-required" :: !failures;
-      if Option.is_none pin.proof_runner_prove_and_verify_command then
-        failures := "prove-and-verify-command-required" :: !failures
+      (match pin.proof_runner_prove_and_verify_command with
+      | None -> failures := "prove-and-verify-command-required" :: !failures
+      | Some command ->
+          require_command_token command
+            "prove-and-verify-command-must-name-subcommand"
+            " prove-and-verify ";
+          require_command_token command
+            "prove-and-verify-command-missing-midnight-abi-placeholder"
+            "<contract.midnight-abi.json>";
+          require_command_token command
+            "prove-and-verify-command-missing-proof-artifact-index-placeholder"
+            "<contract.proof-artifacts.json>";
+          require_command_token command
+            "prove-and-verify-command-missing-replay-input-placeholder"
+            "<replay-input.json>";
+          require_command_token command
+            "prove-and-verify-command-missing-proof-output-placeholder"
+            "<proof-output.json>";
+          require_command_token command
+            "prove-and-verify-command-missing-verification-output-placeholder"
+            "<verification-output.json>");
+      require_list_value "supported-cli-subcommands-missing-prove-and-verify"
+        "prove-and-verify" pin.proof_runner_supported_cli_subcommands;
+      require_list_value "accepted-input-extensions-missing-json" ".json"
+        pin.proof_runner_accepted_input_extensions;
+      require_list_value "accepted-input-extensions-missing-bzkir" ".bzkir"
+        pin.proof_runner_accepted_input_extensions;
+      require_list_value "accepted-input-extensions-missing-prover" ".prover"
+        pin.proof_runner_accepted_input_extensions;
+      require_list_value "accepted-input-extensions-missing-verifier" ".verifier"
+        pin.proof_runner_accepted_input_extensions;
+      require_list_value "generated-output-extensions-missing-proof-json"
+        ".proof.json"
+        pin.proof_runner_generated_output_extensions;
+      require_list_value "generated-output-extensions-missing-verification-json"
+        ".verification.json" pin.proof_runner_generated_output_extensions
   | "official-proof-runner-validation-contract" ->
       if Option.is_none pin.proof_runner_prove_and_verify_command then
         failures := "prove-and-verify-command-required" :: !failures

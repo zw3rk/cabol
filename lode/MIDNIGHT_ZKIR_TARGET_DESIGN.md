@@ -1259,7 +1259,8 @@ Current implementation status against that path:
   pins can now carry the public `midnightntwrk/midnight-ledger` `zkir`
   crate contract: `midnight-zkir` 2.1.0, `IrSource` JSON version
   2.0/2.1, `ir-source[v2-generic]`, `ir-instruction[v2]`, the `zkir`
-  CLI subcommands, and `.zkir` / `.bzkir` / key artifact suffixes. It
+  CLI subcommands, `.zkir` / `.zkir.map.json` serializer suffixes, and
+  the separate `.bzkir` / prover / verifier proof-artifact suffixes. It
   also has a first untrusted `IrSource` JSON candidate writer for the
   pure hash scalarization shape. It can now validate those candidates
   through an explicitly configured external serializer command by
@@ -1327,7 +1328,7 @@ evidence.
 | Order | Open item | Depends on | Immediate next action | Done when |
 | --- | --- | --- | --- | --- |
 | 0 | Baseline guard | Current HEAD | Run the Midnight, LSP, property, full build, and `git diff --check` guard before and after every slice. | Existing Cardano, Compact-managed Midnight, experimental direct handoff, official-direct fail-closed behavior, source maps, and generated-property harness all stay green. |
-| 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; stable ledger-v8 / `midnight-zkir` 2.1 is now selected in a machine-readable external contract decision; ledger-v9 / ZKIR 2.2 is recorded as observed-not-selected pre-release evidence; serializer/proof-tool/proof-runner pins now validate shape/authority/source/digest and selected contract identity before trust | Replace the remaining test-harness execution evidence with audited public runner/tool contract evidence for the selected stable contracts; keep authority, URI/ref, version probe, command/library entry points, suffixes, schemas, digest policy, and proof-runner replay evidence synchronized with the selected external contract decision. | No-pin, invalid-pin, selected-name mismatch, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted generation, untrusted replay success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
+| 1 | Real official ZKIR/proof contract pin (`MZK-F/I/J`) | Closed MZK-C/D/E metadata and fake-tool lifecycle; stable ledger-v8 / `midnight-zkir` 2.1 is now selected in a machine-readable external contract decision; ledger-v9 / ZKIR 2.2 is recorded as observed-not-selected pre-release evidence; serializer/proof-tool/proof-runner pins now validate shape/authority/source/digest and selected contract identity before trust; serializer/proof-tool/proof-runner command/library pins also reject command-surface mismatches for declared `mock-compile`, `compile`, and `prove-and-verify` placeholders, subcommands, trusted input suffixes, and generated output suffixes | Replace the remaining test-harness execution evidence with audited public runner/tool contract evidence for the selected stable contracts; keep authority, URI/ref, version probe, command/library entry points, suffixes, schemas, digest policy, and proof-runner replay evidence synchronized with the selected external contract decision. | No-pin, invalid-pin, selected-name mismatch, unverified-pin, verified-but-tool-missing, validation-failed, stale-output, untrusted generation, untrusted replay success, and verified-current states are machine-distinct, and pinning alone cannot produce official success. |
 | 2 | Broaden pure IrSource by closed semantics only (`MZK-G/O`) | Existing first pure official-success subset | Add one small pure operation at a time to `src/midnight/direct_zkir_emit.ml` only when the IrSource semantics are explicit. The `wire.expr.function-call` / `identity<T>` checked-copy and `wire.expr.conditional` candidate slices are shipped for scalarized public `Boolean`, `Uint<N>`, and `Bytes<N>` values only, fixed `Bytes<N>.length` now lowers to an exact `Uint<64>` constant, fixed byte equality now covers both single-field and the first multi-field `Bytes<32>` branch fixture, field-aligned fixed byte concat lowers only when component field widths exactly match output field widths, field-aligned fixed byte slice now lowers only when the requested range selects whole scalarized fields, the first source-level fixed byte-length returns over `PIC X(5)` and exact `OCTET-VECTOR LENGTH 32`, the first source-level `FUNCTION IDENTITY(...)` byte-vector and `Uint<64>` checked-copy returns, the first source-level field-aligned `FUNCTION SLICE-BYTES(1, 31, SOURCE-VALUE)` return, and the source-level `GOBACK RETURNING TRUE` / `FALSE` Boolean literal returns have verified proof-runner promotion evidence; Boolean / `Uint<N>` constant wires now initialize directly. `Field`, generic function calls beyond the explicitly typed pure intrinsics, crypto helper calls without pinned IrSource builtin semantics, vector length, includes, indexed reads, packed/intra-field byte slice, packed byte concat, arithmetic, mutable merges, maps, disclosure, and private data stay blocked. The next pure slice must choose another closed-semantics family without relying on unresolved assertion, arithmetic overflow, or proof-output policy. | Each new operation has a positive fixture, malformed-row fixture, source-map and memory-layout assertions, validator evidence, and verified proof-runner replay before joining the official success subset. |
 | 3 | Freeze replay input and verifier output schemas (`MZK-J`) | Current replay artifact contract and fake-runner coverage | Finalize versioned replay JSON fields for public inputs, ledger snapshots, witness returns, proof artifacts, command summaries, proof output, verifier output, runner status, digests, and redaction. | Stale ABI/proof-index digests, wrong circuit, malformed command outputs, missing success flags, schema-valid verifier rejection, and untrusted success all fail by machine phase/code. |
 | 4 | True read-only map lookup promotion (`MZK-K`) | Shipped `mapLookupEvidence`, map replay validation, snapshot-root derived proof input, selected-value proof-input staging, selected-entry commitment staging, selected-entry hash assertion, adapter-bound duplicate-key policy metadata, and explicit blocked `membershipProof` / `selectedValueMembershipBinding` contracts | Lower membership/non-membership evidence and selected-value membership binding into IrSource/proof semantics once an official map root/path schema is pinned; until then keep duplicate-key rejection fail-closed before proof-runner invocation and keep map lookup promotion blocked. | A verified official-direct map lookup fixture succeeds, bad map replay rows fail before verifier submission, and no whole-map scalarization path exists. |
@@ -4883,8 +4884,10 @@ Twentieth implementation slice (2026-07-03):
   at `midnight-zkir` 2.1.0 on the public `ledger-8` source ref
   `b3551952593f44e82308ca4802bfb849453ea199`, with
   `ir-source-v2.1`, `serde-json-ir-source-v2-generic`, `zkir
-  mock-compile <candidate>`, `.zkir`/`.bzkir` inputs, and `.bzkir` /
-  `.prover` / `.verifier` outputs.
+  mock-compile <candidate>`, `.zkir` / `.zkir.map.json` / `.json`
+  inputs, and `.zkir` / `.zkir.map.json` serializer outputs. `.bzkir`,
+  `.prover`, and `.verifier` remain proof-tool outputs, not serializer
+  outputs.
 - `contract.direct-zkir-official-text.json`,
   `officialDirectText` summaries,
   `officialDirectSerializerToolContract`, and
@@ -5957,6 +5960,15 @@ Fifty-fourth implementation slice (2026-07-03):
   controlled byte-reference matches. This is still not audited public
   Compact/direct equivalence and is not yet enforced as an official
   success gate.
+- A follow-up public tool/runner compatibility slice hardened
+  serializer, proof-tool, and proof-runner pin validation: official
+  command/library pins must declare the same `mock-compile`, `compile`,
+  and `prove-and-verify` command surfaces CABOL invokes, including
+  required placeholders, supported subcommands, trusted input suffixes,
+  and generated output suffixes. Mismatched command surfaces are now
+  `invalid-pin` blockers before version probing or external invocation.
+  This is local contract-surface hardening, not yet audited public
+  tool/runner execution evidence.
 - Focused Midnight coverage now asserts that a witness-only runtime
   circuit emits an IrSource sidecar with two private witness input
   fields, records the private binding in the candidate map, and contains
@@ -7059,6 +7071,10 @@ Shipped foundation:
 - a manifest-level `officialDirectComparisonGate` plus a
   `managedReferenceRoot` comparison hook, with focused bulletin fixtures
   proving two controlled proof-circuit byte matches and no mismatches;
+- stricter official serializer/proof-tool/proof-runner command/library
+  pin validation for the declared `mock-compile`, `compile`, and
+  `prove-and-verify` command placeholders, supported subcommands,
+  trusted input suffixes, and generated output suffixes;
 - redacted witness replay artifacts for the shipped fixture;
 - explicit blocking for proof-boundary circuits whose witness value does
   not reach a supported ledger-output, return-output, or guard-assertion

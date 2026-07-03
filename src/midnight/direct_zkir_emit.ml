@@ -201,6 +201,18 @@ let opt_json = function
 
 let string_is_nonempty value = String.trim value <> ""
 
+let string_contains ~needle value =
+  let needle_len = String.length needle in
+  let value_len = String.length value in
+  let rec loop index =
+    index + needle_len <= value_len
+    && (String.sub value index needle_len = needle || loop (index + 1))
+  in
+  needle_len = 0 || loop 0
+
+let string_list_contains expected values =
+  List.exists (String.equal expected) values
+
 let string_has_prefix ~prefix value =
   let prefix_len = String.length prefix in
   String.length value >= prefix_len && String.sub value 0 prefix_len = prefix
@@ -353,6 +365,14 @@ let official_serializer_pin_failures pin =
     if not (string_is_nonempty value) then
       failures := (field ^ "-missing") :: !failures
   in
+  let require_list_value failure expected values =
+    if not (string_list_contains expected values) then
+      failures := failure :: !failures
+  in
+  let require_command_token command failure token =
+    if not (string_contains ~needle:token command) then
+      failures := failure :: !failures
+  in
   require_nonempty "pin-kind" pin.pin_kind;
   require_nonempty "contract-name" pin.contract_name;
   require_nonempty "contract-version" pin.contract_version;
@@ -371,8 +391,25 @@ let official_serializer_pin_failures pin =
         failures := "instruction-set-version-required" :: !failures;
       if Option.is_none pin.binary_tool_name then
         failures := "binary-tool-name-required" :: !failures;
-      if Option.is_none pin.validation_command then
-        failures := "validation-command-required" :: !failures
+      (match pin.validation_command with
+      | None -> failures := "validation-command-required" :: !failures
+      | Some command ->
+          require_command_token command
+            "validation-command-must-name-mock-compile-subcommand"
+            " mock-compile ";
+          require_command_token command
+            "validation-command-missing-candidate-placeholder"
+            "<candidate>");
+      require_list_value "supported-cli-subcommands-missing-mock-compile"
+        "mock-compile" pin.supported_cli_subcommands;
+      require_list_value "accepted-input-extensions-missing-zkir" ".zkir"
+        pin.accepted_input_extensions;
+      require_list_value "accepted-input-extensions-missing-json" ".json"
+        pin.accepted_input_extensions;
+      require_list_value "generated-output-extensions-missing-zkir" ".zkir"
+        pin.generated_output_extensions;
+      require_list_value "generated-output-extensions-missing-zkir-map-json"
+        ".zkir.map.json" pin.generated_output_extensions
   | "official-zkir-linter-validation-contract" ->
       if Option.is_none pin.validation_command then
         failures := "validation-command-required" :: !failures
@@ -6004,11 +6041,15 @@ let official_serializer_contract_json ?official_serializer_pin rows =
             ("publicInstructionTag", `String "ir-instruction[v2]");
             ("publicJsonVersionRange", `String "2.0..2.1");
             ("textZkirSuffix", `String ".zkir");
+            ("sourceMapSuffix", `String ".zkir.map.json");
             ("binaryZkirSuffix", `String ".bzkir");
             ("proverKeySuffix", `String ".prover");
             ("verifierKeySuffix", `String ".verifier");
-            ("acceptedInputExtensions", string_list_json [ ".zkir"; ".bzkir" ]);
+            ( "acceptedInputExtensions",
+              string_list_json [ ".zkir"; ".zkir.map.json"; ".json" ] );
             ( "generatedOutputExtensions",
+              string_list_json [ ".zkir"; ".zkir.map.json" ] );
+            ( "proofArtifactOutputExtensions",
               string_list_json [ ".bzkir"; ".prover"; ".verifier" ] );
             ( "serializerCliSubcommands",
               string_list_json

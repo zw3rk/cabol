@@ -129,10 +129,15 @@ serializer/proof-tool/proof-runner pins. CABOL now records an explicit
 `officialDirectComparisonGate` from `contract.direct-zkir-comparison.json`
 and the comparison renderer accepts a separate `managedReferenceRoot` for
 Compact-managed proof references; the bulletin comparison fixtures cover
-two proof-circuit byte matches under controlled references. Remaining
-MZK-M work is to replace that controlled evidence with audited real
-Compact/direct comparison evidence and public runner/tool compatibility
-beyond the fake verified harness. The
+two proof-circuit byte matches under controlled references. Serializer,
+proof-tool, and proof-runner pin validators now also reject official
+command/library pins that do not declare the same `mock-compile`,
+`compile`, and `prove-and-verify` placeholders, subcommands, trusted
+input suffixes, and generated output suffixes that CABOL's external
+invocation contracts use. Remaining MZK-M work is to replace that
+controlled evidence with audited real Compact/direct comparison evidence
+and public runner/tool compatibility beyond the fake verified harness.
+The
 backend replay adapter also consumes `mapLookupEvidence` for simple
 public selected-key membership checks and, for valid map snapshots,
 computes a redacted adapter-side snapshot commitment digest over

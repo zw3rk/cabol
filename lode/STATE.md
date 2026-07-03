@@ -3771,6 +3771,18 @@ need to copy references into the official-direct output tree. The focused
 bulletin fixtures cover both shapes: a standalone comparison uses a
 separate managed root, while the bundled official replay seeds controlled
 byte-reference evidence and reports two byte matches with no mismatches.
+Serializer, proof-tool, and proof-runner pin validation is also stricter
+for public command/library compatibility. Official serializer pins must
+declare the `mock-compile <candidate>` validation surface, the
+`mock-compile` subcommand, accepted `.zkir` / `.zkir.map.json` / `.json`
+inputs, and generated `.zkir` / `.zkir.map.json` outputs. Official
+proof-tool pins must declare the `compile` surface CABOL invokes,
+including official text/source-map/ABI inputs and `.bzkir` / prover /
+verifier outputs. Official proof-runner pins must declare the
+`prove-and-verify` surface, including ABI, proof-index, replay-input,
+proof-output, and verification-output placeholders plus trusted proof
+artifact input suffixes. Malformed command-surface pins now fail as
+`invalid-pin` before version probing or external invocation.
 Remaining Midnight release work is to replace that controlled reference
 fixture with audited real Compact/direct comparison evidence across both
 entry points and compatibility with public runner/tool contracts beyond
