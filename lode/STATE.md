@@ -70,6 +70,18 @@ post-split cheque/source `simp` as a standalone Bank-11 fix; treat the
 next Bank-11 pass as optimizer/proof-shape work, not missing source
 Blasterization or a trivial source-fact simplification.
 
+2026-07-03 bank-11 witness-join probe: a fresh
+`/private/tmp/cabol-bank11-witness-join` run rebuilt Bank-11 with
+`BLASTER_LAKE_PREP_CEK=1`; `Spec`, `Prepared`, `Obligations`, and
+`Diagnostics` all pass. A trace-only theorem copy showed the relevant
+post-split proof state is still four broad branches with disjunctive
+input/output datum witnesses. A scratch theorem that copied and
+destructured the account-input and account-output datum witnesses
+(`hSource7`, `hSource9`, `hSource10`) before the generated structural
+tail needed `set_option maxHeartbeats 0` and then timed out under a 600s
+wall cap; a 30s pipefail rerun returned `exit=124`. Do not promote
+witness-copy destructuring as the Bank-11 fix.
+
 2026-07-02 bank-12 pruning follow-up: the free-pass cheque theorem now
 drops proof-only config-reference, owner mirror, and
 bank-continuation-lovelace assumptions plus matching unused metadata. It

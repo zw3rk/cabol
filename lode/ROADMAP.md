@@ -3391,7 +3391,16 @@ dependencies.
   facts; it elaborated and replayed `Prepared`, but warmed `Theorems`
   still timed out under 180s. The same generated obligations timed out in
   warmed `CabolBlaster.Optimize` under 120s, so do not promote that
-  source-fact simplification as a standalone fix. A later bank-12
+  source-fact simplification as a standalone fix. A later Bank-11
+  witness-join probe regenerated a fresh
+  `/private/tmp/cabol-bank11-witness-join` workspace with `PREP_CEK=1`;
+  non-theorem targets all built, and a trace-only theorem copy showed
+  four broad post-split branches with disjunctive input/output datum
+  witnesses. A scratch theorem that destructured copies of `hSource7`,
+  `hSource9`, and `hSource10` before the generated structural tail still
+  timed out under a 600s wall cap after disabling Lean heartbeats, with a
+  30s pipefail rerun returning `exit=124`; do not retry broad
+  witness-copy joining as a standalone Bank-11 fix. A later bank-12
   source-pruning pass removed proof-only config-reference, owner mirror,
   and bank-continuation-lovelace assumptions plus matching unused
   metadata, while keeping the runtime cheque amount/key/signature,

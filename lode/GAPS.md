@@ -608,6 +608,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `List.reverseAux`/`String` construction. Keep Bank-11 grouped with the
 > cheque optimizer-scale cluster; the fresh evidence points at generic
 > Lean app traversal/opaque fallback, not missing source facts.
+> A later `/private/tmp/cabol-bank11-witness-join` probe regenerated
+> Bank-11 from scratch with `PREP_CEK=1`; `Spec`, `Prepared`,
+> `Obligations`, and `Diagnostics` all built. A trace-only theorem copy
+> showed the post-split state still has four broad branches (one/two
+> inputs crossed with one/multiple outputs) and disjunctive
+> datum-bearing input/output witnesses. A scratch theorem that copied
+> and destructured `hSource7`, `hSource9`, and `hSource10` before the
+> generated structural splits required `set_option maxHeartbeats 0` and
+> still timed out under a 600s wall-time cap; a 30s `pipefail` rerun
+> returned `exit=124`. Do not retry witness-copy destructuring or
+> broad post-split source-witness joining as a standalone Bank-11 fix.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output
