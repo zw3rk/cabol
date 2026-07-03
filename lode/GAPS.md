@@ -237,6 +237,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` still timed out under 240s. Do not promote the
 > direct builtin-return frame reducer alone; Bank-02 needs a deeper
 > proof-shape bridge than this local CEK-frame simplification.
+> A later `/tmp/cabol-bank02-cont-stack` scratch reducer extended that
+> path through concrete CEK continuation frames: `ForceFrame`,
+> `RightApplicationOfValue`, `LeftApplicationToValue`, partial
+> ArgQ/ArgV builtins, and the same projection builtins
+> `HeadList`/`TailList`/`SndPair`/`UnConstrData`. The reducer compiled
+> in `OptimizeApp`, kept warmed `CabolBlaster.Optimize` green
+> (`Undetermined` in 21s), but `CabolBlaster.Theorems` still timed out
+> under a 1200s shell cap after `Spec`, `Prepared`, and `Obligations`
+> built and before any Blaster proof marker. Do not promote the
+> continuation-stack reducer alone; Bank-02 still needs a different
+> spending-path proof-shape bridge.
 > A later fresh current-HEAD `/tmp/cabol-bank02-next2` run rebuilt
 > `Spec`, `Obligations`, `Diagnostics`, and `Optimize` under
 > `BLASTER_LAKE_PREP_CEK=1`; `Optimize` completed in 1.6s with
