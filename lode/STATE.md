@@ -2365,7 +2365,8 @@ success is now real only for the first pure-hash path, the first scalar
 pure branch-return path, the first boolean-unary scalar pure
 branch-return path, the first unsigned-literal scalar pure
 branch-return path, the first boolean-binary scalar pure branch-return
-path, the first unsigned constant-only return path, the first scalar
+path, the first fixed byte equality pure branch-return path, the first
+unsigned constant-only return path, the first scalar
 read-only ledger return path, the
 first byte-vector read-only ledger return path, the first qualified
 group-leaf ledger return path, and the first source-level fixed
@@ -2593,7 +2594,8 @@ map rows, and still keeps `officialZkir: false`,
 The v2 `IrSource` writer now supports the first branch lowering shapes:
 public `Uint<64>` scalar inputs, reference expressions, scalar
 equality/comparison (`==` lowered through upstream `test_eq`, `>`
-lowered through upstream `less_than` with reversed operands), boolean
+lowered through upstream `less_than` with reversed operands), fixed byte
+equality over single-field scalarized `Bytes<N>` operands, boolean
 unary `NOT` over a Boolean expression (`not`), Boolean binary `AND` /
 `OR` over Boolean operands (`cond_select` with `00` / `01` immediates),
 typed literal expressions, Boolean and `Uint<N>` constant wires, and
@@ -2639,7 +2641,11 @@ The source-level `PIC 9 VALUE 1` zero-input constant-return shape and
 the source-level fixed `LENGTH OF` shapes over `PIC X(5)` and
 `OCTET-VECTOR LENGTH 32` also now promote through external validation,
 delegated proof artifact generation, verified proof-runner replay, and
-replay-input validation.
+replay-input validation. The first source-level fixed byte equality
+branch-return shape, `IF LEFT-BYTES EQUAL RIGHT-BYTES` over
+`OCTET-VECTOR LENGTH 5`, now also promotes through that verified path:
+the condition lowers to `test_eq` over `[5]`, the branch return lowers
+to `cond_select`, and the return remains a `Uint<64>` proof output.
 The ordinary `PIC X(5)` length replay path requires one public
 `entryArguments` row for `passing_text`. Shorter payloads are accepted
 under the ordinary max-width `PIC X(N)` replay policy; over-width byte
@@ -2659,6 +2665,11 @@ generation. The numeric identity replay path also uses one public
 `source_value` `entryArguments` row and enforces the `Uint<64>` range;
 negative and `2^64` values fail locally with
 `official-proof-runner-replay-integer-out-of-range` before proof
+generation. The byte equality branch replay path requires public
+`left_bytes` and `right_bytes` `OCTET-VECTOR LENGTH 5` arguments plus
+the scalar branch return values; a four-byte `left_bytes` payload fails
+locally with
+`official-proof-runner-replay-bytes-wrong-exact-width` before proof
 generation. The first promoted literal branch shape covers
 `IF INPUT-VALUE EQUAL 0` with returning branch arms. The currently
 promoted branch/literal/constant/fixed-length/identity shapes lower
@@ -2761,7 +2772,8 @@ unsigned-literal scalar pure branch-return circuit, the first
 boolean-binary scalar pure branch-return circuit, the first unsigned
 constant-only return circuit, the first fixed `LENGTH OF` return over
 `PIC X(5)`, the first exact `OCTET-VECTOR LENGTH 32` `LENGTH OF`
-return, the first exact byte-vector and `Uint<64>`
+return, the first fixed byte equality branch-return circuit, the first
+exact byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)` checked-copy returns, the first scalar
 read-only ledger return circuit, the first byte-vector read-only ledger
 return circuit, and the first qualified group-leaf ledger return circuit
@@ -2787,7 +2799,8 @@ currently promoted subset and the official text/map, delegated proof
 artifacts, replay input, verifier result, and verified proof-runner
 contract all pass. The currently promoted subset is deliberately narrow:
 pure hash; scalar, boolean-unary, unsigned-literal, and Boolean-binary
-branch-return fixtures; unsigned constant-only return; fixed
+branch-return fixtures; fixed byte equality branch-return; unsigned
+constant-only return; fixed
 `LENGTH OF` over `PIC X(5)`; exact `OCTET-VECTOR LENGTH 32`
 `LENGTH OF`; exact byte-vector and `Uint<64>`
 `FUNCTION IDENTITY(...)`; scalar read-only ledger return; byte-vector

@@ -3162,6 +3162,71 @@ END CONTRACT PURE-BOOLEAN-BINARY-OFFICIAL.
     \  \"witnessReturns\": []\n\
     }\n"
   in
+  let pure_byte_branch_program =
+    parse_source ~filename:"pure_byte_branch_official.cabol"
+      {|
+IDENTIFICATION DIVISION.
+CONTRACT-ID. PURE-BYTE-BRANCH-OFFICIAL.
+
+ENVIRONMENT DIVISION.
+CONFIGURATION SECTION.
+       COMPILER-TARGET. MIDNIGHT-ZKIR-V1.
+
+DATA DIVISION.
+LINKAGE SECTION.
+01 INPUTS.
+   05 LEFT-BYTES   OCTET-VECTOR LENGTH 5.
+   05 RIGHT-BYTES  OCTET-VECTOR LENGTH 5.
+   05 MATCH-VALUE  PIC 9.
+   05 OTHER-VALUE  PIC 9.
+
+PROCEDURE DIVISION.
+ENTRY-POINT CHOOSE-BYTES USING LEFT-BYTES RIGHT-BYTES MATCH-VALUE OTHER-VALUE.
+    IF LEFT-BYTES EQUAL RIGHT-BYTES
+        GOBACK RETURNING MATCH-VALUE
+    ELSE
+        GOBACK RETURNING OTHER-VALUE
+    END-IF.
+
+END CONTRACT PURE-BYTE-BRANCH-OFFICIAL.
+|}
+  in
+  let pure_byte_branch_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BYTE-BRANCH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_bytes\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"left_bytes\", \"value\": { \"bytesHex\": \"68656c6c6f\" } },\n\
+    \    { \"compactName\": \"right_bytes\", \"value\": { \"bytesHex\": \"68656c6c6f\" } },\n\
+    \    { \"compactName\": \"match_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"other_value\", \"value\": { \"integer\": \"3\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
+  let pure_byte_branch_short_replay_input =
+    "{\n\
+    \  \"format\": \"cabol-midnight-replay-input\",\n\
+    \  \"version\": 1,\n\
+    \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+    \  \"contract\": \"PURE-BYTE-BRANCH-OFFICIAL\",\n\
+    \  \"backendMode\": \"official-direct-zkir\",\n\
+    \  \"circuit\": \"choose_bytes\",\n\
+    \  \"entryArguments\": [\n\
+    \    { \"compactName\": \"left_bytes\", \"value\": { \"bytesHex\": \"68656c6c\" } },\n\
+    \    { \"compactName\": \"right_bytes\", \"value\": { \"bytesHex\": \"68656c6c6f\" } },\n\
+    \    { \"compactName\": \"match_value\", \"value\": { \"integer\": \"7\" } },\n\
+    \    { \"compactName\": \"other_value\", \"value\": { \"integer\": \"3\" } }\n\
+    \  ],\n\
+    \  \"ledgerSnapshots\": [],\n\
+    \  \"witnessReturns\": []\n\
+    }\n"
+  in
   let read_only_ledger_program =
     parse_source ~filename:"read_only_ledger_official.cabol"
       {|
@@ -3379,6 +3444,22 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
      \  printf '{\"circuit\":\"choose_logic\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
      \  printf '{\"circuit\":\"choose_logic\",\"verified\":true}\\n' > \"$6\"\n\
+     \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     printf 'proof runner replay should not run during compile\\n' >&2\n\
+     exit 41\n"
+  in
+  let pure_byte_branch_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"choose_bytes\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"choose_bytes\",\"verified\":true}\\n' > \"$6\"\n\
      \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
      \  exit 0\n\
      fi\n\
@@ -4895,6 +4976,132 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     (Sys.file_exists
        (Filename.concat pure_boolean_binary_dir
           "direct-zkir/official/choose_logic.proof.json"));
+  let ( pure_byte_branch_dir,
+        pure_byte_branch_manifest,
+        pure_byte_branch_proof_index ) =
+    compile_with_scripts ~program_override:pure_byte_branch_program
+      ~proof_runner_script:pure_byte_branch_runner_script
+      ~replay_input_text:pure_byte_branch_replay_input
+      ~runner_contract_verified:true ~expect_official_success:true
+      "runner_replay_verified_pure_byte_branch_success" success_proof_script
+  in
+  assert_contains "verified pure byte branch replay validates input"
+    {|"replayInputValidationStatus": "replay-input-valid"|}
+    pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records required inputs"
+    {|"requiredReplayInputCount": 4|} pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records left bytes"
+    {|"compactName": "left_bytes"|} pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records exact byte policy"
+    {|"byteLengthPolicy": "exact"|} pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records match value"
+    {|"compactName": "match_value"|} pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records verified success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-verified"|}
+    pure_byte_branch_manifest;
+  assert_contains
+    "verified pure byte branch proof artifacts record runner success"
+    {|"status": "official-proof-artifacts-generated-proof-runner-succeeded-verified"|}
+    pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records promotion status"
+    {|"officialSuccessPromotionStatus": "promoted-official-direct-zkir"|}
+    pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay marks selected backend"
+    {|"backendModeStatus": "selected"|} pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay marks official zkir true"
+    {|"officialZkir": true|} pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay marks raw zkir true"
+    {|"rawZkirEmitted": true|} pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records AST circuit"
+    {|"officialTextAstCircuits": [ "choose_bytes" ]|}
+    pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records irsource circuit"
+    {|"officialIrSourceJsonCandidateCircuits": [ "choose_bytes" ]|}
+    pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records promoted text"
+    {|"direct-zkir/official/choose_bytes.zkir"|}
+    pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records generated binary"
+    {|"direct-zkir/official/choose_bytes.bzkir"|}
+    pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch replay records proof output"
+    {|"direct-zkir/official/choose_bytes.proof.json"|}
+    pure_byte_branch_manifest;
+  assert_contains "verified pure byte branch proof index marks official zkir true"
+    {|"officialZkir": true|} pure_byte_branch_proof_index;
+  assert_contains "verified pure byte branch proof index records circuit"
+    {|"choose_bytes"|} pure_byte_branch_proof_index;
+  let pure_byte_branch_official_text =
+    read_file
+      (Filename.concat pure_byte_branch_dir
+         "contract.direct-zkir-official-text.json")
+  in
+  assert_contains "pure byte branch official text has irsource candidate"
+    {|"officialIrSourceJsonCandidateReady": true|}
+    pure_byte_branch_official_text;
+  assert_contains "pure byte branch official text records branch opcode"
+    {|"wireOpcode": "wire.branch"|} pure_byte_branch_official_text;
+  assert_contains "pure byte branch official text records binary opcode"
+    {|"wireOpcode": "wire.expr.binary-op"|} pure_byte_branch_official_text;
+  assert_contains "pure byte branch official text records equality operator"
+    {|"operatorKind": "equal"|} pure_byte_branch_official_text;
+  assert_contains "pure byte branch irsource records four proof inputs"
+    {|"officialIrSourceJsonCandidateNumInputs": 4|}
+    pure_byte_branch_official_text;
+  assert_contains "pure byte branch irsource records bytes5 width"
+    {|"fieldByteWidths": [ 5 ]|} pure_byte_branch_official_text;
+  assert_contains "pure byte branch irsource records return uint64 width"
+    {|"fieldByteWidths": [ 8 ]|} pure_byte_branch_official_text;
+  assert_contains "pure byte branch irsource records equality opcode"
+    {|"op": "test_eq"|} pure_byte_branch_official_text;
+  assert_contains "pure byte branch irsource records conditional select"
+    {|"op": "cond_select"|} pure_byte_branch_official_text;
+  assert_contains "pure byte branch irsource records output op"
+    {|"op": "output"|} pure_byte_branch_official_text;
+  let pure_byte_branch_replay_artifact =
+    read_file
+      (Filename.concat pure_byte_branch_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains
+    "verified pure byte branch replay artifact allows official success"
+    {|"officialSuccessAllowed": true|} pure_byte_branch_replay_artifact;
+  assert_contains
+    "verified pure byte branch replay artifact records trusted success"
+    {|"proofRunnerSuccessTrusted": true|} pure_byte_branch_replay_artifact;
+  assert_contains "verified pure byte branch replay artifact records phase"
+    {|"phase": "verification"|} pure_byte_branch_replay_artifact;
+  assert_contains "verified pure byte branch replay artifact records outcome"
+    {|"outcome": "success-verified"|} pure_byte_branch_replay_artifact;
+  assert_bool "verified pure byte branch replay writes binary zkir"
+    (Sys.file_exists
+       (Filename.concat pure_byte_branch_dir
+          "direct-zkir/official/choose_bytes.bzkir"));
+  assert_bool "verified pure byte branch replay writes proof output"
+    (Sys.file_exists
+       (Filename.concat pure_byte_branch_dir
+          "direct-zkir/official/choose_bytes.proof.json"));
+  let ( _byte_branch_short_dir,
+        byte_branch_short_manifest,
+        byte_branch_short_proof_index ) =
+    compile_with_scripts ~program_override:pure_byte_branch_program
+      ~proof_runner_script:replay_validation_failure_runner_script
+      ~replay_input_text:pure_byte_branch_short_replay_input
+      ~runner_contract_verified:true
+      "runner_replay_pure_byte_branch_short_input" success_proof_script
+  in
+  assert_contains "pure byte branch short replay input fails validation"
+    {|"status": "proof-runner-replay-input-validation-failed"|}
+    byte_branch_short_manifest;
+  assert_contains "pure byte branch short replay input names exact width failure"
+    "official-proof-runner-replay-bytes-wrong-exact-width:input-adapter:entryArguments:left_bytes"
+    byte_branch_short_manifest;
+  assert_contains "pure byte branch short replay input does not invoke proof runner"
+    {|"proofGenerationInvoked": false|} byte_branch_short_manifest;
+  assert_contains "pure byte branch short replay input keeps official zkir false"
+    {|"officialZkir": false|} byte_branch_short_manifest;
+  assert_contains "pure byte branch short proof index blocks success"
+    {|"officialZkir": false|} byte_branch_short_proof_index;
   let ledger_dir, ledger_manifest, ledger_proof_index =
     compile_with_scripts ~program_override:read_only_ledger_program
       ~proof_runner_script:read_only_ledger_runner_script
