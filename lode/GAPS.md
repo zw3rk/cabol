@@ -722,8 +722,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > with `reduceMatch.miss=0`, `appImplicit=4125937`, and
 > `opaqueFallback=450348`. App traversal narrowed to `runSteps` 129,
 > `runSteps.match_1` 54, `evalBuiltin.match_1` 31, `step.match_3` 28, and
-> `ifArgVOtherwiseError.match_1` 13. The next Bank-10 blocker is direct
-> `evalBuiltin` / builtin-result residual handling.
+> `ifArgVOtherwiseError.match_1` 13. Later direct `evalBuiltin` handling
+> for concrete integer, `IfThenElse`, data/list/pair wrappers and
+> unwrappers compiled, but warm Bank-10 `Optimize` still timed out after
+> 300s at `progress@13035000`, with `evalBuiltin.match_1`,
+> `evaluateBuiltinFunction.match_1`, `tryCatchSome`, and `Option.some`
+> still sampled. An init-app known-case hook improved the 300s profile to
+> `progress@14975000` but still timed out, and a bounded 16-step
+> `runSteps` chunking probe regressed to `progress@13706000`. The next
+> Bank-10 blocker is direct handling of the remaining `runSteps.match_1` /
+> `step.match_3` CEK `State.Return` builtin-frame and list/data builtin
+> wrapper residuals; direct `evalBuiltin` alone is not enough.
 > A later bank-11 source-pruning pass removed proof-only config,
 > victim-owner mirror, attacker-key mirror, and bank-continuation-lovelace
 > assumptions plus matching unused metadata. A later source pass kept the

@@ -629,6 +629,31 @@ heads were `runSteps` 129, `runSteps.match_1` 54, `State.Return` 43,
 direct `evalBuiltin` / builtin-result residual strategy before strict proof
 closure.
 
+2026-07-04 bank-10 evalBuiltin / early-hook probes: the same scratch
+workspace then added a direct `evalBuiltin` reducer for concrete CEK
+builtin results (integer arithmetic/comparisons, concrete `IfThenElse`,
+data/list/pair wrappers and unwrappers) and kept the generated workdir for
+inspection. The touched modules compiled, but a warm 300s
+`CabolBlaster.Optimize` replay still timed out at `progress@13035000`
+with `reduceMatch.miss=0`, `appImplicit=4411087`, and
+`opaqueFallback=475804`; app traversal still sampled
+`evalBuiltin.match_1` 47, `evaluateBuiltinFunction.match_1` 29,
+`tryCatchSome` 61, `Option.some` 36, and 46 `runSteps` apps whose state
+head was still `evalBuiltin`. A follow-up `Basic.lean` init-app
+known-case hook compiled and improved the 300s optimizer profile to
+`progress@14975000` with `reduceMatch.miss=0`, but still timed out with
+`runSteps` 147, `runSteps.match_1` 64, `evalBuiltin.match_1` 48,
+`tryCatchSome` 67, and `step.match_3` 24 in app traversal. A bounded
+16-step `runSteps` chunking experiment also compiled, but the warm 300s
+profile still timed out at `progress@13706000`; it lowered sampled
+`runSteps` to 81, but left `evalBuiltin.match_1` 41,
+`evaluateBuiltinFunction.match_1` 26, `tryCatchSome` 63, and
+`step.match_3` 32. Do not promote the direct `evalBuiltin` or chunking
+patches as closure yet. The next Bank-10 blocker is direct handling of the
+remaining `runSteps.match_1` / `step.match_3` residuals around CEK
+`State.Return` builtin frames and list/data builtin wrappers, not missing
+source Blasterization.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

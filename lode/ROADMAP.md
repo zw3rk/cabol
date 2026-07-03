@@ -3464,8 +3464,17 @@ dependencies.
   `ForceFrame`, and known `ifArgV/Q`; it also compiled and still timed out
   after 300s at `progress@12016000`, narrowing traversal to `runSteps`,
   `runSteps.match_1`, `evalBuiltin.match_1`, `step.match_3`, and a much
-  smaller `ifArgVOtherwiseError.match_1` tail. The next Bank-10 track is
-  direct `evalBuiltin` / builtin-result residual handling. A later bank-04
+  smaller `ifArgVOtherwiseError.match_1` tail. A later direct
+  `evalBuiltin` reducer for concrete integer, `IfThenElse`, data/list/pair
+  wrappers and unwrappers compiled, but a warm 300s Bank-10 `Optimize`
+  replay still timed out at `progress@13035000` with `evalBuiltin`,
+  `evaluateBuiltinFunction`, `tryCatchSome`, and `Option.some` residuals.
+  An init-app known-case hook improved the 300s profile to
+  `progress@14975000`, but did not close; a bounded 16-step `runSteps`
+  chunking probe regressed to `progress@13706000`. The next Bank-10 track
+  is direct handling of remaining `runSteps.match_1` / `step.match_3`
+  residuals around CEK `State.Return` builtin frames and list/data builtin
+  wrappers, not direct `evalBuiltin` alone. A later bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
   assumptions plus matching unused metadata, while keeping the forged
