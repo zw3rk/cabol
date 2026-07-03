@@ -8763,6 +8763,116 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"externalProofToolArtifactValidationStatus": "external-artifact-validation-failed"|}
     missing_proof_index
 
+let test_midnight_proof_output_validates_map_ledger_writes _ =
+  let key_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let key_boundary =
+    `Assoc
+      [
+        ("compactName", `String "account_key");
+        ("boundaryKind", `String "bytes");
+        ("compactType", `String "Bytes<32>");
+        ("exactByteLength", `Int 32);
+      ]
+  in
+  let value_boundary =
+    `Assoc
+      [
+        ("compactName", `String "new_balance");
+        ("boundaryKind", `String "uint");
+        ("compactType", `String "Uint<64>");
+      ]
+  in
+  let map_write =
+    `Assoc
+      [
+        ("writeEventId", `String "ledger-write-event:balances:1");
+        ("compactName", `String "balances");
+        ("mapName", `String "balances");
+        ("outputKind", `String "ledger-write");
+        ("proofOutputKind", `String "map-ledger-write");
+        ( "mapOutputSemanticsStatus",
+          `String "blocked-map-output-semantics-not-lowered" );
+        ("key", key_boundary);
+        ("value", value_boundary);
+      ]
+  in
+  let output_contract =
+    `Assoc
+      [
+        ( "circuits",
+          `List
+            [
+              `Assoc
+                [
+                  ("compactName", `String "set_balance");
+                  ("ledgerWrites", `List []);
+                  ("mapLedgerWrites", `List [ map_write ]);
+                  ( "mapLedgerWriteOutputPolicy",
+                    `String
+                      "structured-event-contract-blocked-before-map-output-promotion"
+                  );
+                  ("duplicateLedgerWriteTargets", `List []);
+                  ("returnValuePresent", `Bool false);
+                  ("returnValue", `Assoc [ ("present", `Bool false) ]);
+                ];
+            ] );
+      ]
+  in
+  let validate label proof_output_text =
+    let dir = make_temp_dir ("cabol_midnight_map_proof_output_" ^ label) in
+    let proof_output = Filename.concat dir "set_balance.proof.json" in
+    write_text_file proof_output proof_output_text;
+    Cabol_midnight.Backend.proof_output_validation_json
+      ~expected_circuit:"set_balance" ~output_contract ~proof_output
+      ~proof_output_file_failures:[]
+  in
+  let valid_json, valid_failures =
+    validate "valid"
+      (Printf.sprintf
+         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":\"7\"}}]}\n"
+         key_hex)
+  in
+  assert_equal ~msg:"valid map ledger write proof output has no failures" []
+    valid_failures;
+  let valid_text = Yojson.Safe.pretty_to_string valid_json in
+  assert_contains "map proof output validation records valid status"
+    {|"status": "proof-output-valid"|} valid_text;
+  assert_contains "map proof output validation requires map writes"
+    {|"structuredMapLedgerWriteOutputsRequired": true|} valid_text;
+  assert_contains "map proof output validation counts expected map write"
+    {|"expectedMapLedgerWriteOutputCount": 1|} valid_text;
+  assert_contains "map proof output validation counts observed map write"
+    {|"observedMapLedgerWriteOutputCount": 1|} valid_text;
+  assert_contains "map proof output validation redacts map write event id"
+    {|"writeEventId": "ledger-write-event:balances:1"|} valid_text;
+  let missing_json, missing_failures =
+    validate "missing" "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\"}\n"
+  in
+  assert_bool "missing map ledger write proof output has failures"
+    (missing_failures <> []);
+  let missing_text = Yojson.Safe.pretty_to_string missing_json in
+  assert_contains "missing map proof output records schema failure"
+    {|"status": "proof-output-schema-invalid"|} missing_text;
+  assert_contains "missing map proof output records stable missing-section code"
+    "official-proof-runner-output-map-ledger-writes-missing:proof-output:mapLedgerWrites"
+    missing_text;
+  let numeric_json, numeric_failures =
+    validate "numeric_value"
+      (Printf.sprintf
+         "{\"circuit\":\"set_balance\",\"proof\":\"fake-proof\",\"mapLedgerWrites\":[{\"writeEventId\":\"ledger-write-event:balances:1\",\"compactName\":\"balances\",\"key\":{\"bytesHex\":\"%s\"},\"value\":{\"integer\":7}}]}\n"
+         key_hex)
+  in
+  assert_bool "numeric map ledger write value has failures"
+    (numeric_failures <> []);
+  let numeric_text = Yojson.Safe.pretty_to_string numeric_json in
+  assert_contains "numeric map proof output records schema failure"
+    {|"status": "proof-output-schema-invalid"|} numeric_text;
+  assert_contains "numeric map proof output records stable value code"
+    "official-proof-runner-output-integer-not-string:proof-output:mapLedgerWrites:ledger-write-event:balances:1.value"
+    numeric_text
+
 let test_midnight_official_serializer_candidate_input_abi_preflight _ =
   let program = parse_pure_hash_commitment () in
   let ir = Cabol_midnight.Midnight_ir.lower_program program in
@@ -13338,12 +13448,20 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
   in
   assert_equal ~msg:"map proof output contract count" 1
     (json_int_field "mapLedgerWriteOutputCount" proof_output_contract);
+  assert_equal ~msg:"map proof output scalar ledger count" 0
+    (json_int_field "ledgerWriteOutputCount" proof_output_contract);
+  assert_equal ~msg:"map proof output required count" 1
+    (json_int_field "requiredProofOutputCount" proof_output_contract);
   let proof_output_circuit =
     proof_output_contract |> json_list_field "circuits"
     |> only_json "map proof output contract circuits"
   in
   assert_equal ~msg:"map proof output circuit count" 1
     (json_int_field "mapLedgerWriteOutputCount" proof_output_circuit);
+  assert_equal ~msg:"map proof output circuit scalar ledger count" 0
+    (json_int_field "ledgerWriteOutputCount" proof_output_circuit);
+  assert_equal ~msg:"map proof output circuit required count" 1
+    (json_int_field "requiredProofOutputCount" proof_output_circuit);
   assert_equal ~msg:"map proof output policy"
     "structured-event-contract-blocked-before-map-output-promotion"
     (json_string_field "mapLedgerWriteOutputPolicy" proof_output_circuit);
@@ -38576,6 +38694,8 @@ let suite =
          >:: test_midnight_official_direct_serializer_tool_contract_metadata;
          "official direct external proof tool lifecycle"
          >:: test_midnight_official_direct_external_proof_tool_lifecycle;
+         "proof output validates map ledger writes"
+         >:: test_midnight_proof_output_validates_map_ledger_writes;
          "official serializer candidate input ABI preflight"
          >:: test_midnight_official_serializer_candidate_input_abi_preflight;
          "official direct fake serializer lifecycle"

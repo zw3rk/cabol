@@ -6165,6 +6165,23 @@ let map_ledger_write_events rows =
          | Some "map-insert" -> true
          | _ -> false)
 
+let json_non_null = function `Null -> false | _ -> true
+
+let ledger_write_output_is_map row =
+  match assoc_string "boundaryKind" row with
+  | Some "map" -> true
+  | _ -> field_or_null "mapBoundary" row |> json_non_null
+
+let scalar_ledger_write_outputs rows =
+  rows |> List.filter (fun row -> not (ledger_write_output_is_map row))
+
+let scalar_ledger_write_events rows =
+  rows
+  |> List.filter (fun row ->
+         match assoc_string "writeKind" row with
+         | Some "map-insert" -> false
+         | _ -> true)
+
 let official_proof_runner_output_contract_json midnight_abi =
   let proof_plan = field_or_null "proofPlan" midnight_abi in
   let circuits = assoc_list "circuits" proof_plan in
@@ -6172,7 +6189,8 @@ let official_proof_runner_output_contract_json midnight_abi =
     circuits
     |> List.map (fun row ->
            let local_outputs = field_or_null "localProofOutputs" row in
-           let ledger_writes = assoc_list "ledgerWrites" local_outputs in
+           let legacy_ledger_writes = assoc_list "ledgerWrites" local_outputs in
+           let ledger_writes = scalar_ledger_write_outputs legacy_ledger_writes in
            let ledger_write_events =
              assoc_list "ledgerWriteEvents" local_outputs
            in
@@ -6182,7 +6200,8 @@ let official_proof_runner_output_contract_json midnight_abi =
              | _ -> map_ledger_write_events ledger_write_events
            in
            let duplicate_ledger_write_targets =
-             duplicate_compact_names ledger_write_events
+             duplicate_compact_names
+               (scalar_ledger_write_events ledger_write_events)
            in
            let return_value = field_or_null "returnValue" local_outputs in
            let return_value_present =
@@ -6199,6 +6218,7 @@ let official_proof_runner_output_contract_json midnight_abi =
                ("proofSurface", field_or_null "proofSurface" row);
                ("proofRequired", field_or_null "proofRequired" row);
                ("ledgerWrites", `List ledger_writes);
+               ("legacyLedgerWrites", `List legacy_ledger_writes);
                ("ledgerWriteEvents", `List ledger_write_events);
                ("mapLedgerWrites", `List map_ledger_writes);
                ( "mapLedgerWriteOutputCount",
@@ -6219,7 +6239,9 @@ let official_proof_runner_output_contract_json midnight_abi =
                ("returnValuePresent", `Bool return_value_present);
                ("returnOutputCount", `Int return_output_count);
                ( "requiredProofOutputCount",
-                 `Int (ledger_write_output_count + return_output_count) );
+                 `Int
+                   (ledger_write_output_count + map_ledger_write_output_count
+                  + return_output_count) );
              ])
   in
   let sum_field name =
@@ -6236,10 +6258,12 @@ let official_proof_runner_output_contract_json midnight_abi =
   in
   let return_output_count = sum_field "returnOutputCount" in
   let required_proof_output_count =
-    ledger_write_output_count + return_output_count
+    ledger_write_output_count + map_ledger_write_output_count
+    + return_output_count
   in
   ( required_proof_output_count,
     ledger_write_output_count,
+    map_ledger_write_output_count,
     return_output_count,
     `Assoc
       [
@@ -6531,7 +6555,7 @@ let byte_length_policy row =
 
 let validation_phase_for_section = function
   | "witnessReturns" -> "proof-setup"
-  | "ledgerWrites" | "returnValue" -> "proof-output"
+  | "ledgerWrites" | "mapLedgerWrites" | "returnValue" -> "proof-output"
   | _ -> "input-adapter"
 
 let replay_failure ~section ~name code =
@@ -7956,6 +7980,178 @@ let redacted_proof_output_return_value_json boundary output_row =
       ("payloadRedacted", `Bool true);
     ]
 
+type proof_output_map_event_id =
+  | Missing_map_event_id
+  | Invalid_map_event_id
+  | Present_map_event_id of string
+
+let proof_output_map_event_id row =
+  match assoc "writeEventId" row with
+  | None -> Missing_map_event_id
+  | Some (`String value) when String.trim value <> "" ->
+      Present_map_event_id value
+  | Some _ -> Invalid_map_event_id
+
+let proof_output_map_event_display_name row =
+  match proof_output_map_event_id row with
+  | Present_map_event_id value -> value
+  | Missing_map_event_id | Invalid_map_event_id -> (
+      match assoc_string "compactName" row with
+      | Some value -> value
+      | None -> (
+          match assoc_string "mapName" row with
+          | Some value -> value
+          | None -> "<unnamed>"))
+
+let proof_output_map_event_key row =
+  match proof_output_map_event_id row with
+  | Present_map_event_id value -> Some (normalized_replay_name value)
+  | Missing_map_event_id | Invalid_map_event_id -> None
+
+let proof_output_map_event_id_failures ~section row =
+  match proof_output_map_event_id row with
+  | Present_map_event_id _ -> []
+  | Missing_map_event_id ->
+      [
+        proof_output_failure ~section
+          ~name:(proof_output_map_event_display_name row)
+          "official-proof-runner-output-row-missing-write-event-id";
+      ]
+  | Invalid_map_event_id ->
+      [
+        proof_output_failure ~section
+          ~name:(proof_output_map_event_display_name row)
+          "official-proof-runner-output-row-invalid-write-event-id";
+      ]
+
+let duplicate_proof_output_map_event_ids ~section rows =
+  let counts = Hashtbl.create 16 in
+  rows
+  |> List.iter (fun row ->
+         match proof_output_map_event_key row with
+         | None -> ()
+         | Some key ->
+             let count = Option.value (Hashtbl.find_opt counts key) ~default:0 in
+             Hashtbl.replace counts key (count + 1));
+  Hashtbl.fold
+    (fun key count acc -> if count > 1 then key :: acc else acc)
+    counts []
+  |> List.sort String.compare
+  |> List.map (fun key ->
+         proof_output_failure ~section ~name:key
+           "official-proof-runner-output-duplicate-map-ledger-write")
+
+let proof_output_map_write_boundary expected field =
+  match assoc field expected with Some (`Assoc _ as boundary) -> Some boundary | _ -> None
+
+let proof_output_map_write_payload output_row field =
+  match assoc field output_row with Some `Null | None -> None | Some value -> Some value
+
+let proof_output_map_write_payload_failures ~section expected output_row =
+  let event_name = proof_output_map_event_display_name expected in
+  let field_failures field missing_code =
+    let name = event_name ^ "." ^ field in
+    match
+      ( proof_output_map_write_boundary expected field,
+        proof_output_map_write_payload output_row field )
+    with
+    | None, _ ->
+        [
+          proof_output_failure ~section ~name
+            ("official-proof-runner-output-map-" ^ field ^ "-boundary-missing");
+        ]
+    | Some _boundary, None ->
+        [ proof_output_failure ~section ~name missing_code ]
+    | Some boundary, Some payload ->
+        proof_output_value_failures ~section ~name boundary payload
+  in
+  field_failures "key" "official-proof-runner-output-missing-map-key"
+  @ field_failures "value" "official-proof-runner-output-missing-map-value"
+
+let redacted_proof_output_map_ledger_write_json ~section expected output_row =
+  let payload_present field =
+    match proof_output_map_write_payload output_row field with
+    | None -> false
+    | Some payload -> replay_payload_has_value payload
+  in
+  let payload_value_ref_present field =
+    match proof_output_map_write_payload output_row field with
+    | None -> false
+    | Some payload -> replay_payload_has_value_ref payload
+  in
+  `Assoc
+    [
+      ("section", `String section);
+      ("writeEventId", field_or_null "writeEventId" expected);
+      ("compactName", field_or_null "compactName" expected);
+      ("mapName", field_or_null "mapName" expected);
+      ("failurePhase", `String "proof-output");
+      ("proofOutputKind", field_or_null "proofOutputKind" expected);
+      ("outputKind", field_or_null "outputKind" expected);
+      ("mapOutputSemanticsStatus", field_or_null "mapOutputSemanticsStatus" expected);
+      ("keyPresent", `Bool (Option.is_some (proof_output_map_write_payload output_row "key")));
+      ("valuePresent", `Bool (Option.is_some (proof_output_map_write_payload output_row "value")));
+      ("keyPayloadPresent", `Bool (payload_present "key"));
+      ("valuePayloadPresent", `Bool (payload_present "value"));
+      ("keyValueRefPresent", `Bool (payload_value_ref_present "key"));
+      ("valueValueRefPresent", `Bool (payload_value_ref_present "value"));
+      ("payloadRedacted", `Bool true);
+    ]
+
+let proof_output_map_ledger_write_section_validation ~section ~expected_rows
+    output_rows =
+  let expected_events =
+    expected_rows
+    |> List.filter_map (fun row ->
+           proof_output_map_event_key row |> Option.map (fun key -> (key, row)))
+  in
+  let output_events =
+    output_rows
+    |> List.filter_map (fun row ->
+           proof_output_map_event_key row |> Option.map (fun key -> (key, row)))
+  in
+  let expected_keys = List.map fst expected_events in
+  let output_keys = List.map fst output_events in
+  let missing =
+    expected_events
+    |> List.filter_map (fun (key, row) ->
+           if List.exists (String.equal key) output_keys then None
+           else
+             Some
+               (proof_output_failure ~section
+                  ~name:(proof_output_map_event_display_name row)
+                  "official-proof-runner-output-missing-map-ledger-write"))
+  in
+  let extra =
+    output_events
+    |> List.filter_map (fun (key, row) ->
+           if List.exists (String.equal key) expected_keys then None
+           else
+             Some
+               (proof_output_failure ~section
+                  ~name:(proof_output_map_event_display_name row)
+                  "official-proof-runner-output-extra-map-ledger-write"))
+  in
+  let event_id_failures =
+    output_rows |> List.concat_map (proof_output_map_event_id_failures ~section)
+  in
+  let duplicate = duplicate_proof_output_map_event_ids ~section output_rows in
+  let value_failures, redacted_rows =
+    expected_events
+    |> List.filter_map (fun (key, expected) ->
+           match List.assoc_opt key output_events with
+           | None -> None
+           | Some output_row -> Some (expected, output_row))
+    |> List.map (fun (expected, output_row) ->
+           ( proof_output_map_write_payload_failures ~section expected output_row,
+             redacted_proof_output_map_ledger_write_json ~section expected
+               output_row ))
+    |> List.split
+  in
+  ( event_id_failures @ missing @ extra @ duplicate
+    @ List.concat value_failures,
+    redacted_rows )
+
 let proof_output_section_validation ~section ~expected_rows output_rows =
   let expected_names =
     expected_rows
@@ -8066,6 +8262,11 @@ let proof_output_validation_json ~expected_circuit ~output_contract
     | Some row -> assoc_list "ledgerWrites" row
     | None -> []
   in
+  let expected_map_ledger_writes =
+    match circuit_contract with
+    | Some row -> assoc_list "mapLedgerWrites" row
+    | None -> []
+  in
   let expected_return_value =
     match circuit_contract with
     | Some row -> (
@@ -8086,14 +8287,20 @@ let proof_output_validation_json ~expected_circuit ~output_contract
              "official-proof-runner-output-duplicate-expected-ledger-write")
   in
   let expected_ledger_write_count = List.length expected_ledger_writes in
+  let expected_map_ledger_write_count =
+    List.length expected_map_ledger_writes
+  in
   let expected_return_output_count =
     if Option.is_some expected_return_value then 1 else 0
   in
   let structured_required = expected_ledger_write_count > 0 in
+  let map_structured_required = expected_map_ledger_write_count > 0 in
   let return_structured_required = expected_return_output_count > 0 in
   let base_fields ?actual_circuit ?(ledger_write_rows = [])
+      ?(map_ledger_write_rows = [])
       ?(observed_return_output_count = 0) ?(redacted_rows = [])
-      ?(redacted_return_value = `Null) ~status ~failures () =
+      ?(redacted_map_rows = []) ?(redacted_return_value = `Null) ~status
+      ~failures () =
     `Assoc
       [
         ("format", `String "cabol-official-proof-runner-output-validation");
@@ -8103,12 +8310,20 @@ let proof_output_validation_json ~expected_circuit ~output_contract
         ("actualCircuit", option_string_json actual_circuit);
         ( "structuredLedgerWriteOutputsRequired",
           `Bool structured_required );
+        ( "structuredMapLedgerWriteOutputsRequired",
+          `Bool map_structured_required );
         ( "structuredReturnOutputRequired",
           `Bool return_structured_required );
         ( "expectedLedgerWriteOutputCount",
           `Int expected_ledger_write_count );
+        ( "expectedMapLedgerWriteOutputCount",
+          `Int expected_map_ledger_write_count );
         ( "expectedReturnOutputCount",
           `Int expected_return_output_count );
+        ( "mapLedgerWriteOutputPolicy",
+          match circuit_contract with
+          | Some row -> field_or_null "mapLedgerWriteOutputPolicy" row
+          | None -> `Null );
         ( "duplicateExpectedLedgerWriteTargets",
           string_list_json expected_duplicate_ledger_write_targets );
         ( "duplicateExpectedLedgerWriteTargetCount",
@@ -8118,10 +8333,13 @@ let proof_output_validation_json ~expected_circuit ~output_contract
           | Some row -> field_or_null "duplicateLedgerWritePolicy" row
           | None -> `Null );
         ("observedLedgerWriteOutputCount", `Int (List.length ledger_write_rows));
+        ( "observedMapLedgerWriteOutputCount",
+          `Int (List.length map_ledger_write_rows) );
         ("observedReturnOutputCount", `Int observed_return_output_count);
         ("status", `String status);
         ("failures", string_list_json failures);
         ("ledgerWrites", `List redacted_rows);
+        ("mapLedgerWrites", `List redacted_map_rows);
         ("returnValue", redacted_return_value);
         ("payloadRedacted", `Bool true);
       ]
@@ -8179,16 +8397,45 @@ let proof_output_validation_json ~expected_circuit ~output_contract
               [],
               [] )
       in
+      let map_ledger_write_failures, map_ledger_write_rows, redacted_map_rows =
+        match assoc "mapLedgerWrites" proof_output_json with
+        | Some (`List rows) ->
+            let failures, redacted_rows =
+              proof_output_map_ledger_write_section_validation
+                ~section:"mapLedgerWrites"
+                ~expected_rows:expected_map_ledger_writes rows
+            in
+            (failures, rows, redacted_rows)
+        | None when map_structured_required ->
+            ( [
+                proof_output_section_failure "mapLedgerWrites"
+                  "official-proof-runner-output-map-ledger-writes-missing";
+              ],
+              [],
+              [] )
+        | None -> ([], [], [])
+        | Some _ ->
+            ( [
+                proof_output_section_failure "mapLedgerWrites"
+                  "official-proof-runner-output-map-ledger-writes-not-array";
+              ],
+              [],
+              [] )
+      in
       let return_failures, observed_return_output_count, redacted_return_value =
         proof_output_return_value_validation ~expected_return_value
           proof_output_json
       in
-      let failures = circuit_failures @ ledger_write_failures @ return_failures in
+      let failures =
+        circuit_failures @ ledger_write_failures @ map_ledger_write_failures
+        @ return_failures
+      in
       let status =
         if failures = [] then "proof-output-valid"
         else "proof-output-schema-invalid"
       in
-      ( base_fields ?actual_circuit ~ledger_write_rows ~redacted_rows ~status
+      ( base_fields ?actual_circuit ~ledger_write_rows
+          ~map_ledger_write_rows ~redacted_rows ~redacted_map_rows ~status
           ~observed_return_output_count ~redacted_return_value ~failures (),
         failures )
     with _ ->
@@ -8287,6 +8534,7 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
   in
   let ( required_proof_output_count,
         required_ledger_write_output_count,
+        required_map_ledger_write_output_count,
         required_return_output_count,
         proof_output_contract ) =
     official_proof_runner_output_contract_json midnight_abi
@@ -8440,6 +8688,8 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
             `Int required_proof_output_count );
           ( "requiredLedgerWriteOutputCount",
             `Int required_ledger_write_output_count );
+          ( "requiredMapLedgerWriteOutputCount",
+            `Int required_map_ledger_write_output_count );
           ( "requiredReturnOutputCount",
             `Int required_return_output_count );
           ( "runtimeInputValueStatus",

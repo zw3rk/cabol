@@ -152,12 +152,15 @@ the legacy `ledgerWrites` list deduplicated. Disclosed `MAP-OF` insert
 events now also expose stable `writeEventId` values plus structured
 `map-ledger-write` contract rows through `ledgerWriteEvents`,
 `localProofOutputs.mapLedgerWrites`, and
-`proofRunnerOutputContract.mapLedgerWrites`, but those rows remain
-blocked under `blocked-map-output-semantics-not-lowered` until map output
-semantics are promoted. Full MZK-L still needs independent real-Compact
-semantic comparison, branch path/runtime write semantics, map-key
-duplicate semantics, promoted map insert/update semantics, and
-read-modify-write map outputs.
+`proofRunnerOutputContract.mapLedgerWrites`. Proof-output validation now
+keys those rows by `writeEventId`, validates key/value payload shapes,
+counts map writes separately from scalar `ledgerWrites`, and keeps scalar
+duplicate-target rejection scoped away from map-key policy, but those
+rows remain blocked under `blocked-map-output-semantics-not-lowered`
+until map output semantics are promoted. Full MZK-L still needs
+independent real-Compact semantic comparison, branch path/runtime write
+semantics, map-key duplicate semantics, promoted map insert/update
+semantics, and read-modify-write map operation tagging/output semantics.
 Repeated scalar writes to the same ledger field now fail closed
 under `reject-repeated-targets-v1` before proof-runner invocation. Other
 shapes remain candidate-only, unavailable, or explicitly blocked until
