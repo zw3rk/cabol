@@ -382,7 +382,14 @@ that changed the twin-bank premise from exact `INPUTS ... COUNT 2` to
 generated the same profile, but warmed `CabolBlaster.Optimize` also
 timed out under 180s, so the variant was not promoted. Keep Bank-09 on
 optimizer/proof-shape work, not exact third-bank exclusion or shallow
-bounded-slot destructuring.
+bounded-slot destructuring. A later
+`/private/tmp/cabol-bank09-lower-bound-fields` scratch theorem added
+bank/account script-hash disjointness and split the input tail far
+enough to close the impossible exactly-two-input branch. A trace-only
+checkpoint after that input contradiction split prints
+`after input contradiction split` and exits with `exit=0`, but the full
+scratch theorem still times out under a 300s cap (`exit=124`), so this
+branch shortcut is not Bank-09 closure.
 
 2026-07-02 bank-10 focused follow-up: a fresh generated-project run
 after the bank-input lovelace witness rebuilds `CabolBlaster.Prepared`,

@@ -3283,6 +3283,11 @@ dependencies.
   under 180s; changing the bank-input premise to `COUNT AT LEAST 2`
   preserved the twin-bank witness but still timed out in warm
   `Optimize`, so do not promote that source variant as a standalone fix.
+  A later input-disjointness theorem probe split the input tail enough
+  to close the impossible exactly-two-input branch by bank/account
+  script-hash contradiction; the trace checkpoint exits with `exit=0`,
+  but the full theorem still times out under 300s (`exit=124`), so do
+  not promote that branch shortcut as a standalone Bank-09 fix.
   A fresh post-witness bank-10
   generated-project run builds `Prepared`, `Obligations`, and
   `Diagnostics`, but warmed `CabolBlaster.Theorems` still times out after

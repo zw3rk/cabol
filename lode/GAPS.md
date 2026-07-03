@@ -559,6 +559,12 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `COUNT AT LEAST 2` bank-input source variant preserved the twin-bank
 > witness but still timed out in warm `Optimize`; do not promote that
 > source variant or shallow bounded-slot split as a standalone fix.
+> A later input-disjointness theorem probe split the Bank-09 input tail
+> enough to close the impossible exactly-two-input branch from
+> bank/account script-hash contradiction; a trace checkpoint after that
+> split exits with `exit=0`, but the full theorem still times out under
+> 300s (`exit=124`), so the remaining blocker is downstream
+> optimizer/proof-shape scale.
 > A fresh bank-10 post-witness run rebuilds `Prepared`, `Obligations`,
 > and `Diagnostics`, but `Theorems` still times out after 300s; deeper
 > scratch bounded-list splitting plus broad simplification also timed out.
