@@ -3194,7 +3194,15 @@ dependencies.
   splitting as a standalone Bank-04 fix. A guarded extra destructuring
   variant for the second input and second/third output
   records/credentials also reached Blaster and timed out under the same
-  cap. A later bank-05
+  cap. A later `/tmp/cabol-bank04-opt-trace-next` run traced raw
+  `CabolBlaster.Optimize` for the same nonrecursive profile to a 600s
+  timeout at about 35.0M optimizer steps, with broad app traversal and
+  opaque fallbacks over `List.cons`, CEK environments, `Data.Constr`, and
+  TxInfo/Data serializers. A scratch projected-theorem
+  `OptimizeReduced.lean` probe still timed out under 240s after about
+  12.24M steps with the same traversal family. Keep Bank-04 on the
+  Bank-01/05 optimizer-scale track, not another source-Blasterization or
+  bounded-tail-splitting pass. A later bank-05
   source-pruning pass removed
   proof-only attacker-signature and owner-datum assumptions plus matching
   unused signatory/owner metadata, while keeping the fake-config

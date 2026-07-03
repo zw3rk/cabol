@@ -326,6 +326,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > guarded destructuring variant for the second input and second/third
 > output records/credentials also reached Blaster and timed out under
 > the same cap.
+> A later `/tmp/cabol-bank04-opt-trace-next` optimizer trace rebuilt the
+> same 116,159-byte / 1,417-line / 208-builtin profile with
+> `BLASTER_LAKE_OPT_TRACE=1`; raw `CabolBlaster.Optimize` timed out
+> after 600s at about 35.0M optimizer steps, dominated by broad
+> Init/implicit/explicit app traversal, `funProp` misses, and opaque
+> fallbacks over `List.cons`, `Environment.NonEmptyEnvironment`,
+> `Data.Constr`, and TxInfo/Data serializers. A scratch
+> `OptimizeReduced.lean` probe over the projected theorem shape also
+> timed out under 240s after about 12.24M steps with the same traversal
+> family. Keep Bank-04 grouped with Bank-01/05 optimizer scale; it is not
+> missing source Blasterization or a standalone bounded-tail fix.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.

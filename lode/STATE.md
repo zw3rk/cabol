@@ -416,6 +416,24 @@ record/address destructuring as standalone Bank-04 fixes; the remaining
 blocker is still broader optimizer/proof-shape search over the finite
 profile, not merely over-bound list tails.
 
+2026-07-03 bank-04 optimizer trace: a fresh
+`/tmp/cabol-bank04-opt-trace-next` run with `BLASTER_LAKE_OPT_TRACE=1`,
+`BLASTER_LAKE_PREP_CEK=1`, and a 600s target cap rebuilt the preserved
+116,159-byte / 1,417-line / 208-builtin profile. `Spec` replay included
+the cold dependency build; warmed `Prepared` and `Obligations` replayed
+quickly, then raw `CabolBlaster.Optimize` timed out after 600s. The
+trace reached about 35.0M optimizer steps (`init`/implicit/explicit app
+walks each around 10M, `funProp` about 6.45M calls / 5.88M misses, and
+`opaqueFallback` about 3.22M), with fallback samples led by `List.cons`,
+`Environment.NonEmptyEnvironment`, `Data.Constr`, and TxInfo/Data
+serializers. A scratch `OptimizeReduced.lean` probe that optimized the
+projected theorem shape rather than the raw named obligation still timed
+out under a 240s cap after about 12.24M steps and the same
+List/Data/CEK-environment traversal family. Treat Bank-04 with
+Bank-01/05-style optimizer traversal scale work; there is no current
+evidence of missing source Blasterization, a malformed generated
+theorem, or a standalone bounded-tail proof gap.
+
 2026-07-02 bank-05 pruning follow-up: the fake-config misconfiguration
 theorem now drops proof-only attacker-signature and owner-datum
 assumptions plus the matching unused signatory and owner metadata. It
