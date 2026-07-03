@@ -5161,12 +5161,20 @@ let absolute_file_status_json path =
         match digest with Some _ -> `String "md5" | None -> `Null );
     ]
 
-let normalized_replay_name value = String.lowercase_ascii (String.trim value)
+let normalized_replay_name value =
+  value |> String.trim |> String.lowercase_ascii
+  |> String.map (function '-' -> '_' | ch -> ch)
 
 let replay_row_name row =
   match assoc_string "compactName" row with
   | Some value -> Some value
-  | None -> assoc_string "sourceName" row
+  | None -> (
+      match assoc_string "sourceName" row with
+      | Some value -> Some value
+      | None -> (
+          match assoc_string "callbackCompactName" row with
+          | Some value -> Some value
+          | None -> assoc_string "callbackSourceName" row))
 
 let replay_row_key row = Option.map normalized_replay_name (replay_row_name row)
 
@@ -5303,13 +5311,28 @@ let decimal_string_fits_uint_bits value bits =
   | Some normalized ->
       decimal_compare normalized (decimal_power_of_two bits) < 0
 
+let boundary_field_or_return primary fallback row =
+  match field_or_null primary row with
+  | `Null -> field_or_null fallback row
+  | value -> value
+
+let boundary_string_or_return primary fallback row =
+  match assoc_string primary row with
+  | Some value -> Some value
+  | None -> assoc_string fallback row
+
+let boundary_compact_type row =
+  boundary_string_or_return "compactType" "returnType" row
+
 let exact_byte_length row =
-  match field_or_null "exactByteLength" row with
+  match boundary_field_or_return "exactByteLength" "returnExactByteLength" row with
   | `Int value -> Some value
   | _ -> None
 
 let byte_length_policy row =
-  Option.value (assoc_string "byteLengthPolicy" row) ~default:"none"
+  Option.value
+    (boundary_string_or_return "byteLengthPolicy" "returnByteLengthPolicy" row)
+    ~default:"none"
 
 let validation_phase_for_section = function
   | "witnessReturns" -> "proof-setup"
@@ -5320,7 +5343,9 @@ let replay_failure ~section ~name code =
   Printf.sprintf "%s:%s:%s:%s" code phase section name
 
 let replay_boundary_kind boundary =
-  Option.value (assoc_string "boundaryKind" boundary) ~default:"unknown"
+  Option.value
+    (boundary_string_or_return "boundaryKind" "returnBoundaryKind" boundary)
+    ~default:"unknown"
 
 let replay_boundary_named name = function
   | `Assoc fields ->
@@ -5434,8 +5459,7 @@ let rec replay_value_validation_failures_named ~section ~name boundary
         | None -> [ fail "official-proof-runner-replay-missing-integer" ]
         | Some integer ->
             let compact_type =
-              assoc_string "compactType" boundary
-              |> Option.value ~default:"Uint<64>"
+              boundary_compact_type boundary |> Option.value ~default:"Uint<64>"
             in
             match uint_bits_of_compact_type compact_type with
             | Some bits when decimal_string_fits_uint_bits integer bits -> []
@@ -5549,8 +5573,9 @@ let redacted_replay_input_row_json ~section boundary replay_row =
       ("section", `String section);
       ("compactName", `String name);
       ("failurePhase", `String (validation_phase_for_section section));
-      ("boundaryKind", field_or_null "boundaryKind" boundary);
-      ("compactType", field_or_null "compactType" boundary);
+      ( "boundaryKind",
+        boundary_field_or_return "boundaryKind" "returnBoundaryKind" boundary );
+      ("compactType", boundary_field_or_return "compactType" "returnType" boundary);
       ("mapBoundary", field_or_null "mapBoundary" boundary);
       ("required", field_or_null "required" boundary);
       ("valuePresent", `Bool (replay_payload_has_value replay_row));

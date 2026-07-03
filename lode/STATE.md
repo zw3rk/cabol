@@ -2651,7 +2651,8 @@ lists per-circuit entry arguments, ledger snapshots, and witness-return
 proof-setup inputs derived from `proofPlan.localProofInputs`, plus the
 stable failure phases, diagnostic codes (`MIDNIGHT-SIZE-001` and
 `MIDNIGHT-INPUT-001` through `MIDNIGHT-INPUT-004`), and the
-case-insensitive COBOL/Compact name normalization policy. The
+case-insensitive, hyphen/underscore-normalized COBOL/Compact name
+normalization policy. The
 manifest and proof index reference this sidecar through
 `midnightAbiArtifact` and `midnightAbiArtifactStatus`, including
 presence, byte length, and MD5 digest metadata, and the manifest
@@ -2664,8 +2665,8 @@ ABI-only `ledger_read_abi` / `map_insert_abi` fixtures pin read-only
 ledger snapshots and disclosed `MAP-OF` output metadata.
 `dune exec test/test_midnight.exe` compares those full
 `contract.midnight-abi.json.golden` files against the backend renderer;
-the focused Midnight suite contains 401 tests after the qualified
-group-leaf ledger-read promotion slice. The sidecar is still ABI
+the focused Midnight suite contains 403 tests after the witness replay
+proof-setup validation slice. The sidecar is still ABI
 metadata only:
 it keeps
 `officialZkir: false` and `rawZkirEmitted: false`. The manifest also
@@ -2870,6 +2871,15 @@ proof tooling: entry arguments and ledger snapshots are classified as
 `input-adapter` failures, while witness callback returns are classified
 as `proof-setup` failures. Existing plain diagnostic entry points remain
 available as a projection of the same checks.
+Proof-runner replay validation now consumes those witness-return ABI rows
+directly: expected callback rows match by `callbackCompactName` or
+`callbackSourceName`, replay names normalize COBOL hyphens and Compact
+underscores together, raw witness values are checked against
+`returnType` / `returnBoundaryKind` / `returnExactByteLength` /
+`returnByteLengthPolicy`, redacted `valueRef` handles are accepted only
+for witness returns, and missing, extra, duplicate, wrong-domain,
+overwide, or valueless witness rows are local `proof-setup` replay
+validation failures before proof generation.
 Proof-setup range diagnostics redact the raw private witness value before
 the phased diagnostic is returned or serialized: public entry-argument
 range errors may still include the supplied public value, but witness

@@ -17782,6 +17782,193 @@ let test_midnight_official_replay_validates_map_ledger_snapshots _ =
           key_hex duplicate_key)
        "official-proof-runner-replay-duplicate-map-key:input-adapter:ledgerSnapshots:balances")
 
+let test_midnight_official_replay_validates_witness_returns _ =
+  let ir =
+    parse_bulletin_board () |> Cabol_midnight.Midnight_ir.lower_program
+  in
+  assert_equal [] ir.diagnostics;
+  let midnight_abi =
+    Cabol_midnight.Backend.midnight_abi
+      ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir ir
+    |> Yojson.Safe.from_string
+  in
+  let dir = make_temp_dir "cabol_midnight_witness_replay_validation" in
+  let proof_artifacts_file =
+    Filename.concat dir "contract.proof-artifacts.json"
+  in
+  write_text_file proof_artifacts_file "{}\n";
+  let repeated_hex byte count =
+    String.concat "" (List.init count (fun _ -> byte))
+  in
+  let message_hex = repeated_hex "41" 64 in
+  let secret_hex =
+    "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
+  in
+  let replay_input_for witness_returns =
+    Printf.sprintf
+      "{\n\
+      \  \"format\": \"cabol-midnight-replay-input\",\n\
+      \  \"version\": 1,\n\
+      \  \"target\": \"MIDNIGHT-ZKIR-V1\",\n\
+      \  \"contract\": \"PRIVACY-BULLETIN-BOARD\",\n\
+      \  \"backendMode\": \"official-direct-zkir\",\n\
+      \  \"circuit\": \"post_message\",\n\
+      \  \"entryArguments\": [\n\
+      \    { \"compactName\": \"passing_message\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ],\n\
+      \  \"ledgerSnapshots\": [\n\
+      \    { \"compactName\": \"board_status\", \"value\": { \"integer\": \"0\" } }\n\
+      \  ],\n\
+      \  \"witnessReturns\": %s\n\
+      }\n"
+      message_hex witness_returns
+  in
+  let validate label witness_returns =
+    let replay_input_path =
+      Filename.concat dir
+        ("contract.midnight-witness-" ^ label ^ "-replay-input.json")
+    in
+    write_text_file replay_input_path (replay_input_for witness_returns);
+    Cabol_midnight.Backend.official_replay_input_validation_json
+      ~requested_official:true ~output_dir:dir ~midnight_abi
+      ~proof_artifacts_file ~replay_input_path:(Some replay_input_path)
+  in
+  let assert_valid label witness_returns expected_value_ref_present =
+    let validation = validate label witness_returns in
+    let failures =
+      String.concat "\n"
+        validation.Cabol_midnight.Backend.replay_input_failures
+    in
+    assert_bool
+      ("witness replay " ^ label
+     ^ " should have no validation failures: " ^ failures)
+      (String.equal "" failures);
+    assert_bool ("witness replay " ^ label ^ " should pass")
+      validation.Cabol_midnight.Backend.replay_input_valid;
+    let validation_json =
+      Yojson.Safe.to_string
+        validation.Cabol_midnight.Backend.replay_input_json
+    in
+    assert_contains ("witness replay " ^ label ^ " records row")
+      {|"section":"witnessReturns"|} validation_json;
+    assert_contains ("witness replay " ^ label ^ " records callback")
+      {|"compactName":"get_local_witness"|} validation_json;
+    assert_contains ("witness replay " ^ label ^ " records phase")
+      {|"failurePhase":"proof-setup"|} validation_json;
+    assert_contains ("witness replay " ^ label ^ " records byte boundary")
+      {|"boundaryKind":"bytes"|} validation_json;
+    assert_contains ("witness replay " ^ label ^ " records return type")
+      {|"compactType":"Bytes<32>"|} validation_json;
+    assert_contains ("witness replay " ^ label ^ " records required witness")
+      {|"required":true|} validation_json;
+    assert_contains ("witness replay " ^ label ^ " redacts payload")
+      {|"payloadRedacted":true|} validation_json;
+    assert_contains
+      ("witness replay " ^ label ^ " records value-ref presence")
+      (Printf.sprintf {|"valueRefPresent":%b|} expected_value_ref_present)
+      validation_json;
+    assert_not_contains ("witness replay " ^ label ^ " does not echo secret")
+      secret_hex validation_json
+  in
+  let raw_witness_returns =
+    Printf.sprintf
+      "[\n\
+      \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+      \  ]"
+      secret_hex
+  in
+  assert_valid "raw_secret" raw_witness_returns false;
+  assert_valid "value_ref"
+    "[\n\
+    \    { \"callbackCompactName\": \"get_local_witness\", \"valueRef\": \"wallet://local/get-local-witness\" }\n\
+    \  ]"
+    true;
+  assert_valid "source_name"
+    (Printf.sprintf
+       "[\n\
+       \    { \"sourceName\": \"GET-LOCAL-WITNESS\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+       \  ]"
+       secret_hex)
+    false;
+  let assert_invalid ?redacted_fragment ?raw_fragment label witness_returns
+      expected_failure =
+    let validation = validate label witness_returns in
+    assert_bool ("witness replay " ^ label ^ " should fail validation")
+      (not validation.Cabol_midnight.Backend.replay_input_valid);
+    let failures =
+      String.concat "\n"
+        validation.Cabol_midnight.Backend.replay_input_failures
+    in
+    assert_contains ("witness replay " ^ label ^ " records expected failure")
+      expected_failure failures;
+    let validation_json =
+      Yojson.Safe.to_string
+        validation.Cabol_midnight.Backend.replay_input_json
+    in
+    assert_contains ("witness replay " ^ label ^ " records failed status")
+      {|"status":"replay-input-validation-failed"|} validation_json;
+    assert_contains ("witness replay " ^ label ^ " redacts payload")
+      {|"payloadRedacted":true|} validation_json;
+    (match redacted_fragment with
+    | Some fragment ->
+        assert_contains
+          ("witness replay " ^ label ^ " records redacted metadata")
+          fragment validation_json
+    | None -> ());
+    match raw_fragment with
+    | Some fragment ->
+        assert_not_contains
+          ("witness replay " ^ label ^ " does not echo private value")
+          fragment validation_json
+    | None -> ()
+  in
+  assert_invalid "missing_witness" "[]"
+    "official-proof-runner-replay-missing-input:proof-setup:witnessReturns:get_local_witness";
+  assert_invalid
+    ~redacted_fragment:{|"section":"witnessReturns"|}
+    "extra_witness"
+    (Printf.sprintf
+       "[\n\
+       \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } },\n\
+       \    { \"compactName\": \"other_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+       \  ]"
+       secret_hex secret_hex)
+    "official-proof-runner-replay-extra-input:proof-setup:witnessReturns:other_witness";
+  assert_invalid
+    ~redacted_fragment:{|"failurePhase":"proof-setup"|}
+    "duplicate_witness"
+    (Printf.sprintf
+       "[\n\
+       \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } },\n\
+       \    { \"sourceName\": \"GET-LOCAL-WITNESS\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+       \  ]"
+       secret_hex secret_hex)
+    "official-proof-runner-replay-duplicate-input:proof-setup:witnessReturns:get_local_witness";
+  assert_invalid
+    ~redacted_fragment:{|"compactType":"Bytes<32>"|}
+    ~raw_fragment:"424242" "wrong_domain_witness"
+    "[\n\
+    \    { \"compactName\": \"get_local_witness\", \"value\": { \"integer\": \"424242\" } }\n\
+    \  ]"
+    "official-proof-runner-replay-missing-bytes-hex:proof-setup:witnessReturns:get_local_witness";
+  let overwide_secret_hex = secret_hex ^ "20" in
+  assert_invalid
+    ~redacted_fragment:{|"boundaryKind":"bytes"|}
+    ~raw_fragment:overwide_secret_hex "overwide_witness"
+    (Printf.sprintf
+       "[\n\
+       \    { \"compactName\": \"get_local_witness\", \"value\": { \"bytesHex\": \"%s\" } }\n\
+       \  ]"
+       overwide_secret_hex)
+    "official-proof-runner-replay-bytes-wrong-exact-width:proof-setup:witnessReturns:get_local_witness";
+  assert_invalid
+    ~redacted_fragment:{|"valuePresent":false|}
+    "missing_witness_value"
+    "[\n\
+    \    { \"compactName\": \"get_local_witness\" }\n\
+    \  ]"
+    "official-proof-runner-replay-missing-value:proof-setup:witnessReturns:get_local_witness"
+
 let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   let ir =
     parse_ledger_map_lookup_program ()
@@ -30984,6 +31171,8 @@ let suite =
          >:: test_midnight_input_adapter_checks_entry_map_ledger_snapshots;
          "official replay validates map ledger snapshots"
          >:: test_midnight_official_replay_validates_map_ledger_snapshots;
+         "official replay validates witness returns"
+         >:: test_midnight_official_replay_validates_witness_returns;
          "map lookup proof boundary records selected evidence"
          >:: test_midnight_map_lookup_boundary_records_selected_evidence;
          "pure compact toolchain requires managed artifacts"
