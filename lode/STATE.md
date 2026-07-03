@@ -565,6 +565,24 @@ Nat-literal direct matcher as a real local improvement, but not Bank-10
 closure; the remaining blocker is CEK state/step residual traversal, not
 the old Nat-pattern direct-match miss alone.
 
+2026-07-04 bank-10 CEK-step reducer probe: the same scratch workspace
+then patched `OptimizeApp.lean` with a small syntactic reducer for
+`CekMachine.step` over obvious `State.Eval` / `State.Return` cases and
+for `ifBoundOtherwiseError` over a concrete environment spine.
+`lake build Blaster.Optimize.Rewriting.OptimizeApp` completed, and a
+direct `timeout 300s ... lake build CabolBlaster.Optimize` replay still
+timed out (`exit=124`). The final fresh optimizer profile reached
+`progress@16417000` with `reduceMatch.hit=70888`,
+`reduceMatch.miss=0`, `appImplicit=11070029`, and
+`opaqueFallback=269628`. The trace emitted 412 reduce-match samples,
+1,601 app-traversal samples, and 226 opaque-fallback samples; the top
+app-traversal head shifted to `CekMachine.step.match_3` (571 samples),
+with `ifBoundOtherwiseError` no longer in the top heads. Treat this as
+evidence that direct CEK-step reduction helps one subshape but does not
+close Bank-10; the next Bank-10 pass needs a more principled
+`step.match_3` / builtin-return residual strategy, not a broader ad hoc
+state reducer.
+
 2026-07-02 bank-10 pruning follow-up: the Bank-10 source theorem now
 drops proof-only config reference-input, inflated/owner datum-field, and
 zero-mint assumptions, keeps the exploit's negative-balance output plus

@@ -3422,7 +3422,14 @@ dependencies.
   `reduceMatch.hit=70882`, and `opaqueFallback=268976`. Keep this as a
   useful local reducer direction, but the remaining Bank-10 track is CEK
   state/step residual traversal after direct match reduction, not the old
-  Nat-pattern miss alone. A later
+  Nat-pattern miss alone. A later scratch CEK-step reducer in
+  `OptimizeApp.lean` compiled and reduced obvious `CekMachine.step` /
+  `ifBoundOtherwiseError` states, but direct Bank-10 `Optimize` still
+  timed out after 300s at `progress@16417000`; traversal shifted to
+  `CekMachine.step.match_3` as the top head while `ifBoundOtherwiseError`
+  dropped out of the top heads. Do not promote that shallow reducer as
+  closure; the next Bank-10 work should target a principled
+  `step.match_3` / builtin-return residual strategy. A later
   bank-04
   source-pruning pass removed
   proof-only config-reference, attacker-signature, and owner-datum
