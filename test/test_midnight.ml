@@ -395,6 +395,53 @@ let json_list_field name json =
   | `List values -> values
   | _ -> assert_failure ("missing list JSON field " ^ name)
 
+let rec json_path path json =
+  match (path, json) with
+  | [], value -> value
+  | name :: rest, `Assoc fields -> (
+      match List.assoc_opt name fields with
+      | Some value -> json_path rest value
+      | None -> `Null)
+  | _ :: _, _ -> `Null
+
+let json_path_label path = String.concat "." path
+
+let assert_json_string_path label path expected json =
+  match json_path path json with
+  | `String actual -> assert_equal ~msg:label expected actual
+  | actual ->
+      assert_failure
+        (Printf.sprintf "%s expected string %S at %s, got %s" label expected
+           (json_path_label path)
+           (Yojson.Safe.to_string actual))
+
+let assert_json_bool_path label path expected json =
+  match json_path path json with
+  | `Bool actual -> assert_equal ~msg:label expected actual
+  | actual ->
+      assert_failure
+        (Printf.sprintf "%s expected bool %b at %s, got %s" label expected
+           (json_path_label path)
+           (Yojson.Safe.to_string actual))
+
+let assert_json_int_path label path expected json =
+  match json_path path json with
+  | `Int actual -> assert_equal ~msg:label expected actual
+  | actual ->
+      assert_failure
+        (Printf.sprintf "%s expected int %d at %s, got %s" label expected
+           (json_path_label path)
+           (Yojson.Safe.to_string actual))
+
+let assert_json_null_path label path json =
+  match json_path path json with
+  | `Null -> ()
+  | actual ->
+      assert_failure
+        (Printf.sprintf "%s expected null at %s, got %s" label
+           (json_path_label path)
+           (Yojson.Safe.to_string actual))
+
 let only_json label = function
   | [ value ] -> value
   | values ->
@@ -4495,6 +4542,9 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     read_file
       (Filename.concat success_dir "contract.midnight-proof-runner-replay.json")
   in
+  let success_replay_artifact_json =
+    Yojson.Safe.from_string success_replay_artifact
+  in
   assert_contains "standalone replay artifact records format"
     {|"format": "cabol-official-proof-runner-replay-artifact"|}
     success_replay_artifact;
@@ -4537,8 +4587,63 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"verificationOutputDigest"|} success_replay_artifact;
   assert_contains "standalone replay artifact records command summaries"
     {|"commandSummaries": {|} success_replay_artifact;
-  assert_contains "standalone replay artifact records stdout lengths"
-    {|"stdoutByteLength": |} success_replay_artifact;
+  assert_json_string_path "standalone replay version probe summary format"
+    [ "commandSummaries"; "versionProbe"; "format" ]
+    "cabol-command-summary" success_replay_artifact_json;
+  assert_json_int_path "standalone replay version probe summary version"
+    [ "commandSummaries"; "versionProbe"; "version" ]
+    1 success_replay_artifact_json;
+  assert_json_string_path "standalone replay version probe kind"
+    [ "commandSummaries"; "versionProbe"; "kind" ]
+    "version-probe" success_replay_artifact_json;
+  assert_json_bool_path "standalone replay version probe present"
+    [ "commandSummaries"; "versionProbe"; "present" ]
+    true success_replay_artifact_json;
+  assert_json_bool_path "standalone replay version probe plan present"
+    [ "commandSummaries"; "versionProbe"; "planPresent" ]
+    true success_replay_artifact_json;
+  assert_json_bool_path "standalone replay version probe result present"
+    [ "commandSummaries"; "versionProbe"; "executionResultPresent" ]
+    true success_replay_artifact_json;
+  assert_json_bool_path "standalone replay version probe executed"
+    [ "commandSummaries"; "versionProbe"; "executed" ]
+    true success_replay_artifact_json;
+  assert_json_bool_path "standalone replay version probe command present"
+    [ "commandSummaries"; "versionProbe"; "commandPresent" ]
+    true success_replay_artifact_json;
+  assert_json_string_path "standalone replay version probe command digest"
+    [ "commandSummaries"; "versionProbe"; "commandDigestAlgorithm" ]
+    "md5" success_replay_artifact_json;
+  assert_json_string_path "standalone replay version probe stdout digest"
+    [ "commandSummaries"; "versionProbe"; "stdoutDigestAlgorithm" ]
+    "md5" success_replay_artifact_json;
+  assert_json_string_path "standalone replay version probe stderr digest"
+    [ "commandSummaries"; "versionProbe"; "stderrDigestAlgorithm" ]
+    "md5" success_replay_artifact_json;
+  assert_json_string_path "standalone replay version probe redaction"
+    [ "commandSummaries"; "versionProbe"; "summaryRedaction" ]
+    "stdout-stderr-length-and-digest-only-v1" success_replay_artifact_json;
+  assert_json_string_path "standalone replay skipped invocation kind"
+    [ "commandSummaries"; "proofRunnerInvocation"; "kind" ]
+    "proof-runner-invocation" success_replay_artifact_json;
+  assert_json_bool_path "standalone replay skipped invocation present"
+    [ "commandSummaries"; "proofRunnerInvocation"; "present" ]
+    true success_replay_artifact_json;
+  assert_json_bool_path "standalone replay skipped invocation plan present"
+    [ "commandSummaries"; "proofRunnerInvocation"; "planPresent" ]
+    true success_replay_artifact_json;
+  assert_json_bool_path "standalone replay skipped invocation result absent"
+    [ "commandSummaries"; "proofRunnerInvocation"; "executionResultPresent" ]
+    false success_replay_artifact_json;
+  assert_json_bool_path "standalone replay skipped invocation not executed"
+    [ "commandSummaries"; "proofRunnerInvocation"; "executed" ]
+    false success_replay_artifact_json;
+  assert_json_bool_path "standalone replay skipped invocation command absent"
+    [ "commandSummaries"; "proofRunnerInvocation"; "commandPresent" ]
+    false success_replay_artifact_json;
+  assert_json_null_path "standalone replay skipped invocation command digest"
+    [ "commandSummaries"; "proofRunnerInvocation"; "commandDigest" ]
+    success_replay_artifact_json;
   assert_contains "standalone replay artifact records property replay fields"
     {|"propertyReplay": {|} success_replay_artifact;
   assert_contains "standalone replay artifact records property replay phase"
@@ -4712,6 +4817,7 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     read_file
       (Filename.concat replay_dir "contract.midnight-proof-runner-replay.json")
   in
+  let replay_artifact_json = Yojson.Safe.from_string replay_artifact in
   assert_contains "standalone replay artifact records replay success"
     {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
     replay_artifact;
@@ -4728,6 +4834,27 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"verificationInvoked": true|} replay_artifact;
   assert_contains "standalone replay artifact records succeeded flag"
     {|"proofRunnerSucceeded": true|} replay_artifact;
+  assert_json_string_path "standalone replay invocation summary kind"
+    [ "commandSummaries"; "proofRunnerInvocation"; "kind" ]
+    "proof-runner-invocation" replay_artifact_json;
+  assert_json_bool_path "standalone replay invocation summary present"
+    [ "commandSummaries"; "proofRunnerInvocation"; "present" ]
+    true replay_artifact_json;
+  assert_json_bool_path "standalone replay invocation plan present"
+    [ "commandSummaries"; "proofRunnerInvocation"; "planPresent" ]
+    true replay_artifact_json;
+  assert_json_bool_path "standalone replay invocation result present"
+    [ "commandSummaries"; "proofRunnerInvocation"; "executionResultPresent" ]
+    true replay_artifact_json;
+  assert_json_bool_path "standalone replay executed invocation summary"
+    [ "commandSummaries"; "proofRunnerInvocation"; "executed" ]
+    true replay_artifact_json;
+  assert_json_bool_path "standalone replay invocation command present"
+    [ "commandSummaries"; "proofRunnerInvocation"; "commandPresent" ]
+    true replay_artifact_json;
+  assert_json_string_path "standalone replay invocation command digest"
+    [ "commandSummaries"; "proofRunnerInvocation"; "commandDigestAlgorithm" ]
+    "md5" replay_artifact_json;
   assert_contains "standalone replay artifact records untrusted success flag"
     {|"proofRunnerSuccessTrusted": false|} replay_artifact;
   assert_contains "standalone replay artifact records untrusted promotion status"

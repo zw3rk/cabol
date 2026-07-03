@@ -1658,14 +1658,17 @@ records a narrower verification reason.
    success flag, runner nonzero exit, schema-valid verifier rejection,
    structured `returnValue` proof-output validation, and digest-binding
    completeness reporting now use machine fields rather than human
-   message matching. Replay artifacts expose `digestBinding.complete`
-   and `digestBinding.missingDigestFields`, so blocked pre-runner paths
-   and successful runner paths have explicit digest completeness
-   evidence.
+   message matching. Replay artifacts expose `digestBinding.complete`,
+   `digestBinding.missingDigestFields`, and stable v1 command-summary
+   rows with explicit kind, plan/result presence, execution state,
+   status, exit code, and non-stable command/stdout/stderr length/digest
+   evidence, so blocked pre-runner paths and successful runner paths
+   have explicit deterministic control metadata without treating
+   path-bearing command strings as property-stable values.
    Remaining work is to freeze the broader replay-input JSON shape,
-   command-summary fields, semantic equality for proof outputs, and the
-   final digest binding between replay input, `.bzkir`, keys, proof
-   output, and the real runner format.
+   semantic equality for proof outputs, and the final digest binding
+   between replay input, `.bzkir`, keys, proof output, and the real
+   runner format.
 5. **MZK-K.2: design-lock true map lookup semantics before coding
    promotion.**
    Shipped at HEAD as boundary metadata. Ledger map lookup expressions
@@ -2309,9 +2312,16 @@ Next actions:
    stable v1 schema contract, machine phase/code/outcome fields,
    ABI/provisional-proof-index/replay-input/trusted-proof-artifact/
    proof-output digests, digest-binding status, command summaries,
-   property-replay assertions, and the full runner object; the remaining
-   work is broader generated property replay and final official
-   runner/tool verification.
+   property-replay assertions, and the full runner object. Command
+   summaries are now a stable v1 sub-contract with command kind,
+   plan/result presence, executed state, status, command presence,
+   command byte length/digest, exit code, stdout/stderr byte
+   lengths/digests, digest algorithms, and an explicit summary redaction
+   policy. The raw command and digest/length evidence are artifact-local
+   evidence and are deliberately not advertised as property-stable
+   replay fields because configured tools and temporary paths vary by
+   run; the remaining work is broader generated property replay and final
+   official runner/tool verification.
 6. Keep official success promotion limited to checks that pass under a
    verified official runner/tool contract. The first pure-hash and scalar
    branch-return paths now use this rule; broader pure, ledger,
@@ -4684,10 +4694,13 @@ Twenty-ninth implementation slice (2026-07-03):
   deliberately named `preReplayProofArtifactIndex` because the final
   proof index references the replay artifact and must not be folded into
   the replay artifact digest dependency.
-- It adds `commandSummaries` with version-probe and proof-runner command
-  status, exit code, and stdout/stderr byte lengths, while keeping the
-  full captured stdout/stderr in the embedded `officialDirectProofRunner`
-  object.
+- It adds `commandSummaries` with stable v1 version-probe and
+  proof-runner command rows. Each row records kind, plan/result
+  presence, executed state, status, exit code, command length/digest,
+  stdout/stderr byte lengths/digests, digest algorithms, and a redaction
+  policy. Raw command strings are retained as non-stable artifact
+  evidence; full captured stdout/stderr stay only in the embedded
+  `officialDirectProofRunner` object.
 - It adds a `propertyReplay` object with generator-free replay intent,
   assertable phase/code/status/outcome fields, private-payload redaction
   policy, and stable field names for the future generated PBT replay

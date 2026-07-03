@@ -852,6 +852,18 @@ let assert_string_list_contains path expected json =
         (Printf.sprintf "%s expected string list containing %S"
            (String.concat "." path) expected)
 
+let assert_string_list_not_contains path unexpected json =
+  match json_string_list_path json path with
+  | Some actual when not (List.mem unexpected actual) -> ()
+  | Some actual ->
+      failwith
+        (Printf.sprintf "%s expected not to contain %S, got [%s]"
+           (String.concat "." path) unexpected (String.concat ", " actual))
+  | None ->
+      failwith
+        (Printf.sprintf "%s expected string list not containing %S"
+           (String.concat "." path) unexpected)
+
 let assert_non_null path json =
   if not (json_is_non_null_path json path) then
     failwith (Printf.sprintf "%s expected non-null" (String.concat "." path))
@@ -1886,6 +1898,38 @@ let assert_replay_artifact scenario json =
     "digestBinding.complete" json;
   assert_string_list_contains [ "propertyReplay"; "stableFields" ]
     "digestBinding.missingDigestFields" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.kind" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.present" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.planPresent" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.executionResultPresent" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.executed" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.status" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.kind" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.present" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.planPresent" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.executionResultPresent" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.executed" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.status" json;
+  assert_string_list_not_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.commandDigest" json;
+  assert_string_list_not_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.versionProbe.stdoutDigest" json;
+  assert_string_list_not_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.commandDigest" json;
+  assert_string_list_not_contains [ "propertyReplay"; "stableFields" ]
+    "commandSummaries.proofRunnerInvocation.stdoutByteLength" json;
   (match scenario_replay_input_validation_status scenario with
   | Some status ->
       assert_string [ "replayInputValidationStatus" ] status json;
@@ -1900,6 +1944,33 @@ let assert_replay_artifact scenario json =
   assert_string_list [ "digestBinding"; "missingDigestFields" ]
     (scenario_missing_digest_fields scenario) json;
   assert_non_null [ "commandSummaries"; "versionProbe"; "exitCode" ] json;
+  assert_string [ "commandSummaries"; "versionProbe"; "format" ]
+    "cabol-command-summary" json;
+  assert_int [ "commandSummaries"; "versionProbe"; "version" ] 1 json;
+  assert_string [ "commandSummaries"; "versionProbe"; "kind" ]
+    "version-probe" json;
+  assert_bool [ "commandSummaries"; "versionProbe"; "present" ] true json;
+  assert_bool [ "commandSummaries"; "versionProbe"; "planPresent" ] true json;
+  assert_bool
+    [ "commandSummaries"; "versionProbe"; "executionResultPresent" ]
+    true json;
+  assert_bool [ "commandSummaries"; "versionProbe"; "executed" ] true json;
+  assert_string [ "commandSummaries"; "versionProbe"; "status" ]
+    "succeeded" json;
+  assert_bool [ "commandSummaries"; "versionProbe"; "commandPresent" ] true json;
+  assert_non_null [ "commandSummaries"; "versionProbe"; "commandDigest" ] json;
+  assert_string [ "commandSummaries"; "versionProbe"; "commandDigestAlgorithm" ]
+    "md5" json;
+  assert_bool [ "commandSummaries"; "versionProbe"; "stdoutPresent" ] true json;
+  assert_non_null [ "commandSummaries"; "versionProbe"; "stdoutDigest" ] json;
+  assert_string [ "commandSummaries"; "versionProbe"; "stdoutDigestAlgorithm" ]
+    "md5" json;
+  assert_bool [ "commandSummaries"; "versionProbe"; "stderrPresent" ] true json;
+  assert_non_null [ "commandSummaries"; "versionProbe"; "stderrDigest" ] json;
+  assert_string [ "commandSummaries"; "versionProbe"; "stderrDigestAlgorithm" ]
+    "md5" json;
+  assert_string [ "commandSummaries"; "versionProbe"; "summaryRedaction" ]
+    "stdout-stderr-length-and-digest-only-v1" json;
   (match scenario with
   | Static_readiness ->
       assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
@@ -1912,6 +1983,52 @@ let assert_replay_artifact scenario json =
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
       assert_non_null [ "artifactDigests"; "replayInput" ] json);
   if proof_outputs_expected then (
+    assert_string [ "commandSummaries"; "proofRunnerInvocation"; "format" ]
+      "cabol-command-summary" json;
+    assert_int [ "commandSummaries"; "proofRunnerInvocation"; "version" ] 1 json;
+    assert_string [ "commandSummaries"; "proofRunnerInvocation"; "kind" ]
+      "proof-runner-invocation" json;
+    assert_bool [ "commandSummaries"; "proofRunnerInvocation"; "present" ]
+      true json;
+    assert_bool [ "commandSummaries"; "proofRunnerInvocation"; "planPresent" ]
+      true json;
+    assert_bool
+      [ "commandSummaries"; "proofRunnerInvocation"; "executionResultPresent" ]
+      true json;
+    assert_bool [ "commandSummaries"; "proofRunnerInvocation"; "executed" ]
+      true json;
+    assert_string [ "commandSummaries"; "proofRunnerInvocation"; "status" ]
+      "succeeded" json;
+    assert_bool
+      [ "commandSummaries"; "proofRunnerInvocation"; "commandPresent" ]
+      true json;
+    assert_non_null
+      [ "commandSummaries"; "proofRunnerInvocation"; "commandDigest" ]
+      json;
+    assert_string
+      [ "commandSummaries"; "proofRunnerInvocation"; "commandDigestAlgorithm" ]
+      "md5" json;
+    assert_bool
+      [ "commandSummaries"; "proofRunnerInvocation"; "stdoutPresent" ]
+      true json;
+    assert_non_null
+      [ "commandSummaries"; "proofRunnerInvocation"; "stdoutDigest" ]
+      json;
+    assert_string
+      [ "commandSummaries"; "proofRunnerInvocation"; "stdoutDigestAlgorithm" ]
+      "md5" json;
+    assert_bool
+      [ "commandSummaries"; "proofRunnerInvocation"; "stderrPresent" ]
+      true json;
+    assert_non_null
+      [ "commandSummaries"; "proofRunnerInvocation"; "stderrDigest" ]
+      json;
+    assert_string
+      [ "commandSummaries"; "proofRunnerInvocation"; "stderrDigestAlgorithm" ]
+      "md5" json;
+    assert_string
+      [ "commandSummaries"; "proofRunnerInvocation"; "summaryRedaction" ]
+      "stdout-stderr-length-and-digest-only-v1" json;
     assert_bool [ "machineStatus"; "proofRunnerSucceeded" ]
       (scenario_proof_runner_succeeded scenario) json;
     assert_string [ "verifierResult"; "status" ]
@@ -1953,6 +2070,24 @@ let assert_replay_artifact scenario json =
     assert_list_length [ "artifactDigests"; "trustedOfficialProofArtifacts" ] 3
       json)
   else (
+    assert_string [ "commandSummaries"; "proofRunnerInvocation"; "format" ]
+      "cabol-command-summary" json;
+    assert_int [ "commandSummaries"; "proofRunnerInvocation"; "version" ] 1 json;
+    assert_string [ "commandSummaries"; "proofRunnerInvocation"; "kind" ]
+      "proof-runner-invocation" json;
+    assert_bool [ "commandSummaries"; "proofRunnerInvocation"; "present" ]
+      true json;
+    assert_bool [ "commandSummaries"; "proofRunnerInvocation"; "planPresent" ]
+      true json;
+    assert_bool
+      [ "commandSummaries"; "proofRunnerInvocation"; "executionResultPresent" ]
+      false json;
+    assert_bool [ "commandSummaries"; "proofRunnerInvocation"; "executed" ]
+      false json;
+    assert_string [ "commandSummaries"; "proofRunnerInvocation"; "status" ]
+      "not-run" json;
+    assert_null [ "commandSummaries"; "proofRunnerInvocation"; "commandDigest" ]
+      json;
     assert_bool [ "machineStatus"; "proofRunnerSucceeded" ] false json;
     assert_string [ "verifierResult"; "status" ] "not-run" json)
 

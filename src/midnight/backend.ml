@@ -8750,18 +8750,99 @@ let json_string_byte_length name json =
   | Some value -> `Int (String.length value)
   | None -> `Null
 
-let command_summary_json json =
+let json_string_digest name json =
+  match json_string_opt name json with
+  | Some value -> `String (Digest.string value |> Digest.to_hex)
+  | None -> `Null
+
+let json_string_digest_algorithm name json =
+  match json_string_opt name json with
+  | Some _ -> `String "md5"
+  | None -> `Null
+
+let json_string_present name json =
+  match json_string_opt name json with Some _ -> `Bool true | None -> `Bool false
+
+let json_value_present = function `Null -> false | _ -> true
+
+let json_value_digest json =
+  if json_value_present json then
+    `String (Digest.string (Yojson.Safe.to_string json) |> Digest.to_hex)
+  else `Null
+
+let json_value_digest_algorithm json =
+  if json_value_present json then `String "md5" else `Null
+
+let command_summary_json ~kind ?(plan = `Null) json =
+  let plan_present = json_value_present plan in
+  let absent =
+    `Assoc
+      [
+        ("format", `String "cabol-command-summary");
+        ("version", `Int 1);
+        ("kind", `String kind);
+        ("present", `Bool plan_present);
+        ("planPresent", `Bool plan_present);
+        ("plan", plan);
+        ("planDigest", json_value_digest plan);
+        ("planDigestAlgorithm", json_value_digest_algorithm plan);
+        ("executionResultPresent", `Bool false);
+        ("executed", `Bool false);
+        ("command", `Null);
+        ("commandPresent", `Bool false);
+        ("commandByteLength", `Null);
+        ("commandDigest", `Null);
+        ("commandDigestAlgorithm", `Null);
+        ("status", `String "not-run");
+        ("exitCode", `Null);
+        ("stdoutPresent", `Bool false);
+        ("stdoutByteLength", `Null);
+        ("stdoutDigest", `Null);
+        ("stdoutDigestAlgorithm", `Null);
+        ("stderrPresent", `Bool false);
+        ("stderrByteLength", `Null);
+        ("stderrDigest", `Null);
+        ("stderrDigestAlgorithm", `Null);
+        ( "summaryRedaction",
+          `String "stdout-stderr-length-and-digest-only-v1" );
+      ]
+  in
   match json with
   | `Assoc _ ->
       `Assoc
         [
+          ("format", `String "cabol-command-summary");
+          ("version", `Int 1);
+          ("kind", `String kind);
+          ("present", `Bool true);
+          ("planPresent", `Bool plan_present);
+          ("plan", plan);
+          ("planDigest", json_value_digest plan);
+          ("planDigestAlgorithm", json_value_digest_algorithm plan);
+          ("executionResultPresent", `Bool true);
+          ("executed", `Bool true);
           ("command", field_or_null "command" json);
+          ("commandPresent", json_string_present "command" json);
+          ("commandByteLength", json_string_byte_length "command" json);
+          ("commandDigest", json_string_digest "command" json);
+          ( "commandDigestAlgorithm",
+            json_string_digest_algorithm "command" json );
           ("status", field_or_null "status" json);
           ("exitCode", field_or_null "exitCode" json);
+          ("stdoutPresent", json_string_present "stdout" json);
           ("stdoutByteLength", json_string_byte_length "stdout" json);
+          ("stdoutDigest", json_string_digest "stdout" json);
+          ( "stdoutDigestAlgorithm",
+            json_string_digest_algorithm "stdout" json );
+          ("stderrPresent", json_string_present "stderr" json);
           ("stderrByteLength", json_string_byte_length "stderr" json);
+          ("stderrDigest", json_string_digest "stderr" json);
+          ( "stderrDigestAlgorithm",
+            json_string_digest_algorithm "stderr" json );
+          ( "summaryRedaction",
+            `String "stdout-stderr-length-and-digest-only-v1" );
         ]
-  | _ -> `Null
+  | _ -> absent
 
 let absolute_file_status_from_json_path name json =
   match json_string_opt name json with
@@ -8850,6 +8931,10 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   let proof_output = field_or_null "proofOutput" runner_json in
   let verification_output = field_or_null "verificationOutput" runner_json in
   let verifier_result = field_or_null "verifierResult" runner_json in
+  let version_probe_plan = field_or_null "versionProbeCommand" runner_json in
+  let invocation_plan =
+    field_or_null "plannedInvocationContract" runner_json
+  in
   let proof_output_validation =
     field_or_null "proofRunnerOutputValidation" runner_json
   in
@@ -8958,6 +9043,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "verifierResult";
                   "artifactDigests";
                   "digestBinding";
+                  "commandSummaries";
                   "redactionPolicy";
                   "deterministicReplayInputs";
                   "externalContractDecision";
@@ -9102,8 +9188,12 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
       ( "commandSummaries",
         `Assoc
           [
-            ("versionProbe", command_summary_json version_probe);
-            ("proofRunnerInvocation", command_summary_json invocation);
+            ( "versionProbe",
+              command_summary_json ~kind:"version-probe"
+                ~plan:version_probe_plan version_probe );
+            ( "proofRunnerInvocation",
+              command_summary_json ~kind:"proof-runner-invocation"
+                ~plan:invocation_plan invocation );
           ] );
       ( "redactionPolicy",
         `Assoc
@@ -9154,6 +9244,20 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "digestBinding.status";
                   "digestBinding.complete";
                   "digestBinding.missingDigestFields";
+                  "commandSummaries.versionProbe.kind";
+                  "commandSummaries.versionProbe.present";
+                  "commandSummaries.versionProbe.planPresent";
+                  "commandSummaries.versionProbe.executionResultPresent";
+                  "commandSummaries.versionProbe.executed";
+                  "commandSummaries.versionProbe.status";
+                  "commandSummaries.versionProbe.exitCode";
+                  "commandSummaries.proofRunnerInvocation.kind";
+                  "commandSummaries.proofRunnerInvocation.present";
+                  "commandSummaries.proofRunnerInvocation.planPresent";
+                  "commandSummaries.proofRunnerInvocation.executionResultPresent";
+                  "commandSummaries.proofRunnerInvocation.executed";
+                  "commandSummaries.proofRunnerInvocation.status";
+                  "commandSummaries.proofRunnerInvocation.exitCode";
                 ] );
           ] );
       ( "deterministicReplayInputs",

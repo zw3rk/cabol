@@ -2557,6 +2557,15 @@ source-artifact statuses, ABI/provisional-proof-index/replay-input/proof
 output digests, command stdout/stderr byte-length summaries,
 `propertyReplay` assertion fields, deterministic runner inputs,
 redaction policy, and the full `officialDirectProofRunner` object. The
+command summaries are stable v1 rows for captured and skipped commands:
+they record command kind, plan/result presence, executed state, status,
+command presence, command byte length/digest, exit code, stdout/stderr
+byte lengths and md5 digests, digest algorithms, and an explicit
+`summaryRedaction` policy. Raw command strings and path-derived
+digest/length evidence remain artifact-local evidence, not
+property-stable replay fields; generated replay-schema properties assert
+the version-probe fields and both executed and skipped proof-runner
+invocation fields. The
 standalone replay artifact now also records the trusted official proof
 artifact family used by the runner: `.bzkir`, prover-key, and
 verifier-key status/digest rows appear under both source artifact
