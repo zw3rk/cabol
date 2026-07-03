@@ -212,6 +212,9 @@ let backend_mode_opt_json = function
   | None -> `Null
   | Some mode -> `String (backend_mode_name mode)
 
+let official_external_contract_decision_json =
+  Official_external_contract.decision_json
+
 let official_direct_generation_decision_json =
   `Assoc
     [
@@ -243,6 +246,8 @@ let official_direct_generation_decision_json =
       );
       ( "versionProbePolicy",
         `String "probe-before-invocation-after-official-serializer-ready" );
+      ( "externalContractDecision",
+        official_external_contract_decision_json );
       ( "commandContract",
         `Assoc
           [
@@ -2107,6 +2112,21 @@ let official_proof_tool_pin_failures pin =
         failures := "compile-command-required" :: !failures
   | _ -> ());
   if pin.proof_tool_verified_official then (
+    if
+      not
+        (String.equal pin.proof_tool_contract_name
+           Official_external_contract.selected_proof_tool_contract)
+    then
+      failures := "verified-pin-contract-name-not-selected-proof-tool-contract"
+                  :: !failures;
+    if
+      not
+        (String.equal pin.proof_tool_contract_version
+           Official_external_contract.selected_proof_contract_version)
+    then
+      failures :=
+        "verified-pin-contract-version-not-selected-proof-tool-contract"
+        :: !failures;
     if not (String.equal pin.proof_tool_authority "midnight-official") then
       failures :=
         "verified-pin-authority-not-midnight-official" :: !failures;
@@ -2214,6 +2234,22 @@ let official_proof_runner_pin_failures pin =
         failures := "prove-and-verify-command-required" :: !failures
   | _ -> ());
   if pin.proof_runner_verified_official then (
+    if
+      not
+        (String.equal pin.proof_runner_contract_name
+           Official_external_contract.selected_proof_runner_contract)
+    then
+      failures :=
+        "verified-pin-contract-name-not-selected-proof-runner-contract"
+        :: !failures;
+    if
+      not
+        (String.equal pin.proof_runner_contract_version
+           Official_external_contract.selected_proof_contract_version)
+    then
+      failures :=
+        "verified-pin-contract-version-not-selected-proof-runner-contract"
+        :: !failures;
     if not (String.equal pin.proof_runner_authority "midnight-official") then
       failures :=
         "verified-pin-authority-not-midnight-official" :: !failures;
@@ -4527,6 +4563,8 @@ let official_direct_proof_tool_contract_json ?official_proof_tool_lifecycle
         ("status", `String status);
         ( "officialDirectGenerationDecision",
           official_direct_generation_decision_json );
+        ( "externalContractDecision",
+          official_external_contract_decision_json );
         ("toolKind", `String "external-command");
         ("toolDelegationConfigured", `Bool tool_configured);
         ("toolDiscoveryStatus", `String discovery_status);
@@ -5042,6 +5080,8 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
         ("format", `String "cabol-official-proof-tool-external-lifecycle");
         ("version", `Int 1);
         ("target", `String "MIDNIGHT-ZKIR-V1");
+        ( "externalContractDecision",
+          official_external_contract_decision_json );
         ("implemented", `Bool true);
         ("requestedOfficial", `Bool requested_official);
         ("status", `String status);
@@ -7889,6 +7929,8 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
           ("format", `String "cabol-official-proof-runner-contract");
           ("version", `Int 1);
           ("target", `String "MIDNIGHT-ZKIR-V1");
+          ( "externalContractDecision",
+            official_external_contract_decision_json );
           ("implemented", `Bool true);
           ("requestedOfficial", `Bool requested_official);
           ("status", `String status);
@@ -8572,6 +8614,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "digestBinding";
                   "redactionPolicy";
                   "deterministicReplayInputs";
+                  "externalContractDecision";
                   "officialDirectProofRunner";
                 ] );
           ] );
@@ -8587,6 +8630,8 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
              backend_mode) );
       ("officialZkir", `Bool official_direct_success);
       ("rawZkirEmitted", `Bool official_direct_success);
+      ( "externalContractDecision",
+        official_external_contract_decision_json );
       ( "artifactName",
         `String official_proof_runner_replay_artifact_name );
       ( "sourceArtifacts",
@@ -8737,6 +8782,12 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "target";
                   "contract";
                   "backendMode";
+                  "externalContractDecision.decisionStatus";
+                  "externalContractDecision.selectedLedger";
+                  "externalContractDecision.selectedLedgerPackageVersion";
+                  "externalContractDecision.selectedZkirCrateVersion";
+                  "externalContractDecision.selectedProofToolContract";
+                  "externalContractDecision.selectedProofRunnerContract";
                   "machineStatus.phase";
                   "machineStatus.code";
                   "machineStatus.outcome";
@@ -10302,6 +10353,8 @@ let official_direct_backend_readiness_json ?official_proof_tool_lifecycle
       ("proofRunnerBlockers", string_list_json official_proof_runner_failures);
       ( "officialDirectGenerationDecision",
         official_direct_generation_decision_json );
+      ( "externalContractDecision",
+        official_external_contract_decision_json );
       ("officialFormatFinalized", `Bool official_format_finalized);
       ( "officialSerializerContractStatus",
         field_or_null "officialSerializerContractStatus" official_text );

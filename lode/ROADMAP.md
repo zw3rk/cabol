@@ -75,7 +75,16 @@ ledger return path, first verified byte-vector read-only ledger return
 path, and first verified qualified group-leaf ledger return path can now
 promote after official text/map validation, delegated proof artifact
 generation, replay input validation, verifier success, and verified
-proof-runner contract metadata all succeed. Map-shaped ledger snapshot
+proof-runner contract metadata all succeed. The selected Midnight
+external contract line is now machine-readable: CABOL keeps stable
+`ledger-v8` / `@midnight-ntwrk/ledger-v8` 8.0.3 / `midnight-zkir` 2.1.0
+for `MIDNIGHT-ZKIR-V1`, records ledger-v9 / ZKIR 2.2.0 as
+observed-not-selected pre-release evidence, and exposes that decision in
+official text, manifests, proof indexes, proof-tool/proof-runner
+lifecycle reports, backend readiness, and standalone replay artifacts.
+Verified serializer, proof-tool, and proof-runner pins must now match the
+selected stable contract name/version before they can be trusted; pinning
+alone still cannot promote official success. Map-shaped ledger snapshot
 replay validation now
 exists at the ABI boundary through `mapBoundary` and `value.mapEntries`,
 including recursive key/value checks and duplicate-key rejection. The

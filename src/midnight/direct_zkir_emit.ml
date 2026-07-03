@@ -166,6 +166,9 @@ let make_official_serializer_pin ?source_uri ?content_digest
 let string_list_json values =
   `List (List.map (fun value -> `String value) values)
 
+let official_external_contract_decision_json =
+  Official_external_contract.decision_json
+
 let assoc name = function
   | `Assoc fields -> List.assoc_opt name fields
   | _ -> None
@@ -375,6 +378,26 @@ let official_serializer_pin_failures pin =
         failures := "validation-command-required" :: !failures
   | _ -> ());
   if pin.verified_official then (
+    (match pin.pin_kind with
+    | "official-serializer-command-contract"
+    | "official-serializer-library-interface" ->
+        if
+          not
+            (String.equal pin.contract_name
+               Official_external_contract.selected_serializer_contract)
+        then
+          failures :=
+            "verified-pin-contract-name-not-selected-serializer-contract"
+            :: !failures;
+        if
+          not
+            (String.equal pin.contract_version
+               Official_external_contract.selected_serializer_contract_version)
+        then
+          failures :=
+            "verified-pin-contract-version-not-selected-serializer-contract"
+            :: !failures
+    | _ -> ());
     if not (String.equal pin.authority "midnight-official") then
       failures := "verified-pin-authority-not-midnight-official" :: !failures;
     (match pin.content_digest with
@@ -5399,6 +5422,8 @@ let official_serializer_contract_json ?official_serializer_pin rows =
       ("phase", `String "official-serializer-contract");
       ("status", `String "blocked-official-zkir-format-unimplemented");
       ("mzkSlice", `String "MZK-F");
+      ( "externalContractDecision",
+        official_external_contract_decision_json );
       ("pinStatus", `String pin_status);
       ("pinDecisionStatus", `String pin_decision_status);
       ("serializerPinProvided", `Bool (Option.is_some official_serializer_pin));
@@ -5477,7 +5502,21 @@ let official_serializer_contract_json ?official_serializer_pin rows =
           [
             ( "publicZkirCrate",
               `String "midnightntwrk/midnight-ledger/zkir" );
-            ("publicZkirCrateVersion", `String "midnight-zkir 2.1.0");
+            ( "selectedLedger",
+              `String Official_external_contract.selected_ledger );
+            ( "selectedLedgerPackageVersion",
+              `String
+                Official_external_contract.selected_ledger_package_version );
+            ( "publicZkirCrateVersion",
+              `String
+                (Official_external_contract.selected_zkir_crate ^ " "
+               ^ Official_external_contract.selected_zkir_crate_version) );
+            ( "preReleaseZkirCrateVersion",
+              `String
+                (Official_external_contract.selected_zkir_crate ^ " "
+               ^ Official_external_contract.pre_release_zkir_crate_version) );
+            ( "preReleaseSelectionStatus",
+              `String Official_external_contract.pre_release_selection_status );
             ("publicIrSourceTag", `String "ir-source[v2-generic]");
             ("publicInstructionTag", `String "ir-instruction[v2]");
             ("publicJsonVersionRange", `String "2.0..2.1");

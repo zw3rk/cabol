@@ -259,17 +259,20 @@ let verified_official_serializer_pin () =
 let verified_official_proof_tool_pin () =
   Cabol_midnight.Backend.make_official_proof_tool_pin
     ~pin_kind:"official-proof-tool-command-contract"
-    ~contract_name:"generated-property-official-proof-tool"
-    ~contract_version:"property-v1" ~authority:"midnight-official"
+    ~contract_name:
+      Cabol_midnight.Official_external_contract.selected_proof_tool_contract
+    ~contract_version:
+      Cabol_midnight.Official_external_contract.selected_proof_contract_version
+    ~authority:"midnight-official"
     ~source_uri:
       ("https://github.com/midnightntwrk/midnight-ledger/tree/"
      ^ "b3551952593f44e82308ca4802bfb849453ea199/zkir")
     ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
     ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
-    ~binary_tool_name:"fake-midnight-proof-tool"
-    ~version_probe_command:"<tool> --fake-version"
+    ~binary_tool_name:"zkir"
+    ~version_probe_command:"zkir --version"
     ~compile_command:
-      "<tool> compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+      "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
     ~supported_cli_subcommands:[ "compile" ]
     ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
     ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -278,17 +281,20 @@ let verified_official_proof_tool_pin () =
 let verified_official_proof_runner_pin () =
   Cabol_midnight.Backend.make_official_proof_runner_pin
     ~pin_kind:"official-proof-runner-command-contract"
-    ~contract_name:"generated-property-official-proof-runner"
-    ~contract_version:"property-v1" ~authority:"midnight-official"
+    ~contract_name:
+      Cabol_midnight.Official_external_contract.selected_proof_runner_contract
+    ~contract_version:
+      Cabol_midnight.Official_external_contract.selected_proof_contract_version
+    ~authority:"midnight-official"
     ~source_uri:
       ("https://github.com/midnightntwrk/midnight-ledger/tree/"
      ^ "b3551952593f44e82308ca4802bfb849453ea199/zkir")
     ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
     ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
-    ~binary_tool_name:"fake-midnight-proof-runner"
-    ~version_probe_command:"<runner> --fake-version"
+    ~binary_tool_name:"midnight-proof-runner"
+    ~version_probe_command:"midnight-proof-runner --version"
     ~prove_and_verify_command:
-      "<runner> prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+      "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
     ~supported_cli_subcommands:[ "prove-and-verify" ]
     ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
     ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
@@ -695,6 +701,18 @@ let assert_string_list path expected json =
         (Printf.sprintf "%s expected string list [%s]"
            (String.concat "." path)
            (String.concat ", " expected))
+
+let assert_string_list_contains path expected json =
+  match json_string_list_path json path with
+  | Some actual when List.mem expected actual -> ()
+  | Some actual ->
+      failwith
+        (Printf.sprintf "%s expected to contain %S, got [%s]"
+           (String.concat "." path) expected (String.concat ", " actual))
+  | None ->
+      failwith
+        (Printf.sprintf "%s expected string list containing %S"
+           (String.concat "." path) expected)
 
 let assert_non_null path json =
   if not (json_is_non_null_path json path) then
@@ -1653,6 +1671,23 @@ let assert_replay_artifact scenario json =
   assert_string [ "backendMode" ] backend_mode_name json;
   assert_bool [ "officialZkir" ] (scenario_official_success scenario) json;
   assert_bool [ "rawZkirEmitted" ] (scenario_official_success scenario) json;
+  assert_string [ "externalContractDecision"; "decisionStatus" ]
+    Cabol_midnight.Official_external_contract.decision_status json;
+  assert_string [ "externalContractDecision"; "selectedLedger" ]
+    Cabol_midnight.Official_external_contract.selected_ledger json;
+  assert_string [ "externalContractDecision"; "selectedLedgerPackageVersion" ]
+    Cabol_midnight.Official_external_contract.selected_ledger_package_version
+    json;
+  assert_string [ "externalContractDecision"; "selectedZkirCrateVersion" ]
+    Cabol_midnight.Official_external_contract.selected_zkir_crate_version json;
+  assert_string [ "externalContractDecision"; "selectedProofToolContract" ]
+    Cabol_midnight.Official_external_contract.selected_proof_tool_contract json;
+  assert_string [ "externalContractDecision"; "selectedProofRunnerContract" ]
+    Cabol_midnight.Official_external_contract.selected_proof_runner_contract
+    json;
+  assert_string
+    [ "externalContractDecision"; "preReleaseCandidate"; "selectionStatus" ]
+    Cabol_midnight.Official_external_contract.pre_release_selection_status json;
   assert_string [ "schemaContract"; "stability" ] "stable-for-property-replay-v1" json;
   assert_string [ "status" ] status json;
   assert_string [ "machineStatus"; "phase" ] phase json;
@@ -1679,6 +1714,14 @@ let assert_replay_artifact scenario json =
   assert_string [ "propertyReplay"; "assertOutcome" ] outcome json;
   assert_bool [ "propertyReplay"; "requiresRandomGenerator" ] false json;
   assert_bool [ "propertyReplay"; "privatePayloadsRedacted" ] true json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.decisionStatus" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedLedger" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedProofToolContract" json;
+  assert_string_list_contains [ "propertyReplay"; "stableFields" ]
+    "externalContractDecision.selectedProofRunnerContract" json;
   (match scenario_replay_input_validation_status scenario with
   | Some status ->
       assert_string [ "replayInputValidationStatus" ] status json;

@@ -1652,6 +1652,32 @@ let test_midnight_backend_mode_selection_is_explicit _ =
     {|"officialDirectBackendReadiness": {|} official_manifest;
   assert_contains "official readiness carries generation decision"
     {|"officialDirectGenerationDecision": {|} official_manifest;
+  assert_contains "official readiness records stable external contract decision"
+    {|"decisionStatus": "stable-ledger-v8-selected"|} official_manifest;
+  assert_contains "official readiness records stable ledger-v8"
+    {|"selectedLedger": "ledger-v8"|} official_manifest;
+  assert_contains "official readiness records stable ledger package"
+    {|"selectedLedgerPackageVersion": "8.0.3"|} official_manifest;
+  assert_contains "official readiness records selected zkir version"
+    {|"selectedZkirCrateVersion": "2.1.0"|} official_manifest;
+  assert_contains "official readiness records selected serializer contract"
+    {|"selectedSerializerContract": "midnight-zkir-ir-json-v2"|}
+    official_manifest;
+  assert_contains "official readiness records selected proof tool contract"
+    {|"selectedProofToolContract": "midnight-zkir-proof-artifact-compile-v1"|}
+    official_manifest;
+  assert_contains "official readiness records selected proof runner contract"
+    {|"selectedProofRunnerContract": "midnight-zkir-proof-runner-replay-v1"|}
+    official_manifest;
+  assert_contains "official readiness records prerelease ledger-v9"
+    {|"ledger": "ledger-v9"|} official_manifest;
+  assert_contains "official readiness records prerelease zkir 2.2.0"
+    {|"zkirCrateVersion": "2.2.0"|} official_manifest;
+  assert_contains "official readiness records prerelease not selected"
+    {|"selectionStatus": "observed-not-selected"|} official_manifest;
+  assert_contains "official readiness records official success policy"
+    {|"officialSuccessPolicy": "pinning-alone-never-produces-official-success; text, binary/key, replay, verifier, and verified runner gates must all pass"|}
+    official_manifest;
   assert_contains "official readiness records proof tool gate"
     {|"proofToolGate": "official-tool-version-probed-and-required-outputs-validated"|}
     official_manifest;
@@ -1752,6 +1778,16 @@ let test_midnight_backend_mode_selection_is_explicit _ =
   in
   assert_contains "official proof index records official readiness"
     {|"officialDirectBackendReadiness": {|} official_proof_index;
+  assert_contains "official proof index records stable external contract decision"
+    {|"decisionStatus": "stable-ledger-v8-selected"|} official_proof_index;
+  assert_contains "official proof index records selected zkir version"
+    {|"selectedZkirCrateVersion": "2.1.0"|} official_proof_index;
+  assert_contains "official proof index records selected proof tool contract"
+    {|"selectedProofToolContract": "midnight-zkir-proof-artifact-compile-v1"|}
+    official_proof_index;
+  assert_contains "official proof index records selected proof runner contract"
+    {|"selectedProofRunnerContract": "midnight-zkir-proof-runner-replay-v1"|}
+    official_proof_index;
   assert_contains "official proof index records backend consistency"
     {|"backendModeConsistency": {|} official_proof_index;
   assert_contains "official proof index records consistency success"
@@ -3995,16 +4031,17 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     let verified_runner_contract_pin () =
       Cabol_midnight.Backend.make_official_proof_runner_pin
         ~pin_kind:"official-proof-runner-command-contract"
-        ~contract_name:"fake-official-proof-runner-contract"
-      ~contract_version:"test-1" ~authority:"midnight-official"
+        ~contract_name:"midnight-zkir-proof-runner-replay-v1"
+      ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
+      ~authority:"midnight-official"
       ~source_uri:
         "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
       ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
       ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
-      ~binary_tool_name:"fake-midnight-proof-runner"
-      ~version_probe_command:"<runner> --fake-version"
+      ~binary_tool_name:"midnight-proof-runner"
+      ~version_probe_command:"midnight-proof-runner --version"
       ~prove_and_verify_command:
-        "<runner> prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+        "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
       ~supported_cli_subcommands:[ "prove-and-verify" ]
         ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
         ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
@@ -4013,16 +4050,17 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     let verified_proof_tool_contract_pin () =
       Cabol_midnight.Backend.make_official_proof_tool_pin
         ~pin_kind:"official-proof-tool-command-contract"
-        ~contract_name:"fake-official-proof-tool-contract"
-        ~contract_version:"test-1" ~authority:"midnight-official"
+        ~contract_name:"midnight-zkir-proof-artifact-compile-v1"
+        ~contract_version:"ledger-v8-8.0.3-zkir-2.1.0"
+        ~authority:"midnight-official"
         ~source_uri:
           "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
         ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
         ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
-        ~binary_tool_name:"fake-midnight-proof-tool"
-        ~version_probe_command:"<tool> --fake-version"
+        ~binary_tool_name:"zkir"
+        ~version_probe_command:"zkir --version"
         ~compile_command:
-          "<tool> compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+          "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
         ~supported_cli_subcommands:[ "compile" ]
         ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
         ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
@@ -4177,7 +4215,10 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
       {|"toolContractVerificationSource": "official-proof-tool-pin"|}
       success_manifest;
     assert_contains "external proof lifecycle records pinned proof tool contract"
-      {|"pinnedOfficialProofToolContract": "fake-official-proof-tool-contract"|}
+      {|"pinnedOfficialProofToolContract": "midnight-zkir-proof-artifact-compile-v1"|}
+      success_manifest;
+    assert_contains "external proof lifecycle records stable contract decision"
+      {|"selectedProofToolContract": "midnight-zkir-proof-artifact-compile-v1"|}
       success_manifest;
     assert_contains "external proof lifecycle records version probe success"
       {|"toolVersionProbeStatus": "version-probe-succeeded"|} success_manifest;
@@ -4838,10 +4879,11 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"runnerContractStatus": "verified-official-proof-runner-contract"|}
     verified_replay_manifest;
   assert_contains "verified proof runner contract records name"
-    {|"runnerContractName": "fake-official-proof-runner-contract"|}
+    {|"runnerContractName": "midnight-zkir-proof-runner-replay-v1"|}
     verified_replay_manifest;
   assert_contains "verified proof runner contract records version"
-    {|"runnerContractVersion": "test-1"|} verified_replay_manifest;
+    {|"runnerContractVersion": "ledger-v8-8.0.3-zkir-2.1.0"|}
+    verified_replay_manifest;
   assert_contains "verified proof runner contract records authority"
     {|"runnerContractAuthority": "midnight-official"|}
     verified_replay_manifest;
@@ -4859,7 +4901,17 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"runnerContractPinValidationStatus": "valid-official-pin"|}
     verified_replay_manifest;
   assert_contains "verified proof runner contract records pinned contract"
-    {|"pinnedOfficialProofRunnerContract": "fake-official-proof-runner-contract"|}
+    {|"pinnedOfficialProofRunnerContract": "midnight-zkir-proof-runner-replay-v1"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner records stable contract decision"
+    {|"selectedProofRunnerContract": "midnight-zkir-proof-runner-replay-v1"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner records stable ledger decision"
+    {|"selectedLedger": "ledger-v8"|} verified_replay_manifest;
+  assert_contains "verified proof runner records selected zkir version"
+    {|"selectedZkirCrateVersion": "2.1.0"|} verified_replay_manifest;
+  assert_contains "verified proof runner records official success policy"
+    {|"officialSuccessPolicy": "pinning-alone-never-produces-official-success; text, binary/key, replay, verifier, and verified runner gates must all pass"|}
     verified_replay_manifest;
   assert_contains "verified proof runner contract records pinned authority"
     {|"pinnedOfficialProofRunnerAuthority": "midnight-official"|}
@@ -4909,6 +4961,14 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"officialZkir": true|} verified_replay_proof_index;
   assert_contains "verified proof index marks raw zkir true"
     {|"rawZkirEmitted": true|} verified_replay_proof_index;
+  assert_contains "verified proof index records stable ledger decision"
+    {|"selectedLedger": "ledger-v8"|} verified_replay_proof_index;
+  assert_contains "verified proof index records selected proof tool contract"
+    {|"selectedProofToolContract": "midnight-zkir-proof-artifact-compile-v1"|}
+    verified_replay_proof_index;
+  assert_contains "verified proof index records selected proof runner contract"
+    {|"selectedProofRunnerContract": "midnight-zkir-proof-runner-replay-v1"|}
+    verified_replay_proof_index;
   let verified_replay_artifact =
     read_file
       (Filename.concat verified_replay_dir
@@ -4938,6 +4998,18 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     {|"officialZkir": true|} verified_replay_artifact;
   assert_contains "verified standalone replay artifact marks raw zkir"
     {|"rawZkirEmitted": true|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records external decision"
+    {|"externalContractDecision": {|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records stable ledger"
+    {|"selectedLedger": "ledger-v8"|} verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records selected proof runner"
+    {|"selectedProofRunnerContract": "midnight-zkir-proof-runner-replay-v1"|}
+    verified_replay_artifact;
+  assert_contains "verified standalone replay artifact records prerelease not selected"
+    {|"selectionStatus": "observed-not-selected"|} verified_replay_artifact;
+  assert_contains "verified standalone replay stable fields include decision"
+    {|"externalContractDecision.selectedProofRunnerContract"|}
+    verified_replay_artifact;
   assert_contains "verified standalone replay artifact records digest binding"
     {|"digestBinding": {|} verified_replay_artifact;
   assert_contains
@@ -8113,6 +8185,14 @@ let test_midnight_official_direct_emitter_model_for_pure_public _ =
     official_text;
   assert_contains "official text candidate records mzk-f slice"
     {|"mzkSlice": "MZK-F"|} official_text;
+  assert_contains "official text candidate records external contract decision"
+    {|"externalContractDecision": {|} official_text;
+  assert_contains "official text candidate selects stable ledger-v8"
+    {|"decisionStatus": "stable-ledger-v8-selected"|} official_text;
+  assert_contains "official text candidate records stable ledger package"
+    {|"selectedLedgerPackageVersion": "8.0.3"|} official_text;
+  assert_contains "official text candidate records prerelease not selected"
+    {|"preReleaseSelectionStatus": "observed-not-selected"|} official_text;
   assert_contains "official text candidate records serializer pin status"
     {|"officialSerializerPinStatus": "blocked-no-public-official-zkir-contract"|}
     official_text;
@@ -8579,6 +8659,26 @@ let test_midnight_official_serializer_pin_validation _ =
   "verifiedOfficial": true
 }
 |};
+  assert_pin_validation_failure
+    "verified serializer command pin must match selected contract"
+    "verified-pin-contract-name-not-selected-serializer-contract"
+    {|
+{
+  "format": "cabol-official-zkir-serializer-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-serializer-command-contract",
+  "contractName": "midnight-zkir-serializer",
+  "contractVersion": "midnight-zkir-2.1.0-ledger-8-b355195",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "instructionSetVersion": "ir-source-v2.1",
+  "binaryToolName": "zkir",
+  "validationCommand": "zkir mock-compile <candidate>",
+  "verifiedOfficial": true
+}
+|};
   let invalid_pin =
     Cabol_midnight.Direct_zkir_emit.make_official_serializer_pin
       ~pin_kind:"unsupported-pin-kind" ~contract_name:""
@@ -8954,15 +9054,15 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "version": 1,
   "target": "MIDNIGHT-ZKIR-V1",
   "pinKind": "official-proof-tool-command-contract",
-  "contractName": "midnight-proof-tool-compile-v1",
-  "contractVersion": "ledger-8-proof-tool-contract-1",
+  "contractName": "midnight-zkir-proof-artifact-compile-v1",
+  "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
   "authority": "midnight-official",
   "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
   "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
   "sourceRepositoryRef": "ledger-8:b3551952593f44e82308ca4802bfb849453ea199",
-  "binaryToolName": "midnight-proof-tool",
-  "versionProbeCommand": "midnight-proof-tool --version",
-  "compileCommand": "midnight-proof-tool compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>",
+  "binaryToolName": "zkir",
+  "versionProbeCommand": "zkir --version",
+  "compileCommand": "zkir compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>",
   "supportedCliSubcommands": [ "compile" ],
   "acceptedInputExtensions": [ ".zkir", ".zkir.map.json", ".json" ],
   "generatedOutputExtensions": [ ".bzkir", ".prover", ".verifier" ],
@@ -9128,6 +9228,26 @@ let test_midnight_official_proof_tool_pin_validation _ =
   "verifiedOfficial": true
 }
 |};
+  assert_pin_validation_failure
+    "verified proof tool pin must match selected contract"
+    "verified-pin-contract-name-not-selected-proof-tool-contract"
+    {|
+{
+  "format": "cabol-official-proof-tool-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-tool-command-contract",
+  "contractName": "midnight-proof-tool",
+  "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "binaryToolName": "zkir",
+  "versionProbeCommand": "zkir --version",
+  "compileCommand": "zkir compile <args>",
+  "verifiedOfficial": true
+}
+|};
   (match
      Cabol_midnight.Backend.official_proof_tool_pin_of_string
        valid_proof_tool_pin_json
@@ -9180,8 +9300,8 @@ let test_midnight_official_proof_runner_pin_validation _ =
   "version": 1,
   "target": "MIDNIGHT-ZKIR-V1",
   "pinKind": "official-proof-runner-command-contract",
-  "contractName": "midnight-proof-runner-replay-v1",
-  "contractVersion": "ledger-8-proof-runner-contract-1",
+  "contractName": "midnight-zkir-proof-runner-replay-v1",
+  "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
   "authority": "midnight-official",
   "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
   "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
@@ -9350,6 +9470,26 @@ let test_midnight_official_proof_runner_pin_validation _ =
   "contentDigest": "sha256:future-official-digest",
   "binaryToolName": "midnight-proof-runner",
   "versionProbeCommand": "midnight-proof-runner --version",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure
+    "verified proof runner pin must match selected contract"
+    "verified-pin-contract-name-not-selected-proof-runner-contract"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-runner-command-contract",
+  "contractName": "midnight-proof-runner",
+  "contractVersion": "ledger-v8-8.0.3-zkir-2.1.0",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "binaryToolName": "midnight-proof-runner",
+  "versionProbeCommand": "midnight-proof-runner --version",
+  "proveAndVerifyCommand": "midnight-proof-runner prove-and-verify <args>",
   "verifiedOfficial": true
 }
 |};

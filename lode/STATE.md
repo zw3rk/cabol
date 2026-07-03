@@ -1971,8 +1971,10 @@ overflow rejection, byte-vector ledger snapshot exact-width rejection,
 and overwide public input rejection, then asserts the stable
 `contract.midnight-proof-runner-replay.json` schema, machine
 phase/code/outcome fields, digest fields, command summaries, redaction
-policy, the redacted `ledgerSnapshots` replay rows for scalar and
-byte-vector ledger cases, the `input-adapter` range failure for
+policy, top-level selected external contract decision fields for the
+stable ledger-v8 / ZKIR 2.1 proof-tool and proof-runner contracts, the
+redacted `ledgerSnapshots` replay rows for scalar and byte-vector ledger
+cases, the `input-adapter` range failure for
 `Uint<64>` overflow, and the `input-adapter` exact-width failure for a
 short `Bytes<32>` ledger snapshot. Map-shaped ledger snapshot replay
 validation is now covered by focused Midnight backend tests instead of
@@ -2288,7 +2290,17 @@ CLI subcommands `mock-compile`, `mock-compile-many`, `compile`, and
 `zkir-2.2.0` tag exists at
 `b49ab46392ba1ad2d1b9625cde293c17747e9b67`; CABOL has not retargeted
 to that tag in this slice, so the verified serializer pin remains the
-ledger-8 / v2.1 contract. CABOL mirrors this evidence as
+ledger-8 / v2.1 contract. The selected external contract decision is now
+machine-readable as `cabol-midnight-official-external-contract-decision`
+and is emitted through the official text JSON, backend mode policy,
+backend readiness, proof-artifact lifecycle, proof-runner contract, proof
+index, manifest, and standalone replay artifact. The decision selects
+stable `ledger-v8`, `@midnight-ntwrk/ledger-v8` 8.0.3, `midnight-zkir`
+2.1.0, `midnight-zkir-ir-json-v2`,
+`midnight-zkir-proof-artifact-compile-v1`, and
+`midnight-zkir-proof-runner-replay-v1`; `ledger-v9` / ZKIR 2.2.0 is
+recorded only as `observed-not-selected` pre-release evidence. CABOL
+mirrors this evidence as
 `publicZkirCrate`, `publicZkirCrateVersion`, `publicIrSourceTag`,
 `publicInstructionTag`, `publicJsonVersionRange`,
 `serializerCliSubcommands`, accepted input extensions `.zkir` /
@@ -2370,6 +2382,12 @@ but no verified official proof-tool pin exists, the lifecycle reports
 listed for audit, but they are not trusted. Invalid proof-tool pins fail
 closed as `proof-tool-contract-pin-invalid` /
 `invalid-official-proof-tool-contract-pin` before command invocation.
+Verified proof-tool pins also fail closed unless their contract name and
+version match the selected stable
+`midnight-zkir-proof-artifact-compile-v1` /
+`ledger-v8-8.0.3-zkir-2.1.0` decision; official-looking authority,
+source, digest, and command fields are not enough to trust an arbitrary
+contract name.
 Version-probe failures, nonzero generation commands, missing outputs,
 empty outputs, and pre-existing stale files all remain fail-closed with
 stable `official-proof-tool-*` failure codes. This is now followed by a
@@ -2411,7 +2429,10 @@ legacy verified flag is set, and records blockers such as
 `official-proof-runner-contract-pin-not-provided` or
 `official-proof-runner-legacy-verified-flag-untrusted`. Invalid
 proof-runner pins fail closed before version probing or runner
-invocation with `proof-runner-contract-pin-invalid`. When a valid
+invocation with `proof-runner-contract-pin-invalid`. Verified
+proof-runner pins also fail closed unless their contract name and version
+match the selected stable `midnight-zkir-proof-runner-replay-v1` /
+`ledger-v8-8.0.3-zkir-2.1.0` decision. When a valid
 official proof-runner pin verifies authority, source URI, digest, command
 contract, and `verifiedOfficial`, the same successful replay advances to
 `proof-runner-prove-and-verify-succeeded-verified` and records
@@ -2475,7 +2496,11 @@ proof-output digest, verification-output digest, digest algorithm, and
 binding scope. Successful runner replay therefore binds the replay input,
 current trusted official proof artifacts, proof output, and verification
 output in one replayable artifact instead of relying on the proof index
-digest alone.
+digest alone. The replay artifact also carries the selected external
+contract decision at top level and advertises selected ledger/ZKIR/proof
+contract fields through `propertyReplay.stableFields`, so generated
+properties and future replay tools do not need to scrape nested backend
+objects to prove which stable Midnight contract line was used.
 Successful fake-runner replay sets `proofGenerationInvoked:
 true`, `verificationInvoked: true`, `proofRunnerSucceeded: true`,
 `runtimeInputValueStatus: validated`, and validates non-empty proof
@@ -2603,7 +2628,9 @@ Verified serializer-command pins can now also record
 `sourceRepositoryRef`, `crateName`, `crateVersion`, `irFormat`,
 `binaryToolName`, `supportedCliSubcommands`, `acceptedInputExtensions`,
 and `generatedOutputExtensions`; verified command/library pins must name
-both an instruction-set version and a binary/tool name.
+both an instruction-set version and a binary/tool name, and must match
+the selected serializer contract/version before they can validate as
+`valid-official-pin`.
 The pin schema now also has strict JSON intake:
 `official_serializer_pin_of_string`, `official_serializer_pin_from_file`,
 `--midnight-official-serializer-pin FILE`, and the
