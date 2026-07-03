@@ -32,6 +32,7 @@ type scenario =
   | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot
   | Overwide_public_input
+  | Proof_output_circuit_mismatch
   | Verifier_reject
 
 let property_midnight_replay_schema =
@@ -54,7 +55,7 @@ let backend_mode_name = "official-direct-zkir"
 let default_config =
   {
     seed = 0xCAB0;
-    count = 9;
+    count = 10;
     shrink_limit = 0;
     target_filter = None;
     backend_mode_filter = None;
@@ -362,6 +363,22 @@ let verifier_reject_proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
+let proof_output_circuit_mismatch_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"wrong_circuit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+   \  printf 'proved %s verified %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
 let ledger_proof_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -492,6 +509,7 @@ let scenario_name = function
   | Ledger_snapshot_overflow -> "ledger-snapshot-overflow"
   | Ledger_bytes_short_snapshot -> "ledger-bytes-short-snapshot"
   | Overwide_public_input -> "overwide-public-input"
+  | Proof_output_circuit_mismatch -> "proof-output-circuit-mismatch"
   | Verifier_reject -> "verifier-reject"
 
 let scenario_trusted_success = function
@@ -499,7 +517,8 @@ let scenario_trusted_success = function
     ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
-  | Ledger_bytes_short_snapshot | Overwide_public_input | Verifier_reject ->
+  | Ledger_bytes_short_snapshot | Overwide_public_input
+  | Proof_output_circuit_mismatch | Verifier_reject ->
       false
 
 let scenario_gate_status = function
@@ -508,7 +527,7 @@ let scenario_gate_status = function
     ->
       "proof-runner-success-trusted"
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
-  | Overwide_public_input | Verifier_reject ->
+  | Overwide_public_input | Proof_output_circuit_mismatch | Verifier_reject ->
       "proof-runner-not-successful"
 
 let scenario_promotion_status = function
@@ -522,7 +541,8 @@ let scenario_official_success = function
     ->
       true
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
-  | Ledger_bytes_short_snapshot | Overwide_public_input | Verifier_reject ->
+  | Ledger_bytes_short_snapshot | Overwide_public_input
+  | Proof_output_circuit_mismatch | Verifier_reject ->
       false
 
 let scenario_proof_runner_succeeded = function
@@ -530,7 +550,7 @@ let scenario_proof_runner_succeeded = function
   | Verified_ledger_bytes_success ->
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
-  | Overwide_public_input | Verifier_reject ->
+  | Overwide_public_input | Proof_output_circuit_mismatch | Verifier_reject ->
       false
 
 let scenario_verifier_status = function
@@ -547,7 +567,7 @@ let scenario_replay_input_validation_status = function
   | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
       Some "replay-input-validation-failed"
   | Static_readiness | Successful_replay | Verified_success
-  | Overwide_public_input | Verifier_reject ->
+  | Overwide_public_input | Proof_output_circuit_mismatch | Verifier_reject ->
       None
 
 let scenario_contract = function
@@ -556,7 +576,7 @@ let scenario_contract = function
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       "READ-ONLY-LEDGER-BYTES"
   | Static_readiness | Successful_replay | Verified_success
-  | Overwide_public_input | Verifier_reject ->
+  | Overwide_public_input | Proof_output_circuit_mismatch | Verifier_reject ->
       "PURE-HASH-COMMITMENT"
 
 let scenario_expectation = function
@@ -597,6 +617,12 @@ let scenario_expectation = function
         overwide_public_input_code,
         "blocked-before-runner-invocation",
         false )
+  | Proof_output_circuit_mismatch ->
+      ( "proof-runner-output-validation-failed",
+        "proof-output",
+        "official-proof-runner-output-circuit-mismatch:proof-output:circuit",
+        "runner-failed",
+        true )
   | Verifier_reject ->
       ( "proof-runner-verifier-rejected",
         "verifier-reject",
@@ -605,7 +631,7 @@ let scenario_expectation = function
         true )
 
 let scenario_for_iteration seed iteration =
-  match (seed + iteration) mod 9 with
+  match (seed + iteration) mod 10 with
   | 0 -> Static_readiness
   | 1 -> Successful_replay
   | 2 -> Verified_success
@@ -614,7 +640,8 @@ let scenario_for_iteration seed iteration =
   | 5 -> Ledger_snapshot_overflow
   | 6 -> Ledger_bytes_short_snapshot
   | 7 -> Overwide_public_input
-  | _ -> Verifier_reject
+  | 8 -> Verifier_reject
+  | _ -> Proof_output_circuit_mismatch
 
 module Model = Generated_model
 
@@ -736,7 +763,7 @@ let expected_ledger_replay_row = function
   | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
       Some ("ledger_key", "bytes", "Bytes<32>")
   | Static_readiness | Successful_replay | Verified_success
-  | Overwide_public_input | Verifier_reject ->
+  | Overwide_public_input | Proof_output_circuit_mismatch | Verifier_reject ->
       None
 
 let assert_ledger_replay_input_row scenario json =
@@ -1569,6 +1596,8 @@ let compile_midnight_replay_scenario scenario iteration =
   write_executable proof_runner
     (match scenario with
     | Verifier_reject -> verifier_reject_proof_runner_script
+    | Proof_output_circuit_mismatch ->
+        proof_output_circuit_mismatch_proof_runner_script
     | Verified_ledger_success -> ledger_proof_runner_script
     | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
@@ -1580,7 +1609,7 @@ let compile_midnight_replay_scenario scenario iteration =
     match scenario with
     | Static_readiness -> None
     | Successful_replay | Verified_success | Overwide_public_input
-    | Verifier_reject ->
+    | Proof_output_circuit_mismatch | Verifier_reject ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path
           (replay_input
@@ -1637,7 +1666,8 @@ let compile_midnight_replay_scenario scenario iteration =
       | Verified_ledger_bytes_success | Ledger_bytes_short_snapshot ->
           parse_read_only_ledger_bytes ()
       | Static_readiness | Successful_replay | Verified_success
-      | Overwide_public_input | Verifier_reject ->
+      | Overwide_public_input | Proof_output_circuit_mismatch
+      | Verifier_reject ->
           parse_pure_hash_commitment ()
     in
     Cabol_midnight.Backend.compile_to_directory
@@ -1736,7 +1766,8 @@ let assert_replay_artifact scenario json =
       assert_bool [ "sourceArtifactStatuses"; "preReplayProofArtifactIndex"; "present" ] false json
   | Successful_replay | Verified_success | Verified_ledger_success
   | Verified_ledger_bytes_success | Ledger_snapshot_overflow
-  | Ledger_bytes_short_snapshot | Overwide_public_input | Verifier_reject ->
+  | Ledger_bytes_short_snapshot | Overwide_public_input
+  | Proof_output_circuit_mismatch | Verifier_reject ->
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
       assert_non_null [ "artifactDigests"; "replayInput" ] json);
   if proof_outputs_expected then (

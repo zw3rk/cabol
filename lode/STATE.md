@@ -3006,6 +3006,14 @@ contract now also derives `proofRunnerOutputContract` from
 counts, and validates structured `ledgerWrites` proof-output rows for
 simple scalar and exact `Bytes<32>` disclosed-write replay while
 redacting payloads in `proofRunnerOutputValidation`. The
+proof-output validator now also parses pure/read-only proof outputs and
+requires a JSON `circuit` field matching the replay circuit instead of
+accepting arbitrary non-empty opaque payloads; return-value payload
+validation remains deferred. Invalid proof-output JSON, missing
+proof-output circuit, and proof-output circuit mismatch fail in phase
+`proof-output` with stable machine codes, and the generated replay
+property includes a deterministic `proof-output-circuit-mismatch`
+scenario. The
 `DISCLOSE source TO target` alias now exercises the same direct handoff
 for scalar and exact `Bytes<32>` writes. Configured fake-Compact
 byte-reference comparison fixtures now cover the same scalar and exact

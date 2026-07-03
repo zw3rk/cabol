@@ -7734,10 +7734,6 @@ let proof_output_validation_json ~expected_circuit ~output_contract
     ( base_fields ~status:"proof-output-contract-invalid"
         ~failures:duplicate_expected_failures (),
       duplicate_expected_failures )
-  else if not structured_required then
-    ( base_fields ~status:"proof-output-opaque-accepted-no-ledger-writes"
-        ~failures:[] (),
-      [] )
   else
     try
       let proof_output_json = Yojson.Safe.from_file proof_output in
@@ -7767,13 +7763,14 @@ let proof_output_validation_json ~expected_circuit ~output_contract
                 ~expected_rows:expected_ledger_writes rows
             in
             (failures, rows, redacted_rows)
-        | None ->
+        | None when structured_required ->
             ( [
                 proof_output_section_failure "ledgerWrites"
                   "official-proof-runner-output-ledger-writes-missing";
               ],
               [],
               [] )
+        | None -> ([], [], [])
         | Some _ ->
             ( [
                 proof_output_section_failure "ledgerWrites"

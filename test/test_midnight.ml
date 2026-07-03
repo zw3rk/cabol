@@ -4551,8 +4551,11 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     replay_manifest;
   assert_contains "proof runner replay records output validation object"
     {|"proofRunnerOutputValidation": {|} replay_manifest;
-  assert_contains "proof runner replay accepts opaque proof output without writes"
-    {|"status": "proof-output-opaque-accepted-no-ledger-writes"|}
+  assert_contains "proof runner replay validates proof output envelope"
+    {|"status": "proof-output-valid"|}
+    replay_manifest;
+  assert_contains "proof runner replay records proof output circuit"
+    {|"actualCircuit": "commit"|}
     replay_manifest;
   assert_contains "proof runner replay records verifier result"
     {|"verifierResult": {|} replay_manifest;
@@ -4609,8 +4612,11 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     replay_artifact;
   assert_contains "standalone replay artifact records output validation object"
     {|"proofRunnerOutputValidation": {|} replay_artifact;
-  assert_contains "standalone replay artifact accepts opaque proof output without writes"
-    {|"status": "proof-output-opaque-accepted-no-ledger-writes"|}
+  assert_contains "standalone replay artifact validates proof output envelope"
+    {|"status": "proof-output-valid"|}
+    replay_artifact;
+  assert_contains "standalone replay artifact records proof output circuit"
+    {|"actualCircuit": "commit"|}
     replay_artifact;
   assert_contains "standalone replay artifact records verifier result"
     {|"verifierResult": {|} replay_artifact;
@@ -7442,6 +7448,62 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
      ^ " records runner failed outcome")
       {|"outcome": "runner-failed"|} replay_artifact
   in
+  let invalid_proof_output_json_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf 'not-json\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:{|"verified": true|}
+    "invalid_proof_output_json" invalid_proof_output_json_runner_script
+    "official-proof-runner-proof-output-invalid-json:proof-output:proofOutput";
+  let missing_proof_output_circuit_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:{|"verified": true|}
+    "missing_proof_output_circuit"
+    missing_proof_output_circuit_runner_script
+    "official-proof-runner-output-circuit-missing:proof-output:circuit";
+  let proof_output_circuit_mismatch_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"wrong_circuit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~verifier_result_fragment:{|"verified": true|}
+    "proof_output_circuit_mismatch"
+    proof_output_circuit_mismatch_runner_script
+    "official-proof-runner-output-circuit-mismatch:proof-output:circuit";
   let missing_proof_output_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\
