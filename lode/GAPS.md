@@ -171,6 +171,17 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Theorems` under a 900s shell cap after replaying
 > `Prepared` and without Lean tactic errors. Keep Bank-02 classified as
 > proof-shape/search, not a short-timeout artifact.
+> A later opaque-constructor SMT compatibility probe in
+> `/tmp/cabol-bank02-theorem-trace/bank-02-mutual-exclusion.blaster`
+> declared scratch tester/selector symbols for V3
+> governance/certificate constructors. That removes the previous SMT
+> `unknown constant` failures around `Voter.CommitteeVoter`,
+> `TxCertRegStaking`, and related delegatee/DRep constructors, but the
+> direct theorem and bundled valid-context/source theorem still finish
+> optimization around 111k steps and fail with Lean `unsolved goals`;
+> the lighter source-hypotheses-only theorem finishes around 59k steps
+> and also fails with `unsolved goals`. Do not promote the SMT
+> compatibility patch or bundled-valid-context theorem shape alone.
 > A later `/tmp/cabol-bank02-codex-next` scratch reducer taught the local
 > Blaster `OptimizeApp` success-state path to consume direct
 > `cabolContinueValue` frames for final-argument CEK builtins

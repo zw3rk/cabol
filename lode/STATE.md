@@ -906,6 +906,21 @@ output. Bank-02 is therefore not merely under-budgeted at the earlier
 180-300s caps; the remaining blocker is proof-shape/search under the
 current theorem layout.
 
+2026-07-03 bank-02 opaque-constructor SMT compatibility probe: in
+`/tmp/cabol-bank02-theorem-trace/bank-02-mutual-exclusion.blaster`, a
+scratch Blaster SMT patch declared opaque external constructor
+tester/selector symbols for V3 governance/certificate constructors. It
+removes the earlier SMT `unknown constant` failures around
+`Voter.CommitteeVoter`, `TxCertRegStaking`, and related delegatee/DRep
+constructors, but it does not close Bank-02. With the scratch patch,
+`TheoremsDirect.lean` finishes optimization at `total=111335` and fails
+with Lean `unsolved goals`; `TheoremsBundledBoth.lean` finishes at
+`total=111635` and also fails with `unsolved goals`; and the lighter
+source-hypotheses-only `TheoremsBundledSource.lean` finishes at
+`total=59397` and fails with `unsolved goals`. Do not promote the SMT
+compatibility patch or bundled-valid-context theorem shape alone;
+Bank-02 still needs a stronger residual/source bridge.
+
 2026-07-02 theorem-function operand follow-up: bounded
 `FUNCTION COUNT-TX-INPUTS/OUTPUTS-AT-SCRIPT`,
 `FUNCTION SUM-INPUT/OUTPUT-VALUE-AT-SCRIPT`, and
