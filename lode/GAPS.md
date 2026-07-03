@@ -570,6 +570,19 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > `CabolBlaster.Optimize` diagnostic on the same generated obligations
 > also timed out under 120s. Do not promote post-split cheque/source
 > simplification as a standalone Bank-11 fix.
+> A later `/tmp/cabol-bank11-opt-trace` run enabled
+> `BLASTER_LAKE_OPT_TRACE=1` and preserved optimizer diagnostics for the
+> same nonrecursive 94,262-byte / 1,152-line / 181-builtin profile. The
+> initial fresh run and first warmed direct replay spent their 600s caps
+> finishing dependency/native builds; a third warmed direct
+> `CabolBlaster.Optimize` replay built `Spec`, `Prepared`, and
+> `Obligations`, then timed out in generated `Optimize`. Trace counters
+> reached `progress@3886000`, with `opaqueFallback=316510`,
+> `funProp.calls=649715`, and app traversal dominated by generic
+> `List.cons`, `Nat.sub`, `Nat.add`, `Fin.mk`, `List.take/drop`, and
+> `List.reverseAux`/`String` construction. Keep Bank-11 grouped with the
+> cheque optimizer-scale cluster; the fresh evidence points at generic
+> Lean app traversal/opaque fallback, not missing source facts.
 > A later bank-12 source-pruning pass removed proof-only config, owner
 > mirror, and bank-continuation-lovelace assumptions plus matching unused
 > metadata. A later source pass kept the exact account input/output
