@@ -13192,6 +13192,32 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
     direct_boundary;
   assert_contains "direct boundary records map disclosure move"
     {|"kind": "map-insert"|} direct_boundary;
+  assert_contains "direct boundary records map write event id"
+    {|"writeEventId": "ledger-write-event:balances:1"|} direct_boundary;
+  assert_contains "direct boundary records map proof output kind"
+    {|"proofOutputKind": "map-ledger-write"|} direct_boundary;
+  assert_contains "direct boundary records map output policy"
+    {|"mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered"|}
+    direct_boundary;
+  let direct_boundary_json = Yojson.Safe.from_string direct_boundary in
+  let boundary_circuit =
+    direct_boundary_json |> json_list_field "circuits"
+    |> only_json "direct boundary circuits"
+  in
+  let map_ledger_writes =
+    boundary_circuit |> json_field "localProofOutputs"
+    |> json_list_field "mapLedgerWrites"
+  in
+  let map_ledger_write =
+    only_json "direct boundary local proof map ledger writes" map_ledger_writes
+  in
+  assert_equal ~msg:"direct boundary map ledger write event id"
+    "ledger-write-event:balances:1"
+    (json_string_field "writeEventId" map_ledger_write);
+  assert_equal ~msg:"direct boundary map ledger write proof kind"
+    "map-ledger-write" (json_string_field "proofOutputKind" map_ledger_write);
+  assert_equal ~msg:"direct boundary map ledger write operation" "insert"
+    (map_ledger_write |> json_field "mapWrite" |> json_string_field "operation");
   let direct_draft =
     read_file (Filename.concat dir "contract.direct-zkir-draft.json")
   in
@@ -13301,7 +13327,40 @@ let test_midnight_direct_handoff_allows_disclosed_map_insert _ =
   assert_contains "direct comparison carries ready map raw artifact"
     {|"directRawArtifact": {|} direct_comparison;
   assert_contains "direct comparison records typed map-insert wire opcode"
-    {|"wireOpcode": "wire.map-insert"|} direct_comparison
+    {|"wireOpcode": "wire.map-insert"|} direct_comparison;
+  let proof_index =
+    read_file (Filename.concat dir "contract.proof-artifacts.json")
+    |> Yojson.Safe.from_string
+  in
+  let proof_output_contract =
+    proof_index |> json_field "officialDirectProofRunner"
+    |> json_field "proofRunnerOutputContract"
+  in
+  assert_equal ~msg:"map proof output contract count" 1
+    (json_int_field "mapLedgerWriteOutputCount" proof_output_contract);
+  let proof_output_circuit =
+    proof_output_contract |> json_list_field "circuits"
+    |> only_json "map proof output contract circuits"
+  in
+  assert_equal ~msg:"map proof output circuit count" 1
+    (json_int_field "mapLedgerWriteOutputCount" proof_output_circuit);
+  assert_equal ~msg:"map proof output policy"
+    "structured-event-contract-blocked-before-map-output-promotion"
+    (json_string_field "mapLedgerWriteOutputPolicy" proof_output_circuit);
+  let runner_map_writes =
+    proof_output_circuit |> json_list_field "mapLedgerWrites"
+  in
+  let runner_map_write =
+    only_json "proof runner map ledger writes" runner_map_writes
+  in
+  assert_equal ~msg:"runner map ledger write event id"
+    "ledger-write-event:balances:1"
+    (json_string_field "writeEventId" runner_map_write);
+  assert_equal ~msg:"runner map ledger write proof kind" "map-ledger-write"
+    (json_string_field "proofOutputKind" runner_map_write);
+  assert_equal ~msg:"runner map ledger write output remains blocked"
+    "blocked-map-output-semantics-not-lowered"
+    (json_string_field "mapOutputSemanticsStatus" runner_map_write)
 
 let test_midnight_direct_raw_artifact_promotes_non_disclosure_map_insert _ =
   let module M = Cabol_midnight.Midnight_ir in

@@ -499,13 +499,44 @@ let declaration_boundary_or_name_json ir role name =
   | Some decl -> declaration_boundary_json ~role decl
   | None -> `Assoc [ ("role", `String role); ("compactName", `String name) ]
 
-let ledger_write_event_with_ordinal index = function
-  | `Assoc fields -> `Assoc (("writeOrdinal", `Int (index + 1)) :: fields)
+let ledger_write_event_name event =
+  match assoc_string "compactName" event with
+  | Some name -> name
+  | None -> (
+      match assoc_string "mapName" event with
+      | Some name -> name
+      | None -> "unknown")
+
+let ledger_write_event_id ordinal event =
+  Printf.sprintf "ledger-write-event:%s:%d" (ledger_write_event_name event)
+    ordinal
+
+let ledger_write_event_with_ordinal index event =
+  let ordinal = index + 1 in
+  let event_id = ledger_write_event_id ordinal event in
+  match event with
+  | `Assoc fields ->
+      `Assoc
+        (("writeOrdinal", `Int ordinal)
+        :: ("writeEventId", `String event_id)
+        :: fields)
   | event ->
-      `Assoc [ ("writeOrdinal", `Int (index + 1)); ("event", event) ]
+      `Assoc
+        [
+          ("writeOrdinal", `Int ordinal);
+          ("writeEventId", `String event_id);
+          ("event", event);
+        ]
 
 let ledger_write_events_with_ordinals events =
   List.mapi ledger_write_event_with_ordinal events
+
+let map_ledger_write_events events =
+  events
+  |> List.filter (fun event ->
+         match assoc_string "writeKind" event with
+         | Some "map-insert" -> true
+         | _ -> false)
 
 let assignment_ledger_write_event_json ir target source loc =
   `Assoc
@@ -521,17 +552,37 @@ let assignment_ledger_write_event_json ir target source loc =
     ]
 
 let map_ledger_write_event_json ir map_name key value loc =
+  let boundary = declaration_boundary_or_name_json ir "ledger-write" map_name in
+  let key_boundary = expression_boundary_json ir key in
+  let value_boundary = expression_boundary_json ir value in
   `Assoc
     [
       ("writeKind", `String "map-insert");
       ("outputKind", `String "ledger-write");
+      ("proofOutputKind", `String "map-ledger-write");
+      ("proofOutputSection", `String "ledgerWriteEvents");
+      ("requiresStructuredProofOutput", `Bool true);
       ("compactName", `String map_name);
       ("promotionStatus", `String "blocked-map-output-semantics-not-lowered");
+      ( "mapOutputSemanticsStatus",
+        `String "blocked-map-output-semantics-not-lowered" );
       ("mapName", `String map_name);
-      ("key", expression_boundary_json ir key);
-      ("value", expression_boundary_json ir value);
-      ( "boundary",
-        declaration_boundary_or_name_json ir "ledger-write" map_name );
+      ("key", key_boundary);
+      ("value", value_boundary);
+      ("boundary", boundary);
+      ( "mapWrite",
+        `Assoc
+          [
+            ("operation", `String "insert");
+            ("mapName", `String map_name);
+            ("keyBoundaryField", `String "key");
+            ("valueBoundaryField", `String "value");
+            ("ledgerBoundaryField", `String "boundary");
+            ("mapBoundary", field_or_null "mapBoundary" boundary);
+            ("payloadRedacted", `Bool true);
+            ( "semanticsStatus",
+              `String "blocked-map-output-semantics-not-lowered" );
+          ] );
       ("location", loc_to_yojson loc);
     ]
 
@@ -750,17 +801,29 @@ let local_proof_inputs_json ?(map_lookup_evidence = []) public_arg_boundaries
 
 let local_proof_outputs_json ?(ledger_write_events = []) return_type
     return_boundary ledger_write_boundaries =
+  let map_ledger_writes = map_ledger_write_events ledger_write_events in
+  let map_fields =
+    if map_ledger_writes = [] then []
+    else
+      [
+        ("mapLedgerWrites", `List map_ledger_writes);
+        ("mapLedgerWriteOutputCount", `Int (List.length map_ledger_writes));
+      ]
+  in
   `Assoc
-    [
-      ("version", `Int 1);
-      ( "ledgerWrites",
-        `List
-          (List.map
-             (local_proof_output_row ~output_kind:"ledger-write")
-             ledger_write_boundaries) );
-      ("ledgerWriteEvents", `List ledger_write_events);
-      ("returnValue", local_proof_return_output_json return_type return_boundary);
-    ]
+    ([
+       ("version", `Int 1);
+       ( "ledgerWrites",
+         `List
+           (List.map
+              (local_proof_output_row ~output_kind:"ledger-write")
+              ledger_write_boundaries) );
+       ("ledgerWriteEvents", `List ledger_write_events);
+     ]
+    @ map_fields
+    @ [
+        ("returnValue", local_proof_return_output_json return_type return_boundary);
+      ])
 
 let proof_surface ~proof_required ~witness_callbacks =
   if proof_required then "provable-zkir"

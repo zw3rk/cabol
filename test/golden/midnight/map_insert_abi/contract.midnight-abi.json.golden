@@ -156,10 +156,15 @@
         "ledgerWriteEvents": [
           {
             "writeOrdinal": 1,
+            "writeEventId": "ledger-write-event:balances:1",
             "writeKind": "map-insert",
             "outputKind": "ledger-write",
+            "proofOutputKind": "map-ledger-write",
+            "proofOutputSection": "ledgerWriteEvents",
+            "requiresStructuredProofOutput": true,
             "compactName": "balances",
             "promotionStatus": "blocked-map-output-semantics-not-lowered",
+            "mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered",
             "mapName": "balances",
             "key": {
               "source": "ACCOUNT-KEY",
@@ -227,6 +232,39 @@
                   "vectorElementKind": null
                 }
               }
+            },
+            "mapWrite": {
+              "operation": "insert",
+              "mapName": "balances",
+              "keyBoundaryField": "key",
+              "valueBoundaryField": "value",
+              "ledgerBoundaryField": "boundary",
+              "mapBoundary": {
+                "key": {
+                  "mapType": "BYTESTRING",
+                  "compactType": "Bytes<32>",
+                  "exactByteLength": 32,
+                  "boundaryKind": "bytes",
+                  "byteLengthPolicy": "exact",
+                  "minimumInteger": null,
+                  "fieldPayloadRequired": false,
+                  "vectorElementType": null,
+                  "vectorElementKind": null
+                },
+                "value": {
+                  "mapType": "INTEGER",
+                  "compactType": "Uint<64>",
+                  "exactByteLength": null,
+                  "boundaryKind": "uint",
+                  "byteLengthPolicy": null,
+                  "minimumInteger": 0,
+                  "fieldPayloadRequired": false,
+                  "vectorElementType": null,
+                  "vectorElementKind": null
+                }
+              },
+              "payloadRedacted": true,
+              "semanticsStatus": "blocked-map-output-semantics-not-lowered"
             },
             "location": {
               "filename": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
@@ -624,10 +662,15 @@
         "ledgerWriteEvents": [
           {
             "writeOrdinal": 1,
+            "writeEventId": "ledger-write-event:balances:1",
             "writeKind": "map-insert",
             "outputKind": "ledger-write",
+            "proofOutputKind": "map-ledger-write",
+            "proofOutputSection": "ledgerWriteEvents",
+            "requiresStructuredProofOutput": true,
             "compactName": "balances",
             "promotionStatus": "blocked-map-output-semantics-not-lowered",
+            "mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered",
             "mapName": "balances",
             "key": {
               "source": "ACCOUNT-KEY",
@@ -695,6 +738,39 @@
                   "vectorElementKind": null
                 }
               }
+            },
+            "mapWrite": {
+              "operation": "insert",
+              "mapName": "balances",
+              "keyBoundaryField": "key",
+              "valueBoundaryField": "value",
+              "ledgerBoundaryField": "boundary",
+              "mapBoundary": {
+                "key": {
+                  "mapType": "BYTESTRING",
+                  "compactType": "Bytes<32>",
+                  "exactByteLength": 32,
+                  "boundaryKind": "bytes",
+                  "byteLengthPolicy": "exact",
+                  "minimumInteger": null,
+                  "fieldPayloadRequired": false,
+                  "vectorElementType": null,
+                  "vectorElementKind": null
+                },
+                "value": {
+                  "mapType": "INTEGER",
+                  "compactType": "Uint<64>",
+                  "exactByteLength": null,
+                  "boundaryKind": "uint",
+                  "byteLengthPolicy": null,
+                  "minimumInteger": 0,
+                  "fieldPayloadRequired": false,
+                  "vectorElementType": null,
+                  "vectorElementKind": null
+                }
+              },
+              "payloadRedacted": true,
+              "semanticsStatus": "blocked-map-output-semantics-not-lowered"
             },
             "location": {
               "filename": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
@@ -903,10 +979,15 @@
           "ledgerWriteEvents": [
             {
               "writeOrdinal": 1,
+              "writeEventId": "ledger-write-event:balances:1",
               "writeKind": "map-insert",
               "outputKind": "ledger-write",
+              "proofOutputKind": "map-ledger-write",
+              "proofOutputSection": "ledgerWriteEvents",
+              "requiresStructuredProofOutput": true,
               "compactName": "balances",
               "promotionStatus": "blocked-map-output-semantics-not-lowered",
+              "mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered",
               "mapName": "balances",
               "key": {
                 "source": "ACCOUNT-KEY",
@@ -978,6 +1059,39 @@
                   }
                 }
               },
+              "mapWrite": {
+                "operation": "insert",
+                "mapName": "balances",
+                "keyBoundaryField": "key",
+                "valueBoundaryField": "value",
+                "ledgerBoundaryField": "boundary",
+                "mapBoundary": {
+                  "key": {
+                    "mapType": "BYTESTRING",
+                    "compactType": "Bytes<32>",
+                    "exactByteLength": 32,
+                    "boundaryKind": "bytes",
+                    "byteLengthPolicy": "exact",
+                    "minimumInteger": null,
+                    "fieldPayloadRequired": false,
+                    "vectorElementType": null,
+                    "vectorElementKind": null
+                  },
+                  "value": {
+                    "mapType": "INTEGER",
+                    "compactType": "Uint<64>",
+                    "exactByteLength": null,
+                    "boundaryKind": "uint",
+                    "byteLengthPolicy": null,
+                    "minimumInteger": 0,
+                    "fieldPayloadRequired": false,
+                    "vectorElementType": null,
+                    "vectorElementKind": null
+                  }
+                },
+                "payloadRedacted": true,
+                "semanticsStatus": "blocked-map-output-semantics-not-lowered"
+              },
               "location": {
                 "filename": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
                 "line_start": 20,
@@ -987,6 +1101,132 @@
               }
             }
           ],
+          "mapLedgerWrites": [
+            {
+              "writeOrdinal": 1,
+              "writeEventId": "ledger-write-event:balances:1",
+              "writeKind": "map-insert",
+              "outputKind": "ledger-write",
+              "proofOutputKind": "map-ledger-write",
+              "proofOutputSection": "ledgerWriteEvents",
+              "requiresStructuredProofOutput": true,
+              "compactName": "balances",
+              "promotionStatus": "blocked-map-output-semantics-not-lowered",
+              "mapOutputSemanticsStatus": "blocked-map-output-semantics-not-lowered",
+              "mapName": "balances",
+              "key": {
+                "source": "ACCOUNT-KEY",
+                "compact": "account_key",
+                "compactType": "Bytes<32>",
+                "exactByteLength": 32,
+                "boundaryKind": "bytes",
+                "byteLengthPolicy": "exact",
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "value": {
+                "source": "NEW-BALANCE",
+                "compact": "new_balance",
+                "compactType": "Uint<64>",
+                "exactByteLength": null,
+                "boundaryKind": "uint",
+                "byteLengthPolicy": null,
+                "minimumInteger": 0,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null
+              },
+              "boundary": {
+                "role": "ledger-write",
+                "sourceName": "BALANCES",
+                "compactName": "balances",
+                "storage": "ledger",
+                "groupPath": [],
+                "compactType": "Map<Bytes<32>, Uint<64>>",
+                "occursCount": null,
+                "picture": null,
+                "usage": null,
+                "exactByteLength": null,
+                "boundaryKind": "map",
+                "byteLengthPolicy": null,
+                "minimumInteger": null,
+                "fieldPayloadRequired": false,
+                "vectorElementType": null,
+                "vectorElementKind": null,
+                "mapOf": {
+                  "key_type": "BYTESTRING",
+                  "value_type": "INTEGER"
+                },
+                "mapBoundary": {
+                  "key": {
+                    "mapType": "BYTESTRING",
+                    "compactType": "Bytes<32>",
+                    "exactByteLength": 32,
+                    "boundaryKind": "bytes",
+                    "byteLengthPolicy": "exact",
+                    "minimumInteger": null,
+                    "fieldPayloadRequired": false,
+                    "vectorElementType": null,
+                    "vectorElementKind": null
+                  },
+                  "value": {
+                    "mapType": "INTEGER",
+                    "compactType": "Uint<64>",
+                    "exactByteLength": null,
+                    "boundaryKind": "uint",
+                    "byteLengthPolicy": null,
+                    "minimumInteger": 0,
+                    "fieldPayloadRequired": false,
+                    "vectorElementType": null,
+                    "vectorElementKind": null
+                  }
+                }
+              },
+              "mapWrite": {
+                "operation": "insert",
+                "mapName": "balances",
+                "keyBoundaryField": "key",
+                "valueBoundaryField": "value",
+                "ledgerBoundaryField": "boundary",
+                "mapBoundary": {
+                  "key": {
+                    "mapType": "BYTESTRING",
+                    "compactType": "Bytes<32>",
+                    "exactByteLength": 32,
+                    "boundaryKind": "bytes",
+                    "byteLengthPolicy": "exact",
+                    "minimumInteger": null,
+                    "fieldPayloadRequired": false,
+                    "vectorElementType": null,
+                    "vectorElementKind": null
+                  },
+                  "value": {
+                    "mapType": "INTEGER",
+                    "compactType": "Uint<64>",
+                    "exactByteLength": null,
+                    "boundaryKind": "uint",
+                    "byteLengthPolicy": null,
+                    "minimumInteger": 0,
+                    "fieldPayloadRequired": false,
+                    "vectorElementType": null,
+                    "vectorElementKind": null
+                  }
+                },
+                "payloadRedacted": true,
+                "semanticsStatus": "blocked-map-output-semantics-not-lowered"
+              },
+              "location": {
+                "filename": "test/golden/midnight/map_insert_abi/map_insert_abi.cabol",
+                "line_start": 20,
+                "line_end": 20,
+                "col_start": 4,
+                "col_end": 61
+              }
+            }
+          ],
+          "mapLedgerWriteOutputCount": 1,
           "returnValue": {
             "outputKind": "return-value",
             "producedBy": "proof-circuit",

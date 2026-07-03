@@ -6158,6 +6158,13 @@ let duplicate_compact_names rows =
     counts []
   |> List.sort String.compare
 
+let map_ledger_write_events rows =
+  rows
+  |> List.filter (fun row ->
+         match assoc_string "writeKind" row with
+         | Some "map-insert" -> true
+         | _ -> false)
+
 let official_proof_runner_output_contract_json midnight_abi =
   let proof_plan = field_or_null "proofPlan" midnight_abi in
   let circuits = assoc_list "circuits" proof_plan in
@@ -6168,6 +6175,11 @@ let official_proof_runner_output_contract_json midnight_abi =
            let ledger_writes = assoc_list "ledgerWrites" local_outputs in
            let ledger_write_events =
              assoc_list "ledgerWriteEvents" local_outputs
+           in
+           let map_ledger_writes =
+             match assoc "mapLedgerWrites" local_outputs with
+             | Some (`List rows) -> rows
+             | _ -> map_ledger_write_events ledger_write_events
            in
            let duplicate_ledger_write_targets =
              duplicate_compact_names ledger_write_events
@@ -6180,6 +6192,7 @@ let official_proof_runner_output_contract_json midnight_abi =
            in
            let return_output_count = if return_value_present then 1 else 0 in
            let ledger_write_output_count = List.length ledger_writes in
+           let map_ledger_write_output_count = List.length map_ledger_writes in
            `Assoc
              [
                ("compactName", field_or_null "compactName" row);
@@ -6187,6 +6200,13 @@ let official_proof_runner_output_contract_json midnight_abi =
                ("proofRequired", field_or_null "proofRequired" row);
                ("ledgerWrites", `List ledger_writes);
                ("ledgerWriteEvents", `List ledger_write_events);
+               ("mapLedgerWrites", `List map_ledger_writes);
+               ( "mapLedgerWriteOutputCount",
+                 `Int map_ledger_write_output_count );
+               ( "mapLedgerWriteOutputPolicy",
+                 `String
+                   "structured-event-contract-blocked-before-map-output-promotion"
+               );
                ( "duplicateLedgerWritePolicy",
                  `String "reject-repeated-targets-v1" );
                ( "duplicateLedgerWriteTargets",
@@ -6210,6 +6230,7 @@ let official_proof_runner_output_contract_json midnight_abi =
          0
   in
   let ledger_write_output_count = sum_field "ledgerWriteOutputCount" in
+  let map_ledger_write_output_count = sum_field "mapLedgerWriteOutputCount" in
   let duplicate_ledger_write_target_count =
     sum_field "duplicateLedgerWriteTargetCount"
   in
@@ -6230,6 +6251,10 @@ let official_proof_runner_output_contract_json midnight_abi =
         ("circuitCount", `Int (List.length circuit_rows));
         ("circuits", `List circuit_rows);
         ("ledgerWriteOutputCount", `Int ledger_write_output_count);
+        ("mapLedgerWriteOutputCount", `Int map_ledger_write_output_count);
+        ( "mapLedgerWriteOutputPolicy",
+          `String
+            "structured-event-contract-blocked-before-map-output-promotion" );
         ( "duplicateLedgerWriteTargetCount",
           `Int duplicate_ledger_write_target_count );
         ("returnOutputCount", `Int return_output_count);
