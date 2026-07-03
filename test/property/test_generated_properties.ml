@@ -34,6 +34,8 @@ type scenario =
   | Overwide_public_input
   | Proof_output_circuit_mismatch
   | Verification_circuit_mismatch
+  | Verification_success_conflict
+  | Verification_success_not_boolean
   | Verifier_reject
 
 let property_midnight_replay_schema =
@@ -56,7 +58,7 @@ let backend_mode_name = "official-direct-zkir"
 let default_config =
   {
     seed = 0xCAB0;
-    count = 11;
+    count = 13;
     shrink_limit = 0;
     target_filter = None;
     backend_mode_filter = None;
@@ -396,6 +398,38 @@ let verification_circuit_mismatch_proof_runner_script =
    printf 'proof runner replay should not run\\n' >&2\n\
    exit 41\n"
 
+let verification_success_conflict_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"verified\":true,\"success\":false}\\n' > \"$6\"\n\
+   \  printf 'proved %s verifier-success-conflict %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
+let verification_success_not_boolean_proof_runner_script =
+  "#!/bin/sh\n\
+   if [ \"$1\" = \"--fake-version\" ]; then\n\
+   \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+   \  exit 0\n\
+   fi\n\
+   if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+   \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+   \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+   \  printf '{\"circuit\":\"commit\",\"verified\":\"true\",\"success\":true}\\n' > \"$6\"\n\
+   \  printf 'proved %s verifier-success-not-boolean %s\\n' \"$5\" \"$6\"\n\
+   \  exit 0\n\
+   fi\n\
+   printf 'proof runner replay should not run\\n' >&2\n\
+   exit 41\n"
+
 let ledger_proof_runner_script =
   "#!/bin/sh\n\
    if [ \"$1\" = \"--fake-version\" ]; then\n\
@@ -528,6 +562,8 @@ let scenario_name = function
   | Overwide_public_input -> "overwide-public-input"
   | Proof_output_circuit_mismatch -> "proof-output-circuit-mismatch"
   | Verification_circuit_mismatch -> "verification-circuit-mismatch"
+  | Verification_success_conflict -> "verification-success-conflict"
+  | Verification_success_not_boolean -> "verification-success-not-boolean"
   | Verifier_reject -> "verifier-reject"
 
 let scenario_trusted_success = function
@@ -537,6 +573,7 @@ let scenario_trusted_success = function
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Overwide_public_input
   | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+  | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject ->
       false
 
@@ -547,7 +584,8 @@ let scenario_gate_status = function
       "proof-runner-success-trusted"
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Overwide_public_input | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verifier_reject ->
+  | Verification_circuit_mismatch | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject ->
       "proof-runner-not-successful"
 
 let scenario_promotion_status = function
@@ -563,6 +601,7 @@ let scenario_official_success = function
   | Static_readiness | Successful_replay | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Overwide_public_input
   | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+  | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject ->
       false
 
@@ -572,17 +611,25 @@ let scenario_proof_runner_succeeded = function
       true
   | Static_readiness | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot
   | Overwide_public_input | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verifier_reject ->
+  | Verification_circuit_mismatch | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject ->
       false
 
 let scenario_verifier_status = function
-  | Verification_circuit_mismatch -> "schema-invalid"
+  | Verification_circuit_mismatch | Verification_success_conflict
+  | Verification_success_not_boolean ->
+      "schema-invalid"
   | Verifier_reject -> "rejected"
   | _ -> "accepted"
 
 let scenario_verifier_success = function
-  | Verifier_reject -> false
-  | _ -> true
+  | Verification_success_conflict | Verification_success_not_boolean -> None
+  | Verifier_reject -> Some false
+  | _ -> Some true
+
+let scenario_verifier_success_field = function
+  | Verification_success_conflict | Verification_success_not_boolean -> None
+  | _ -> Some "verified"
 
 let scenario_verifier_circuit_matches = function
   | Verification_circuit_mismatch -> false
@@ -595,7 +642,8 @@ let scenario_replay_input_validation_status = function
       Some "replay-input-validation-failed"
   | Static_readiness | Successful_replay | Verified_success
   | Overwide_public_input | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verifier_reject ->
+  | Verification_circuit_mismatch | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject ->
       None
 
 let scenario_contract = function
@@ -605,7 +653,8 @@ let scenario_contract = function
       "READ-ONLY-LEDGER-BYTES"
   | Static_readiness | Successful_replay | Verified_success
   | Overwide_public_input | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verifier_reject ->
+  | Verification_circuit_mismatch | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject ->
       "PURE-HASH-COMMITMENT"
 
 let scenario_expectation = function
@@ -658,6 +707,18 @@ let scenario_expectation = function
         "official-proof-runner-verification-circuit-mismatch",
         "runner-failed",
         true )
+  | Verification_success_conflict ->
+      ( "proof-runner-output-validation-failed",
+        "verification",
+        "official-proof-runner-verification-success-flag-conflict",
+        "runner-failed",
+        true )
+  | Verification_success_not_boolean ->
+      ( "proof-runner-output-validation-failed",
+        "verification",
+        "official-proof-runner-verification-success-flag-not-boolean",
+        "runner-failed",
+        true )
   | Verifier_reject ->
       ( "proof-runner-verifier-rejected",
         "verifier-reject",
@@ -666,7 +727,7 @@ let scenario_expectation = function
         true )
 
 let scenario_for_iteration seed iteration =
-  match (seed + iteration) mod 11 with
+  match (seed + iteration) mod 13 with
   | 0 -> Static_readiness
   | 1 -> Successful_replay
   | 2 -> Verified_success
@@ -677,7 +738,9 @@ let scenario_for_iteration seed iteration =
   | 7 -> Overwide_public_input
   | 8 -> Verifier_reject
   | 9 -> Proof_output_circuit_mismatch
-  | _ -> Verification_circuit_mismatch
+  | 10 -> Verification_circuit_mismatch
+  | 11 -> Verification_success_conflict
+  | _ -> Verification_success_not_boolean
 
 module Model = Generated_model
 
@@ -781,6 +844,14 @@ let assert_non_null path json =
   if not (json_is_non_null_path json path) then
     failwith (Printf.sprintf "%s expected non-null" (String.concat "." path))
 
+let assert_null path json =
+  match json_path json path with
+  | Some `Null -> ()
+  | Some _ ->
+      failwith (Printf.sprintf "%s expected null" (String.concat "." path))
+  | None ->
+      failwith (Printf.sprintf "%s expected null" (String.concat "." path))
+
 let assert_list_length path expected json =
   match json_list_path json path with
   | Some actual when List.length actual = expected -> ()
@@ -800,7 +871,8 @@ let expected_ledger_replay_row = function
       Some ("ledger_key", "bytes", "Bytes<32>")
   | Static_readiness | Successful_replay | Verified_success
   | Overwide_public_input | Proof_output_circuit_mismatch
-  | Verification_circuit_mismatch | Verifier_reject ->
+  | Verification_circuit_mismatch | Verification_success_conflict
+  | Verification_success_not_boolean | Verifier_reject ->
       None
 
 let assert_ledger_replay_input_row scenario json =
@@ -1637,6 +1709,10 @@ let compile_midnight_replay_scenario scenario iteration =
         proof_output_circuit_mismatch_proof_runner_script
     | Verification_circuit_mismatch ->
         verification_circuit_mismatch_proof_runner_script
+    | Verification_success_conflict ->
+        verification_success_conflict_proof_runner_script
+    | Verification_success_not_boolean ->
+        verification_success_not_boolean_proof_runner_script
     | Verified_ledger_success -> ledger_proof_runner_script
     | Verified_ledger_bytes_success -> ledger_bytes_proof_runner_script
     | Ledger_snapshot_overflow | Ledger_bytes_short_snapshot ->
@@ -1649,6 +1725,7 @@ let compile_midnight_replay_scenario scenario iteration =
     | Static_readiness -> None
     | Successful_replay | Verified_success | Overwide_public_input
     | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+    | Verification_success_conflict | Verification_success_not_boolean
     | Verifier_reject ->
         let path = Filename.concat dir "contract.midnight-replay-input.json" in
         write_text_file path
@@ -1707,7 +1784,8 @@ let compile_midnight_replay_scenario scenario iteration =
           parse_read_only_ledger_bytes ()
       | Static_readiness | Successful_replay | Verified_success
       | Overwide_public_input | Proof_output_circuit_mismatch
-      | Verification_circuit_mismatch | Verifier_reject ->
+      | Verification_circuit_mismatch | Verification_success_conflict
+      | Verification_success_not_boolean | Verifier_reject ->
           parse_pure_hash_commitment ()
     in
     Cabol_midnight.Backend.compile_to_directory
@@ -1808,6 +1886,7 @@ let assert_replay_artifact scenario json =
   | Verified_ledger_bytes_success | Ledger_snapshot_overflow
   | Ledger_bytes_short_snapshot | Overwide_public_input
   | Proof_output_circuit_mismatch | Verification_circuit_mismatch
+  | Verification_success_conflict | Verification_success_not_boolean
   | Verifier_reject ->
       assert_non_null [ "artifactDigests"; "preReplayProofArtifactIndex" ] json;
       assert_non_null [ "artifactDigests"; "replayInput" ] json);
@@ -1816,15 +1895,25 @@ let assert_replay_artifact scenario json =
       (scenario_proof_runner_succeeded scenario) json;
     assert_string [ "verifierResult"; "status" ]
       (scenario_verifier_status scenario) json;
-    assert_bool [ "verifierResult"; "verified" ]
-      (scenario_verifier_success scenario) json;
-    assert_string [ "verifierResult"; "successField" ] "verified" json;
+    (match scenario_verifier_success scenario with
+    | Some expected -> assert_bool [ "verifierResult"; "verified" ] expected json
+    | None -> assert_null [ "verifierResult"; "verified" ] json);
+    (match scenario_verifier_success_field scenario with
+    | Some expected ->
+        assert_string [ "verifierResult"; "successField" ] expected json
+    | None -> assert_null [ "verifierResult"; "successField" ] json);
     assert_bool [ "verifierResult"; "circuitMatches" ]
       (scenario_verifier_circuit_matches scenario) json;
     (match scenario with
     | Verification_circuit_mismatch ->
         assert_string [ "verifierResult"; "failureCode" ]
           "official-proof-runner-verification-circuit-mismatch" json
+    | Verification_success_conflict ->
+        assert_string [ "verifierResult"; "failureCode" ]
+          "official-proof-runner-verification-success-flag-conflict" json
+    | Verification_success_not_boolean ->
+        assert_string [ "verifierResult"; "failureCode" ]
+          "official-proof-runner-verification-success-flag-not-boolean" json
     | Verifier_reject ->
         assert_string [ "verifierResult"; "failureCode" ]
           "official-proof-runner-verifier-rejected" json

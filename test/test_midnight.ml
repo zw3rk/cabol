@@ -7875,6 +7875,69 @@ END CONTRACT DISCLOSED-LEDGER-BYTES-OFFICIAL.
     "missing_verification_success"
     missing_verification_success_runner_script
     "official-proof-runner-verification-success-flag-missing";
+  let non_boolean_verified_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":\"true\"}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~expected_phase:"verification"
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-verification-success-flag-not-boolean"|}
+    "non_boolean_verified"
+    non_boolean_verified_runner_script
+    "official-proof-runner-verification-success-flag-not-boolean";
+  let non_boolean_verified_with_success_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":\"true\",\"success\":true}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~expected_phase:"verification"
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-verification-success-flag-not-boolean"|}
+    "non_boolean_verified_with_success"
+    non_boolean_verified_with_success_runner_script
+    "official-proof-runner-verification-success-flag-not-boolean";
+  let conflicting_verification_success_runner_script =
+    "#!/bin/sh\n\
+     if [ \"$1\" = \"--fake-version\" ]; then\n\
+     \  printf 'fake-midnight-proof-runner 1.0\\n'\n\
+     \  exit 0\n\
+     fi\n\
+     if [ \"$1\" = \"prove-and-verify\" ] && [ -s \"$2\" ] && [ -s \"$3\" ] && [ -s \"$4\" ]; then\n\
+     \  mkdir -p \"$(dirname \"$5\")\" \"$(dirname \"$6\")\"\n\
+     \  printf '{\"circuit\":\"commit\",\"proof\":\"fake-proof\"}\\n' > \"$5\"\n\
+     \  printf '{\"circuit\":\"commit\",\"verified\":true,\"success\":false}\\n' > \"$6\"\n\
+     \  exit 0\n\
+     fi\n\
+     exit 41\n"
+  in
+  assert_runner_output_validation_failure
+    ~expected_phase:"verification"
+    ~verifier_result_fragment:
+      {|"failureCode": "official-proof-runner-verification-success-flag-conflict"|}
+    "conflicting_verification_success"
+    conflicting_verification_success_runner_script
+    "official-proof-runner-verification-success-flag-conflict";
   let verification_circuit_mismatch_runner_script =
     "#!/bin/sh\n\
      if [ \"$1\" = \"--fake-version\" ]; then\n\

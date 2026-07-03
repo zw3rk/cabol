@@ -2526,10 +2526,14 @@ output plus explicit verifier success in both the inline manifest data
 and the standalone replay artifact. The verifier output schema is now
 strict enough for replay hardening: the verification JSON must be
 well-formed, must name the replayed circuit, and must contain an
-explicit Boolean `verified` or `success` field. Missing proof output
-remains a `proof-output` phase failure. Missing or empty verification
-output, invalid verification JSON, missing verifier circuit, wrong
-verifier circuit, and missing success flag all remain
+explicit Boolean `verified` or `success` field. If either verifier
+success alias is present it must be Boolean, and if both `verified` and
+`success` are present they must agree; malformed or conflicting aliases
+fail as verifier-output schema errors instead of falling back to the
+other alias. Missing proof output remains a `proof-output` phase failure.
+Missing or empty verification output, invalid verification JSON, missing
+verifier circuit, wrong verifier circuit, missing success flag,
+non-Boolean success alias, and conflicting success aliases all remain
 `proof-runner-output-validation-failed`, but their replay
 `machineStatus.phase` is now `verification` so proof-output and
 verifier-output schema faults are machine-distinct. Only a schema-valid
@@ -3427,8 +3431,10 @@ under the generated property harness across static readiness, untrusted
 successful replay, verified successful replay, verified scalar read-only
 ledger replay, verified byte-vector read-only ledger replay, scalar
 ledger snapshot overflow rejection, byte-vector ledger snapshot
-exact-width rejection, overwide public-input rejection, and a
-schema-valid verifier-reject scenario. The typed generated model
+exact-width rejection, overwide public-input rejection, proof-output
+circuit mismatch, verifier-output circuit mismatch, schema-valid
+verifier rejection, verifier success alias conflict, and non-Boolean
+verifier success alias rejection. The typed generated model
 skeleton also exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar and

@@ -7639,6 +7639,39 @@ let verifier_result_json ~status ?expected_circuit ?actual_circuit
       ("payloadRedacted", `Bool true);
     ]
 
+type verifier_success_alias =
+  | Missing_verifier_success_alias
+  | Invalid_verifier_success_alias
+  | Present_verifier_success_alias of bool
+
+let verifier_success_alias name json =
+  match assoc name json with
+  | None -> Missing_verifier_success_alias
+  | Some (`Bool value) -> Present_verifier_success_alias value
+  | Some _ -> Invalid_verifier_success_alias
+
+let verifier_success_alias_result verification_json =
+  let verified = verifier_success_alias "verified" verification_json in
+  let success = verifier_success_alias "success" verification_json in
+  match (verified, success) with
+  | Invalid_verifier_success_alias, _
+  | _, Invalid_verifier_success_alias ->
+      ( None,
+        None,
+        [ "official-proof-runner-verification-success-flag-not-boolean" ] )
+  | Present_verifier_success_alias verified,
+    Present_verifier_success_alias success
+    when not (Bool.equal verified success) ->
+      ( None,
+        None,
+        [ "official-proof-runner-verification-success-flag-conflict" ] )
+  | Present_verifier_success_alias value, _ -> (Some "verified", Some value, [])
+  | _, Present_verifier_success_alias value -> (Some "success", Some value, [])
+  | Missing_verifier_success_alias, Missing_verifier_success_alias ->
+      ( None,
+        None,
+        [ "official-proof-runner-verification-success-flag-missing" ] )
+
 let verifier_result_from_output ~expected_circuit ~verification_output
     ~verification_output_file_failures =
   if verification_output_file_failures <> [] then
@@ -7648,14 +7681,8 @@ let verifier_result_from_output ~expected_circuit ~verification_output
   else
     try
       let verification_json = Yojson.Safe.from_file verification_output in
-      let success_field, success =
-        match
-          ( json_bool_opt "verified" verification_json,
-            json_bool_opt "success" verification_json )
-        with
-        | Some value, _ -> (Some "verified", Some value)
-        | None, Some value -> (Some "success", Some value)
-        | None, None -> (None, None)
+      let success_field, success, success_failures =
+        verifier_success_alias_result verification_json
       in
       let actual_circuit = json_string_opt "circuit" verification_json in
       let circuit_matches_replay =
@@ -7673,10 +7700,13 @@ let verifier_result_from_output ~expected_circuit ~verification_output
         | Some _ -> [ "official-proof-runner-verification-circuit-mismatch" ]
       in
       let success_failures =
-        match success with
-        | None -> [ "official-proof-runner-verification-success-flag-missing" ]
-        | Some true -> []
-        | Some false -> [ "official-proof-runner-verifier-rejected" ]
+        match success_failures with
+        | [] -> (
+            match success with
+            | Some true -> []
+            | Some false -> [ "official-proof-runner-verifier-rejected" ]
+            | None -> [ "official-proof-runner-verification-success-flag-missing" ])
+        | failures -> failures
       in
       let failure_codes = circuit_failures @ success_failures in
       let status =
@@ -8668,6 +8698,8 @@ let verifier_output_failure_phase failure =
     | "official-proof-runner-verification-output-invalid-json"
     | "official-proof-runner-verification-circuit-missing"
     | "official-proof-runner-verification-circuit-mismatch"
+    | "official-proof-runner-verification-success-flag-not-boolean"
+    | "official-proof-runner-verification-success-flag-conflict"
     | "official-proof-runner-verification-success-flag-missing" ->
         Some "verification"
     | _ -> None
