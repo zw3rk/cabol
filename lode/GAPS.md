@@ -227,6 +227,16 @@
 > were present but much lower. Keep the next Bank-01 pass on structural
 > CEK-environment / concrete Data constructor compaction, not another
 > public mapper-name bridge.
+> A later compact-app probe kept exact `IsData.toData` applications over
+> unused V3 `TxInfo` tail projections compact before explicit-argument
+> traversal. It still timed out in `CabolBlaster.Optimize` after 2400s
+> at `progress@73989000`, with final samples led by `List.cons`,
+> CEK `Environment.NonEmptyEnvironment`, and `Data.Constr` rather than
+> `toData`. A second CEK-frame/environment compact experiment was
+> reverted because it pushed the optimizer into generic `runSteps` /
+> `step.match_3` fuel reduction. Do not promote either scratch patch;
+> target structural Data/list/CEK environment traversal without
+> re-entering generic CEK execution.
 > A bank-07 guard-aligned
 > theorem witness now carries the deposit-flow/account-balance runtime
 > guards and also still times out in `CabolBlaster.Theorems` after 300s.

@@ -603,6 +603,23 @@ TxInfo mapper workers present but much lower. Keep the next Bank-01 pass
 on structural CEK environment / concrete Data constructor compaction, not
 another public mapper-name bridge.
 
+2026-07-03 Bank-01 compact-app probes: a scratch local-Blaster patch
+kept exact `IsData.toData` applications over unused V3 `TxInfo` tail
+projections (`txCerts`, withdrawals, redeemers, datum map, votes, and
+proposal procedures) compact before explicit-argument traversal. The
+patch compiled and fresh Bank-01 `Spec`, `Prepared`, and `Obligations`
+built, but a 2400s `CabolBlaster.Optimize` run in
+`/tmp/cabol-bank01-todata-prearg-2400` still timed out at
+`progress@73989000`. Final samples remained led by `List.cons` (2,338),
+CEK `Environment.NonEmptyEnvironment` (1,056), and `Data.Constr` (599),
+with `toData` no longer the dominant sampled head. A second scratch
+CEK-frame/environment compact experiment was reverted after it pushed the
+optimizer into generic `runSteps` / `step.match_3` fuel reduction and
+was still around CEK fuel 7600 after several minutes. Do not promote
+either scratch patch as a Bank-01 fix; the next attempt should reduce
+structural Data/list/CEK environment traversal without re-entering
+generic CEK execution.
+
 2026-07-02 bank-07 follow-up: the token-escape theorem now carries the
 deposit-flow and account-balance runtime guards: bank input/output
 lovelace, non-negative bank delta, updated-account equality, and
