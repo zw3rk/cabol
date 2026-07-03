@@ -402,6 +402,16 @@ framework; use `lode/MIDNIGHT_ZKIR_TARGET_DESIGN.md` and
 > 180s projected rerun emitted no `cabol-*` optimizer logs. Do not retry
 > a plain Optimize-vs-Theorems projection refactor as a standalone
 > Bank-04 fix.
+> A later Bank-04 constructor-compaction scratch in the preserved
+> `/tmp/cabol-bank04-opt-trace-next` workspace extended the local
+> `OptimizeApp` experiment to compact closed `List`/`Data`/constant,
+> CEK-environment, and CEK-frame constructor applications with attempted
+> scalar normalization. The patched Blaster dependency modules compiled,
+> but generated `CabolBlaster.Optimize` failed immediately with
+> `mkCstLet: unexpected pattern expression` on an `OfNat.ofNat Int 2`
+> expression before reaching a useful optimizer profile. Do not promote
+> broad constructor compaction as currently shaped; it still violates the
+> optimizer's expected expression form and does not close Bank-04.
 > A later bank-05 source-pruning pass removed proof-only
 > attacker-signature and owner-datum assumptions plus matching unused
 > signatory/owner metadata while keeping the fake-config exploit shape.
