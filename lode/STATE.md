@@ -2285,13 +2285,16 @@ compile, the manifest and proof index record
 (`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER`), version argument source
 (`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_VERSION_ARG`), optional replay
 input source (`CABOL_MIDNIGHT_OFFICIAL_REPLAY_INPUT` or embedding
-configuration), optional verified runner-contract metadata
+configuration), optional proof-runner contract pin
+(`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_PIN`), legacy
+runner-contract metadata
 (`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERIFIED`,
 `CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_NAME`,
 `CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERSION`, and
-`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_AUTHORITY`), command
-discovery status, version-probe result, optional tool version, artifact
-readiness, the `prove-and-verify` invocation contract, replay
+`CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_AUTHORITY`, now reported
+as untrusted compatibility metadata), command discovery status,
+version-probe result, optional tool version, artifact readiness, the
+`prove-and-verify` invocation contract, replay
 validation/invocation/output-validation metadata, and a
 `proofRunnerInputContract` derived from the ABI
 `inputAdapterContract`. That input contract records circuit rows, entry
@@ -2307,9 +2310,15 @@ are absent; with a replay file it additionally distinguishes
 `proof-runner-invocation-failed`,
 `proof-runner-output-validation-failed`,
 `proof-runner-verifier-rejected`, and
-`proof-runner-prove-and-verify-succeeded-untrusted`. When embedding
-configuration explicitly marks the runner contract verified, the same
-successful replay advances to
+`proof-runner-prove-and-verify-succeeded-untrusted`. A successful replay
+without a valid official proof-runner pin remains untrusted even if the
+legacy verified flag is set, and records blockers such as
+`official-proof-runner-contract-pin-not-provided` or
+`official-proof-runner-legacy-verified-flag-untrusted`. Invalid
+proof-runner pins fail closed before version probing or runner
+invocation with `proof-runner-contract-pin-invalid`. When a valid
+official proof-runner pin verifies authority, source URI, digest, command
+contract, and `verifiedOfficial`, the same successful replay advances to
 `proof-runner-prove-and-verify-succeeded-verified` and records
 `proofRunnerSuccessTrusted: true`,
 `runnerContractStatus: verified-official-proof-runner-contract`, and

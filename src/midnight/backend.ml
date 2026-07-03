@@ -49,6 +49,9 @@ let official_proof_runner_replay_input_env_var =
 let official_proof_runner_contract_verified_env_var =
   "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERIFIED"
 
+let official_proof_runner_contract_pin_env_var =
+  "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_PIN"
+
 let official_proof_runner_contract_name_env_var =
   "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_NAME"
 
@@ -259,6 +262,8 @@ let official_direct_generation_decision_json =
               `String official_proof_runner_version_arg_env_var );
             ( "replayInputEnvVar",
               `String official_proof_runner_replay_input_env_var );
+            ( "contractPinEnvVar",
+              `String official_proof_runner_contract_pin_env_var );
             ( "contractVerifiedEnvVar",
               `String official_proof_runner_contract_verified_env_var );
             ( "contractNameEnvVar",
@@ -272,6 +277,9 @@ let official_direct_generation_decision_json =
             ( "configuredCommandMeaning",
               `String
                 "official Midnight proof runner consuming CABOL ABI, current official proof artifacts, and explicit replay input values" );
+            ( "contractVerificationPolicy",
+              `String
+                "official success requires a valid official proof-runner pin; the legacy boolean flag is reported but not trusted" );
           ] );
       ( "requiredInputs",
         string_list_json
@@ -1563,6 +1571,30 @@ type official_fake_serializer_lifecycle = {
   serializer_outputs : (string * official_fake_tool_output_state) list;
 }
 
+let official_proof_runner_pin_kinds =
+  [
+    "official-proof-runner-command-contract";
+    "official-proof-runner-library-interface";
+    "official-proof-runner-validation-contract";
+  ]
+
+type official_proof_runner_pin = {
+  proof_runner_pin_kind : string;
+  proof_runner_contract_name : string;
+  proof_runner_contract_version : string;
+  proof_runner_authority : string;
+  proof_runner_source_uri : string option;
+  proof_runner_content_digest : string option;
+  proof_runner_source_repository_ref : string option;
+  proof_runner_binary_tool_name : string option;
+  proof_runner_version_probe_command : string option;
+  proof_runner_prove_and_verify_command : string option;
+  proof_runner_supported_cli_subcommands : string list;
+  proof_runner_accepted_input_extensions : string list;
+  proof_runner_generated_output_extensions : string list;
+  proof_runner_verified_official : bool;
+}
+
 type official_proof_tool_config = {
   command : string option;
   version_arg : string option;
@@ -1577,6 +1609,9 @@ type official_proof_runner_config = {
   runner_contract_name : string option;
   runner_contract_version : string option;
   runner_contract_authority : string option;
+  runner_contract_pin : official_proof_runner_pin option;
+  runner_contract_pin_source : string option;
+  runner_contract_pin_error : string option;
 }
 
 type official_serializer_tool_config = {
@@ -1610,12 +1645,188 @@ let make_official_fake_serializer_lifecycle
     serializer_outputs = outputs;
   }
 
+let make_official_proof_runner_pin ?source_uri ?content_digest
+    ?source_repository_ref ?binary_tool_name ?version_probe_command
+    ?prove_and_verify_command ?(supported_cli_subcommands = [])
+    ?(accepted_input_extensions = []) ?(generated_output_extensions = [])
+    ?(verified_official = false) ~pin_kind ~contract_name
+    ~contract_version ~authority () =
+  {
+    proof_runner_pin_kind = pin_kind;
+    proof_runner_contract_name = contract_name;
+    proof_runner_contract_version = contract_version;
+    proof_runner_authority = authority;
+    proof_runner_source_uri = source_uri;
+    proof_runner_content_digest = content_digest;
+    proof_runner_source_repository_ref = source_repository_ref;
+    proof_runner_binary_tool_name = binary_tool_name;
+    proof_runner_version_probe_command = version_probe_command;
+    proof_runner_prove_and_verify_command = prove_and_verify_command;
+    proof_runner_supported_cli_subcommands = supported_cli_subcommands;
+    proof_runner_accepted_input_extensions = accepted_input_extensions;
+    proof_runner_generated_output_extensions = generated_output_extensions;
+    proof_runner_verified_official = verified_official;
+  }
+
+let official_proof_runner_pin_to_json pin =
+  `Assoc
+    [
+      ("format", `String "cabol-official-proof-runner-pin");
+      ("version", `Int 1);
+      ("target", `String "MIDNIGHT-ZKIR-V1");
+      ("pinKind", `String pin.proof_runner_pin_kind);
+      ("contractName", `String pin.proof_runner_contract_name);
+      ("contractVersion", `String pin.proof_runner_contract_version);
+      ("authority", `String pin.proof_runner_authority);
+      ("sourceUri", option_string_json pin.proof_runner_source_uri);
+      ("contentDigest", option_string_json pin.proof_runner_content_digest);
+      ( "sourceRepositoryRef",
+        option_string_json pin.proof_runner_source_repository_ref );
+      ( "binaryToolName",
+        option_string_json pin.proof_runner_binary_tool_name );
+      ( "versionProbeCommand",
+        option_string_json pin.proof_runner_version_probe_command );
+      ( "proveAndVerifyCommand",
+        option_string_json pin.proof_runner_prove_and_verify_command );
+      ( "supportedCliSubcommands",
+        string_list_json pin.proof_runner_supported_cli_subcommands );
+      ( "acceptedInputExtensions",
+        string_list_json pin.proof_runner_accepted_input_extensions );
+      ( "generatedOutputExtensions",
+        string_list_json pin.proof_runner_generated_output_extensions );
+      ("verifiedOfficial", `Bool pin.proof_runner_verified_official);
+    ]
+
+let bind_result result f = match result with Ok value -> f value | Error _ as e -> e
+
+let required_json_string_field field json =
+  match assoc field json with
+  | Some (`String value) -> Ok value
+  | Some _ -> Error (field ^ "-must-be-string")
+  | None -> Error (field ^ "-missing")
+
+let required_json_int_field field json =
+  match assoc field json with
+  | Some (`Int value) -> Ok value
+  | Some _ -> Error (field ^ "-must-be-integer")
+  | None -> Error (field ^ "-missing")
+
+let required_json_bool_field field json =
+  match assoc field json with
+  | Some (`Bool value) -> Ok value
+  | Some _ -> Error (field ^ "-must-be-boolean")
+  | None -> Error (field ^ "-missing")
+
+let optional_json_string_field field json =
+  match assoc field json with
+  | None | Some `Null -> Ok None
+  | Some (`String value) -> Ok (Some value)
+  | Some _ -> Error (field ^ "-must-be-string-or-null")
+
+let optional_json_string_list_field field json =
+  match assoc field json with
+  | None | Some `Null -> Ok []
+  | Some (`List values) ->
+      let rec loop acc = function
+        | [] -> Ok (List.rev acc)
+        | `String value :: rest -> loop (value :: acc) rest
+        | _ -> Error (field ^ "-must-be-list-of-strings")
+      in
+      loop [] values
+  | Some _ -> Error (field ^ "-must-be-list-of-strings")
+
+let official_proof_runner_pin_of_json json =
+  let ( let* ) = bind_result in
+  match json with
+  | `Assoc _ ->
+      let* format = required_json_string_field "format" json in
+      let* version = required_json_int_field "version" json in
+      let* target = required_json_string_field "target" json in
+      if not (String.equal format "cabol-official-proof-runner-pin") then
+        Error "format-must-be-cabol-official-proof-runner-pin"
+      else if version <> 1 then Error "version-must-be-1"
+      else if not (String.equal target "MIDNIGHT-ZKIR-V1") then
+        Error "target-must-be-MIDNIGHT-ZKIR-V1"
+      else
+        let* pin_kind = required_json_string_field "pinKind" json in
+        let* contract_name = required_json_string_field "contractName" json in
+        let* contract_version =
+          required_json_string_field "contractVersion" json
+        in
+        let* authority = required_json_string_field "authority" json in
+        let* source_uri = optional_json_string_field "sourceUri" json in
+        let* content_digest =
+          optional_json_string_field "contentDigest" json
+        in
+        let* source_repository_ref =
+          optional_json_string_field "sourceRepositoryRef" json
+        in
+        let* binary_tool_name =
+          optional_json_string_field "binaryToolName" json
+        in
+        let* version_probe_command =
+          optional_json_string_field "versionProbeCommand" json
+        in
+        let* prove_and_verify_command =
+          optional_json_string_field "proveAndVerifyCommand" json
+        in
+        let* supported_cli_subcommands =
+          optional_json_string_list_field "supportedCliSubcommands" json
+        in
+        let* accepted_input_extensions =
+          optional_json_string_list_field "acceptedInputExtensions" json
+        in
+        let* generated_output_extensions =
+          optional_json_string_list_field "generatedOutputExtensions" json
+        in
+        let* verified_official =
+          required_json_bool_field "verifiedOfficial" json
+        in
+        Ok
+          (make_official_proof_runner_pin ?source_uri ?content_digest
+             ?source_repository_ref ?binary_tool_name ?version_probe_command
+             ?prove_and_verify_command ~supported_cli_subcommands
+             ~accepted_input_extensions ~generated_output_extensions
+             ~verified_official ~pin_kind ~contract_name ~contract_version
+             ~authority ())
+  | _ -> Error "proof-runner-pin-json-must-be-object"
+
+let official_proof_runner_pin_of_string text =
+  try Yojson.Safe.from_string text |> official_proof_runner_pin_of_json with
+  | Yojson.Json_error msg -> Error ("json-parse-error: " ^ msg)
+
+let official_proof_runner_pin_from_file path =
+  try Yojson.Safe.from_file path |> official_proof_runner_pin_of_json with
+  | Sys_error msg -> Error ("proof-runner-pin-file-error: " ^ msg)
+  | Yojson.Json_error msg -> Error ("json-parse-error: " ^ msg)
+
+let official_proof_runner_pin_path_from_sources ?cli_path ?env_path () =
+  match cli_path with
+  | Some path -> Some path
+  | None -> (
+      match env_path with
+      | Some path when String.trim path <> "" -> Some path
+      | _ -> None)
+
+let official_proof_runner_pin_from_env () =
+  match
+    official_proof_runner_pin_path_from_sources
+      ?env_path:(Sys.getenv_opt official_proof_runner_contract_pin_env_var)
+      ()
+  with
+  | None -> (None, None, None)
+  | Some path -> (
+      match official_proof_runner_pin_from_file path with
+      | Ok pin -> (Some pin, Some path, None)
+      | Error msg -> (None, Some path, Some msg))
+
 let make_official_proof_tool_config ?command ?version_arg ?fake_lifecycle () =
   { command; version_arg; fake_lifecycle }
 
 let make_official_proof_runner_config ?command ?version_arg ?replay_input_path
     ?(contract_verified = false) ?contract_name ?contract_version
-    ?contract_authority () =
+    ?contract_authority ?contract_pin ?contract_pin_source
+    ?contract_pin_error () =
   {
     runner_command = command;
     runner_version_arg = version_arg;
@@ -1624,6 +1835,9 @@ let make_official_proof_runner_config ?command ?version_arg ?replay_input_path
     runner_contract_name = contract_name;
     runner_contract_version = contract_version;
     runner_contract_authority = contract_authority;
+    runner_contract_pin = contract_pin;
+    runner_contract_pin_source = contract_pin_source;
+    runner_contract_pin_error = contract_pin_error;
   }
 
 let make_official_serializer_tool_config ?command ?version_arg ?fake_lifecycle
@@ -1642,6 +1856,9 @@ let official_proof_tool_config_from_env () =
   }
 
 let official_proof_runner_config_from_env () =
+  let runner_contract_pin, runner_contract_pin_source, runner_contract_pin_error =
+    official_proof_runner_pin_from_env ()
+  in
   {
     runner_command = configured_command official_proof_runner_env_var;
     runner_version_arg =
@@ -1656,6 +1873,9 @@ let official_proof_runner_config_from_env () =
       configured_command official_proof_runner_contract_version_env_var;
     runner_contract_authority =
       configured_command official_proof_runner_contract_authority_env_var;
+    runner_contract_pin;
+    runner_contract_pin_source;
+    runner_contract_pin_error;
   }
 
 let official_serializer_tool_config_from_env () =
@@ -1673,6 +1893,121 @@ let string_list_field name json =
 let string_has_prefix ~prefix value =
   let prefix_len = String.length prefix in
   String.length value >= prefix_len && String.sub value 0 prefix_len = prefix
+
+let string_is_nonempty value = String.trim value <> ""
+
+let official_source_uri value =
+  string_has_prefix ~prefix:"https://docs.midnight.network/" value
+  || string_has_prefix ~prefix:"https://github.com/midnightntwrk/" value
+
+let official_proof_runner_pin_failures pin =
+  let failures = ref [] in
+  let require_nonempty field value =
+    if not (string_is_nonempty value) then
+      failures := (field ^ "-missing") :: !failures
+  in
+  require_nonempty "pin-kind" pin.proof_runner_pin_kind;
+  require_nonempty "contract-name" pin.proof_runner_contract_name;
+  require_nonempty "contract-version" pin.proof_runner_contract_version;
+  require_nonempty "authority" pin.proof_runner_authority;
+  if
+    string_is_nonempty pin.proof_runner_pin_kind
+    && not
+         (List.mem pin.proof_runner_pin_kind official_proof_runner_pin_kinds)
+  then failures := "pin-kind-not-accepted" :: !failures;
+  (match pin.proof_runner_pin_kind with
+  | "official-proof-runner-command-contract"
+  | "official-proof-runner-library-interface" ->
+      if Option.is_none pin.proof_runner_binary_tool_name then
+        failures := "binary-tool-name-required" :: !failures;
+      if Option.is_none pin.proof_runner_version_probe_command then
+        failures := "version-probe-command-required" :: !failures;
+      if Option.is_none pin.proof_runner_prove_and_verify_command then
+        failures := "prove-and-verify-command-required" :: !failures
+  | "official-proof-runner-validation-contract" ->
+      if Option.is_none pin.proof_runner_prove_and_verify_command then
+        failures := "prove-and-verify-command-required" :: !failures
+  | _ -> ());
+  if pin.proof_runner_verified_official then (
+    if not (String.equal pin.proof_runner_authority "midnight-official") then
+      failures :=
+        "verified-pin-authority-not-midnight-official" :: !failures;
+    (match pin.proof_runner_content_digest with
+    | Some digest when string_is_nonempty digest -> ()
+    | _ -> failures := "verified-pin-content-digest-required" :: !failures);
+    (match pin.proof_runner_source_uri with
+    | Some uri when official_source_uri uri -> ()
+    | Some _ -> failures := "verified-pin-source-not-official" :: !failures
+    | None -> failures := "verified-pin-source-uri-required" :: !failures));
+  List.rev !failures
+
+let official_proof_runner_pin_validation_json ?load_error pin =
+  match load_error, pin with
+  | Some msg, _ ->
+      let failures = [ "proof-runner-pin-load-error:" ^ msg ] in
+      ( false,
+        false,
+        "invalid-pin",
+        failures,
+        `Assoc
+          [
+            ("format", `String "cabol-official-proof-runner-pin-validation");
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("pinProvided", `Bool true);
+            ("status", `String "invalid-pin");
+            ("validShape", `Bool false);
+            ("verifiedOfficial", `Bool false);
+            ("loadError", `String msg);
+            ("failures", string_list_json failures);
+            ("pin", `Null);
+          ] )
+  | None, None ->
+      ( false,
+        false,
+        "no-pin-provided",
+        [],
+        `Assoc
+          [
+            ("format", `String "cabol-official-proof-runner-pin-validation");
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("pinProvided", `Bool false);
+            ("status", `String "no-pin-provided");
+            ("validShape", `Bool false);
+            ("verifiedOfficial", `Bool false);
+            ("loadError", `Null);
+            ("failures", `List []);
+            ("pin", `Null);
+          ] )
+  | None, Some pin ->
+      let failures = official_proof_runner_pin_failures pin in
+      let valid_shape = failures = [] in
+      let verified_official =
+        valid_shape && pin.proof_runner_verified_official
+      in
+      let status =
+        if not valid_shape then "invalid-pin"
+        else if verified_official then "valid-official-pin"
+        else "valid-pin-shape-unverified"
+      in
+      ( valid_shape,
+        verified_official,
+        status,
+        failures,
+        `Assoc
+          [
+            ("format", `String "cabol-official-proof-runner-pin-validation");
+            ("version", `Int 1);
+            ("target", `String "MIDNIGHT-ZKIR-V1");
+            ("pinProvided", `Bool true);
+            ("status", `String status);
+            ("validShape", `Bool valid_shape);
+            ("verifiedOfficial", `Bool verified_official);
+            ("loadError", `Null);
+            ("failures", string_list_json failures);
+            ("pin", official_proof_runner_pin_to_json pin);
+          ] )
 
 type official_proof_tool_contract = {
   tool_configured : bool;
@@ -6278,12 +6613,64 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
   let runner_available =
     Option.map (fun command -> command_exists command) runner_command
   in
-  let runner_contract_verified =
+  let ( runner_pin_valid_shape,
+        runner_pin_verified_official,
+        runner_pin_validation_status,
+        runner_pin_failures,
+        runner_pin_validation ) =
+    official_proof_runner_pin_validation_json
+      ?load_error:official_proof_runner_config.runner_contract_pin_error
+      official_proof_runner_config.runner_contract_pin
+  in
+  let runner_contract_legacy_verified =
     official_proof_runner_config.runner_contract_verified
+  in
+  let runner_contract_verified = runner_pin_verified_official in
+  let runner_contract_verification_source =
+    if runner_pin_verified_official then "official-proof-runner-pin"
+    else if runner_contract_legacy_verified then "legacy-boolean-untrusted"
+    else if runner_pin_validation_status = "invalid-pin" then
+      "invalid-proof-runner-pin"
+    else if runner_pin_validation_status = "valid-pin-shape-unverified" then
+      "unverified-proof-runner-pin"
+    else "none"
   in
   let runner_contract_status =
     if runner_contract_verified then "verified-official-proof-runner-contract"
+    else if runner_pin_validation_status = "invalid-pin" then
+      "invalid-official-proof-runner-contract-pin"
+    else if runner_pin_validation_status = "valid-pin-shape-unverified" then
+      "unverified-official-proof-runner-contract-pin"
+    else if runner_contract_legacy_verified then
+      "legacy-verified-flag-untrusted"
     else "unverified-official-proof-runner-contract"
+  in
+  let runner_pin_contract_name =
+    Option.map
+      (fun pin -> pin.proof_runner_contract_name)
+      official_proof_runner_config.runner_contract_pin
+  in
+  let runner_pin_contract_version =
+    Option.map
+      (fun pin -> pin.proof_runner_contract_version)
+      official_proof_runner_config.runner_contract_pin
+  in
+  let runner_pin_authority =
+    Option.map
+      (fun pin -> pin.proof_runner_authority)
+      official_proof_runner_config.runner_contract_pin
+  in
+  let runner_contract_name =
+    if runner_pin_verified_official then runner_pin_contract_name
+    else official_proof_runner_config.runner_contract_name
+  in
+  let runner_contract_version =
+    if runner_pin_verified_official then runner_pin_contract_version
+    else official_proof_runner_config.runner_contract_version
+  in
+  let runner_contract_authority =
+    if runner_pin_verified_official then runner_pin_authority
+    else official_proof_runner_config.runner_contract_authority
   in
   let proof_artifacts_ready, trusted_proof_artifacts, proof_artifact_failures =
     match official_proof_tool_lifecycle with
@@ -6332,13 +6719,11 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
           ("runnerContractVerified", `Bool runner_contract_verified);
           ("runnerContractStatus", `String runner_contract_status);
           ( "runnerContractName",
-            option_string_json official_proof_runner_config.runner_contract_name );
+            option_string_json runner_contract_name );
           ( "runnerContractVersion",
-            option_string_json
-              official_proof_runner_config.runner_contract_version );
+            option_string_json runner_contract_version );
           ( "runnerContractAuthority",
-            option_string_json
-              official_proof_runner_config.runner_contract_authority );
+            option_string_json runner_contract_authority );
           ("toolEnvVar", `String official_proof_runner_env_var);
           ( "toolVersionArgEnvVar",
             `String official_proof_runner_version_arg_env_var );
@@ -6356,6 +6741,8 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
           ("toolVersion", option_string_json tool_version);
           ( "replayInputEnvVar",
             `String official_proof_runner_replay_input_env_var );
+          ( "runnerContractPinEnvVar",
+            `String official_proof_runner_contract_pin_env_var );
           ( "runnerContractVerifiedEnvVar",
             `String official_proof_runner_contract_verified_env_var );
           ( "runnerContractNameEnvVar",
@@ -6364,6 +6751,44 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
             `String official_proof_runner_contract_version_env_var );
           ( "runnerContractAuthorityEnvVar",
             `String official_proof_runner_contract_authority_env_var );
+          ( "runnerContractLegacyVerified",
+            `Bool runner_contract_legacy_verified );
+          ( "runnerContractVerificationSource",
+            `String runner_contract_verification_source );
+          ( "runnerContractPinSource",
+            option_string_json
+              official_proof_runner_config.runner_contract_pin_source );
+          ( "runnerContractPinValidation",
+            runner_pin_validation );
+          ( "runnerContractPinProvided",
+            `Bool
+              (Option.is_some official_proof_runner_config.runner_contract_pin
+             || Option.is_some
+                  official_proof_runner_config.runner_contract_pin_error) );
+          ( "runnerContractPinValidationStatus",
+            `String runner_pin_validation_status );
+          ( "runnerContractPinValidShape",
+            `Bool runner_pin_valid_shape );
+          ( "runnerContractPinVerifiedOfficial",
+            `Bool runner_pin_verified_official );
+          ( "runnerContractPinValidationFailures",
+            string_list_json runner_pin_failures );
+          ( "providedProofRunnerPinContract",
+            option_string_json runner_pin_contract_name );
+          ( "providedProofRunnerPinContractVersion",
+            option_string_json runner_pin_contract_version );
+          ( "providedProofRunnerPinAuthority",
+            option_string_json runner_pin_authority );
+          ( "pinnedOfficialProofRunnerContract",
+            if runner_pin_verified_official then option_string_json runner_pin_contract_name
+            else `Null );
+          ( "pinnedOfficialProofRunnerContractVersion",
+            if runner_pin_verified_official then
+              option_string_json runner_pin_contract_version
+            else `Null );
+          ( "pinnedOfficialProofRunnerAuthority",
+            if runner_pin_verified_official then option_string_json runner_pin_authority
+            else `Null );
           ("replayInputConfigured", `Bool (Option.is_some replay_input_path));
           ("replayInputPath", option_string_json replay_input_path);
           ( "replayInputValidationStatus",
@@ -6454,6 +6879,16 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
            :: proof_artifact_failures))
       ~message:
         "Official proof-runner replay is blocked until current official text, binary ZKIR, prover-key, and verifier-key artifacts are trusted."
+      ()
+  else if String.equal runner_pin_validation_status "invalid-pin" then
+    not_run ~status:"proof-runner-contract-pin-invalid"
+      ~version_probe_status:"not-run-invalid-proof-runner-pin"
+      ~tool_version:None ~version_probe:`Null ~ready_for_replay:false
+      ~failures:
+        (unique_strings
+           ("official-proof-runner-contract-pin-invalid" :: runner_pin_failures))
+      ~message:
+        "Current official proof artifacts are available, but the configured proof-runner contract pin is invalid; CABOL did not probe or invoke the proof runner."
       ()
   else
     match runner_command, runner_available with
@@ -6744,6 +7179,29 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                           "The configured proof runner produced non-empty proof and verifier-success outputs under an explicitly verified runner contract. CABOL records the replay as trusted, but official-direct backend success still requires a separate backend-availability promotion gate."
                         ()
                     else
+                      let untrusted_runner_failures =
+                        unique_strings
+                          ([
+                             "official-success-disabled-unverified-proof-runner-contract";
+                           ]
+                          @
+                          match runner_pin_validation_status with
+                          | "no-pin-provided" ->
+                              [
+                                "official-proof-runner-contract-pin-not-provided";
+                              ]
+                              @
+                              if runner_contract_legacy_verified then
+                                [
+                                  "official-proof-runner-legacy-verified-flag-untrusted";
+                                ]
+                              else []
+                          | "valid-pin-shape-unverified" ->
+                              [
+                                "official-proof-runner-contract-pin-unverified";
+                              ]
+                          | _ -> [])
+                      in
                       not_run
                         ~status:
                           "proof-runner-prove-and-verify-succeeded-untrusted"
@@ -6762,12 +7220,9 @@ let official_proof_runner_contract_result ?proof_artifacts_file ~requested_offic
                         ~output_validation_status:
                           "proof-runner-outputs-present-verified"
                         ~ready_for_replay:true
-                        ~failures:
-                          [
-                            "official-success-disabled-unverified-proof-runner-contract";
-                          ]
+                        ~failures:untrusted_runner_failures
                         ~message:
-                          "The configured proof runner produced non-empty proof and verifier-success outputs. CABOL still keeps official success disabled until the runner/tool contract is verified for the official backend."
+                          "The configured proof runner produced non-empty proof and verifier-success outputs. CABOL still keeps official success disabled until a valid official proof-runner contract pin verifies the runner/tool contract."
                         ()
 
 let json_string_byte_length name json =

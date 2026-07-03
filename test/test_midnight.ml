@@ -3669,9 +3669,30 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      fi\n\
      exit 41\n"
   in
+  let verified_runner_contract_pin () =
+    Cabol_midnight.Backend.make_official_proof_runner_pin
+      ~pin_kind:"official-proof-runner-command-contract"
+      ~contract_name:"fake-official-proof-runner-contract"
+      ~contract_version:"test-1" ~authority:"midnight-official"
+      ~source_uri:
+        "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+      ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+      ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+      ~binary_tool_name:"fake-midnight-proof-runner"
+      ~version_probe_command:"<runner> --fake-version"
+      ~prove_and_verify_command:
+        "<runner> prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
+      ~supported_cli_subcommands:[ "prove-and-verify" ]
+      ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
+      ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
+      ~verified_official:true ()
+  in
   let compile_with_scripts ?program_override ?proof_runner_script
       ?replay_input_text
-      ?(runner_contract_verified = false) ?(expect_official_success = false)
+      ?(runner_contract_verified = false)
+      ?(runner_legacy_contract_verified = false)
+      ?runner_contract_pin_override
+      ?(expect_official_success = false)
       label proof_script =
     let program_to_compile =
       match program_override with Some program -> program | None -> program
@@ -3695,27 +3716,40 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     in
     let runner_config =
       let make_config ?command ?version_arg () =
+        let contract_pin =
+          match runner_contract_pin_override with
+          | Some pin -> Some pin
+          | None ->
+              if runner_contract_verified then
+                Some (verified_runner_contract_pin ())
+              else None
+        in
         let contract_name =
-          if runner_contract_verified then
-            Some "fake-official-proof-runner-contract"
+          if runner_legacy_contract_verified then
+            Some "legacy-fake-official-proof-runner-contract"
           else None
         in
         let contract_version =
-          if runner_contract_verified then Some "test-1" else None
+          if runner_legacy_contract_verified then Some "legacy-test-1"
+          else None
         in
         let contract_authority =
-          if runner_contract_verified then Some "test-suite" else None
+          if runner_legacy_contract_verified then Some "legacy-test-suite"
+          else None
         in
         match replay_input_path with
         | None ->
             Cabol_midnight.Backend.make_official_proof_runner_config ?command
-              ?version_arg ~contract_verified:runner_contract_verified
-              ?contract_name ?contract_version ?contract_authority ()
+              ?version_arg
+              ~contract_verified:runner_legacy_contract_verified
+              ?contract_name ?contract_version ?contract_authority
+              ?contract_pin ()
         | Some replay_input_path ->
             Cabol_midnight.Backend.make_official_proof_runner_config ?command
               ?version_arg ~replay_input_path
-              ~contract_verified:runner_contract_verified ?contract_name
-              ?contract_version ?contract_authority ()
+              ~contract_verified:runner_legacy_contract_verified
+              ?contract_name ?contract_version ?contract_authority
+              ?contract_pin ()
       in
       match proof_runner_script with
       | None -> make_config ()
@@ -3837,6 +3871,14 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_contains "proof runner contract records verified env var"
     {|"runnerContractVerifiedEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_VERIFIED"|}
     success_manifest;
+  assert_contains "proof runner contract records pin env var"
+    {|"runnerContractPinEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_PIN"|}
+    success_manifest;
+  assert_contains "proof runner contract records no pin"
+    {|"runnerContractPinValidationStatus": "no-pin-provided"|}
+    success_manifest;
+  assert_contains "proof runner contract records no pin source"
+    {|"runnerContractVerificationSource": "none"|} success_manifest;
   assert_contains "proof runner contract records available runner"
     {|"toolDiscoveryStatus": "configured-runner-available"|}
     success_manifest;
@@ -3976,6 +4018,9 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_contains "proof runner replay keeps official success blocked"
     {|"official-success-disabled-unverified-proof-runner-contract"|}
     replay_manifest;
+  assert_contains "proof runner replay records missing pin blocker"
+    {|"official-proof-runner-contract-pin-not-provided"|}
+    replay_manifest;
   assert_contains "proof index records runner replay success"
     {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
     replay_proof_index;
@@ -4041,6 +4086,86 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     (Sys.file_exists
        (Filename.concat replay_dir
           "direct-zkir/official/commit.verification.json"));
+  let legacy_verified_dir, legacy_verified_manifest, legacy_verified_proof_index
+      =
+    compile_with_scripts ~proof_runner_script:runner_script
+      ~replay_input_text:valid_replay_input
+      ~runner_legacy_contract_verified:true
+      "runner_replay_legacy_verified_flag_untrusted" success_proof_script
+  in
+  assert_contains "legacy proof runner flag still records untrusted success"
+    {|"status": "proof-runner-prove-and-verify-succeeded-untrusted"|}
+    legacy_verified_manifest;
+  assert_contains "legacy proof runner flag is not trusted"
+    {|"runnerContractVerified": false|} legacy_verified_manifest;
+  assert_contains "legacy proof runner flag is recorded separately"
+    {|"runnerContractLegacyVerified": true|} legacy_verified_manifest;
+  assert_contains "legacy proof runner flag has legacy status"
+    {|"runnerContractStatus": "legacy-verified-flag-untrusted"|}
+    legacy_verified_manifest;
+  assert_contains "legacy proof runner flag records verification source"
+    {|"runnerContractVerificationSource": "legacy-boolean-untrusted"|}
+    legacy_verified_manifest;
+  assert_contains "legacy proof runner flag records missing pin"
+    {|"runnerContractPinValidationStatus": "no-pin-provided"|}
+    legacy_verified_manifest;
+  assert_contains "legacy proof runner flag records legacy blocker"
+    {|"official-proof-runner-legacy-verified-flag-untrusted"|}
+    legacy_verified_manifest;
+  assert_contains "legacy proof runner flag keeps official false"
+    {|"officialZkir": false|} legacy_verified_manifest;
+  assert_contains "legacy proof index keeps official false"
+    {|"officialZkir": false|} legacy_verified_proof_index;
+  let legacy_verified_replay_artifact =
+    read_file
+      (Filename.concat legacy_verified_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "legacy replay artifact records untrusted outcome"
+    {|"outcome": "success-untrusted"|} legacy_verified_replay_artifact;
+  assert_contains "legacy replay artifact blocks official success"
+    {|"officialSuccessAllowed": false|} legacy_verified_replay_artifact;
+  let invalid_runner_pin =
+    Cabol_midnight.Backend.make_official_proof_runner_pin
+      ~pin_kind:"not-an-official-runner-pin-kind" ~contract_name:""
+      ~contract_version:"" ~authority:"" ()
+  in
+  let invalid_pin_dir, invalid_pin_manifest, invalid_pin_proof_index =
+    compile_with_scripts ~proof_runner_script:runner_script
+      ~replay_input_text:valid_replay_input
+      ~runner_contract_pin_override:invalid_runner_pin
+      "runner_replay_invalid_runner_pin" success_proof_script
+  in
+  assert_contains "invalid proof runner pin blocks before runner invocation"
+    {|"status": "proof-runner-contract-pin-invalid"|}
+    invalid_pin_manifest;
+  assert_contains "invalid proof runner pin records invalid status"
+    {|"runnerContractPinValidationStatus": "invalid-pin"|}
+    invalid_pin_manifest;
+  assert_contains "invalid proof runner pin records invalid contract status"
+    {|"runnerContractStatus": "invalid-official-proof-runner-contract-pin"|}
+    invalid_pin_manifest;
+  assert_contains "invalid proof runner pin records machine blocker"
+    {|"official-proof-runner-contract-pin-invalid"|}
+    invalid_pin_manifest;
+  assert_contains "invalid proof runner pin records bad kind"
+    {|"pin-kind-not-accepted"|} invalid_pin_manifest;
+  assert_contains "invalid proof runner pin does not invoke proof generation"
+    {|"proofGenerationInvoked": false|} invalid_pin_manifest;
+  assert_contains "invalid proof runner pin keeps official false"
+    {|"officialZkir": false|} invalid_pin_manifest;
+  assert_contains "invalid proof runner pin proof index keeps official false"
+    {|"officialZkir": false|} invalid_pin_proof_index;
+  let invalid_pin_replay_artifact =
+    read_file
+      (Filename.concat invalid_pin_dir
+         "contract.midnight-proof-runner-replay.json")
+  in
+  assert_contains "invalid pin replay artifact records invalid status"
+    {|"status": "proof-runner-contract-pin-invalid"|}
+    invalid_pin_replay_artifact;
+  assert_contains "invalid pin replay artifact blocks official success"
+    {|"officialSuccessAllowed": false|} invalid_pin_replay_artifact;
   let verified_replay_dir, verified_replay_manifest, verified_replay_proof_index
       =
     compile_with_scripts ~proof_runner_script:runner_script
@@ -4065,7 +4190,27 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_contains "verified proof runner contract records version"
     {|"runnerContractVersion": "test-1"|} verified_replay_manifest;
   assert_contains "verified proof runner contract records authority"
-    {|"runnerContractAuthority": "test-suite"|} verified_replay_manifest;
+    {|"runnerContractAuthority": "midnight-official"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner contract records pin source"
+    {|"runnerContractVerificationSource": "official-proof-runner-pin"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner contract records legacy flag false"
+    {|"runnerContractLegacyVerified": false|} verified_replay_manifest;
+  assert_contains "verified proof runner contract records pin env var"
+    {|"runnerContractPinEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_RUNNER_CONTRACT_PIN"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner contract records pin provided"
+    {|"runnerContractPinProvided": true|} verified_replay_manifest;
+  assert_contains "verified proof runner contract records valid pin"
+    {|"runnerContractPinValidationStatus": "valid-official-pin"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner contract records pinned contract"
+    {|"pinnedOfficialProofRunnerContract": "fake-official-proof-runner-contract"|}
+    verified_replay_manifest;
+  assert_contains "verified proof runner contract records pinned authority"
+    {|"pinnedOfficialProofRunnerAuthority": "midnight-official"|}
+    verified_replay_manifest;
   assert_contains "verified proof runner replay records trusted success"
     {|"proofRunnerSuccessTrusted": true|} verified_replay_manifest;
   assert_contains "verified proof runner replay records success gate"
@@ -7803,6 +7948,232 @@ let test_midnight_official_serializer_pin_validation _ =
   assert_contains "proof index records serializer unconfigured invocation"
     {|"invocationStatus": "not-invoked-tool-not-configured"|}
     verified_serializer_proof_index
+
+let test_midnight_official_proof_runner_pin_validation _ =
+  let string_of_path = function None -> "None" | Some value -> "Some " ^ value in
+  let assert_selected_pin_path label expected actual =
+    assert_equal ~printer:string_of_path ~msg:label expected actual
+  in
+  assert_selected_pin_path "no proof runner pin source selected by default"
+    None
+    (Cabol_midnight.Backend.official_proof_runner_pin_path_from_sources ());
+  assert_selected_pin_path "blank proof runner pin env source is ignored" None
+    (Cabol_midnight.Backend.official_proof_runner_pin_path_from_sources
+       ~env_path:"  " ());
+  assert_selected_pin_path "proof runner pin env source is selected"
+    (Some "env-runner-pin.json")
+    (Cabol_midnight.Backend.official_proof_runner_pin_path_from_sources
+       ~env_path:"env-runner-pin.json" ());
+  assert_selected_pin_path "explicit proof runner pin CLI source wins over env"
+    (Some "cli-runner-pin.json")
+    (Cabol_midnight.Backend.official_proof_runner_pin_path_from_sources
+       ~cli_path:"cli-runner-pin.json" ~env_path:"bad-env-pin.json" ());
+  let assert_pin_parse_error label expected text =
+    match Cabol_midnight.Backend.official_proof_runner_pin_of_string text with
+    | Ok _ -> assert_failure (label ^ " should fail")
+    | Error msg -> assert_contains label expected msg
+  in
+  let valid_runner_pin_json =
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-runner-command-contract",
+  "contractName": "midnight-proof-runner-replay-v1",
+  "contractVersion": "ledger-8-proof-runner-contract-1",
+  "authority": "midnight-official",
+  "sourceUri": "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir",
+  "contentDigest": "git:b3551952593f44e82308ca4802bfb849453ea199",
+  "sourceRepositoryRef": "ledger-8:b3551952593f44e82308ca4802bfb849453ea199",
+  "binaryToolName": "midnight-proof-runner",
+  "versionProbeCommand": "midnight-proof-runner --version",
+  "proveAndVerifyCommand": "midnight-proof-runner prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>",
+  "supportedCliSubcommands": [ "prove-and-verify" ],
+  "acceptedInputExtensions": [ ".json", ".bzkir", ".prover", ".verifier" ],
+  "generatedOutputExtensions": [ ".proof.json", ".verification.json" ],
+  "verifiedOfficial": true
+}
+|}
+  in
+  assert_pin_parse_error "invalid proof runner pin JSON reports parse error"
+    "json-parse-error:" "{not-json";
+  assert_pin_parse_error "wrong proof runner pin format is rejected"
+    "format-must-be-cabol-official-proof-runner-pin"
+    {|
+{
+  "format": "not-cabol-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1"
+}
+|};
+  assert_pin_parse_error "wrong proof runner pin schema version is rejected"
+    "version-must-be-1"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 2,
+  "target": "MIDNIGHT-ZKIR-V1"
+}
+|};
+  assert_pin_parse_error "wrong proof runner pin target is rejected"
+    "target-must-be-MIDNIGHT-ZKIR-V1"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "CARDANO-UPLC-V3"
+}
+|};
+  assert_pin_parse_error "missing proof runner verified flag is rejected"
+    "verifiedOfficial-missing"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-runner-command-contract",
+  "contractName": "midnight-proof-runner",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official"
+}
+|};
+  let bad_env_dir = make_temp_dir "cabol_midnight_bad_env_runner_pin" in
+  let bad_env_pin_file = Filename.concat bad_env_dir "bad-env-runner-pin.json" in
+  write_text_file bad_env_pin_file "{bad-env-runner-pin";
+  assert_selected_pin_path "bad proof runner env pin path is still selected"
+    (Some bad_env_pin_file)
+    (Cabol_midnight.Backend.official_proof_runner_pin_path_from_sources
+       ~env_path:bad_env_pin_file ());
+  (match
+     Cabol_midnight.Backend.official_proof_runner_pin_from_file
+       bad_env_pin_file
+   with
+  | Ok _ -> assert_failure "bad proof runner pin file should fail to load"
+  | Error msg -> assert_contains "bad proof runner pin file parse failure"
+                   "json-parse-error:" msg);
+  let assert_pin_validation_failure label expected text =
+    match Cabol_midnight.Backend.official_proof_runner_pin_of_string text with
+    | Error msg -> assert_failure (label ^ " parse failed: " ^ msg)
+    | Ok pin ->
+        let _, _, status, failures, _ =
+          Cabol_midnight.Backend.official_proof_runner_pin_validation_json
+            (Some pin)
+        in
+        assert_equal ~msg:(label ^ " status") "invalid-pin" status;
+        assert_bool label (List.mem expected failures)
+  in
+  assert_pin_validation_failure "unknown proof runner pin kind is invalid"
+    "pin-kind-not-accepted"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "not-an-official-runner-pin-kind",
+  "contractName": "midnight-proof-runner",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure "verified proof runner pin requires source URI"
+    "verified-pin-source-uri-required"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-runner-command-contract",
+  "contractName": "midnight-proof-runner",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "contentDigest": "sha256:future-official-digest",
+  "binaryToolName": "midnight-proof-runner",
+  "versionProbeCommand": "midnight-proof-runner --version",
+  "proveAndVerifyCommand": "midnight-proof-runner prove-and-verify <args>",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure "verified proof runner pin requires digest"
+    "verified-pin-content-digest-required"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-runner-command-contract",
+  "contractName": "midnight-proof-runner",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "binaryToolName": "midnight-proof-runner",
+  "versionProbeCommand": "midnight-proof-runner --version",
+  "proveAndVerifyCommand": "midnight-proof-runner prove-and-verify <args>",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure "verified proof runner pin requires official URI"
+    "verified-pin-source-not-official"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-runner-command-contract",
+  "contractName": "midnight-proof-runner",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://example.invalid/midnight/proof-runner",
+  "contentDigest": "sha256:future-official-digest",
+  "binaryToolName": "midnight-proof-runner",
+  "versionProbeCommand": "midnight-proof-runner --version",
+  "proveAndVerifyCommand": "midnight-proof-runner prove-and-verify <args>",
+  "verifiedOfficial": true
+}
+|};
+  assert_pin_validation_failure
+    "proof runner command pin requires prove and verify command"
+    "prove-and-verify-command-required"
+    {|
+{
+  "format": "cabol-official-proof-runner-pin",
+  "version": 1,
+  "target": "MIDNIGHT-ZKIR-V1",
+  "pinKind": "official-proof-runner-command-contract",
+  "contractName": "midnight-proof-runner",
+  "contractVersion": "future-official-version",
+  "authority": "midnight-official",
+  "sourceUri": "https://docs.midnight.network/compact/reference/compact-reference",
+  "contentDigest": "sha256:future-official-digest",
+  "binaryToolName": "midnight-proof-runner",
+  "versionProbeCommand": "midnight-proof-runner --version",
+  "verifiedOfficial": true
+}
+|};
+  (match
+     Cabol_midnight.Backend.official_proof_runner_pin_of_string
+       valid_runner_pin_json
+   with
+  | Error msg -> assert_failure ("valid proof runner pin failed: " ^ msg)
+  | Ok pin ->
+      let valid_shape, verified_official, status, failures, validation =
+        Cabol_midnight.Backend.official_proof_runner_pin_validation_json
+          (Some pin)
+      in
+      assert_bool "valid proof runner pin shape" valid_shape;
+      assert_bool "valid proof runner pin is verified official"
+        verified_official;
+      assert_equal ~msg:"valid proof runner pin status" "valid-official-pin"
+        status;
+      assert_equal ~msg:"valid proof runner pin has no failures" [] failures;
+      let validation_text = Yojson.Safe.to_string validation in
+      assert_contains "valid proof runner pin records command"
+        {|"proveAndVerifyCommand"|} validation_text;
+      assert_contains "valid proof runner pin records accepted bzkir"
+        {|".bzkir"|} validation_text)
 
 let test_midnight_official_direct_emitter_rejects_malformed_typed_rows _ =
   let source_ref =
@@ -34563,6 +34934,8 @@ let suite =
          >:: test_midnight_official_direct_emitter_model_for_pure_public;
          "official serializer pin validation"
          >:: test_midnight_official_serializer_pin_validation;
+         "official proof runner pin validation"
+         >:: test_midnight_official_proof_runner_pin_validation;
          "official direct emitter rejects malformed typed rows"
          >:: test_midnight_official_direct_emitter_rejects_malformed_typed_rows;
          "official text candidate supports pure expression opcodes"
