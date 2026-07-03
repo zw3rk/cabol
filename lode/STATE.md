@@ -2363,7 +2363,17 @@ generation for those inputs. Explicit stale or non-string
 `proof-runner-replay-input-validation-failed` with the corresponding
 `official-proof-runner-replay-abi-digest-mismatch` or
 `official-proof-runner-replay-proof-artifact-digest-mismatch` code and
-block before the runner starts. CABOL writes a
+block before the runner starts. The replay input schema now also treats
+`entryArguments`, `ledgerSnapshots`, and `witnessReturns` as required
+top-level arrays rather than absent sections that silently mean empty
+rows. Missing or non-array public sections fail before proof generation
+with `official-proof-runner-replay-section-missing` or
+`official-proof-runner-replay-section-not-array` under `input-adapter`;
+malformed `witnessReturns` fails under `proof-setup`. Manifest replay
+validation and redacted replay payloads record `sectionShapeStatus` plus
+`sectionShapes`, and the standalone replay artifact records the stable
+top-level `replayInputSectionShapeStatus` and
+`replayInputSectionShapes` fields for property replay. CABOL writes a
 provisional `contract.proof-artifacts.json` before invoking the runner
 so the configured command receives the documented artifact-index input,
 then overwrites the final manifest/index with the completed replay
@@ -3209,13 +3219,14 @@ fixture gate: replay/proof tooling no longer needs Compact source text
 or lowered IR to validate the local boundary contract. Generated
 property replay files and randomized replay scenarios remain future
 MZK-P work, but the first generated Midnight replay-schema property now
-keeps the proof-runner replay artifact contract under the generated
-property harness across static readiness, untrusted successful replay,
-verified successful replay, verified scalar read-only ledger replay, and
-verified byte-vector read-only ledger replay, scalar ledger snapshot
-overflow rejection, and byte-vector ledger snapshot exact-width
-rejection, plus overwide public-input rejection. The typed generated
-model skeleton also exists for PBT-C,
+keeps the proof-runner replay artifact contract, including stable
+section-shape status and shape rows, under the generated property harness
+across static readiness, untrusted successful replay, verified
+successful replay, verified scalar read-only ledger replay, and verified
+byte-vector read-only ledger replay, scalar ledger snapshot overflow
+rejection, and byte-vector ledger snapshot exact-width rejection, plus
+overwide public-input rejection. The typed generated model skeleton also
+exists for PBT-C,
 canonical model invariants exist for PBT-D, and the first PBT-E positive
 renderer/parser-roundtrip slice is in place for the Cardano scalar and
 Midnight pure-hash generated models. The first deterministic

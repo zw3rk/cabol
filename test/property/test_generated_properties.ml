@@ -1547,27 +1547,27 @@ let compile_midnight_replay_scenario scenario iteration =
     Cabol_midnight.Backend.make_official_serializer_tool_config
       ~command:serializer ~version_arg:"--fake-version" ()
   in
-	  let proof_config =
-	    let contract_pin = Some (verified_official_proof_tool_pin ()) in
-	    Cabol_midnight.Backend.make_official_proof_tool_config
-	      ~command:proof_tool ~version_arg:"--fake-version" ?contract_pin ()
-	  in
-	  let runner_config =
-	    let contract_pin =
-	      if scenario_trusted_success scenario then
-	        Some (verified_official_proof_runner_pin ())
-	      else None
-	    in
-	    match replay_input_path with
-	    | None ->
-	        Cabol_midnight.Backend.make_official_proof_runner_config
-	          ~command:proof_runner ~version_arg:"--fake-version"
-	          ?contract_pin ()
-	    | Some replay_input_path ->
-	        Cabol_midnight.Backend.make_official_proof_runner_config
-	          ~command:proof_runner ~version_arg:"--fake-version" ~replay_input_path
-	          ?contract_pin ()
-	  in
+    let proof_config =
+      let contract_pin = Some (verified_official_proof_tool_pin ()) in
+      Cabol_midnight.Backend.make_official_proof_tool_config
+        ~command:proof_tool ~version_arg:"--fake-version" ?contract_pin ()
+    in
+    let runner_config =
+      let contract_pin =
+        if scenario_trusted_success scenario then
+          Some (verified_official_proof_runner_pin ())
+        else None
+      in
+      match replay_input_path with
+      | None ->
+          Cabol_midnight.Backend.make_official_proof_runner_config
+            ~command:proof_runner ~version_arg:"--fake-version"
+            ?contract_pin ()
+      | Some replay_input_path ->
+          Cabol_midnight.Backend.make_official_proof_runner_config
+            ~command:proof_runner ~version_arg:"--fake-version" ~replay_input_path
+            ?contract_pin ()
+    in
   let result =
     let program =
       match scenario with
@@ -1639,6 +1639,8 @@ let assert_replay_artifact scenario json =
   (match scenario_replay_input_validation_status scenario with
   | Some status ->
       assert_string [ "replayInputValidationStatus" ] status json;
+      assert_string [ "replayInputSectionShapeStatus" ] "replay-sections-valid" json;
+      assert_list_length [ "replayInputSectionShapes" ] 3 json;
       assert_ledger_replay_input_row scenario json
   | None -> ());
   assert_non_null [ "artifactDigests"; "midnightAbi" ] json;

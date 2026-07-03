@@ -5174,11 +5174,11 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
   let not_run ~status ~contract_status ~generation_strategy
       ~version_probe_status ~invocation_status ~artifact_validation_status
       ~failures ~message =
-	    make_result ~status ~contract_status ~generation_strategy
-	      ~version_probe_status ~version_probe:`Null ~tool_version:None
-	      ~invoked:false ~invocation_status ~invocation_runs:[]
-	      ~artifact_validation_status ~artifact_checks:[] ~generated_paths:[]
-	      ~trusted_paths:[] ~succeeded:false ~failures ~message
+      make_result ~status ~contract_status ~generation_strategy
+        ~version_probe_status ~version_probe:`Null ~tool_version:None
+        ~invoked:false ~invocation_status ~invocation_runs:[]
+        ~artifact_validation_status ~artifact_checks:[] ~generated_paths:[]
+        ~trusted_paths:[] ~succeeded:false ~failures ~message
   in
   if not requested_official then
     not_run ~status:"not-requested" ~contract_status:"not-requested"
@@ -5313,8 +5313,8 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                 "official-proof-tool-version-probe-empty-output"
               else "official-proof-tool-version-incompatible"
             in
-	            make_result ~status:"external-proof-tool-lifecycle-failed"
-	              ~contract_status:"configured-proof-artifact-lifecycle-failed"
+              make_result ~status:"external-proof-tool-lifecycle-failed"
+                ~contract_status:"configured-proof-artifact-lifecycle-failed"
               ~generation_strategy:
                 "delegated-official-proof-tool-version-probe-failed"
               ~version_probe_status:"version-probe-failed"
@@ -5322,9 +5322,9 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
               ~tool_version:None ~invoked:false
               ~invocation_status:"not-invoked-version-probe-failed"
               ~invocation_runs:[]
-	              ~artifact_validation_status:"not-run-version-probe-failed"
-	              ~artifact_checks:[] ~generated_paths:[] ~trusted_paths:[]
-	              ~succeeded:false
+                ~artifact_validation_status:"not-run-version-probe-failed"
+                ~artifact_checks:[] ~generated_paths:[] ~trusted_paths:[]
+                ~succeeded:false
               ~failures:[ failure ]
               ~message:
                 "The configured official proof tool failed its version probe; CABOL did not invoke proof artifact generation."
@@ -5386,7 +5386,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
             let invocation_successes, invocation_rows = List.split runs in
             let invocation_ok = List.for_all Fun.id invocation_successes in
             if not invocation_ok then
-	              make_result ~status:"external-proof-tool-lifecycle-failed"
+                make_result ~status:"external-proof-tool-lifecycle-failed"
                 ~contract_status:"configured-proof-artifact-lifecycle-failed"
                 ~generation_strategy:
                   "delegated-official-proof-tool-invocation-failed"
@@ -5395,10 +5395,10 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                 ~tool_version:(Some version_stdout) ~invoked:true
                 ~invocation_status:"proof-artifact-generation-failed"
                 ~invocation_runs:invocation_rows
-	                ~artifact_validation_status:
-	                  "not-run-invocation-not-successful"
-	                ~artifact_checks:[] ~generated_paths:[] ~trusted_paths:[]
-	                ~succeeded:false
+                  ~artifact_validation_status:
+                    "not-run-invocation-not-successful"
+                  ~artifact_checks:[] ~generated_paths:[] ~trusted_paths:[]
+                  ~succeeded:false
                 ~failures:[ "official-proof-tool-invocation-failed" ]
                 ~message:
                   "The configured official proof tool was invoked, but at least one circuit generation command failed."
@@ -5502,7 +5502,7 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                   ~message:
                     "The configured proof tool generated non-empty binary ZKIR, prover-key, and verifier-key artifacts, but CABOL did not trust them because the proof-tool contract pin is not verified official."
               else
-	                make_result ~status:"external-proof-tool-lifecycle-failed"
+                  make_result ~status:"external-proof-tool-lifecycle-failed"
                   ~contract_status:
                     "configured-proof-artifact-lifecycle-failed"
                   ~generation_strategy:
@@ -5514,8 +5514,8 @@ let official_external_proof_tool_lifecycle ?compatible_version_prefix
                   ~invocation_runs:invocation_rows
                   ~artifact_validation_status:
                     "external-artifact-validation-failed"
-	                  ~artifact_checks ~generated_paths:[] ~trusted_paths:[]
-	                  ~succeeded:false
+                    ~artifact_checks ~generated_paths:[] ~trusted_paths:[]
+                    ~succeeded:false
                   ~failures:output_failures
                   ~message:
                     "The configured official proof tool exited successfully, but one or more delegated proof artifacts were missing or empty."
@@ -6175,6 +6175,46 @@ let validation_phase_for_section = function
 let replay_failure ~section ~name code =
   let phase = validation_phase_for_section section in
   Printf.sprintf "%s:%s:%s:%s" code phase section name
+
+let replay_section_shape_failure section code =
+  let phase = validation_phase_for_section section in
+  Printf.sprintf "%s:%s:%s" code phase section
+
+let replay_section_shape_row replay_json section =
+  let present, is_array, status, failures, rows =
+    match assoc section replay_json with
+    | Some (`List rows) -> (true, true, "array", [], rows)
+    | None ->
+        ( false,
+          false,
+          "missing",
+          [
+            replay_section_shape_failure section
+              "official-proof-runner-replay-section-missing";
+          ],
+          [] )
+    | Some _ ->
+        ( true,
+          false,
+          "not-array",
+          [
+            replay_section_shape_failure section
+              "official-proof-runner-replay-section-not-array";
+          ],
+          [] )
+  in
+  ( failures,
+    rows,
+    `Assoc
+      [
+        ("section", `String section);
+        ("failurePhase", `String (validation_phase_for_section section));
+        ("present", `Bool present);
+        ("isArray", `Bool is_array);
+        ("status", `String status);
+      ] )
+
+let replay_required_sections = [ "entryArguments"; "ledgerSnapshots"; "witnessReturns" ]
 
 let replay_boundary_kind boundary =
   Option.value
@@ -6990,6 +7030,27 @@ let official_replay_input_validation_json ~requested_official ~output_dir
               | Some _circuit, None ->
                   [ "official-proof-runner-replay-circuit-not-in-abi" ])
             in
+            let section_shape_results =
+              replay_required_sections
+              |> List.map (replay_section_shape_row replay_json)
+            in
+            let section_shape_failures =
+              section_shape_results
+              |> List.concat_map (fun (failures, _rows, _shape) -> failures)
+            in
+            let section_shape_rows =
+              section_shape_results
+              |> List.map (fun (_failures, _rows, shape) -> shape)
+            in
+            let replay_rows_for_section section =
+              section_shape_results
+              |> List.find_map (fun (failures, rows, shape) ->
+                     match assoc_string "section" shape with
+                     | Some candidate when String.equal candidate section ->
+                         Some (failures, rows)
+                     | _ -> None)
+              |> Option.value ~default:([], [])
+            in
             let digest_failures =
               let check_digest field digest failure =
                 match field_or_null field replay_json with
@@ -7013,14 +7074,23 @@ let official_replay_input_validation_json ~requested_official ~output_dir
               | None -> ([], [])
               | Some row ->
                   let validate section =
-                    replay_section_validation ~section
-                      ~expected_rows:(assoc_list section row)
-                      (assoc_list section replay_json)
+                    match replay_rows_for_section section with
+                    | [], replay_rows ->
+                        replay_section_validation ~section
+                          ~expected_rows:(assoc_list section row)
+                          replay_rows
+                    | failures, _rows -> (failures, [])
                   in
                   let entry_failures, entry_rows = validate "entryArguments" in
                   let ledger_failures, ledger_rows = validate "ledgerSnapshots" in
                   let map_lookup_failures, map_lookup_rows =
-                    replay_map_lookup_evidence_validation row replay_json
+                    match
+                      ( replay_rows_for_section "entryArguments",
+                        replay_rows_for_section "ledgerSnapshots" )
+                    with
+                    | ([], _), ([], _) ->
+                        replay_map_lookup_evidence_validation row replay_json
+                    | _ -> ([], [])
                   in
                   let witness_failures, witness_rows = validate "witnessReturns" in
                   ( entry_failures @ ledger_failures @ map_lookup_failures
@@ -7028,11 +7098,17 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                     entry_rows @ ledger_rows @ map_lookup_rows @ witness_rows )
             in
             let failures =
-              unique_strings (top_failures @ digest_failures @ section_failures)
+              unique_strings
+                (top_failures @ section_shape_failures @ digest_failures
+               @ section_failures)
             in
             let status =
               if failures = [] then "replay-input-valid"
               else "replay-input-validation-failed"
+            in
+            let section_shape_status =
+              if section_shape_failures = [] then "replay-sections-valid"
+              else "replay-section-shape-invalid"
             in
             let redacted_replay =
               `Assoc
@@ -7043,9 +7119,12 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                   ("contract", field_or_null "contract" replay_json);
                   ("backendMode", field_or_null "backendMode" replay_json);
                   ("circuit", field_or_null "circuit" replay_json);
-                  ("midnightAbiDigest", field_or_null "midnightAbiDigest" replay_json);
+                  ( "midnightAbiDigest",
+                    field_or_null "midnightAbiDigest" replay_json );
                   ( "proofArtifactIndexDigest",
                     field_or_null "proofArtifactIndexDigest" replay_json );
+                  ("sectionShapeStatus", `String section_shape_status);
+                  ("sectionShapes", `List section_shape_rows);
                   ("inputRows", `List redacted_rows);
                   ("payloadRedacted", `Bool true);
                 ]
@@ -7070,6 +7149,8 @@ let official_replay_input_validation_json ~requested_official ~output_dir
                     ("replayInputPath", `String path);
                     ("replayInputFile", file_status);
                     ("replayInputCircuit", option_string_json circuit);
+                    ("sectionShapeStatus", `String section_shape_status);
+                    ("sectionShapes", `List section_shape_rows);
                     ("replayInputPayload", redacted_replay);
                     ("payloadRedacted", `Bool true);
                     ("failures", string_list_json failures);
@@ -7803,6 +7884,15 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
   let invocation = field_or_null "proofRunnerInvocation" runner_json in
   let proof_output = field_or_null "proofOutput" runner_json in
   let verification_output = field_or_null "verificationOutput" runner_json in
+  let replay_input_validation =
+    field_or_null "replayInputValidation" runner_json
+  in
+  let replay_input_section_shape_status =
+    field_or_null "sectionShapeStatus" replay_input_validation
+  in
+  let replay_input_section_shapes =
+    field_or_null "sectionShapes" replay_input_validation
+  in
   let replay_input_digest =
     Option.bind (json_string_opt "replayInputPath" runner_json)
       absolute_file_digest
@@ -7870,6 +7960,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "contract";
                   "backendMode";
                   "machineStatus";
+                  "replayInputSectionShapeStatus";
                   "artifactDigests";
                   "digestBinding";
                   "redactionPolicy";
@@ -7946,6 +8037,10 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
         absolute_file_status_from_json_path "replayInputPath" runner_json );
       ( "replayInputValidationStatus",
         field_or_null "replayInputValidationStatus" runner_json );
+      ( "replayInputSectionShapeStatus",
+        replay_input_section_shape_status );
+      ( "replayInputSectionShapes",
+        replay_input_section_shapes );
       ( "runtimeInputValueStatus",
         field_or_null "runtimeInputValueStatus" runner_json );
       ( "proofRunnerOutputValidationStatus",
@@ -8040,6 +8135,7 @@ let official_proof_runner_replay_artifact_json ~contract_name ~backend_mode
                   "artifactDigests.preReplayProofArtifactIndex";
                   "artifactDigests.replayInput";
                   "artifactDigests.trustedOfficialProofArtifacts";
+                  "replayInputSectionShapeStatus";
                   "digestBinding.status";
                 ] );
           ] );

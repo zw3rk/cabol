@@ -2604,11 +2604,29 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
      exit 41\n"
   in
   let pure_hash_replay_input ?version_field ?(extra_top_level_fields = "")
+      ?entry_arguments_section ?ledger_snapshots_section ?witness_returns_section
       passing_secret_hex =
     let version_line =
       match version_field with
       | None -> ""
       | Some version -> "  \"version\": " ^ version ^ ",\n"
+    in
+    let entry_arguments_section =
+      Option.value entry_arguments_section
+        ~default:
+          ("  \"entryArguments\": [\n\
+           \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \""
+          ^ passing_secret_hex
+          ^ "\" } }\n\
+            \  ],\n")
+    in
+    let ledger_snapshots_section =
+      Option.value ledger_snapshots_section
+        ~default:"  \"ledgerSnapshots\": [],\n"
+    in
+    let witness_returns_section =
+      Option.value witness_returns_section
+        ~default:"  \"witnessReturns\": []\n"
     in
     "{\n\
     \  \"format\": \"cabol-midnight-replay-input\",\n"
@@ -2617,15 +2635,8 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
       \  \"contract\": \"PURE-HASH-COMMITMENT\",\n\
       \  \"backendMode\": \"official-direct-zkir\",\n\
       \  \"circuit\": \"commit\",\n"
-    ^ extra_top_level_fields
-    ^ "  \"entryArguments\": [\n\
-      \    { \"compactName\": \"passing_secret\", \"value\": { \"bytesHex\": \""
-    ^ passing_secret_hex
-    ^ "\" } }\n\
-      \  ],\n\
-      \  \"ledgerSnapshots\": [],\n\
-      \  \"witnessReturns\": []\n\
-      }\n"
+    ^ extra_top_level_fields ^ entry_arguments_section ^ ledger_snapshots_section
+    ^ witness_returns_section ^ "}\n"
   in
   let passing_secret_hex_32 =
     "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f"
@@ -2657,6 +2668,22 @@ let test_midnight_official_direct_external_proof_tool_lifecycle _ =
   let non_string_midnight_abi_digest_replay_input =
     pure_hash_replay_input ~version_field:"1"
       ~extra_top_level_fields:"  \"midnightAbiDigest\": 1,\n"
+      passing_secret_hex_32
+  in
+  let missing_entry_arguments_section_replay_input =
+    pure_hash_replay_input ~version_field:"1" ~entry_arguments_section:""
+      passing_secret_hex_32
+  in
+  let object_entry_arguments_section_replay_input =
+    pure_hash_replay_input ~version_field:"1"
+      ~entry_arguments_section:
+        "  \"entryArguments\": { \"compactName\": \"passing_secret\" },\n"
+      passing_secret_hex_32
+  in
+  let object_witness_returns_section_replay_input =
+    pure_hash_replay_input ~version_field:"1"
+      ~witness_returns_section:
+        "  \"witnessReturns\": { \"callbackCompactName\": \"GET_SECRET\" }\n"
       passing_secret_hex_32
   in
   let overwide_replay_input =
@@ -3788,10 +3815,10 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
      fi\n\
      exit 41\n"
   in
-	  let verified_runner_contract_pin () =
-	    Cabol_midnight.Backend.make_official_proof_runner_pin
-	      ~pin_kind:"official-proof-runner-command-contract"
-	      ~contract_name:"fake-official-proof-runner-contract"
+    let verified_runner_contract_pin () =
+      Cabol_midnight.Backend.make_official_proof_runner_pin
+        ~pin_kind:"official-proof-runner-command-contract"
+        ~contract_name:"fake-official-proof-runner-contract"
       ~contract_version:"test-1" ~authority:"midnight-official"
       ~source_uri:
         "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
@@ -3802,35 +3829,35 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
       ~prove_and_verify_command:
         "<runner> prove-and-verify <contract.midnight-abi.json> <contract.proof-artifacts.json> <replay-input.json> <proof-output.json> <verification-output.json>"
       ~supported_cli_subcommands:[ "prove-and-verify" ]
-	      ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
-	      ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
-	      ~verified_official:true ()
-	  in
-	  let verified_proof_tool_contract_pin () =
-	    Cabol_midnight.Backend.make_official_proof_tool_pin
-	      ~pin_kind:"official-proof-tool-command-contract"
-	      ~contract_name:"fake-official-proof-tool-contract"
-	      ~contract_version:"test-1" ~authority:"midnight-official"
-	      ~source_uri:
-	        "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
-	      ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
-	      ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
-	      ~binary_tool_name:"fake-midnight-proof-tool"
-	      ~version_probe_command:"<tool> --fake-version"
-	      ~compile_command:
-	        "<tool> compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
-	      ~supported_cli_subcommands:[ "compile" ]
-	      ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
-	      ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
-	      ~verified_official:true ()
-	  in
-	  let compile_with_scripts ?program_override ?proof_runner_script
-	      ?replay_input_text
-	      ?(proof_tool_contract_verified = true)
-	      ?proof_tool_contract_pin_override
-	      ?(runner_contract_verified = false)
-	      ?(runner_legacy_contract_verified = false)
-	      ?runner_contract_pin_override
+        ~accepted_input_extensions:[ ".json"; ".bzkir"; ".prover"; ".verifier" ]
+        ~generated_output_extensions:[ ".proof.json"; ".verification.json" ]
+        ~verified_official:true ()
+    in
+    let verified_proof_tool_contract_pin () =
+      Cabol_midnight.Backend.make_official_proof_tool_pin
+        ~pin_kind:"official-proof-tool-command-contract"
+        ~contract_name:"fake-official-proof-tool-contract"
+        ~contract_version:"test-1" ~authority:"midnight-official"
+        ~source_uri:
+          "https://github.com/midnightntwrk/midnight-ledger/tree/b3551952593f44e82308ca4802bfb849453ea199/zkir"
+        ~content_digest:"git:b3551952593f44e82308ca4802bfb849453ea199"
+        ~source_repository_ref:"ledger-8:b3551952593f44e82308ca4802bfb849453ea199"
+        ~binary_tool_name:"fake-midnight-proof-tool"
+        ~version_probe_command:"<tool> --fake-version"
+        ~compile_command:
+          "<tool> compile <official-zkir-text> <official-zkir-source-map> <contract.midnight-abi.json> <binary-zkir-output> <prover-key-output> <verifier-key-output>"
+        ~supported_cli_subcommands:[ "compile" ]
+        ~accepted_input_extensions:[ ".zkir"; ".zkir.map.json"; ".json" ]
+        ~generated_output_extensions:[ ".bzkir"; ".prover"; ".verifier" ]
+        ~verified_official:true ()
+    in
+    let compile_with_scripts ?program_override ?proof_runner_script
+        ?replay_input_text
+        ?(proof_tool_contract_verified = true)
+        ?proof_tool_contract_pin_override
+        ?(runner_contract_verified = false)
+        ?(runner_legacy_contract_verified = false)
+        ?runner_contract_pin_override
       ?(expect_official_success = false)
       label proof_script =
     let program_to_compile =
@@ -3901,18 +3928,18 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
       Cabol_midnight.Backend.make_official_serializer_tool_config
         ~command:serializer ~version_arg:"--fake-version" ()
     in
-	  let proof_config =
-	      let contract_pin =
-	        match proof_tool_contract_pin_override with
-	        | Some pin -> Some pin
-	        | None ->
-	            if proof_tool_contract_verified then
-	              Some (verified_proof_tool_contract_pin ())
-	            else None
-	      in
-	      Cabol_midnight.Backend.make_official_proof_tool_config
-	        ~command:proof_tool ~version_arg:"--fake-version" ?contract_pin ()
-	    in
+    let proof_config =
+        let contract_pin =
+          match proof_tool_contract_pin_override with
+          | Some pin -> Some pin
+          | None ->
+              if proof_tool_contract_verified then
+                Some (verified_proof_tool_contract_pin ())
+              else None
+        in
+        Cabol_midnight.Backend.make_official_proof_tool_config
+          ~command:proof_tool ~version_arg:"--fake-version" ?contract_pin ()
+      in
     let result =
       Cabol_midnight.Backend.compile_to_directory
         ~backend_mode:Cabol_midnight.Backend.Official_direct_zkir
@@ -3960,23 +3987,23 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     success_manifest;
   assert_contains "external proof lifecycle records proof tool version"
     {|"toolVersion": "fake-midnight-proof-tool 1.0"|} success_manifest;
-	  assert_contains "external proof lifecycle records proof tool contract success"
-	    {|"toolContractStatus": "configured-proof-artifact-lifecycle-succeeded"|}
-	    success_manifest;
-	  assert_contains "external proof lifecycle records proof tool pin env var"
-	    {|"toolContractPinEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_CONTRACT_PIN"|}
-	    success_manifest;
-	  assert_contains "external proof lifecycle records verified proof tool pin"
-	    {|"toolContractPinValidationStatus": "valid-official-pin"|}
-	    success_manifest;
-	  assert_contains "external proof lifecycle records proof tool pin source"
-	    {|"toolContractVerificationSource": "official-proof-tool-pin"|}
-	    success_manifest;
-	  assert_contains "external proof lifecycle records pinned proof tool contract"
-	    {|"pinnedOfficialProofToolContract": "fake-official-proof-tool-contract"|}
-	    success_manifest;
-	  assert_contains "external proof lifecycle records version probe success"
-	    {|"toolVersionProbeStatus": "version-probe-succeeded"|} success_manifest;
+    assert_contains "external proof lifecycle records proof tool contract success"
+      {|"toolContractStatus": "configured-proof-artifact-lifecycle-succeeded"|}
+      success_manifest;
+    assert_contains "external proof lifecycle records proof tool pin env var"
+      {|"toolContractPinEnvVar": "CABOL_MIDNIGHT_OFFICIAL_PROOF_TOOL_CONTRACT_PIN"|}
+      success_manifest;
+    assert_contains "external proof lifecycle records verified proof tool pin"
+      {|"toolContractPinValidationStatus": "valid-official-pin"|}
+      success_manifest;
+    assert_contains "external proof lifecycle records proof tool pin source"
+      {|"toolContractVerificationSource": "official-proof-tool-pin"|}
+      success_manifest;
+    assert_contains "external proof lifecycle records pinned proof tool contract"
+      {|"pinnedOfficialProofToolContract": "fake-official-proof-tool-contract"|}
+      success_manifest;
+    assert_contains "external proof lifecycle records version probe success"
+      {|"toolVersionProbeStatus": "version-probe-succeeded"|} success_manifest;
   assert_contains "external proof lifecycle records generation success"
     {|"toolInvocationStatus": "proof-artifact-generation-succeeded"|}
     success_manifest;
@@ -4137,87 +4164,87 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_bool "external proof lifecycle writes prover key"
     (Sys.file_exists
        (Filename.concat success_dir "direct-zkir/official/commit.prover"));
-	  assert_bool "external proof lifecycle writes verifier key"
-	    (Sys.file_exists
-	       (Filename.concat success_dir "direct-zkir/official/commit.verifier"));
-	  let unpinned_tool_dir, unpinned_tool_manifest, unpinned_tool_proof_index =
-	    compile_with_scripts ~proof_runner_script:runner_script
-	      ~proof_tool_contract_verified:false "unpinned_proof_tool"
-	      success_proof_script
-	  in
-	  assert_contains "unpinned proof tool records untrusted lifecycle status"
-	    {|"externalProofToolLifecycleStatus": "external-proof-artifacts-generated-untrusted"|}
-	    unpinned_tool_manifest;
-	  assert_contains "unpinned proof tool records missing pin"
-	    {|"toolContractPinValidationStatus": "no-pin-provided"|}
-	    unpinned_tool_manifest;
-	  assert_contains "unpinned proof tool records missing pin blocker"
-	    {|"official-proof-tool-contract-pin-not-provided"|}
-	    unpinned_tool_manifest;
-	  assert_contains "unpinned proof tool does not trust delegated outputs"
-	    {|"delegatedProofArtifactsTrusted": false|} unpinned_tool_manifest;
-	  assert_contains "unpinned proof tool records untrusted generated rows"
-	    {|"generationStatus": "generated-current-untrusted"|}
-	    unpinned_tool_manifest;
-	  assert_contains "unpinned proof tool records generated paths"
-	    {|"generatedOfficialProofArtifacts": [|}
-	    unpinned_tool_manifest;
-	  assert_contains "unpinned proof tool blocks proof runner inputs"
-	    {|"proofArtifactsReady": false|} unpinned_tool_manifest;
-	  assert_contains "unpinned proof tool keeps official false"
-	    {|"officialZkir": false|} unpinned_tool_manifest;
-	  assert_contains "unpinned proof index records untrusted lifecycle"
-	    {|"externalProofToolLifecycleStatus": "external-proof-artifacts-generated-untrusted"|}
-	    unpinned_tool_proof_index;
-	  assert_contains "unpinned proof index records untrusted generated rows"
-	    {|"generationStatus": "generated-current-untrusted"|}
-	    unpinned_tool_proof_index;
-	  assert_bool "unpinned proof tool still writes generated binary zkir"
-	    (Sys.file_exists
-	       (Filename.concat unpinned_tool_dir
-	          "direct-zkir/official/commit.bzkir"));
-	  let invalid_proof_tool_pin =
-	    Cabol_midnight.Backend.make_official_proof_tool_pin
-	      ~pin_kind:"not-an-official-proof-tool-pin-kind" ~contract_name:""
-	      ~contract_version:"" ~authority:"" ()
-	  in
-	  let invalid_tool_dir, invalid_tool_manifest, invalid_tool_proof_index =
-	    compile_with_scripts ~proof_runner_script:runner_script
-	      ~proof_tool_contract_pin_override:invalid_proof_tool_pin
-	      "invalid_proof_tool_pin" success_proof_script
-	  in
-	  assert_contains "invalid proof tool pin blocks lifecycle"
-	    {|"externalProofToolLifecycleStatus": "proof-tool-contract-pin-invalid"|}
-	    invalid_tool_manifest;
-	  assert_contains "invalid proof tool pin records invalid status"
-	    {|"toolContractPinValidationStatus": "invalid-pin"|}
-	    invalid_tool_manifest;
-	  assert_contains "invalid proof tool pin records invalid contract status"
-	    {|"toolContractStatus": "invalid-official-proof-tool-contract-pin"|}
-	    invalid_tool_manifest;
-	  assert_contains "invalid proof tool pin records machine blocker"
-	    {|"official-proof-tool-contract-pin-invalid"|} invalid_tool_manifest;
-	  assert_contains "invalid proof tool pin records bad kind"
-	    {|"pin-kind-not-accepted"|} invalid_tool_manifest;
-	  assert_contains "invalid proof tool pin does not invoke proof tool"
-	    {|"externalProofToolInvoked": false|} invalid_tool_manifest;
-	  assert_contains "invalid proof tool pin records invocation blocker"
-	    {|"toolInvocationStatus": "not-invoked-invalid-proof-tool-pin"|}
-	    invalid_tool_manifest;
-	  assert_contains "invalid proof tool pin has no generated paths"
-	    {|"generatedOfficialProofArtifacts": []|} invalid_tool_manifest;
-	  assert_contains "invalid proof tool pin keeps official false"
-	    {|"officialZkir": false|} invalid_tool_manifest;
-	  assert_contains "invalid proof index keeps official false"
-	    {|"officialZkir": false|} invalid_tool_proof_index;
-	  assert_bool "invalid proof tool pin does not write binary zkir"
-	    (not
-	       (Sys.file_exists
-	          (Filename.concat invalid_tool_dir
-	             "direct-zkir/official/commit.bzkir")));
-	  let replay_dir, replay_manifest, replay_proof_index =
-	    compile_with_scripts ~proof_runner_script:runner_script
-	      ~replay_input_text:valid_replay_input "runner_replay_success"
+    assert_bool "external proof lifecycle writes verifier key"
+      (Sys.file_exists
+         (Filename.concat success_dir "direct-zkir/official/commit.verifier"));
+    let unpinned_tool_dir, unpinned_tool_manifest, unpinned_tool_proof_index =
+      compile_with_scripts ~proof_runner_script:runner_script
+        ~proof_tool_contract_verified:false "unpinned_proof_tool"
+        success_proof_script
+    in
+    assert_contains "unpinned proof tool records untrusted lifecycle status"
+      {|"externalProofToolLifecycleStatus": "external-proof-artifacts-generated-untrusted"|}
+      unpinned_tool_manifest;
+    assert_contains "unpinned proof tool records missing pin"
+      {|"toolContractPinValidationStatus": "no-pin-provided"|}
+      unpinned_tool_manifest;
+    assert_contains "unpinned proof tool records missing pin blocker"
+      {|"official-proof-tool-contract-pin-not-provided"|}
+      unpinned_tool_manifest;
+    assert_contains "unpinned proof tool does not trust delegated outputs"
+      {|"delegatedProofArtifactsTrusted": false|} unpinned_tool_manifest;
+    assert_contains "unpinned proof tool records untrusted generated rows"
+      {|"generationStatus": "generated-current-untrusted"|}
+      unpinned_tool_manifest;
+    assert_contains "unpinned proof tool records generated paths"
+      {|"generatedOfficialProofArtifacts": [|}
+      unpinned_tool_manifest;
+    assert_contains "unpinned proof tool blocks proof runner inputs"
+      {|"proofArtifactsReady": false|} unpinned_tool_manifest;
+    assert_contains "unpinned proof tool keeps official false"
+      {|"officialZkir": false|} unpinned_tool_manifest;
+    assert_contains "unpinned proof index records untrusted lifecycle"
+      {|"externalProofToolLifecycleStatus": "external-proof-artifacts-generated-untrusted"|}
+      unpinned_tool_proof_index;
+    assert_contains "unpinned proof index records untrusted generated rows"
+      {|"generationStatus": "generated-current-untrusted"|}
+      unpinned_tool_proof_index;
+    assert_bool "unpinned proof tool still writes generated binary zkir"
+      (Sys.file_exists
+         (Filename.concat unpinned_tool_dir
+            "direct-zkir/official/commit.bzkir"));
+    let invalid_proof_tool_pin =
+      Cabol_midnight.Backend.make_official_proof_tool_pin
+        ~pin_kind:"not-an-official-proof-tool-pin-kind" ~contract_name:""
+        ~contract_version:"" ~authority:"" ()
+    in
+    let invalid_tool_dir, invalid_tool_manifest, invalid_tool_proof_index =
+      compile_with_scripts ~proof_runner_script:runner_script
+        ~proof_tool_contract_pin_override:invalid_proof_tool_pin
+        "invalid_proof_tool_pin" success_proof_script
+    in
+    assert_contains "invalid proof tool pin blocks lifecycle"
+      {|"externalProofToolLifecycleStatus": "proof-tool-contract-pin-invalid"|}
+      invalid_tool_manifest;
+    assert_contains "invalid proof tool pin records invalid status"
+      {|"toolContractPinValidationStatus": "invalid-pin"|}
+      invalid_tool_manifest;
+    assert_contains "invalid proof tool pin records invalid contract status"
+      {|"toolContractStatus": "invalid-official-proof-tool-contract-pin"|}
+      invalid_tool_manifest;
+    assert_contains "invalid proof tool pin records machine blocker"
+      {|"official-proof-tool-contract-pin-invalid"|} invalid_tool_manifest;
+    assert_contains "invalid proof tool pin records bad kind"
+      {|"pin-kind-not-accepted"|} invalid_tool_manifest;
+    assert_contains "invalid proof tool pin does not invoke proof tool"
+      {|"externalProofToolInvoked": false|} invalid_tool_manifest;
+    assert_contains "invalid proof tool pin records invocation blocker"
+      {|"toolInvocationStatus": "not-invoked-invalid-proof-tool-pin"|}
+      invalid_tool_manifest;
+    assert_contains "invalid proof tool pin has no generated paths"
+      {|"generatedOfficialProofArtifacts": []|} invalid_tool_manifest;
+    assert_contains "invalid proof tool pin keeps official false"
+      {|"officialZkir": false|} invalid_tool_manifest;
+    assert_contains "invalid proof index keeps official false"
+      {|"officialZkir": false|} invalid_tool_proof_index;
+    assert_bool "invalid proof tool pin does not write binary zkir"
+      (not
+         (Sys.file_exists
+            (Filename.concat invalid_tool_dir
+               "direct-zkir/official/commit.bzkir")));
+    let replay_dir, replay_manifest, replay_proof_index =
+      compile_with_scripts ~proof_runner_script:runner_script
+        ~replay_input_text:valid_replay_input "runner_replay_success"
       success_proof_script
   in
   assert_contains "proof runner replay records success status"
@@ -4229,6 +4256,8 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
   assert_contains "proof runner replay validates input"
     {|"replayInputValidationStatus": "replay-input-valid"|}
     replay_manifest;
+  assert_contains "proof runner replay records valid section shapes"
+    {|"sectionShapeStatus": "replay-sections-valid"|} replay_manifest;
   assert_contains "proof runner replay records validated inputs"
     {|"runtimeInputValueStatus": "validated"|} replay_manifest;
   assert_contains "proof runner replay invokes proof generation"
@@ -4288,6 +4317,11 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     replay_artifact;
   assert_contains "standalone replay artifact records redacted replay payload"
     {|"payloadRedacted": true|} replay_artifact;
+  assert_contains "standalone replay artifact records section shape status"
+    {|"replayInputSectionShapeStatus": "replay-sections-valid"|}
+    replay_artifact;
+  assert_contains "standalone replay artifact records section shape rows"
+    {|"replayInputSectionShapes": [|} replay_artifact;
   assert_contains "standalone replay artifact records replay input file status"
     {|"replayInputFile": {|} replay_artifact;
   assert_contains "standalone replay artifact records replay input digest"
@@ -6482,8 +6516,8 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
                "direct-zkir/official/read_key.proof.json")));
     (manifest, replay_artifact)
   in
-  let assert_replay_input_validation_failure ?payload_fragment label replay_input
-      expected_failure =
+  let assert_replay_input_validation_failure ?(expected_phase = "input-adapter")
+      ?payload_fragment label replay_input expected_failure =
     let dir, manifest, proof_index =
       compile_with_scripts
         ~proof_runner_script:replay_validation_failure_runner_script
@@ -6540,7 +6574,8 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
       replay_artifact;
     assert_contains
       ("replay input validation artifact " ^ label ^ " records phase")
-      {|"phase": "input-adapter"|} replay_artifact;
+      ("\"phase\": \"" ^ expected_phase ^ "\"")
+      replay_artifact;
     assert_contains
       ("replay input validation artifact " ^ label ^ " records code")
       expected_failure replay_artifact;
@@ -6583,6 +6618,22 @@ END CONTRACT READ-ONLY-LEDGER-GROUP-LEAF.
     "non_string_midnight_abi_digest"
     non_string_midnight_abi_digest_replay_input
     "official-proof-runner-replay-abi-digest-mismatch";
+  assert_replay_input_validation_failure
+    ~payload_fragment:{|"sectionShapeStatus": "replay-section-shape-invalid"|}
+    "missing_entry_arguments_section"
+    missing_entry_arguments_section_replay_input
+    "official-proof-runner-replay-section-missing:input-adapter:entryArguments";
+  assert_replay_input_validation_failure
+    ~payload_fragment:{|"section": "entryArguments"|}
+    "object_entry_arguments_section"
+    object_entry_arguments_section_replay_input
+    "official-proof-runner-replay-section-not-array:input-adapter:entryArguments";
+  assert_replay_input_validation_failure
+    ~payload_fragment:{|"section": "witnessReturns"|}
+    ~expected_phase:"proof-setup"
+    "object_witness_returns_section"
+    object_witness_returns_section_replay_input
+    "official-proof-runner-replay-section-not-array:proof-setup:witnessReturns";
   ignore
     (assert_ledger_replay_validation_failure "missing_snapshot" "[]"
        "official-proof-runner-replay-missing-input:input-adapter:ledgerSnapshots:current_value");
@@ -35682,12 +35733,12 @@ let suite =
          >:: test_midnight_official_direct_fake_serializer_lifecycle;
          "official direct emitter model handles pure public circuit"
          >:: test_midnight_official_direct_emitter_model_for_pure_public;
-	         "official serializer pin validation"
-	         >:: test_midnight_official_serializer_pin_validation;
-	         "official proof tool pin validation"
-	         >:: test_midnight_official_proof_tool_pin_validation;
-	         "official proof runner pin validation"
-	         >:: test_midnight_official_proof_runner_pin_validation;
+           "official serializer pin validation"
+           >:: test_midnight_official_serializer_pin_validation;
+           "official proof tool pin validation"
+           >:: test_midnight_official_proof_tool_pin_validation;
+           "official proof runner pin validation"
+           >:: test_midnight_official_proof_runner_pin_validation;
          "official direct emitter rejects malformed typed rows"
          >:: test_midnight_official_direct_emitter_rejects_malformed_typed_rows;
          "official text candidate supports pure expression opcodes"
