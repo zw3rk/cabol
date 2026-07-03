@@ -25354,6 +25354,19 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
   assert_contains "ledger map IrSource records selected value membership gap"
     {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
     official_text;
+  assert_contains "ledger map IrSource binds duplicate key policy"
+    {|"duplicateKeyPolicyBound": true|} official_text;
+  assert_contains "ledger map IrSource records duplicate key policy"
+    {|"duplicateKeyPolicy": "replay-adapter-rejects-duplicate-normalized-map-keys-v1"|}
+    official_text;
+  assert_contains "ledger map IrSource records duplicate key policy phase"
+    {|"duplicateKeyPolicyPhase": "input-adapter"|} official_text;
+  assert_contains "ledger map IrSource records duplicate key policy status"
+    {|"duplicateKeyPolicyStatus": "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner"|}
+    official_text;
+  assert_contains "ledger map IrSource records adapter-bound evidence"
+    {|"adapterBoundEvidence": [ "duplicate-key-rejection" ]|}
+    official_text;
   assert_contains "ledger map IrSource records map commitment source"
     {|"mapSnapshotCommitmentSource": "replay-adapter-map-snapshot-commitment"|}
     official_text;
@@ -25414,6 +25427,8 @@ let test_midnight_map_lookup_boundary_records_selected_evidence _ =
     "official-irsource-map-lookup-root-binding-missing" official_text;
   assert_contains "ledger map IrSource blocks membership proof"
     "official-irsource-map-lookup-membership-proof-missing" official_text;
+  assert_not_contains "ledger map IrSource duplicate policy is bound"
+    "official-irsource-map-lookup-duplicate-key-policy-missing" official_text;
   assert_contains "ledger map IrSource blocks selected value membership binding"
     "official-irsource-map-lookup-selected-value-membership-binding-missing"
     official_text;
@@ -26161,6 +26176,19 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
   assert_contains "linkage map IrSource records selected value membership gap"
     {|"selectedValueMembershipBindingStatus": "blocked-map-membership-proof-not-lowered"|}
     official_text;
+  assert_contains "linkage map IrSource binds duplicate key policy"
+    {|"duplicateKeyPolicyBound": true|} official_text;
+  assert_contains "linkage map IrSource records duplicate key policy"
+    {|"duplicateKeyPolicy": "replay-adapter-rejects-duplicate-normalized-map-keys-v1"|}
+    official_text;
+  assert_contains "linkage map IrSource records duplicate key policy phase"
+    {|"duplicateKeyPolicyPhase": "input-adapter"|} official_text;
+  assert_contains "linkage map IrSource records duplicate key policy status"
+    {|"duplicateKeyPolicyStatus": "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner"|}
+    official_text;
+  assert_contains "linkage map IrSource records adapter-bound evidence"
+    {|"adapterBoundEvidence": [ "duplicate-key-rejection" ]|}
+    official_text;
   assert_contains "linkage map IrSource records map commitment source"
     {|"mapSnapshotCommitmentSource": "replay-adapter-map-snapshot-commitment"|}
     official_text;
@@ -26221,7 +26249,7 @@ let test_midnight_linkage_map_lookup_is_pure_direct_ready _ =
     "official-irsource-map-lookup-root-binding-missing" official_text;
   assert_contains "linkage map IrSource blocks missing membership proof"
     "official-irsource-map-lookup-membership-proof-missing" official_text;
-  assert_contains "linkage map IrSource blocks missing duplicate policy"
+  assert_not_contains "linkage map IrSource duplicate policy is bound"
     "official-irsource-map-lookup-duplicate-key-policy-missing" official_text;
   assert_contains "linkage map IrSource blocks missing selected value membership binding"
     "official-irsource-map-lookup-selected-value-membership-binding-missing"

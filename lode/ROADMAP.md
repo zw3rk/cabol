@@ -108,9 +108,11 @@ snapshot commitment as the bound snapshot-root proof input for this
 candidate path, binds selected map values as explicit proof inputs, and
 binds a `Bytes<32>` selected-entry commitment proof input with a staged
 selected key/value hash-equality indicator. Map lookup still needs
-in-circuit membership/non-membership, duplicate-key, selected-entry
-assertion, and selected-value membership-binding semantics before it can
-produce generated proof-runner artifacts. Simple scalar and exact
+in-circuit membership/non-membership, selected-entry assertion, and
+selected-value membership-binding semantics before it can produce
+generated proof-runner artifacts. Duplicate-key rejection is enforced as
+an adapter-bound fail-closed policy over normalized map keys before
+proof-runner invocation; it is not a membership proof. Simple scalar and exact
 fixed-byte `MOVE ... WITH DISCLOSURE` ledger writes now emit v2
 IrSource `output` rows for assigned ledger-write wires, and their
 IrSource map rows label those outputs as `ledger-write` with target

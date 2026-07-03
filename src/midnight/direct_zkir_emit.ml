@@ -3928,9 +3928,14 @@ let map_lookup_semantic_blockers ~snapshot_commitment_bound =
    else [ "official-irsource-map-lookup-root-binding-missing" ])
   @ [
       "official-irsource-map-lookup-membership-proof-missing";
-      "official-irsource-map-lookup-duplicate-key-policy-missing";
       "official-irsource-map-lookup-selected-value-membership-binding-missing";
     ]
+
+let map_lookup_duplicate_key_policy =
+  "replay-adapter-rejects-duplicate-normalized-map-keys-v1"
+
+let map_lookup_duplicate_key_policy_status =
+  "adapter-rejects-duplicate-normalized-map-keys-before-proof-runner"
 
 let map_lookup_required_evidence =
   [
@@ -4910,6 +4915,17 @@ let map_lookup_lowering_evidence_json circuit =
                      else `Null );
                    ( "selectedValueMembershipBindingStatus",
                      `String "blocked-map-membership-proof-not-lowered" );
+                   ("duplicateKeyPolicyBound", `Bool true);
+                   ( "duplicateKeyPolicy",
+                     `String map_lookup_duplicate_key_policy );
+                   ( "duplicateKeyPolicyPhase",
+                     `String "input-adapter" );
+                   ( "duplicateKeyPolicyStatus",
+                     `String map_lookup_duplicate_key_policy_status );
+                   ( "duplicateKeyPolicyFailureCode",
+                     `String "official-proof-runner-replay-duplicate-map-key" );
+                   ( "adapterBoundEvidence",
+                     string_list_json [ "duplicate-key-rejection" ] );
                    ( "requiredEvidence",
                      string_list_json map_lookup_required_evidence );
                    ( "candidateBlockers",

@@ -2130,14 +2130,17 @@ commitment, emits a staged `persistent_hash` plus chunk equality
 indicator over the selected key and selected value proof inputs, records
 that the replay adapter materializes the redacted selected-entry row
 only when membership matches, and records the snapshot commitment as the
-bound snapshot-root proof input.
+bound snapshot-root proof input. It also records
+`duplicateKeyPolicyBound: true` with the
+`replay-adapter-rejects-duplicate-normalized-map-keys-v1` policy, making
+duplicate-key rejection an explicit adapter-bound fail-closed proof
+boundary rule rather than a missing IrSource blocker.
 These digests are still replay-derived or selected-entry evidence, not
 the final Midnight map root. This is not yet a generated official-direct
 map scenario because CABOL cannot honestly emit official map lookup
 proof artifacts until in-circuit membership/non-membership lowering,
-duplicate-key policy, selected-entry assertion, and selected-value
-membership binding exist in the official IrSource/proof artifact
-contract.
+selected-entry assertion, and selected-value membership binding exist in
+the official IrSource/proof artifact contract.
 The generated-property framework now also has its first source-free typed
 model layer in `test/property/generated_model.ml`: targets, backend
 modes, divisions, sections, declarations, expressions, statements, entry
@@ -2736,10 +2739,11 @@ without increasing `requiredReplayInputCount`. The IrSource path reports
 `mapRootProofInputBound: true` for this snapshot-root candidate path and
 blocks with map-specific proof obligations instead of the old generic
 unsupported opcode. Map lookup still needs actual IrSource/proof
-semantics for membership/non-membership policy, duplicate-key rejection,
-selected-value membership binding beyond the public proof input,
-selected-entry assertion, and generated proof-runner artifacts before it
-can be considered covered.
+semantics for membership/non-membership policy, selected-value
+membership binding beyond the public proof input, selected-entry
+assertion, and generated proof-runner artifacts before it can be
+considered covered. Duplicate-key rejection is now adapter-bound as a
+normalized-key fail-closed policy before proof-runner invocation.
 Unverified runner success, verifier rejection, other bad
 replay inputs, stale artifacts, disclosed writes, whole-group ledger
 returns, actual map lookup ledger reads, witnesses, and the
@@ -3132,8 +3136,9 @@ adapter bridge, and replaces the
 generic `official-irsource-opcode-unsupported:wire.expr.map-lookup`
 failure with map-specific blockers:
 `official-irsource-map-lookup-membership-proof-missing`,
-`official-irsource-map-lookup-duplicate-key-policy-missing`, and
 `official-irsource-map-lookup-selected-value-membership-binding-missing`.
+The duplicate-key policy is now bound to the replay adapter's normalized
+map-key rejection rule and is reported as `adapterBoundEvidence`.
 It is still intentionally not promoted until those proof obligations are
 lowered to committed map-root and map-snapshot membership evidence.
 Non-disclosed `wire.map-insert` rows now reach the AST-backed
